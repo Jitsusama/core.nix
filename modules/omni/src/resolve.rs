@@ -27,6 +27,10 @@ pub enum Plan {
 /// The shared flags that take the word after them as their value.
 const VALUED: [&str; 2] = ["--format", "--color"];
 
+/// The flags omni holds back by name before the action, where they'd
+/// seem to hold for a command that never hears them. None takes a value.
+const HELD_BACK: [&str; 5] = ["-n", "--dry-run", "-y", "--yes", "--no-input"];
+
 /// Plans a line: the words after `omni`.
 pub fn plan(table: &Table, args: &[String]) -> Plan {
     let mut at = 0;
@@ -100,8 +104,38 @@ pub fn plan_typed(
     args: &[String],
     environment: &Environment,
 ) -> (Plan, Vec<String>) {
-    let spelt = tree::spelt(help, args, environment);
+    let spelt = spelt(help, args, environment);
     (plan(table, &spelt), spelt)
+}
+
+/// The line with each word cut short spelt whole, as the kit's walk
+/// reads it at a terminal. The kit takes a word straight after a flag
+/// its help doesn't list for that flag's value, never for a cut, and
+/// omni's help lists none of the flags it holds back, which take no
+/// value. So each of those before `--` is set aside while the rest is
+/// spelt, and put back where it stood: `omni -n so ma li` is then
+/// refused in omni's own words, as `omni -n solum machine list` is,
+/// rather than the kit's, which would say omni takes no `-n` at all.
+fn spelt(help: &Help, args: &[String], environment: &Environment) -> Vec<String> {
+    let dashes = args.iter().position(|word| word == "--");
+    let aside = |at: usize| {
+        dashes.is_none_or(|dashes| at < dashes) && HELD_BACK.contains(&args[at].as_str())
+    };
+    let kept: Vec<String> = (0..args.len())
+        .filter(|at| !aside(*at))
+        .map(|at| args[at].clone())
+        .collect();
+    let mut kept = tree::spelt(help, &kept, environment).into_iter();
+    (0..args.len())
+        .map(|at| {
+            let typed = &args[at];
+            if aside(at) {
+                typed.clone()
+            } else {
+                kept.next().unwrap_or_else(|| typed.clone())
+            }
+        })
+        .collect()
 }
 
 /// The next word that isn't a flag, from `at`, gathering the flags
@@ -255,8 +289,7 @@ pub fn shared_passed_on(shared: &Shared) -> Vec<String> {
 
 /// The refusal of a flag before the action omni won't pass on.
 pub fn refusal(flag: &str) -> Failure {
-    let refused = ["-n", "--dry-run", "-y", "--yes", "--no-input"];
-    let failure = if refused.contains(&flag) {
+    let failure = if HELD_BACK.contains(&flag) {
         Failure::new(
             Exit::Usage,
             format!("omni won't take {flag} before the action"),

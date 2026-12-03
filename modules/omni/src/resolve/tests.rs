@@ -36,6 +36,19 @@ fn a_word_cut_short_at_a_terminal_runs_what_the_whole_word_runs() {
         ("-v cell lis", "-v cell list"),
         ("-v so ma li", "-v solum machine list"),
         ("-n cell lis", "-n cell list"),
+        // A cut straight after a flag omni holds back is still a cut,
+        // so the line reaches omni's own refusal of the flag.
+        ("-n so ma li", "-n solum machine list"),
+        ("cell -n lis", "cell -n list"),
+        (
+            "--dry-run so -y ma --no-input li",
+            "--dry-run solum -y machine --no-input list",
+        ),
+        ("-n ra ee", "-n radix eero"),
+        // After the action a held flag is the command's, as typed.
+        ("cell lis -n", "cell list -n"),
+        // Past `--` nothing is omni's to set aside.
+        ("so ma li -- -n", "solum machine list -- -n"),
     ] {
         let typed: Vec<OsString> = words(cut).into_iter().map(OsString::from).collect();
         let help = help_for(&table, &typed);
@@ -51,6 +64,53 @@ fn a_word_cut_short_at_a_terminal_runs_what_the_whole_word_runs() {
         plan_typed(&table, &help, &words("cell lis"), &script),
         (Plan::Kit, words("cell lis")),
         "a script's cut went past the kit, which refuses it"
+    );
+}
+
+#[test]
+fn a_cut_after_a_flag_omni_holds_back_is_refused_in_omnis_words() {
+    // The kit's own refusal there would say omni takes no -n at all,
+    // and point at omni's help, away from the line that works.
+    let table = core();
+    let terminal = Environment::of([true, false, false], &[]);
+    for (line, flag) in [
+        ("-n so ma li", "-n"),
+        ("cell --yes lis", "--yes"),
+        ("--no-input ra ee", "--no-input"),
+    ] {
+        let typed: Vec<OsString> = words(line).into_iter().map(OsString::from).collect();
+        let help = help_for(&table, &typed);
+        let (Plan::Refuse { flag: refused, end }, spelt) =
+            plan_typed(&table, &help, &words(line), &terminal)
+        else {
+            panic!("{line} wasn't planned as omni's refusal");
+        };
+        assert_eq!(refused, flag, "{line}");
+        let ending = run(
+            &crate::handing(&[end.as_str()]),
+            "1.0",
+            &terminal,
+            spelt,
+            |_| Err(super::refusal(&refused)),
+        );
+        assert_eq!(ending.exit, Exit::Usage, "{line}");
+        assert_eq!(
+            ending.stderr,
+            format!(
+                "\u{2715} omni won't take {flag} before the action\n  \
+                 there it would seem to hold for the command, which would never hear it, so \
+                 nothing ran\n  \
+                 try  put {flag} after the action, where it's the command's\n"
+            ),
+            "{line}"
+        );
+    }
+    // A flag the kit doesn't know and omni doesn't hold back by name may
+    // take the next word as its value, so that word is still no cut.
+    let help = help_for(&table, &[]);
+    assert_eq!(
+        plan_typed(&table, &help, &words("--why so ma li"), &terminal),
+        (Plan::Kit, words("--why so ma li")),
     );
 }
 
