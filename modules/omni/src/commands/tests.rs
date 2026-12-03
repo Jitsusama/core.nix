@@ -344,3 +344,23 @@ fn a_line_with_only_flags_omni_takes_still_says_the_word_it_refuses() {
         ending.stderr
     );
 }
+
+#[test]
+fn tab_after_a_word_begun_offers_the_noun_help_lists() {
+    let ending = helped("__complete -- ce");
+    assert!(
+        ending.stdout.lines().any(|line| line.starts_with("cell\t")),
+        "Tab didn't offer cell: {:?}",
+        ending.stdout
+    );
+}
+
+#[test]
+fn omni_writes_a_zsh_completion_that_asks_omni() {
+    let ending = helped("completion zsh");
+    assert!(
+        ending.stdout.starts_with("#compdef omni\n"),
+        "no zsh completion for omni: {:?}",
+        ending.stdout
+    );
+}
