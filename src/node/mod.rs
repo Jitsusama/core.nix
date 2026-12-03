@@ -2310,6 +2310,10 @@ async fn linking(
             // nothing says it is stopped now.
             Heeded::Redials => said_otherwise(dial.as_ref(), &store),
         }
+        // A dial that can't even start fails at once, here, so it keeps
+        // to a minute's waits rather than being taken as never up.
+        let up = !matches!(&ended, Err(error) if link::never_up(error));
+        ever_up |= up;
         match ended {
             Ok(link::Ending::HandedOver) if kept() => said!(
                 "the machine over {} handed over, but it is a room cells may still come to, \
@@ -2340,10 +2344,6 @@ async fn linking(
                 link::failure_said(&error)
             ),
         }
-        // A dial that can't even start fails at once, here, so it keeps
-        // to a minute's waits rather than being taken as never up.
-        let up = !matches!(&ended, Err(error) if link::never_up(error));
-        ever_up |= up;
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         tokio::time::sleep(now).await;
         wait = next;
