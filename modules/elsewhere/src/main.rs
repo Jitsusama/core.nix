@@ -743,9 +743,9 @@ mod tests {
         let left = far::left(&root, ["gone.tla"], &root.join("job"));
         std::fs::remove_dir_all(&root).unwrap();
         let error = left.expect_err("a file that isn't there was left in the handover");
-        assert_eq!(
-            error.kind(),
-            ErrorKind::NotFound,
+        assert!(
+            error.kind() == ErrorKind::NotFound
+                && error.to_string().contains("gone.tla can't go in"),
             "what kept it from being left wasn't the file that's gone: {error}"
         );
         let Sent::Unsent(exit, why) = unleft(&error) else {
