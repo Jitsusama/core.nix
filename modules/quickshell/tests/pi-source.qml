@@ -107,6 +107,15 @@ QtObject {
             parkedAt(true)?.here !== false]);
         expect("one parked elsewhere says so, one parked here doesn't",
             parkedSays === JSON.stringify([false, "far", true]), parkedSays);
+        // One parked on a machine out of reach says so, and keeps no words to join it.
+        const parkedOut = Pi.sorted({ "session:s-gone": { state: "unreachable",
+            standing: "parked", here: false, machine: "far", at: "2026-11-08T01:00:00Z",
+            attach: "mycelium attach s-gone",
+            presence: presence("s-gone", "A011", { state: "parked" }) } }).resting[0];
+        const outSays = JSON.stringify([parkedOut?.reachable, parkedOut?.attach,
+            parkedAt(false)?.reachable]);
+        expect("one parked out of reach keeps no way in",
+            outSays === JSON.stringify([false, null, true]), outSays);
 
         const records = Pi.sessions(sorted, "skiff");
         const of = id => records.find(one => one["gen_ai.conversation.id"] === id);
