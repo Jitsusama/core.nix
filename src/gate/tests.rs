@@ -60,9 +60,101 @@ fn a_listed_worker_is_admitted_a_gate_run_by_its_store_path_with_its_two_argumen
         "it runs in no folder of the worker's"
     );
     assert_eq!(
-        (answer.worker(), answer.quest(), answer.commit()),
+        (answer.worker(), answer.quest(), answer.id()),
         ("skiff", QUEST, COMMIT)
     );
+}
+
+/// The id of the lend these tests' workers ask for.
+const LENT: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+fn lend() -> Start {
+    start(&["nix-offload", "lend", QUEST, LENT])
+}
+
+/// Gates answering the workers `gated` names and lending to those `lent`
+/// names, each in a file of `dir`.
+fn lending(dir: &Path, gated: &str, lent: &str) -> Arc<Gates> {
+    let (answers, lends) = (dir.join("answers-for"), dir.join("lends-for"));
+    fs::write(&answers, gated).expect("the gates' list");
+    fs::write(&lends, lent).expect("the lends' list");
+    Arc::new(
+        Gates::new(PathBuf::from("/bin/true"), answers)
+            .expect("gates")
+            .lending(lends),
+    )
+}
+
+#[test]
+fn a_lent_worker_is_admitted_a_lend_told_its_name_as_its_link_is_pinned_to_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gates = lending(dir.path(), "", "tern\nskiff\n");
+    let answer = gates.admit("skiff", &lend()).expect("admitted");
+    assert_eq!(answer.act(), Act::Lend);
+    let command = answer.command();
+    let arguments: Vec<_> = command.as_std().get_args().collect();
+    assert_eq!(
+        arguments,
+        ["lend", QUEST, LENT, "skiff"],
+        "the act, the quest, the id and the worker's own name, and nothing else"
+    );
+}
+
+#[test]
+fn a_lend_naming_its_worker_itself_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gates = lending(dir.path(), "", "skiff\n");
+    let named = start(&["nix-offload", "lend", QUEST, LENT, "tern"]);
+    assert_eq!(refused(&gates, "skiff", &named), Refused::Arguments);
+    let short = start(&["nix-offload", "lend", QUEST, &LENT[..12]]);
+    assert_eq!(refused(&gates, "skiff", &short), Refused::Commit);
+}
+
+#[test]
+fn gating_and_borrowing_are_each_a_right_of_their_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let split = lending(dir.path(), "skiff\n", "tern\n");
+    assert_eq!(
+        refused(&split, "skiff", &lend()),
+        Refused::Unlisted,
+        "a worker named to gate borrows nothing"
+    );
+    assert_eq!(
+        refused(&split, "tern", &gate()),
+        Refused::Unlisted,
+        "a worker named to borrow gates nothing"
+    );
+    let only_gates = gates(dir.path(), "skiff\ntern\n");
+    assert_eq!(
+        refused(&only_gates, "tern", &lend()),
+        Refused::Unlisted,
+        "gates given no lends' list lend nothing"
+    );
+    fs::remove_file(dir.path().join("lends-for")).expect("removed");
+    assert_eq!(
+        refused(&split, "tern", &lend()),
+        Refused::Unlisted,
+        "taking the lends' list away stops every lend"
+    );
+}
+
+#[test]
+fn a_workers_gate_and_lend_each_hold_a_place_of_their_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gates = lending(dir.path(), "skiff\n", "skiff\ntern\nkestrel\n");
+    let gating = gates.admit("skiff", &gate()).expect("its gate");
+    let first = gates
+        .admit("skiff", &lend())
+        .expect("its lend beside its gate");
+    assert_eq!(refused(&gates, "skiff", &lend()), Refused::Busy);
+    let second = gates.admit("tern", &lend()).expect("another worker's lend");
+    assert_eq!(
+        refused(&gates, "kestrel", &lend()),
+        Refused::Full,
+        "two lends run at once, whatever gates run"
+    );
+    drop((gating, first, second));
+    assert_eq!(gates.running(), 0, "each ended gives its own place back");
 }
 
 #[test]
@@ -238,6 +330,52 @@ fn only_a_gates_request_and_bundle_under_its_commit_are_files_a_worker_sends() {
     ] {
         assert_eq!(sent(&wrong), Err(Refused::Name), "{wrong}");
     }
+}
+
+fn lend_key(name: &str) -> String {
+    format!("scratch/handover/lends/{LENT}/{name}")
+}
+
+#[test]
+fn only_a_lends_request_under_its_id_is_a_file_a_worker_sends_and_its_result_all_it_is_served() {
+    let file = sent(&lend_key(REQUEST)).expect("a lend's request");
+    assert_eq!(
+        (file.act, file.largest, file.within()),
+        (
+            Some(Act::Lend),
+            LARGEST_REQUEST,
+            Path::new("handover/lends").join(LENT).join(REQUEST)
+        )
+    );
+    for wrong in [
+        lend_key(BUNDLE),
+        lend_key(RESULT),
+        lend_key("key"),
+        format!("scratch/handover/lends/{}/{REQUEST}", &LENT[..39]),
+        "scratch/handover/lends/../request.json".to_owned(),
+    ] {
+        assert_eq!(sent(&wrong), Err(Refused::Name), "{wrong}");
+    }
+    assert!(!withheld(&lend_key(RESULT)));
+    assert!(!withheld(&lend_key(REQUEST)));
+    assert!(withheld(&lend_key("log")));
+    assert!(withheld(&lend_key(BUNDLE)));
+    assert!(withheld("scratch/handover/lends/stray"));
+}
+
+#[test]
+fn a_lends_request_is_taken_into_its_own_folder() {
+    let dir = scratch();
+    let placed = take(dir.path(), QUEST, &lend_key(REQUEST), b"{}").expect("taken");
+    assert_eq!(
+        placed,
+        dir.path()
+            .join(QUEST)
+            .join("handover/lends")
+            .join(LENT)
+            .join(REQUEST)
+    );
+    assert_eq!(fs::read(&placed).expect("read"), b"{}");
 }
 
 #[test]
