@@ -784,15 +784,7 @@ mod tests {
     fn a_command_past_its_longest_ends_with_all_it_started() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 1,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!("(sleep 4; touch {}) & sleep 60", left.display()),
-            ],
-        };
+        let asked = shell(1, format!("(sleep 4; touch {}) & sleep 60", left.display()));
         let began = Instant::now();
         let (status, _, stderr) = ran(&asked, folder.path());
         assert!(
@@ -829,15 +821,7 @@ mod tests {
     fn a_command_past_its_longest_ends_though_nothing_reads_it() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 1,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!("(sleep 4; touch {}) & sleep 8", left.display()),
-            ],
-        };
+        let asked = shell(1, format!("(sleep 4; touch {}) & sleep 8", left.display()));
         let began = Instant::now();
         let ended = ran_far_unread(&asked, folder.path());
         assert!(
@@ -870,18 +854,13 @@ mod tests {
         // process group of its own, as sshd does, and ending once told.
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 600,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!(
-                    "echo started; sh -c 'sleep 60; touch {}' & sleep 120",
-                    left.display()
-                ),
-            ],
-        };
+        let asked = shell(
+            600,
+            format!(
+                "echo started; sh -c 'sleep 60; touch {}' & sleep 120",
+                left.display()
+            ),
+        );
         let run = there::far_brief(&command("", &asked, "a-run"));
         let mut caller = Command::new("sh")
             .args(["-c", "sh -c \"$1\" & read -r line", "caller", &run])
@@ -926,15 +905,19 @@ mod tests {
     /// A command that says `one` on each stream, waits, then says `two` on
     /// each and ends 4.
     fn says_twice() -> Asked {
+        shell(
+            60,
+            "echo one; echo err-one >&2; sleep 3; echo two; echo err-two >&2; exit 4".to_owned(),
+        )
+    }
+
+    /// `script` run by `sh -c`, for at most `longest` seconds, sending
+    /// nothing first.
+    fn shell(longest: u64, script: String) -> Asked {
         Asked {
             copies: Vec::new(),
-            longest: 60,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                "echo one; echo err-one >&2; sleep 3; echo two; echo err-two >&2; exit 4"
-                    .to_owned(),
-            ],
+            longest,
+            words: vec!["sh".to_owned(), "-c".to_owned(), script],
         }
     }
 
@@ -1009,15 +992,7 @@ mod tests {
     fn a_lost_link_leaves_the_run_its_tree_until_it_ends() {
         let folder = tempfile::tempdir().unwrap();
         let tree = folder.path().join("tree");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 60,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                "echo started; sleep 3; cat kept; exit 4".to_owned(),
-            ],
-        };
+        let asked = shell(60, "echo started; sleep 3; cat kept; exit 4".to_owned());
         let sent = there::far_brief(&command(&checked_out_in(&tree), &asked, "kept"));
         let mut far = far_side(&sent, folder.path())
             .stdout(Stdio::piped())
@@ -1056,18 +1031,13 @@ mod tests {
     fn a_run_nothing_follows_ends_with_all_it_started() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 600,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!(
-                    "echo started; sh -c 'sleep 60; touch {0}' & sleep 60; touch {0}",
-                    left.display()
-                ),
-            ],
-        };
+        let asked = shell(
+            600,
+            format!(
+                "echo started; sh -c 'sleep 60; touch {0}' & sleep 60; touch {0}",
+                left.display()
+            ),
+        );
         started_then_lost(&asked, "unwatched", folder.path(), "1");
         let run = folder.path().join("nix-offload-runs/unwatched");
         let mark = folder.path().to_string_lossy().into_owned();
@@ -1091,18 +1061,13 @@ mod tests {
     fn a_run_nothing_follows_ends_what_timeout_set_apart() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 600,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!(
-                    "echo started; timeout 120 sh -c 'sleep 60; touch {0}' & sleep 60",
-                    left.display()
-                ),
-            ],
-        };
+        let asked = shell(
+            600,
+            format!(
+                "echo started; timeout 120 sh -c 'sleep 60; touch {0}' & sleep 60",
+                left.display()
+            ),
+        );
         started_then_lost(&asked, "apart", folder.path(), "1");
         let mark = folder.path().to_string_lossy().into_owned();
         let deadline = Instant::now() + Duration::from_secs(45);
@@ -1120,18 +1085,13 @@ mod tests {
     fn a_command_past_its_longest_ends_what_timeout_set_apart() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 1,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!(
-                    "timeout 120 sh -c 'sleep 4; touch {}' & sleep 60",
-                    left.display()
-                ),
-            ],
-        };
+        let asked = shell(
+            1,
+            format!(
+                "timeout 120 sh -c 'sleep 4; touch {}' & sleep 60",
+                left.display()
+            ),
+        );
         let (status, _, stderr) = ran(&asked, folder.path());
         assert!(stderr.contains("ran past 1 s"), "{stderr}");
         assert_ne!(status, Some(0), "one cut off passed");
