@@ -163,18 +163,30 @@ impl Store {
     /// Where the launcher keeps a network's sealed password: beside its
     /// file and named for it, since the vault opens the password only under
     /// the name it was sealed with. Refuses a network Nix declares, and one
-    /// `save` would refuse as unwritable, so no password is sealed for a
-    /// file that will never be written.
+    /// `save` would refuse as unwritable once it names this file, so no
+    /// password is sealed for a file that will never be written: a file
+    /// named by hand can make a password's path one its network's file
+    /// can't keep, as its old one could be.
     pub fn password_file(&self, network: &Network) -> Result<PathBuf, Failure> {
-        if let Some(key) = network.unwritable() {
+        let sealed = self.file_for(network)?.with_extension("sealed");
+        let named = Network {
+            secret: Some(sealed.clone()),
+            ..network.clone()
+        };
+        if let Some(key) = named.unwritable() {
             return Err(Failure::Unwritable(key));
         }
-        let file = match self.find(&network.name)? {
-            Some(saved) if saved.declared => return Err(Failure::Declared),
-            Some(saved) => saved.file,
-            None => self.new_file(&network.name),
-        };
-        Ok(file.with_extension("sealed"))
+        Ok(sealed)
+    }
+
+    /// The file `save` keeps the network in: the one saved under its name,
+    /// or a new one named for it. Refuses a network Nix declares.
+    pub fn file_for(&self, network: &Network) -> Result<PathBuf, Failure> {
+        match self.find(&network.name)? {
+            Some(saved) if saved.declared => Err(Failure::Declared),
+            Some(saved) => Ok(saved.file),
+            None => Ok(self.new_file(&network.name)),
+        }
     }
 
     /// Keeps a sealed password, readable by wifid alone, whole or not at
@@ -419,6 +431,24 @@ mod tests {
 
         assert!(
             matches!(refused, Err(Failure::Unwritable("SSID"))),
+            "{refused:?}"
+        );
+    }
+
+    // A file named by hand can hold a control character the network's
+    // own values don't, and the password kept beside it would be named
+    // in the network's file by that path, which the file can't keep.
+    #[test]
+    fn a_network_in_a_file_its_password_s_path_can_t_be_kept_in_is_given_none() {
+        let (_root, store) = store();
+        let mut file = Document::default();
+        lantern().write_into(&mut file);
+        fs::write(store.saved.join("lan\u{7}tern.network"), file.render()).unwrap();
+
+        let refused = store.password_file(&lantern());
+
+        assert!(
+            matches!(refused, Err(Failure::Unwritable("Secret"))),
             "{refused:?}"
         );
     }

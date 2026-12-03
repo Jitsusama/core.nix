@@ -11,6 +11,9 @@
 //! once and keeps it sealed under the vault in memory after, until its file
 //! changes. Passwords the launcher kept that way before the vault are moved
 //! into it as wifid starts.
+//!
+//! Long because its cases, over half of it, stay beside the private
+//! moves they prove, as every module in wifid keeps them.
 
 use std::collections::HashMap;
 use std::fs;
@@ -28,7 +31,7 @@ use tokio::sync::OnceCell;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::network::Network;
-use crate::store::{Failure, Store};
+use crate::store::{Failure, Saved, Store};
 use crate::vault::Vault;
 
 /// systemd's credential service, which seals and opens secrets.
@@ -233,7 +236,7 @@ impl Secrets {
                 continue;
             }
             let name = saved.network.name.clone();
-            match self.move_one(vault, store, saved.network, &old).await {
+            match self.move_one(vault, store, saved, &old).await {
                 Ok(()) => moved.moved += 1,
                 Err(why) => moved.failed.push((name, why.to_string())),
             }
@@ -245,24 +248,40 @@ impl Secrets {
         &self,
         vault: &Vault,
         store: &Store,
-        mut network: Network,
+        saved: Saved,
         old: &Path,
     ) -> io::Result<()> {
+        let refused = |failure: Failure| match failure {
+            Failure::Io(error) => error,
+            other => io::Error::other(format!("{other:?}")),
+        };
+        let new = old.with_extension("sealed");
+        let network = Network {
+            secret: Some(new.clone()),
+            ..saved.network
+        };
         // Refused before anything is sealed, as `save` would refuse it
-        // after and leave the sealed password beside a file never written.
+        // after and leave the sealed password beside a file never written,
+        // judged as it would be saved, naming its new password.
         if let Some(key) = network.unwritable() {
-            return Err(io::Error::other(format!("{:?}", Failure::Unwritable(key))));
+            return Err(refused(Failure::Unwritable(key)));
+        }
+        // `save` keeps a network in the first file under its name, which
+        // may not be the file it was read from: Nix's, when Nix declares
+        // the name too, or another launcher file of the same name. Moved
+        // then, its password would be sealed beside a file never written,
+        // or named by the other file, while its own still names the old
+        // one, let go of. So both stay as they were.
+        if store.file_for(&network).map_err(refused)? != saved.file {
+            return Err(io::Error::other(
+                "another saved network of its name is the one kept",
+            ));
         }
         let name = old.file_stem().unwrap_or_default().to_string_lossy();
         let blob = Zeroizing::new(fs::read_to_string(old)?);
         let password = self.credentials.unseal(&name, blob.trim_end()).await?;
-        let new = old.with_extension("sealed");
         Store::keep_password(&new, &vault.seal(&name, &password)?)?;
-        network.secret = Some(new);
-        store.save(&network).map_err(|failure| match failure {
-            Failure::Io(error) => error,
-            other => io::Error::other(format!("{other:?}")),
-        })?;
+        store.save(&network).map_err(refused)?;
         store.let_go_of_password(old)
     }
 
@@ -622,6 +641,71 @@ mod tests {
             !sealed.exists(),
             "a password was sealed: {}",
             sealed.display()
+        );
+    }
+
+    /// What the move leaves of the launcher's `old` password: it stayed,
+    /// nothing was sealed beside it, and the move says it failed for why.
+    fn stayed(moved: &Moved, old: &Path, why: &str) {
+        assert_eq!(moved.moved, 0, "{moved:?}");
+        assert_eq!(moved.failed.len(), 1, "{moved:?}");
+        assert!(moved.failed[0].1.contains(why), "{moved:?}");
+        assert_eq!(fs::read_to_string(old).unwrap(), "c2VhbGVk");
+        let sealed = old.with_extension("sealed");
+        assert!(
+            !sealed.exists(),
+            "a password was sealed: {}",
+            sealed.display()
+        );
+    }
+
+    // Nix's file comes first under a name both keep, so the launcher's
+    // would never be written. No systemd answers here: a move that
+    // asked it to open the password would fail for that instead.
+    #[tokio::test]
+    async fn a_password_whose_network_nix_also_declares_stays_where_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = store(dir.path());
+        let old = store.saved.join("lantern.cred");
+        fs::write(&old, "c2VhbGVk").unwrap();
+        store.save(&lantern(&old)).unwrap();
+        let mut file = crate::syntax::Document::default();
+        lantern(&store.declared.join("lantern.psk")).write_into(&mut file);
+        fs::write(store.declared.join("50-lantern.network"), file.render()).unwrap();
+
+        let secrets = secrets(&dir.path().join("nowhere"));
+        let moved = secrets.move_into(secrets.vault().unwrap(), &store).await;
+
+        stayed(&moved.unwrap(), &old, "Declared");
+    }
+
+    // Two launcher files of one name, as a file copied by hand leaves:
+    // the first is the one saved into, so moving the second's password
+    // would name it there and leave the second naming one let go of.
+    #[tokio::test]
+    async fn a_password_whose_network_another_file_holds_first_stays_where_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = store(dir.path());
+        let first = store.saved.join("a-lantern.sealed");
+        fs::write(&first, "kept").unwrap();
+        let old = store.saved.join("lantern.cred");
+        fs::write(&old, "c2VhbGVk").unwrap();
+        for (file, secret) in [("a-lantern.network", &first), ("lantern.network", &old)] {
+            let mut document = crate::syntax::Document::default();
+            lantern(secret).write_into(&mut document);
+            fs::write(store.saved.join(file), document.render()).unwrap();
+        }
+
+        let secrets = secrets(&dir.path().join("nowhere"));
+        let moved = secrets.move_into(secrets.vault().unwrap(), &store).await;
+
+        stayed(&moved.unwrap(), &old, "another saved network");
+        let saved = store.networks().unwrap().saved;
+        let secrets: Vec<_> = saved.iter().map(|one| one.network.secret.clone()).collect();
+        assert_eq!(
+            secrets,
+            [Some(first), Some(old)],
+            "both files still name their own passwords"
         );
     }
 
