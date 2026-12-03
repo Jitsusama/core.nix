@@ -273,12 +273,15 @@ impl Drop for Waits<'_> {
         // and cut to the most a send waits may have moved the next turn
         // back past what this one took, but never before this one's, so
         // none booked later is let go sooner than this one would have gone.
+        // Nor does it ever move the next turn on: one booked behind it and
+        // given up first may have left it sooner than this one's turn.
         if now < self.turn {
             let mut next = held(&self.line.next);
+            let floor = self.turn.min(*next);
             *next = next
                 .checked_sub(self.takes)
-                .unwrap_or(self.turn)
-                .max(self.turn)
+                .unwrap_or(floor)
+                .max(floor)
                 .max(now);
         }
     }
@@ -444,6 +447,35 @@ mod tests {
             "a send given up on gave back more than it took, so the next turn went {:?} before \
              its own",
             its_turn.duration_since(next)
+        );
+    }
+
+    /// A send given up on never moves the next turn on, though the larger
+    /// one booked before it was given up first, so the line isn't held for
+    /// bytes that never go.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_send_given_up_on_never_moves_the_next_turn_on() {
+        let line = full_line();
+        line.yields(A_SECONDS_WORTH).await;
+        let larger = Arc::clone(&line);
+        let first = tokio::spawn(async move { larger.yields(3 * A_SECONDS_WORTH).await });
+        let_run(|| held(&line.waiting).len() == 1).await;
+        let smaller = Arc::clone(&line);
+        let second = tokio::spawn(async move { smaller.yields(A_SECONDS_WORTH).await });
+        let_run(|| held(&line.waiting).len() == 2).await;
+
+        first.abort();
+        let_run(|| held(&line.waiting).len() == 1).await;
+        let before = *held(&line.next);
+        second.abort();
+        let_run(|| held(&line.waiting).is_empty()).await;
+
+        let next = *held(&line.next);
+        assert!(
+            next <= before,
+            "a send given up on moved the next turn {:?} on, holding the line for bytes that \
+             never go",
+            next.saturating_duration_since(before)
         );
     }
 

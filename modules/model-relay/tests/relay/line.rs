@@ -324,9 +324,7 @@ async fn a_stop_lets_an_agents_request_waiting_on_the_line_go() {
         "the line had room before the relay stopped, so nothing but room let it go: {said}"
     );
     assert!(
-        answered
-            .iter()
-            .all(|status| *status != StatusCode::BAD_GATEWAY),
-        "an agent's request let go by a stop failed, {answered:?}: {said}"
+        answered.iter().all(|status| *status == StatusCode::CREATED),
+        "an agent's request let go by a stop wasn't carried to its origin, {answered:?}: {said}"
     );
 }
