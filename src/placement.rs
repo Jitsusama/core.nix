@@ -932,6 +932,33 @@ pub fn decide(work: &Work, machines: &[Machine], loads: &Loads) -> Decision {
     decide_refusing(work, machines, loads, &[])
 }
 
+/// When this node first heard each machine's kit, by the kit's path,
+/// which names its version: a kit first heard later is newer, so work
+/// needing a cloud machine goes first to one carrying it. Kept in a file,
+/// where it has one, so a restart ties none of the kits it had heard.
+#[derive(Debug, Default)]
+pub struct Kits {
+    file: Option<std::path::PathBuf>,
+    heard: BTreeMap<String, jiff::Timestamp>,
+}
+
+impl Kits {
+    /// The kits heard as kept in `file`, each line a time and a path.
+    #[must_use]
+    pub fn at(file: std::path::PathBuf) -> Self {
+        Self {
+            file: Some(file),
+            heard: BTreeMap::new(),
+        }
+    }
+
+    /// Notes each kit `machines` carry, a refused one aside, as first
+    /// heard `now` where it wasn't heard before.
+    pub fn hear(&mut self, machines: &[Machine], now: jiff::Timestamp) {
+        let _ = (machines, now);
+    }
+}
+
 /// As [`decide`], each machine named in `refused` refused for its reasons
 /// besides its own, whatever the work tolerates, as one whose ground is
 /// looser than an agent asking stands on. Each still counts as one of the
@@ -943,6 +970,20 @@ pub fn decide_refusing(
     loads: &Loads,
     refused: &[Miss],
 ) -> Decision {
+    decide_newest(work, machines, loads, refused, &Kits::default())
+}
+
+/// As [`decide_refusing`], work needing a cloud machine going first to
+/// one whose kit `kits` heard latest, as the newest.
+#[must_use]
+pub fn decide_newest(
+    work: &Work,
+    machines: &[Machine],
+    loads: &Loads,
+    refused: &[Miss],
+    kits: &Kits,
+) -> Decision {
+    let _ = kits;
     let mut draw = |many: usize| {
         // Each `RandomState` is seeded afresh, so its hash of nothing is a
         // fresh draw.
@@ -3997,6 +4038,101 @@ pub(crate) mod tests {
             placed(&place(&needing(Vec::new()), &realm)),
             Some("skiff"),
             "work that says nothing still never goes to one that costs money"
+        );
+    }
+
+    /// A cloud machine with `free` room carrying the kit at `path`.
+    fn carrying(name: &str, free: u64, path: &str) -> Machine {
+        let mut one = machine(name, "linux", free, &["work"]);
+        one.declared.as_mut().expect("declared").costs_money = true;
+        one.kit = Some(facts::Kit {
+            path: path.to_owned(),
+            tools: vec!["pi".to_owned()],
+            refused: None,
+        });
+        one
+    }
+
+    /// Which of `machines` may take `work`, given the `kits` heard: each
+    /// with a chance of it.
+    fn among_kits(work: &Work, machines: &[Machine], kits: &Kits) -> Vec<String> {
+        let decision = decide_newest(work, machines, &Loads::new(), &[], kits);
+        decision
+            .judged
+            .into_iter()
+            .filter(|one| one.chance > 0.0)
+            .map(|one| one.machine)
+            .collect()
+    }
+
+    #[test]
+    fn a_cloud_need_goes_first_to_the_kit_first_heard_latest() {
+        let realm = [
+            carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
+            carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
+        ];
+        let cloud = needing(vec![Need::Cloud]);
+        assert_eq!(
+            among_kits(&cloud, &realm, &Kits::default()),
+            ["kestrel", "osprey"],
+            "with no kit heard, either, by their room"
+        );
+        let mut kits = Kits::default();
+        kits.hear(&realm[..1], "2026-12-01T00:00:00Z".parse().expect("a time"));
+        kits.hear(&realm, "2026-12-03T00:00:00Z".parse().expect("a time"));
+        assert_eq!(
+            among_kits(&cloud, &realm, &kits),
+            ["osprey"],
+            "the newest kit alone, though kestrel has more room"
+        );
+        let own = realm.map(|mut one| {
+            one.declared.as_mut().expect("declared").costs_money = false;
+            one
+        });
+        assert_eq!(
+            among_kits(&needing(Vec::new()), &own, &kits),
+            ["kestrel", "osprey"],
+            "work needing no cloud machine weighs no kit"
+        );
+    }
+
+    #[test]
+    fn a_cloud_need_goes_to_a_refused_kit_last() {
+        let mut refused = carrying("kestrel", 30, "/srv/kit");
+        refused.kit.as_mut().expect("a kit").refused = Some("it isn't in the store".to_owned());
+        let realm = [refused, carrying("osprey", 4, "/nix/store/aaaa-kit-1")];
+        assert_eq!(
+            among_kits(&needing(vec![Need::Cloud]), &realm, &Kits::default()),
+            ["osprey"],
+            "a kit never heard alone, ahead of one refused with more room"
+        );
+    }
+
+    #[test]
+    fn the_kits_heard_are_kept_past_a_restart_each_as_first_heard() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("kits-heard.tsv");
+        let (old, new) = (
+            carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
+            carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
+        );
+        let at = |when: &str| when.parse::<jiff::Timestamp>().expect("a time");
+        Kits::at(file.clone()).hear(std::slice::from_ref(&old), at("2026-12-01T00:00:00Z"));
+        Kits::at(file.clone()).hear(&[old.clone(), new.clone()], at("2026-12-03T00:00:00Z"));
+        Kits::at(file.clone()).hear(&[new, old], at("2026-12-04T00:00:00Z"));
+        assert_eq!(
+            Kits::at(file).heard,
+            BTreeMap::from([
+                (
+                    "/nix/store/aaaa-kit-1".to_owned(),
+                    at("2026-12-01T00:00:00Z")
+                ),
+                (
+                    "/nix/store/bbbb-kit-2".to_owned(),
+                    at("2026-12-03T00:00:00Z")
+                ),
+            ]),
+            "each kit as first heard, whichever node read the file"
         );
     }
 

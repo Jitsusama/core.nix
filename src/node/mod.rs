@@ -7299,7 +7299,8 @@ impl<S: Store> Shared<S> {
                     &keeping,
                 ));
             }
-            let decision = placement::decide_refusing(work, &machines, &loads, &refused);
+            let kits = placement::Kits::default();
+            let decision = placement::decide_newest(work, &machines, &loads, &refused, &kits);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
