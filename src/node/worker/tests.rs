@@ -538,6 +538,32 @@ async fn a_session_ends_its_own_hold_and_none_other() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
+/// That of `sessions`, as a lane in hold 5e551011 read them, its own
+/// record is whole and another lane's says who and where it is alone.
+fn whole_for_its_own_alone(sessions: &[Value]) {
+    let own = sessions
+        .iter()
+        .find(|one| one["id"] == "01a1")
+        .expect("its own");
+    assert_eq!(
+        own.pointer("/presence/heldAs"),
+        Some(&json!("5e551011")),
+        "its own record is whole: {own}"
+    );
+    let another = sessions
+        .iter()
+        .find(|one| one["address"] == "OTHER1")
+        .expect("another lane's");
+    let mut fields: Vec<&String> = another.as_object().expect("a record").keys().collect();
+    fields.sort();
+    assert_eq!(
+        fields,
+        ["address", "cwd", "machine", "state", "title"],
+        "another lane's is who and where it is alone: {another}"
+    );
+    assert_eq!(another["cwd"], "/world/trees/other", "and where it works");
+}
+
 #[tokio::test]
 async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -546,7 +572,7 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
     // The reading lane's own session runs in hold 5e551011, as its pid
     // 4242 does; another lane's here says what it was told and said.
     let mut own = presence("01a1", "4UHC5Q");
-    own[crate::mesh::HELD_AS] = json!("5e551011");
+    own[mesh::HELD_AS] = json!("5e551011");
     store.start_here("01a1", own, true);
     let mut another = presence("01b2", "OTHER1");
     another["cwd"] = json!("/world/trees/other");
@@ -592,27 +618,7 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
             sessions.iter().all(|one| one["machine"] == "skiff"),
             "no session of another machine's: {cells}"
         );
-        let own = sessions
-            .iter()
-            .find(|one| one["id"] == "01a1")
-            .expect("its own");
-        assert_eq!(
-            own.pointer("/presence/heldAs"),
-            Some(&json!("5e551011")),
-            "its own record is whole: {own}"
-        );
-        let another = sessions
-            .iter()
-            .find(|one| one["address"] == "OTHER1")
-            .expect("another lane's");
-        let mut fields: Vec<&String> = another.as_object().expect("a record").keys().collect();
-        fields.sort();
-        assert_eq!(
-            fields,
-            ["address", "cwd", "machine", "state", "title"],
-            "another lane's is who and where it is alone: {another}"
-        );
-        assert_eq!(another["cwd"], "/world/trees/other", "and where it works");
+        whole_for_its_own_alone(sessions);
         assert_eq!(
             cells.get("teams"),
             None,
