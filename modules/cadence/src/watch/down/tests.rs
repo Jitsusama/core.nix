@@ -70,7 +70,8 @@ fn the_nodes_answers_are_read_for_each_other_machine() {
     );
     let sessions = r#"{"Ok":{"Sessions":[{"machine":"yonder","state":"busy"},
         {"machine":"near","state":"idle"},{"machine":"here","state":"busy"},
-        {"machine":"yonder","state":"idle"},{"machine":"yonder","state":"busy"}]}}"#;
+        {"machine":"yonder","state":"idle"},{"machine":"yonder","state":"busy"},
+        {"machine":"yonder","state":"ended"},{"machine":"far","state":"ended"}]}}"#;
     let read = seen("work", machines, sessions, "here");
     assert_eq!(
         read.iter()
@@ -97,7 +98,7 @@ fn the_nodes_answers_are_read_for_each_other_machine() {
             ("unmeasured", Some(Held::default())),
             ("odd", Some(Held::default())),
         ],
-        "each machine's sessions and busy ones weren't counted as the node lists them"
+        "each machine's busy and idle sessions weren't counted, ended ones left out"
     );
     assert_eq!(
         read.into_iter()

@@ -96,7 +96,9 @@ pub fn holding(held: Option<Held>) -> String {
 }
 
 /// What each machine holds, from what `mycelium sessions` answers; none
-/// when the node didn't say which sessions it has.
+/// when the node didn't say which sessions it has. Only a session busy or
+/// idle is held: the node lists ended and parked ones too, and those hold
+/// no work.
 fn held_by(sessions: &str) -> Option<BTreeMap<String, Held>> {
     let listed: Vec<serde_json::Value> = serde_json::Deserializer::from_str(sessions)
         .into_iter::<serde_json::Value>()
@@ -104,10 +106,14 @@ fn held_by(sessions: &str) -> Option<BTreeMap<String, Held>> {
         .find_map(|said| said["Ok"]["Sessions"].as_array().cloned())?;
     let mut by = BTreeMap::<String, Held>::new();
     for session in &listed {
-        if let Some(machine) = session["machine"].as_str() {
+        let state = session["state"].as_str();
+        if let Some(machine) = session["machine"]
+            .as_str()
+            .filter(|_| matches!(state, Some("busy" | "idle")))
+        {
             let on = by.entry(machine.to_owned()).or_default();
             on.sessions += 1;
-            on.busy += usize::from(session["state"] == "busy");
+            on.busy += usize::from(state == Some("busy"));
         }
     }
     Some(by)
