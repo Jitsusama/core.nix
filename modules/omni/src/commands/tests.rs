@@ -309,6 +309,27 @@ fn a_word_cut_short_by_a_script_is_refused_with_the_line_spelt_whole() {
 }
 
 #[test]
+fn the_pages_two_short_word_examples_are_what_omni_says() {
+    // docs/commands.md, Short Words, shows these lines; a word listed
+    // under omni that begins with s changes the first, and this with it.
+    let ending = helped("s");
+    assert_eq!(ending.exit, Exit::Usage);
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} s is short for both status and solum\n  \
+         a short word has to fit one command\n  try  omni --help\n"
+    );
+    let ending = helped("so ma li");
+    assert_eq!(ending.exit, Exit::Usage);
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} so is short for solum\n  \
+         a short word is read only at a terminal, so no script depends on one\n  \
+         try  omni solum machine list\n"
+    );
+}
+
+#[test]
 fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
     assert_eq!(answered("status"), Ok(words("system status")));
     assert_eq!(

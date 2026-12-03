@@ -403,7 +403,7 @@ After, `omni so ma li` is `omni solum machine list`, and:
 
 ```text
 $ omni s
-✕ s is short for status, spend, secret, solum and screen
+✕ s is short for both status and solum
   a short word has to fit one command
   try  omni --help
 ```
