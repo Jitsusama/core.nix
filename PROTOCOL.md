@@ -957,14 +957,14 @@ hearing the other end is said at the next look:
   names it, that end takes its own scratch away, as concluding did
   where the quest ended, then stops sharing it and isn't taken up
   again, its record left as it is. An end that names it live after
-  that brings it back only with a README some other machine changed,
-  as by reopening it there: one whose README only this machine wrote,
-  as a laptop away while the quest ended holds, is no newer than the
-  one that ended here, so the ended record stays. A scratch where a
+  that brings it back, as reopening it there does, unless its README's
+  changes are this machine's alone: one only this machine wrote, as a
+  laptop away while the quest ended holds, is no newer than the one
+  that ended here, so the ended record stays. A scratch where a
   process has its working folder or an open file is let be, with the
-  quest still shared, and tried again a minute on; one that can't be removed, or
-  read through to find its copies aside, is left and said, and one
-  that is a link is only unlinked. Linux's `/proc` says what works
+  quest still shared, and tried again a minute on; one that can't be
+  removed, or read through to find its copies aside, is left and said,
+  and one that is a link is only unlinked. Linux's `/proc` says what works
   where, and `lsof` does on a Mac; where neither answers, the scratch
   counts as in use.
   An end older than `ended` names none, so a quest stays shared with

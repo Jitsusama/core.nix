@@ -1569,8 +1569,8 @@ impl Exchange {
     /// Whether taking up quest `id`, ended here and shared here no
     /// longer, brings a record back for the one it moves aside: the
     /// other end's last Shares names it live, as one reopened there is,
-    /// and what it holds of it, `files`, has a README some other machine
-    /// changed. Anything less would move the ended record aside for
+    /// and what it holds of it, `files`, has a README whose changes are
+    /// not this machine's alone. Anything less would move the ended record aside for
     /// nothing, or for an older one: what the other end said before it
     /// stopped too, a link's Holds heard before its first Shares, an end
     /// whose own record was moved aside and so names the quest live with
@@ -1591,7 +1591,7 @@ impl Exchange {
         let Some(readme) = files.get(README).filter(|readme| readme.hash.is_some()) else {
             return Err("says it is live but holds no README of it");
         };
-        if readme.version.of(&self.machine) == readme.version {
+        if !readme.version.is_unchanged() && readme.version.of(&self.machine) == readme.version {
             return Err("holds only a README this machine wrote, none newer than its end");
         }
         Ok(())
