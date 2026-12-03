@@ -1530,20 +1530,29 @@ Provider {
                 at: at, sent: sent, failed: "nobody" } });
             return;
         }
-        // A row held still on screen (Steady.js) can offer a look's choices after its session
-        // took it back or lowered its want, so a look with someone to tell is answered only
-        // while For You still lists it.
-        if (!looks.waiting.concat(looks.reading).some(each => each.id === one.id)) {
+        // A row held still on screen (Steady.js) can offer a want-look's choices after its
+        // session lowered its want, so one is answered only while For You still lists it. A
+        // file's look is settled by its file, which Looks.answer reads, so it isn't asked.
+        if (one.want !== undefined
+            && !looks.waiting.concat(looks.reading).some(each => each.id === one.id)) {
             console.info(`Now: look ${Presented.quoted(one.id)} was taken back, so it wasn't`
                 + ` answered`);
             return;
         }
         lookAnswers = Object.assign({}, lookAnswers,
             { [one.id]: { label: choice.label, at: at, sent: sent } });
-        const heard = (put, answer, reached) => {
+        const heard = (put, answer, reached, refused) => {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
                 return;
+            // Refused here before it went (answerKept's walk or second answer): nothing is
+            // kept, so its choices stay, and the journal says the shell's why, never the node's.
+            if (refused !== undefined) {
+                console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${refused}`);
+                delete left[one.id];
+                provider.lookAnswers = left;
+                return;
+            }
             if (put) {
                 left[one.id] = Object.assign({}, left[one.id], { taken: true });
                 provider.lookAnswers = left;
@@ -1580,8 +1589,9 @@ Provider {
     // to one want, whichever row gives it, keeps it so the session's Talk shows it went, and
     // the agents daemon steers it by the session's address. It names the want the look was
     // read from (`told.asks`), never the one asked now, so the daemon refuses it once the
-    // session asks something else, a gate's yes among them; `heard(put, answer, reached)`
-    // hears it as a steer's is, one gone unheard as dropped, one refused with its why.
+    // session asks something else, a gate's yes among them; `heard(put, answer, reached,
+    // refused)` hears it as a steer's is, one gone unheard as dropped, one the node refused
+    // with its why, and one answerKept refused before it went with the shell's own.
     function wantAnswered(told, choice, heard) {
         const agents = provider.source("agents");
         if (!agents) {
@@ -1590,8 +1600,13 @@ Provider {
         }
         const fields = { want: told.asks, value: choice.value };
         const chose = { label: choice.label, typed: choice.label, answers: { want: told.asks } };
-        agents.answerKept(told.address, fields, chose, (put, why, unheard) => heard(put,
-            put || unheard ? null : { error: { message: String(why ?? "") } }, true));
+        agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
+            if (refused === true)
+                heard(false, null, true, String(why ?? ""));
+            else
+                heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
+                    true);
+        });
     }
 
     // Why an answer the node didn't put failed: never sent, with no node
@@ -2276,6 +2291,14 @@ Provider {
     // the tray counts them too; and the looks that wait, as Now takes them
     // from the to-do daemon's stream, Joel's own acts laid over it, so the
     // tray and For You say one number and parse the looks once.
+    // The want-looks answered and taken, which leave the tray's count as they leave For You's
+    // (Looks.taken), though their sessions lower them later.
+    Binding {
+        target: ForYouHolds
+        property: "wantsTaken"
+        value: Object.keys(provider.lookAnswers)
+            .filter(id => provider.lookAnswers[id]?.taken === true && id.startsWith("want:"))
+    }
     Binding {
         target: ForYouHolds
         property: "looks"

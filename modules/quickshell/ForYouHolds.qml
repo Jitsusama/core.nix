@@ -21,6 +21,8 @@ Singleton {
     // launcher's other sources give him to do, as Now last took them.
     property var looks: []
     property var given: []
+    // The ids of the want-looks Joel answered and the node took, as Now last took them.
+    property var wantsTaken: []
     // A session's own notices Now lists under its cell (Holding.js's joined).
     property var joined: []
     // The looks' stream, which Now takes them from and asks to settle one.
@@ -45,7 +47,7 @@ Singleton {
     readonly property var holds: Holding.held({
         wanting: LookWants.asking(Sessions.wanting),
         toDo: WaitingOnYou.now,
-        looks: looks.concat(wantLooks.waiting),
+        looks: looks.concat(wantLooks.waiting.filter(one => !wantsTaken.includes(one.id))),
         given: given,
         toReopen: Sessions.toReopen,
         notices: Notices.history,
