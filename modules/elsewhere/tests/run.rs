@@ -324,13 +324,10 @@ fn a_job_s_quest_held_far_already_asks_to_go_there() {
     .unwrap();
     let output = realm.run(&["where", "check"]);
     assert!(output.status.success(), "where failed: {:?}", said(&output));
-    let output = realm.run_in(&["where", "check"], None);
-    assert!(output.status.success(), "where failed: {:?}", said(&output));
     assert_eq!(
         realm.asked(),
-        "place --need reach=home --prefer machine=far --lasts 5m\n\
-         place --need reach=home --lasts 5m\n",
-        "a quest held far wasn't preferred there alone, or one with no quest was"
+        "place --need reach=home --prefer machine=far --lasts 5m\n",
+        "a quest held far wasn't preferred there alone"
     );
 }
 
@@ -659,11 +656,6 @@ fn a_job_with_no_quest_to_carry_it_runs_here() {
         err.contains("check runs here") && err.contains("quest"),
         "it didn't say the job stayed for want of a quest: {err}"
     );
-    assert_eq!(
-        realm.asked(),
-        "",
-        "a job with no quest to carry it asked mycelium for something"
-    );
     // Where says so too, so whoever asks it first isn't told it goes far.
     let output = realm.run_in(&["where", "check", "--json"], None);
     let (out, err) = said(&output);
@@ -681,6 +673,11 @@ fn a_job_with_no_quest_to_carry_it_runs_here() {
             "where took {quest:?} for a quest that could carry it: {out}"
         );
     }
+    assert_eq!(
+        realm.asked(),
+        "",
+        "a job with no quest to carry it asked mycelium for something"
+    );
 }
 
 #[test]
