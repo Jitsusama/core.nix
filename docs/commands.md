@@ -436,7 +436,10 @@ declaration its help is, so the two can't differ.
   command says it knows its names where it asks to complete
   (`Help::completes_with`), and is asked where the line takes a name its
   help can't spell, as the `<name>` after `eero nodes`. It gives
-  one value a line, leaving out any that holds a control character, and
+  one value a line, leaving out any that holds a control character. A
+  value may be a stranger's, as a device's name is, so it's offered
+  without a character the kit draws nowhere, as one that turns a run of
+  text around is: the word put on the line is the word read. And
   the script never evaluates one: each goes to the shell's own completing
   function, which quotes it as it's put on the line, as zsh's `compadd`
   does, or is quoted by the script where the shell's doesn't, as in bash.
