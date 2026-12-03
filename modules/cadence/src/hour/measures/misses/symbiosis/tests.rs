@@ -947,6 +947,47 @@ fn a_handoff_kept_by_no_hour_still_ends_the_outgoing_orchestrators_role_an_hour_
 }
 
 #[test]
+fn a_none_said_after_an_unkept_hour_the_outgoing_orchestrator_ran_stays_open() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let store = account.path().join("store");
+    let kept = store.join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    std::fs::create_dir_all(&store).expect("a store");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [("OUT003".to_owned(), (NOW - 7_200) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    // OUT003 still holds the role, but its hour can't keep that, so the
+    // store reads as if the role had moved then.
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o555)).expect("shut");
+    let unkept = read(&messages, NOW - 3_600, &kept, Some("OUT003")).expect("its hour");
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o755)).expect("open");
+    let none = answer(1_800, "OUT003", "OUT003: None: superseded", &first);
+    put(&messages, &none, 1_800);
+    let hour = read(&messages, NOW, &kept, Some("IN0003")).expect("the handoff");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    // Its None waits to be said again, rather than a None said once the
+    // role had moved closing in its place; the card says which it may be.
+    assert_eq!(
+        (
+            unkept
+                .unkept
+                .is_some_and(|why| why.contains("close nothing")),
+            found.len(),
+            hour.orchestrators.past.get("OUT003").copied()
+        ),
+        (true, 1, Some((NOW - 7_200) * 1000 + NEXT_HOUR_MS)),
+        "an unkept hour's handoff took the outgoing orchestrator to hold the role until it, \
+         or the card didn't say its None may close nothing"
+    );
+}
+
+#[test]
 fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
     let account = tempfile::tempdir().expect("a scratch folder");
     let messages = account.path().join("messages");

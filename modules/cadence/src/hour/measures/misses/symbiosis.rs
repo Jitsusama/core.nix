@@ -583,8 +583,12 @@ struct Read {
     unread: usize,
     orchestrators: Orchestrators,
     /// Why the reading wasn't kept, where it wasn't: the next then opens
-    /// again what this did, and dates a handoff this hour saw from its own
-    /// hour, so the one before is taken to hold the role an hour longer.
+    /// again what this did, and, should the role move by then, can't tell
+    /// whether this hour ran under the one before or the one after. It
+    /// ends the one before's role at the hour after its last kept one, so
+    /// what that one said up to five minutes past this hour may still
+    /// close, and, had it held the role through this hour, what it said
+    /// after closes nothing and is asked again.
     unkept: Option<String>,
 }
 
@@ -688,7 +692,9 @@ fn read(
             );
             unkept = Some(format!(
                 "not kept, so until it is the next reading opens this one's messages \
-                 again: {error}"
+                 again, and should the role move by then, a past orchestrator's None may \
+                 count five minutes past this hour or, if it held the role this hour, \
+                 close nothing said after it: {error}"
             ));
         }
     }
