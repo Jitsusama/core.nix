@@ -183,9 +183,10 @@ fn meaning(text: &str) -> std::collections::BTreeSet<String> {
 /// December was heard as his hurt in WTF5K2's session.
 /// Such a message opens no turn, so what answers it isn't timed as his
 /// wait either. The sprout openings are the harness's two fixed briefs,
-/// whole, so his own words opening the same way are still heard. The
-/// node's own brief is a cell's when a cell asked for it; one he started
-/// himself is his, as `heard` reads it.
+/// whole, so his own words opening the same way are still heard, and the
+/// ending's ask is known by its opening and the fixed sentence after what
+/// ended it, for the same reason. The node's own brief is a cell's when a
+/// cell asked for it; one he started himself is his, as `heard` reads it.
 pub fn automated(text: &str) -> bool {
     let text = text.trim_start();
     brief(text) == Some(Brief::Asked)
@@ -203,10 +204,15 @@ pub fn automated(text: &str) -> bool {
             "Woken by ",
             "This session was sprouted, and quest ",
             "This session was sprouted for quest ",
-            "This session is being ended (",
         ]
         .iter()
         .any(|opening| text.starts_with(opening))
+        || text
+            .strip_prefix("This session is being ended (")
+            .and_then(|rest| rest.split_once("). "))
+            .is_some_and(|(_, ask)| {
+                ask.starts_with("Before it ends, leave your necromass for the next cell")
+            })
 }
 
 /// His words in a user message, or none when someone else's: from a brief
@@ -341,6 +347,10 @@ mod tests {
         assert!(
             !automated("This session is being ended too soon, stop it"),
             "his own words about an ending"
+        );
+        assert!(
+            !automated("This session is being ended (again). Why does it keep ending?"),
+            "his own words opening as the ask does"
         );
     }
 
