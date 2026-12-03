@@ -10,6 +10,8 @@
 //! Long because its cases hold whole helps as text, line for line, which
 //! is the only way a layout is proven.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::failure::Exit;
@@ -76,6 +78,9 @@ pub struct Asked {
     pub argument: String,
     /// The names that level has taken already, in the order typed.
     pub given: Vec<String>,
+    /// How long Tab waits on the answer. One that comes later is never
+    /// heard, so a command may stop looking once it has passed.
+    pub within: Duration,
 }
 
 /// What a command answers Tab where a name goes: each name it knows

@@ -432,11 +432,12 @@ declaration its help is, so the two can't differ.
   joined to its option where it's typed that way: `--color=al<Tab>`
   offers `--color=always`.
 - **A value is asked of the command**: a machine, a session, a device. It
-  answers from what it holds within a second, or offers nothing. A
-  command says it knows its names where it asks to complete
-  (`Help::completes_with`), and is asked where the line takes a name its
-  help can't spell, as the `<name>` after `eero nodes`. It gives
-  one value a line, leaving out any that holds a control character. A
+  answers from what it holds within a second, which it's told
+  (`Asked::within`), or offers nothing. A command says it knows its
+  names where it asks to complete (`Help::completes_with`), and is asked
+  where the line takes a name its help can't spell, as the `<name>`
+  after `eero nodes`. It gives one value a line, leaving out any that
+  holds a control character. A
   value may be a stranger's, as a device's name is, so it's offered
   without a character the kit draws nowhere, as one that turns a run of
   text around is, and not at all where it would begin with a dash, as

@@ -442,12 +442,14 @@ fn options(root: &Help, here: &Help) -> Vec<Offer> {
 }
 
 /// The names a command answers for where the line stands, or none
-/// where it takes longer than `within` or panics. It's asked on a thread
+/// where it takes longer than it was told Tab waits (`Asked::within`),
+/// the one wait there is, or panics. It's asked on a thread
 /// of its own, left behind where it's slow, which ends with the run. A
 /// name may be a stranger's, and one that begins with a dash once it's
 /// drawn, as a device called `-v` or `--help`, is left out: put on the
 /// line it would be read as an option and never as the name.
-fn named(names: Names, stood: Asked, within: Duration) -> Vec<Offer> {
+fn named(names: Names, stood: Asked) -> Vec<Offer> {
+    let within = stood.within;
     let (answer, heard) = mpsc::channel();
     thread::spawn(move || answer.send((names.0)(&stood)));
     let dashed = |word: &str| word.chars().find(|&letter| !layout::unseen(letter)) == Some('-');
@@ -482,8 +484,9 @@ fn words_under(root: &Help, here: &Help, walked: &Walked<'_>) -> Vec<Offer> {
                     .into_iter()
                     .map(str::to_owned)
                     .collect(),
+                within: PATIENCE,
             };
-            offered.extend(named(knows, stood, PATIENCE));
+            offered.extend(named(knows, stood));
         }
     }
     let first = filled == 0 && !walked.left;
@@ -724,27 +727,39 @@ mod tests {
                 std::thread::park();
             }
         }
+        /// How long the command was told Tab waits, as the one name.
+        fn told(asked: &Asked) -> Vec<(String, String)> {
+            let within = format!("{:?}", asked.within);
+            vec![(within, "how long Tab waits".to_owned())]
+        }
         let tabbed = |names: fn(&Asked) -> Vec<(String, String)>| {
             let began = std::time::Instant::now();
             let offered = offers(&thing().completes_with(names), &typed("nodes "));
             (offered, began.elapsed())
         };
         let (offered, _) = tabbed(slow);
-        assert_eq!(offered, [offer("nodes/[NAME]/", "where it stood")]);
-        let (offered, took) = tabbed(never);
-        assert_eq!(offered, [], "a command that never answered was heard");
-        // The wait is the second the convention gives it, and the walk
-        // is held to the clock too, with room for a busy builder past
-        // it, so one that waited any other way than on its patience
-        // fails here as well.
         assert_eq!(
-            PATIENCE,
-            Duration::from_secs(1),
+            offered,
+            [offer("nodes/[NAME]/", "where it stood")],
+            "a command a third of a second in answering wasn't heard"
+        );
+        // The walk tells the command the second the convention gives
+        // it, and what it tells is the one wait there is: the asking
+        // waits on nothing else, which the test under this one holds
+        // it to. So a walk that waited longer, by whatever route, tells
+        // something else here, with no clock to give a busy builder
+        // room on.
+        let (offered, _) = tabbed(told);
+        assert_eq!(
+            offered,
+            [offer("1s", "how long Tab waits")],
             "Tab waits a second on a command, as docs/commands.md says"
         );
+        let (offered, took) = tabbed(never);
+        assert_eq!(offered, [], "a command that never answered was heard");
         assert!(
-            took >= PATIENCE && took < PATIENCE + Duration::from_secs(3),
-            "Tab kept the line {took:?}, where {PATIENCE:?} is all it waits"
+            took >= PATIENCE,
+            "Tab gave the line back in {took:?}, before the {PATIENCE:?} it waits"
         );
     }
 
@@ -758,17 +773,34 @@ mod tests {
         fn fails(_: &Asked) -> Vec<(String, String)> {
             panic!("the record was unreadable")
         }
-        let stood = Asked {
+        let stood = |within: Duration| Asked {
             path: vec!["nodes".to_owned()],
             argument: "[NAME]".to_owned(),
             given: Vec::new(),
+            within,
         };
-        let soon = std::time::Duration::from_millis(20);
-        assert_eq!(named(Names(never), stood.clone(), soon), []);
-        assert_eq!(named(Names(fails), stood.clone(), PATIENCE), []);
+        // The asking waits what the command was told and on nothing
+        // else: told a twentieth of a second, it gives the line back
+        // before the second the walk tells, which the walk is never
+        // back under, so no wait fixed anywhere passes both.
+        let soon = Duration::from_millis(50);
+        let began = std::time::Instant::now();
+        let offered = named(Names(never), stood(soon));
+        let took = began.elapsed();
+        assert_eq!(offered, [], "a command that never answered was heard");
+        assert!(
+            took >= soon && took < PATIENCE,
+            "an asking told to wait {soon:?} kept the line {took:?}"
+        );
         assert_eq!(
-            named(Names(asked_back), stood, PATIENCE),
-            [offer("nodes/[NAME]/", "where it stood")]
+            named(Names(fails), stood(PATIENCE)),
+            [],
+            "a command that panicked was heard"
+        );
+        assert_eq!(
+            named(Names(asked_back), stood(PATIENCE)),
+            [offer("nodes/[NAME]/", "where it stood")],
+            "a command that answered at once wasn't heard"
         );
     }
 
