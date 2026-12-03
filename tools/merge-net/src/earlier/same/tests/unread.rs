@@ -67,11 +67,12 @@ fn an_unread_head_touching_any_pin_file_waits() {
     let repo = pinned_then_put_back("taken-pin-files");
     let head = git_in(&repo, &["rev-parse", "HEAD"]);
     for file in ["flake.nix", "tools/x/flake.lock", "tools/x/Cargo.lock"] {
-        let held = taken(&repo, (&head, "main", &[file, "module.nix"]), &unmerged());
+        let waits = taken(&repo, (&head, "main", &[file, "module.nix"]), &unmerged());
         assert!(
-            held.as_ref()
+            waits
+                .as_ref()
                 .is_err_and(|why| why.contains("ask ready again")),
-            "a head touching {file}, unread, went on: {held:?}"
+            "a head touching {file}, unread, went on: {waits:?}"
         );
     }
     git_in(&repo, &["mv", pins::LOCK, "lock.old"]);
