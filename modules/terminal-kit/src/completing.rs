@@ -896,17 +896,52 @@ mod tests {
         // Where a level's last argument takes every word left, the walk
         // reads a word it lists as one of those and refuses nothing, so
         // its list isn't held to its subcommands either.
-        for takes in ["[words]...", "<words>..."] {
+        // Words that may be left out are looked for after a subcommand,
+        // so `list` is reached there; words that must be given take
+        // `list` too, as one of them. Neither refuses `all`.
+        for (takes, reached) in [
+            ("[words]...", "thing find list"),
+            ("<words>...", "thing find"),
+        ] {
             let finds = Help::new("find", "Find")
                 .argument(takes, "What to look for")
                 .command("all", "Everything")
                 .subcommand(Help::new("list", "List"));
             let help = Help::new("thing", "A thing").subcommand(finds).completes();
-            let ending = ran_as(&help, "__complete -- find list ");
+            let ending = ran_as(&help, "__complete -- find ");
             assert_eq!(ending.exit, Exit::Done, "{takes}: {}", ending.stderr);
-            let walked = tree::walk(&help, &typed("find all"));
-            assert!(walked.is_ok(), "{takes}: find all was refused");
+            for line in ["find all", "find all list"] {
+                let walked = tree::walk(&help, &typed(line));
+                assert!(walked.is_ok(), "{takes}: {line} was refused");
+            }
+            let walked = tree::walk(&help, &typed("find list")).expect("find list is walked");
+            assert_eq!(
+                walked.shown().name,
+                reached,
+                "{takes}: find list was read another way"
+            );
         }
+        // The levels under one that takes every word are still held:
+        // the walk reaches rows, and refuses the word it lists.
+        let rows = Help::new("rows", "Rows")
+            .command("go", "Go")
+            .subcommand(Help::new("list", "List"));
+        let finds = Help::new("find", "Find")
+            .argument("[words]...", "What to look for")
+            .command("all", "Everything")
+            .subcommand(rows);
+        let help = Help::new("thing", "A thing").subcommand(finds).completes();
+        assert!(
+            tree::walk(&help, &typed("find rows go")).is_err(),
+            "the walk took the word rows lists"
+        );
+        let ending = ran_as(&help, "__complete -- find ");
+        assert_eq!(ending.exit, Exit::Bug, "{}", ending.stdout);
+        assert!(
+            ending.stderr.contains("rows lists go and declares no"),
+            "{}",
+            ending.stderr
+        );
         // One that takes a name and then a command still refuses the
         // word after the name, where Tab would offer it.
         let rows = Help::new("rows", "Rows")
