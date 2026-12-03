@@ -5619,7 +5619,8 @@ impl<S: Store> Shared<S> {
     fn tell_idle(&self) {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now();
-        for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told) {
+        let waiting = idle::waiting(&self.store.holdings());
+        for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told, &waiting) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],

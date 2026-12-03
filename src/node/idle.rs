@@ -17,17 +17,30 @@
 //! its last turn ended, once a day while it stays idle, or once the node
 //! starts again.
 //!
+//! A lane waiting on a command of its own isn't idle but at work: on
+//! 3 Dec 2026 a watch out for five hours was told as idle, its owner
+//! ended it as the notice offered, and the watch was dark for 28
+//! minutes. So a lane holding the lease the harness claims for each
+//! background command it hands off ([`waiting`]), or whose presence
+//! lists what it `waits` on, is never told.
+//!
 //! Only the node of the machine where a cell runs tells it, so a start
 //! relayed from one machine and booked on both is told once. An owner
 //! named on a third machine is not told. The notice is a finding, never
 //! an order: the cell gives the lane work or ends it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::sync::{Mutex, PoisonError};
 
+use serde_json::Value;
+
 use crate::forage;
 use crate::record::{Session, State};
+
+/// How the harness opens the subject of the lease it claims for each
+/// background command a session hands off, given up as the command ends.
+const BACKGROUND: &str = "background ";
 
 /// How long a lane sits idle before its cells are told: half an hour, the
 /// mark past which hubs treat a quiet lane as stalled.
@@ -101,17 +114,44 @@ struct Idle<'a> {
     since: jiff::Timestamp,
 }
 
+/// The sessions waiting on a command of their own, by id: each whose
+/// holding among `holdings`, the mesh's lease files, holds a heavy lease
+/// the harness claimed for a background command.
+pub fn waiting(holdings: &[Value]) -> HashSet<String> {
+    holdings
+        .iter()
+        .filter(|holding| {
+            holding["leases"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|lease| {
+                    lease["kind"] == "heavy"
+                        && lease["subject"]
+                            .as_str()
+                            .is_some_and(|subject| subject.starts_with(BACKGROUND))
+                })
+        })
+        .filter_map(|holding| holding["session"].as_str().map(str::to_owned))
+        .collect()
+}
+
 /// The notices due at `now` for `sessions`, as the node on `machine` sees
-/// them, leaving out each stretch `told` has told that cell.
+/// them, leaving out each stretch `told` has told that cell and each lane
+/// `waiting` names.
 pub fn notices(
     sessions: &[Session],
     machine: &str,
     now: jiff::Timestamp,
     told: &Told,
+    waiting: &HashSet<String>,
 ) -> Vec<Notice> {
     told.trim(now);
     let mut due: BTreeMap<String, Vec<Idle>> = BTreeMap::new();
     for session in sessions {
+        if waiting.contains(&session.id) || waits(session) {
+            continue;
+        }
         let Some(lane) = idle(session, now) else {
             continue;
         };
@@ -152,6 +192,14 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
         held,
         since,
     })
+}
+
+/// Whether `session`'s presence lists something of its own it waits on, a
+/// background command, fleet or review round still out.
+fn waits(session: &Session) -> bool {
+    session.presence["waits"]
+        .as_array()
+        .is_some_and(|waits| !waits.is_empty())
 }
 
 /// When `session` went idle: when its last turn ended, as its presence's
@@ -284,6 +332,49 @@ mod tests {
     /// A hub, busy on kestrel.
     fn hub(address: &str) -> Session {
         session(address, "kestrel", State::Busy, 1)
+    }
+
+    /// The notices for `sessions` on `machine` at `at`, where no lane
+    /// holds a lease for a background command.
+    fn notices(
+        sessions: &[Session],
+        machine: &str,
+        at: jiff::Timestamp,
+        told: &Told,
+    ) -> Vec<Notice> {
+        super::notices(sessions, machine, at, told, &HashSet::new())
+    }
+
+    #[test]
+    fn a_lane_waiting_on_a_command_of_its_own_is_never_told() {
+        // Proves a lane holding the lease the harness claims for a
+        // background command, or whose presence says it waits, is left
+        // out, while one holding only another heavy lease is told.
+        let mut said_waits = lane("C3D4E5F6", "2c3d4e5f", "P9R1KI", 45);
+        said_waits.presence = json!({"waits": [{"job": "j3", "command": "sleep 9"}],
+                                     "usage": {"turns": {"last": {"at": ago(45)}}}})
+        .into();
+        let sessions = [
+            hub("P9R1KI"),
+            lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45),
+            lane("B2C3D4E5", "1b2c3d4e", "P9R1KI", 45),
+            said_waits,
+        ];
+        let holding = |session: &str, subject: &str| {
+            json!({"session": session, "leases": [{"kind": "heavy", "subject": subject,
+                    "since": ago(45), "until": ago(-15), "why": "bash watch.sh 18000"}]})
+        };
+        let waiting = waiting(&[
+            holding("a1b2c3d4", "background j74: bash watch.sh 18000"),
+            holding("b2c3d4e5", "nix build"),
+        ]);
+
+        let told = super::notices(&sessions, "kestrel", now(), &Told::default(), &waiting);
+
+        assert_eq!(told.len(), 1, "one notice: {told:?}");
+        assert!(told[0].text.contains("B2C3D4E5"), "{}", told[0].text);
+        assert!(!told[0].text.contains("A1B2C3D4"), "{}", told[0].text);
+        assert!(!told[0].text.contains("C3D4E5F6"), "{}", told[0].text);
     }
 
     /// The notices for `sessions` on kestrel, each marked sent.
