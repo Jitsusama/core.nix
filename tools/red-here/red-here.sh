@@ -319,8 +319,9 @@ done
 if ((missed)); then
   exit 1
 fi
-# Otherwise it ends 0, as the `if` above does: a closing `exit 0` hides
-# from shellcheck that the trap calls `tidy`.
 if ((timed)); then
   exit 3
 fi
+# With none missed or timed out, the script ends 0 from the `if` just above,
+# whose test fails: a closing `exit 0` would hide from shellcheck that the
+# trap calls `tidy`. A line added below this one sets red-here's status.
