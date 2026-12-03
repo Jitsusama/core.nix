@@ -30,9 +30,14 @@ in
       readOnly = true;
       # A relay stops writing while it waits for its next reader, and the
       # module would hand that reader the last frame written, the end of the
-      # session before. Written here; the patch says why.
+      # session before; and it keeps the frame interval Chromium asks for,
+      # 10000/300000, which PipeWire misreads, so it refuses the camera to a
+      # reader of at most 30 fps. Written here; each patch says why.
       default = config.boot.kernelPackages.v4l2loopback.overrideAttrs (old: {
-        patches = old.patches or [ ] ++ [ ./reader-starts-after-newest.patch ];
+        patches = old.patches or [ ] ++ [
+          ./reader-starts-after-newest.patch
+          ./rate-in-lowest-terms.patch
+        ];
       });
       defaultText = lib.literalMD "the kernel's `v4l2loopback`, patched";
       description = "The module, built for the kernel, with `v4l2loopback-ctl` in its `bin`.";

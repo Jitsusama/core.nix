@@ -1,0 +1,40 @@
+v4l2loopback: Keep the frame interval in lowest terms
+
+A loopback keeps one frame interval, set by whichever side asks last and
+reported to both as it was given. Chromium asks for 30 fps as
+10000/300000, so after a Chromium app has had the camera the loopback
+says 300000/10000 fps. PipeWire's V4L2 source takes an interval in
+lowest terms for granted when it compares one with a reader's bounds,
+and reads 300000/10000 as faster than 30/1, so a reader asking for at
+most 30 fps, as Tuple does, is refused with "no more input formats".
+
+Reduce the interval by its greatest common divisor as it's set, so
+every reader is told 1/30, however it was asked for.
+
+--- a/v4l2loopback.c
++++ b/v4l2loopback.c
+@@ -25,6 +25,7 @@
+ #include <linux/capability.h>
+ #include <linux/timer.h>
+ #include <linux/eventpoll.h>
++#include <linux/gcd.h>
+ #include <media/v4l2-ioctl.h>
+ #include <media/v4l2-common.h>
+ #include <media/v4l2-device.h>
+@@ -647,6 +648,16 @@
+ 		/* zero or lower than minimum interval => max FPS */
+ 		tpf->numerator = 1;
+ 		tpf->denominator = V4L2LOOPBACK_FPS_MAX;
++	} else {
++		/* Kept in lowest terms, since readers compare it so: Chromium
++		 * asks for 30 fps as 10000/300000, and PipeWire reads 30 fps put
++		 * any way but 1/30 as faster than a reader's 30/1 at most, so
++		 * refuses the camera.
++		 */
++		unsigned long common = gcd(tpf->numerator, tpf->denominator);
++
++		tpf->numerator /= common;
++		tpf->denominator /= common;
+ 	}
+ 
+ 	dev->capture_param.timeperframe = *tpf;
