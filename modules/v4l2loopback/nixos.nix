@@ -30,10 +30,16 @@ let
   # package, the argument, holds.
   isCurrent = pkgs.writeShellApplication {
     name = "v4l2loopback-is-current";
-    runtimeInputs = [ pkgs.kmod ];
+    runtimeInputs = [
+      pkgs.findutils
+      pkgs.kmod
+    ];
+    # The module, compressed or not, and not the signing certificate that
+    # may sit beside it.
     text = ''
       loaded=$(cat /sys/module/v4l2loopback/srcversion 2>/dev/null) || exit 0
-      built=$(modinfo -F srcversion "$1"/lib/modules/*/updates/v4l2loopback.ko*)
+      module=$(find "$1"/lib/modules -name 'v4l2loopback.ko*' ! -name '*.cer' -print -quit)
+      built=$(modinfo -F srcversion "$module")
       if [ "$loaded" != "$built" ]; then
         echo "<4>the loaded v4l2loopback ($loaded) is not this system's ($built);" \
           "stop the cameras, then rmmod it and modprobe it with" \
