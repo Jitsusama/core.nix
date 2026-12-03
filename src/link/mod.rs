@@ -3914,7 +3914,7 @@ impl<S: Store> End<S> {
             }
             if judged {
                 let lives = lives.get_or_insert_with(|| {
-                    usable::Lives::of(&self.store.presences(), &self.other, self.worker)
+                    usable::Lives::of(&self.store.presences(), &self.other, self.worker, now())
                 });
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
                     self.held_back.changed |= self.held_back.ids.insert(id);
