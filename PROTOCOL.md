@@ -47,9 +47,12 @@ A message to the mesh's machine-wide group (`#machine`, or its older names
 a hold before skiff reboots means nothing to the Mac's sessions.
 
 A machine has one mesh, so it belongs to one realm, recorded in
-`~/.local/state/mycelium/realm` the first time a node or link runs there;
-another realm is refused, so nothing of one realm reaches another but the
-text a flow lets across (see Realm Flows).
+`~/.local/state/mycelium/realm` the first time a node or one of the
+machine's own commands runs there. A link from another machine settles
+none: it joins only the realm already recorded, and is refused where none
+is, an empty record included, since its key pins a realm of the dialler's
+choosing. Another realm is refused, so nothing of one realm reaches
+another but the text a flow lets across (see Realm Flows).
 
 ## The Store
 
