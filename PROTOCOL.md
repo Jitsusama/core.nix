@@ -845,6 +845,21 @@ a quest shared in its own right keeps a quest above it, so parents
 naming each other can't keep each other. A parent shared before ends
 said `above` carries no mark, so it never stops.
 
+A worker is served only the quests given to it, and nothing it writes
+of one is taken, unless it was given to write: `mycelium share QEST-...
+--to MACHINE --wait --write` marks it so in `given`, and sharing it
+again to that machine without `--write` takes the writing back. Of a
+quest given to write, the files of its record the worker holds newer
+than this machine's, or written apart from them, are asked for whole. One
+built on this machine's copy is taken, landing as a plain file whatever
+mode it says. One written apart is put beside this machine's copy and
+said, never merged in, since this end always settles against a worker.
+Its harness log and a deletion are never taken, nor anything of its
+scratch or clones, and the worker is kept apart from the machines
+sharing the quest, so none of its runs reaches this machine's trees.
+Each file taken is said in the node's log, with the worker that wrote
+it.
+
 A git clone, named or within a named folder, crosses as its `origin`
 and branch, never file by file, since two machines writing one `.git`
 break it. The other end clones any it lacks with `git clone`, beside

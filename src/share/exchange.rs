@@ -178,6 +178,27 @@ impl Places {
         is_quest(id) && self.given_to(worker).join(id).exists()
     }
 
+    /// Gives quest `id` to worker `worker` to write as well as read, as
+    /// [`Self::give`] gives it to read: what the worker writes of the
+    /// quest's record comes home, each file only where built on this
+    /// machine's copy and otherwise put beside it, never its harness log
+    /// and never a deletion. Giving it again with
+    /// [`Self::give`] takes the writing back.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::give`], or when the mark can't be written.
+    pub fn give_to_write(&self, worker: &str, id: &str) -> io::Result<()> {
+        self.give(worker, id)?;
+        fs::write(self.given_to(worker).join(id), WRITES)
+    }
+
+    /// Whether quest `id` was given to worker `worker` to write.
+    #[must_use]
+    pub fn given_to_write(&self, worker: &str, id: &str) -> bool {
+        is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
+    }
+
     /// Where the quests given to `worker` are marked, one empty file each.
     fn given_to(&self, worker: &str) -> PathBuf {
         self.state.join("given").join(worker)
@@ -380,6 +401,10 @@ const LARGEST_FILE: u64 = 512 << 20;
 
 /// How many quests deep a quest may sit under others.
 const MOST_NESTED: usize = 16;
+
+/// What a quest's mark under `given` holds when it was given to its
+/// worker to write as well as read ([`Places::give_to_write`]).
+const WRITES: &[u8] = b"write\n";
 
 /// The quest a README's front matter names as its parent, if any.
 fn parent(readme: &str) -> Option<String> {
@@ -892,6 +917,45 @@ impl Exchange {
         !self.worker || self.places.given(&self.other, id)
     }
 
+    /// Whether quest `id` was given to the other end, a worker, to write
+    /// ([`Places::give_to_write`]), so what it writes of the quest's
+    /// record is asked for ([`Self::written_by_worker`]) and taken
+    /// ([`Self::take_whole`]).
+    fn writes(&self, id: &str) -> bool {
+        self.worker && self.places.given_to_write(&self.other, id)
+    }
+
+    /// The files of quest `id`'s record that the worker given it to write
+    /// says it holds newer than this end's, or written apart from it,
+    /// asked for whole: each is taken or put beside this end's as it
+    /// comes ([`Self::take_whole`]). Its harness log and a deletion are
+    /// never asked for.
+    fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
+        let Ok(ledger) = self.places.ledgers().read(id) else {
+            return Vec::new();
+        };
+        let mut wants = Vec::new();
+        for (key, theirs) in files {
+            let Some(shared) = shared_of(key).filter(worker_writes) else {
+                continue;
+            };
+            let file = (id.to_owned(), key.clone());
+            if theirs.hash.is_none()
+                || self.wanted.contains_key(&file)
+                || settle(&shared, &ledger.state_of(key), theirs) == Settled::Keep
+            {
+                continue;
+            }
+            self.wanted.insert(file, Instant::now());
+            wants.push(Say::Want {
+                quest: id.to_owned(),
+                file: key.clone(),
+                at: Some(0),
+            });
+        }
+        wants
+    }
+
     /// Whether what the other end says of quest `id` is taken: anything
     /// from a machine that isn't a worker, and nothing from a worker. A
     /// worker runs on a machine others may administer, so what it writes
@@ -899,7 +963,7 @@ impl Exchange {
     /// as their own; a quest given to it is only read there, and one it
     /// began stays there.
     fn takes(&self, id: &str) -> bool {
-        if !self.worker {
+        if !self.worker || self.writes(id) {
             return true;
         }
         let given = if self.serves(id) {
@@ -1511,9 +1575,10 @@ impl Exchange {
         true
     }
 
-    /// Whether this end settles files written apart.
+    /// Whether this end settles files written apart: always against a
+    /// worker, whose own settling this end would take for newer.
     fn settles(&self) -> bool {
-        self.machine < self.other
+        self.worker || self.machine < self.other
     }
 
     /// Looks at every shared quest for changes, saying which quests are
@@ -1854,7 +1919,10 @@ impl Exchange {
         }
         match say {
             Say::Holds { quest, files } if self.serves(quest) => {
-                let wants = self.gates_wanted(quest, files);
+                let mut wants = self.gates_wanted(quest, files);
+                if self.writes(quest) {
+                    wants.extend(self.written_by_worker(quest, files));
+                }
                 Some(self.read_by_worker(quest, files.clone()).map(|()| wants))
             }
             Say::Piece {
@@ -1890,7 +1958,14 @@ impl Exchange {
         mut ended: BTreeSet<String>,
         mut above: BTreeSet<String>,
     ) -> Theirs {
-        let taken: BTreeSet<String> = quests.iter().filter(|id| self.takes(id)).cloned().collect();
+        // A worker shares nothing in its own right, not even a quest it
+        // was given to write, so none of its scratch, clones or runs
+        // reaches this machine's.
+        let taken: BTreeSet<String> = quests
+            .iter()
+            .filter(|id| self.takes(id) && !self.worker)
+            .cloned()
+            .collect();
         quests.retain(|id| taken.contains(id));
         scratch.retain(|id, _| taken.contains(id));
         clones.retain(|id, _| taken.contains(id));
@@ -2936,6 +3011,11 @@ impl Exchange {
         let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
             return Ok(Vec::new());
         };
+        if !self.may_write(id, &shared, body) {
+            return Ok(Vec::new());
+        }
+        // A worker's file lands as a plain one, whatever mode it says.
+        let mode = mode.filter(|_| !self.worker);
         // The other end's copy has come, so this end's own record moves
         // aside before anything of it is written in its place. A deletion
         // writes nothing, and a waiting record holds nothing of the
@@ -2965,7 +3045,7 @@ impl Exchange {
         let settled = if held.ledger.forgotten_over(key, theirs).is_some() {
             Settled::Keep
         } else {
-            settle(&shared, &ours, theirs)
+            self.settled(&shared, &ours, theirs)
         };
         let entry = match settled {
             Settled::Keep => None,
@@ -3033,16 +3113,77 @@ impl Exchange {
                 files: BTreeMap::from([(key.to_owned(), state)]),
             });
         }
-        // The other end holds what it sent, at least.
-        let heard = held.ledger.heard(
-            &self.other,
-            BTreeMap::from([(key.to_owned(), theirs.clone())]),
-        );
+        let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, taken);
         if taken || sight.is_new() || heard {
             held.keep()?;
         }
         Ok(says)
     }
+
+    /// Whether a file of quest `id` the other end sent, `shared`, holding
+    /// `body` or deleted for `None`, may be written here: anything from a
+    /// machine that isn't a worker, and from a worker only a plain file of
+    /// the record of a quest it was given to write, never its harness
+    /// log, which this machine's programs read, and never a deletion.
+    fn may_write(&self, id: &str, shared: &Shared, body: Option<&[u8]>) -> bool {
+        if !self.worker || (self.writes(id) && worker_writes(shared) && body.is_some()) {
+            return true;
+        }
+        said!(
+            "{}, a worker, sent {} of {}, which it may not write, so it isn't taken",
+            self.other,
+            crate::declared::controls_escaped(&shared.path),
+            crate::declared::controls_escaped(id),
+        );
+        false
+    }
+
+    /// How this end's file `ours` settles against the other end's
+    /// `theirs`, as [`settle`] says, but that what a worker wrote apart
+    /// from this end's copy is put beside it rather than merged in, so
+    /// nothing it wrote that wasn't built on this end's copy is written
+    /// over it.
+    fn settled(&self, shared: &Shared, ours: &State, theirs: &State) -> Settled {
+        match settle(shared, ours, theirs) {
+            Settled::Merge(_) if self.worker => Settled::Beside,
+            settled => settled,
+        }
+    }
+
+    /// Keeps in `ledger` that the other end holds file `key` of quest `id`
+    /// at `theirs`, at least, since it sent it, returning whether that is
+    /// new: as a machine sharing the quest, or for a worker as word kept
+    /// apart ([`Ledger::read_by`]), so taking its writes never lets its
+    /// runs into this machine's trees. Each file `taken` from a worker is
+    /// said, with the worker and the file.
+    fn heard_sent(
+        &self,
+        ledger: &mut Ledger,
+        (id, key): (&str, &str),
+        theirs: &State,
+        taken: bool,
+    ) -> bool {
+        let files = BTreeMap::from([(key.to_owned(), theirs.clone())]);
+        if !self.worker {
+            return ledger.heard(&self.other, files);
+        }
+        if taken {
+            said!(
+                "took {} of {} from {}, a worker given it to write",
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+                self.other
+            );
+        }
+        ledger.read_by(&self.other, files)
+    }
+}
+
+/// Whether a worker given a quest to write may write `shared` of it: a
+/// file of its record, but never its harness log, which this machine's
+/// programs read.
+fn worker_writes(shared: &Shared) -> bool {
+    shared.place == Place::Record && shared.path != "harness.log"
 }
 
 /// The clones `ledger` holds once those `found` in the scratch folders
@@ -7363,6 +7504,85 @@ mod tests {
         assert!(
             !skiff.places.ledgers().shares(given),
             "what a worker says of a quest skiff stopped sharing doesn't share it again"
+        );
+    }
+
+    #[test]
+    fn a_worker_given_a_quest_to_write_writes_its_record_home_and_nothing_else() {
+        const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff.write("harness.log", "skiff's line\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        assert!(
+            skiff.places.given("tern", QUEST),
+            "a quest given to write is given to read too"
+        );
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
+
+        tern.write("README.md", "# Given, then written on tern\n");
+        tern.write(PLANNED, "# A plan begun on tern\n");
+        tern.write("harness.log", "tern's line\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            readme(&skiff, QUEST).as_deref(),
+            Some("# Given, then written on tern\n"),
+            "what the worker wrote over skiff's copy comes home"
+        );
+        assert_eq!(
+            skiff.read(PLANNED).as_deref(),
+            Some("# A plan begun on tern\n"),
+            "and so does a file it began in the record"
+        );
+        assert_eq!(
+            skiff.read("harness.log").as_deref(),
+            Some("skiff's line\n"),
+            "but never the quest's harness log, which skiff's programs read"
+        );
+        assert!(
+            !skiff
+                .places
+                .ledgers()
+                .hold(QUEST)
+                .expect("held")
+                .ledger
+                .theirs
+                .contains_key("tern"),
+            "taking its writes makes the worker no machine sharing the quest, so none of its \
+             runs reaches skiff's trees"
+        );
+
+        skiff.write("README.md", "# Written on skiff\n");
+        tern.write("README.md", "# Written on tern apart\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            readme(&skiff, QUEST).as_deref(),
+            Some("# Written on skiff\n"),
+            "a write not built on skiff's copy never overwrites it"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "tern")).as_deref(),
+            Some("# Written on tern apart\n"),
+            "it is put beside skiff's instead"
+        );
+
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("given again to read");
+        tern.write(PLANNED, "# Rewritten once the writing was taken back\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            skiff.read(PLANNED).as_deref(),
+            Some("# A plan begun on tern\n"),
+            "giving the quest again to read takes the writing back"
         );
     }
 
