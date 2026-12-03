@@ -25,7 +25,7 @@ pub fn help() -> Help {
 fn run() -> Help {
     Help::new(
         "run",
-        "runs a job here, or by mycelium where it's placed, its tracked files carried by PI_QUEST's handover; one placed elsewhere goes there or is refused, and is never made here unasked",
+        "runs a job here, or by mycelium where it's placed, its tracked files carried by PI_QUEST's handover; one placed on a machine it may send to goes there or is refused, and is never made here unasked",
     )
     .example(
         "elsewhere run model-check -- tla-rs Spec.tla",
@@ -61,11 +61,11 @@ fn run() -> Help {
     )
     .exit(
         Exit::TryAgain,
-        "what it made didn't all cross home or found no room here, or the far machine never received its files, found no cache to take them into or couldn't copy them",
+        "what it made didn't all cross home or found no room here, its files couldn't be left in the handover, or the far machine never received them, found no cache to take them into or couldn't copy them",
     )
     .exit(
         Exit::Config,
-        "its settings can't be read; no cache is here to hand it over through; or --there can't send it: no machine, no quest to carry it, or what it makes couldn't come home",
+        "its settings can't be read; PI_QUEST names no quest's id, or no cache is here to hand it over through; or --there can't send it: no machine, no quest to carry it, or what it makes couldn't come home",
     )
     .passes("the job's own code, when it fails, here or there")
 }

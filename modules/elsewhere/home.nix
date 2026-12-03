@@ -14,7 +14,8 @@
 #   };
 #
 # and `elsewhere run model-check -- tla-rs Spec.tla` runs on far when
-# `mycelium place` puts the work there, and here otherwise.
+# `mycelium place` puts the work there, here when it puts it here, and is
+# refused when it can't be sent to far after all.
 {
   config,
   lib,
