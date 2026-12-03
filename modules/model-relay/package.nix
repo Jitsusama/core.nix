@@ -1,14 +1,13 @@
-# model-relay, built from this directory, its tests run as it builds. Its
-# tests time their steps by the test pace (../test-pace), so the source is
-# cut from the folder holding them both. It takes its shape from the
-# terminal kit, but from the kit at the commit pinned here rather than the
-# working copy's ../terminal-kit: a switch hands the running relay over to
-# any new build, which a daytime switch takes no part in, so every change
-# to the kit's Tab and help would otherwise hold all of core back to an
-# evening switch. Cargo.toml keeps the path, and the pinned kit is put where
-# it points, so cargo in the dev shell builds against today's kit and says
+# model-relay, built from this directory, its tests run as it builds. It
+# takes its shape from the terminal kit, and its tests time their steps by
+# the test pace, both at the commit pinned here rather than the working
+# copy's ../terminal-kit and ../test-pace: a switch hands the running relay
+# over to any new build, which a daytime switch takes no part in, so every
+# change to either would otherwise hold all of core back to an evening
+# switch. Cargo.toml keeps the paths, and each pinned copy is put where its
+# path points, so cargo in the dev shell builds against today's and says
 # when a bump would need the relay to change; its clippy check passes
-# today's kit as terminalKit for the same reason. A bump is as
+# today's as terminalKit and testPace for the same reason. A bump is as
 # docs/commands.md says, and needs no VM test of its own.
 {
   fetchgit,
@@ -22,6 +21,12 @@
     rootDir = "modules/terminal-kit";
     hash = "sha256-MZRbD1KDWLvewNYfsREGxnx1MR1mClEx5F3rU7kfJII=";
   },
+  testPace ? fetchgit {
+    url = "https://github.com/Jitsusama/core.nix";
+    rev = "3f6938448639b44132c266d4bbee05a46ab4b557";
+    rootDir = "modules/test-pace";
+    hash = "sha256-pNbzxbzgLfavSrBHMAcpI56JOiIIWQl9MWIJklP4+b0=";
+  },
   zstd,
 }:
 rustPlatform.buildRustPackage rec {
@@ -34,8 +39,6 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.lock
       ./src
       ./tests
-      ../test-pace/Cargo.toml
-      ../test-pace/src
     ];
   };
   sourceRoot = "${src.name}/model-relay";
@@ -43,7 +46,8 @@ rustPlatform.buildRustPackage rec {
   postUnpack = ''
     chmod u+w ${src.name}
     cp -r ${terminalKit} ${src.name}/terminal-kit
-    chmod -R u+w ${src.name}/terminal-kit
+    cp -r ${testPace} ${src.name}/test-pace
+    chmod -R u+w ${src.name}/terminal-kit ${src.name}/test-pace
   '';
   cargoLock.lockFile = ./Cargo.lock;
   # zstd-sys links nixpkgs's zstd, found through pkg-config, as

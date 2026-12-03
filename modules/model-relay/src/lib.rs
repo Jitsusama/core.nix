@@ -516,6 +516,12 @@ impl Clocks {
     fn line_read_every(&self) -> Duration {
         LINE_READ_EVERY.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
     }
+
+    /// The longest an agent's send waits its turn on a full line at this
+    /// pace.
+    fn line_held_at_most(&self) -> Duration {
+        line::HELD_AT_MOST.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
+    }
 }
 
 impl Default for Clocks {
@@ -1768,7 +1774,8 @@ impl Relay {
     #[must_use]
     pub fn yielding_to(mut self, watched: SentCount) -> Relay {
         eprintln!("model-relay: agents' sends yield to the line, read from {watched}");
-        self.line = Some(Arc::new(Line::new(watched)));
+        let held_at_most = self.clocks.line_held_at_most();
+        self.line = Some(Arc::new(Line::new(watched, held_at_most)));
         self
     }
 
@@ -1849,6 +1856,7 @@ impl Relay {
                 // moment to begin an answer it would then wait on.
                 Ends::Stopped => break true,
                 Ends::HandedOver => {
+                    relay.lets_the_line_go();
                     relay.counts.say();
                     let last_word = LastWord(Arc::clone(&relay.counts));
                     relay
@@ -1869,6 +1877,7 @@ impl Relay {
         relay.counts.say();
         let last_word = LastWord(Arc::clone(&relay.counts));
         if was_stopped {
+            relay.lets_the_line_go();
             relay
                 .leave_as_stopped(&listener, &leave, &leaving, &mut stops)
                 .await;
@@ -2252,7 +2261,13 @@ impl Relay {
         in_hand: Option<InHand>,
     ) -> Response<Body> {
         let mut refused = None;
-        if let Some(coded) = self.coded(parts, whole).await {
+        let coded = self.coded(parts, whole).await;
+        // One turn a request, of the bytes it first goes up as, so neither a
+        // body sent plain after a 415 nor one sent again after a reset takes
+        // a second.
+        let goes_up_as = coded.as_ref().map_or(whole.len(), |(_, body)| body.len());
+        self.yields_to_the_line(parts, goes_up_as).await;
+        if let Some(coded) = coded {
             match self.carry_coded(parts, whole.len(), &coded, lends).await {
                 Coded::Carried(answer, on_the_way) => {
                     return answered(answer, on_the_way, in_hand);
@@ -2578,8 +2593,6 @@ impl Relay {
         };
         let mut request = sendable(parts, whole);
         let first_word = self.first_word_within(parts, lends);
-        // The person may wait on the lend's too, so the mark alone says it.
-        self.yields_to_the_line(attended(parts), whole.len()).await;
         let mut sent = 0;
         let mut taken = self.sender_waited_on().await;
         // The connection the origin reset this request on, once it has.
@@ -2710,11 +2723,20 @@ impl Relay {
     }
 
     /// Waits its turn under the line's ceiling while the line is full, for
-    /// `bytes` of a request nobody waits on; one the person waits on goes
-    /// at once, ahead of those waiting.
-    async fn yields_to_the_line(&self, waited_on: bool, bytes: usize) {
-        if let Some(line) = self.line.as_ref().filter(|_| !waited_on) {
+    /// `bytes` of a request nobody waits on; one the person waits on, which
+    /// the mark alone says since the lend's may be one too, goes at once,
+    /// ahead of those waiting.
+    async fn yields_to_the_line(&self, parts: &hyper::http::request::Parts, bytes: usize) {
+        if let Some(line) = self.line.as_ref().filter(|_| !attended(parts)) {
             line.yields(bytes).await;
+        }
+    }
+
+    /// Lets every agent's send waiting on the line go, and has none wait
+    /// from now on, as it leaves.
+    fn lets_the_line_go(&self) {
+        if let Some(line) = &self.line {
+            line.lets_go();
         }
     }
 
@@ -3347,16 +3369,27 @@ fn lost_on_the_path(why: &hyper::Error) -> bool {
 /// policy changes: never the origin's word, which comes as h2's reset or
 /// goodbye. A connection that fell with no word, or timed out, isn't
 /// taken for one, as an origin may end one so on purpose.
+///
+/// A broken pipe is one too: the kernel tells of a reset once, to the
+/// first read or write after it, and a write after that is told the pipe
+/// is broken, so whether h2 says a reset or a broken pipe is which of its
+/// reads and writes came first. A test origin that only ever ends its
+/// connections in a reset was said as a broken pipe on 3 December. One
+/// that falls with no word is read as ended before any write is refused.
 fn lost_with_the_tunnel(why: &(dyn std::error::Error + 'static)) -> bool {
+    let reset = |io: &io::Error| {
+        matches!(
+            io.kind(),
+            io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe
+        )
+    };
     let mut beneath = Some(why);
     while let Some(cause) = beneath {
         if let Some(h2) = cause.downcast_ref::<h2::Error>() {
-            return h2
-                .get_io()
-                .is_some_and(|io| io.kind() == io::ErrorKind::ConnectionReset);
+            return h2.get_io().is_some_and(reset);
         }
         if let Some(io) = cause.downcast_ref::<io::Error>() {
-            return io.kind() == io::ErrorKind::ConnectionReset;
+            return reset(io);
         }
         beneath = cause.source();
     }
@@ -3665,7 +3698,12 @@ struct Rest {
 }
 
 /// Whether the harness marks the request `parts` names as one the person
-/// waits on.
+/// waits on. The lend's mark is taken as the node's lend forwards it, so
+/// whatever another machine lending through it sends goes first too: the
+/// lend's socket is the account's alone, as pi's is, so only what the
+/// account runs can say it, and the most a false mark takes is a turn
+/// ahead of the agents, as the lend's requests are given no clock on
+/// their first word either way.
 fn attended(parts: &hyper::http::request::Parts) -> bool {
     parts
         .headers
@@ -3689,9 +3727,12 @@ fn sendable(parts: &hyper::http::request::Parts, whole: &Bytes) -> Request<Sent>
 /// answer, or the failure with the request when hyper handed it back
 /// unsent. None when `within` passed first, counted from when its body was
 /// handed on whole, which drops the send, and hyper cancels its stream.
-/// Its upload isn't counted, since on the lossy uplink this is for a large
-/// body may take longer than `within` to go, and sent again it would go
-/// from its first byte.
+/// Most of a large body's upload isn't counted, since on the lossy uplink
+/// this is for it may take longer than `within` to go, and sent again it
+/// would go from its first byte. Its last bytes are, though: handed on is
+/// taken by hyper, which may still hold up to a stream's window and what's
+/// held ahead of it, about 112 KiB, not yet sent, so a small body's whole
+/// upload falls inside `within`, which allows for one that size.
 async fn begun_within(
     sender: &mut SendRequest<Sent>,
     request: Request<Sent>,
@@ -3859,7 +3900,8 @@ mod tests {
         PROBED_AFTER_A_SLEEP, PROBED_EVERY_AFTER_A_SLEEP, PROBED_FOR_AFTER_A_SLEEP,
         PROBES_AFTER_A_SLEEP, Probed, Probes, Probing, Relay, Retiring, Roots, SAID_AT_MOST,
         SLEPT_AT_LEAST, Sender, Slot, Unnamed, Unreachable, Unread, fails_the_path, goes_again,
-        goes_direct, goes_once_more, reach, reach_any, read_whole, slept, unmade, with_causes,
+        goes_direct, goes_once_more, lost_with_the_tunnel, reach, reach_any, read_whole, slept,
+        unmade, with_causes,
     };
 
     /// How the origin ends a request it hasn't answered.
@@ -4756,6 +4798,28 @@ mod tests {
                 "h2's own {reason:?} wasn't the path's failure"
             );
         }
+    }
+
+    /// A reset is the tunnel's whether the kernel told of it as one or, to
+    /// a write after, as a broken pipe; a connection that fell with no word
+    /// is neither.
+    #[test]
+    fn a_reset_told_as_a_broken_pipe_is_the_tunnels() {
+        for kind in [
+            std::io::ErrorKind::ConnectionReset,
+            std::io::ErrorKind::BrokenPipe,
+        ] {
+            let reset = Beneath("connection error", std::io::Error::from(kind));
+            assert!(
+                lost_with_the_tunnel(&reset),
+                "a request lost to a {kind:?} wasn't lost with the tunnel"
+            );
+        }
+        let fell = std::io::Error::from(std::io::ErrorKind::UnexpectedEof);
+        assert!(
+            !lost_with_the_tunnel(&fell),
+            "a connection that fell with no word was taken for the tunnel's reset"
+        );
     }
 
     /// A connection's task gone with a request in hand fails the path,

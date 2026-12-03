@@ -53,8 +53,10 @@ onLinux {
   model-relay-carries-requests-whole = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in model-relay, its tests included, built on
-  # today's kit rather than the pinned one the relay runs on, so a kit
-  # change that would break it fails here rather than at the next bump.
+  # today's kit and test pace rather than the pinned ones the relay runs
+  # on, so a change to either that the relay no longer compiles against
+  # fails here rather than at the next bump. It only compiles them: what a
+  # change does to the relay as it runs shows at the bump, whose tests run.
   model-relay-passes-clippy = passesClippy "model-relay-passes-clippy" (
     pkgs.callPackage ./package.nix {
       terminalKit = lib.fileset.toSource {
@@ -62,6 +64,13 @@ onLinux {
         fileset = lib.fileset.unions [
           ../terminal-kit/Cargo.toml
           ../terminal-kit/src
+        ];
+      };
+      testPace = lib.fileset.toSource {
+        root = ../test-pace;
+        fileset = lib.fileset.unions [
+          ../test-pace/Cargo.toml
+          ../test-pace/src
         ];
       };
     }
@@ -76,7 +85,8 @@ onLinux {
   # relay under the name its source tells it apart by, and so is the one
   # it's asked to hand over on. A switch reloads it, and the reload runs
   # the same build and flags as its start, asking it to hand over. It
-  # codes plain bodies unless its machine says not to.
+  # codes plain bodies, and has agents yield to a full line, unless its
+  # machine says not to.
   model-relay-runs-in-background-slice =
     let
       named = account (bareNixos [
@@ -86,7 +96,8 @@ onLinux {
         }
       ]);
       bare = account workstation;
-      # One told not to code bodies starts sending each as it came.
+      # One told not to code bodies starts sending each as it came, and
+      # one told not to yield to the line reads none.
       plainly = account (bareNixos [
         self.nixosModules.workstation
         {
@@ -95,11 +106,19 @@ onLinux {
               jitsusama.model-relay = {
                 origin = "https://models.example";
                 codesBodies = false;
+                yieldsToTheLine = false;
               };
             }
           ];
         }
       ]);
+      yields =
+        account:
+        lib.hasInfix " --line card " (
+          lib.concatStringsSep " " (
+            lib.toList account.systemd.user.services.model-relay-agents.Service.ExecStart
+          )
+        );
       codes =
         account:
         lib.match ".* --coding ([a-z]+) .*" (
@@ -179,7 +198,7 @@ onLinux {
       needs = lib.toInt (lib.head drain) + lib.toInt (lib.head goodbyes) + spare;
     in
     holds "model-relay-runs-in-background-slice"
-      "model-relay is installed where no origin is named, lets other accounts ask, leaves its socket behind, hands the relay no lend's or control's socket by its source's name, runs without its socket or outside background.slice, forwards somewhere other than the origin named, sees more of the machine than its origin needs, is restarted by a switch, isn't reloaded as a hand-over to the build and flags it starts with, can't tell systemd its new main process, waits on its answers once stopped past what its stop timeout leaves for its goodbyes, keeps no more connections than its source's default or more than it takes, doesn't code bodies by default and send them as they came when told not to, or doesn't tell pi where it is."
+      "model-relay is installed where no origin is named, lets other accounts ask, leaves its socket behind, hands the relay no lend's or control's socket by its source's name, runs without its socket or outside background.slice, forwards somewhere other than the origin named, sees more of the machine than its origin needs, is restarted by a switch, isn't reloaded as a hand-over to the build and flags it starts with, can't tell systemd its new main process, waits on its answers once stopped past what its stop timeout leaves for its goodbyes, keeps no more connections than its source's default or more than it takes, doesn't code bodies by default and send them as they came when told not to, doesn't have agents yield to the line by default and not when told not to, or doesn't tell pi where it is."
       (
         !(bare.systemd.user.sockets ? model-relay-agents)
         && !(bare.systemd.user.sockets ? model-relay-lend)
@@ -259,6 +278,8 @@ onLinux {
         && service.SystemCallArchitectures or null == "native"
         && codes named == [ "on" ]
         && codes plainly == [ "off" ]
+        && yields named
+        && !(yields plainly)
         && named.systemd.user.sessionVariables.PI_PROXY_RELAY == "\${XDG_RUNTIME_DIR}/model-relay"
       );
 }

@@ -29,6 +29,10 @@ const AN_AGENTS_BODY: usize = 4 * 1024 * 1024;
 /// How long the agents' requests are given to reach the relay whole
 /// before the person's is sent.
 const REACHED_WITHIN: Duration = Duration::from_millis(500);
+/// How long three agents' requests take on a line full throughout, held
+/// at most the 3 s a send waits at a ping a second, with room for their
+/// bodies to go: well short of the 17 s their turns would take uncut.
+const CUT_TURNS_WITHIN: Duration = Duration::from_secs(6);
 
 /// A count of bytes the machine sent, moving as a full line's does until
 /// it's stopped, written whole each time so the relay never reads half.
@@ -160,5 +164,91 @@ async fn the_person_goes_first(through_the_lend: bool) {
     assert!(
         said.contains("; 2 of agents' sends were held"),
         "the two agents' requests after the first weren't said as held: {said}"
+    );
+}
+
+/// A line full for longer than a send may wait holds none past it, so the
+/// agents' turns, booked under the ceiling far into the future, are cut to
+/// the most a send waits and every request still goes up while it's full.
+#[tokio::test(flavor = "current_thread")]
+async fn no_agents_request_waits_past_the_most_a_turn_holds() {
+    let folder = tempfile::tempdir().expect("a folder for the count");
+    let sending = Sending::full(folder.path());
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let count = sending.count.to_string_lossy().into_owned();
+    let mut relay = Relay::start_with(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--ping-every", "1", "--line", &count],
+    );
+    relay.heard_by("the line is full", LISTENS_WITHIN);
+
+    let step = test_pace::Timed::start();
+    let agents: Vec<_> = ["/one", "/two", "/three"]
+        .into_iter()
+        .map(|path| {
+            let socket = relay.socket.clone();
+            let request = asked(&origin, path, AN_AGENTS_BODY, false);
+            tokio::spawn(async move { ask(&socket, request).await })
+        })
+        .collect();
+    let mut answered = Vec::new();
+    for agent in agents {
+        answered.push(agent.await.expect("the agent's ask").status);
+    }
+    let in_time = step.within(CUT_TURNS_WITHIN);
+    // Said before the count goes quiet, so the line was full throughout.
+    let said = relay.said();
+    sending.quiet();
+
+    assert!(
+        answered.iter().all(|status| *status == StatusCode::CREATED),
+        "an agent's request on a line full throughout wasn't answered, {answered:?}: {said}"
+    );
+    assert!(
+        in_time,
+        "the agents' requests on a line full throughout waited past their cut turns: it {}; \
+         {said}",
+        step.said(CUT_TURNS_WITHIN)
+    );
+    assert!(
+        !said.contains("the line has room again"),
+        "the line had room before the agents' requests went, so nothing cut their turns: {said}"
+    );
+}
+
+/// A count it can't read is said, and holds no request back, rather than
+/// guess the line full.
+#[tokio::test(flavor = "current_thread")]
+async fn a_count_it_cant_read_holds_no_request() {
+    let folder = tempfile::tempdir().expect("a folder with no count");
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let count = folder
+        .path()
+        .join("tx_bytes")
+        .to_string_lossy()
+        .into_owned();
+    let mut relay = Relay::start_with(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--ping-every", "1", "--line", &count],
+    );
+    relay.heard_by("can't read how much the machine sends", LISTENS_WITHIN);
+
+    let agent = ask(&relay.socket, asked(&origin, "/one", 5, false)).await;
+
+    let said = relay.said();
+    assert_eq!(
+        agent.status,
+        StatusCode::CREATED,
+        "an agent's request wasn't answered beside a count it couldn't read: {said}"
+    );
+    assert!(
+        !said.contains("the line is full"),
+        "a count it couldn't read was taken as a full line: {said}"
     );
 }

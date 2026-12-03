@@ -1274,7 +1274,9 @@ of main too, though by `fetchgit` in their `package.nix` rather than a
 git dependency, so a change to the kit doesn't rebuild the initrd and
 need the boot tests. model-relay pins it the same way, since a new build
 of it is handed the running relay at the next switch, which only an
-evening switch takes, so a kit change would otherwise wait for one.
+evening switch takes, so a kit change would otherwise wait for one; it
+pins the test pace its tests time their steps by too, for the same
+reason.
 Their `Cargo.toml` keeps the path, so cargo in the
 dev shell, and each crate's clippy check, still build them against the
 working copy's kit: a kit change that would break any of them fails
