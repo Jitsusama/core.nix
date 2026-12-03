@@ -32,8 +32,8 @@ pub type PatchId = fn(&Path, &str, &str) -> Option<String>;
 /// why it needs one after all. It's asked after only once the rounds
 /// found nothing, for the same reason as the mirrors: its asks go to
 /// GitHub and Nix, which may be slow.
-pub fn read_by_a_round(commit: &str, main: &str, files: &[String]) -> Result<(), String> {
-    read_in_repo(
+pub fn read_by_a_round(commit: &str, main: &str, files: &[String]) -> Result<(), Unread> {
+    judged_in_repo(
         Path::new("."),
         (commit, main, files),
         || seen::witnessed(&seen::rounds_folder()),
@@ -42,18 +42,60 @@ pub fn read_by_a_round(commit: &str, main: &str, files: &[String]) -> Result<(),
     )
 }
 
+/// A head no round of ours read, as ready takes it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unread {
+    /// It merges on its green gate all the same, its round beside it,
+    /// since a session of ours wrote all it changes.
+    Told(String),
+    /// It moves only flake.lock, to a pin that isn't one of our merged
+    /// commits, so it brings in code nobody of ours wrote or read, and
+    /// waits for a round.
+    Held(String),
+}
+
+impl Unread {
+    /// Why no round counts for the head, and for a held one what to do.
+    pub fn said(self) -> String {
+        match self {
+            Self::Told(said) | Self::Held(said) => said,
+        }
+    }
+}
+
+/// What ready says of a head [`Unread::Told`] by `said`: that it merges on
+/// its green gate, since Joel ruled on 2 December that our changes do, with
+/// the round beside it rather than before.
+pub fn merges_beside(said: &str) -> String {
+    format!(
+        "{said}; it merges on its green gate all the same, and a council (review_ask) at this \
+         head runs beside it, its findings the next change"
+    )
+}
+
+/// [`judged_in_repo`], told as what it says.
+fn read_in_repo(
+    repo: &Path,
+    head: (&str, &str, &[String]),
+    rounds: impl FnOnce() -> Result<HashSet<seen::Read>, String>,
+    mirrors: impl FnOnce() -> seen::Mirrored,
+    asks: &impl pins::Asks,
+) -> Result<(), String> {
+    judged_in_repo(repo, head, rounds, mirrors, asks).map_err(Unread::said)
+}
+
 /// [`read_by_a_round`] of `head`, its commit, main and files, in the repo
 /// at `repo`, with this machine's `rounds`, the `mirrors`, and `asks` to
 /// put a pin's questions to. Rounds that can't be read are taken as
 /// reading nothing, so a pin is still asked after, and a pin turned down
-/// is refused naming both why the rounds didn't do and why it doesn't.
-fn read_in_repo(
+/// is held naming both why the rounds didn't do and why it doesn't.
+fn judged_in_repo(
     repo: &Path,
     (commit, main, files): (&str, &str, &[String]),
     rounds: impl FnOnce() -> Result<HashSet<seen::Read>, String>,
     mirrors: impl FnOnce() -> seen::Mirrored,
     asks: &impl pins::Asks,
-) -> Result<(), String> {
+) -> Result<(), Unread> {
     let read = rounds().and_then(|rounds| {
         here_or_mirrored(rounds, mirrors, |rounds| {
             read_in(
@@ -76,11 +118,13 @@ fn read_in_repo(
             eprintln!("merge-net: {said}");
             Ok(())
         }
-        Some(pins::Pinned::Declined(why)) => Err(format!(
-            "{unread}; {} moves only flake.lock, but {why}",
+        Some(pins::Pinned::Declined(why)) => Err(Unread::Held(format!(
+            "{unread}; {} moves only flake.lock, but {why}, so it brings in code no session of \
+             ours wrote and waits for a round: ask a council (review_ask) at this head, and ask \
+             ready again once it's collected",
             short(commit)
-        )),
-        None => Err(unread),
+        ))),
+        None => Err(Unread::Told(unread)),
     }
 }
 

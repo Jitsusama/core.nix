@@ -358,10 +358,17 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
 /// Says when no review round of ours read `commit`, and lets it merge
 /// anyway. Joel ruled on 2 December that our changes merge once their gate
 /// is green, with the round running beside them and its findings landing as
-/// the next change, so an unread head is told, not held.
-fn round_beside(commit: &str, main: &str, files: &[String]) {
-    if let Err(said) = earlier::same::read_by_a_round(commit, main, files) {
-        eprintln!("merge-net: {said}");
+/// the next change, so an unread head is told, not held. A lock-only head
+/// whose pin isn't ours is held, since what it brings in nobody of ours
+/// wrote, and the `Err` says why.
+fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String> {
+    match earlier::same::read_by_a_round(commit, main, files) {
+        Ok(()) => Ok(()),
+        Err(earlier::same::Unread::Told(said)) => {
+            eprintln!("merge-net: {}", earlier::same::merges_beside(&said));
+            Ok(())
+        }
+        Err(earlier::same::Unread::Held(said)) => Err(said),
     }
 }
 
@@ -386,7 +393,10 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
-        round_beside(commit, main, files);
+        if let Err(said) = round_beside(commit, main, files) {
+            eprintln!("merge-net: {said}");
+            return ExitCode::FAILURE;
+        }
         if let Some(said) = train::gives_way(commit) {
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
@@ -523,7 +533,10 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
-            round_beside(commit, main, &files);
+            if let Err(said) = round_beside(commit, main, &files) {
+                eprintln!("merge-net: {said}");
+                return Ok(ExitCode::FAILURE);
+            }
             // A head behind main boards the train as one on it does
             // (`boarding.rs`), and one that can't is told why.
             if behind {
