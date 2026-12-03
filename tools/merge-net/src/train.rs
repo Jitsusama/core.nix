@@ -621,12 +621,12 @@ fn net_held(root: &Path) -> Option<crate::holds::Held> {
 /// 3 December a pause asked for a switch held the watch alone, since only
 /// the watch read it, and the train started a fresh run under it.
 fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
-    let Some(hold) = held() else {
+    let Some(first) = held() else {
         return false;
     };
     println!(
         "merge-net: {}, so the train starts no run until it goes",
-        hold.why
+        first.why
     );
     while held().is_some() {
         std::thread::sleep(HOLD_LOOK);
