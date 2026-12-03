@@ -116,10 +116,15 @@ pub fn plan_typed(
 /// spelt, and put back where it stood: `omni -n so ma li` is then
 /// refused in omni's own words, as `omni -n solum machine list` is,
 /// rather than the kit's, which would say omni takes no `-n` at all.
+/// A flag is one of those by the name its refusal would say, so `-vn`,
+/// refused as the `-n` it holds, is set aside as `-n` is.
 fn spelt(help: &Help, args: &[String], environment: &Environment) -> Vec<String> {
     let dashes = args.iter().position(|word| word == "--");
     let aside = |at: usize| {
-        dashes.is_none_or(|dashes| at < dashes) && HELD_BACK.contains(&args[at].as_str())
+        let word = &args[at];
+        dashes.is_none_or(|dashes| at < dashes)
+            && is_flag(word)
+            && HELD_BACK.contains(&flag_name(word).as_str())
     };
     let kept: Vec<String> = (0..args.len())
         .filter(|at| !aside(*at))

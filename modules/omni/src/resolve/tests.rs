@@ -45,6 +45,9 @@ fn a_word_cut_short_at_a_terminal_runs_what_the_whole_word_runs() {
             "--dry-run solum -y machine --no-input list",
         ),
         ("-n ra ee", "-n radix eero"),
+        // One run together with the -v omni reads is held back as well.
+        ("-vn so ma li", "-vn solum machine list"),
+        ("cell -vvy lis", "cell -vvy list"),
         // After the action a held flag is the command's, as typed.
         ("cell lis -n", "cell list -n"),
         // Past `--` nothing is omni's to set aside.
@@ -77,6 +80,8 @@ fn a_cut_after_a_flag_omni_holds_back_is_refused_in_omnis_words() {
         ("-n so ma li", "-n"),
         ("cell --yes lis", "--yes"),
         ("--no-input ra ee", "--no-input"),
+        ("-vn so ma li", "-n"),
+        ("cell -hvy lis", "-y"),
     ] {
         let typed: Vec<OsString> = words(line).into_iter().map(OsString::from).collect();
         let help = help_for(&table, &typed);
