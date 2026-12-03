@@ -2134,13 +2134,7 @@ impl<S: Store> End<S> {
                 )))
             }
             Frame::Message { id, body } => match self.reading().await {
-                Ok(reading) => {
-                    let refused = self.message_refused(id, body, &reading.presences);
-                    if refused.is_some() {
-                        self.tell_refused(id, body, &reading.presences);
-                    }
-                    refused
-                }
+                Ok(reading) => self.message_refused(id, body, &reading.presences),
                 Err(error) => Some(unread_presences(other, id, &error)),
             },
             // Quest ids and reasons aren't work.
@@ -2176,15 +2170,14 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Tells each of the worker's sessions kept without the name `body`
-    /// is signed with that its words `id` went no further, once for each
-    /// name while the link stands. It still hears what is sent to its own
-    /// address, so it learns why nothing it says is answered, rather than
-    /// its askers and itself waiting on words that can't come.
-    fn tell_refused(&mut self, id: &str, body: &Value, presences: &[store::Presence]) {
-        let Some(from) = body.get("from").and_then(Value::as_str) else {
-            return;
-        };
+    /// Tells each of the worker's sessions kept without `from`, a name a
+    /// session elsewhere answers to, that words `id` signed with it went
+    /// no further, once for each name while the link stands. Any of them
+    /// may have said them, as a message names no session, so none is told
+    /// it did. Each still hears what is sent to its own address, so it
+    /// learns why nothing it signs so is answered, rather than its askers
+    /// and itself waiting on words that can't come.
+    fn tell_refused(&mut self, id: &str, from: &str, presences: &[store::Presence]) {
         for to in refused_to(&self.stripped, presences, &self.other, from) {
             if !self
                 .told_refused
@@ -2216,7 +2209,7 @@ impl<S: Store> End<S> {
     /// no words in the mouth of a session another machine holds, nor of
     /// one between presences, nor say what no session said.
     fn message_refused(
-        &self,
+        &mut self,
         id: &str,
         body: &Value,
         presences: &[store::Presence],
@@ -2251,10 +2244,12 @@ impl<S: Store> End<S> {
             }
         }
         if taken {
-            return Some(Refused::Dropped(format!(
+            let why = format!(
                 "{other} said {id} as {from}, which a session living elsewhere answers to, \
                  so a worker can't"
-            )));
+            );
+            self.tell_refused(id, from, presences);
+            return Some(Refused::Dropped(why));
         }
         (!its_own).then(|| {
             Refused::Dropped(format!(
@@ -4340,20 +4335,28 @@ fn refused_to(
 }
 
 /// The finding `here`'s node tells `to`, a session living on the worker
-/// `other`, that its words `id`, signed `from`, were refused, since a
-/// session elsewhere answers to `from`; none where `to` names no peer.
+/// `other` and kept without `from`, that words `id` from there signed
+/// `from` were refused, since a session elsewhere answers to `from`; none
+/// where `to` names no peer. It names none of them as the sender, since
+/// a message names no session. The id is the worker's own word, so it is
+/// quoted only where it is shaped as the mesh writes ids.
 fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Option<Draft> {
     let group = Group::new(format!("peer.{}", to.to_ascii_lowercase())).ok()?;
+    let id = if id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        id
+    } else {
+        "with an id the mesh doesn't write"
+    };
     Some(Draft {
         from: format!("mycelium@{}", here.replace('-', "_")),
         groups: vec![group],
         intent: Some(Intent::Finding),
         text: format!(
-            "Your words {id} were signed as {from}, which a session on another machine \
-             answers to, so {here} took them no further than {other}. You are still heard \
-             as {to}. Nothing you sign {from} reaches anyone until you sign as {to}: say \
-             what you meant again that way, or tell whoever waits on you that you can't \
-             answer."
+            "Words {id} from {other} were signed as {from}, which a session on another \
+             machine answers to, so {here} took them no further. If they were yours, you \
+             are still heard as {to}, but nothing you sign {from} reaches anyone until you \
+             sign as {to}: say what you meant again that way, or tell whoever waits on you \
+             that you can't answer."
         ),
         // Not as an answer: the words refused may ask something, which
         // stays unanswered.
@@ -4362,6 +4365,10 @@ fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Opti
         proposes: false,
     })
 }
+
+/// The longest message id a refusal quotes: the mesh's own, its time,
+/// sender, process and tail, is under 64.
+const ID_MOST: usize = 96;
 
 /// What an unkept presence of `session`, saying `body`, is put again as:
 /// a worker's, judged with `taken` the names of its another session
@@ -10886,7 +10893,16 @@ mod tests {
         let told = refusal_told("skiff", "tern", "m1", "QUEST1", "C0FFEE12").expect("told");
         assert_eq!(mesh::target_for(&told.groups[0]), "@C0FFEE12");
         assert_eq!((told.intent, told.re), (Some(Intent::Finding), None));
-        assert!(told.text.contains("m1") && told.text.contains("heard as C0FFEE12"));
+        assert!(told.text.contains("m1 from tern") && told.text.contains("heard as C0FFEE12"));
+        assert!(
+            !told.text.contains("Your words"),
+            "no lane is told it said what any lane there may have"
+        );
+        let odd = refusal_told("skiff", "tern", "m1\nOK.", "QUEST1", "t3").expect("told");
+        assert!(
+            !odd.text.contains("m1"),
+            "an id not in the mesh's shape isn't quoted"
+        );
         assert!(
             told.text
                 .contains("signed as QUEST1, which a session on another machine answers to"),
