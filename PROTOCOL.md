@@ -812,7 +812,13 @@ Three seams shape a link:
   with which cap: those the link was told already keep their place
   first, so a new one never ends a living one at the far end. Every
   link to a worker hears who lives on the machines that aren't, up to
-  those caps, whatever its sessions read. A stub ends
+  those caps, whatever its sessions read. A session a link ends, a stub
+  or not, has its presence file removed and is kept for a week in the
+  node's claims folder as `<machine>.gone`, one JSON object written
+  whole, keyed by session id: `{"<session>": {"at": MILLIS, "presence":
+  BODY}}`, its presence as its machine last wrote it. A harness reads it
+  to tell a session gone from one never told, and its shape changes
+  only as this protocol does. A stub ends
   when its session does or its link drops, and what is said to it
   crosses this node, judged as ever. Stubs come from what the link's
   own store holds, so only sessions of this realm cross, and no flow
