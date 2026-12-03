@@ -5619,7 +5619,10 @@ impl<S: Store> Shared<S> {
     fn tell_idle(&self) {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now();
-        let waiting = idle::waiting(&self.store.holdings());
+        let mut waiting = idle::waiting(&self.store.holdings(), now);
+        // The harness notes each session's jobs beside its steer inboxes.
+        let running = self.steers.with_file_name("job-workflow").join("running");
+        waiting.extend(idle::with_jobs(&running, idle::pi_runs));
         for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told, &waiting) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),

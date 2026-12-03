@@ -21,8 +21,11 @@
 //! 3 Dec 2026 a watch out for five hours was told as idle, its owner
 //! ended it as the notice offered, and the watch was dark for 28
 //! minutes. So a lane holding the lease the harness claims for each
-//! background command it hands off ([`waiting`]), or whose presence
-//! lists what it `waits` on, is never told.
+//! background command it hands off ([`waiting`]), one this machine's
+//! harness notes jobs out for, as a wait, a fleet or a round
+//! ([`with_jobs`]), or one whose presence lists what it `waits` on, is
+//! never told. Leases don't cross links and the notes are this
+//! machine's, so a lane elsewhere is judged by its presence alone.
 //!
 //! Only the node of the machine where a cell runs tells it, so a start
 //! relayed from one machine and booked on both is told once. An owner
@@ -31,6 +34,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
@@ -41,6 +46,10 @@ use crate::record::{Session, State};
 /// How the harness opens the subject of the lease it claims for each
 /// background command a session hands off, given up as the command ends.
 const BACKGROUND: &str = "background ";
+
+/// The clock ticks a second a process's start is counted in (Linux's
+/// `USER_HZ`).
+const TICKS_A_SECOND: i64 = 100;
 
 /// How long a lane sits idle before its cells are told: half an hour, the
 /// mark past which hubs treat a quiet lane as stalled.
@@ -116,8 +125,10 @@ struct Idle<'a> {
 
 /// The sessions waiting on a command of their own, by id: each whose
 /// holding among `holdings`, the mesh's lease files, holds a heavy lease
-/// the harness claimed for a background command.
-pub fn waiting(holdings: &[Value]) -> HashSet<String> {
+/// the harness claimed for a background command, not lapsed by `now`,
+/// since one a crashed pi left would otherwise keep its lane from being
+/// told for good.
+pub fn waiting(holdings: &[Value], now: jiff::Timestamp) -> HashSet<String> {
     holdings
         .iter()
         .filter(|holding| {
@@ -130,10 +141,66 @@ pub fn waiting(holdings: &[Value]) -> HashSet<String> {
                         && lease["subject"]
                             .as_str()
                             .is_some_and(|subject| subject.starts_with(BACKGROUND))
+                        && lease["until"]
+                            .as_str()
+                            .and_then(|until| until.parse::<jiff::Timestamp>().ok())
+                            .is_none_or(|until| until > now)
                 })
         })
         .filter_map(|holding| holding["session"].as_str().map(str::to_owned))
         .collect()
+}
+
+/// The sessions of this machine with jobs out, by id: each whose note in
+/// `running`, the folder where the harness notes the jobs each session has
+/// out, lists one and names as its owner a pi that `runs` says still runs
+/// as started at the second the note says. A note covers what no lease
+/// does, as a plain wait, a fleet or a review round, and it outlives no
+/// pi, as a pid reused started at another second.
+pub fn with_jobs(running: &Path, runs: impl Fn(i64, Option<i64>) -> bool) -> HashSet<String> {
+    let Ok(folder) = fs::read_dir(running) else {
+        return HashSet::new();
+    };
+    folder
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            if path.extension().is_none_or(|extension| extension != "json") {
+                return None;
+            }
+            let session = path.file_stem()?.to_str()?.to_owned();
+            let note: Value = serde_json::from_str(&fs::read_to_string(&path).ok()?).ok()?;
+            let out = note["jobs"].as_array().is_some_and(|jobs| !jobs.is_empty());
+            let owner = note["owner"].as_i64().filter(|owner| *owner > 0)?;
+            (out && runs(owner, note["started"].as_i64())).then_some(session)
+        })
+        .collect()
+}
+
+/// Whether process `pid` runs, as started at `started`, in seconds since
+/// the epoch, where the system says when it started, as the harness
+/// judges its own notes.
+pub fn pi_runs(pid: i64, started: Option<i64>) -> bool {
+    let there = i32::try_from(pid)
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .is_some_and(|pid| rustix::process::test_kill_process(pid).is_ok());
+    there && started.is_none_or(|started| started_second(pid).is_none_or(|now| now == started))
+}
+
+/// When process `pid` started, in seconds since the epoch, where procfs
+/// says: its boot's second, from `btime`, and its start's clock ticks, at
+/// the hundred a second every Linux on x86 and Arm counts in.
+fn started_second(pid: i64) -> Option<i64> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // The command's name, in parentheses, may hold spaces, so the fields
+    // are counted from the last `)`: the start is the 22nd, the 20th after.
+    let ticks: i64 = stat[stat.rfind(')')? + 1..]
+        .split_whitespace()
+        .nth(19)?
+        .parse()
+        .ok()?;
+    Some(super::standing::began()? / 1000 + ticks / TICKS_A_SECOND)
 }
 
 /// The notices due at `now` for `sessions`, as the node on `machine` sees
@@ -349,7 +416,8 @@ mod tests {
     fn a_lane_waiting_on_a_command_of_its_own_is_never_told() {
         // Proves a lane holding the lease the harness claims for a
         // background command, or whose presence says it waits, is left
-        // out, while one holding only another heavy lease is told.
+        // out, while one holding only another heavy lease, or a lapsed
+        // one a crashed pi left, is told.
         let mut said_waits = lane("C3D4E5F6", "2c3d4e5f", "P9R1KI", 45);
         said_waits.presence = json!({"waits": [{"job": "j3", "command": "sleep 9"}],
                                      "usage": {"turns": {"last": {"at": ago(45)}}}})
@@ -359,22 +427,67 @@ mod tests {
             lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45),
             lane("B2C3D4E5", "1b2c3d4e", "P9R1KI", 45),
             said_waits,
+            lane("D4E5F6A7", "3d4e5f6a", "P9R1KI", 45),
         ];
-        let holding = |session: &str, subject: &str| {
+        let holding = |session: &str, subject: &str, until: i64| {
             json!({"session": session, "leases": [{"kind": "heavy", "subject": subject,
-                    "since": ago(45), "until": ago(-15), "why": "bash watch.sh 18000"}]})
+                    "since": ago(45), "until": ago(until), "why": "bash watch.sh 18000"}]})
         };
-        let waiting = waiting(&[
-            holding("a1b2c3d4", "background j74: bash watch.sh 18000"),
-            holding("b2c3d4e5", "nix build"),
-        ]);
+        let waiting = waiting(
+            &[
+                holding("a1b2c3d4", "background j74: bash watch.sh 18000", -15),
+                holding("b2c3d4e5", "nix build", -15),
+                holding("d4e5f6a7", "background j75: bash watch.sh 60", 5),
+            ],
+            now(),
+        );
 
         let told = super::notices(&sessions, "kestrel", now(), &Told::default(), &waiting);
 
         assert_eq!(told.len(), 1, "one notice: {told:?}");
         assert!(told[0].text.contains("B2C3D4E5"), "{}", told[0].text);
+        assert!(told[0].text.contains("D4E5F6A7"), "{}", told[0].text);
         assert!(!told[0].text.contains("A1B2C3D4"), "{}", told[0].text);
         assert!(!told[0].text.contains("C3D4E5F6"), "{}", told[0].text);
+    }
+
+    #[test]
+    fn a_session_whose_pi_notes_jobs_out_is_waiting() {
+        // Proves a session is waiting while the harness's note lists a job
+        // and names a pi still running as started then, and not once its
+        // jobs are done, its pi has gone, or its pid started another time.
+        let running = tempfile::tempdir().expect("a folder");
+        let note = |session: &str, owner: i64, jobs: &[&str]| {
+            let jobs: Vec<Value> = jobs
+                .iter()
+                .map(|id| json!({"id": id, "label": "x"}))
+                .collect();
+            let body = json!({"owner": owner, "started": 1_794_877_425, "jobs": jobs});
+            fs::write(
+                running.path().join(format!("{session}.json")),
+                body.to_string(),
+            )
+            .expect("a note");
+        };
+        note("s-wren", 41, &["j3"]);
+        note("s-tern", 41, &[]);
+        note("s-gone", 42, &["j4"]);
+        note("s-reused", 43, &["j5"]);
+        fs::write(running.path().join("s-odd.txt"), "{}").expect("a stray");
+        let runs = |pid: i64, started: Option<i64>| match pid {
+            41 => started == Some(1_794_877_425),
+            43 => started == Some(1_794_000_000),
+            _ => false,
+        };
+
+        let waiting = with_jobs(running.path(), runs);
+
+        assert_eq!(waiting, HashSet::from(["s-wren".to_owned()]));
+        assert!(with_jobs(&running.path().join("none"), runs).is_empty());
+        assert!(
+            pi_runs(i64::from(std::process::id()), None),
+            "this test's own process runs"
+        );
     }
 
     /// The notices for `sessions` on kestrel, each marked sent.

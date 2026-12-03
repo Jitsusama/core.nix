@@ -3539,7 +3539,14 @@ Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,
 waiting on nothing its person must answer (no `wants`), and idle for
 30 minutes or more since its last turn ended, by its presence's
-`usage.turns.last.at`, else its `since`, else its `at`. Its cells are
+`usage.turns.last.at`, else its `since`, else its `at`. A session
+waiting on work of its own is no such lane: one holding a heavy lease
+whose subject opens with the word `background` and whose `until`
+hasn't passed,
+one whose harness note in `job-workflow/running/<session>.json` lists
+a job and names as `owner` a pi still running as `started`, or one
+whose presence lists what it `waits` on. Leases and notes are read on
+the node's own machine only. Its cells are
 its `started_by` and its `owner`, each where it reads as an address.
 The node tells only a cell running as a session on its own machine,
 so a start relayed and booked on two machines is told once, and an
