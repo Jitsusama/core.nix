@@ -1,7 +1,8 @@
 //! When a step says it starts: a step such as F8TT8O's "Judge the choice
 //! live at Thu 19 09:00" on 19 November is no step to wake its cell to, or
 //! to count it idle on, until that moment passes. Only a start counts, said
-//! with "at" or "after" before a weekday, a day of the month and a time; a
+//! with "at" or "after" before a weekday, a day of the month, perhaps its
+//! month, and a time, as "after Thu 3 Dec 09:00" said on 2 December; a
 //! due date, "by Thu 19 12:00" or a bare "Thu 19 18:00, once hubs land", is
 //! work that could be done now, so it stays a step to wake to. A cell
 //! writes its own step, so a start honoured holds back every word of its
@@ -26,9 +27,10 @@ const LOOKED: i64 = 13;
 const AHEAD_AT_MOST: i64 = 3 * 24 * 3600;
 
 /// When `step` says it starts, in seconds, its weekday and day of the
-/// month read as the date within `LOOKED` days of `now` in `tz` that has
-/// both; none where it says no start, the date and time don't make one,
-/// or it is over `AHEAD_AT_MOST` ahead.
+/// month, and its month where it names one, read as the date within
+/// `LOOKED` days of `now` in `tz` that has them all; none where it says no
+/// start, the date and time don't make one, or it is over
+/// `AHEAD_AT_MOST` ahead.
 #[must_use]
 pub fn starts(step: &str, now: i64, tz: &TimeZone) -> Option<i64> {
     let words: Vec<&str> = step.split_whitespace().collect();
@@ -36,14 +38,18 @@ pub fn starts(step: &str, now: i64, tz: &TimeZone) -> Option<i64> {
         .ok()?
         .to_zoned(tz.clone())
         .date();
-    words.windows(4).find_map(|w| {
-        if !STARTS.contains(&w[0].to_ascii_lowercase().as_str()) {
+    (0..words.len()).find_map(|at| {
+        let w = &words[at..];
+        if !STARTS.contains(&w.first()?.to_ascii_lowercase().as_str()) {
             return None;
         }
-        let weekday = weekday(w[1])?;
-        let day = day(w[2])?;
-        let (hour, minute) = time(w[3])?;
-        let date = nearest(today, weekday, day)?;
+        let weekday = weekday(w.get(1)?)?;
+        let day = day(w.get(2)?)?;
+        let (month, (hour, minute)) = match time(w.get(3)?) {
+            Some(clock) => (None, clock),
+            None => (Some(month(w.get(3)?)?), time(w.get(4)?)?),
+        };
+        let date = nearest(today, weekday, day).filter(|d| month.is_none_or(|m| d.month() == m))?;
         let start = date.at(hour, minute, 0, 0).to_zoned(tz.clone()).ok()?;
         Some(start.timestamp().as_second()).filter(|at| *at - now <= AHEAD_AT_MOST)
     })
@@ -65,6 +71,30 @@ fn weekday(word: &str) -> Option<Weekday> {
     .into_iter()
     .find(|(name, _)| word.len() >= 3 && name.starts_with(word))
     .map(|(_, day)| day)
+}
+
+/// A month from its name or its first three letters, in any case, with
+/// any punctuation after it.
+fn month(word: &str) -> Option<i8> {
+    let word = word.to_ascii_lowercase();
+    let word = word.trim_end_matches(|c: char| !c.is_ascii_alphabetic());
+    [
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+    ]
+    .into_iter()
+    .position(|name| word.len() >= 3 && name.starts_with(word))
+    .and_then(|at| i8::try_from(at + 1).ok())
 }
 
 /// A day of the month from "19", with anything after its digits: "19's",
@@ -144,6 +174,57 @@ mod tests {
                 "{step:?} gave no start that evening"
             );
         }
+    }
+
+    /// 18:00 on Wednesday 2 December 2026 in Toronto, in seconds.
+    const WED_2_DEC_1800: i64 = 1_796_252_400;
+
+    #[test]
+    fn a_start_naming_its_month_starts_then() {
+        // The paused steps of 2 December, woken overnight as idle since
+        // the month after the day hid the start.
+        assert_eq!(
+            starts(
+                "Carry on after Thu 3 Dec 09:00, once the pause lifts",
+                WED_2_DEC_1800,
+                &toronto(),
+            ),
+            Some(WED_2_DEC_1800 + 15 * 3600),
+            "09:00 the next morning"
+        );
+        assert_eq!(
+            starts(
+                "Judge it at Thursday 3 December, 09:00",
+                WED_2_DEC_1800,
+                &toronto()
+            ),
+            Some(WED_2_DEC_1800 + 15 * 3600),
+            "a month written with a comma after it"
+        );
+        assert_eq!(
+            starts(
+                "Judge it at Thu 3 December 09:00.",
+                WED_2_DEC_1800,
+                &toronto()
+            ),
+            Some(WED_2_DEC_1800 + 15 * 3600),
+            "the month spelt out"
+        );
+        assert_eq!(
+            starts("Judge it at Thu 3 Nov 09:00", WED_2_DEC_1800, &toronto()),
+            None,
+            "a month the date isn't in says no start"
+        );
+        assert_eq!(
+            starts("Judge it at Thu 3 Decem 09:00", WED_2_DEC_1800, &toronto()),
+            Some(WED_2_DEC_1800 + 15 * 3600),
+            "a month's name cut short"
+        );
+        assert_eq!(
+            starts("Judge it at Thu 3 Dex 09:00", WED_2_DEC_1800, &toronto()),
+            None,
+            "a word that is no month says no start"
+        );
     }
 
     #[test]
