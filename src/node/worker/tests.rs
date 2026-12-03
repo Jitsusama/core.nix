@@ -543,7 +543,17 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
-    store.start_here("01a1", presence("01a1", "4UHC5Q"), true);
+    // The reading lane's own session runs in hold 5e551011, as its pid
+    // 4242 does; another lane's here says what it was told and said.
+    let mut own = presence("01a1", "4UHC5Q");
+    own[crate::mesh::HELD_AS] = json!("5e551011");
+    store.start_here("01a1", own, true);
+    let mut another = presence("01b2", "OTHER1");
+    another["cwd"] = json!("/world/trees/other");
+    another["title"] = json!("Another Lane");
+    another["said"] = json!("a word of its own");
+    another["prompt"] = json!("what it was told");
+    store.start_here("01b2", another, true);
     let mut far = presence("02f9", "FAR001");
     far["machine"] = json!("tern");
     store
@@ -557,7 +567,11 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
             let mut reader = Client::connect(&worker);
             let read = reader.ask(&json!({"Cells": {}}));
             let sessions = read["Ok"]["Cells"]["sessions"].as_array().cloned();
-            if sessions.is_some_and(|sessions| sessions.iter().any(|one| one["id"] == "01a1")) {
+            let both = |sessions: &Vec<Value>| {
+                sessions.iter().any(|one| one["id"] == "01a1")
+                    && sessions.iter().any(|one| one["address"] == "OTHER1")
+            };
+            if sessions.is_some_and(|sessions| both(&sessions)) {
                 break read["Ok"]["Cells"].clone();
             }
             assert!(
@@ -578,6 +592,27 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
             sessions.iter().all(|one| one["machine"] == "skiff"),
             "no session of another machine's: {cells}"
         );
+        let own = sessions
+            .iter()
+            .find(|one| one["id"] == "01a1")
+            .expect("its own");
+        assert_eq!(
+            own.pointer("/presence/heldAs"),
+            Some(&json!("5e551011")),
+            "its own record is whole: {own}"
+        );
+        let another = sessions
+            .iter()
+            .find(|one| one["address"] == "OTHER1")
+            .expect("another lane's");
+        let mut fields: Vec<&String> = another.as_object().expect("a record").keys().collect();
+        fields.sort();
+        assert_eq!(
+            fields,
+            ["address", "cwd", "machine", "state", "title"],
+            "another lane's is who and where it is alone: {another}"
+        );
+        assert_eq!(another["cwd"], "/world/trees/other", "and where it works");
         assert_eq!(
             cells.get("teams"),
             None,
