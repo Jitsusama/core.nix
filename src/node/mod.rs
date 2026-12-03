@@ -4179,6 +4179,9 @@ struct Inner {
     /// ([`passes_over`]), and no agent's start passes it over for the
     /// person's; kept only while the node runs.
     passed_over: HashMap<(String, bool), (i64, String)>,
+    /// When this node first heard each kit its machines carry, so work
+    /// needing a cloud machine goes first to the newest.
+    kits: placement::Kits,
 }
 
 /// What a node sees bringing its ended sessions back, for judging a
@@ -5293,7 +5296,10 @@ impl<S: Store> Shared<S> {
             .map(|worker| worker.uid)
             .filter(|uid| *uid != rustix::process::geteuid().as_raw());
         let said = Arc::<Said>::default();
-        let inner = Arc::new(Mutex::new(Inner::after(&flows, &hello.realm)));
+        let inner = Arc::new(Mutex::new(Inner {
+            kits: placement::Kits::at(runs.journal.with_file_name("kits.tsv")),
+            ..Inner::after(&flows, &hello.realm)
+        }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
         let (judged, judgements) = mpsc::unbounded_channel();
@@ -7299,8 +7305,8 @@ impl<S: Store> Shared<S> {
                     &keeping,
                 ));
             }
-            let kits = placement::Kits::default();
-            let decision = placement::decide_newest(work, &machines, &loads, &refused, &kits);
+            inner.kits.hear(&machines, now);
+            let decision = placement::decide_newest(work, &machines, &loads, &refused, &inner.kits);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))

@@ -944,19 +944,89 @@ pub struct Kits {
 
 impl Kits {
     /// The kits heard as kept in `file`, each line a time and a path.
+    /// One it can't read is said, and its kits are heard afresh.
     #[must_use]
     pub fn at(file: std::path::PathBuf) -> Self {
+        let mut heard = BTreeMap::new();
+        match std::fs::read_to_string(&file) {
+            Ok(kept) => {
+                for (at, path) in kept.lines().filter_map(|line| line.split_once('\t')) {
+                    if let Ok(at) = at.parse() {
+                        heard.entry(path.to_owned()).or_insert(at);
+                    }
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => said!(
+                "the kits this node heard can't be read from {}: {error}",
+                file.display()
+            ),
+        }
         Self {
             file: Some(file),
-            heard: BTreeMap::new(),
+            heard,
         }
     }
 
     /// Notes each kit `machines` carry, a refused one aside, as first
-    /// heard `now` where it wasn't heard before.
+    /// heard `now` where it wasn't heard before, and keeps it in its file.
+    /// One it can't keep there is said, and kept while the node runs.
     pub fn hear(&mut self, machines: &[Machine], now: jiff::Timestamp) {
-        let _ = (machines, now);
+        use std::io::Write as _;
+        let mut new = String::new();
+        for kit in machines.iter().filter_map(|one| one.kit.as_ref()) {
+            if kit.refused.is_some() || self.heard.contains_key(&kit.path) {
+                continue;
+            }
+            self.heard.insert(kit.path.clone(), now);
+            // A path that would break its line is kept in memory alone.
+            if !kit.path.contains(['\t', '\n']) {
+                new.push_str(&now.to_string());
+                new.push('\t');
+                new.push_str(&kit.path);
+                new.push('\n');
+            }
+        }
+        let Some(file) = self.file.as_ref().filter(|_| !new.is_empty()) else {
+            return;
+        };
+        let kept = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(file)
+            .and_then(|mut kept| kept.write_all(new.as_bytes()));
+        if let Err(error) = kept {
+            said!(
+                "the kits this node heard aren't kept past it in {}: {error}",
+                file.display()
+            );
+        }
     }
+
+    /// How new the kit `machine` carries is, as `work` weighs it.
+    fn newness(&self, work: &Work, machine: &Machine) -> Newness {
+        if !work.needs.contains(&Need::Cloud) {
+            return Newness::Unheard;
+        }
+        match &machine.kit {
+            Some(kit) if kit.refused.is_some() => Newness::Refused,
+            Some(kit) => self
+                .heard
+                .get(&kit.path)
+                .map_or(Newness::Unheard, |at| Newness::Heard(*at)),
+            None => Newness::Unheard,
+        }
+    }
+}
+
+/// How new a machine's kit is, least first: refused, never heard, then
+/// heard, first heard latest last. Work needing no cloud machine weighs
+/// no kit, so each machine is alike to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Newness {
+    Refused,
+    Unheard,
+    Heard(jiff::Timestamp),
 }
 
 /// As [`decide`], each machine named in `refused` refused for its reasons
@@ -983,7 +1053,6 @@ pub fn decide_newest(
     refused: &[Miss],
     kits: &Kits,
 ) -> Decision {
-    let _ = kits;
     let mut draw = |many: usize| {
         // Each `RandomState` is seeded afresh, so its hash of nothing is a
         // fresh draw.
@@ -995,7 +1064,7 @@ pub fn decide_newest(
         work,
         machines,
         loads,
-        refused,
+        (refused, kits),
         now,
         &mut draw,
         &Weights::STARTING,
@@ -1012,7 +1081,17 @@ fn place_at(
     now: jiff::Timestamp,
     pick: &mut dyn FnMut(usize) -> usize,
 ) -> Placement {
-    decide_at(work, machines, loads, &[], now, pick, &Weights::STARTING).placement
+    let unheard = (&[][..], &Kits::default());
+    decide_at(
+        work,
+        machines,
+        loads,
+        unheard,
+        now,
+        pick,
+        &Weights::STARTING,
+    )
+    .placement
 }
 
 /// Decides where `work` would go among `machines` as of `now`, weighed by
@@ -1027,17 +1106,27 @@ pub fn decide_as(
     now: jiff::Timestamp,
     weights: &Weights,
 ) -> Decision {
-    decide_at(work, machines, loads, refused, now, &mut |_| 0, weights)
+    let unheard = Kits::default();
+    decide_at(
+        work,
+        machines,
+        loads,
+        (refused, &unheard),
+        now,
+        &mut |_| 0,
+        weights,
+    )
 }
 
 /// Decides where `work` goes among `machines` as of `now`, weighed by
-/// `weights`, each named in `refused` refused besides, with `pick`
-/// choosing which of the machines near the best, given how many, takes it.
+/// `weights`, each named in `refused` refused besides and work needing a
+/// cloud machine weighing the `kits` heard, with `pick` choosing which of
+/// the machines near the best, given how many, takes it.
 fn decide_at(
     work: &Work,
     machines: &[Machine],
     loads: &Loads,
-    refused: &[Miss],
+    (refused, kits): (&[Miss], &Kits),
     now: jiff::Timestamp,
     pick: &mut dyn FnMut(usize) -> usize,
     weights: &Weights,
@@ -1066,23 +1155,27 @@ fn decide_at(
             judged
         })
         .collect();
+    let newness: Vec<Newness> = machines.iter().map(|one| kits.newness(work, one)).collect();
     // Machines that qualify, by their tier first, then by how many
-    // preferences each meets, earliest most, then by the headroom it has,
+    // preferences each meets, earliest most, then, for work needing a
+    // cloud machine, by how new its kit is, then by the headroom it has,
     // then by name. Of the best and those as good but for headroom within
     // the band, one at random, so asks alike spread rather than herd.
     let mut ranked: Vec<usize> = (0..judged.len())
         .filter(|&at| judged[at].hard.is_empty())
         .collect();
     ranked.sort_by(|&one, &other| {
+        let newer = newness[other].cmp(&newness[one]);
         let (one, other) = (&judged[one], &judged[other]);
         rank(one)
             .cmp(&rank(other))
             .then_with(|| other.preferred.cmp(&one.preferred))
+            .then(newer)
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.name.cmp(&other.name))
     });
-    let near: Vec<usize> = ranked.first().map_or_else(Vec::new, |&best| {
-        let best = &judged[best];
+    let near: Vec<usize> = ranked.first().map_or_else(Vec::new, |&first| {
+        let best = &judged[first];
         ranked
             .iter()
             .copied()
@@ -1090,6 +1183,7 @@ fn decide_at(
                 let one = &judged[at];
                 rank(one) == rank(best)
                     && one.preferred == best.preferred
+                    && newness[at] == newness[first]
                     && one.headroom >= best.headroom - weights.near_best
             })
             .collect()
@@ -1748,7 +1842,7 @@ pub(crate) mod tests {
             &work,
             &realm,
             &Loads::new(),
-            &[],
+            (&[], &Kits::default()),
             now(),
             &mut first,
             &Weights::STARTING,
@@ -1869,7 +1963,7 @@ pub(crate) mod tests {
                 &needing(Vec::new()),
                 &[cool.clone(), hot.clone()],
                 &loads,
-                &[],
+                (&[], &Kits::default()),
                 now(),
                 &mut first,
                 weights,
@@ -2545,7 +2639,7 @@ pub(crate) mod tests {
             &needing(Vec::new()),
             &[kestrel.clone(), osprey.clone()],
             &Loads::new(),
-            &[],
+            (&[], &Kits::default()),
             now(),
             &mut first,
             &Weights::STARTING,
@@ -3231,7 +3325,7 @@ pub(crate) mod tests {
             &needing(Vec::new()),
             &[stale, tern],
             &Loads::new(),
-            &[],
+            (&[], &Kits::default()),
             now(),
             &mut first,
             &Weights::STARTING,
@@ -3411,7 +3505,7 @@ pub(crate) mod tests {
             &needing(Vec::new()),
             &[odd, pressed_odd, unknown],
             &Loads::new(),
-            &[],
+            (&[], &Kits::default()),
             now(),
             &mut first,
             &Weights::STARTING,

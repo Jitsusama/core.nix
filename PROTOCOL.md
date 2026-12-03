@@ -2804,8 +2804,13 @@ older than the field ranks it as any machine. A `memory_full` or
 to the rest of its ceiling; so does a node placing work that is older
 than the part, so in a realm of mixed builds each part holds only for
 work begun on a node that reads it. Within a tier, the most
-preferences met goes first,
-then the most headroom, then by name; of the first and each as good but
+preferences met goes first; then, for work needing `"cloud"`, the
+machine whose kit path this node first heard latest, as the newest,
+a kit never heard after every one heard and a refused kit last; then
+the most headroom, then by name. The node keeps when it first heard
+each kit in `kits.tsv` beside `runs.jsonl`, a line of a time and a path
+each, so a restart ties none it had heard; a replay weighs no kit. Of
+the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
 so asks alike spread rather than herd. Headroom is one sum, its weights
 named in `src/placement.rs` to be tuned:
