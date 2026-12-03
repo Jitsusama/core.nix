@@ -128,18 +128,24 @@ pub fn plain_commit(commit: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-/// Whether `quest` is a quest's id, `QEST-YYYYMMDD-XXXXXX`.
+/// Whether `quest` is a quest's id, bare (`XXXXXX`) as the harness now
+/// mints one, or whole (`QEST-YYYYMMDD-XXXXXX`).
 #[must_use]
 pub fn plain_quest(quest: &str) -> bool {
+    let short = |id: &str| {
+        id.len() == 6
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
+    };
     let parts: Vec<&str> = quest.split('-').collect();
-    matches!(
-        parts.as_slice(),
-        ["QEST", date, id]
-            if date.len() == 8
-                && date.bytes().all(|byte| byte.is_ascii_digit())
-                && id.len() == 6
-                && id.bytes().all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
-    )
+    match parts.as_slice() {
+        [id] => short(id),
+        ["QEST", date, id] => {
+            date.len() == 8 && date.bytes().all(|byte| byte.is_ascii_digit()) && short(id)
+        }
+        _ => false,
+    }
 }
 
 /// Whether `session` is a mesh address: six capitals and digits, as a
@@ -471,6 +477,22 @@ mod tests {
         ];
         for text in refused {
             assert!(Request::parse(&text).is_err(), "{text} should be refused");
+        }
+    }
+
+    #[test]
+    fn a_quest_minted_bare_asks_a_gate_as_a_whole_one_does() {
+        let bare = Request {
+            quest: "F0BKO3".to_owned(),
+            ..asked()
+        };
+        assert_eq!(
+            Request::parse(&bare.json()),
+            Ok(bare),
+            "a bare quest's request should read back whole"
+        );
+        for strange in ["f0bko3", "F0BKO", "PLAN-20261115-ABC123", "..", "F0BKO3/"] {
+            assert!(!plain_quest(strange), "{strange:?} shouldn't be a quest");
         }
     }
 

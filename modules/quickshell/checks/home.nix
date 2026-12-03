@@ -315,6 +315,7 @@
         "WaitingOnYou.qml" = ../WaitingOnYou.qml;
         "Waiting.js" = ../Waiting.js;
         "PiSource.js" = ../PiSource.js;
+        "QuestId.js" = ../QuestId.js;
         "Daemon.qml" = ../Daemon.qml;
         "Hearing.js" = ../Hearing.js;
         "Mending.js" = ../Mending.js;

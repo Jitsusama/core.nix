@@ -1,8 +1,8 @@
 // What only Joel can do, run in Qt's own JavaScript engine, the one the
 // shell runs it in. The `needs-you-is-true` check copies Waiting.js, the
 // PiSource.js it compares by, launcher/NeedsYou.js and the Ago.js it says a
-// span by beside this file
-// and runs `qml -platform offscreen waiting-on-you.qml`.
+// span by beside this file, with the QuestId.js Waiting.js checks a quest's
+// id by, and runs `qml -platform offscreen waiting-on-you.qml`.
 // The files are those the agents kept on 2026-10-26, cut to what's read,
 // when Waiting on You counted eleven things and three were Joel's to do,
 // and one written as mesh_wait writes them since 2026-10-30 (v 2), each
@@ -10,6 +10,7 @@
 import QtQuick
 import "Waiting.js" as Waiting
 import "NeedsYou.js" as NeedsYou
+import "QuestId.js" as QuestId
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -221,6 +222,10 @@ QtObject {
             ["keys", "suspend-sitting", "reboot-sitting", "tuple-pointer"]);
         expect("a quest not known yet keeps its items",
             Waiting.sorted(served(files), {}, unsaid, unfound).later.length, 5);
+        expect("a quest minted bare that's ended keeps nothing waiting",
+            ids(Waiting.sorted(served({ "/w/F0BKO3.json": { quest: "F0BKO3",
+                items: [{ id: "bare", title: "Bare", ready: true }] } }),
+                { F0BKO3: { status: "concluded" } }, unsaid, unfound).now), []);
 
         // The index's word on each quest named: its status and title while
         // it's open, null once it's gone, and nothing before the node has
@@ -233,6 +238,13 @@ QtObject {
                 "QEST-20261011-2HN63P": null });
         expect("nothing is known before the node answers",
             Waiting.owners(null, ["QEST-20261025-M4RL61"]), {});
+        expect("a short id is found under the long key it ends, and one held nowhere is unknown",
+            Waiting.owners(index, ["M4RL61", "TESTQA"]),
+            { M4RL61: { status: "active", title: "Hardware" } });
+        expect("a wait file named by six capitals the index doesn't hold keeps its items",
+            ids(Waiting.sorted(served({ "/w/TESTQA.json": { quest: "TESTQA",
+                items: [{ id: "kept", title: "Kept", ready: true }] } }),
+                Waiting.owners(index, ["TESTQA"]), unsaid, unfound).now), ["kept"]);
         expect("each open quest's title, by its id, and none before the node answers",
             [Waiting.titles(Object.assign({ "look:x": { title: "Not a quest" } }, index)),
                 Waiting.titles(null)],
@@ -280,6 +292,29 @@ QtObject {
             { quest: "slack", items: [{ id: "sign-in", title: "Sign In" }] } }))),
             ["QEST-20260924-19AMVE", "QEST-20261011-2HN63P", "QEST-20261025-M4RL61",
                 "QEST-20261025-QGB4ON", "QEST-20261030-WJATIN"]);
+        expect("a quest minted bare is named, and a document isn't",
+            Waiting.quests(served({
+                "/w/F0BKO3.json": { quest: "F0BKO3", items: [{ id: "a", title: "A" }] },
+                "/w/PLAN.json": { quest: "PLAN-20261201-AAAAAA",
+                    items: [{ id: "b", title: "B" }] } })),
+            ["F0BKO3"]);
+
+        // A quest's id, long or minted bare from 9 Dec 2026 (85PKB2), and
+        // the quest a session has loaded, never one it only owns.
+        expect("ids shaped as a quest's",
+            ["QEST-20261023-Y2YBTS", "F0BKO3", "123456"].map(QuestId.shaped), [true, true, true]);
+        expect("ids that aren't",
+            ["QEST-1", "f0bko3", "F0BKO", "F0BKO34", "PLAN-20261201-AAAAAA", "QEST-1 --all",
+                "QEST-20261023-Y2YBTS\n", "", null, 7].map(QuestId.shaped),
+            [false, false, false, false, false, false, false, false, false, false]);
+        expect("its questInfo's before an older quest, never one it owns",
+            QuestId.of({ presence: { owns: ["QEST-20261025-OTHERS", "CORE01"],
+                questInfo: { id: "F0BKO3" }, quest: "QEST-20261001-OLDOLD" } }), "F0BKO3");
+        expect("its older quest where no questInfo names one",
+            QuestId.of({ presence: { questInfo: { id: 7 }, quest: "F0BKO3" } }), "F0BKO3");
+        expect("owning a quest, none loaded, on none",
+            QuestId.of({ presence: { owns: ["QEST-20261025-OTHERS"] } }), "");
+        expect("no session, none", [QuestId.of(null), QuestId.of({})], ["", ""]);
 
         // A session's want is Joel's only while it's true. The presence
         // files as they stood: three quests mirrored items Joel can't do

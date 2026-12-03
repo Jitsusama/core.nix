@@ -629,7 +629,7 @@ mod tests {
 
     fn working() -> Value {
         json!({"presence": {"addresses": ["P"], "session": "s-1", "busy": true,
-            "orchestratedBy": "O", "cwd": "/src/reef", "owns": ["QEST-B"],
+            "orchestratedBy": "O", "cwd": "/src/reef", "quest": "QEST-B",
             "questInfo": {"title": "Reef"}, "worksOn": "Reef: mends the reef"}})
     }
 
@@ -676,7 +676,7 @@ mod tests {
     #[test]
     fn an_orchestrator_says_its_whole_orchestrations_spend_and_listing() {
         let record = json!({"presence": {"addresses": ["O"], "session": "s-1",
-            "owns": ["QEST-A"]}});
+            "quest": "QEST-A"}});
         let row = made(
             &record,
             Place {
@@ -914,7 +914,7 @@ mod tests {
         let leaves = |record: &Value| made(record, Place::default(), &given()).leaves;
         assert_eq!(leaves(&record), "its folder and 1 to-do stay.");
         record["presence"]["cwd"] = json!("/src/trees/reef-mend");
-        record["presence"]["owns"] = json!([]);
+        record["presence"]["quest"] = json!("");
         assert_eq!(leaves(&record), "its worktree stays.");
         record["here"] = json!(false);
         assert_eq!(leaves(&record), "", "one elsewhere has no Close");

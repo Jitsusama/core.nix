@@ -95,11 +95,7 @@ impl Routes {
                         .filter_map(Value::as_str)
                         .map(str::to_uppercase)
                         .collect(),
-                    quest: one
-                        .presence()
-                        .and_then(|presence| presence["questInfo"]["id"].as_str())
-                        .unwrap_or_else(|| one.quest())
-                        .to_owned(),
+                    quest: one.quest().to_owned(),
                     name: one.named().0,
                     top: one.at_top().is_some(),
                 })
@@ -248,7 +244,7 @@ mod tests {
     use super::*;
 
     fn session(addresses: &[&str], quest: &str, standing: &str) -> Value {
-        json!({"standing": standing, "presence": {"addresses": addresses, "owns": [quest],
+        json!({"standing": standing, "presence": {"addresses": addresses, "quest": quest,
             "questInfo": {"title": format!("{} Quest", addresses[0])}}})
     }
 

@@ -70,6 +70,25 @@ fn each_workspace_is_read_with_what_its_quest_says() {
 }
 
 #[test]
+fn a_quest_minted_bare_has_its_workspace_read_too() {
+    let root = tempfile::tempdir().unwrap();
+    let (spaces, quests) = (root.path().join("ws"), root.path().join("quests"));
+    quest(&quests, "F0BKO3", "status: retired\nupdated: 2026-12-10\n");
+    quest(&quests, "Q0BKO3", "status: retired\nupdated: 2026-12-10\n");
+    quest(&quests, "g0bko3", "status: retired\nupdated: 2026-12-10\n");
+    // Q0BKO3's workspace isn't a directory, and lowercase isn't an id,
+    // though a README says it ended: g0bko3, which no other folder's name
+    // folds to on a disk that ignores case.
+    fs::create_dir_all(spaces.join("F0BKO3")).unwrap();
+    fs::create_dir_all(spaces.join("g0bko3")).unwrap();
+    fs::write(spaces.join("Q0BKO3"), "").unwrap();
+    let found = find(&spaces, &quests);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path, spaces.join("F0BKO3"));
+    assert_eq!(found[0].status, "retired");
+}
+
+#[test]
 fn a_concluded_quests_workspace_is_idle_from_its_last_write_not_its_day() {
     // A README dates only the day it was last updated, so keeping from
     // that day's end kept a quest concluded this morning until midnight.
@@ -180,9 +199,10 @@ fn the_trees_a_finished_quest_lists_are_over_with_it() {
             trees(&["/t/three"])
         ),
     );
+    // A quest minted bare is judged by its own README too.
     quest(
         &quests,
-        "QEST-20261003-GHI789",
+        "GHI789",
         &format!(
             "status: retired\nupdated: 2026-10-03\n{}",
             trees(&["/t/four"])
@@ -222,9 +242,10 @@ fn a_tree_whose_holders_have_all_ended_is_over_unless_a_live_quest_lists_it() {
     record("nobody", "/t/nobody", "");
     record("kept", "/t/kept", &owner(200, 1_000_000));
     fs::write(records.join("torn.json"), "{\"path\":").unwrap();
+    // A live quest minted bare keeps its trees as a whole one does.
     quest(
         &quests,
-        "QEST-20261002-DEF456",
+        "DEF456",
         "status: active\nupdated: 2026-10-03\ntrees:\n  - path: /t/kept\n",
     );
     // 100 still runs as started; 300 is a pid the kernel gave another
@@ -382,8 +403,9 @@ fn a_quests_trees_are_over_once_none_of_its_sessions_lives() {
     let reused = r#""pid":100,"bootToken":"this","startTicks":900"#;
     let before = r#""pid":100,"bootToken":"last","startTicks":500"#;
     let untimed = r#""pid":300,"bootToken":"this""#;
-    session("a", "QEST-20261002-AAA111", worked);
-    session("b", "QEST-20261002-BBB222", ended);
+    // A and B are minted bare, as quests now are: one kept, one over.
+    session("a", "AAA111", worked);
+    session("b", "BBB222", ended);
     session("c", "QEST-20261002-CCC333", reused);
     session("d", "QEST-20261002-DDD444", before);
     session("e", "QEST-20261002-EEE555", untimed);
@@ -394,8 +416,8 @@ fn a_quests_trees_are_over_once_none_of_its_sessions_lives() {
         });
         quest(&quests, id, &format!("status: {status}\ntrees:\n{listed}"));
     };
-    listing("QEST-20261002-AAA111", "active", &["worked", "shared"]);
-    listing("QEST-20261002-BBB222", "active", &["ended", "shared"]);
+    listing("AAA111", "active", &["worked", "shared"]);
+    listing("BBB222", "active", &["ended", "shared"]);
     listing("QEST-20261002-CCC333", "active", &["reused"]);
     listing("QEST-20261002-DDD444", "active", &["before"]);
     listing("QEST-20261002-EEE555", "active", &["untimed"]);

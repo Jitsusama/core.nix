@@ -2741,7 +2741,8 @@ ShellRoot {
     // asks nothing as an agent.
     function ownToDoLeads(forYou) {
         const acted = { address: "ACTED", title: "Session E", presence: { session: "s-e",
-            owns: ["QEST-E"], addresses: ["ACTED"], wants: { kind: "action", said: "Sign it" } } };
+            owns: ["QEST-E"], quest: "QEST-E", addresses: ["ACTED"],
+            wants: { kind: "action", said: "Sign it" } } };
         Sessions.running = [acted];
         Sessions.wanting = [acted];
         agents.rows.ACTED = { key: "agent:ACTED", name: "Session E", side: "",
@@ -2883,7 +2884,7 @@ ShellRoot {
                 "verb:agent:talk", "verb:on:waiting:go:on:look:h"]),
             JSON.stringify(unnamedActs));
         Sessions.running = [windowed(Object.assign({}, acted, { presence: Object.assign({},
-            acted.presence, { quest: "QEST-2", addresses: ["ACTED", "GONEGO"] }) }))];
+            acted.presence, { addresses: ["ACTED", "GONEGO"] }) }))];
         const listedActs = historyActs({ session: "s-old", address: "GONEGO", quest: "QEST-G",
             cell: null });
         expect("a look done with naming no cell, never one on another quest listing it",

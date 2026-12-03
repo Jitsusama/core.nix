@@ -190,6 +190,8 @@ QtObject {
             + " and Bound Unrelated-History Detection";
         const sayings = [
             ["a quest's", answer(quest, "Launcher Speed"), "It says it's for Launcher Speed."],
+            ["a quest's minted bare", answer("H6EDLC", "Launcher Speed"),
+                "It says it's for Launcher Speed."],
             ["a long title's", answer(quest, longTitle),
                 "It says it's for Reduce the Mirror's Push-Path Pre-Receive\u00a0\u2026"],
             // A cut never ends on a small word, so it reads as a cut, not
@@ -213,6 +215,7 @@ QtObject {
             ["a blank title's", answer(quest, "  "), ""],
             ["no quest's", answer(null, "Launcher Speed"), ""],
             ["a misshapen quest's", answer("QEST-20261110-<b>JOEL</b>", "Launcher Speed"), ""],
+            ["a document's", answer("PLAN-20261110-H6EDLC", "Launcher Speed"), ""],
             ["no answer's", "", ""],
             ["a broken answer's", "{\"quest\":", ""]
         ];

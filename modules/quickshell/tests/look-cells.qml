@@ -246,44 +246,35 @@ QtObject {
         expect("the daemon's answer on its quest before the one that left it there",
             Looks.cellFor(naming("AAAAAA"), { "agent-cell:agents:AAAAAA": { goes: "BBBBBB" } },
                 [moved, heir], []).address, "BBBBBB");
-        // Its quest as the daemon reads it to place a cell (cells.rs
-        // quest_of): the first it owns, else its questInfo's, else its quest.
-        expect("a session owning the look's quest only, found on it",
+        // Its quest as the daemon reads it to place a cell (session.rs
+        // quest): the one it has loaded, its questInfo's, else its quest,
+        // never one it owns, since owns names its folder too (85PKB2).
+        expect("a session only owning the look's quest, not on it",
             Looks.cellFor({ cell: "GGGGGG", quest: "QEST-1-ABCDEF" }, cells, [{ address: "OOOOOO",
-                presence: { owns: ["PLAN-1-AAAAAA", "QEST-1-ABCDEF"] } }], []).address, "OOOOOO");
-        expect("owning another, still on the quest it has loaded, where a look names it",
+                presence: { owns: ["PLAN-1-AAAAAA", "QEST-1-ABCDEF"], quest: "QEST-2-BBBBBB" } }],
+                []), null);
+        expect("owning another, on the quest it has loaded, where a look names it",
             Looks.cellFor({ cell: "GGGGGG", quest: "QEST-1-ABCDEF" }, cells, [{ address: "OOOOOO",
                 presence: { owns: ["QEST-2-BBBBBB"], questInfo: { id: "QEST-1-ABCDEF" } } }],
                 []).address, "OOOOOO");
-        expect("the quest it owns before its questInfo's",
-            Looks.questOf({ presence: { owns: ["QEST-2-BBBBBB"],
-                questInfo: { id: "QEST-1-ABCDEF" } } }), "QEST-2-BBBBBB");
-        expect("the first quest it owns",
-            Looks.questOf({ presence: { owns: ["QEST-2-BBBBBB", "QEST-1-ABCDEF"] } }),
-            "QEST-2-BBBBBB");
-        expect("owning two, on the second too",
-            Looks.cellFor({ cell: "GGGGGG", quest: "QEST-1-ABCDEF" }, cells, [{ address: "OOOOOO",
-                presence: { owns: ["QEST-2-BBBBBB", "QEST-1-ABCDEF"] } }], []).address,
+        expect("on a quest minted bare, where a look names it",
+            Looks.cellFor({ cell: "GGGGGG", quest: "F0BKO3" }, cells, [{ address: "OOOOOO",
+                presence: { owns: ["CORE01"], quest: "F0BKO3" } }], []).address,
             "OOOOOO");
-        expect("a questInfo id not words passed over, as cells.rs does",
+        expect("its questInfo's before an older quest, never one it owns",
+            Looks.questOf({ presence: { owns: ["QEST-2-BBBBBB"],
+                questInfo: { id: "QEST-1-ABCDEF" }, quest: "Q-1" } }), "QEST-1-ABCDEF");
+        expect("owning a quest, none loaded, on none",
+            Looks.questOf({ presence: { owns: ["QEST-2-BBBBBB", "F0BKO3"] } }), "");
+        expect("a questInfo id not words passed over, as session.rs does",
             Looks.questOf({ presence: { questInfo: { id: 7 }, quest: "QEST-X" } }), "QEST-X");
         expect("a quest not words, none", Looks.questOf({ presence: { quest: 7 } }), "");
-        expect("owning no quest, its questInfo's",
-            Looks.questOf({ presence: { owns: ["PLAN-1-AAAAAA"], questInfo: { id: "Q-1" } } }),
-            "Q-1");
-        expect("owns not a list, its questInfo's",
-            Looks.questOf({ presence: { owns: "QEST-2-BBBBBB", questInfo: { id: "Q-1" } } }),
-            "Q-1");
-        expect("past what isn't words in owns, the quest it owns",
-            Looks.questOf({ presence: { owns: [7, null, "QEST-2-BBBBBB"] } }), "QEST-2-BBBBBB");
-        expect("a quest's id spelled otherwise owns nothing",
-            Looks.questOf({ presence: { owns: ["qest-2-bbbbbb", "QESTX-2"], quest: "Q-1" } }),
-            "Q-1");
-        expect("the daemon's answer followed onto a session owning the look's quest",
+        expect("no presence, none", Looks.questOf({}), "");
+        expect("the daemon's answer not followed onto a session only owning the look's quest",
             Looks.cellFor({ cell: "OLDOLD", quest: "QEST-1-ABCDEF" },
                 { "agent-cell:agents:OLDOLD": { goes: "OOOOOO" } }, [own, { address: "OOOOOO",
                     presence: { owns: ["QEST-1-ABCDEF"], quest: "Q-2" } }], []).address,
-            "OOOOOO");
+            "ABCDEF");
         // A served look the shell holds no file of is settled by the daemon
         // once opened, never where its session was gone and nothing opened.
         expect("a served quiet look opened, settled",

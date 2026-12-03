@@ -318,22 +318,18 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     let presence = session.presence();
     let said = |path| text(presence, path);
     let id = said("/session");
-    let quest = if said("/quest").is_empty() {
-        said("/questInfo/id")
-    } else {
-        said("/quest")
-    };
+    // The quest it has loaded, read as everything else reads it.
+    let quest = session.quest();
     let needs = if quest.is_empty() {
         Vec::new()
     } else {
         (known.needs)(quest)
     };
     let collection = known.spend.filter(|_| !known.sharing);
-    let owned = session.quest();
     let family = collection
         .and_then(|collection| collection.get("families"))
-        .and_then(|families| families.get(owned))
-        .filter(|_| orchestrates && !owned.is_empty());
+        .and_then(|families| families.get(quest))
+        .filter(|_| orchestrates && !quest.is_empty());
     let spent = family.map_or_else(
         || text(collection, &format!("/sessions/{id}")).to_owned(),
         |family| {
@@ -693,7 +689,7 @@ mod tests {
 
     #[test]
     fn an_orchestrator_says_its_whole_orchestration_and_its_hours_on_its_own() {
-        let presence = json!({"addresses": ["O"], "session": "s-o", "owns": ["QEST-O"]});
+        let presence = json!({"addresses": ["O"], "session": "s-o", "quest": "QEST-O"});
         let spend = json!({"sessions": {"s-o": "$3.10"},
             "families": {"QEST-O": {"all": "$14.20", "own": "$3.10", "under": "$11.10"}},
             "sessionsToday": {"s-o": {"graph": {"shape": "spark", "values": [1]}}}});
@@ -747,7 +743,7 @@ mod tests {
 
     #[test]
     fn sharing_the_screen_says_no_amount() {
-        let presence = json!({"addresses": ["O"], "session": "s-o", "owns": ["QEST-O"]});
+        let presence = json!({"addresses": ["O"], "session": "s-o", "quest": "QEST-O"});
         let spend = json!({"sessions": {"s-o": "$3.10"},
             "helpers": {"s-o": [{"on": "councils", "spent": "$4.00"}]},
             "families": {"QEST-O": {"all": "$14.20"}},

@@ -161,28 +161,17 @@ function cellOf(one, running, parked) {
         ?? on[0] ?? null;
 }
 
-// The quest a session works on: the first quest it owns, else its
-// questInfo's, else its `quest`, in the agents daemon's order
-// (modules/agents/src/cells.rs `quest_of`). Only whether it is "" is read
-// here yet, and onQuest decides which quests a session is on; the order is
-// kept for Holders.js and Sessions.qml, which still read questInfo first
-// and move onto this by Mon 23 Nov 2026.
-// Read as cells.rs reads them, a questInfo id or quest that isn't a
-// string is passed over, and a `quest` that isn't one is "".
+// The quest a session works on: the one it says it has loaded, its
+// questInfo's, else its older `quest`, else "", as the agents daemon reads
+// it (modules/agents/src/session.rs `quest`) and QuestId.of does for the
+// shell. Never one of its `owns`, which also names its folder, its
+// repositories and its groups (85PKB2, 2026-12-01), and holds a quest
+// minted bare from 9 Dec 2026 as six letters and digits any folder may be
+// called. A questInfo id or quest that isn't a string is passed over.
+// Kept here rather than imported, since the checks holding Looks.js to its
+// cases copy it alone, where QuestId.js's folder isn't.
 function questOf(session) {
-    return ownedBy(session)[0] ?? loadedBy(session);
-}
-
-// The quest a session says it has loaded: its questInfo's, else its older
-// `quest`, else "".
-function loadedBy(session) {
     return textOf(session.presence?.questInfo?.id) ?? textOf(session.presence?.quest) ?? "";
-}
-
-// The quests a session owns, in its own order.
-function ownedBy(session) {
-    return (Array.isArray(session.presence?.owns) ? session.presence.owns : [])
-        .filter(one => typeof one === "string" && one.startsWith("QEST-"));
 }
 
 // `value` where it's a string, else undefined.
@@ -190,14 +179,12 @@ function textOf(value) {
     return typeof value === "string" ? value : undefined;
 }
 
-// Whether `session` works on `quest`: one it owns, or the one it has
-// loaded (loadedBy). A look names the quest its session had loaded
-// (the harness's looks.ts), which can be its questInfo's while it owns
-// another, so a look's own leaver stays on it either way, as do the
-// daemon's answer and the sessions on its quest. An older `quest` its
-// questInfo has since replaced is not one it works on.
+// Whether `session` works on `quest`: the one it has loaded (questOf),
+// which is the one a look names, its session's loaded quest (the harness's
+// looks.ts). An older `quest` its questInfo has since replaced is not one
+// it works on.
 function onQuest(session, quest) {
-    return quest !== "" && (ownedBy(session).includes(quest) || loadedBy(session) === quest);
+    return quest !== "" && questOf(session) === quest;
 }
 
 // Whether opening served look `one` asks the to-do daemon to settle it:

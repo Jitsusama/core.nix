@@ -553,11 +553,11 @@ ShellRoot {
             Sessions.running = [{
                 address: "WCJQSG",
                 window: { id: 7 },
-                presence: { owns: ["QEST-20261003-PROMPT"] }
+                presence: { owns: ["mesh"], quest: "QEST-20261003-PROMPT" }
             }];
             root.waiting = "its session heard";
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
-                presence: { addresses: ["WCJQSG"], owns: ["mesh", "QEST-20261003-PROMPT"] } }] });
+                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
         } catch (error) {
             fail(error.message);
         }
@@ -589,7 +589,7 @@ ShellRoot {
             theLauncher.open = true;
             theLauncher.wanting = false;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "parked",
-                presence: { addresses: ["WCJQSG"], owns: ["mesh", "QEST-20261003-PROMPT"] } }] });
+                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
         } catch (error) {
             fail(error.message);
         }
@@ -692,7 +692,7 @@ ShellRoot {
             root.toldWaits = root.toldElsewhere;
             theLauncher.waking = true;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
-                presence: { addresses: ["WCJQSG"], owns: ["mesh", "QEST-20261003-PROMPT"] } }] });
+                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
         } catch (error) {
             fail(error.message);
         }
@@ -712,12 +712,12 @@ ShellRoot {
     }
 
     // Owed more rows than a turn makes, one a frame, as Joel's 31 to 37
-    // and 224 are eight a frame: a session holds only the first quest it
-    // owns (modules/quests/src/holder.rs), so another, LPTOPS, takes the
+    // and 224 are eight a frame: a session holds only the quest it has
+    // loaded (modules/quests/src/holder.rs), so another, LPTOPS, takes the
     // laptop's, and both rows are told.
     function laptopSession(standing) {
         return { key: "session:LPTOPS", standing,
-            presence: { addresses: ["LPTOPS"], owns: ["QEST-20261001-LAPTOP"] } };
+            presence: { addresses: ["LPTOPS"], quest: "QEST-20261001-LAPTOP" } };
     }
     function wokenElsewhere() {
         try {
@@ -732,7 +732,7 @@ ShellRoot {
             root.waiting = "a batch owed";
             root.toldWaits = root.batchOwed;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "parked",
-                presence: { addresses: ["WCJQSG"], owns: ["mesh", "QEST-20261003-PROMPT"] } },
+                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } },
             laptopSession("running")] });
         } catch (error) {
             fail(error.message);
@@ -763,7 +763,7 @@ ShellRoot {
             root.waiting = "a row that throws";
             root.toldWaits = root.aRowThrows;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
-                presence: { addresses: ["WCJQSG"], owns: ["mesh", "QEST-20261003-PROMPT"] } },
+                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } },
             laptopSession("parked")] });
         } catch (error) {
             fail(error.message);
@@ -866,7 +866,7 @@ ShellRoot {
             // The prompt's session parks, told shut, and the laptop's
             // ends, so its quest is held by none again for the cases after.
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "parked",
-                presence: { addresses: ["WCJQSG"], owns: ["mesh", "QEST-20261003-PROMPT"] } },
+                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } },
             laptopSession("ended")] });
         } catch (error) {
             fail(error.message);

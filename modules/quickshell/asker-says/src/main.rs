@@ -88,15 +88,23 @@ impl Says {
     }
 }
 
-/// Whether a value is a quest's id as the harness gives it, such as
-/// QEST-20261110-H6EDLC.
+/// Whether a value is a quest's id as the harness gives it, bare, such as
+/// H6EDLC, or whole, such as QEST-20261110-H6EDLC.
 fn quest_shaped(value: &str) -> bool {
+    let six = |short: &str| {
+        short.len() == 6
+            && short
+                .bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+    };
     let parts: Vec<&str> = value.split('-').collect();
-    matches!(parts.as_slice(), ["QEST", date, short]
-        if date.len() == 8
-            && date.bytes().all(|byte| byte.is_ascii_digit())
-            && short.len() == 6
-            && short.bytes().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit()))
+    match parts.as_slice() {
+        [short] => six(short),
+        ["QEST", date, short] => {
+            date.len() == 8 && date.bytes().all(|byte| byte.is_ascii_digit()) && six(short)
+        }
+        _ => false,
+    }
 }
 
 /// Whether a value is a session's UUID, in lower-case hex as the harness

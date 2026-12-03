@@ -1086,7 +1086,7 @@ mod tests {
         };
         inputs.sessions.took(&json!({"records": [
             {"key": "session:o", "standing": "running", "here": true,
-             "presence": {"addresses": ["O"], "session": "s-o", "owns": ["QEST-O"]}},
+             "presence": {"addresses": ["O"], "session": "s-o", "quest": "QEST-O"}},
             {"key": "session:p", "standing": "running", "here": true,
              "presence": {"addresses": ["P"], "session": "s-p", "busy": true,
                           "orchestratedBy": "O"}},
@@ -2175,7 +2175,7 @@ mod tests {
         inputs
             .sessions
             .took(&json!({"changed": [{"key": "session:o",
-            "presence": {"addresses": ["O"], "session": "s-o", "owns": ["QEST-O"],
+            "presence": {"addresses": ["O"], "session": "s-o", "quest": "QEST-O",
                 "wants": {"kind": "question"}}}]}));
         let moved = shown.take(inputs.made());
         let keys: Vec<_> = moved.changed.iter().map(|one| one["key"].clone()).collect();
@@ -2203,7 +2203,7 @@ mod tests {
         inputs
             .sessions
             .took(&json!({"changed": [{"key": "session:o",
-            "presence": {"addresses": ["O"], "session": "s-o", "owns": ["QEST-O"],
+            "presence": {"addresses": ["O"], "session": "s-o", "quest": "QEST-O",
                 "state": "parked", "wants": {"kind": "question"}}}]}));
         let summary = summary_of(&served(&inputs));
         let said = summary.as_str().unwrap_or_default();

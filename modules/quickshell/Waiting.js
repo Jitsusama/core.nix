@@ -14,13 +14,13 @@
 // (tests/waiting-on-you.qml).
 .pragma library
 .import "PiSource.js" as Pi
+.import "QuestId.js" as QuestId
 
 // A quest's status that means it's over, so nothing of it waits.
 const ENDED = ["concluded", "retired"];
 
-// A quest's id, which the harness's index of quests stands behind; an
-// item of anything else, as Slack's sign-in is, has no quest to end.
-const QUEST = /^QEST-/;
+// A quest's id (QuestId.shaped), which the harness's index of quests stands
+// behind; an item of anything else, as Slack's sign-in is, has no quest to end.
 // The front of each kind's keys, as the node gives them (mycelium's
 // PROTOCOL.md, The Daemon Interface): `waiting:<quest>:<id>`, a folder's
 // file keying its records by its `quest`, and by the title of one with
@@ -102,18 +102,32 @@ function verdictsOf(held) {
 }
 
 // Each quest `named` that the index holds, by id, as its status and
-// title; null for one it doesn't, since it holds only the quests still
-// open, so one gone from it has ended. Before the node has answered,
-// `index` is null, and nothing is known of any.
+// title; null for a long id it doesn't, since it holds only the quests
+// still open, so one gone from it has ended. A short id is found under
+// its own key or a long key it ends, and one found under neither is left
+// unknown, never ended: six capitals also name a session's address, which
+// a wait file may be named by, and an index keyed long may not yet hold a
+// quest minted bare. Before the node has answered, `index` is null, and
+// nothing is known of any.
 function owners(index, named) {
     const known = {};
     if (index === null || index === undefined) {
         return known;
     }
+    const keys = Object.keys(index);
     for (const quest of named) {
-        const record = index[QUEST_KEY + quest];
-        known[quest] = record ? { status: String(record.status ?? ""),
-            title: String(record.title ?? "") } : null;
+        const short = !quest.startsWith("QEST-");
+        const key = short
+            ? keys.find(one => one === QUEST_KEY + quest
+                || (one.startsWith(QUEST_KEY) && one.endsWith(`-${quest}`)))
+            : QUEST_KEY + quest;
+        const record = key === undefined ? undefined : index[key];
+        if (record) {
+            known[quest] = { status: String(record.status ?? ""),
+                title: String(record.title ?? "") };
+        } else if (!short) {
+            known[quest] = null;
+        }
     }
     return known;
 }
@@ -270,7 +284,7 @@ function sorted(items, known, settled, verdicts) {
     const found = verdicts?.items ?? {};
     items.forEach((one, listed) => {
         const verdict = found[identity(one)] ?? null;
-        const gone = (QUEST.test(one.quest) && ended(known, one.quest))
+        const gone = (QuestId.shaped(one.quest) && ended(known, one.quest))
             || done[identity(one)] !== undefined || verdict?.state === "done";
         if (gone) {
             return;
@@ -301,7 +315,7 @@ function quests(items) {
     for (const item of items) {
         named[item.quest] = true;
     }
-    return Object.keys(named).filter(quest => QUEST.test(quest)).sort();
+    return Object.keys(named).filter(quest => QuestId.shaped(quest)).sort();
 }
 
 // Who has something Joel can do now, by every name a session's presence
