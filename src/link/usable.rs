@@ -101,6 +101,17 @@ fn within(member: &str, group: &str) -> bool {
     }
 }
 
+/// How long a presence out of reach still counts where it was, in
+/// milliseconds: a node starting again marks every far machine out of
+/// reach from the moment its links dropped, and they come back over
+/// seconds, so one link's catch-up judged with the rest still down took
+/// every peer on them as known nowhere. On 3 December that sent about
+/// 7 MB of messages held back for other machines to each of 28 rooms
+/// in the three minutes after a restart. A machine down longer than this
+/// is gone as before, and a message for its peers goes where it may be
+/// carried on.
+pub const UNREACHED_STILL_COUNTS: i64 = 10 * 60 * 1000;
+
 /// Where the sessions a link's far end and every machine known live.
 #[derive(Debug, Default)]
 pub struct Lives {
@@ -115,18 +126,23 @@ pub struct Lives {
 
 impl Lives {
     /// Where the sessions of `presences` live, those `there` sent standing
-    /// for the link's far end, a `worker` or not. A presence from a machine
-    /// no link reaches counts nowhere, since it says only where its peer
-    /// was, so a message for that peer goes as though no presence named it
-    /// and a far end that can carry it on gets it.
+    /// for the link's far end, a `worker` or not, at `now`. A presence from
+    /// a machine no link has reached for [`UNREACHED_STILL_COUNTS`] counts
+    /// nowhere, since it says only where its peer was, so a message for
+    /// that peer goes as though no presence named it and a far end that
+    /// can carry it on gets it. One out of reach for less counts where it
+    /// was, as its machine is likely only linking again.
     #[must_use]
-    pub fn of(presences: &[Presence], there: &str, worker: bool) -> Self {
+    pub fn of(presences: &[Presence], there: &str, worker: bool, now: i64) -> Self {
         let mut lives = Self {
             worker,
             ..Self::default()
         };
         for presence in presences {
-            if presence.unreachable_since.is_some() {
+            let gone = presence
+                .unreachable_since
+                .is_some_and(|since| now.saturating_sub(since) >= UNREACHED_STILL_COUNTS);
+            if gone {
                 continue;
             }
             if presence.elsewhere.as_deref() == Some(there) {
@@ -176,6 +192,9 @@ mod tests {
 
     use super::*;
 
+    /// When each case judges, past every mark its presences carry.
+    const NOW: i64 = 1_796_321_306_621;
+
     fn presence(session: &str, elsewhere: Option<&str>, body: Value) -> Presence {
         Presence {
             session: session.to_owned(),
@@ -205,6 +224,7 @@ mod tests {
             ],
             "kestrel",
             worker,
+            NOW,
         )
     }
 
@@ -280,12 +300,37 @@ mod tests {
         );
         unreached.unreachable_since = Some(1_793_046_604_647);
         let reached = presence("tern-1", Some("tern"), json!({"addresses": ["2AF2DH"]}));
-        let lives = Lives::of(&[unreached, reached], "kestrel", true);
+        let lives = Lives::of(&[unreached, reached], "kestrel", true, NOW);
         let none = |_: &str| None;
 
         assert!(lives.use_for(&json!({"to": ["@16V6F4"]}), none));
         assert!(lives.use_for(&json!({"to": ["#harness"]}), none));
         assert!(!lives.use_for(&json!({"to": ["@2AF2DH"]}), none));
+    }
+
+    #[test]
+    fn a_peer_whose_machine_is_linking_again_still_lives_where_it_was() {
+        // Proves a peer on a machine out of reach for less than
+        // UNREACHED_STILL_COUNTS, as every machine is just after a node
+        // starts again, still counts on that machine, so what is held back
+        // for it stays held back from kestrel; at the limit it is gone.
+        let unreached = |since: i64| {
+            let mut osprey = presence(
+                "osprey-1",
+                Some("osprey"),
+                json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
+            );
+            osprey.unreachable_since = Some(since);
+            osprey
+        };
+        let none = |_: &str| None;
+        let just = Lives::of(&[unreached(NOW - 9_000)], "kestrel", true, NOW);
+        assert!(!just.use_for(&json!({"to": ["@16V6F4"]}), none));
+        assert!(!just.use_for(&json!({"to": ["#harness"]}), none));
+
+        let since = NOW - UNREACHED_STILL_COUNTS;
+        let gone = Lives::of(&[unreached(since)], "kestrel", true, NOW);
+        assert!(gone.use_for(&json!({"to": ["@16V6F4"]}), none));
     }
 
     #[test]
@@ -304,6 +349,7 @@ mod tests {
             ],
             "kestrel",
             true,
+            NOW,
         );
 
         assert!(!lives.use_for(&json!({"to": ["@SAK9FZ"]}), |_: &str| None));
