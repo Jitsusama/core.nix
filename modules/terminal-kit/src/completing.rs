@@ -12,6 +12,8 @@
 //! still in the asking process's arguments while it answers, as with
 //! kubectl's and docker's, where any local process may read it, so a
 //! secret typed on a line Tab completes is that exposed.
+//!
+//! Long because each kind of line Tab may be asked about has a case here.
 
 use crate::failure::{Exit, Failure};
 use crate::help::{Entry, Help, Tab};
@@ -129,13 +131,6 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     if root.hands_on.is_some() || before.iter().any(|word| word == "--") {
         return Vec::new();
     }
-    if let Some(flag) = before.last()
-        && flag.starts_with('-')
-        && !flag.contains('=')
-        && tree::takes_value(root, flag)
-    {
-        return values(root, flag);
-    }
     // `help` before the words asks about them, as the kit reads it, so
     // the words after it complete as they would without it. The kit
     // takes the shared flags out first, so a flag's value isn't a word.
@@ -158,6 +153,27 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     };
     if walked.handed.is_some() {
         return Vec::new();
+    }
+    // An option's value is offered only once the line is known to be
+    // the kit's to read, and as the level it reached spells it.
+    if let Some(flag) = before.last()
+        && flag.starts_with('-')
+        && !flag.contains('=')
+        && tree::takes_value(root, flag)
+    {
+        return values(root, &walked.chain, flag);
+    }
+    // One joined to its option, as `--color=always`, is one word to zsh,
+    // which matches it whole, so each is offered with its option.
+    if let Some((flag, _)) = current.split_once('=')
+        && flag.starts_with('-')
+        && tree::takes_value(root, flag)
+    {
+        let joined = |value: Offer| offer(&format!("{flag}={}", value.word), &value.about);
+        return values(root, &walked.chain, flag)
+            .into_iter()
+            .map(joined)
+            .collect();
     }
     if current.starts_with('-') {
         return options(root, here);
@@ -182,8 +198,14 @@ fn first_word(words: &[String]) -> Option<usize> {
 
 /// The words an option's value spells out, as `auto`, `always` and
 /// `never` for `--color WHEN`: those of the two every command shares,
-/// and any an option of the command's own names as `fast|slow`.
-fn values(root: &Help, flag: &str) -> Vec<Offer> {
+/// and any an option of the command's own names as `fast|slow`, as the
+/// level the line reached spells them, `chain` being the way down to
+/// it. Two levels may take one option with words of their own, so the
+/// deepest on the way that takes it says them. Where none does, the
+/// option is typed ahead of the command it's for, which is still to
+/// come: the levels under the one reached say them, where each that
+/// takes it spells the same, and otherwise none are known.
+fn values(root: &Help, chain: &[&Help], flag: &str) -> Vec<Offer> {
     match flag {
         "--format" => {
             return ["text", "json", "jsonl"]
@@ -200,21 +222,32 @@ fn values(root: &Help, flag: &str) -> Vec<Offer> {
         }
         _ => {}
     }
-    let mut helps = vec![root];
-    let mut at = 0;
-    while let Some(help) = helps.get(at) {
-        helps.extend(&help.subs);
-        at += 1;
-    }
-    helps
-        .iter()
-        .flat_map(|help| &help.options)
-        .find(|option| tree::flag_names(&option.name).any(|name| name == flag))
-        .map(|option| {
+    let spells = |help: &Help| {
+        let named = |option: &&Entry| tree::flag_names(&option.name).any(|name| name == flag);
+        help.options.iter().find(named).map(|option| {
             let value = option.name.rsplit(' ').next().unwrap_or_default();
             spelt(value, false, &option.words)
         })
-        .unwrap_or_default()
+    };
+    if let Some(spelt) = chain.iter().rev().find_map(|help| spells(help)) {
+        return spelt;
+    }
+    let mut under: Vec<&Help> = chain.last().map_or_else(Vec::new, |here| vec![*here]);
+    let mut at = 0;
+    while let Some(help) = under.get(at) {
+        under.extend(&help.subs);
+        at += 1;
+    }
+    let mut spelt = under.into_iter().filter_map(spells);
+    let first = spelt.next().unwrap_or_default();
+    let words = |offers: &[Offer]| -> Vec<String> {
+        offers.iter().map(|offer| offer.word.clone()).collect()
+    };
+    if spelt.all(|other| words(&other) == words(&first)) {
+        first
+    } else {
+        Vec::new()
+    }
 }
 
 /// The words a placeholder spells out, each with `about`: what a usage
@@ -305,9 +338,14 @@ mod tests {
             .subcommand(
                 Help::new("nodes", "The nodes")
                     .argument("[NAME]", "The node")
+                    .option("--order speed|place", "Sort by speed or by place")
                     .subcommand(Help::new("devices", "The devices on it")),
             )
-            .subcommand(Help::new("light", "Turn the light").argument("on|off", "Which way"))
+            .subcommand(
+                Help::new("light", "Turn the light")
+                    .argument("on|off", "Which way")
+                    .option("--tone warm|cool", "Its tone"),
+            )
             .subcommand(Help::new("note", "Note why").argument("[why...]", "The reason"))
             .subcommand(
                 Help::new("repo", "A repository")
@@ -408,8 +446,58 @@ mod tests {
     }
 
     #[test]
+    fn tab_offers_an_option_s_values_as_the_level_the_line_reached_spells_them() {
+        // Two levels take --order, each with words of its own.
+        assert_eq!(words("rows list --order "), ["name", "age"]);
+        assert_eq!(words("nodes --order "), ["speed", "place"]);
+        assert_eq!(words("nodes Study --order "), ["speed", "place"]);
+        // An option typed past the level that takes it is still that
+        // level's, the nearest on the way up.
+        assert_eq!(words("nodes Study devices --order "), ["speed", "place"]);
+        // Before the command it's for, an option is offered its words
+        // only where every level still to come spells them the same.
+        assert_eq!(words("--tone "), ["warm", "cool"]);
+        assert_eq!(words("--order "), [""; 0]);
+        // A level that neither takes the option nor leads to one that
+        // does has no words for it.
+        assert_eq!(words("rows --tone "), [""; 0]);
+        assert_eq!(words("nodes Study devices --tone "), [""; 0]);
+    }
+
+    #[test]
+    fn tab_offers_a_value_joined_to_its_option_whole() {
+        // zsh matches the whole word being typed, so each is offered
+        // with the option it's joined to.
+        assert_eq!(
+            words("--color=al"),
+            ["--color=auto", "--color=always", "--color=never"]
+        );
+        assert_eq!(
+            words("rows list --format="),
+            ["--format=text", "--format=json", "--format=jsonl"]
+        );
+        assert_eq!(words("nodes --order="), ["--order=speed", "--order=place"]);
+        // A value that's a name to fill in spells none, and the options
+        // aren't offered in its place.
+        assert_eq!(words("rows list --lines="), [""; 0]);
+    }
+
+    #[test]
     fn tab_offers_nothing_where_the_line_isn_t_the_kit_s_to_read() {
-        for line in ["rows list -- ", "run ", "run -", "rosw ", "rows list more "] {
+        for line in [
+            "rows list -- ",
+            "run ",
+            "run -",
+            "rosw ",
+            "rows list more ",
+            // An option's value is the kit's to offer only on a line
+            // that is: not after a command that hands its words on, nor
+            // after a wrong word.
+            "run --color ",
+            "run --color=",
+            "rosw --format ",
+            "rosw --format=",
+        ] {
             assert_eq!(words(line), [""; 0], "{line:?} was offered words");
         }
     }
@@ -423,6 +511,8 @@ mod tests {
             "nodes hunter2 ",
             "rows list --order hunter2",
             "--color hunter2",
+            "--color=hunter2",
+            "rows list --order=hunter2",
         ] {
             let asked = typed(&format!("__complete -- {line}"));
             let answer = answered(&thing(), &asked).unwrap_or_default();
@@ -489,7 +579,9 @@ mod tests {
     }
 
     #[test]
-    fn the_script_names_its_command_and_evaluates_nothing() {
+    fn the_script_names_its_command_and_asks_it_on_each_tab() {
+        // That it runs no word as code is a real zsh's to show
+        // (tests/relays-tab.zsh).
         let help = thing();
         let walked = tree::walk(&help, &typed("completion zsh")).expect("it walks");
         let written = script(&help, &walked).expect("the leaf was asked");
@@ -497,7 +589,6 @@ mod tests {
         assert!(written.starts_with("#compdef thing\n"), "{written}");
         assert!(written.contains("thing __complete -- "), "{written}");
         assert!(!written.contains("NAME"), "a NAME was left in: {written}");
-        assert!(!written.contains("eval"), "the script evaluates: {written}");
     }
 
     #[test]
@@ -527,8 +618,13 @@ mod tests {
 
     /// A whole run of the command off a terminal, as the script's is.
     fn ran(line: &str) -> crate::Ending {
+        ran_as(&thing(), line)
+    }
+
+    /// The same, of a command declared as `help`.
+    fn ran_as(help: &Help, line: &str) -> crate::Ending {
         let environment = crate::Environment::of([false; 3], &[]);
-        crate::run(&thing(), "1.0", &environment, typed(line), |_| {
+        crate::run(help, "1.0", &environment, typed(line), |_| {
             panic!("{line} started the command")
         })
     }

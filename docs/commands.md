@@ -427,7 +427,10 @@ it's built, and installed the same way. Either is written from the
 declaration its help is, so the two can't differ.
 
 - **Words and options come from the declaration**, each with its meaning.
-  They read no state, so they're offered within 100 ms.
+  They read no state, so they're offered within 100 ms. An option's value
+  is offered the words the level the line stands at spells for it, and
+  joined to its option where it's typed that way: `--color=al<Tab>`
+  offers `--color=always`.
 - **A value is asked of the command**: a machine, a session, a device. It
   answers from what it holds within a second, or offers nothing. It gives
   one value a line, leaving out any that holds a control character, and
