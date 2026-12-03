@@ -201,12 +201,15 @@ function openingsPresented(openings, timed, ms, at = -1) {
     return openings.slice(0, -1).concat([Object.assign({}, openings[openings.length - 1], said)]);
 }
 
-// What an opening's settling went on, as its line says it after the settling's time: the named
-// parts in brackets, slowest first (Pacing.openingParts), or nothing where none was named over a
-// millisecond, so an opening whose settling ran no named work reads as it always has.
-function settlingParts(parts) {
-    const named = Object.values(parts ?? {}).some(ms => Math.round(ms) >= 1);
-    return named ? ` (${Pacing.openingParts(parts)})` : "";
+// What an opening's settling, `from` to `to`, went on, as its line says it after the settling's
+// time: the named spans run in it, in brackets, most first, then what none did, or nothing where
+// none ran a millisecond of it, so an opening whose settling ran no named work reads as it always
+// has. A place's opening runs its source's own inside it, so each moment is the span begun last's
+// (Pacing.stallSpent), and none is counted twice (1OGSE7's council on #7957).
+function settlingParts(spans, from, to) {
+    const ran = span => Math.min(span.to, to) - Math.max(span.from, from);
+    const named = (spans ?? []).some(span => ran(span) >= 0.5);
+    return named ? ` (${Pacing.stallSpent(spans, from, to)})` : "";
 }
 
 // When each key was pressed, its frame swapped and niri showed it, in CLOCK_MONOTONIC ms as

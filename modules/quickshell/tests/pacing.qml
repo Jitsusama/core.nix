@@ -185,15 +185,22 @@ QtObject {
             Pacing.openingParts({ verbs: 2, foot: 2 }), "foot 2, verbs 2");
         check(failures, "an opening with none says so", Pacing.openingParts({ before: 0 }),
             "none over a millisecond");
-        // Its settling says what it spent on, after its time, slowest
-        // first, and nothing where nothing was named (2026-12-02, 18:50).
-        check(failures, "a settling says its named parts",
-            Presented.settlingParts({ "the place opening": 20.4, searching: 96 }),
-            " (searching 96, the place opening 20)");
+        // Its settling says what it spent on, after its time, most first,
+        // and nothing where nothing was named (2026-12-02, 18:50). A
+        // place's opening runs its source's inside it, which has its own
+        // time, so the parts never add up past the settling.
+        const settled = [{ name: "the place opening", from: 0, to: 80 },
+            { name: "Agents opening", from: 10, to: 60 }];
+        check(failures, "a settling gives work inside other work its own time",
+            Presented.settlingParts(settled, 0, 100),
+            " (Agents opening 50, the place opening 30, 20 unnamed)");
+        check(failures, "a settling says only its part of work running past it",
+            Presented.settlingParts([{ name: "searching", from: 90, to: 140 }], 0, 100),
+            " (searching 10, 90 unnamed)");
         check(failures, "a settling with nothing named says nothing more",
-            Presented.settlingParts({ searching: 0.3 }), "");
+            Presented.settlingParts([{ name: "searching", from: 5, to: 5.3 }], 0, 100), "");
         check(failures, "a settling unheard says nothing more",
-            Presented.settlingParts(null), "");
+            Presented.settlingParts(null, 0, 100), "");
 
         // Each opening walked every thing's verbs to weigh the foot's room.
         let weighings = 0;
