@@ -549,14 +549,19 @@ pub fn main(
     version: &str,
     body: impl FnOnce(&Context) -> Result<(), Failure>,
 ) -> ExitCode {
-    let ending = run_os(
-        help,
-        version,
-        &Environment::here(),
-        std::env::args_os().skip(1).collect(),
-        body,
-    );
-    ends(&ending)
+    main_on(help, version, std::env::args_os().skip(1).collect(), body)
+}
+
+/// As `main`, over `args` rather than this process's own, for a command
+/// that has already read where its line goes and put it as the kit is to
+/// read it, as omni does with a word cut short, spelt whole.
+pub fn main_on(
+    help: &Help,
+    version: &str,
+    args: Vec<OsString>,
+    body: impl FnOnce(&Context) -> Result<(), Failure>,
+) -> ExitCode {
+    ends(&run_os(help, version, &Environment::here(), args, body))
 }
 
 /// A question's whole run, as `main` is a command's: yes exits 0 and no

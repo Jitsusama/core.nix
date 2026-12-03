@@ -85,9 +85,18 @@ pub fn plan(table: &Table, args: &[String]) -> Plan {
 /// Plans a line as typed where `environment` says, with `help` omni's
 /// own: at a terminal each word cut short is spelt whole first, as the
 /// kit reads it, so `omni cell lis --json` runs just what `omni cell list
-/// --json` does, the words after the action the command's as typed.
-pub fn plan_typed(table: &Table, help: &Help, args: &[String], environment: &Environment) -> Plan {
-    plan(table, &tree::spelt(help, args, environment))
+/// --json` does, the words after the action the command's as typed. With
+/// the plan come the words spelt, which the kit reads to carry it out, so
+/// the `end` a run hands on at is one the kit meets: given the line as
+/// typed, `omni cell lis -h` would be answered with omni's help.
+pub fn plan_typed(
+    table: &Table,
+    help: &Help,
+    args: &[String],
+    environment: &Environment,
+) -> (Plan, Vec<String>) {
+    let spelt = tree::spelt(help, args, environment);
+    (plan(table, &spelt), spelt)
 }
 
 /// The next word that isn't a flag, from `at`, gathering the flags

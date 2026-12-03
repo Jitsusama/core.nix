@@ -56,20 +56,27 @@ fn main() -> ExitCode {
         .map(|arg| arg.into_string().ok())
         .collect();
     let environment = Environment::here();
-    match args.map_or(Plan::Kit, |args| {
+    let (plan, spelt) = args.map_or((Plan::Kit, Vec::new()), |args| {
         resolve::plan_typed(&table, &help, &args, &environment)
-    }) {
+    });
+    // A planned run's kit reads the line spelt, so it meets `end` where a
+    // cut was typed for it; the kit's own line it reads, cuts and all, as
+    // typed.
+    let spelt = spelt.into_iter().map(OsString::from).collect();
+    match plan {
         Plan::Kit => terminal_kit::main(&help, VERSION, |context| {
             match commands::answer(&table, &help, context)? {
                 Answer::Say(text) => said(context.say(&text)),
                 Answer::Run(words) => Err(become_it(&words)),
             }
         }),
-        Plan::Run { words, end } => terminal_kit::main(&handing(&[end.as_str()]), VERSION, |_| {
-            Err(become_it(&words))
-        }),
+        Plan::Run { words, end } => {
+            terminal_kit::main_on(&handing(&[end.as_str()]), VERSION, spelt, |_| {
+                Err(become_it(&words))
+            })
+        }
         Plan::Refuse { flag, end } => {
-            terminal_kit::main(&handing(&[end.as_str()]), VERSION, |_| {
+            terminal_kit::main_on(&handing(&[end.as_str()]), VERSION, spelt, |_| {
                 Err(resolve::refusal(&flag))
             })
         }
