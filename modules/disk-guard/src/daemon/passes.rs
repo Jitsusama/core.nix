@@ -129,10 +129,9 @@ fn keep_emptied(
         memory.emptied_band.remove(&watched.path);
         return;
     };
-    memory.emptied_band.insert(watched.path.clone(), rest.band);
-    memory
-        .emptied
-        .insert(watched.path.clone(), at + rest.seconds);
+    let until = at + rest.seconds;
+    memory.keep_band(&watched.path, until, rest.band);
+    memory.emptied.insert(watched.path.clone(), until);
     memory
         .emptied_for
         .insert(watched.path.clone(), rest.seconds);
@@ -312,8 +311,8 @@ impl Guard {
     /// back would make it, is none; one an earlier guard kept without its
     /// length is held to `EMPTIED_LONGEST`. It comes back in the band it
     /// was given in, so a worse band still ends it; one kept without its
-    /// band, or in a band no emptied rest is given in, comes back as
-    /// filling's.
+    /// band, with another rest's, or in a band this guard doesn't know or
+    /// gives no emptied rest in, comes back as filling's.
     fn emptied_before(&self, tick: &Tick, path: &Path) -> Option<Rest> {
         let left = self.memory.emptied.get(path)? - tick.wall;
         let longest = self
@@ -326,9 +325,7 @@ impl Guard {
             seconds: left,
             band: self
                 .memory
-                .emptied_band
-                .get(path)
-                .copied()
+                .kept_band(path)
                 .filter(|band| matches!(band, Band::Filling | Band::NearlyFull))
                 .unwrap_or(Band::Filling),
             unvouched: false,
