@@ -4021,9 +4021,13 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_none() {
             return HashSet::new();
         }
-        let told = stubs::told(&reading.presences, &self.other, self.worker, |machine| {
-            self.store.is_worker(machine)
-        });
+        let told = stubs::told(
+            &reading.presences,
+            &self.other,
+            self.worker,
+            |machine| self.store.is_worker(machine),
+            |session| self.sent.contains_key(session),
+        );
         for (session, why) in told.unsaid {
             if self
                 .unstubbed
