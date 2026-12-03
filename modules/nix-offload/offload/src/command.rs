@@ -43,7 +43,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::there::{self, Builder, Sending};
+use crate::there::{self, Builder, SESSION_ENDED, Sending};
 
 /// What a run says on its standard error as it starts there, before its
 /// name: from then, a link lost is reattached to.
@@ -159,22 +159,39 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
     // before the clock sets its own trap is caught and then dropped as
     // dash clears what it inherited. A command as quick as `true` ends in
     // that window, and the shell then waited on a clock asleep for
-    // `longest` (14 November: 41 of 50 quick runs under dash).
+    // `longest` (14 November: 41 of 50 quick runs under dash). The watch
+    // and the clock end the shell's whole session after its group, since
+    // setsid makes the shell lead one: a home zone's gate runs its check
+    // under coreutils' timeout, which takes a group of its own, and went
+    // on past its caller on 2 December. Inside their subshells `$$` is
+    // still the run's shell, which leads the session they sweep. The clock
+    // says why it ended the run before it sweeps, since the sweep's second
+    // look comes after the follower has read the status and gone. The
+    // sweep's TERM cuts the shell's `wait` on the clock short, so it waits
+    // until the clock is gone, or the sweep's second look would end the
+    // status's write and the checkout's removal that follow. It waits at
+    // most ten times: each TERM cuts one wait short and the clock and the
+    // watch send three each, while a pid the clock left and another took
+    // would keep `kill -0` true, and bash answers a second wait on it at
+    // once with the status it kept.
     let apart = format!(
         "run=$1; leaves=$2; \
          (trap '' TERM; while sleep 2; do [ -d \"$run\" ] || exit 0; \
          beat=$(stat -c %Y \"$run/beat\" 2>/dev/null) || exit 0; \
          [ $(($(date +%s) - beat)) -gt \"${{NIX_OFFLOAD_UNWATCHED:-120}}\" ] || continue; \
-         [ -e \"$run/status\" ] || kill -TERM 0; rm -rf \"$run\"; \
+         [ -e \"$run/status\" ] || {{ kill -TERM 0; {SESSION_ENDED} }}; rm -rf \"$run\"; \
          [ -z \"$leaves\" ] || rm -rf \"$leaves\"; exit 0; done) \
          </dev/null >/dev/null 2>&1 & \
          (trap 'kill $sleeping 2>/dev/null; exit 0' TERM; \
          sleep {longest} 2>/dev/null & sleeping=$!; wait $sleeping; \
          trap '' PIPE TERM; kill -TERM 0; \
-         echo \"nix-offload: the command ran past {longest} s, so it ends\" >&2) \
+         echo \"nix-offload: the command ran past {longest} s, so it ends\" >&2; \
+         {SESSION_ENDED}) \
          </dev/null >/dev/null & clock=$!; trap : TERM; \
          WORK_RUNS_ELSEWHERE=1 {}; \
-         ended=$?; kill $clock 2>/dev/null; wait $clock 2>/dev/null; \
+         ended=$?; kill $clock 2>/dev/null; \
+         waits=0; while [ $waits -lt 10 ] && kill -0 $clock 2>/dev/null; do \
+         wait $clock 2>/dev/null; waits=$((waits + 1)); done; \
          if [ $ended = 255 ]; then \
          echo 'nix-offload: the command ended 255, which ssh says of a lost builder, \
          so it ends 254' >&2; ended=254; fi; \
@@ -767,15 +784,7 @@ mod tests {
     fn a_command_past_its_longest_ends_with_all_it_started() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 1,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!("(sleep 4; touch {}) & sleep 60", left.display()),
-            ],
-        };
+        let asked = shell(1, format!("(sleep 4; touch {}) & sleep 60", left.display()));
         let began = Instant::now();
         let (status, _, stderr) = ran(&asked, folder.path());
         assert!(
@@ -812,15 +821,7 @@ mod tests {
     fn a_command_past_its_longest_ends_though_nothing_reads_it() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 1,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!("(sleep 4; touch {}) & sleep 8", left.display()),
-            ],
-        };
+        let asked = shell(1, format!("(sleep 4; touch {}) & sleep 8", left.display()));
         let began = Instant::now();
         let ended = ran_far_unread(&asked, folder.path());
         assert!(
@@ -853,18 +854,13 @@ mod tests {
         // process group of its own, as sshd does, and ending once told.
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 600,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!(
-                    "echo started; sh -c 'sleep 60; touch {}' & sleep 120",
-                    left.display()
-                ),
-            ],
-        };
+        let asked = shell(
+            600,
+            format!(
+                "echo started; sh -c 'sleep 60; touch {}' & sleep 120",
+                left.display()
+            ),
+        );
         let run = there::far_brief(&command("", &asked, "a-run"));
         let mut caller = Command::new("sh")
             .args(["-c", "sh -c \"$1\" & read -r line", "caller", &run])
@@ -909,15 +905,19 @@ mod tests {
     /// A command that says `one` on each stream, waits, then says `two` on
     /// each and ends 4.
     fn says_twice() -> Asked {
+        shell(
+            60,
+            "echo one; echo err-one >&2; sleep 3; echo two; echo err-two >&2; exit 4".to_owned(),
+        )
+    }
+
+    /// `script` run by `sh -c`, for at most `longest` seconds, sending
+    /// nothing first.
+    fn shell(longest: u64, script: String) -> Asked {
         Asked {
             copies: Vec::new(),
-            longest: 60,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                "echo one; echo err-one >&2; sleep 3; echo two; echo err-two >&2; exit 4"
-                    .to_owned(),
-            ],
+            longest,
+            words: vec!["sh".to_owned(), "-c".to_owned(), script],
         }
     }
 
@@ -992,15 +992,7 @@ mod tests {
     fn a_lost_link_leaves_the_run_its_tree_until_it_ends() {
         let folder = tempfile::tempdir().unwrap();
         let tree = folder.path().join("tree");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 60,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                "echo started; sleep 3; cat kept; exit 4".to_owned(),
-            ],
-        };
+        let asked = shell(60, "echo started; sleep 3; cat kept; exit 4".to_owned());
         let sent = there::far_brief(&command(&checked_out_in(&tree), &asked, "kept"));
         let mut far = far_side(&sent, folder.path())
             .stdout(Stdio::piped())
@@ -1039,18 +1031,13 @@ mod tests {
     fn a_run_nothing_follows_ends_with_all_it_started() {
         let folder = tempfile::tempdir().unwrap();
         let left = folder.path().join("left");
-        let asked = Asked {
-            copies: Vec::new(),
-            longest: 600,
-            words: vec![
-                "sh".to_owned(),
-                "-c".to_owned(),
-                format!(
-                    "echo started; sh -c 'sleep 60; touch {0}' & sleep 60; touch {0}",
-                    left.display()
-                ),
-            ],
-        };
+        let asked = shell(
+            600,
+            format!(
+                "echo started; sh -c 'sleep 60; touch {0}' & sleep 60; touch {0}",
+                left.display()
+            ),
+        );
         started_then_lost(&asked, "unwatched", folder.path(), "1");
         let run = folder.path().join("nix-offload-runs/unwatched");
         let mark = folder.path().to_string_lossy().into_owned();
@@ -1062,6 +1049,54 @@ mod tests {
         assert!(!run.exists(), "its files stayed");
         assert_eq!(carrying(&mark), Vec::<u32>::new(), "what it started ran on");
         assert!(!left.exists(), "it ran on unwatched");
+    }
+
+    /// The 2 December case: a home zone's gate runs its check under
+    /// coreutils' timeout, which takes a process group of its own, so the
+    /// watch's kill of the run's group passed it by and the check went on
+    /// past its caller. Only the session the run's shell leads holds it.
+    /// It finds what's left in /proc, which only Linux has.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_run_nothing_follows_ends_what_timeout_set_apart() {
+        let folder = tempfile::tempdir().unwrap();
+        let left = folder.path().join("left");
+        let asked = shell(
+            600,
+            format!(
+                "echo started; timeout 120 sh -c 'sleep 60; touch {0}' & sleep 60",
+                left.display()
+            ),
+        );
+        started_then_lost(&asked, "apart", folder.path(), "1");
+        let mark = folder.path().to_string_lossy().into_owned();
+        let deadline = Instant::now() + Duration::from_secs(45);
+        while !carrying(&mark).is_empty() && Instant::now() < deadline {
+            // A look every tenth of a second, for the watch that ends it.
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert_eq!(carrying(&mark), Vec::<u32>::new(), "timeout's group ran on");
+        assert!(!left.exists(), "timeout's group ran on");
+    }
+
+    /// The clock's end reaches a group timeout took as the watch's does.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_command_past_its_longest_ends_what_timeout_set_apart() {
+        let folder = tempfile::tempdir().unwrap();
+        let left = folder.path().join("left");
+        let asked = shell(
+            1,
+            format!(
+                "timeout 120 sh -c 'sleep 4; touch {}' & sleep 60",
+                left.display()
+            ),
+        );
+        let (status, _, stderr) = ran(&asked, folder.path());
+        assert!(stderr.contains("ran past 1 s"), "{stderr}");
+        assert_ne!(status, Some(0), "one cut off passed");
+        std::thread::sleep(Duration::from_secs(5));
+        assert!(!left.exists(), "timeout's group ran on");
     }
 
     /// The processes whose words hold `mark`, this test's own aside.

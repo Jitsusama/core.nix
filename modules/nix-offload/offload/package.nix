@@ -13,6 +13,7 @@
   dash,
   git,
   lib,
+  procps,
   rustPlatform,
   stdenv,
   systemd,
@@ -108,10 +109,12 @@ rustPlatform.buildRustPackage (
     # Its tests bundle a real git tree's commits, and start a run apart with
     # setsid as a builder does, in dash as well, since most builders' sh is
     # dash (src/command.rs), and send a run far through zsh, a Mac's login
-    # shell (src/there.rs).
+    # shell (src/there.rs), which ends a session as sshd starts one with
+    # pkill.
     nativeCheckInputs = [
       dash
       git
+      procps
       util-linux
       zsh
     ];

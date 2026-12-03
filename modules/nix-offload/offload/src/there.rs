@@ -3644,12 +3644,12 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     // shell ends it on the way out.
     format!(
         "{named}claims=\"{claims}\"; {{ {claim}; }} 2>/dev/null || {{ {claim}; }}; \
-         (gone=0; while [ \"$gone\" -lt \"{grace}\" ]; do sleep 1; \
+         (trap '' TERM; gone=0; while [ \"$gone\" -lt \"{grace}\" ]; do sleep 1; \
          kill -0 $$ 2>/dev/null || break; \
          held=; for caller in $(ls \"$claims\" 2>/dev/null); do \
          if kill -0 \"$caller\" 2>/dev/null; then held=1; else rm -f \"$claims/$caller\"; fi; \
          done; if [ -n \"$held\" ]; then gone=0; else gone=$((gone + 1)); fi; done; \
-         {unnamed}rmdir \"$claims\" 2>/dev/null; kill -TERM 0) \
+         {unnamed}rmdir \"$claims\" 2>/dev/null; kill -TERM 0; {SESSION_ENDED}) \
          </dev/null >/dev/null 2>&1 & \
          {ROOM_SAID} saying=$!; \
          nix_offload_given() {{ kill $saying 2>/dev/null; {unnamed}rm -f \"$claims/$PPID\"; rmdir \"$claims\" 2>/dev/null; }}; \
@@ -3793,6 +3793,28 @@ fn in_one_of_turns(command: &str, at_once: u32) -> String {
          own bounds them\" >&2; fi; {command}"
     )
 }
+
+/// What `far`'s watch ends after its shell's group, where that shell led a
+/// session of its own, as sshd starts it, and what a lent run's watch and
+/// clock end after its group, its shell led one setsid made: the whole
+/// session, so a command
+/// that put itself in a group of its own, as coreutils' timeout does, ends
+/// with its run, whether the shell ended, was ended by the group's kill or
+/// was killed outright. On 2 December a home zone's `nix flake check` under
+/// `timeout` went on past its gate's caller on a lent builder, seen 66
+/// minutes in and holding 16.7 GB, and another 78 minutes in.
+///
+/// It asks whether the watch itself is in the session the shell's pid
+/// names, which holds only where the shell led it, ended or not, and which
+/// keeps that pid from being taken by another process meanwhile, since
+/// Linux takes no pid a live session still bears. A shell leading no
+/// session, as in a test, and a Mac, which has no /proc, keep to the group.
+/// The group's kill is the kernel's, all at once; the session's is a
+/// scan of /proc a fork can slip past, so it scans again a second later,
+/// once what was ended has had time to go. The watch ignores TERM, so it
+/// lives through both kills to the end of its own.
+pub(crate) const SESSION_ENDED: &str = "[ \"$(cut -d' ' -f6 /proc/self/stat 2>/dev/null)\" = \"$$\" ] \
+     && { pkill -TERM -s $$; sleep 1; pkill -TERM -s $$; } 2>/dev/null;";
 
 /// What a run sent far says every `NIX_OFFLOAD_ROOM_EVERY` seconds, 300 by
 /// default, while its builder runs as many builds as it runs at once, so a
@@ -8519,11 +8541,49 @@ mod tests {
             "trap 'touch {}' EXIT; echo started; sleep 120",
             cleaned.display()
         ));
-        let mut caller = calling(&run, folder.path());
+        assert!(
+            ends_with_its_caller(calling(&run, folder.path())),
+            "the run outlived its caller"
+        );
+        assert!(cleaned.exists(), "it cleaned up as it ended");
+    }
+
+    // A Mac's run keeps to its group, having no /proc to find its session
+    // leader by, so this holds on Linux alone.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_run_ends_what_left_its_group_once_its_caller_is_gone() {
+        // The run leads a session of its own, as sshd starts it, and its
+        // command moves itself to a group of its own, as coreutils'
+        // timeout does. The run's output closes only once that command
+        // has ended too.
+        let folder = tempfile::tempdir().unwrap();
+        let run = far("echo started; timeout 120 sleep 120");
+        let caller = caller_starting("setsid sh -c \"$1\"", &run, folder.path(), 1);
+        assert!(
+            ends_with_its_caller(caller),
+            "a command in a group of its own outlived its run's caller"
+        );
+    }
+
+    /// Whether a run its caller started, once it has said `started`, ends
+    /// within 30 seconds of that caller ending: the run holds the caller's
+    /// output open, so the output closes only when the run and everything
+    /// it started have ended.
+    fn ends_with_its_caller(mut caller: std::process::Child) -> bool {
         let mut said = BufReader::new(caller.stdout.take().unwrap());
         let mut line = String::new();
         said.read_line(&mut line).unwrap();
         assert_eq!(line, "started\n");
+        closes_once_its_caller_ends(caller, said)
+    }
+
+    /// Whether what `caller`'s run says, `said`, closes within 30 seconds
+    /// of that caller ending.
+    fn closes_once_its_caller_ends(
+        mut caller: std::process::Child,
+        mut said: BufReader<std::process::ChildStdout>,
+    ) -> bool {
         drop(caller.stdin.take());
         caller.wait().unwrap();
         let (ended, closed) = mpsc::channel();
@@ -8532,11 +8592,7 @@ mod tests {
             let _ = std::io::Read::read_to_string(&mut said, &mut rest);
             let _ = ended.send(());
         });
-        assert!(
-            closed.recv_timeout(Duration::from_secs(30)).is_ok(),
-            "the run outlived its caller"
-        );
-        assert!(cleaned.exists(), "it cleaned up as it ended");
+        closed.recv_timeout(Duration::from_secs(30)).is_ok()
     }
 
     /// A caller standing in for an ssh session: it starts `run` in a
@@ -8549,8 +8605,19 @@ mod tests {
     /// `calling`, with a run cut off going on `grace` seconds for the
     /// same run sent again.
     fn calling_within(run: &str, scratch: &Path, grace: u32) -> std::process::Child {
+        caller_starting("sh -c \"$1\"", run, scratch, grace)
+    }
+
+    /// A caller in a process group of its own that starts `run` with
+    /// `starting`, which names it `$1`, and ends once its input closes.
+    fn caller_starting(
+        starting: &str,
+        run: &str,
+        scratch: &Path,
+        grace: u32,
+    ) -> std::process::Child {
         Command::new("sh")
-            .args(["-c", "sh -c \"$1\" & read -r line", "caller", run])
+            .args(["-c", &format!("{starting} & read -r line"), "caller", run])
             .env("TMPDIR", scratch)
             .env("NIX_OFFLOAD_GRACE", grace.to_string())
             .env("NIX_OFFLOAD_OUTLIVE", "60")
