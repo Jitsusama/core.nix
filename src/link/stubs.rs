@@ -117,11 +117,18 @@ fn living(presence: &Presence) -> bool {
 /// How many sessions standing go by each address, upper case, as
 /// addresses are matched: living, parked this boot or woken here, as a
 /// worker's word of a name is judged ([`super::stands`]).
+/// A session answers to its own id too ([`super::names`]), so an id
+/// counts as one of its names, once.
 fn held_by(presences: &[Presence]) -> HashMap<String, usize> {
     let mut held = HashMap::new();
     for presence in presences.iter().filter(|presence| super::stands(presence)) {
-        for address in addresses(&presence.body) {
-            *held.entry(address).or_default() += 1;
+        let mut names = addresses(&presence.body);
+        let id = presence.session.to_ascii_uppercase();
+        if !names.contains(&id) {
+            names.push(id);
+        }
+        for name in names {
+            *held.entry(name).or_default() += 1;
         }
     }
     held
@@ -297,14 +304,23 @@ mod tests {
         // stub, and a stub left with none is told by its id alone, which
         // is its own, so the session there keeps the name and this one is
         // still reached.
-        let mut parked = lane("t2", "tern", &["P1P1P1"]);
-        parked.lives = false;
-        Arc::make_mut(&mut parked.body)["state"] = json!("parked");
+        // Parked here, as the store holds one: its own, living no more,
+        // its state parked (the #744 round, B).
+        let parked = Presence {
+            lives: false,
+            ..presence(
+                "p1",
+                None,
+                json!({"session": "p1", "addresses": ["P1P1P1"], "state": "parked"}),
+            )
+        };
         let presences = [
             lane("k1", "kestrel", &["Q1Q1Q1", "K1K1K1"]),
             lane("k2", "kestrel", &["H1H1H1"]),
             lane("k3", "kestrel", &["P1P1P1", "K3K3K3"]),
+            lane("k4", "kestrel", &["TERN01", "K4K4K4"]),
             lane("t1", "tern", &["Q1Q1Q1"]),
+            lane("tern01", "tern", &["T1T1T1"]),
             parked,
             presence(
                 "h1",
@@ -325,6 +341,13 @@ mod tests {
             to_tern.stubs["k3"]["addresses"],
             json!(["K3K3K3"]),
             "and never as a name a parked session holds: {to_tern:?}"
+        );
+        // The #744 round (A): a session answers to its id, so no stub
+        // goes by another's.
+        assert_eq!(
+            to_tern.stubs["k4"]["addresses"],
+            json!(["K4K4K4"]),
+            "nor as another session's id: {to_tern:?}"
         );
         assert!(to_tern.unsaid.is_empty(), "{to_tern:?}");
     }
@@ -352,6 +375,41 @@ mod tests {
                 .unsaid
                 .values()
                 .all(|why| why == &format!("kestrel already has {MOST_FROM} told")),
+            "which cap is said: {:?}",
+            to_tern.unsaid
+        );
+    }
+
+    #[test]
+    fn a_link_is_told_no_more_than_its_cap_in_all() {
+        // The #744 round (D): the cap over every machine had no test.
+        let presences: Vec<Presence> = (0..5)
+            .flat_map(|machine| {
+                (0..MOST_FROM).map(move |n| {
+                    lane(
+                        &format!("m{machine}s{n:03}"),
+                        &format!("kestrel{machine}"),
+                        &[&format!("M{machine}S{n:03}")],
+                    )
+                })
+            })
+            .collect();
+
+        let to_tern = told(
+            &presences,
+            "tern",
+            false,
+            |machine| machine.starts_with("kestrel"),
+            |_| false,
+        );
+
+        assert_eq!(to_tern.stubs.len(), MOST, "capped in all");
+        assert_eq!(to_tern.unsaid.len(), 5 * MOST_FROM - MOST);
+        assert!(
+            to_tern
+                .unsaid
+                .values()
+                .all(|why| why == &format!("{MOST} are told in all")),
             "which cap is said: {:?}",
             to_tern.unsaid
         );
