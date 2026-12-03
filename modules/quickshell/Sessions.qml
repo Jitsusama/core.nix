@@ -136,9 +136,13 @@ Singleton {
     // its presence keeps its want while its process gives back its memory
     // (the harness's peer.ts), so it waits in For You until he answers.
     // One Joel put off for an hour, as the agents daemon says it is
-    // (`putOff`), waits on him again once its hour is over.
+    // (`putOff`), waits on him again once its hour is over. One he can't
+    // act on from here (reachable) waits on nobody here: For You, the
+    // tray and the margin's pi read this list, and the bell (`stopped`)
+    // asks the same.
     readonly property var wanting: running.concat(parked)
-        .filter(session => asks(session) && !putOff[String(session.address).toUpperCase()])
+        .filter(session => asks(session) && reachable(session)
+            && !putOff[String(session.address).toUpperCase()])
         .sort(Waiting.askedBefore)
     // The windows of those waiting on Joel, as one string, so a session's
     // other changes (working or not, its step) leave it the same and don't
@@ -3908,9 +3912,25 @@ Singleton {
     function rang(session) {
         return rings[String(session?.address ?? "").toUpperCase()] ?? null;
     }
-    // Those that ring, the oldest want first, as `wanting` lists them.
+    // What the daemon serves of each session's want, by its address, whether it rings or not.
+    readonly property var wants: {
+        void reopenKind.revision;
+        const by = {};
+        for (const one of Object.values(reopenKind.held)) {
+            if (one.kind === "want")
+                by[String(one.address).toUpperCase()] = one;
+        }
+        return by;
+    }
+    // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
+    // can't neither waits on him nor rings.
+    function reachable(session) {
+        return Waiting.reachable(session,
+            wants[String(session?.address ?? "").toUpperCase()]?.answers ?? null);
+    }
+    // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)
-        .filter(session => rang(session) !== null)
+        .filter(session => rang(session) !== null && reachable(session))
         .sort((a, b) => String(rang(a).since).localeCompare(String(rang(b).since)))
     readonly property var ringing: stopped.find(session => key(session) === rung) ?? null
     function key(session) {
