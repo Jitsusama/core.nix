@@ -1505,11 +1505,14 @@ const ORPHAN_WANTS: &str = "waits_on_person:";
 /// quit, is at work nowhere, but its holder starts it again on what
 /// waits in its inbox, so its steers bar the end as a standing one's do;
 /// so does a parked one's question to the person, whose answer wakes it.
+/// Nor may one wait on work of its own, a job its presence `waits` on or
+/// one of the sessions `working` names, or any where `working` couldn't
+/// be read, since a lane waiting on its job is at work, not orphaned.
 fn orphan_barred(
     (held, machine): (&str, &str),
     orphaned: &hold::end::Orphaned,
     sessions: &[Session],
-    inboxes: &Path,
+    (inboxes, working): (&Path, Option<&HashSet<String>>),
 ) -> Result<(), String> {
     let starter = &orphaned.starter;
     let here = sessions.iter().filter(|session| session.machine == machine);
@@ -1539,6 +1542,15 @@ fn orphan_barred(
             return Err(format!(
                 "{ORPHAN_BUSY} {address} is at work in {held}, so it isn't ended for {ender} \
                  until it's idle"
+            ));
+        }
+        // A presence ended with its pi says nothing it still waits on.
+        let says_waits = idle::waits(session)
+            && (session.state != SessionState::Ended || parked_presence(session));
+        if says_waits || working.is_none_or(|working| working.contains(&session.id)) {
+            return Err(format!(
+                "{ORPHAN_BUSY} {address} waits on a job of its own in {held}, or its jobs can't \
+                 be read, so it isn't ended for {ender} until it's done"
             ));
         }
         if let Some(want) = session
@@ -5619,15 +5631,11 @@ impl<S: Store> Shared<S> {
     fn tell_idle(&self) {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now();
-        let mut waiting = idle::waiting(&self.store.holdings(), now);
-        // The harness notes each session's jobs beside its steer inboxes.
-        let running = self.steers.with_file_name("job-workflow").join("running");
         // A notes folder there but unread could hide any lane's jobs, so
         // none is told this minute.
-        let Some(with_jobs) = idle::with_jobs(&running, idle::pi_runs) else {
+        let Some(waiting) = self.waiting_here(now) else {
             return;
         };
-        waiting.extend(with_jobs);
         for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told, &waiting) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
@@ -5653,6 +5661,19 @@ impl<S: Store> Shared<S> {
                 ),
             }
         }
+    }
+
+    /// The sessions of this machine waiting on work of their own at `now`,
+    /// by id: each holding a background command's lease, or whose pi the
+    /// harness notes jobs out for, as a wait, a fleet or a round. None
+    /// where the notes' folder is there but can't be read, since then any
+    /// session may be at work.
+    fn waiting_here(&self, now: jiff::Timestamp) -> Option<HashSet<String>> {
+        let mut waiting = idle::waiting(&self.store.holdings(), now);
+        // The harness notes each session's jobs beside its steer inboxes.
+        let running = self.steers.with_file_name("job-workflow").join("running");
+        waiting.extend(idle::with_jobs(&running, idle::pi_runs)?);
+        Some(waiting)
     }
 
     /// Runs the command given for secrets once for each secret ask a
@@ -6475,7 +6496,15 @@ impl<S: Store> Shared<S> {
         self.cross_waiting();
         self.tell_carries();
         self.read_arrivals();
-        self.tell_idle();
+        // Its leases and the harness's notes are files, read off the
+        // node's loop where a runtime runs it.
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => {
+                let node = self.clone();
+                drop(runtime.spawn_blocking(move || node.tell_idle()));
+            }
+            Err(_) => self.tell_idle(),
+        }
         // A making is what forms, leaves and fades a tree's or a folder's
         // network, so one runs each minute though nobody asks. No tie
         // forms one, so it weaves none: a weaving is for those who ask
@@ -7564,7 +7593,9 @@ impl<S: Store> Shared<S> {
                     let barred = (held, &self.machine[..]);
                     // As they stand now, past the records' reads above.
                     let now = self.lock().state.sessions();
-                    if let Err(why) = orphan_barred(barred, &orphaned, &now, &self.steers) {
+                    let working = self.waiting_here(jiff::Timestamp::now());
+                    let inboxes = (self.steers.as_path(), working.as_ref());
+                    if let Err(why) = orphan_barred(barred, &orphaned, &now, inboxes) {
                         said!(
                             "asked to end {held:?} for {orphaned}, refused: {}",
                             why.escape_debug()
@@ -7648,7 +7679,9 @@ impl<S: Store> Shared<S> {
             // node sees its own sessions afresh, so a starter standing
             // here bars it.
             let barred = (held, &self.machine[..]);
-            if let Err(why) = orphan_barred(barred, orphaned, &sessions, &inboxes) {
+            let working = self.waiting_here(jiff::Timestamp::now());
+            let inboxes = (inboxes.as_path(), working.as_ref());
+            if let Err(why) = orphan_barred(barred, orphaned, &sessions, inboxes) {
                 said!(
                     "{from:?} asked to end {held:?} for {orphaned}, refused: {}",
                     why.escape_debug()
@@ -18670,6 +18703,56 @@ esac
         .expect("a session")
     }
 
+    // Council D and E on #735: a lane waiting on its own job is at work,
+    // not orphaned, so an ended starter's end is barred while it waits,
+    // and while what it waits on can't be read.
+    #[test]
+    fn an_orphans_end_is_barred_while_its_lane_waits_on_a_job_of_its_own() {
+        let inboxes = tempfile::tempdir().expect("a temporary folder");
+        let orphaned = hold::end::Orphaned {
+            starter: "KESTRL".to_owned(),
+            ender: "OSPHT4".to_owned(),
+            hypha: "QEST-20261120-KESTRL".to_owned(),
+            tree: hold::end::Tree::Pushed,
+        };
+        let barred = |sessions: &[Session], working: Option<&HashSet<String>>| {
+            orphan_barred(
+                ("e0d4", "skiff"),
+                &orphaned,
+                sessions,
+                (inboxes.path(), working),
+            )
+        };
+        let idle = in_e0d4("s-harbour", "HARBOR", "idle");
+        let mut said = idle.clone();
+        said.presence = Arc::new(json!({"session": "s-harbour", "addresses": ["HARBOR"],
+                                        "waits": [{"job": "j3", "label": "sleep 9"}]}));
+        let none = HashSet::new();
+        let noted = HashSet::from(["s-harbour".to_owned()]);
+        let job = "busy: HARBOR waits on a job of its own in e0d4";
+
+        assert_eq!(barred(std::slice::from_ref(&idle), Some(&none)), Ok(()));
+        let mut quit = said.clone();
+        quit.state = SessionState::Ended;
+        let gone = barred(std::slice::from_ref(&quit), Some(&none));
+        assert_eq!(
+            gone,
+            Ok(()),
+            "a presence ended with its pi waits on nothing"
+        );
+        for (case, session, working) in [
+            ("its presence waits", &said, Some(&none)),
+            ("its pi notes a job", &idle, Some(&noted)),
+            ("its jobs can't be read", &idle, None),
+        ] {
+            let ended = barred(std::slice::from_ref(session), working);
+            assert!(
+                ended.as_ref().is_err_and(|why| why.starts_with(job)),
+                "{case}: {ended:?}"
+            );
+        }
+    }
+
     // Council F64 on #609: the holding machine sees its own sessions
     // afresh, so a starter standing there bars an end passed from it as
     // ended; and F72: with no presence showing the hold, what it does
@@ -18691,7 +18774,7 @@ esac
                 ("e0d4", "skiff"),
                 &orphaned,
                 &[idle.clone(), kestrel],
-                inboxes.path()
+                (inboxes.path(), Some(&HashSet::new()))
             ),
             Err(
                 "e0d4's end is passed from KESTRL as ended, but KESTRL stands on skiff as \
@@ -18703,7 +18786,12 @@ esac
         let mut elsewhere = idle;
         elsewhere.machine = "tern".to_owned();
         assert_eq!(
-            orphan_barred(("e0d4", "skiff"), &orphaned, &[elsewhere], inboxes.path()),
+            orphan_barred(
+                ("e0d4", "skiff"),
+                &orphaned,
+                &[elsewhere],
+                (inboxes.path(), Some(&HashSet::new()))
+            ),
             Err(
                 "unreachable: no presence on skiff shows what e0d4 does, so whether something \
                  still answers for it can't be told, and it isn't ended for OSPHT4"
@@ -18725,8 +18813,14 @@ esac
             hypha: "QEST-20261120-KESTRL".to_owned(),
             tree: hold::end::Tree::Pushed,
         };
+        let none = HashSet::new();
         let barred = |sessions: &[Session]| {
-            orphan_barred(("e0d4", "skiff"), &orphaned, sessions, inboxes.path())
+            orphan_barred(
+                ("e0d4", "skiff"),
+                &orphaned,
+                sessions,
+                (inboxes.path(), Some(&none)),
+            )
         };
         let idle = in_e0d4("s-harbour", "HARBOR", "idle");
         let stale = in_e0d4("s-harbour-old", "HARBOR", "ended");

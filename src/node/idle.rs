@@ -293,7 +293,7 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
 
 /// Whether `session`'s presence lists something of its own it waits on, a
 /// background command, fleet or review round still out.
-fn waits(session: &Session) -> bool {
+pub(super) fn waits(session: &Session) -> bool {
     session.presence["waits"]
         .as_array()
         .is_some_and(|waits| !waits.is_empty())
