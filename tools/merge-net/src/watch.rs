@@ -2384,10 +2384,16 @@ fn revert_and_tell(
     if dropped(state, found, &reverted)? {
         return Ok(());
     }
+    // A test fixed since is no failure to keep, and the finding it was
+    // told by would share this one's name.
+    if let Err(why) = &reverted
+        && !tried_again(why)
+        && fixed_since(world, state, found, head, why)?
+    {
+        return Ok(());
+    }
     let listed: Option<Result<Merged, String>> = match &reverted {
-        Err(why) if !tried_again(why) && !fixed_since(world, state, found, head, why)? => {
-            Some(list_broken(world, state, found, head, why))
-        }
+        Err(why) if !tried_again(why) => Some(list_broken(world, state, found, head, why)),
         _ => None,
     };
     state.find(&json!({
@@ -4958,9 +4964,10 @@ mod tests {
             .iter()
             .map(|found| found["kind"].clone())
             .collect();
-        assert!(
-            kinds.contains(&json!("fixed-forward")),
-            "its owner wasn't told it was fixed forward: {kinds:?}"
+        assert_eq!(
+            kinds,
+            vec![json!("fixed-forward")],
+            "its owner wasn't told it was fixed forward, and only that"
         );
     }
 
