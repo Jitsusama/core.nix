@@ -3,7 +3,9 @@
 # tests' lines at 1 December's, the last raised on 2 December for the
 # agents' door subtest and by 56 on 3 December for the loopback's rate read
 # through PipeWire, which needs the loopback's driver and an account's
-# PipeWire together, as a VM alone has them, and repeated lines lowered on 2 December to the
+# PipeWire together, as a VM alone has them, and by 10 more that day for
+# the check that the driver loaded is its own build, which only a loaded
+# driver shows, and repeated lines lowered on 2 December to the
 # 10756 that main counted then, below the figure it was held at, then
 # set to 10762: main's 10752 at 1563b50d and 10 for the orphans probe,
 # whose forEarsOnly repeats floor.js's, since a probe can import nothing.
@@ -17,7 +19,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 45569;
+    vm-test-lines = 45579;
   };
   setOn = {
     duplicated-lines = "2026-12-02";
