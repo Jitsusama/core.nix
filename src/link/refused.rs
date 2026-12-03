@@ -165,8 +165,12 @@ impl Refusals {
             };
             let stood = written.elapsed().unwrap_or_default();
             match self.again_after {
-                Some(after) if stood >= after => return true,
-                Some(after) => tokio::time::sleep(self.look_every.min(after - stood)).await,
+                Some(after) => match after.checked_sub(stood) {
+                    Some(left) if !left.is_zero() => {
+                        tokio::time::sleep(self.look_every.min(left)).await;
+                    }
+                    _ => return true,
+                },
                 None => tokio::time::sleep(self.look_every).await,
             }
         }
