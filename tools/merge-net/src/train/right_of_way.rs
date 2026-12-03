@@ -264,11 +264,16 @@ pub fn run_ends(root: &Path) {
 /// after `now` isn't running, as for the right of way.
 #[must_use]
 pub fn runs(root: &Path, now: u64) -> Option<u64> {
+    // No runs file is the train running nothing clear, which run_ends
+    // says by removing it; one that can't be read or parsed is taken as
+    // the same, as before a run kept main, so a change merges as it would.
     let began: u64 = fs::read_to_string(runs_file(root))
         .ok()?
         .trim()
         .parse()
         .ok()?;
+    // A run whose log can't be named is still a run for its right of way,
+    // only never one still writing, so it can't keep main past that.
     let written = fs::read_to_string(runs_log_file(root))
         .ok()
         .and_then(|log| written(Path::new(log.trim())));
@@ -298,6 +303,8 @@ fn still_runs(began: u64, written: Option<u64>, now: u64) -> bool {
 /// back would make it, isn't held.
 #[must_use]
 pub fn holds(root: &Path, now: u64) -> Option<u64> {
+    // No right-of-way file is none held; one unread or unparsed is taken
+    // as none, since a hold no one can read can't be ended either.
     let since: u64 = fs::read_to_string(file(root)).ok()?.trim().parse().ok()?;
     let held = now.checked_sub(since)?;
     (held < RIGHT_OF_WAY).then_some(since)
