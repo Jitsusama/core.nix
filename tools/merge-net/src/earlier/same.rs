@@ -54,6 +54,7 @@ pub enum Unread {
     Held(String),
 }
 
+#[cfg(test)]
 impl Unread {
     /// Why no round counts for the head, and for a held one what to do.
     pub fn said(self) -> String {
@@ -74,6 +75,7 @@ pub fn merges_beside(said: &str) -> String {
 }
 
 /// [`judged_in_repo`], told as what it says.
+#[cfg(test)]
 fn read_in_repo(
     repo: &Path,
     head: (&str, &str, &[String]),
