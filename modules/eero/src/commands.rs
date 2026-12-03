@@ -206,12 +206,17 @@ pub fn help() -> Help {
         "eero devices --json",
         "the same for a program, as eero.devices/1",
     );
-    resources()
+    // Tab is the kit's, which lists its `completion` after eero's own
+    // commands and asks eero for the names the record holds.
+    let listed = resources()
         .into_iter()
         .chain(network())
         .chain(more())
-        .chain(old())
         .fold(root, Help::subcommand)
+        .completes_with(crate::completing::names);
+    old()
+        .into_iter()
+        .fold(listed, Help::subcommand)
         .exit(
             Exit::Failed,
             "eero refused, or the daemon or a watch stopped",
@@ -358,8 +363,7 @@ fn network() -> Vec<Help> {
     ]
 }
 
-/// What isn't the home network's own: signing in, the daemon and zsh's
-/// completion.
+/// What isn't the home network's own: signing in and the daemon.
 fn more() -> Vec<Help> {
     vec![
         Help::new("sign-in", "sign in once, typing the code eero sends")
@@ -372,15 +376,6 @@ fn more() -> Vec<Help> {
             .example("systemctl --user status eero-daemon", "its unit runs it")
             .exit(Exit::Failed, "the daemon stopped")
             .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set"),
-        Help::new("completion", "zsh's completion, as zsh reads it")
-            .example("eero completion zsh", "the script zsh reads")
-            .argument("zsh", "the shell it's written for"),
-        Help::new("names", "what completion offers of a kind")
-            .example("eero names devices", "each device's name, as zsh reads it")
-            .example("eero names next nodes Study", "what may follow those words")
-            .argument("views|nodes|devices|profiles|next", "the kind")
-            .argument("<words>...", "for next, the words typed so far")
-            .exit(Exit::Unavailable, "eero-daemon isn't running"),
     ]
 }
 

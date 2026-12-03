@@ -1,5 +1,5 @@
-//! What completion offers for a view's word: the views themselves, and the
-//! home network's nodes, devices and profiles by the names each view finds
+//! What Tab offers where a view takes a name (completing.rs): the home
+//! network's nodes, devices and profiles by the names each view finds
 //! them by, each with a few words saying which it is.
 //!
 //! A name is offered only when it finds the thing it names, so where two
@@ -9,8 +9,8 @@
 //! which the views find it by too.
 
 use super::{
-    VIEWS, device_name, find_device, find_node, find_profile, location, node_name, off_device,
-    off_name, on_now_answers_to, profile_name, shown,
+    device_name, find_device, find_node, find_profile, location, node_name, off_device, off_name,
+    on_now_answers_to, profile_name, shown,
 };
 use terminal_kit::layout;
 
@@ -18,14 +18,6 @@ use crate::model::HomeNetwork;
 
 /// A name to offer and what it is.
 pub type Named = (String, String);
-
-/// The views, by the word that names each.
-pub fn views() -> Vec<Named> {
-    VIEWS
-        .iter()
-        .map(|(name, what)| ((*name).to_owned(), (*what).to_owned()))
-        .collect()
-}
 
 /// Each node by its location, or its id where another shares it.
 pub fn nodes(model: &HomeNetwork) -> Vec<Named> {
@@ -94,21 +86,16 @@ pub fn profiles(model: &HomeNetwork) -> Vec<Named> {
         .collect()
 }
 
-/// The names as zsh's `_describe` reads them, one a line: the name, its
-/// backslashes and colons escaped, since zsh takes a backslash off
-/// whatever it's before and a colon ends the name, then a colon and what
-/// it is, each held to one line, so a name from the network can't add a
-/// line zsh reads as a name of its own.
-pub fn for_zsh(names: &[Named]) -> String {
-    let mut out = String::new();
-    for (name, what) in names {
-        let name = layout::one_line(name);
-        out.push_str(&name.trim().replace('\\', "\\\\").replace(':', "\\:"));
-        out.push(':');
-        out.push_str(&layout::one_line(what));
-        out.push('\n');
-    }
-    out
+/// The names as Tab offers them: each held to one line with no space
+/// at either end, so a name from the network can't add a line read as a
+/// name of its own, and what each is likewise. The kit's script escapes
+/// what zsh would read as its own, a backslash or a colon.
+pub fn on_a_line(names: Vec<Named>) -> Vec<Named> {
+    let lined = |words: String| layout::one_line(&words).trim().to_owned();
+    names
+        .into_iter()
+        .map(|(name, what)| (lined(name), lined(what)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -179,11 +166,8 @@ mod tests {
         model.nodes[2].location = Some("Den\nevil\u{7}".into());
 
         assert_eq!(
-            for_zsh(&nodes(&model))
-                .lines()
-                .nth(2)
-                .map(|line| line.split(':').next()),
-            Some(Some("Den evil")),
+            names(&on_a_line(nodes(&model)))[2],
+            "Den evil",
             "a name holding a control wasn't offered as the kit draws it"
         );
         assert_eq!(
@@ -199,11 +183,8 @@ mod tests {
         model.nodes[2].location = Some("Den\n".into());
 
         assert_eq!(
-            for_zsh(&nodes(&model))
-                .lines()
-                .nth(2)
-                .map(|line| line.split(':').next()),
-            Some(Some("Den")),
+            names(&on_a_line(nodes(&model)))[2],
+            "Den",
             "a name ending in a break was offered with its space"
         );
         assert_eq!(
@@ -256,10 +237,10 @@ mod tests {
             Some(off),
             "the name a page draws didn't find a device that isn't on now"
         );
-        let offered = for_zsh(&devices(&model));
-        for name in ["tablet evil:", "lamp:"] {
+        let offered = on_a_line(devices(&model));
+        for name in ["tablet evil", "lamp"] {
             assert!(
-                offered.lines().any(|line| line.starts_with(name)),
+                names(&offered).contains(&name),
                 "{name} wasn't offered as the kit draws it: {offered:?}"
             );
         }
@@ -469,40 +450,27 @@ mod tests {
     }
 
     #[test]
-    fn zsh_offers_a_backslash_in_a_name_as_it_is() {
-        let named = vec![("Den\\Hall:2".to_owned(), "a node".to_owned())];
+    fn tab_is_given_one_line_for_each_name_whatever_the_network_named_it() {
+        let named = vec![
+            (
+                "02:00:00:00:00:03".to_owned(),
+                "phone\nevil on Study".to_owned(),
+            ),
+            (" Den\\Hall:2\n".to_owned(), "a node".to_owned()),
+        ];
 
         assert_eq!(
-            for_zsh(&named),
-            "Den\\\\Hall\\:2:a node\n",
-            "zsh would take a backslash in a name off what it's before"
-        );
-    }
-
-    #[test]
-    fn zsh_is_given_one_line_for_each_name_whatever_the_network_named_it() {
-        let named = vec![(
-            "02:00:00:00:00:03".to_owned(),
-            "phone\nevil on Study".to_owned(),
-        )];
-
-        assert_eq!(
-            for_zsh(&named),
-            "02\\:00\\:00\\:00\\:00\\:03:phone evil on Study\n",
-            "a line break in what a name is added a name zsh would offer"
-        );
-    }
-
-    #[test]
-    fn zsh_reads_a_name_to_its_first_unescaped_colon() {
-        let named = vec![(
-            "02:00:00:00:00:03".to_owned(),
-            "phone 1 on Study".to_owned(),
-        )];
-
-        assert_eq!(
-            for_zsh(&named),
-            "02\\:00\\:00\\:00\\:00\\:03:phone 1 on Study\n"
+            on_a_line(named),
+            [
+                (
+                    "02:00:00:00:00:03".to_owned(),
+                    "phone evil on Study".to_owned()
+                ),
+                // A backslash or a colon is the name's own, which the
+                // kit's script escapes for zsh.
+                ("Den\\Hall:2".to_owned(), "a node".to_owned()),
+            ],
+            "a line break in a name or what it is would add a name of its own"
         );
     }
 }
