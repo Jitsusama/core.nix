@@ -37,9 +37,24 @@ def source(node: str) -> str:
     )
 
 
+def run_of(machine: BaseMachine) -> str:
+    """Give systemd's id for the driver check's latest run."""
+    return machine.succeed(f"systemctl show -P InvocationID {CHECK}").strip()
+
+
+def ran_again(machine: BaseMachine, before: str) -> None:
+    """Wait for the driver check to have run again since `before`, and ended."""
+    machine.wait_until_succeeds(
+        f'test "$(systemctl show -P InvocationID {CHECK})" != {shlex.quote(before)}'
+        f" && systemctl is-active {CHECK}",
+        WITHIN,
+    )
+
+
 def warned(machine: BaseMachine) -> str:
-    """Read what the driver check's latest run warned, as the day's read takes it."""
-    run = machine.succeed(f"systemctl show -P InvocationID {CHECK}").strip()
+    """Read what the driver check's latest run warned, once the journal holds all it was sent."""
+    machine.succeed("journalctl --sync")
+    run = run_of(machine)
     return machine.succeed(f"journalctl -b _SYSTEMD_INVOCATION_ID={run} -p warning -o cat").strip()
 
 
@@ -96,14 +111,22 @@ def test_a_pipewire_reader_of_at_most_30_fps_gets_frames(
 def test_a_pipewire_reader_of_a_gone_node_is_never_given_another_camera(
     machine: BaseMachine, values: dict[str, Any]
 ) -> None:
-    """A read naming a node PipeWire no longer has gets no frames from the camera there is."""
-    read = (
-        f"GST_PLUGIN_PATH={values['reader_plugins']} timeout {GONE_WITHIN}"
-        f" {values['gst_launch']} -q"
-        f" pipewiresrc target-object=999999 {shlex.quote(NO_FALLBACK)}"
-        f" ! {shlex.quote(TUPLES_ASK)} ! fakesink num-buffers=10; echo ended=$?"
-    )
-    said = as_account(machine, read)
+    """A read naming a node PipeWire no longer has gets no frames from the camera there is.
+
+    The same read without the check's setting is given that camera, so the setting is what
+    keeps it out.
+    """
+
+    def read(setting: str) -> str:
+        return (
+            f"GST_PLUGIN_PATH={values['reader_plugins']} timeout {GONE_WITHIN}"
+            f" {values['gst_launch']} -q pipewiresrc target-object=999999 {setting}"
+            f" ! {shlex.quote(TUPLES_ASK)} ! fakesink num-buffers=10; echo ended=$?"
+        )
+
+    fell_back = as_account(machine, read(""))
+    assert "ended=0" in fell_back, f"a gone node's read wasn't given the camera there: {fell_back}"
+    said = as_account(machine, read(shlex.quote(NO_FALLBACK)))
     assert "ended=0" not in said, f"a read of a gone node was given another camera: {said}"
 
 
@@ -125,8 +148,9 @@ def test_a_driver_loaded_from_another_build_is_warned_of(
         f"insmod $(find {values['another']}/lib/modules -name 'v4l2loopback.ko*'"
         " ! -name '*.cer' -print -quit)"
     )
+    before = run_of(machine)
     machine.succeed("systemctl start camera.service")
-    machine.wait_until_succeeds(f"systemctl is-active {CHECK}", WITHIN)
+    ran_again(machine, before)
     try:
         said = warned(machine)
         assert WARNING in said, f"the check said nothing of another build: {said}"
@@ -134,7 +158,8 @@ def test_a_driver_loaded_from_another_build_is_warned_of(
         machine.succeed("systemctl stop camera.service")
         machine.succeed("rmmod v4l2loopback")
         machine.succeed("systemctl restart modprobe@v4l2loopback.service")
+        before = run_of(machine)
         machine.succeed("systemctl start camera.service")
         as_account(machine, "systemctl --user start pipewire.service wireplumber.service")
-    machine.wait_until_succeeds(f"systemctl is-active {CHECK}", WITHIN)
+    ran_again(machine, before)
     assert not warned(machine), f"the check warned of its own build again: {warned(machine)}"

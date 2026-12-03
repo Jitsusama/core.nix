@@ -200,13 +200,12 @@ in
       # old one.
       v4l2loopback-is-current = lib.mkIf (cfg.holders != { }) {
         description = "Says whether the loopback cameras' module loaded is this system's";
-        # It runs at boot and at a switch that changes the module, and again
-        # each time a camera's service starts, after it, since the module is
-        # loaded then: the first time at boot, and again after a reload, so
-        # an old build loaded after the switch is said too.
-        wantedBy = [ "multi-user.target" ] ++ cameraUnits;
+        # It runs at boot and at a switch that changes the module, after the
+        # cameras' services, since the module is loaded as they start. Each
+        # start of one, its own restarts included, runs it again (below), so
+        # an old build loaded after a switch is said too.
+        wantedBy = [ "multi-user.target" ];
         after = cameraUnits;
-        partOf = cameraUnits;
         path = [
           pkgs.findutils
           pkgs.kmod
@@ -268,6 +267,15 @@ in
               output
             ]
           );
+          # The driver check runs again each time this starts, which is
+          # each time its camera's service does, its own restarts and a
+          # reload's included: a oneshot that stays active isn't run again
+          # by a unit wanting it. Not waited on, since the check is ordered
+          # after the camera, and with root's rights whoever this runs as;
+          # a check that couldn't be asked keeps the camera's start.
+          ExecStartPost = [
+            "-+${config.systemd.package}/bin/systemctl restart --no-block v4l2loopback-is-current.service"
+          ];
           # Stopped with its camera, it may not get to say nobody itself,
           # nor take back the node it said the camera was; for a camera
           # that comes and goes, its file goes too, to say it's gone. A run

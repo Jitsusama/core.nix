@@ -26,7 +26,8 @@
 
 use crate::gate::{Calendar, Call, Meeting};
 use std::fs;
-use std::io::Read;
+use std::io::{ErrorKind, Read};
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -37,9 +38,10 @@ const MIN_MS: u64 = 60_000;
 /// Joel may be setting up and a camera in use is one he sees and didn't
 /// start, as at 09:51 on 24 Nov.
 const UNREAD_MS: u64 = 15 * MIN_MS;
-/// The longest a check takes from its first question to its last, rounded
-/// up: up to three asks of a-call-is-on, systemd's budget each side of the
-/// read, PipeWire's for its graph and the read's own wait come to 180 s.
+/// The longest a check takes from its first question to its last: up to
+/// three asks of a-call-is-on, systemd's budget each side of the read,
+/// PipeWire's for its graph and the read's own wait come to exactly 180 s,
+/// with no slack, so a longer ask needs a longer window too.
 const READ_MS: u64 = 3 * MIN_MS;
 /// The soonest a meeting may start for its check to begin: any later and
 /// the check could still be reading inside the quarter hour.
@@ -198,9 +200,12 @@ enum Unheard {
 
 /// What `program` printed once one of its runs answered inside `budget`:
 /// a run may take what's left of it, and one that failed is tried again
-/// after `pause` while any is left. Every run refused says so; any run
-/// cut, or none begun, says it was cut, since the program may only be
-/// slow.
+/// after `pause` while any is left. Any run refused says so, since a run
+/// is cut only by the budget's end, so the last run's cut says only that
+/// the time ran out, not that a program which refused was back; with no
+/// run refused, a cut, or none begun, says it was cut, since the program
+/// may only be slow. A refusal told is asked again by the check's next
+/// run before it reaches Joel.
 fn answered(
     program: &str,
     args: &[String],
@@ -209,15 +214,14 @@ fn answered(
 ) -> Result<String, Unheard> {
     let until = Instant::now() + budget;
     let mut unheard = Unheard::Cut;
-    let mut cut = false;
     loop {
         let left = until.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            return Err(if cut { Unheard::Cut } else { unheard });
+            return Err(unheard);
         }
         match said(program, args, left) {
             Ok(answer) => return Ok(answer),
-            Err(Unheard::Cut) => cut = true,
+            Err(Unheard::Cut) => {}
             Err(Unheard::Refused) => unheard = Unheard::Refused,
         }
         thread::sleep(pause.min(until.saturating_duration_since(Instant::now())));
@@ -225,9 +229,11 @@ fn answered(
 }
 
 /// What `program` printed, trimmed, once it exits 0 inside `deadline`, or
-/// why not: it couldn't run or failed, or was killed at the deadline. It's
+/// why not: it couldn't run or failed, or was slowed past the deadline. It's
 /// read as it's said, since PipeWire's graph is more than a pipe holds,
-/// and a program left to fill one would never end.
+/// and a program left to fill one would never end. What the machine's load
+/// does to a run is taken as slow, not refused: no room to start it, and a
+/// kill by a signal no one asked of it, as the kernel's or oomd's are.
 fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Unheard> {
     let mut child = Command::new(program)
         .args(args)
@@ -235,11 +241,13 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Un
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| Unheard::Refused)?;
+        .map_err(|error| unstarted(error.kind()))?;
     let mut out = child.stdout.take().ok_or(Unheard::Refused)?;
+    // Read as bytes, so an answer that isn't UTF-8 is still an answer.
     let heard = thread::spawn(move || {
-        let mut text = String::new();
-        out.read_to_string(&mut text).map(|_| text)
+        let mut text = Vec::new();
+        out.read_to_end(&mut text)
+            .map(|_| String::from_utf8_lossy(&text).into_owned())
     });
     let until = Instant::now() + deadline;
     loop {
@@ -251,6 +259,7 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Un
                 let _ = child.wait();
                 return Err(Unheard::Cut);
             }
+            Ok(Some(status)) if status.signal().is_some() => return Err(Unheard::Cut),
             Ok(Some(_)) | Err(_) => return Err(Unheard::Refused),
         }
     }
@@ -259,6 +268,26 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Un
         .map_err(|_| Unheard::Refused)?
         .map_err(|_| Unheard::Refused)?;
     Ok(text.trim().to_owned())
+}
+
+/// Why a program couldn't be started: no room for it, as under the load a
+/// check runs beside, is slow; anything else, such as no such program, is
+/// a refusal.
+fn unstarted(kind: ErrorKind) -> Unheard {
+    match kind {
+        ErrorKind::WouldBlock | ErrorKind::OutOfMemory | ErrorKind::Interrupted => Unheard::Cut,
+        _ => Unheard::Refused,
+    }
+}
+
+/// PipeWire's graph, or the fault its not coming says: refused every
+/// time, PipeWire has stopped and would refuse Tuple too, so it's told;
+/// cut, it may only be slow, so the camera is asked again.
+fn listed(dump: Result<String, Unheard>) -> Result<String, Fault> {
+    dump.map_err(|unheard| match unheard {
+        Unheard::Cut => Fault::Unlisted,
+        Unheard::Refused => Fault::Ended("PipeWire refused every ask for its cameras".to_owned()),
+    })
 }
 
 /// The serial PipeWire offers `camera` to readers by, from `pw-dump`'s
@@ -600,10 +629,7 @@ pub fn gives(camera: &Path, read: bool, by: u64) -> Result<(), Fault> {
         return within(ASKER, &asked(camera), ANSWER);
     }
     let before = relay_run();
-    let dump = answered("pw-dump", &[], SHOWN, PAUSE).map_err(|unheard| match unheard {
-        Unheard::Cut => Fault::Unlisted,
-        Unheard::Refused => Fault::Ended("PipeWire refused every ask for its cameras".to_owned()),
-    })?;
+    let dump = listed(answered("pw-dump", &[], SHOWN, PAUSE))?;
     // A source missing while its relay started again is only between runs.
     let Some(node) = serial(&dump, camera) else {
         return judged(
@@ -1315,6 +1341,75 @@ mod tests {
             "an ask still running at the end of its time was taken for a refusal"
         );
         let _ = fs::remove_file(&asked);
+        // Refuses its first ask, then is slow past the budget's end, as a
+        // PipeWire that stopped refuses and a loaded machine starts its
+        // next ask slowly.
+        let script = format!(
+            "test -e {0} && sleep 5 || {{ touch {0}; exit 1; }}",
+            asked.display()
+        );
+        assert_eq!(
+            answered(
+                "bash",
+                &words(&["-c", &script]),
+                Duration::from_millis(1500),
+                Duration::from_millis(100)
+            ),
+            Err(Unheard::Refused),
+            "a refusal was hidden by the last ask's cut at the budget's end"
+        );
+        let _ = fs::remove_file(&asked);
+    }
+
+    #[test]
+    fn what_load_does_to_an_ask_is_slow_and_what_the_program_says_is_heard() {
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            said("sh", &words(&["-c", "kill -9 $$"]), Duration::from_secs(10)),
+            Err(Unheard::Cut),
+            "a run killed by a signal no one asked of it was taken for a refusal"
+        );
+        assert_eq!(
+            said("printf", &words(&["\\377run-a"]), Duration::from_secs(10)),
+            Ok("\u{fffd}run-a".to_owned()),
+            "an answer that isn't UTF-8 was taken for a refusal"
+        );
+        for kind in [
+            ErrorKind::WouldBlock,
+            ErrorKind::OutOfMemory,
+            ErrorKind::Interrupted,
+        ] {
+            assert_eq!(
+                unstarted(kind),
+                Unheard::Cut,
+                "no room to start a run ({kind:?}) was taken for a refusal"
+            );
+        }
+        for kind in [ErrorKind::NotFound, ErrorKind::PermissionDenied] {
+            assert_eq!(
+                unstarted(kind),
+                Unheard::Refused,
+                "a program that can't run ({kind:?}) was taken for a slow one"
+            );
+        }
+    }
+
+    #[test]
+    fn pipewire_refusing_is_told_and_pipewire_slow_is_asked_again() {
+        assert_eq!(
+            listed(Ok("[]".to_owned())),
+            Ok("[]".to_owned()),
+            "PipeWire's graph wasn't taken"
+        );
+        assert_eq!(
+            listed(Err(Unheard::Cut)),
+            Err(Fault::Unlisted),
+            "a slow PipeWire wasn't asked again"
+        );
+        assert!(
+            matches!(listed(Err(Unheard::Refused)), Err(Fault::Ended(_))),
+            "a PipeWire that refused every ask wasn't told"
+        );
     }
 
     #[test]
