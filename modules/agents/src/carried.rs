@@ -112,20 +112,20 @@ impl Carried {
         let running = core.clone();
         let (core, mycelium) = match (said.clone, core) {
             (Some(clone), Some(core)) => (
-                git(clone, &["log", "--first-parent", "--format=%s", &core])
-                    .map(|log| merged(&log)),
-                git(clone, &["show", &format!("{core}:flake.lock")])
-                    .and_then(|lock| pinned(&serde_json::from_str(&lock).ok()?)),
+                at_commit(&MERGES, clone, &core, || first_parents(clone, &core)),
+                at_commit(&PINS, clone, &core, || {
+                    git(clone, &["show", &format!("{core}:flake.lock")])
+                        .and_then(|lock| pinned(&serde_json::from_str(&lock).ok()?))
+                }),
             ),
             _ => (None, None),
         };
         let harness = said.harness.and_then(|folder| {
             let commit = installed(&fs::read_link(folder.join("current")).ok()?)?;
-            let log = git(
-                &folder.join("mirror.git"),
-                &["log", "--first-parent", "--format=%s", &commit],
-            )?;
-            Some(merged(&log))
+            let mirror = folder.join("mirror.git");
+            at_commit(&MERGES, &mirror, &commit, || {
+                first_parents(&mirror, &commit)
+            })
         });
         let mut since = HashMap::new();
         if let (Some(clone), Some(switches)) = (said.clone, said.switches) {
@@ -207,6 +207,53 @@ fn numbered(one: &Value) -> (&str, Option<u64>) {
         .and_then(|said| said.strip_prefix(name)?.strip_prefix('#'))
         .and_then(|number| number.parse::<u64>().ok());
     (name, number)
+}
+
+/// What was last said of each history, by its folder: the commit it was
+/// read at and what that commit holds.
+type AtCommit<T> = OnceLock<Mutex<HashMap<PathBuf, (String, T)>>>;
+
+/// The merges each history's commit holds, core's clone's and the
+/// harness's mirror's alike, as last read.
+static MERGES: AtCommit<HashSet<u64>> = OnceLock::new();
+
+/// When the mycelium each of core's commits pins was made, as last read.
+static PINS: AtCommit<i64> = OnceLock::new();
+
+/// What `read` says of `commit` in the history at `folder`, kept from
+/// the last time it was said there, since a commit's history and files
+/// never change. Cadence fetches core's clone every five minutes, and
+/// each fetch wakes a read, which had asked git for every one of core's
+/// first parents again: 17% of the daemon's time on 3 December, though
+/// what runs had not moved. Only the latest commit read in each folder is
+/// kept, so what's held stays one history's worth, and nothing git
+/// couldn't say is kept, so a commit not yet fetched is asked again.
+fn at_commit<T: Clone>(
+    kept: &'static AtCommit<T>,
+    folder: &Path,
+    commit: &str,
+    read: impl FnOnce() -> Option<T>,
+) -> Option<T> {
+    let held = kept.get_or_init(Mutex::default);
+    let known = held.lock().ok().and_then(|held| {
+        held.get(folder)
+            .filter(|(at, _)| at == commit)
+            .map(|(_, said)| said.clone())
+    });
+    if known.is_some() {
+        return known;
+    }
+    let said = read()?;
+    if let Ok(mut held) = held.lock() {
+        held.insert(folder.to_path_buf(), (commit.to_owned(), said.clone()));
+    }
+    Some(said)
+}
+
+/// The merges on the first parents of `commit` in the history at
+/// `folder`, where git says them.
+fn first_parents(folder: &Path, commit: &str) -> Option<HashSet<u64>> {
+    git(folder, &["log", "--first-parent", "--format=%s", commit]).map(|log| merged(&log))
 }
 
 /// A history's folder and two of its commits, which name what lies between.
@@ -817,6 +864,78 @@ mod tests {
             None,
             "nor is any date told while the record's last switch isn't what runs"
         );
+    }
+
+    #[test]
+    fn a_commits_merges_are_asked_of_git_once_and_a_missing_one_again() {
+        let folder = std::env::temp_dir().join(format!("agents-once-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let upstream = folder.join("upstream");
+        fs::create_dir_all(&upstream).expect("upstream's folder");
+        git_here(&upstream, &["init", "-q"]);
+        let commit = |subject: &str| {
+            git_here(&upstream, &["commit", "-q", "--allow-empty", "-m", subject]);
+            git_here(&upstream, &["rev-parse", "HEAD"])
+        };
+        commit("init");
+        let ten = commit("Merge pull request #10 from x/ten");
+        let clone = folder.join("core.git");
+        fs::create_dir_all(&clone).expect("the clone's folder");
+        git_here(&clone, &["init", "-q", "--bare"]);
+        let fetch = || {
+            git_here(
+                &clone,
+                &["fetch", "-q", &upstream.to_string_lossy(), "HEAD"],
+            )
+        };
+        fetch();
+        let eleven = commit("Merge pull request #11 from x/eleven");
+        let answer = folder.join("last.json");
+        let read = |core: &str| {
+            fs::write(
+                &answer,
+                json!({"step": "done", "followed": {"core": core}}).to_string(),
+            )
+            .expect("an answer");
+            Carried::read(Said {
+                switched: Some(&answer),
+                kept: &folder.join("kept.json"),
+                clone: Some(&clone),
+                harness: None,
+                switches: None,
+            })
+        };
+        let number = |n: u64| json!({"repo": "Jitsusama/core.nix", "ref": format!("core.nix#{n}")});
+        // No commit merges #12, so a read that knows its history holds it
+        // back, and one that can't say lets it through.
+        let (eleventh, twelfth) = (number(11), number(12));
+
+        assert!(
+            !read(&ten).carries(&eleventh),
+            "a commit before a merge doesn't carry it"
+        );
+        assert!(
+            read(&eleven).carries(&twelfth),
+            "a commit not yet fetched can't say, so holds nothing back"
+        );
+        fetch();
+        let fetched = read(&eleven);
+        assert!(
+            fetched.carries(&eleventh) && !fetched.carries(&twelfth),
+            "once fetched, the commit is asked again, not kept as unknown"
+        );
+        fs::remove_dir_all(&clone).expect("the clone gone, so git can say nothing");
+        let kept = read(&eleven);
+        assert_eq!(
+            kept, fetched,
+            "a commit read once is never asked of git again"
+        );
+        assert!(!kept.carries(&twelfth), "so what it holds is still known");
+        assert!(
+            read(&ten).carries(&twelfth),
+            "only the latest commit read is kept, so another is asked again"
+        );
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
     }
 
     #[test]
