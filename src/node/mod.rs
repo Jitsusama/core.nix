@@ -35553,6 +35553,117 @@ esac
         );
     }
 
+    /// Skiff as a room: its sessions run apart, as the account its fences'
+    /// launcher runs them as, whose home is the folder answered.
+    fn skiff_apart(dir: &Path) -> (Shared<Memory>, PathBuf) {
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir, Memory::default(), None, processes);
+        runs_commands(&mut link, dir);
+        link.client = i32::try_from(std::process::id()).ok();
+        link.fences_held = true;
+        link.starts_apart = true;
+        link.launches_as = Some(rustix::process::geteuid().as_raw());
+        let theirs = dir.join("worker");
+        fs::create_dir_all(theirs.join("src").join("reef")).expect("made");
+        link.launches_home = Some(theirs.clone());
+        (link, theirs)
+    }
+
+    /// The person's unfenced start of pi, needing `needs`, in `folder`.
+    fn unfenced_pi(needs: Vec<Need>, folder: Option<&str>) -> Start {
+        Start {
+            title: None,
+            owner: None,
+            work: work(needs),
+            folder: folder.map(PathBuf::from),
+            strict: false,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+        }
+    }
+
+    // Where a machine's sessions run apart, only a fence's launcher runs
+    // a start as the worker's account; an unfenced spawn on a room went
+    // through no launcher, was answered "begun in" the node's home, and
+    // could have run as the node's own account, which holds its link key
+    // (WCJQSG 85cb8803, HBZALA 271acb5d). Every start reaches a room
+    // naming it, as the link pins it (link/starts.rs), whether placement
+    // or its caller chose the room, and each must end in a live session
+    // (WCJQSG 926bfe75): so the room runs one in no fence in its agent
+    // fence, as the worker, and one where sessions don't run apart
+    // starts as ever.
+    #[tokio::test]
+    async fn an_unfenced_start_on_a_room_runs_in_its_agent_fence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, theirs) = skiff_apart(dir.path());
+        declares_agent_fence(&link.declared, |_| {});
+        let given = dir.path().join("given");
+        for (folder, began) in [
+            (None, theirs.clone()),
+            (Some("src/reef"), theirs.join("src").join("reef")),
+        ] {
+            let asked = unfenced_pi(vec![Need::Machine("skiff".to_owned())], folder);
+            let started = match link.relayed("tern", asked).await {
+                Ok(Response::Started(started)) => started,
+                other => panic!("an unfenced start on skiff starts: {other:?}"),
+            };
+            assert_eq!(
+                started.folder, began,
+                "within its launcher, in the worker's home: {folder:?}"
+            );
+            let words = fs::read_to_string(&given).expect("the holder was given its words");
+            assert!(
+                words.contains("FENCED=fence"),
+                "in the agent fence's launcher: {folder:?} {words}"
+            );
+        }
+        link.starts_apart = false;
+        link.launches_as = None;
+        link.launches_home = None;
+        link.fences_held = false;
+        let started = match link
+            .relayed(
+                "tern",
+                unfenced_pi(vec![Need::Machine("skiff".to_owned())], None),
+            )
+            .await
+        {
+            Ok(Response::Started(started)) => started,
+            other => panic!("an unfenced start where sessions don't run apart: {other:?}"),
+        };
+        assert_ne!(
+            started.folder, theirs,
+            "where sessions run as the node's account, it starts as ever"
+        );
+    }
+
+    // A room declaring no launcher for its agent fence has nowhere to
+    // run an unfenced start but as its node's own account, so it refuses
+    // one before anything begins, saying it was unfenced, as asked,
+    // rather than naming a fence its caller never asked for.
+    #[tokio::test]
+    async fn a_room_declaring_no_agent_fence_refuses_an_unfenced_start() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, _) = skiff_apart(dir.path());
+        let asked = unfenced_pi(vec![Need::Machine("skiff".to_owned())], None);
+        let why = match link.relayed("tern", asked).await {
+            Err(why) => why,
+            other => panic!("an unfenced start on skiff is refused: {other:?}"),
+        };
+        assert!(
+            why.starts_with(&format!("skiff{LAUNCHER_REFUSED}unfenced: "))
+                && why.contains("in its agent fence, and ")
+                && why.contains("declares no way to run a command as its fenced sessions run"),
+            "saying it lacks the agent fence's launcher: {why}"
+        );
+        assert!(
+            began_nothing_here(&why, "skiff", None),
+            "and as having begun nothing: {why}"
+        );
+    }
+
     #[test]
     fn a_start_sent_on_declares_at_least_the_fence_it_was_placed_in() {
         use crate::declared::Kind;
