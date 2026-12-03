@@ -588,12 +588,12 @@ struct Read {
     /// Why the reading wasn't kept, where it wasn't: the next then opens
     /// again what this did, and, should the role move by then, can't tell
     /// in which hour since the last kept one it moved. It holds the one
-    /// before to the role up to five minutes past the hour after its last
-    /// kept one, and the one after from five minutes before the last hour
-    /// not kept, so a None either said outside that closes nothing and is
-    /// asked again, and one said where the two meet counts for either. A
-    /// move undone before an hour is kept isn't seen at all, so the one
-    /// kept holds the role throughout.
+    /// before to the role until `NEXT_HOUR_MS` after the last kept hour
+    /// ran, and the one after from `NEXT_HOUR_MS` before the hour that
+    /// keeps the move, so a None either said outside that closes nothing
+    /// and is asked again, and one said where the two meet counts for
+    /// either. A move undone before an hour is kept isn't seen at all, so
+    /// the one kept holds the role throughout and its Nones close.
     unkept: Option<String>,
 }
 
@@ -698,10 +698,12 @@ fn read(
             unkept = Some(format!(
                 "not kept, so until it is the next reading opens this one's messages \
                  again, and should the role move by then, a past orchestrator's None counts \
-                 only up to five minutes past the hour after the last kept one, and the next \
-                 one's only from five minutes before the last hour not kept, so one said \
-                 outside those closes nothing and is asked again; a move undone before an \
-                 hour is kept isn't seen: {error}"
+                 only until an hour and five minutes after the last kept hour ran, and the \
+                 next one's only from an hour and five minutes before the hour that keeps \
+                 the move: one said outside those closes nothing and is asked again, one \
+                 said where they meet counts for either, and a move undone before an hour \
+                 is kept isn't seen, so the one kept holds the role throughout and its Nones \
+                 close: {error}"
             ));
         }
     }
