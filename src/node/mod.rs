@@ -1928,6 +1928,7 @@ where
     let (to_dial, mut made) = mpsc::unbounded_channel();
     redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
+    let works_for_another = given.worker.is_some();
     // Asked before any task is spawned, so a store that can't tell its
     // changes leaves nothing running.
     let mut changes = store.changes()?;
@@ -2017,7 +2018,8 @@ where
             }
             Some(Found { dial, named }) = found.recv() => {
                 let dial = Arc::new(dial);
-                let carries = (sharing.clone(), shared.starting(&dial, &socket.path), refusals.clone());
+                let quests = shared_on_dials(sharing.as_ref(), works_for_another);
+                let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let whose = Whose::Given(named);
                 let (store, membership) = (store.clone(), membership.clone());
                 let linked = keep_linked(dial, store, membership, carries, whose, || false);
@@ -2027,7 +2029,8 @@ where
             }
             Some((made, unwanted)) = made.recv() => {
                 let dial = shared.book_for(&made);
-                let carries = (sharing.clone(), shared.starting(&dial, &socket.path), refusals.clone());
+                let quests = shared_on_dials(sharing.as_ref(), works_for_another);
+                let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let kept = shared.kept_past_handover(&made);
                 let (store, membership) = (store.clone(), membership.clone());
                 let whose = Whose::Made;
@@ -2138,6 +2141,15 @@ impl Whose {
             Self::Given(named) => named.write(),
         }
     }
+}
+
+/// The quests of `sharing` a link this node dials carries: none where
+/// its machine `works_for_another`, as a room does. A room is dialled by
+/// the machine it works for, which gives it its quests; the links it
+/// dials itself go to other rooms, so a quest given to one room never
+/// spreads to every room it links with, nor a room's copy of it either.
+fn shared_on_dials(sharing: Option<&Places>, works_for_another: bool) -> Option<Places> {
+    sharing.filter(|_| !works_for_another).cloned()
 }
 
 /// The refusal a way in described as `described` said, where it counts:
@@ -21203,6 +21215,29 @@ esac
                 &json!("skiff is short of memory"),
             ),
             "kept as carried by itself: {line}"
+        );
+    }
+
+    #[test]
+    fn a_room_shares_no_quest_on_the_links_it_dials() {
+        let places = Places {
+            quests: PathBuf::from("quests"),
+            scratch: PathBuf::from("scratch"),
+            home: PathBuf::from("home"),
+            state: PathBuf::from("state"),
+        };
+        assert!(
+            shared_on_dials(Some(&places), true).is_none(),
+            "a machine working for another shares nothing with the rooms it dials"
+        );
+        assert_eq!(
+            shared_on_dials(Some(&places), false).map(|shared| shared.quests),
+            Some(PathBuf::from("quests")),
+            "a machine of its own shares its quests on every link it dials"
+        );
+        assert!(
+            shared_on_dials(None, false).is_none(),
+            "and one sharing none shares none"
         );
     }
 
