@@ -777,6 +777,9 @@
             # builder (modules/nix-offload/cargo.sh).
             (pkgs.callPackage ./modules/nix-offload/cargo.nix { })
             pkgs.cargo
+            # red-here mutates the lines a change touches, so a test that
+            # passes with its fix undone is found before review is.
+            pkgs.cargo-mutants
             pkgs.clippy
             # code-health's tests run these three over Terraform, tflint
             # with Google's rules, as the program itself does.
