@@ -976,3 +976,33 @@ fn a_rider_that_clashes_only_with_a_rider_before_it_falls_saying_so() {
     fs::remove_dir_all(&root).unwrap();
     fs::remove_dir_all(&repo).unwrap();
 }
+
+#[test]
+fn a_train_with_no_pause_waits_for_nothing() {
+    let root = root("no-pause");
+    fs::create_dir_all(&root).unwrap();
+    assert!(!waits_out_the_pause(&root), "no pause file, no wait");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_paused_train_waits_until_the_pause_goes() {
+    let root = root("pause-goes");
+    fs::create_dir_all(&root).unwrap();
+    let pause = root.join("pause");
+    fs::write(&pause, "").unwrap();
+    let lifting = std::thread::spawn({
+        let pause = pause.clone();
+        move || {
+            std::thread::sleep(Duration::from_millis(50));
+            fs::remove_file(pause).unwrap();
+        }
+    });
+    assert!(waits_out_the_pause(&root), "a pause file is waited out");
+    assert!(
+        !pause.exists(),
+        "the wait ends only once the pause has gone"
+    );
+    lifting.join().unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}

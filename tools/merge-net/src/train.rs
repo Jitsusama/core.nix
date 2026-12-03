@@ -599,6 +599,31 @@ fn open_the_run(root: &Path, began: u64) {
     );
 }
 
+/// How often a paused train looks again for its pause to go.
+#[cfg(not(test))]
+const PAUSE_LOOK: Duration = Duration::from_mins(1);
+#[cfg(test)]
+const PAUSE_LOOK: Duration = Duration::from_millis(1);
+
+/// Wait while the net's pause file stands in its state folder `root`, as
+/// the watch does, saying whether it waited. On 3 December a pause asked
+/// for a switch held the watch alone, since only the watch read the file,
+/// and the train started a fresh run under it.
+fn waits_out_the_pause(root: &Path) -> bool {
+    let pause = root.join("pause");
+    if !pause.exists() {
+        return false;
+    }
+    println!(
+        "merge-net: {} is there, so the train starts no run until it goes",
+        pause.display()
+    );
+    while pause.exists() {
+        std::thread::sleep(PAUSE_LOOK);
+    }
+    true
+}
+
 /// Ride the train whose state is under `root` from the repository at
 /// `url`, until no one waits on it.
 fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
@@ -622,6 +647,9 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         if waiting.is_empty() {
             println!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
+        }
+        if waits_out_the_pause(&root) {
+            continue;
         }
         go_on_as_installed(&root);
         let asking = pulls::Asking {
