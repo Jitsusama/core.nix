@@ -10639,6 +10639,37 @@ mod tests {
         );
     }
 
+    /// A worker's presence of `session`, answering to `address`.
+    fn planted(session: &str, address: &str) -> Frame {
+        Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": [address]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    /// A message `id` from `from`, to the worker's own session.
+    fn to_sak9fz(id: &str, from: &str) -> Frame {
+        Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@SAK9FZ"], "text": "go"}),
+        }
+    }
+
+    /// The sessions `store` holds as living on tern, sorted.
+    fn tern_holds(store: &Memory) -> Vec<String> {
+        let mut held: Vec<String> = store
+            .presences()
+            .into_iter()
+            .filter(|presence| presence.elsewhere.as_deref() == Some("tern"))
+            .map(|presence| presence.session)
+            .collect();
+        held.sort();
+        held
+    }
+
     #[tokio::test]
     async fn a_worker_takes_no_name_a_session_living_elsewhere_answers_to_but_keeps_its_id() {
         let skiff = Memory::default();
@@ -10671,17 +10702,6 @@ mod tests {
             },
             None,
         );
-        let planted = |session: &str, address: &str| Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": [address]}),
-            leases: None,
-            held: None,
-            started_by: None,
-        };
-        let message = |id: &str, from: &str| Frame::Message {
-            id: id.to_owned(),
-            body: json!({"id": id, "from": from, "to": ["@SAK9FZ"], "text": "go"}),
-        };
         let (as_here, as_osprey) = (recent(0, "WCJQSG", 1), recent(0, "OSPREY", 2));
         let (own, by_id) = (recent(0, "SAK9FZ", 3), recent(0, "posing", 6));
         says(
@@ -10698,25 +10718,14 @@ mod tests {
                 planted("early", "HARBR1"),
                 planted("sak9fz", "SAK9FZ"),
                 planted("wcjq01", "WCJQ02"),
-                message(&as_here, "WCJQSG"),
-                message(&as_osprey, "OSPREY"),
-                message(&by_id, "posing"),
-                message(&own, "SAK9FZ"),
+                to_sak9fz(&as_here, "WCJQSG"),
+                to_sak9fz(&as_osprey, "OSPREY"),
+                to_sak9fz(&by_id, "posing"),
+                to_sak9fz(&own, "SAK9FZ"),
             ],
         )
         .await;
         until(&skiff, |store| store.message(&own).is_some()).await;
-
-        let tern_holds = |store: &Memory| {
-            let mut held: Vec<String> = store
-                .presences()
-                .into_iter()
-                .filter(|presence| presence.elsewhere.as_deref() == Some("tern"))
-                .map(|presence| presence.session)
-                .collect();
-            held.sort();
-            held
-        };
         assert_eq!(
             tern_holds(&skiff),
             ["early", "posed", "posing", "sak9fz", "waking"],
@@ -10752,7 +10761,10 @@ mod tests {
         let (as_harbour, after) = (recent(0, "HARBR1", 4), recent(0, "SAK9FZ", 5));
         says(
             &mut far_writing,
-            &[message(&as_harbour, "HARBR1"), message(&after, "SAK9FZ")],
+            &[
+                to_sak9fz(&as_harbour, "HARBR1"),
+                to_sak9fz(&after, "SAK9FZ"),
+            ],
         )
         .await;
         until(&skiff, |store| store.message(&after).is_some()).await;
