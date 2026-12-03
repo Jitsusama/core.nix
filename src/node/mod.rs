@@ -161,6 +161,10 @@ const DECLINED_NOW: &str = " doesn't take it now: ";
 const LAUNCHER_REFUSED: &str = " can't start this held session ";
 const STARTS_NO_SESSIONS: &str = "'s node starts no sessions";
 const NO_HOME_TO_START: &str = " has no home to start it in";
+/// Why a machine whose sessions run apart refuses a fenced start no
+/// launcher it declares takes, after [`LAUNCHER_REFUSED`] and the fence.
+const NO_LAUNCHER_APART: &str = "its sessions run as an account of their own and it \
+     declares no launcher for this fence, so it starts none as its node's own account";
 
 /// The words a machine, named between them, answers a start naming a
 /// session where its carries can't be read. It began nothing, but
@@ -5774,7 +5778,17 @@ impl<S: Store> Shared<S> {
         let Some(waiting) = self.waiting_here(now) else {
             return;
         };
-        for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told, &waiting) {
+        // A lane here ends from here; one elsewhere only where this book
+        // started it there, as its machine's own book then takes the end
+        // ([`Self::end_start`]).
+        let ends_here = |lane: &Session| {
+            lane.machine == self.machine
+                || lane.held.as_deref().is_some_and(|held| {
+                    self.starts.landed_on(held).as_deref() == Some(lane.machine.as_str())
+                })
+        };
+        let told = &self.idle_told;
+        for notice in idle::notices(&sessions, &self.machine, now, told, (&waiting, ends_here)) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],
@@ -12691,15 +12705,27 @@ impl<S: Store> Shared<S> {
         // itself runs as this node's account, which can open its socket.
         // So an agent fence there, the one a room loosens a relayed start
         // to, starts within that launcher, never by pi alone (D53A5A27).
-        // A machine declaring none for it starts it as before, since
-        // `opens_nothing` loosens nothing there. A start held strict, as
-        // a lane sprouted there is, goes within its launcher just so.
+        // A machine declaring none for it, where sessions run apart,
+        // refuses it below rather than start it as its own account. A
+        // start held strict, as a lane sprouted there is, goes within its
+        // launcher just so.
         let pi_fences_itself = declared
             .as_ref()
             .is_some_and(|declared| declared.pi_fences_itself);
         let dropped = self.starts_apart
             && fence.is_some_and(|kind| kind > crate::declared::Kind::None && self.launches(kind));
         let fences = (self.fences_held && !pi_fences_itself) || dropped;
+        // Where sessions run apart and no launcher takes this fence, it
+        // would start as this node's own account under pi's fence alone,
+        // which may open the node's socket: refused in one line before
+        // anything begins (ISXEG8 3b1e6f7f).
+        if let Some(kind) =
+            fence.filter(|kind| self.starts_apart && !fences && *kind > crate::declared::Kind::None)
+        {
+            return Err(format!(
+                "{machine}{LAUNCHER_REFUSED}{kind}: {NO_LAUNCHER_APART}"
+            ));
+        }
         // Whether it runs within the launcher this machine declares, which
         // may run it as another account than the node's.
         let mut launched = false;
@@ -36266,6 +36292,40 @@ esac
             .iter()
             .map(|id| on_quest(id, "HARBOR", "skiff", "ended", quest));
         link.lock().state.set_sessions(ended.collect());
+    }
+
+    // ISXEG8 3b1e6f7f: where sessions run apart from the node, a fenced
+    // start no launcher here takes is refused in one line before anything
+    // begins, never left to pi's own fence as the node's account.
+    #[tokio::test]
+    async fn a_room_running_sessions_apart_refuses_a_fence_it_has_no_launcher_for() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        link.fences_held = false;
+        declares_launcher(&dir.path().join("node.sock"), None);
+        let refused = link
+            .relayed_over("tern", fenced, true)
+            .await
+            .expect_err("nothing starts without its launcher");
+        // Refused by what it takes before its start, or by the start
+        // itself where it gets that far: either way in one line, as the
+        // node's, never left to pi's own fence.
+        assert!(
+            refused.contains(NO_LAUNCHER_APART)
+                || refused.ends_with(
+                    "declares no way to run a command as its strictly fenced sessions run"
+                ),
+            "refused as running apart with no launcher: {refused}"
+        );
+        let why = relayed_why(&refused, "skiff").unwrap_or(&refused);
+        assert!(
+            began_nothing_here(why, "skiff", None),
+            "a refusal from before anything began: {refused}"
+        );
+        assert!(
+            !dir.path().join("given").exists(),
+            "its holder was given nothing to start"
+        );
     }
 
     fn a_room_opening_nothing(dir: &Path) -> (Shared<Memory>, Start) {
