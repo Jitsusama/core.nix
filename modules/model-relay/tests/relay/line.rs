@@ -97,9 +97,9 @@ async fn the_person_goes_first_through_the_lend_too() {
 }
 
 /// Asks three agents' requests of a relay on a full line, then the
-/// person's, through the lend when `lent`, and checks the person's went
+/// person's, through the lend when `through_the_lend`, and checks the person's went
 /// first and the agents' once the line had room.
-async fn the_person_goes_first(lent: bool) {
+async fn the_person_goes_first(through_the_lend: bool) {
     let folder = tempfile::tempdir().expect("a folder for the count");
     let sending = Sending::full(folder.path());
     let origin = origin().await;
@@ -112,7 +112,11 @@ async fn the_person_goes_first(lent: bool) {
         &["--ping-every", "1", "--line", &count],
     );
     relay.heard_by("the line is full", LISTENS_WITHIN);
-    let typed_at = if lent { lend } else { relay.socket.clone() };
+    let typed_at = if through_the_lend {
+        lend
+    } else {
+        relay.socket.clone()
+    };
 
     let agents: Vec<_> = ["/one", "/two", "/three"]
         .into_iter()
