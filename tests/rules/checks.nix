@@ -16,6 +16,85 @@
 }:
 let
   waitingLists = import ./waiting.nix { inherit (pkgs) lib; };
+  # Held counts as held-counts.nix might be edited, each with what it
+  # should be read as: the day each figure was set on, or refused.
+  dated = import ./held-counts-name-their-days.nix;
+  takes = counts: (builtins.tryEval (builtins.deepSeq (dated counts) true)).success;
+  plantedCounts = {
+    dated = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-12-02";
+    };
+    leap-days = {
+      held = {
+        duplicated-lines = 10;
+        suppressions = 5;
+        vm-test-lines = 3;
+      };
+      setOn = {
+        duplicated-lines = "2028-02-29";
+        suppressions = "2000-02-29";
+        vm-test-lines = "2026-11-30";
+      };
+    };
+    no-leap-day = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-02-29";
+    };
+    no-leap-day-a-century = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "1900-02-29";
+    };
+    no-thirtieth-of-february = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-02-30";
+    };
+    no-thirty-first-of-november = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-11-31";
+    };
+    undated = {
+      held = {
+        duplicated-lines = 10;
+        suppressions = 5;
+      };
+      setOn.duplicated-lines = "2026-12-02";
+    };
+    misdated = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2 December 2026";
+    };
+    unpadded = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-12-2";
+    };
+    no-such-month = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-13-02";
+    };
+    not-a-string = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = 20261202;
+    };
+    unheld = {
+      held.duplicated-lines = 10;
+      setOn = {
+        duplicated-lines = "2026-12-02";
+        suppressions = "2026-11-30";
+      };
+    };
+  };
+  misread =
+    builtins.filter (name: !takes plantedCounts.${name}) taken
+    ++ builtins.filter (name: takes plantedCounts.${name}) (
+      pkgs.lib.subtractLists taken (builtins.attrNames plantedCounts)
+    )
+    ++ pkgs.lib.optional (!takes (import ./held-counts.nix)) "core's own";
+  taken = [
+    "dated"
+    "leap-days"
+  ];
+  misreadSaid = builtins.concatStringsSep ", " misread;
 in
 import ./waiting-checks.nix { inherit pkgs self waitingLists; }
 // {
@@ -132,6 +211,18 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     src = ../..;
     inherit (self.lib.heldCounts) held;
   };
+
+  # A reader of core.lib.heldCounts holds core from each figure's day on,
+  # so a figure in held-counts.nix with no day, or one it can't read,
+  # fails here, where the figure was edited, rather than in that reader.
+  held-counts-name-their-days =
+    if misread == [ ] then
+      pkgs.writeText "held-counts-name-their-days" ""
+    else
+      pkgs.runCommandLocal "held-counts-name-their-days" { } ''
+        echo ${pkgs.lib.escapeShellArg "held-counts-name-their-days.nix misread: ${misreadSaid}"}
+        exit 1
+      '';
 
   # shellcheck's optional checks for a hidden failure, a set -e turned off,
   # an uppercase variable nothing sets and a case with no default find
