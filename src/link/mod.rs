@@ -62,6 +62,7 @@ mod runs;
 mod started;
 pub mod starts;
 pub mod steers;
+mod stubs;
 mod takeover;
 pub mod tally;
 mod usable;
@@ -490,6 +491,7 @@ pub async fn run(
         parked: parked_of(starting.as_ref()),
         worker_wakes: VecDeque::new(),
         held: starting.as_ref().map(|starting| starting.held.clone()),
+        relays: starting.as_ref().is_some_and(|starting| starting.relays),
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -534,6 +536,7 @@ pub async fn run(
         unkept: BTreeMap::new(),
         stripped: BTreeMap::new(),
         told_refused: HashSet::new(),
+        unstubbed: HashSet::new(),
         unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
@@ -1478,6 +1481,12 @@ struct End<S> {
     /// Each session told its words signed with a name went no further,
     /// with that name, so it is told once for as long as the link stands.
     told_refused: HashSet<(String, String)>,
+    /// Whether this end's node is nobody's worker, so tells each link of
+    /// the sessions living through its other links ([`stubs`]).
+    relays: bool,
+    /// Each session the other end wasn't told of as a stub and the log
+    /// was told why, so it is said once for as long as the link stands.
+    unstubbed: HashSet<String>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -2099,6 +2108,14 @@ impl<S: Store> End<S> {
             Frame::Follow { .. } => Some(Refused::Dropped(format!(
                 "{other}, a worker, asked to follow talks here"
             ))),
+            // Only a home node tells of another machine's session, so a
+            // worker's presence marked as one is a word it can't say.
+            Frame::Presence { session, body, .. } if body.get(stubs::RELAYED_FROM).is_some() => {
+                Some(Refused::Dropped(format!(
+                    "{other} told of {session} as relayed from another machine, which a worker \
+                     can't"
+                )))
+            }
             Frame::Presence { session, body, .. } if !speaks_for(body, other) => {
                 Some(Refused::Dropped(format!(
                     "{other} spoke for {session}, a session of another machine's, which a worker can't"
@@ -3791,11 +3808,12 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (reading, living, holdings) = self.read_living(Store::holdings).await?;
+        let (reading, mut living, holdings) = self.read_living(Store::holdings).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
         self.handover.ran |= !living.is_empty();
+        let stubbed = self.stubs_into(&reading, &mut living);
         let ended: Vec<String> = self
             .sent
             .keys()
@@ -3815,22 +3833,23 @@ impl<S: Store> End<S> {
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
         for (session, (body, held)) in living {
+            // A stub is cut to who its session is already.
+            let stub = stubbed.contains(&session);
             let body = match &interest {
-                Some(interest) => self.cuts.of(&session, &body, interest.wants(&body)),
-                None => body,
+                Some(interest) if !stub => self.cuts.of(&session, &body, interest.wants(&body)),
+                _ => body,
             };
             let started_by = held
                 .as_deref()
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
             let read = self.pacing.read(&session, &body);
-            let said = Sent::of(
-                body,
-                read,
-                mesh::carried_leases(&holdings, &session),
-                held,
-                started_by,
-            );
+            let leases = if stub {
+                Vec::new()
+            } else {
+                mesh::carried_leases(&holdings, &session)
+            };
+            let said = Sent::of(body, read, leases, held, started_by);
             // A session new, or whose leases, holder or starter moved,
             // goes at once; one whose far read moved goes when its pace
             // allows, and one that only ticked when a minute does, or ten
@@ -3877,6 +3896,35 @@ impl<S: Store> End<S> {
             self.sent.insert(session, said);
         }
         Ok(())
+    }
+
+    /// Puts into `living` a stub of each session living through another
+    /// link of the other kind, where this end's node is nobody's worker
+    /// ([`stubs`]), and answers which went in. Why one is left out is said
+    /// once for as long as the link stands.
+    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
+        if !self.relays {
+            return HashSet::new();
+        }
+        let told = stubs::told(&reading.presences, &self.other, self.worker, |machine| {
+            self.store.is_worker(machine)
+        });
+        for (session, why) in told.unsaid {
+            if self.unstubbed.insert(session) {
+                said!(
+                    "{} isn't told of a session living elsewhere: {}",
+                    self.other,
+                    crate::declared::controls_escaped(&why)
+                );
+            }
+        }
+        let stubbed = told.stubs.keys().cloned().collect();
+        living.extend(
+            told.stubs
+                .into_iter()
+                .map(|(session, stub)| (session, (stub, None))),
+        );
+        stubbed
     }
 
     /// Sends, of the sessions `ended` here, each last body the pace still
@@ -6075,6 +6123,159 @@ mod tests {
         );
     }
 
+    /// Skiff's end of a link as a home node keeps it, which tells the far
+    /// end, a `worker` or not, of the sessions living through its others.
+    fn home_over(
+        store: Memory,
+        worker: bool,
+        dir: &std::path::Path,
+    ) -> (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        ReadHalf<DuplexStream>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let starting = Starting {
+            node: dir.join("node.sock"),
+            held: dir.join("held"),
+            asking: None,
+            steers: dir.join("steer"),
+            parked: dir.join("parked"),
+            health: None,
+            sources: Some(facts::Sources::declaring(dir.join("home.json"))),
+            measure: None,
+            lender: None,
+            gates: None,
+            relays: true,
+        };
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let skiff_end = tokio::spawn(async move {
+            let connection = Connection {
+                worker,
+                ..connection(reading, writing)
+            };
+            run(store, &realm("skiff"), connection, None, Some(starting)).await
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        (skiff_end, far_reading, far_writing)
+    }
+
+    #[tokio::test]
+    async fn a_home_end_tells_a_peer_of_a_workers_session_until_it_ends() {
+        // Proves a home node's link to a peer carries a stub of a session
+        // living on a worker, cut to who it is and holding no lease, and
+        // none of one living on another peer; and that the stub ends as
+        // its session does.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff.mark_worker("wren", true);
+        let lane = json!({
+            "session": "wren01",
+            "addresses": ["W1W1W1"],
+            "groups": ["#quest/q1"],
+            "prompt": "what it was asked",
+            "title": "a lane",
+        });
+        skiff
+            .put_presence("wren01", "wren", &lane)
+            .expect("wren's session kept");
+        let peer = json!({"session": "tern01", "addresses": ["T1T1T1"]});
+        skiff
+            .put_presence("tern01", "tern", &peer)
+            .expect("tern's session kept");
+        let (_skiff_end, far_reading, mut far_writing) =
+            home_over(skiff.clone(), false, dir.path());
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
+        let Some(Frame::Presence { body, leases, .. }) = heard.last() else {
+            panic!("no stub: {heard:?}");
+        };
+        assert_eq!(
+            *body,
+            json!({
+                "session": "wren01",
+                "addresses": ["W1W1W1"],
+                "relayedFrom": "wren",
+                "title": "a lane",
+            }),
+            "the stub says who it is and nothing else"
+        );
+        assert_eq!(leases.as_deref(), Some(&[][..]), "and holds no lease");
+        skiff
+            .remove_presence("wren01", "wren")
+            .expect("wren's session gone");
+        heard.extend(
+            heard_until(
+                &mut lines,
+                |frame| matches!(frame, Frame::Ended { session } if session == "wren01"),
+            )
+            .await,
+        );
+        assert!(
+            !heard.iter().any(|frame| presence_of(frame, "tern01")),
+            "a peer hears nothing of another peer's: {heard:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_worker_tells_of_no_session_as_relayed_from_another_machine() {
+        // Proves only a home node tells of another machine's session: a
+        // worker's presence marked as relayed is dropped, though it names
+        // no machine, while its own is kept.
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "relay1".to_owned(),
+                    body: json!({"session": "relay1", "relayedFrom": "osprey"}),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+                present("own001"),
+            ],
+        )
+        .await;
+
+        let kept = |store: &Memory, session: &str| {
+            store
+                .presences()
+                .iter()
+                .any(|presence| presence.session == session)
+        };
+        until(&skiff, |store| kept(store, "own001")).await;
+        assert!(
+            !kept(&skiff, "relay1"),
+            "a worker's word of a session relayed from elsewhere isn't taken"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn an_end_and_a_new_session_go_at_once() {
         // Proves a new session and one that ended go within the pace of
@@ -7153,6 +7354,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let (reading, writing) = tokio::io::split(far);
         let kestrel_end = kestrel.clone();
@@ -7395,6 +7597,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         }
     }
 
@@ -7843,6 +8046,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let (reading, writing) = tokio::io::split(far);
         let far = tokio::spawn(async move {
@@ -8633,6 +8837,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let skiff_end = tokio::spawn(async move {
             run(
@@ -8711,6 +8916,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let skiff_end = tokio::spawn(async move {
             run(
@@ -8899,6 +9105,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let kestrel_end = tokio::spawn(async move {
             run(
@@ -9638,6 +9845,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
@@ -11289,6 +11497,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         }
     }
 
