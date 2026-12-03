@@ -112,7 +112,7 @@ async fn the_person_goes_first(lent: bool) {
         &["--ping-every", "1", "--line", &count],
     );
     relay.heard_by("the line is full", LISTENS_WITHIN);
-    let persons = if lent { lend } else { relay.socket.clone() };
+    let typed_at = if lent { lend } else { relay.socket.clone() };
 
     let agents: Vec<_> = ["/one", "/two", "/three"]
         .into_iter()
@@ -123,7 +123,7 @@ async fn the_person_goes_first(lent: bool) {
         })
         .collect();
     tokio::time::sleep(REACHED_WITHIN).await;
-    let person = ask(&persons, asked(&origin, "/typed", 5, true)).await;
+    let person = ask(&typed_at, asked(&origin, "/typed", 5, true)).await;
     let agents_handed: usize = ["/one", "/two", "/three"]
         .into_iter()
         .map(|path| handed_to(&origin, path))
