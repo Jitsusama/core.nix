@@ -1217,12 +1217,14 @@ It gives:
   `completion` leaf that prints zsh's script, and the answer to the
   script's asking, which is what help lists where the line stands. A
   command that asks and can't be completed as it's declared, as one that
-  hands its words on or lists, at any level, a command it doesn't
-  declare, ends 70 saying why whatever line the kit reads with that
-  help. Its own tests meet that, and so does a machine's build, which
-  runs the leaf to write the completion it installs beside the command
-  (`completion.nix`), so none is installed that way. A line omni hands
-  on is read with a help that doesn't ask, and runs all the same;
+  hands its words on or lists, at any level that would refuse it, a
+  command it doesn't declare, ends 70 saying why whatever line the kit
+  reads with that help. Its own tests meet that. Where a build runs
+  none, as a machine's of passwords, what stands in the way is the
+  module's `completion.nix`, which runs the leaf to write the script
+  installed beside the command, and so fails that build; a command
+  installed without one has only its tests. A line omni hands on is
+  read with a help that doesn't ask, and runs all the same;
 - tables and lists set to How It Reads, fitting the width and giving way;
 - words drawn without their control characters, as Only the command's
   escapes says, `layout::drawn` and `layout::one_line` for a command

@@ -242,8 +242,8 @@ pub fn run_question(
 ) -> Ending {
     // A command that asks to complete and can't is a bug of its own,
     // said whatever the line, so no run of its tests misses it, nor the
-    // build that writes its completion, which a machine's build runs
-    // before it installs the command, its daemon included.
+    // build that writes its completion, where its module has one, which
+    // a machine builds before it installs the command, daemon and all.
     if let Some(failure) = completing::misdeclared(help) {
         return unread(environment, &failure);
     }

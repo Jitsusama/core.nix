@@ -91,10 +91,10 @@ fn said(mut lines: String, offer: &Offer) -> String {
 /// Why a command that asks to complete can't as it's declared, where
 /// its leaf would never print or its words would be read another way: a
 /// bug of the command's own, said whatever line is read with this help.
-/// Its own tests meet it, and where a build runs none, the build that
-/// writes its completion does, running the leaf, so a machine's build
-/// fails before the command is installed. None where it can, or never
-/// asked to.
+/// Its own tests meet it. Where a build runs none, its module's
+/// completion.nix does, where it has one: that runs the leaf to write
+/// the script, so the build fails before the command is installed.
+/// None where it can, or never asked to.
 pub(crate) fn misdeclared(root: &Help) -> Option<Failure> {
     let why = unanswerable(root)?;
     let what = format!("{} can't complete as its help asks", root.name);
@@ -158,6 +158,9 @@ fn unanswerable(root: &Help) -> Option<String> {
 /// words the kit answers itself at that level. A level that declares no
 /// subcommand reads the words it lists its own way, and one that hands
 /// its words on is another program's to read, so neither is held to it.
+/// Nor is the list of a level whose last argument takes every word
+/// left, since the walk reads a listed word there as one of those and
+/// refuses nothing; the levels under it are still held.
 fn lists_undeclared<'a>(level: &'a Help, own: &[&str]) -> Option<(&'a Help, &'a str)> {
     if level.subs.is_empty() || level.hands_on.is_some() {
         return None;
@@ -167,9 +170,11 @@ fn lists_undeclared<'a>(level: &'a Help, own: &[&str]) -> Option<(&'a Help, &'a 
             |sub: &Help| sub.name == word || sub.aliases.iter().any(|alias| alias == word);
         own.contains(&word) || level.subs.iter().any(answers)
     };
+    let takes_every_word = tree::takes_name(level, level.arguments.len());
     level
         .commands
         .iter()
+        .filter(|_| !takes_every_word)
         .filter_map(|entry| entry.name.split_whitespace().next())
         .find(|word| !declared(word))
         .map(|word| (level, word))
@@ -884,6 +889,38 @@ mod tests {
         let ending = ran_as(&help, "__complete -- rows ");
         assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
         assert_eq!(ending.stdout, "go\tGo\n");
+    }
+
+    #[test]
+    fn a_level_that_takes_a_listed_word_as_a_name_still_completes() {
+        // Where a level's last argument takes every word left, the walk
+        // reads a word it lists as one of those and refuses nothing, so
+        // its list isn't held to its subcommands either.
+        for takes in ["[words]...", "<words>..."] {
+            let finds = Help::new("find", "Find")
+                .argument(takes, "What to look for")
+                .command("all", "Everything")
+                .subcommand(Help::new("list", "List"));
+            let help = Help::new("thing", "A thing").subcommand(finds).completes();
+            let ending = ran_as(&help, "__complete -- find list ");
+            assert_eq!(ending.exit, Exit::Done, "{takes}: {}", ending.stderr);
+            let walked = tree::walk(&help, &typed("find all"));
+            assert!(walked.is_ok(), "{takes}: find all was refused");
+        }
+        // One that takes a name and then a command still refuses the
+        // word after the name, where Tab would offer it.
+        let rows = Help::new("rows", "Rows")
+            .argument("<name>", "Which")
+            .command("go", "Go")
+            .subcommand(Help::new("list", "List"));
+        let help = Help::new("thing", "A thing").subcommand(rows).completes();
+        let ending = ran_as(&help, "__complete -- rows one ");
+        assert_eq!(ending.exit, Exit::Bug, "{}", ending.stdout);
+        assert!(
+            ending.stderr.contains("rows lists go and declares no"),
+            "{}",
+            ending.stderr
+        );
     }
 
     #[test]

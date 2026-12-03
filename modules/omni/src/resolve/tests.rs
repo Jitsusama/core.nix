@@ -48,6 +48,8 @@ fn a_word_cut_short_at_a_terminal_runs_what_the_whole_word_runs() {
         // One run together with the -v omni reads is held back as well.
         ("-vn so ma li", "-vn solum machine list"),
         ("cell -vvy lis", "cell -vvy list"),
+        // So is one given a value, which omni refuses by its name.
+        ("--yes=x so ma li", "--yes=x solum machine list"),
         // After the action a held flag is the command's, as typed.
         ("cell lis -n", "cell list -n"),
         // Past `--` nothing is omni's to set aside.
@@ -82,6 +84,7 @@ fn a_cut_after_a_flag_omni_holds_back_is_refused_in_omnis_words() {
         ("--no-input ra ee", "--no-input"),
         ("-vn so ma li", "-n"),
         ("cell -hvy lis", "-y"),
+        ("--yes=x so ma li", "--yes"),
     ] {
         let typed: Vec<OsString> = words(line).into_iter().map(OsString::from).collect();
         let help = help_for(&table, &typed);
@@ -116,6 +119,12 @@ fn a_cut_after_a_flag_omni_holds_back_is_refused_in_omnis_words() {
     assert_eq!(
         plan_typed(&table, &help, &words("--why so ma li"), &terminal),
         (Plan::Kit, words("--why so ma li")),
+    );
+    // Nor is one after a run of letters whose first past -v and -h omni
+    // doesn't hold back: the line is the kit's, as typed.
+    assert_eq!(
+        plan_typed(&table, &help, &words("-vw so ma li"), &terminal),
+        (Plan::Kit, words("-vw so ma li")),
     );
 }
 
