@@ -533,6 +533,7 @@ pub async fn run(
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
         stripped: BTreeMap::new(),
+        renamed: BTreeMap::new(),
         told_refused: HashSet::new(),
         unproven: BTreeSet::new(),
         unsettled: 0,
@@ -1475,6 +1476,12 @@ struct End<S> {
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
     stripped: BTreeMap<String, Vec<String>>,
+    /// The presence each of those sessions last said, whole, so it is
+    /// judged again as the sessions here move, and a name it was kept
+    /// without comes back to it once no other session holds that name
+    /// ([`Self::names_back`]): the other end says it again only as it
+    /// changes, and an idle session doesn't.
+    renamed: BTreeMap<String, Frame>,
     /// Each session told its words signed with a name went no further,
     /// with that name, so it is told once for as long as the link stands.
     told_refused: HashSet<(String, String)>,
@@ -1801,6 +1808,7 @@ impl<S: Store> End<S> {
         match change {
             Change::Message(id) => self.send_messages(vec![id], writing, true).await,
             Change::Presence => {
+                self.names_back(writing).await?;
                 self.put_unkept().await;
                 self.send_presence(writing).await
             }
@@ -1967,10 +1975,7 @@ impl<S: Store> End<S> {
                     Ok(())
                 }
                 Refused::Renamed(presence, why) => {
-                    said!(
-                        "{}",
-                        refusal_said(&why, "so it is kept by its id without it")
-                    );
+                    self.keep_renamed(frame, &why);
                     self.take_presence(*presence, writing).await
                 }
                 Refused::HeldBack(why) => {
@@ -2119,6 +2124,7 @@ impl<S: Store> End<S> {
                 }) {
                     Ok(taken) => {
                         self.stripped.remove(session);
+                        self.renamed.remove(session);
                         if !taken.is_empty() {
                             self.stripped.insert(session.clone(), taken.clone());
                         }
@@ -2596,8 +2602,76 @@ impl<S: Store> End<S> {
         self.unkept.remove(session);
         self.unproven.remove(session);
         self.stripped.remove(session);
+        self.renamed.remove(session);
         self.refusals.forget(session);
         self.store.remove_presence(session, &self.other)
+    }
+
+    /// Says `why` `frame`, a worker's presence, is kept by its id without
+    /// a name, and keeps it as it said it where a name another session
+    /// holds was taken off it, to judge again as the sessions here move
+    /// ([`Self::names_back`]).
+    fn keep_renamed(&mut self, frame: Frame, why: &str) {
+        said!(
+            "{}",
+            refusal_said(why, "so it is kept by its id without it")
+        );
+        if let Frame::Presence { session, .. } = &frame
+            && self.stripped.contains_key(session)
+        {
+            let session = session.clone();
+            self.renamed.insert(session, frame);
+        }
+    }
+
+    /// Takes again, as if the other end had said it anew, the last whole
+    /// presence of each session kept without a name another session held,
+    /// where fewer of its names are taken now, as once that session ends.
+    /// The other end says a presence again only as it changes, so without
+    /// this an idle lane stripped of its quest's code would never answer
+    /// to it, though nobody else did. What it last said is judged as
+    /// ever, so a name still taken stays off it.
+    async fn names_back(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.renamed.is_empty() {
+            return Ok(());
+        }
+        let Ok(reading) = self.reading().await else {
+            // Judged at the next move, as a reading that fails is said
+            // where it fails.
+            return Ok(());
+        };
+        let mut back = Vec::new();
+        for (session, frame) in &self.renamed {
+            let Frame::Presence { body, .. } = frame else {
+                continue;
+            };
+            let Ok(taken) = self.taken_names(&reading.presences, session, body, |session| {
+                self.carried_to_it(session)
+            }) else {
+                continue;
+            };
+            if taken.len() < self.stripped.get(session).map_or(0, Vec::len) {
+                back.push(session.clone());
+            }
+        }
+        // A take marks the link heard, which a word said again here isn't.
+        let heard = self.hearing.heard;
+        for session in back {
+            if let Some(frame) = self.renamed.remove(&session) {
+                said!(
+                    "{} spoke for {} as a name another session held, which none does now, \
+                     so it is judged again",
+                    self.other,
+                    crate::declared::controls_escaped(&session)
+                );
+                Box::pin(self.take(frame, writing)).await?;
+            }
+        }
+        self.hearing.heard = heard;
+        Ok(())
     }
 
     /// Keeps the presence the other end sent of `session`, with the leases
@@ -10930,6 +11004,59 @@ mod tests {
             "a worker's is put again with only the addresses judged and not taken"
         );
         assert_eq!(kept_again("o1", &body, Some(&["O1".to_owned()])), None);
+    }
+
+    #[tokio::test]
+    async fn a_lane_kept_without_a_name_gets_it_back_once_no_other_session_holds_it() {
+        // Proves a worker's idle lane, kept without its quest's code while
+        // a session here held it, answers to it again once that session
+        // ends, though the worker says nothing more of it.
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub.clone(), true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "lane01".to_owned(),
+                    body: json!({"session": "lane01", "addresses": ["QUEST1", "LANE01"]}),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        let answers_to = |store: &Memory, name: &str| {
+            store.presences().iter().any(|presence| {
+                presence.session == "lane01"
+                    && presence.body["addresses"]
+                        .as_array()
+                        .is_some_and(|names| names.iter().any(|said| said == name))
+            })
+        };
+        until(&skiff, |store| answers_to(store, "LANE01")).await;
+        assert!(
+            !answers_to(&skiff, "QUEST1"),
+            "kept without the name the hub here holds"
+        );
+
+        skiff.start_here("hub001", hub, false);
+        until(&skiff, |store| answers_to(store, "QUEST1")).await;
+        assert!(answers_to(&skiff, "LANE01"), "and still answers to its own");
     }
 
     #[tokio::test]
