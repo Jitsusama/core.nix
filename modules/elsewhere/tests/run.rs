@@ -18,7 +18,8 @@ const QUEST: &str = "QEST-20261115-ABC123";
 /// The quests' scratch under a home, where the harness keeps it.
 const SCRATCHES: &str = ".cache/pi/agentic-harness.pi/quest-workspace";
 
-/// mycelium: `place` answers `placed.json`; `share` is taken; `run` on a
+/// mycelium: `place` answers `placed.json`; `share` is taken, unless the
+/// realm holds `unshared`; `run` on a
 /// machine named `gone` never runs, and otherwise the handover crosses to
 /// the far home, the command runs there through a login shell that says
 /// something of its own first, and the handover crosses back. Each
@@ -34,7 +35,7 @@ const MYCELIUM: &str = r#"#!/bin/sh
 echo "$@" >> "$REALM/asked"
 case "$1" in
   place) cat "$REALM/placed.json"; exit 0 ;;
-  share) exit 0 ;;
+  share) [ ! -e "$REALM/unshared" ]; exit ;;
   run) ;;
   *) exit 64 ;;
 esac
@@ -176,6 +177,12 @@ impl Realm {
     }
 
     fn run_in(&self, words: &[&str], quest: Option<&str>) -> Output {
+        self.command(words, quest).output().unwrap()
+    }
+
+    /// elsewhere asked `words` in the job's folder, under `quest`, for a
+    /// test to change what else it's started with.
+    fn command(&self, words: &[&str], quest: Option<&str>) -> Command {
         let path = format!(
             "{}:{}",
             self.root.join("bin").display(),
@@ -195,7 +202,7 @@ impl Realm {
         if let Some(quest) = quest {
             command.env("PI_QUEST", quest);
         }
-        command.output().unwrap()
+        command
     }
 
     /// Runs the shell line `job` as a `check`, with `options`.
@@ -698,7 +705,7 @@ fn a_job_placed_far_that_can_t_be_left_for_it_says_why_and_is_never_made_here() 
     let realm = Realm::new(true);
     realm.tracked("Spec.tla", "spec\n");
     // A file where the quest's handover goes, so nothing can be left in
-    // it, as on a full disk or in a cache that can't be written.
+    // it, now or on another try, as in a cache that can't be written.
     let scratch = realm.root.join("home").join(SCRATCHES).join(QUEST);
     fs::create_dir_all(&scratch).unwrap();
     fs::write(scratch.join("handover"), "").unwrap();
@@ -706,9 +713,9 @@ fn a_job_placed_far_that_can_t_be_left_for_it_says_why_and_is_never_made_here() 
     let (out, err) = said(&output);
     assert_eq!(
         output.status.code(),
-        Some(75),
-        "a job that couldn't be left in the handover didn't end 75, and 1 is the job's own \
-         failure: {err}"
+        Some(77),
+        "a job that couldn't be left in the handover, as it couldn't on another try, didn't \
+         end 77: 1 is the job's own failure, and 75 asks for the try: {err}"
     );
     assert!(
         out.trim().is_empty() && !err.contains("runs here"),
@@ -716,7 +723,7 @@ fn a_job_placed_far_that_can_t_be_left_for_it_says_why_and_is_never_made_here() 
     );
     assert!(
         err.contains("couldn't be sent to far")
-            && err.contains("handover")
+            && err.contains("couldn't be left in the quest's handover")
             && err.contains("--here"),
         "it didn't say the job couldn't be left for the far machine, or point at --here: {err}"
     );
@@ -724,6 +731,84 @@ fn a_job_placed_far_that_can_t_be_left_for_it_says_why_and_is_never_made_here() 
         !realm.asked().contains("run "),
         "a job that couldn't be left in the handover ran far: {}",
         realm.asked()
+    );
+}
+
+#[test]
+fn a_job_placed_far_with_no_cache_to_leave_it_in_is_refused_and_never_made_here() {
+    let realm = Realm::new(true);
+    realm.tracked("Spec.tla", "spec\n");
+    let output = realm
+        .command(&["run", "check", "--", "/bin/sh", "-c", "pwd"], Some(QUEST))
+        .env("HOME", "home")
+        .output()
+        .unwrap();
+    let (out, err) = said(&output);
+    assert_eq!(
+        output.status.code(),
+        Some(78),
+        "a job placed far with no cache here didn't end 78: {err}"
+    );
+    assert!(
+        out.trim().is_empty() && !err.contains("runs here"),
+        "a job placed far with no cache here was made here: {out} {err}"
+    );
+    assert!(
+        err.contains("couldn't be sent to far")
+            && err.contains("neither XDG_CACHE_HOME nor HOME is absolute")
+            && err.contains("--here"),
+        "it didn't say no cache is here, or point at --here: {err}"
+    );
+}
+
+#[test]
+fn a_job_placed_far_whose_quest_mycelium_won_t_share_says_why_and_is_never_made_here() {
+    let realm = Realm::new(true);
+    realm.tracked("Spec.tla", "spec\n");
+    fs::write(realm.root.join("unshared"), "").unwrap();
+    let output = realm.check(&[], "pwd");
+    let (out, err) = said(&output);
+    assert_eq!(
+        output.status.code(),
+        Some(69),
+        "a job whose quest mycelium wouldn't share didn't end 69: {err}"
+    );
+    assert!(
+        out.trim().is_empty() && !err.contains("runs here"),
+        "a job whose quest mycelium wouldn't share was made here: {out} {err}"
+    );
+    assert!(
+        err.contains("couldn't be sent to far")
+            && err.contains(&format!("mycelium couldn't share {QUEST}"))
+            && err.contains("--here"),
+        "it didn't say the quest wasn't shared, or point at --here: {err}"
+    );
+    assert!(
+        !realm.asked().contains("run ") && emptied(&realm.handover()),
+        "a job whose quest wasn't shared ran far, or was left in the handover: {}",
+        realm.asked()
+    );
+}
+
+#[test]
+fn a_job_mycelium_can_t_place_runs_here_saying_so() {
+    // Nothing was chosen for it, so it stays, as one placed here does:
+    // what counted it sent on an earlier answer isn't known of here.
+    let realm = Realm::new(true);
+    fs::write(
+        realm.root.join("placed.json"),
+        r#"{"Err":"no node answers"}"#,
+    )
+    .unwrap();
+    let output = realm.check(&[], "pwd");
+    let (out, err) = said(&output);
+    assert!(
+        output.status.success() && out.trim().ends_with("/home/work/spec"),
+        "a job mycelium couldn't place wasn't made here: {out} {err}"
+    );
+    assert!(
+        err.contains("check runs here: mycelium couldn't say") && err.contains("no node answers"),
+        "it didn't say mycelium couldn't place it: {err}"
     );
 }
 
@@ -791,10 +876,18 @@ fn a_job_with_no_quest_to_carry_it_runs_here() {
 }
 
 #[test]
-fn a_job_whose_quest_is_no_quest_s_id_is_refused_and_never_made_here() {
+fn a_job_whose_quest_is_no_quest_s_id_is_refused_once_placed_far() {
     // Named a quest, a job counts as sent to whoever asked where first,
     // so one whose quest could carry nothing isn't made here instead.
     for quest in ["../QEST-1", "a quest"] {
+        // Placed here, it stays, as any job is: nothing sent it away.
+        let realm = Realm::new(false);
+        let output = realm.run_in(&["run", "check", "--", "/bin/sh", "-c", "pwd"], Some(quest));
+        let (out, err) = said(&output);
+        assert!(
+            output.status.success() && out.trim().ends_with("/home/work/spec"),
+            "a job under {quest:?} placed here wasn't made here: {out} {err}"
+        );
         let realm = Realm::new(true);
         let output = realm.run_in(&["run", "check", "--", "/bin/sh", "-c", "pwd"], Some(quest));
         let (out, err) = said(&output);
