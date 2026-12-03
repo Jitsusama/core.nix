@@ -90,6 +90,11 @@ let
     (if cfg.codesBodies then "on" else "off")
     "--connections"
     (toString connections)
+    # While the machine sends near its line's limit, agents' requests are
+    # paced under a ceiling and the person's go first, so the agents don't
+    # crowd the rest of the house off the line.
+    "--line"
+    "card"
     "--drain-within"
     (toString drainsWithin)
     "--origin"

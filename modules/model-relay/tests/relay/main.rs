@@ -69,6 +69,7 @@ use tokio_rustls::TlsAcceptor;
 // file of its own, over this file's origin and relay.
 mod coding;
 mod handing_over;
+mod line;
 mod tunnel;
 
 /// A header value and a body no log line may hold.
