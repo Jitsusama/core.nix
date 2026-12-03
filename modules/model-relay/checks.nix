@@ -52,9 +52,19 @@ onLinux {
   # goodbye.
   model-relay-carries-requests-whole = pkgs.callPackage ./package.nix { };
 
-  # clippy finds nothing in model-relay, its tests included.
+  # clippy finds nothing in model-relay, its tests included, built on
+  # today's kit rather than the pinned one the relay runs on, so a kit
+  # change that would break it fails here rather than at the next bump.
   model-relay-passes-clippy = passesClippy "model-relay-passes-clippy" (
-    pkgs.callPackage ./package.nix { }
+    pkgs.callPackage ./package.nix {
+      terminalKit = lib.fileset.toSource {
+        root = ../terminal-kit;
+        fileset = lib.fileset.unions [
+          ../terminal-kit/Cargo.toml
+          ../terminal-kit/src
+        ];
+      };
+    }
   );
 
   # A workstation that names no origin has no relay and tells pi of none;
