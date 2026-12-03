@@ -52,7 +52,7 @@ use crate::{git_at, short};
 const OURS: [(&str, &str); 1] = [("Jitsusama/mycelium", "main")];
 
 /// The lock file a pin moves.
-const LOCK: &str = "flake.lock";
+pub(super) const LOCK: &str = "flake.lock";
 
 /// The fields of a node's lock a pin may move: those naming its commit.
 const MOVES: [&str; 3] = ["rev", "narHash", "lastModified"];

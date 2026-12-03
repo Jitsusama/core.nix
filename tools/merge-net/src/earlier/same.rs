@@ -48,9 +48,10 @@ pub enum Unread {
     /// It merges on its green gate all the same, its round beside it,
     /// since a session of ours wrote all it changes.
     Told(String),
-    /// It moves only flake.lock, to a pin that isn't one of our merged
-    /// commits, so it brings in code nobody of ours wrote or read, and
-    /// waits for a round.
+    /// It moves flake.lock to a pin not vouched for as one of our merged
+    /// commits, or beside other files, or git couldn't read its change,
+    /// so it may bring in code nobody of ours wrote or read, and waits for
+    /// a round.
     Held(String),
 }
 
@@ -64,14 +65,20 @@ impl Unread {
     }
 }
 
-/// What ready says of a head [`Unread::Told`] by `said`: that it merges on
-/// its green gate, since Joel ruled on 2 December that our changes do, with
-/// the round beside it rather than before.
-pub fn merges_beside(said: &str) -> String {
-    format!(
-        "{said}; it merges on its green gate all the same, and a council (review_ask) at this \
-         head runs beside it, its findings the next change"
-    )
+/// How ready takes a head the rounds `judged`: one read or [`Unread::Told`]
+/// goes on, the second with the line saying it merges on its green gate,
+/// since Joel ruled on 2 December that our changes do, with the round
+/// beside it rather than before; one [`Unread::Held`] is refused, saying
+/// why.
+pub fn beside(judged: Result<(), Unread>) -> Result<Option<String>, String> {
+    match judged {
+        Ok(()) => Ok(None),
+        Err(Unread::Told(said)) => Ok(Some(format!(
+            "{said}; it merges on its green gate all the same, and a council (review_ask) at \
+             this head runs beside it, its findings the next change"
+        ))),
+        Err(Unread::Held(said)) => Err(said),
+    }
 }
 
 /// [`judged_in_repo`], told as what it says.
@@ -124,6 +131,15 @@ fn judged_in_repo(
             "{unread}; {} moves only flake.lock, but {why}, so it brings in code no session of \
              ours wrote and waits for a round: ask a council (review_ask) at this head, and ask \
              ready again once it's collected",
+            short(commit)
+        ))),
+        // A head moving flake.lock beside other files, or whose change git
+        // couldn't read, isn't vouched for as ours, so what its lock
+        // brings in waits for a round as a declined pin's does.
+        None if files.iter().any(|file| file == pins::LOCK) => Err(Unread::Held(format!(
+            "{unread}; {} moves flake.lock beside other files, or its change couldn't be read, \
+             so its pins aren't vouched for as ours and it waits for a round: ask a council \
+             (review_ask) at this head, and ask ready again once it's collected",
             short(commit)
         ))),
         None => Err(Unread::Told(unread)),

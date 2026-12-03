@@ -358,18 +358,15 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
 /// Says when no review round of ours read `commit`, and lets it merge
 /// anyway. Joel ruled on 2 December that our changes merge once their gate
 /// is green, with the round running beside them and its findings landing as
-/// the next change, so an unread head is told, not held. A lock-only head
-/// whose pin isn't ours is held, since what it brings in nobody of ours
-/// wrote, and the `Err` says why.
+/// the next change, so an unread head is told, not held. A head moving
+/// flake.lock to pins not vouched for as ours is held, since what it
+/// brings in nobody of ours wrote, and the `Err` says why.
 fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String> {
-    match earlier::same::read_by_a_round(commit, main, files) {
-        Ok(()) => Ok(()),
-        Err(earlier::same::Unread::Told(said)) => {
-            eprintln!("merge-net: {}", earlier::same::merges_beside(&said));
-            Ok(())
-        }
-        Err(earlier::same::Unread::Held(said)) => Err(said),
+    let judged = earlier::same::read_by_a_round(commit, main, files);
+    if let Some(told) = earlier::same::beside(judged)? {
+        eprintln!("merge-net: {told}");
     }
+    Ok(())
 }
 
 /// Say `ready` of `commit`, whose checks passed at `passes`, once `needs`
