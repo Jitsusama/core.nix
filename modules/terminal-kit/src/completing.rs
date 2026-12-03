@@ -12,6 +12,9 @@
 //! still in the asking process's arguments while it answers, as with
 //! kubectl's and docker's, where any local process may read it, so a
 //! secret typed on a line Tab completes is that exposed.
+//!
+//! Long because each kind of line Tab may be asked about, and each way a
+//! command may ask to complete and can't, has a case here.
 
 use crate::failure::{Exit, Failure};
 use crate::help::{Entry, Help, Tab};
@@ -85,23 +88,129 @@ fn said(mut lines: String, offer: &Offer) -> String {
     lines
 }
 
-/// The script, where the words walked ask the leaf for it, or why not.
+/// Why a command that asks to complete can't as it's declared, where
+/// its leaf would never print or its words would be read another way: a
+/// bug of the command's own, said at every run, so its own tests meet it
+/// before it's installed. None where it can, or never asked to.
+pub(crate) fn misdeclared(root: &Help) -> Option<Failure> {
+    let why = unanswerable(root)?;
+    let what = format!("{} can't complete as its help asks", root.name);
+    Some(Failure::new(Exit::Bug, what).because(why))
+}
+
+/// What about a declaration leaves Tab unanswered, in the order a
+/// command would mend it.
+fn unanswerable(root: &Help) -> Option<String> {
+    if let Some(level) = asks_below(root) {
+        return Some(format!(
+            "{level} asks to, and only the command's own help can"
+        ));
+    }
+    if root.tab != Tab::Answered {
+        return None;
+    }
+    if root.hands_on.is_some() {
+        return Some("it hands every word on, so none is left to complete".to_owned());
+    }
+    // Words that may be left out are looked for after its commands, so
+    // the leaf is reached past them; any other name is taken first.
+    if let Some(first) = root.arguments.first()
+        && !tree::searches(root)
+    {
+        let name = &first.name;
+        return Some(format!(
+            "it takes {name} before any command, so {LEAF} would be read as that"
+        ));
+    }
+    if root.subs.iter().filter(|sub| sub.name == LEAF).count() > 1 {
+        return Some(format!(
+            "it declares a {LEAF} command of its own, which the kit's would hide"
+        ));
+    }
+    // Once it has the leaf its words are walked, and the walk refuses a
+    // word no subcommand answers to, a listed one included.
+    let declared = |word: &str| {
+        let answers =
+            |sub: &Help| sub.name == word || sub.aliases.iter().any(|alias| alias == word);
+        word == "help" || root.subs.iter().any(answers)
+    };
+    let mut listed = root
+        .commands
+        .iter()
+        .filter_map(|entry| entry.name.split_whitespace().next());
+    if let Some(word) = listed.find(|word| !declared(word)) {
+        return Some(format!(
+            "it lists {word} and declares no subcommand for it, so the kit would refuse it"
+        ));
+    }
+    if root.subs.len() == 1 {
+        return Some(
+            "it holds no command to complete, and one that is its own leaf gains no word"
+                .to_owned(),
+        );
+    }
+    None
+}
+
+/// The first level under the command's own that asks to complete, by
+/// its name.
+fn asks_below(help: &Help) -> Option<&str> {
+    help.subs.iter().find_map(|sub| {
+        if sub.tab == Tab::Answered {
+            Some(sub.name.as_str())
+        } else {
+            asks_below(sub)
+        }
+    })
+}
+
+/// The names the deepest level the words reached took, which the walk
+/// counted: the last of the words before `--` that are no option nor
+/// its value, and every word past it.
+fn names_taken<'a>(root: &Help, walked: &'a Walked<'_>) -> Vec<&'a str> {
+    let mut words = walked.words.iter().map(String::as_str);
+    let mut names = Vec::new();
+    let mut value_next = false;
+    for word in words.by_ref().take_while(|word| *word != "--") {
+        if value_next {
+            value_next = false;
+        } else if word.starts_with('-') && word.len() > 1 {
+            value_next = !word.contains('=') && tree::takes_value(root, word);
+        } else {
+            names.push(word);
+        }
+    }
+    let mut names = names.split_off(names.len().saturating_sub(walked.filled));
+    names.extend(words);
+    names
+}
+
+/// The script, where the words walked ask the leaf for it, or why not:
+/// `machine` is whether a record was asked for, which a script isn't.
 /// None where they ask something else.
-pub(crate) fn script(root: &Help, walked: &Walked<'_>) -> Option<Result<String, Failure>> {
+pub(crate) fn script(
+    root: &Help,
+    walked: &Walked<'_>,
+    machine: bool,
+) -> Option<Result<String, Failure>> {
     let [_, asked] = walked.chain.as_slice() else {
         return None;
     };
     if root.tab != Tab::Answered || asked.name != LEAF {
         return None;
     }
-    let shells: Vec<&str> = walked
-        .words
-        .iter()
-        .map(String::as_str)
-        .filter(|word| !word.starts_with('-') && *word != LEAF)
-        .collect();
+    // The shell is the name the leaf took, wherever else its own word
+    // or an option's value stands on the line.
+    let shells = names_taken(root, walked);
     let name = &root.name;
     let refused = match shells.as_slice() {
+        // A reader of a record that met a script would take it for one,
+        // so it's refused, as a group typed bare is (lib.rs).
+        ["zsh"] if machine => Failure::new(
+            Exit::Usage,
+            format!("{name} {LEAF} prints a script and no record"),
+        )
+        .because("a shell reads it, so it has no form but its own"),
         ["zsh"] => return Some(Ok(ZSH.replace("NAME", name))),
         [] => Failure::new(
             Exit::Usage,
@@ -129,13 +238,6 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     if root.hands_on.is_some() || before.iter().any(|word| word == "--") {
         return Vec::new();
     }
-    if let Some(flag) = before.last()
-        && flag.starts_with('-')
-        && !flag.contains('=')
-        && tree::takes_value(root, flag)
-    {
-        return values(root, flag);
-    }
     // `help` before the words asks about them, as the kit reads it, so
     // the words after it complete as they would without it. The kit
     // takes the shared flags out first, so a flag's value isn't a word.
@@ -158,6 +260,27 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     };
     if walked.handed.is_some() {
         return Vec::new();
+    }
+    // An option's value is offered only once the line is known to be
+    // the kit's to read, and as the level it reached spells it.
+    if let Some(flag) = before.last()
+        && flag.starts_with('-')
+        && !flag.contains('=')
+        && tree::takes_value(root, flag)
+    {
+        return values(root, &walked.chain, flag);
+    }
+    // One joined to its option, as `--color=always`, is one word to zsh,
+    // which matches it whole, so each is offered with its option.
+    if let Some((flag, _)) = current.split_once('=')
+        && flag.starts_with('-')
+        && tree::takes_value(root, flag)
+    {
+        let joined = |value: Offer| offer(&format!("{flag}={}", value.word), &value.about);
+        return values(root, &walked.chain, flag)
+            .into_iter()
+            .map(joined)
+            .collect();
     }
     if current.starts_with('-') {
         return options(root, here);
@@ -182,8 +305,14 @@ fn first_word(words: &[String]) -> Option<usize> {
 
 /// The words an option's value spells out, as `auto`, `always` and
 /// `never` for `--color WHEN`: those of the two every command shares,
-/// and any an option of the command's own names as `fast|slow`.
-fn values(root: &Help, flag: &str) -> Vec<Offer> {
+/// and any an option of the command's own names as `fast|slow`, as the
+/// level the line reached spells them, `chain` being the way down to
+/// it. Two levels may take one option with words of their own, so the
+/// deepest on the way that takes it says them. Where none does, the
+/// option is typed ahead of the command it's for, which is still to
+/// come: the levels under the one reached say them, where each that
+/// takes it spells the same, and otherwise none are known.
+fn values(root: &Help, chain: &[&Help], flag: &str) -> Vec<Offer> {
     match flag {
         "--format" => {
             return ["text", "json", "jsonl"]
@@ -200,21 +329,32 @@ fn values(root: &Help, flag: &str) -> Vec<Offer> {
         }
         _ => {}
     }
-    let mut helps = vec![root];
-    let mut at = 0;
-    while let Some(help) = helps.get(at) {
-        helps.extend(&help.subs);
-        at += 1;
-    }
-    helps
-        .iter()
-        .flat_map(|help| &help.options)
-        .find(|option| tree::flag_names(&option.name).any(|name| name == flag))
-        .map(|option| {
+    let spells = |help: &Help| {
+        let named = |option: &&Entry| tree::flag_names(&option.name).any(|name| name == flag);
+        help.options.iter().find(named).map(|option| {
             let value = option.name.rsplit(' ').next().unwrap_or_default();
             spelt(value, false, &option.words)
         })
-        .unwrap_or_default()
+    };
+    if let Some(spelt) = chain.iter().rev().find_map(|help| spells(help)) {
+        return spelt;
+    }
+    let mut under: Vec<&Help> = chain.last().map_or_else(Vec::new, |here| vec![*here]);
+    let mut at = 0;
+    while let Some(help) = under.get(at) {
+        under.extend(&help.subs);
+        at += 1;
+    }
+    let mut spelt = under.into_iter().filter_map(spells);
+    let first = spelt.next().unwrap_or_default();
+    let words = |offers: &[Offer]| -> Vec<String> {
+        offers.iter().map(|offer| offer.word.clone()).collect()
+    };
+    if spelt.all(|other| words(&other) == words(&first)) {
+        first
+    } else {
+        Vec::new()
+    }
 }
 
 /// The words a placeholder spells out, each with `about`: what a usage
@@ -305,9 +445,14 @@ mod tests {
             .subcommand(
                 Help::new("nodes", "The nodes")
                     .argument("[NAME]", "The node")
+                    .option("--order speed|place", "Sort by speed or by place")
                     .subcommand(Help::new("devices", "The devices on it")),
             )
-            .subcommand(Help::new("light", "Turn the light").argument("on|off", "Which way"))
+            .subcommand(
+                Help::new("light", "Turn the light")
+                    .argument("on|off", "Which way")
+                    .option("--tone warm|cool", "Its tone"),
+            )
             .subcommand(Help::new("note", "Note why").argument("[why...]", "The reason"))
             .subcommand(
                 Help::new("repo", "A repository")
@@ -408,8 +553,58 @@ mod tests {
     }
 
     #[test]
+    fn tab_offers_an_option_s_values_as_the_level_the_line_reached_spells_them() {
+        // Two levels take --order, each with words of its own.
+        assert_eq!(words("rows list --order "), ["name", "age"]);
+        assert_eq!(words("nodes --order "), ["speed", "place"]);
+        assert_eq!(words("nodes Study --order "), ["speed", "place"]);
+        // An option typed past the level that takes it is still that
+        // level's, the nearest on the way up.
+        assert_eq!(words("nodes Study devices --order "), ["speed", "place"]);
+        // Before the command it's for, an option is offered its words
+        // only where every level still to come spells them the same.
+        assert_eq!(words("--tone "), ["warm", "cool"]);
+        assert_eq!(words("--order "), [""; 0]);
+        // A level that neither takes the option nor leads to one that
+        // does has no words for it.
+        assert_eq!(words("rows --tone "), [""; 0]);
+        assert_eq!(words("nodes Study devices --tone "), [""; 0]);
+    }
+
+    #[test]
+    fn tab_offers_a_value_joined_to_its_option_whole() {
+        // zsh matches the whole word being typed, so each is offered
+        // with the option it's joined to.
+        assert_eq!(
+            words("--color=al"),
+            ["--color=auto", "--color=always", "--color=never"]
+        );
+        assert_eq!(
+            words("rows list --format="),
+            ["--format=text", "--format=json", "--format=jsonl"]
+        );
+        assert_eq!(words("nodes --order="), ["--order=speed", "--order=place"]);
+        // A value that's a name to fill in spells none, and the options
+        // aren't offered in its place.
+        assert_eq!(words("rows list --lines="), [""; 0]);
+    }
+
+    #[test]
     fn tab_offers_nothing_where_the_line_isn_t_the_kit_s_to_read() {
-        for line in ["rows list -- ", "run ", "run -", "rosw ", "rows list more "] {
+        for line in [
+            "rows list -- ",
+            "run ",
+            "run -",
+            "rosw ",
+            "rows list more ",
+            // An option's value is the kit's to offer only on a line
+            // that is: not after a command that hands its words on, nor
+            // after a wrong word.
+            "run --color ",
+            "run --color=",
+            "rosw --format ",
+            "rosw --format=",
+        ] {
             assert_eq!(words(line), [""; 0], "{line:?} was offered words");
         }
     }
@@ -423,6 +618,8 @@ mod tests {
             "nodes hunter2 ",
             "rows list --order hunter2",
             "--color hunter2",
+            "--color=hunter2",
+            "rows list --order=hunter2",
         ] {
             let asked = typed(&format!("__complete -- {line}"));
             let answer = answered(&thing(), &asked).unwrap_or_default();
@@ -489,15 +686,16 @@ mod tests {
     }
 
     #[test]
-    fn the_script_names_its_command_and_evaluates_nothing() {
+    fn the_script_names_its_command_and_asks_it_on_each_tab() {
+        // That it runs no word as code is a real zsh's to show
+        // (tests/relays-tab.zsh).
         let help = thing();
         let walked = tree::walk(&help, &typed("completion zsh")).expect("it walks");
-        let written = script(&help, &walked).expect("the leaf was asked");
+        let written = script(&help, &walked, false).expect("the leaf was asked");
         let written = written.expect("zsh is written for");
         assert!(written.starts_with("#compdef thing\n"), "{written}");
         assert!(written.contains("thing __complete -- "), "{written}");
         assert!(!written.contains("NAME"), "a NAME was left in: {written}");
-        assert!(!written.contains("eval"), "the script evaluates: {written}");
     }
 
     #[test]
@@ -509,17 +707,32 @@ mod tests {
                 "thing completion is written for zsh alone",
             ),
             ("completion", "thing completion takes the shell it's for"),
+            // A shell spelt as the leaf is, is still a shell given.
+            (
+                "completion completion",
+                "thing completion is written for zsh alone",
+            ),
+            (
+                "completion zsh -- bash",
+                "thing completion is written for zsh alone",
+            ),
         ] {
             let walked = tree::walk(&help, &typed(line)).expect("it walks");
-            let refused = script(&help, &walked).expect("the leaf was asked");
+            let refused = script(&help, &walked, false).expect("the leaf was asked");
             let failure = refused.expect_err("only zsh is written for");
             assert_eq!(failure.exit, Exit::Usage, "{line}");
             assert_eq!(failure.what, what, "{line}");
             assert_eq!(failure.then.as_deref(), Some("thing completion zsh"));
         }
+        // An option's value is no shell, and a shell past `--` is one.
+        for line in ["--tone warm completion zsh", "completion -- zsh"] {
+            let walked = tree::walk(&help, &typed(line)).expect("it walks");
+            let written = script(&help, &walked, false).expect("the leaf was asked");
+            assert!(written.is_ok(), "{line} was refused: {written:?}");
+        }
         let walked = tree::walk(&help, &typed("rows list")).expect("it walks");
         assert_eq!(
-            script(&help, &walked),
+            script(&help, &walked, false),
             None,
             "a line that doesn't reach the leaf was answered as asking for its script"
         );
@@ -527,10 +740,110 @@ mod tests {
 
     /// A whole run of the command off a terminal, as the script's is.
     fn ran(line: &str) -> crate::Ending {
+        ran_as(&thing(), line)
+    }
+
+    /// The same, of a command declared as `help`.
+    fn ran_as(help: &Help, line: &str) -> crate::Ending {
         let environment = crate::Environment::of([false; 3], &[]);
-        crate::run(&thing(), "1.0", &environment, typed(line), |_| {
+        crate::run(help, "1.0", &environment, typed(line), |_| {
             panic!("{line} started the command")
         })
+    }
+
+    #[test]
+    fn the_script_is_refused_a_program_that_asks_for_a_record() {
+        for line in ["completion zsh --json", "completion zsh --format jsonl"] {
+            let ending = ran(line);
+            assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stdout);
+            assert!(
+                !ending.stdout.contains("#compdef"),
+                "{line} answered a record's reader with a script"
+            );
+            assert!(
+                ending
+                    .stderr
+                    .contains("thing completion prints a script and no record"),
+                "{line}: {}",
+                ending.stderr
+            );
+        }
+        // Which shell it's for is said first, since no form mends that.
+        let ending = ran("completion bash --json");
+        assert!(
+            ending.stderr.contains("is written for zsh alone"),
+            "{}",
+            ending.stderr
+        );
+    }
+
+    #[test]
+    fn a_command_that_can_t_complete_as_it_asks_says_so_at_every_run() {
+        let leaf = || Help::new("go", "Go");
+        let plain = || Help::new("thing", "A thing");
+        for (help, why) in [
+            (
+                plain().subcommand(leaf()).hands_words_on(&[]).completes(),
+                "it hands every word on, so none is left to complete",
+            ),
+            (
+                plain()
+                    .argument("NAME", "Which")
+                    .subcommand(leaf())
+                    .completes(),
+                "it takes NAME before any command, so completion would be read as that",
+            ),
+            (
+                plain().command("go", "Go").completes(),
+                "it lists go and declares no subcommand for it, so the kit would refuse it",
+            ),
+            (
+                plain().completes(),
+                "it holds no command to complete, and one that is its own leaf gains no word",
+            ),
+            (
+                plain()
+                    .subcommand(Help::new("completion", "Its own"))
+                    .completes(),
+                "it declares a completion command of its own, which the kit's would hide",
+            ),
+            (
+                plain()
+                    .completes()
+                    .subcommand(Help::new("completion", "Its own")),
+                "it declares a completion command of its own, which the kit's would hide",
+            ),
+            (
+                plain().subcommand(Help::new("rows", "Rows").subcommand(leaf()).completes()),
+                "rows asks to, and only the command's own help can",
+            ),
+        ] {
+            for line in ["go", "completion zsh", "__complete -- ", "--help"] {
+                let ending = ran_as(&help, line);
+                assert_eq!(ending.exit, Exit::Bug, "{why}: {line} ended otherwise");
+                assert_eq!(
+                    ending.stderr,
+                    format!("\u{2715} thing can't complete as its help asks\n  {why}\n"),
+                    "{line}"
+                );
+                assert_eq!(ending.stdout, "", "{why}: {line} answered all the same");
+            }
+        }
+    }
+
+    #[test]
+    fn a_command_asked_twice_to_complete_gains_one_leaf() {
+        let twice = thing().completes();
+        assert_eq!(twice, thing());
+        // Words that may be left out are looked for after its commands,
+        // so the leaf is still reached past them.
+        let searches = Help::new("thing", "A thing")
+            .argument("[words...]", "What to look for")
+            .subcommand(Help::new("go", "Go"))
+            .completes();
+        let ending = ran_as(&searches, "completion zsh");
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(ending.stdout.lines().next(), Some("#compdef thing"));
     }
 
     #[test]

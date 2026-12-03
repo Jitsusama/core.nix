@@ -22,4 +22,18 @@ onLinux {
   terminal-kit-passes-clippy = passesClippy "terminal-kit-passes-clippy" (
     pkgs.callPackage ./package.nix { }
   );
+  # The kit's zsh script does its own work, typed into in a real line
+  # editor and written for a stand-in command that answers lines the
+  # test gives it, since the crate's tests hold what a command answers
+  # and can't reach the script or zsh: Tab keeps the order answered, a
+  # word holding a colon or a backslash goes on the line whole, each
+  # typed word reaches the command with its quoting off and unexpanded,
+  # and no word runs as code, typed or answered (tests/relays-tab.zsh).
+  terminal-kit-relays-tab-in-zsh =
+    pkgs.runCommandLocal "terminal-kit-relays-tab-in-zsh" { nativeBuildInputs = [ pkgs.zsh ]; }
+      ''
+        export HOME=$PWD
+        zsh -f ${./tests/relays-tab.zsh} ${./src/completion.zsh}
+        touch $out
+      '';
 }

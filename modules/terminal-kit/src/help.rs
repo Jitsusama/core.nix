@@ -159,14 +159,22 @@ impl Help {
     /// declared here: it gains a `completion` leaf, listed where this is
     /// called, that prints the script a shell reads, and the script asks
     /// the command itself what to offer, so Tab and help are one
-    /// declaration (docs/commands.md, Tab). Called on the command's own
-    /// help, after its subcommands.
+    /// declaration (docs/commands.md, Tab). Called once or more on the
+    /// command's own help, among its subcommands wherever the leaf is to
+    /// be listed.
+    ///
+    /// A declaration it can't hold for is a bug the kit says at every
+    /// run, 70, whatever was built before or after this
+    /// (`completing::misdeclared`): a level under the command's own, a
+    /// command that hands its words on, takes a name before any command,
+    /// lists a command it doesn't declare, holds none, or declares a
+    /// `completion` of its own, which this leaves in place.
     #[must_use]
     pub fn completes(mut self) -> Self {
-        let leaf = crate::completing::leaf(&self.name);
-        self.subs.retain(|sub| sub.name != leaf.name);
-        self.subs.push(leaf);
-        self.tab = Tab::Answered;
+        if self.tab == Tab::Unanswered {
+            self.subs.push(crate::completing::leaf(&self.name));
+            self.tab = Tab::Answered;
+        }
         self
     }
 

@@ -427,7 +427,10 @@ it's built, and installed the same way. Either is written from the
 declaration its help is, so the two can't differ.
 
 - **Words and options come from the declaration**, each with its meaning.
-  They read no state, so they're offered within 100 ms.
+  They read no state, so they're offered within 100 ms. An option's value
+  is offered the words the level the line stands at spells for it, and
+  joined to its option where it's typed that way: `--color=al<Tab>`
+  offers `--color=always`.
 - **A value is asked of the command**: a machine, a session, a device. It
   answers from what it holds within a second, or offers nothing. It gives
   one value a line, leaving out any that holds a control character, and
@@ -441,6 +444,9 @@ declaration its help is, so the two can't differ.
 - **A word cut short before the cursor is read** as it will be when the
   line is entered, since a person typed it, wherever the script runs:
   `omni so <Tab>` offers what `omni solum <Tab>` does.
+- **The leaf prints a script and no record.** Asked for a machine's form,
+  as `omni completion zsh --json`, it's refused with 64, as a group typed
+  bare is, so a program that reads a record never takes a script for one.
 
 Before, omni had none, and `omni completion` was refused. After:
 
@@ -1209,7 +1215,10 @@ It gives:
   reads one cut short at a terminal;
 - Tab, for a command whose help asks for it (`Help::completes`): a
   `completion` leaf that prints zsh's script, and the answer to the
-  script's asking, which is what help lists where the line stands;
+  script's asking, which is what help lists where the line stands. A
+  command that asks and can't be completed as it's declared, as one that
+  hands its words on or lists a command it doesn't declare, ends 70
+  saying why at every run, so its own tests meet it;
 - tables and lists set to How It Reads, fitting the width and giving way;
 - words drawn without their control characters, as Only the command's
   escapes says, `layout::drawn` and `layout::one_line` for a command

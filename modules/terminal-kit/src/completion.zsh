@@ -7,22 +7,29 @@
 
 _NAME() {
   local -a typed offered
-  local line word
+  local line word meaning
+  integer meant=0
   # Each word as it would reach NAME, its quoting taken off. The last is
   # the one being typed, empty where the cursor stands after a space.
   typed=("${(@Q)words[2,CURRENT]}")
   for line in "${(@f)$(NAME __complete -- "${typed[@]}" 2>/dev/null)}"; do
     word=${line%%$'\t'*}
     [[ -n $word ]] || continue
-    # A colon parts a word from its meaning for _describe, so one within
-    # the word is escaped.
-    if [[ $line == *$'\t'?* ]]; then
-      offered+=("${word//:/\\:}:${line#*$'\t'}")
-    else
-      offered+=("${word//:/\\:}")
-    fi
+    meaning=
+    [[ $line == *$'\t'* ]] && meaning=${line#*$'\t'}
+    [[ -n $meaning ]] && meant=1
+    # A colon parts a word from its meaning for _describe, and a
+    # backslash before one keeps it in the word, so each within the word
+    # is escaped, the backslash first.
+    word=${word//\\/\\\\}
+    offered+=("${word//:/\\:}:$meaning")
   done
   (( ${#offered} )) || return 1
+  # _describe lists a word it's given bare after every one given with a
+  # meaning, so one that has none among others that do keeps its colon,
+  # and its place. Where none has one, as an option's values, each goes
+  # bare, so none is listed beside an empty meaning.
+  (( meant )) || offered=("${offered[@]%:}")
   _describe -V -t words word offered
 }
 
