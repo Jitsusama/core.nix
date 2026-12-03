@@ -661,3 +661,106 @@ fn the_body_reads_what_the_shared_flags_left() {
     });
     assert_eq!(ending.exit, Exit::Done);
 }
+
+/// A failure with a cause under it, which only a verbose run says.
+fn caused() -> Failure {
+    Failure::new(Exit::Failed, "the build failed").caused_by("a cause")
+}
+
+#[test]
+fn verbose_is_taken_wherever_it_stands_and_says_a_failures_causes() {
+    for line in ["-v go far", "go --verbose far", "go far -v"] {
+        let ending = ran(line, |context| {
+            assert_eq!(
+                context.args,
+                ["go", "far"],
+                "{line} left its flag to the body"
+            );
+            assert!(context.shared.verbose, "{line} wasn't read as verbose");
+            Err(caused())
+        });
+        assert!(
+            ending.stderr.contains("a cause"),
+            "{line} left the cause unsaid: {}",
+            ending.stderr
+        );
+    }
+    let ending = ran("go far", |_| Err(caused()));
+    assert!(
+        !ending.stderr.contains("a cause"),
+        "a line that didn't ask said the cause: {}",
+        ending.stderr
+    );
+    let ending = ran("--help", |_| Ok(()));
+    assert!(
+        ending
+            .stdout
+            .contains("\n  -v, --verbose        Say more, as a failure's causes\n"),
+        "help didn't list it among the options every command takes: {}",
+        ending.stdout
+    );
+}
+
+#[test]
+fn a_command_that_spells_a_v_of_its_own_is_left_it() {
+    let stands_in = Help::new("thing", "stands in for another's thing")
+        .subcommand(Help::new("go", "does it").option("-v", "its version"))
+        .subcommand(Help::new("rows", "every row"));
+    let ran = |line: &str, body: &mut dyn FnMut(&Context) -> Result<(), Failure>| {
+        let args = line.split_whitespace().map(str::to_owned).collect();
+        run(
+            &stands_in,
+            "1.0",
+            &Environment::of([false; 3], &[]),
+            args,
+            body,
+        )
+    };
+    let ending = ran("go -v", &mut |context| {
+        assert_eq!(context.args, ["go", "-v"], "the kit took the command's -v");
+        Err(caused())
+    });
+    assert!(
+        !ending.stderr.contains("a cause"),
+        "the command's own -v made its failure verbose: {}",
+        ending.stderr
+    );
+    let ending = ran("go -v --verbose", &mut |context| {
+        assert_eq!(
+            context.args,
+            ["go", "-v"],
+            "--verbose stopped being the kit's"
+        );
+        Err(caused())
+    });
+    assert!(
+        ending.stderr.contains("a cause"),
+        "--verbose left the cause unsaid: {}",
+        ending.stderr
+    );
+    let ending = ran("--help", &mut |_| Ok(()));
+    assert!(
+        ending
+            .stdout
+            .contains("\n      --verbose        Say more, as a failure's causes\n"),
+        "help gave the kit a -v the command keeps: {}",
+        ending.stdout
+    );
+    // A level's own record lists the options every command takes too,
+    // and has to list them as the whole command takes them, though the
+    // level spelling the -v is another.
+    for line in ["--help --json", "rows --help --json"] {
+        let ending = ran(line, &mut |_| Ok(()));
+        let value: Value = serde_json::from_str(&ending.stdout).expect("help is JSON");
+        let names: Vec<&str> = value["options"]
+            .as_array()
+            .expect("help lists its options")
+            .iter()
+            .filter_map(|option| option["name"].as_str())
+            .collect();
+        assert!(
+            names.contains(&"--verbose") && !names.contains(&"-v, --verbose"),
+            "{line} listed a -v the kit doesn't take: {names:?}"
+        );
+    }
+}

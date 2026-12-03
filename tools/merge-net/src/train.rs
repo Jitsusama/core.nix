@@ -587,12 +587,12 @@ fn fall_conflicting(
     }
 }
 
-/// Open the train's run under `root`, `began` then, to changes that would
-/// merge alone. Only a clear run takes them, so none boards a red's search
+/// Open the train's run under `root`, `began` then, its gate writing to
+/// `log`, to changes that would merge alone. Only a clear run takes them, so none boards a red's search
 /// or an outage only to fall with its riders. One that boards rides the
 /// next candidate, cut once this one ends.
-fn open_the_run(root: &Path, began: u64) {
-    right_of_way::run_begins(root, began);
+fn open_the_run(root: &Path, began: u64, log: &Path) {
+    right_of_way::run_begins(root, began, log);
     println!(
         "merge-net: the train's run is clear, so a change that would merge alone boards it \
          until the run ends"
@@ -649,7 +649,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
         if splitting.clear() {
-            open_the_run(&root, began);
+            open_the_run(&root, began, &log);
         }
         say_it_runs(&candidate, &done.merged);
         let (ended, code) = gate(&checkout, &log);

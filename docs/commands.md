@@ -436,7 +436,10 @@ declaration its help is, so the two can't differ.
   command says it knows its names where it asks to complete
   (`Help::completes_with`), and is asked where the line takes a name its
   help can't spell, as the `<name>` after `eero nodes`. It gives
-  one value a line, leaving out any that holds a control character, and
+  one value a line, leaving out any that holds a control character. A
+  value may be a stranger's, as a device's name is, so it's offered
+  without a character the kit draws nowhere, as one that turns a run of
+  text around is: the word put on the line is the word read. And
   the script never evaluates one: each goes to the shell's own completing
   function, which quotes it as it's put on the line, as zsh's `compadd`
   does, or is quoted by the script where the shell's doesn't, as in bash.
@@ -529,9 +532,6 @@ each put right in the change that makes its rule true:
   in its own words. And a mistyped option's last line is the help that
   lists it, where the rule gives the corrected line, so the check's
   `wrong` point types a mistyped word and never an option;
-- [Help at Every Level][helps]: `-v, --verbose`, which the kit neither
-  takes for every command nor lists under `Global Options:`, so a command
-  that takes it reads it its own way;
 - [Lists][lists] and [A Run][run]: a mark drawn into a pipe as onto a
   terminal, where the rules give a line its mark on a terminal alone;
 - [Short Words][short]: a command that reads its own words, as those
@@ -937,6 +937,7 @@ Global Options:
       --json           Print JSON instead of text
       --format FORMAT  Print as text, json or jsonl (default text)
       --color WHEN     Colour the output: auto, always or never (default auto)
+  -v, --verbose        Say more, as a failure's causes
   -h, --help           Show help
       --version        Show the version
 
@@ -1212,14 +1213,18 @@ crates hold already, since a parser crate would be most of a small
 command's dependencies, as disk-guard's reading of its arguments says.
 It gives:
 
-- the shared flags (`--format`, `--json`, `--color`, `-h`, `--help`,
-  `--version`), taken from the arguments before the command reads the
-  rest its own way. They're taken wherever they stand before `--`, even
-  as the word after another flag, so shell-preview's `--check --format
-  json`, its check left out, still answers its error as JSON. Where a
-  flag's value may itself be one, as a secret-asks reason may, the
-  command reads past `--`, and the flag goes after it with its value,
-  as `ask -- --why --help`;
+- the shared flags (`--format`, `--json`, `--color`, `-v`, `--verbose`,
+  `-h`, `--help`, `--version`), taken from the arguments before the
+  command reads the rest its own way. They're taken wherever they stand
+  before `--`, even as the word after another flag, so shell-preview's
+  `--check --format json`, its check left out, still answers its error
+  as JSON. Where a flag's value may itself be one, as a secret-asks
+  reason may, the command reads past `--`, and the flag goes after it
+  with its value, as `ask -- --why --help`. A command that stands in for
+  another's program and has to take that program's `-v`, as git-engine
+  takes gitstatusd's and the clipboard door's commands wl-copy's, lists
+  it among its own options, and the kit then leaves it on the line and
+  takes `--verbose` alone;
 - the ink decision above for each stream, and the theme's colours and marks;
 - help laid out as [Help](#help) says from what the command declares, a
   group's bare run answered with it, and the same declaration as JSON for

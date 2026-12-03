@@ -256,6 +256,9 @@ fn help() -> Help {
         "serves gitstatusd's protocol on stdin, as the prompt starts it",
     )
     .option("--once DIR", "answers once for DIR, its fields as facts")
+    // Declared so the kit leaves it on the line: the prompt starts the
+    // engine with it, and with a value the kit's own `-v` doesn't take.
+    .option("-v LEVEL", "gitstatusd's log level, read and never used")
     .exit(Exit::Failed, "the prompt's pipe broke")
     .exit(Exit::NotFound, "DIR is in no repository, or isn't there")
 }
@@ -434,6 +437,27 @@ mod tests {
     fn takes_every_flag_gitstatus_gives_it() {
         let given = words("-s 1 -u -1 -c 1 -d 1 -m -1 -e -U -W -D -t 32 -v FATAL");
         assert_eq!(stray(&given), None, "gitstatus's own flags were refused");
+    }
+
+    #[test]
+    fn the_kit_leaves_gitstatus_its_v_and_the_level_after_it() {
+        let given = words("-s 1 -u -1 -U -v FATAL");
+        let mut seen = Vec::new();
+        let ending = terminal_kit::run(
+            &help(),
+            "1.0",
+            &terminal_kit::Environment::of([false; 3], &[]),
+            given.clone(),
+            |context| {
+                seen.clone_from(&context.args);
+                Ok(())
+            },
+        );
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(
+            seen, given,
+            "the kit took gitstatus's -v for its own, leaving its level a bare word"
+        );
     }
 
     #[test]

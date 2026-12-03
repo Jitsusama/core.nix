@@ -202,7 +202,6 @@ fn main() -> ExitCode {
         match context.args.split_first() {
             None => last_read(context),
             Some((command, rest)) if command == "run" => run(&run_options(rest)?),
-            Some((word, _)) if word == "--verbose" || word == "-v" => last_read(context),
             Some((word, _)) => Err(flags::unknown("command", word, &commands)),
         }
     })
@@ -246,7 +245,6 @@ fn run_options(rest: &[String]) -> Result<Run, Failure> {
     let mut paced = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--verbose" | "-v" => {}
             "--live" => how.shadow = false,
             "--origin" => {
                 how.origin = args.next().cloned().ok_or_else(|| {

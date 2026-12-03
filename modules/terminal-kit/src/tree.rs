@@ -74,6 +74,9 @@ impl Walked<'_> {
         shown.name = self.titled();
         if let [whole, _, ..] = self.chain.as_slice() {
             shown.whole = Some(whole.name.clone());
+            if whole.keeps_short() {
+                shown.short = crate::help::Short::Kept;
+            }
         }
         if shown.exits.is_empty()
             && let Some(parent) = self.chain.iter().rev().find(|help| !help.exits.is_empty())
@@ -251,6 +254,11 @@ impl Stray<'_> {
     /// a level under it, hands its words on and a shared flag was taken
     /// out: said back after them, the flag would be the program's.
     ///
+    /// The word may be one too many rather than one mistyped, so the
+    /// words after it are read from here too, and aren't said back where
+    /// they lead into a level that keeps its words unsaid, as a secret's
+    /// line after a mistyped `status` would.
+    ///
     /// `near` is listed with no help of its own where `meant` is none, so
     /// there is no level to judge what follows by. The kit's own `help`
     /// asks about the words after it, so they're judged as the line they
@@ -262,7 +270,8 @@ impl Stray<'_> {
             Some(meant) => {
                 let bare = meant.is_group() && !unwalked(self.root, after).0;
                 let handed = hands_any_on(meant) && !self.formed.is_empty();
-                !meant.keeps_any_unsaid() && !bare && !handed
+                let unsaid = leads_unsaid(self.here, after);
+                !meant.keeps_any_unsaid() && !bare && !handed && !unsaid
             }
             None if near == "help" && std::ptr::eq(self.here, self.root) => {
                 self.asked_help_says_all(after)
@@ -312,6 +321,35 @@ impl Stray<'_> {
         };
         line.join(" ")
     }
+}
+
+/// Whether any of the words before `--`, read from `from` down, name a
+/// level that keeps its words unsaid. Each word that names a subcommand
+/// of the level reached, whole, by an alias or cut short to it alone,
+/// goes down to it, and any other is passed over, since it may be a
+/// name, a value or a word mistyped: what matters is only where the
+/// words could lead, so it errs toward saying less.
+fn leads_unsaid(from: &Help, words: &[String]) -> bool {
+    let mut level = from;
+    for word in words.iter().take_while(|word| *word != "--") {
+        let answers = |sub: &&Help| sub.name == *word || sub.aliases.contains(word);
+        let begun: Vec<&Help> = level
+            .subs
+            .iter()
+            .filter(|sub| !word.is_empty() && sub.name.starts_with(word.as_str()))
+            .collect();
+        let next = level.subs.iter().find(answers).or(match begun.as_slice() {
+            [only] => Some(*only),
+            _ => None,
+        });
+        if let Some(sub) = next {
+            if !sub.says_words {
+                return true;
+            }
+            level = sub;
+        }
+    }
+    false
 }
 
 /// Whether a level, or one under it, hands its words on to a program.
@@ -463,18 +501,8 @@ fn typed_path(root: &Help, typed: &[String]) -> String {
 fn follows_unknown<'a>(root: &Help, args: &'a [String], at: usize) -> Option<&'a String> {
     let before = at.checked_sub(1).and_then(|before| args.get(before));
     before.filter(|flag| {
-        flag.len() > 1
-            && flag.starts_with('-')
-            && !flag.contains('=')
-            && !is_verbose(flag)
-            && !knows_flag(root, flag)
+        flag.len() > 1 && flag.starts_with('-') && !flag.contains('=') && !knows_flag(root, flag)
     })
-}
-
-/// Whether a flag asks for a failure's causes, which every command takes
-/// though no level lists it, and which takes no value.
-pub(crate) fn is_verbose(flag: &str) -> bool {
-    matches!(flag, "-v" | "--verbose")
 }
 
 /// What refuses a stray word, which no subcommand of its level answers to
@@ -1157,6 +1185,37 @@ mod tests {
             failure.then.as_deref(),
             Some("asks help list"),
             "a help asked of a level that says its words wasn't put right whole"
+        );
+    }
+
+    #[test]
+    fn a_word_near_a_leaf_says_back_no_marked_line_after_it() {
+        // `status` is a leaf with help of its own that keeps nothing
+        // unsaid, but the word may be one too many, and the words after
+        // it name a marked level from where it was typed.
+        let help = Help::new("asks", "asks for secrets")
+            .command("status", "how it stands")
+            .subcommand(Help::new("status", "how it stands").unlisted())
+            .subcommand(
+                Help::new("vault", "one vault's")
+                    .subcommand(Help::new("show", "shows one").argument("<item>", "the item"))
+                    .words_unsaid(),
+            )
+            .subcommand(Help::new("list", "every vault").argument("[name]", "one vault"));
+        for line in ["statsu vault show Hidden", "statsu va show Hidden"] {
+            let failure = walk(&help, &words(line)).expect_err("no such command");
+            let said = format!("{failure:?}");
+            assert!(
+                !said.contains("Hidden"),
+                "{line}'s refusal said back a word a marked level may hold: {said}"
+            );
+        }
+        // Words after it that lead nowhere marked are still said back.
+        let failure = walk(&help, &words("statsu list Open")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("asks status list Open"),
+            "a line that leads nowhere marked wasn't put right whole"
         );
     }
 

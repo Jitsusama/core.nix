@@ -47,7 +47,7 @@ use serde_json::{Value, json};
 pub use environment::Environment;
 pub use failure::{Exit, Failure};
 pub use flags::{Colour, Format, Shared};
-pub use help::{Asked, Bare, Help, Names, Tab};
+pub use help::{Asked, Bare, Help, Names, Short, Tab};
 pub use ink::{Ink, Pen};
 pub use layout::{Align, Room, Row};
 pub use wait::Wait;
@@ -67,9 +67,6 @@ pub struct Context {
     pub room: Room,
     /// How wide stderr is.
     pub err_room: Room,
-    /// How many of `args` are the command's own, the rest handed on to
-    /// the program a subcommand runs (`Help::hands_words_on`).
-    own: usize,
 }
 
 impl Context {
@@ -79,18 +76,22 @@ impl Context {
         args: Vec<String>,
         forms: &[&str],
     ) -> Result<Self, Failure> {
-        Self::saying(environment, args, forms, true)
+        let taking = flags::Taking {
+            forms,
+            says: true,
+            short: true,
+        };
+        Self::taking(environment, args, taking)
     }
 
-    /// As `new`, saying a shared flag's wrong value only where `says` is
-    /// set, as a command whose words may be private doesn't.
-    fn saying(
+    /// As `new`, for a command whose line is read as `taking` says: one
+    /// whose words may be private, or that spells a `-v` of its own.
+    fn taking(
         environment: Environment,
         args: Vec<String>,
-        forms: &[&str],
-        says: bool,
+        taking: flags::Taking,
     ) -> Result<Self, Failure> {
-        let (shared, args) = flags::take_saying(args, forms, says)?;
+        let (shared, args) = flags::take_as(args, taking)?;
         let theme = ink::theme(&environment);
         let out = Pen::new(
             Ink::decide(environment.stdout, shared.colour, &environment),
@@ -101,7 +102,6 @@ impl Context {
             theme.as_ref(),
         );
         Ok(Self {
-            own: args.len(),
             room: Room::of_stdout(&environment),
             err_room: Room::of_stderr(&environment),
             environment,
@@ -255,11 +255,15 @@ pub fn run_question(
     let forms: Vec<&str> = help.forms.iter().map(String::as_str).collect();
     let cuts = tree::Cuts::typed_in(environment);
     let (ours, theirs, helped) = handing::split(help, args, cuts);
-    let mut context =
-        match Context::saying(environment.clone(), ours, &forms, !help.keeps_any_unsaid()) {
-            Ok(context) => context,
-            Err(failure) => return unread(environment, &failure),
-        };
+    let taking = flags::Taking {
+        forms: &forms,
+        says: !help.keeps_any_unsaid(),
+        short: !help.keeps_short(),
+    };
+    let mut context = match Context::taking(environment.clone(), ours, taking) {
+        Ok(context) => context,
+        Err(failure) => return unread(environment, &failure),
+    };
     context.args.extend(theirs);
     context.shared.help |= helped;
     // A command that hands every word on reads its subcommands its own
@@ -359,7 +363,7 @@ fn bare_group(
         .take_while(|arg| *arg != "--")
         .filter(|arg| arg.starts_with('-') && arg.len() > 1)
         .map(|arg| arg.split('=').next().unwrap_or(arg))
-        .find(|flag| !tree::is_verbose(flag) && !tree::knows_flag(help, flag));
+        .find(|flag| !tree::knows_flag(help, flag));
     let refused = |what: String| Failure::new(Exit::Usage, what);
     // The nearest option is the command's own word, so it's offered even
     // where the one typed can't be said.
@@ -410,11 +414,7 @@ fn asked_for_help(help: &Help, context: &mut Context) {
 /// How a run ends that failed: the failure said on stderr in the answer's
 /// form, marked for the journal where stderr is the journal's.
 fn failed(context: &Context, environment: &Environment, failure: &Failure) -> Ending {
-    let verbose = context
-        .args
-        .iter()
-        .take(context.own)
-        .any(|arg| arg == "--verbose" || arg == "-v");
+    let verbose = context.shared.verbose;
     // A failure said already was said in words for people; a reader of
     // JSON still gets its object, the only form it reads.
     let said = if context.shared.format.is_json() {

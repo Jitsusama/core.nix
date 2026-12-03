@@ -289,6 +289,9 @@ pub fn shared_passed_on(shared: &Shared) -> Vec<String> {
     if let Some(colour) = colour {
         passed.extend(["--color".to_owned(), colour.to_owned()]);
     }
+    if shared.verbose {
+        passed.push("--verbose".to_owned());
+    }
     passed
 }
 

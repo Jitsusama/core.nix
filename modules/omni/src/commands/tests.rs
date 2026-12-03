@@ -331,12 +331,19 @@ fn omni_says_of_two_short_words_what_the_page_copies() {
 }
 
 #[test]
-fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
+fn omni_status_runs_system_status_and_passes_on_what_the_kit_took() {
     assert_eq!(answered("status"), Ok(words("system status")));
     assert_eq!(
         answered("status --json"),
         Ok(words("system status --format json"))
     );
+    for line in ["-v status", "status --verbose"] {
+        assert_eq!(
+            answered(line),
+            Ok(words("system status --verbose")),
+            "{line}: the kit took the flag and omni didn't give it back"
+        );
+    }
 }
 
 #[test]
@@ -432,14 +439,44 @@ fn a_mistyped_word_near_help_ahead_of_a_secret_says_none_of_its_words_back() {
 }
 
 #[test]
-fn a_mistyped_word_near_help_ahead_of_plain_words_is_put_right_whole() {
+fn a_mistyped_word_near_a_leaf_ahead_of_a_secret_says_none_of_its_words_back() {
+    // status and completion are leaves that keep nothing unsaid, but the
+    // words after a mistyped one name a secret's line from the root, so
+    // none of them may be said back, whole or cut short.
+    for line in [
+        "statsu mycelium secret ask REF REASON",
+        "statsu secret ask REF REASON",
+        "stat mycelium secret ask REF REASON",
+        "completoin mycelium secret ask REF REASON",
+    ] {
+        let ending = helped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            !ending.stderr.contains("REASON") && !ending.stderr.contains("REF"),
+            "{line} said its words back: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
+fn a_mistyped_word_ahead_of_plain_words_is_put_right_whole() {
     // Nothing here may be a secret's, so the line put right keeps every
     // word typed.
-    let ending = helped("hepl solum disk");
-    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
-    let tried =
-        |said: &str| said.trim().strip_prefix("try").map(str::trim) == Some("omni help solum disk");
-    assert!(ending.stderr.lines().any(tried), "{}", ending.stderr);
+    for (line, put) in [
+        ("hepl solum disk", "omni help solum disk"),
+        ("solmu disk", "omni solum disk"),
+        ("mycelium sesion list", "omni mycelium session list"),
+    ] {
+        let ending = helped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        let tried = |said: &str| said.trim().strip_prefix("try").map(str::trim) == Some(put);
+        assert!(
+            ending.stderr.lines().any(tried),
+            "{line}: {}",
+            ending.stderr
+        );
+    }
 }
 
 #[test]

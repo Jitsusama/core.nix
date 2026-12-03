@@ -152,10 +152,6 @@ pub fn read(words: &[String]) -> Result<Asked, Failure> {
             rest.extend(words.by_ref().cloned());
             break;
         }
-        // The kit reads these itself, to say a failure in full.
-        if word == "-v" || word == "--verbose" {
-            continue;
-        }
         // A lone `-` is a word, as the kit's walk takes it.
         if !word.starts_with('-') || word.len() == 1 {
             rest.push(word.clone());
@@ -333,8 +329,6 @@ mod tests {
         );
         assert_eq!(both.day.as_deref(), Some("2026-11-12"), "the day was lost");
         assert_eq!(both.view, View::Words("boot".into()), "the view was lost");
-        let loud = asked("boot -v").expect("the kit's -v was refused");
-        assert_eq!(loud.view, View::Words("boot".into()), "-v was looked for");
         let joined = asked("--day=2026-11-11").expect("a flag with = was taken");
         assert_eq!(
             joined.day.as_deref(),

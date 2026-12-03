@@ -22,6 +22,9 @@ let
   cfg = config.jitsusama.v4l2loopback;
   holders = pkgs.callPackage ./holders/package.nix { };
   holdersDir = "/run/camera-holders";
+  # Whether the module loaded is the build its package holds (is-current.sh),
+  # a unit's script rather than a command, since nothing runs it by hand.
+  isCurrent = pkgs.writeShellScript "v4l2loopback-is-current" (builtins.readFile ./is-current.sh);
 in
 {
   options.jitsusama.v4l2loopback = {
@@ -190,7 +193,25 @@ in
       ) cfg.holders;
     };
 
-    systemd.services = lib.mapAttrs' (
+    systemd.services = {
+      # Its command names the package, so a switch that changes the module
+      # runs it again, and says then whether the module loaded is still the
+      # old one.
+      v4l2loopback-is-current = lib.mkIf (cfg.holders != { }) {
+        description = "Says whether the loopback cameras' module loaded is this system's";
+        wantedBy = [ "multi-user.target" ];
+        path = [
+          pkgs.findutils
+          pkgs.kmod
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${isCurrent} ${cfg.package}";
+        };
+      };
+    }
+    // lib.mapAttrs' (
       name: camera:
       let
         output = "${holdersDir}/${camera.file}";

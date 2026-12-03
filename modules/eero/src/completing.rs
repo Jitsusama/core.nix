@@ -131,10 +131,11 @@ mod tests {
     }
 
     #[test]
-    fn the_kit_asks_for_names_where_eeros_tree_takes_one() {
+    fn the_kit_completes_eeros_words_from_its_tree() {
         // Each line Tab is asked about, and the words the kit answers
-        // from the tree alone; the names come from the record, which a
-        // test has none of, so only the tree's words are held here.
+        // from the tree alone. Where a name goes it asks eero, which
+        // reads the record: tests/tab.rs holds that, run as the binary
+        // over one.
         let help = commands::help();
         let tabbed = |line: &str| -> Vec<String> {
             let mut args = vec!["__complete".to_owned(), "--".to_owned()];

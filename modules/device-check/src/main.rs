@@ -524,11 +524,7 @@ fn help() -> Help {
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
-        if let Some(word) = context
-            .args
-            .iter()
-            .find(|arg| !matches!(arg.as_str(), "--verbose" | "-v"))
-        {
+        if let Some(word) = context.args.first() {
             return Err(
                 Failure::new(Exit::Usage, format!("{word} isn't taken here"))
                     .because("device-check takes nothing but the flags every command takes")
