@@ -915,8 +915,10 @@ fn a_pass_that_falls_short_rests_before_the_next_and_longer_each_time() {
     home.cold_scratch("run-1");
     // Kept every time, since process 300 can't be judged.
     home.hidden(300, 77);
-    // Nearly full, since a filling disk left with nothing rests an hour at
-    // once; no writers' hold is ever marked here.
+    // Nearly full; no writers' hold is ever marked here. The second pass
+    // comes more than the band's five-minute longest rest after the first
+    // rest ends, so it doesn't follow it in a row and doubles the rest
+    // rather than resting until what was offered ripens.
     let mut guard = home.guard(held_by(&home, &home.root.join("never-held"), "100%"));
     let passes = || {
         home.journal()
@@ -925,7 +927,7 @@ fn a_pass_that_falls_short_rests_before_the_next_and_longer_each_time() {
             .count()
     };
     let mut seen = Vec::new();
-    for at in [3600.0, 3605.0, 3655.0, 3670.0, 3700.0, 3785.0, 3800.0] {
+    for at in [3600.0, 3605.0, 3655.0, 4000.0, 4030.0, 4110.0, 4140.0] {
         guard.step(&tick_at(at), &CALM).unwrap();
         seen.push(passes());
     }
