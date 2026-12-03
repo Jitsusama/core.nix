@@ -464,7 +464,11 @@ fn a_mistyped_word_ahead_of_plain_words_is_put_right_whole() {
         let ending = helped(line);
         assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
         let tried = |said: &str| said.trim().strip_prefix("try").map(str::trim) == Some(put);
-        assert!(ending.stderr.lines().any(tried), "{line}: {}", ending.stderr);
+        assert!(
+            ending.stderr.lines().any(tried),
+            "{line}: {}",
+            ending.stderr
+        );
     }
 }
 
