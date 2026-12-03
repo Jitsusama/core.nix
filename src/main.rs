@@ -4714,9 +4714,19 @@ enum Joining {
 fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
     match joining {
         Joining::Here => not_held(dir, id),
+        // How and when it ended are no words of the login's, so they are
+        // told; what it showed stays here.
         Joining::OverALink => io::Error::new(
             io::ErrorKind::NotFound,
-            format!("nothing is held as {id}; `mycelium holds` lists what is"),
+            match hold::outcome::read(dir, id) {
+                Ok(Some(ended)) => format!(
+                    "nothing is held as {id}: it {} at {}; what it showed stays with this \
+                     machine's login",
+                    ended.how(),
+                    ended.at
+                ),
+                _ => format!("nothing is held as {id}; `mycelium holds` lists what is"),
+            },
         ),
     }
 }
