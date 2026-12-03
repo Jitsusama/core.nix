@@ -67,7 +67,12 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         wants = [ "modprobe@v4l2loopback.service" ];
         after = [ "modprobe@v4l2loopback.service" ];
         environment.GST_PLUGIN_PATH = plugins;
-        serviceConfig.RuntimeDirectory = "camera";
+        # Started again when it dies, as the shared cameras' relays are, so
+        # a restart systemd makes itself can be driven.
+        serviceConfig = {
+          RuntimeDirectory = "camera";
+          Restart = "always";
+        };
         preStart = "${ctl} add -n 'Stand-in camera' -x 1 > ${device}";
         script = ''
           exec ${gstLaunch} videotestsrc is-live=true \

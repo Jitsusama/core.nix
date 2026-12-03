@@ -163,3 +163,15 @@ def test_a_driver_loaded_from_another_build_is_warned_of(
         as_account(machine, "systemctl --user start pipewire.service wireplumber.service")
     ran_again(machine, before)
     assert not warned(machine), f"the check warned of its own build again: {warned(machine)}"
+
+
+@pytest.mark.usefixtures("camera")
+def test_a_camera_restarted_by_systemd_has_its_driver_checked_again(machine: BaseMachine) -> None:
+    """The driver check runs again when systemd itself starts a dead camera's service again.
+
+    Last, since the camera's loopback may come back under another node.
+    """
+    before = run_of(machine)
+    machine.succeed("systemctl kill --signal=SIGKILL camera.service")
+    ran_again(machine, before)
+    machine.wait_for_unit("camera.service")

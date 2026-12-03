@@ -4,5 +4,6 @@
   with the camera check's plugins asking for 1 to 30 fps, as Tuple does, rather than refusing, and
   a read naming a node PipeWire no longer has is never given the other camera, which the same
   read without the check's setting is; and the module's check says nothing of its own build,
-  and runs again and warns in the journal once another build is loaded and the camera starts
+  and runs again and warns in the journal once another build is loaded and the camera starts,
+  and runs again when systemd itself restarts a camera whose service died
 ''

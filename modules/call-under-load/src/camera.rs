@@ -200,12 +200,11 @@ enum Unheard {
 
 /// What `program` printed once one of its runs answered inside `budget`:
 /// a run may take what's left of it, and one that failed is tried again
-/// after `pause` while any is left. Any run refused says so, since a run
-/// is cut only by the budget's end, so the last run's cut says only that
-/// the time ran out, not that a program which refused was back; with no
-/// run refused, a cut, or none begun, says it was cut, since the program
-/// may only be slow. A refusal told is asked again by the check's next
-/// run before it reaches Joel.
+/// after `pause` while any is left. With no answer, the last run that
+/// said something of the program says why: a refusal, or load cutting it
+/// short. A run cut at the budget's end says only that the time ran out,
+/// so it never hides a refusal before it; with nothing else said, or no
+/// run begun, it was cut, since the program may only be slow.
 fn answered(
     program: &str,
     args: &[String],
@@ -221,8 +220,8 @@ fn answered(
         }
         match said(program, args, left) {
             Ok(answer) => return Ok(answer),
-            Err(Unheard::Cut) => {}
-            Err(Unheard::Refused) => unheard = Unheard::Refused,
+            Err(Unheard::Cut) if Instant::now() >= until => {}
+            Err(kind) => unheard = kind,
         }
         thread::sleep(pause.min(until.saturating_duration_since(Instant::now())));
     }
@@ -232,8 +231,8 @@ fn answered(
 /// why not: it couldn't run or failed, or was slowed past the deadline. It's
 /// read as it's said, since PipeWire's graph is more than a pipe holds,
 /// and a program left to fill one would never end. What the machine's load
-/// does to a run is taken as slow, not refused: no room to start it, and a
-/// kill by a signal no one asked of it, as the kernel's or oomd's are.
+/// does to a run is taken as slow, not refused: no room to start it, and
+/// the SIGKILL the kernel's OOM killer and systemd-oomd end it with.
 fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Unheard> {
     let mut child = Command::new(program)
         .args(args)
@@ -259,7 +258,7 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Un
                 let _ = child.wait();
                 return Err(Unheard::Cut);
             }
-            Ok(Some(status)) if status.signal().is_some() => return Err(Unheard::Cut),
+            Ok(Some(status)) if killed_by_load(status) => return Err(Unheard::Cut),
             Ok(Some(_)) | Err(_) => return Err(Unheard::Refused),
         }
     }
@@ -268,6 +267,18 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Un
         .map_err(|_| Unheard::Refused)?
         .map_err(|_| Unheard::Refused)?;
     Ok(text.trim().to_owned())
+}
+
+/// SIGKILL's number, the same on every Linux, so the crate needs no libc
+/// for it.
+const SIGKILL: i32 = 9;
+
+/// Whether a run ended by the kill the kernel's OOM killer and systemd-oomd
+/// give, which load brings about. Any other signal, such as a crash's
+/// SIGSEGV or SIGABRT, is the program's own failure, and one that crashes
+/// on every ask refuses as surely as one that exits failing.
+fn killed_by_load(status: std::process::ExitStatus) -> bool {
+    status.signal() == Some(SIGKILL)
 }
 
 /// Why a program couldn't be started: no room for it, as under the load a
@@ -280,13 +291,13 @@ fn unstarted(kind: ErrorKind) -> Unheard {
     }
 }
 
-/// PipeWire's graph, or the fault its not coming says: refused every
-/// time, PipeWire has stopped and would refuse Tuple too, so it's told;
+/// PipeWire's graph, or the fault its not coming says: refused, PipeWire
+/// has stopped and would refuse Tuple too, so it's told;
 /// cut, it may only be slow, so the camera is asked again.
 fn listed(dump: Result<String, Unheard>) -> Result<String, Fault> {
     dump.map_err(|unheard| match unheard {
         Unheard::Cut => Fault::Unlisted,
-        Unheard::Refused => Fault::Ended("PipeWire refused every ask for its cameras".to_owned()),
+        Unheard::Refused => Fault::Ended("PipeWire refused to say its cameras".to_owned()),
     })
 }
 
@@ -594,10 +605,17 @@ fn within_until(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| Fault::Ended(format!("{program} couldn't run: {error}")))?;
+        .map_err(|error| match unstarted(error.kind()) {
+            // No room to start the read is the machine's stall, not the
+            // camera's fault.
+            Unheard::Cut => Fault::Paused,
+            Unheard::Refused => Fault::Ended(format!("{program} couldn't run: {error}")),
+        })?;
     loop {
         match child.try_wait() {
             Ok(Some(status)) if status.success() => return Ok(()),
+            // A read the OOM killer ended says nothing of the camera.
+            Ok(Some(status)) if killed_by_load(status) => return Err(Fault::Paused),
             Ok(Some(status)) => {
                 let said = last_said(&mut child);
                 return Err(Fault::Ended(format!("{program} ended {status}: {said}")));
@@ -1359,15 +1377,67 @@ mod tests {
             "a refusal was hidden by the last ask's cut at the budget's end"
         );
         let _ = fs::remove_file(&asked);
+        // Refuses its first ask, then is killed by load on the next, as a
+        // PipeWire back from a restart on a machine out of memory is.
+        let script = format!(
+            "test -e {0} && kill -KILL $$ || {{ touch {0}; exit 1; }}",
+            asked.display()
+        );
+        assert_eq!(
+            answered(
+                "bash",
+                &words(&["-c", &script]),
+                Duration::from_millis(1500),
+                Duration::from_millis(100)
+            ),
+            Err(Unheard::Cut),
+            "a program slowed by load after a refusal was said to refuse every ask"
+        );
+        let _ = fs::remove_file(&asked);
     }
 
     #[test]
     fn what_load_does_to_an_ask_is_slow_and_what_the_program_says_is_heard() {
         let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
         assert_eq!(
-            said("sh", &words(&["-c", "kill -9 $$"]), Duration::from_secs(10)),
+            said(
+                "sh",
+                &words(&["-c", "kill -KILL $$"]),
+                Duration::from_secs(10)
+            ),
             Err(Unheard::Cut),
-            "a run killed by a signal no one asked of it was taken for a refusal"
+            "a run the OOM killer's signal ended was taken for a refusal"
+        );
+        assert_eq!(
+            said(
+                "sh",
+                &words(&["-c", "kill -SEGV $$"]),
+                Duration::from_secs(10)
+            ),
+            Err(Unheard::Refused),
+            "a run that crashed was taken for one slowed by load"
+        );
+        assert_eq!(
+            within_until(
+                "sh",
+                &words(&["-c", "kill -KILL $$"]),
+                Duration::from_secs(10),
+                None
+            ),
+            Err(Fault::Paused),
+            "a read the OOM killer ended was taken for the camera's fault"
+        );
+        assert!(
+            matches!(
+                within_until(
+                    "sh",
+                    &words(&["-c", "kill -SEGV $$"]),
+                    Duration::from_secs(10),
+                    None
+                ),
+                Err(Fault::Ended(_))
+            ),
+            "a read that crashed wasn't taken for a fault"
         );
         assert_eq!(
             said("printf", &words(&["\\377run-a"]), Duration::from_secs(10)),
@@ -1408,7 +1478,7 @@ mod tests {
         );
         assert!(
             matches!(listed(Err(Unheard::Refused)), Err(Fault::Ended(_))),
-            "a PipeWire that refused every ask wasn't told"
+            "a PipeWire that refused wasn't told"
         );
     }
 
