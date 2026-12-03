@@ -589,6 +589,40 @@ mod tests {
         );
     }
 
+    /// A wake in an earlier idle spell isn't one of this spell's: a session
+    /// spared since is told of as never woken in it, with why.
+    #[test]
+    fn a_spared_session_woken_only_in_an_earlier_spell_is_told_of_as_unwoken() {
+        let before = Quiet {
+            turned: Some(-20_000),
+            since: Some(-20_000),
+            ..on("helper", "QEST-1", None, true)
+        };
+        let mut told = Told::default();
+        let woke = crate::idle::due(std::slice::from_ref(&before), &mut told, -18_000, |at| {
+            at.to_string()
+        });
+        assert!(
+            woke.len() == 1 && woke[0].wakes,
+            "the earlier spell's wake wasn't made: {woke:?}"
+        );
+        let spared = Quiet {
+            spared: true,
+            turned: Some(0),
+            since: Some(0),
+            ..before
+        };
+        let late = crate::idle::due(std::slice::from_ref(&spared), &mut told, IDLE_FOR, |at| {
+            at.to_string()
+        });
+        assert!(
+            late.len() == 1
+                && late[0].text.contains("wasn't woken")
+                && !late[0].text.contains("It was asked at"),
+            "an earlier spell's wake was told of as this spell's: {late:?}"
+        );
+    }
+
     #[test]
     fn a_resting_cell_is_left_alone_save_from_its_steps_start_until_woken_to_it() {
         let alone = BTreeMap::from([("R".to_owned(), true), ("B".to_owned(), false)]);

@@ -264,6 +264,21 @@ mod tests {
         );
     }
 
+    /// A path that can't be looked at for a reason other than its absence,
+    /// here a file where its folder should be, pauses nothing and is said.
+    #[test]
+    fn a_pause_whose_path_cant_be_looked_at_is_unheeded_and_said() {
+        let config = tempfile::tempdir().expect("a config folder");
+        std::fs::write(config.path().join("cadence"), "").expect("a file in its folder's place");
+        let pause = Pause::read(config.path(), WED_2_DEC_1800);
+        assert!(
+            pause
+                .said("the hour")
+                .is_some_and(|s| s.contains("can't be read")),
+            "a pause path that can't be looked at wasn't said: {pause:?}"
+        );
+    }
+
     /// Only its start is read, so a file without end can't hold the tick.
     #[test]
     fn only_a_pauses_start_is_read() {
