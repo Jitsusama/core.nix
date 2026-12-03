@@ -168,6 +168,11 @@ use tokio::net::{TcpStream, UnixListener};
 use tokio::sync::{Mutex, Notify, mpsc, oneshot, watch};
 use tokio_rustls::TlsConnector;
 
+mod line;
+
+pub use line::Watched;
+use line::{Line, watch_the_line};
+
 /// The port an https origin names when it names none.
 const HTTPS_PORT: u16 = 443;
 /// How long a connection to the origin may take to open, TLS included,
@@ -206,6 +211,9 @@ const FIRST_WORD_WITHIN: Duration = Duration::from_secs(30);
 const ATTENDED: &str = "x-pi-attended";
 /// What `ATTENDED` says on a request the person waits on.
 const ATTENDED_SAYS: &str = "1";
+/// How often it reads how much the machine has sent, to tell whether the
+/// line is full.
+const LINE_READ_EVERY: Duration = Duration::from_secs(1);
 /// The most each layer beneath h2's queue holds ahead of a ping: the one
 /// DATA frame h2 is writing, rustls's records, and the kernel's unsent
 /// bytes. hyper pings once nothing has been read for `PING_EVERY`, which
@@ -502,6 +510,11 @@ impl Clocks {
     /// begin at this pace.
     fn first_word_within(&self) -> Duration {
         FIRST_WORD_WITHIN.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
+    }
+
+    /// How often it reads the line at this pace.
+    fn line_read_every(&self) -> Duration {
+        LINE_READ_EVERY.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
     }
 }
 
@@ -1618,6 +1631,9 @@ pub struct Relay {
     coding_refused: Held<Option<Instant>>,
     /// Whether it has been told to send every body as it came.
     plain: Arc<AtomicBool>,
+    /// The uplink its agents' sends yield to while it's full, when it's
+    /// been told where to read it.
+    line: Option<Arc<Line>>,
 }
 
 /// What tells a relay to code plain bodies or to send every body as it
@@ -1743,7 +1759,17 @@ impl Relay {
             alone_now: Arc::new(Connections::default()),
             coding_refused: Held::new(None),
             plain: Arc::new(AtomicBool::new(false)),
+            line: None,
         })
+    }
+
+    /// Has its agents' sends yield to the line `watched` reads while it's
+    /// full, said on its journal so a start names it.
+    #[must_use]
+    pub fn yielding_to(mut self, watched: Watched) -> Relay {
+        eprintln!("model-relay: agents' sends yield to the line, read from {watched}");
+        self.line = Some(Arc::new(Line::new(watched)));
+        self
     }
 
     /// What tells it, while it serves, to send every body as it came or to
@@ -1797,6 +1823,12 @@ impl Relay {
         let relay = Arc::new(self);
         tokio::spawn(say_counts(Arc::clone(&relay.counts)));
         tokio::spawn(notice_sleeps(Arc::downgrade(&relay)));
+        if let Some(line) = &relay.line {
+            tokio::spawn(watch_the_line(
+                Arc::downgrade(line),
+                relay.clocks.line_read_every(),
+            ));
+        }
         let (leave, leaving) = watch::channel(Leave::Not);
         // A sender dropped unsent is a hand-over that never comes.
         let handed_over = async move {
@@ -2546,6 +2578,8 @@ impl Relay {
         };
         let mut request = sendable(parts, whole);
         let first_word = self.first_word_within(parts, lends);
+        self.yields_to_the_line(first_word.is_some(), whole.len())
+            .await;
         let mut sent = 0;
         let mut taken = self.sender_waited_on().await;
         // The connection the origin reset this request on, once it has.
@@ -2677,6 +2711,15 @@ impl Relay {
             .get(ATTENDED)
             .is_some_and(|value| value == ATTENDED_SAYS);
         (attended && !lends).then(|| self.clocks.first_word_within())
+    }
+
+    /// Waits its turn under the line's ceiling while the line is full, for
+    /// `bytes` of a request nobody waits on; one the person waits on goes
+    /// at once, ahead of those waiting.
+    async fn yields_to_the_line(&self, waited_on: bool, bytes: usize) {
+        if let Some(line) = self.line.as_ref().filter(|_| !waited_on) {
+            line.yields(bytes).await;
+        }
     }
 
     /// Says a request `first` lost `down` its connection goes once more,

@@ -42,14 +42,14 @@ use std::time::Duration;
 
 use model_relay::{
     CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin,
-    PING_EVERY, Plain, Relay, Roots, Stay,
+    PING_EVERY, Plain, Relay, Roots, Stay, Watched,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 16] = [
+const FLAGS: [&str; 17] = [
     "--origin",
     "--socket",
     "--connections",
@@ -66,6 +66,7 @@ const FLAGS: [&str; 16] = [
     "--coding",
     "--told-coding",
     "--ping-every",
+    "--line",
 ];
 
 /// Where `--hand-over` sits in `FLAGS`.
@@ -82,6 +83,8 @@ const CODING: usize = 13;
 const TOLD_CODING: usize = 14;
 /// Where `--ping-every` sits in `FLAGS`.
 const PING_EVERY_FLAG: usize = 15;
+/// Where `--line` sits in `FLAGS`.
+const LINE: usize = 16;
 
 /// The name systemd gives the lend's socket (`FileDescriptorName`).
 const LEND: &str = "lend";
@@ -217,6 +220,11 @@ fn help() -> Help {
              if not told",
             PING_EVERY.as_secs()
         ),
+    )
+    .option(
+        "--line card|FILE",
+        "while the machine sends near the line's limit, by the default route's card or the \
+         count of bytes FILE holds, pace requests nobody waits on; never if not told",
     )
     .exit(
         Exit::Failed,
@@ -1186,6 +1194,11 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         .transpose()?;
     let relay = Relay::new(origin, connections, roots, clocks)
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
+    let relay = match given[LINE].as_deref() {
+        None => relay,
+        Some("card") => relay.yielding_to(Watched::Card),
+        Some(count) => relay.yielding_to(Watched::Count(count.into())),
+    };
     relay
         .plain()
         .start(told_plain.unwrap_or(set_plain), told_plain.is_some());
