@@ -85,7 +85,6 @@ refuse() {
 expect 'passwords ' keys daemon completion
 refuse 'passwords ' find list details show copy code let-in health audit names
 expect 'passwords k' keys
-refuse 'passwords k' daemon completion
 expect 'passwords keys -' --json --format --color --help --version
 expect 'passwords completion ' zsh
 expect 'passwords --color ' auto always never

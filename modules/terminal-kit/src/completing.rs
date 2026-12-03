@@ -8,8 +8,10 @@
 //!
 //! Everything offered is the declaration's own: a subcommand help lists,
 //! an option, or a word that an argument or an option's value spells
-//! out. No word typed is said back and nothing is started, so a line
-//! holding a secret's name is as safe to complete as to leave alone.
+//! out. No word typed is said back and nothing is started. The line is
+//! still in the asking process's arguments while it answers, as with
+//! kubectl's and docker's, where any local process may read it, so a
+//! secret typed on a line Tab completes is that exposed.
 
 use crate::failure::{Exit, Failure};
 use crate::help::{Entry, Help, Tab};
@@ -40,12 +42,15 @@ fn offer(word: &str, about: &str) -> Offer {
 
 /// The leaf a command that completes gains, as its help lists it.
 pub(crate) fn leaf(command: &str) -> Help {
+    // Its one exit past 0 is its own, so its help doesn't list the
+    // command's, which are about what the command does.
     Help::new(LEAF, "Print a shell's completion script")
         .word("zsh", "The shell it's written for, the only one yet")
         .example(
             &format!("{command} {LEAF} zsh"),
             "The script zsh reads to complete it",
         )
+        .exit(Exit::Usage, "asked for no shell, or one but zsh")
 }
 
 /// What the script is answered, where `args` is its asking: each offer
@@ -132,9 +137,10 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
         return values(root, flag);
     }
     // `help` before the words asks about them, as the kit reads it, so
-    // the words after it complete as they would without it.
+    // the words after it complete as they would without it. The kit
+    // takes the shared flags out first, so a flag's value isn't a word.
     let mut before = before.to_vec();
-    let first = before.iter().position(|word| !word.starts_with('-'));
+    let first = first_word(&before);
     let helps = root.subs.iter().any(|sub| sub.name == "help");
     if let Some(at) = first
         && before[at] == "help"
@@ -157,6 +163,21 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
         return options(root, here);
     }
     words_under(here, &walked)
+}
+
+/// Where the first word that isn't a flag or a shared flag's value is,
+/// as the kit finds `help` once the shared flags are out; a command's
+/// own option keeps its value among the words, so that's a word.
+fn first_word(words: &[String]) -> Option<usize> {
+    let mut at = 0;
+    while let Some(word) = words.get(at) {
+        if !word.starts_with('-') {
+            return Some(at);
+        }
+        let valued = word == "--format" || word == "--color";
+        at += if valued { 2 } else { 1 };
+    }
+    None
 }
 
 /// The words an option's value spells out, as `auto`, `always` and
@@ -395,12 +416,53 @@ mod tests {
 
     #[test]
     fn tab_says_back_no_word_that_was_typed() {
-        let asked = typed("__complete -- secret hunter2 ");
-        let answer = answered(&thing(), &asked).unwrap_or_default();
+        // Each line walks and is offered words, so what's offered was
+        // worked out, and the typed word is before the cursor or under it.
+        for line in [
+            "repo hunter2 ",
+            "nodes hunter2 ",
+            "rows list --order hunter2",
+            "--color hunter2",
+        ] {
+            let asked = typed(&format!("__complete -- {line}"));
+            let answer = answered(&thing(), &asked).unwrap_or_default();
+            assert!(!answer.is_empty(), "{line:?} was offered nothing");
+            assert!(
+                !answer.contains("hunter2"),
+                "{line:?}: a typed word came back: {answer}"
+            );
+        }
+    }
+
+    #[test]
+    fn help_after_a_shared_flag_and_its_value_completes_as_the_kit_reads_it() {
+        for line in [
+            "help rows ",
+            "--color always help rows ",
+            "--format json help rows ",
+        ] {
+            assert_eq!(words(line), ["list", "show"], "{line:?}");
+        }
+    }
+
+    #[test]
+    fn the_leaf_lists_its_own_exits_not_the_commands() {
+        let help = thing().exit(Exit::Failed, "the rows weren't read");
+        let walked = tree::walk(&help, &typed("completion")).expect("it walks");
+        let shown = walked.shown();
         assert!(
-            !answer.contains("hunter2"),
-            "a typed word came back: {answer}"
+            !shown.exits.iter().any(|(exit, _)| *exit == Exit::Failed),
+            "the leaf took the command's exits: {:?}",
+            shown.exits
         );
+    }
+
+    #[test]
+    fn only_a_shared_flags_value_is_passed_over_looking_for_help() {
+        // The kit takes --format and --color out with their values; an
+        // option of the command's own keeps its value among the words.
+        assert_eq!(first_word(&typed("--color always help")), Some(2));
+        assert_eq!(first_word(&typed("--order name help")), Some(1));
     }
 
     #[test]
