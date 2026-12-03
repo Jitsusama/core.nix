@@ -4262,14 +4262,8 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
             started.folder.display()
         );
     }
-    if let Some((ruled, zone)) = zone
-        && started.folder.ends_with(ruled)
-    {
-        tell!(
-            "mycelium sprout: its session begins in {}, told to work {} in a tree of its own",
-            started.folder.display(),
-            sprout::zone_within(&zone)
-        );
+    if let Some(told) = sprout::begins_told(&started.folder, zone) {
+        tell!("mycelium sprout: {told}");
     }
     tell!(
         "mycelium sprout: started on {} in {}; join it with: {joining}",
@@ -4287,9 +4281,10 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
 /// The folders the sprout `judged` here, as `asked` from `home`, may begin
 /// in: where it was judged to, and where a rule this machine declares
 /// moves it, as the node judges it, so a move the node makes isn't told
-/// as a folder the machine lacked; and where in a tree of its own that
-/// move tells its session to work ([`mycelium::sprout::Sprouted::cut`]),
-/// beside the folder it moves it to.
+/// as a folder the machine lacked; and where within the tree it works in
+/// that move tells its session to work
+/// ([`mycelium::sprout::Sprouted::cut`]), beside the folder it moves it
+/// to.
 fn judged_folders(
     judged: &mycelium::sprout::Sprouted,
     asked: &Sprout,

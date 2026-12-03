@@ -591,8 +591,8 @@ pub struct Sprouted {
     pub kept_here: bool,
     /// Where within its checkout it was asked to begin, empty at the
     /// checkout's top, where a rule moved it out of that checkout
-    /// ([`prefers_as_declared`]), so its asker is told where in a tree
-    /// of its own its session is told to work.
+    /// ([`prefers_as_declared`]), so its asker is told where within the
+    /// tree it works in its session is told to work.
     pub cut: Option<PathBuf>,
 }
 
@@ -973,7 +973,8 @@ pub fn freed_as_declared(
 /// or none, since a preference never narrows where it may go; one that
 /// names a machine or stays here is left as asked. Judged after the
 /// needs declared, on the folder it was asked to begin in. Where it
-/// moves work out of a checkout, its session is told, after the rule's
+/// moves work out of a checkout within the rule's folders
+/// ([`within_its_checkout`]), its session is told, after the rule's
 /// words, where within that checkout it was asked to begin, to work
 /// there within the tree it works in, and to say in its first line
 /// which; and what it says is that place ([`Sprouted::cut`]).
@@ -999,7 +1000,10 @@ pub fn prefers_as_declared(
         }
     }
     let mut told = Vec::new();
-    let mut within = None;
+    let within = moved
+        .is_some()
+        .then(|| within_its_checkout(start, asking.words, &rule.folders, home, disk))
+        .flatten();
     if let Some(folder) = moved
         && let Some(asked) = start.folder.replace(folder.clone())
     {
@@ -1009,7 +1013,6 @@ pub fn prefers_as_declared(
             from_home(&asked),
             from_home(&folder)
         ));
-        within = within_its_checkout(&asked, home, disk);
     }
     told.extend(
         rule.told
@@ -1033,22 +1036,38 @@ pub fn prefers_as_declared(
     within.map(|(_, zone)| zone)
 }
 
-/// The checkout below home holding `asked`, a folder within home unless
-/// whole, named as `asked` names it, and where within it `asked` is,
-/// empty at its top; none where no checkout below home holds it.
-fn within_its_checkout(asked: &Path, home: &Path, disk: &impl Disk) -> Option<(PathBuf, PathBuf)> {
-    let whole = home.join(asked);
-    let top = whole
+/// The checkout holding the folder `start` begins in, below the first of
+/// `folders` holding it, each judged as [`moved_by`] judges them, named
+/// within home where it's there, through home's link, and where within
+/// it `start` begins, empty at its top; none where it begins in none of
+/// `folders`, since work a rule moves by its words alone was asked in
+/// another repository than the one its tree is cut from, or in no
+/// checkout below one.
+fn within_its_checkout(
+    start: &Start,
+    words: &[String],
+    folders: &[PathBuf],
+    home: &Path,
+    disk: &impl Disk,
+) -> Option<(PathBuf, PathBuf)> {
+    let judging = Ruled::of(start, words, home, disk);
+    let begun = judging.begun.as_ref()?;
+    let holder = folders
+        .iter()
+        .filter(|one| !one.as_os_str().is_empty())
+        .flat_map(|one| {
+            let named = home.join(one);
+            let reached = disk.resolved(&named);
+            [judging.inside(named), judging.inside(reached)]
+        })
+        .filter(|one| !one.as_os_str().is_empty())
+        .find(|one| begun.starts_with(one))?;
+    let top = begun
         .ancestors()
-        .take_while(|at| at.starts_with(home) && *at != home)
-        .find(|at| disk.is_checkout(at))?;
-    let zone = whole.strip_prefix(top).ok()?.to_owned();
-    let checkout = if asked.has_root() {
-        top.to_owned()
-    } else {
-        top.strip_prefix(home).ok()?.to_owned()
-    };
-    Some((checkout, zone))
+        .take_while(|at| *at != holder)
+        .find(|at| disk.is_checkout(&home.join(at)))?;
+    let zone = begun.strip_prefix(top).ok()?.to_owned();
+    Some((top.to_owned(), zone))
 }
 
 /// Where within a tree `zone` is, as a session is told to work there:
@@ -1066,8 +1085,15 @@ pub fn zone_within(zone: &Path) -> String {
 /// began in `begun` and `ruled` is the folder a rule moved it to and
 /// the zone it was told to work in there ([`Sprouted::cut`]).
 #[must_use]
-pub fn begins_told(_begun: &Path, _ruled: Option<(PathBuf, PathBuf)>) -> Option<String> {
-    None
+pub fn begins_told(begun: &Path, ruled: Option<(PathBuf, PathBuf)>) -> Option<String> {
+    let zone = ruled
+        .filter(|(folder, _)| begun.ends_with(folder))
+        .map(|(_, zone)| zone)?;
+    Some(format!(
+        "its session begins in {}, told to work {} within the tree it works in",
+        begun.display(),
+        zone_within(&zone)
+    ))
 }
 
 /// The first of `rules` naming `start` as [`needs_as_declared`] judges
