@@ -599,27 +599,37 @@ fn open_the_run(root: &Path, began: u64) {
     );
 }
 
-/// How often a paused train looks again for its pause to go.
+/// How often a held train looks again for its hold to go.
 #[cfg(not(test))]
-const PAUSE_LOOK: Duration = Duration::from_mins(1);
+const HOLD_LOOK: Duration = Duration::from_mins(1);
 #[cfg(test)]
-const PAUSE_LOOK: Duration = Duration::from_millis(1);
+const HOLD_LOOK: Duration = Duration::from_millis(1);
 
-/// Wait while the net's pause file stands in its state folder `root`, as
-/// the watch does, saying whether it waited. On 3 December a pause asked
-/// for a switch held the watch alone, since only the watch read the file,
-/// and the train started a fresh run under it.
-fn waits_out_the_pause(root: &Path) -> bool {
-    let pause = root.join("pause");
-    if !pause.exists() {
+/// What holds the net whose state folder is `root`, read as the watch
+/// reads it: the pause file there, or a session's hold on the whole
+/// machine sent since it booted.
+fn net_held(root: &Path) -> Option<crate::holds::Held> {
+    crate::world::paused(root).or_else(|| {
+        crate::holds::standing(
+            &crate::holds::messages(),
+            crate::holds::booted().unwrap_or(0),
+        )
+    })
+}
+
+/// Wait while `held` says the net is held, saying whether it waited. On
+/// 3 December a pause asked for a switch held the watch alone, since only
+/// the watch read it, and the train started a fresh run under it.
+fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
+    let Some(hold) = held() else {
         return false;
-    }
+    };
     println!(
-        "merge-net: {} is there, so the train starts no run until it goes",
-        pause.display()
+        "merge-net: {}, so the train starts no run until it goes",
+        hold.why
     );
-    while pause.exists() {
-        std::thread::sleep(PAUSE_LOOK);
+    while held().is_some() {
+        std::thread::sleep(HOLD_LOOK);
     }
     true
 }
@@ -648,7 +658,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             println!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
         }
-        if waits_out_the_pause(&root) {
+        if waits_while_held(|| net_held(&root)) {
             continue;
         }
         go_on_as_installed(&root);

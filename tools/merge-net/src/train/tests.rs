@@ -978,31 +978,30 @@ fn a_rider_that_clashes_only_with_a_rider_before_it_falls_saying_so() {
 }
 
 #[test]
-fn a_train_with_no_pause_waits_for_nothing() {
-    let root = root("no-pause");
-    fs::create_dir_all(&root).unwrap();
-    assert!(!waits_out_the_pause(&root), "no pause file, no wait");
-    fs::remove_dir_all(&root).unwrap();
+fn a_train_nothing_holds_waits_for_nothing() {
+    assert!(!waits_while_held(|| None), "nothing held, no wait");
 }
 
 #[test]
-fn a_paused_train_waits_until_the_pause_goes() {
-    let root = root("pause-goes");
+fn a_held_train_waits_until_the_hold_goes() {
+    let asked = std::cell::Cell::new(0);
+    let held = || {
+        asked.set(asked.get() + 1);
+        (asked.get() <= 3).then(|| crate::holds::Held {
+            why: "a switch holds the net".to_owned(),
+            from: Some("16V6F4".to_owned()),
+        })
+    };
+    assert!(waits_while_held(held), "a hold is waited out");
+    assert_eq!(asked.get(), 4, "the wait ends only once the hold has gone");
+}
+
+#[test]
+fn a_pause_file_holds_the_train_as_it_holds_the_watch() {
+    let root = root("pause-holds");
     fs::create_dir_all(&root).unwrap();
-    let pause = root.join("pause");
-    fs::write(&pause, "").unwrap();
-    let lifting = std::thread::spawn({
-        let pause = pause.clone();
-        move || {
-            std::thread::sleep(Duration::from_millis(50));
-            fs::remove_file(pause).unwrap();
-        }
-    });
-    assert!(waits_out_the_pause(&root), "a pause file is waited out");
-    assert!(
-        !pause.exists(),
-        "the wait ends only once the pause has gone"
-    );
-    lifting.join().unwrap();
+    fs::write(root.join("pause"), "").unwrap();
+    let held = net_held(&root).expect("a pause file holds the train");
+    assert!(held.from.is_none(), "a pause file is no session's hold");
     fs::remove_dir_all(&root).unwrap();
 }
