@@ -44,6 +44,5 @@ in
           inherit (omni) meta;
         }
     )
-    (pkgs.callPackage ./completion.nix { })
   ];
 }

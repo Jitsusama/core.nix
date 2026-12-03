@@ -85,10 +85,8 @@ onLinux {
     '';
   });
   # passwords completes in zsh, typed in a real line editor with the real
-  # passwords and the completion home.nix installs, which is the terminal
-  # kit's and asks passwords on each Tab: the commands its help lists,
-  # their options and the words they spell out, a word cut short read on
-  # the way, and none of the commands that reached an entry before the
+  # passwords and the completion home.nix installs: its commands and
+  # --json, and none of the commands that reached an entry before the
   # daemon answered the launcher alone (tests/passwords-completion.zsh).
   passwords-completes-in-zsh =
     let

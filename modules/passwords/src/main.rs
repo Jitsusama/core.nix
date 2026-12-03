@@ -61,9 +61,8 @@
 //!
 //! Run with any other word, it's the command line, in the terminal kit's
 //! shape, which reaches no daemon and so no secret, as `passwords --help`
-//! says (cli.rs), completed in zsh by what `passwords completion zsh`
-//! writes: the terminal kit's script, which asks passwords on each Tab
-//! what its help lists there. `passwords
+//! says (cli.rs), completed in zsh by
+//! what `passwords completion zsh` writes (completion.zsh). `passwords
 //! keys` lists the public keys 1Password's SSH agent holds, through
 //! ssh-add, only when asked: ssh and git use the TPM's agent.
 
