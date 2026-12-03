@@ -1241,7 +1241,7 @@ pub fn build_args(
 
 /// The hold a pause file in the net's state folder `state` makes, which no
 /// session's address holds, so cadence asks no one to end it.
-fn paused(state: &Path) -> Option<holds::Held> {
+pub fn paused(state: &Path) -> Option<holds::Held> {
     let file = state.join("pause");
     file.exists().then(|| holds::Held {
         why: format!("{} is there", file.display()),

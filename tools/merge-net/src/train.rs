@@ -599,6 +599,41 @@ fn open_the_run(root: &Path, began: u64, log: &Path) {
     );
 }
 
+/// How often a held train looks again for its hold to go.
+#[cfg(not(test))]
+const HOLD_LOOK: Duration = Duration::from_mins(1);
+#[cfg(test)]
+const HOLD_LOOK: Duration = Duration::from_millis(1);
+
+/// What holds the net whose state folder is `root`, read as the watch
+/// reads it: the pause file there, or a session's hold on the whole
+/// machine sent since it booted.
+fn net_held(root: &Path) -> Option<crate::holds::Held> {
+    crate::world::paused(root).or_else(|| {
+        crate::holds::standing(
+            &crate::holds::messages(),
+            crate::holds::booted().unwrap_or(0),
+        )
+    })
+}
+
+/// Wait while `held` says the net is held, saying whether it waited. On
+/// 3 December a pause asked for a switch held the watch alone, since only
+/// the watch read it, and the train started a fresh run under it.
+fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
+    let Some(first) = held() else {
+        return false;
+    };
+    println!(
+        "merge-net: {}, so the train starts no run until it goes",
+        first.why
+    );
+    while held().is_some() {
+        std::thread::sleep(HOLD_LOOK);
+    }
+    true
+}
+
 /// Ride the train whose state is under `root` from the repository at
 /// `url`, until no one waits on it.
 fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
@@ -622,6 +657,9 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         if waiting.is_empty() {
             println!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
+        }
+        if waits_while_held(|| net_held(&root)) {
+            continue;
         }
         go_on_as_installed(&root);
         let asking = pulls::Asking {
