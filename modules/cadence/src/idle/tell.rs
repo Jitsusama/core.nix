@@ -95,34 +95,38 @@ fn departed(read: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<String
         .collect()
 }
 
-/// `sessions`, each left alone that its quest's README lists as detached
-/// from it (`gone`, from `departed`), since it put the quest down however
-/// its presence still names it; and each naming no step on a quest
-/// another of them names a step on, since that quest's step is its
-/// holder's to take, not a helper's that ended its piece. At 07:36 on 3
-/// December three helpers of ISXEG8's unloaded its quest at its word, and
-/// the tick woke each of them to it all morning.
+/// `sessions`, each spared a wake (see `Quiet::spared`) that its quest's
+/// README lists as detached from it (`gone`, from `departed`), since it
+/// put the quest down however its presence still names it; and each
+/// naming no step on a quest where another session names one, since that
+/// quest's step is its holder's to take, not a helper's that ended its
+/// piece. Only a session whose pi runs this boot and that its quest
+/// doesn't list as detached holds a step for this, so a presence left
+/// behind, or a helper gone with its old step still named, can't spare
+/// the holder. At 07:36 on 3 December three helpers of ISXEG8's unloaded
+/// its quest at its word, and the tick woke each of them to it all
+/// morning.
 pub(super) fn set_aside(
     sessions: Vec<Quiet>,
     gone: &BTreeMap<String, BTreeSet<String>>,
 ) -> Vec<Quiet> {
+    let left = |q: &Quiet| {
+        q.quest
+            .as_deref()
+            .and_then(|id| gone.get(id))
+            .is_some_and(|ids| ids.contains(&q.session))
+    };
     let stepped: BTreeSet<String> = sessions
         .iter()
-        .filter(|q| q.next.is_some())
+        .filter(|q| q.running && q.next.is_some() && !left(q))
         .filter_map(|q| q.quest.clone())
         .collect();
     sessions
         .into_iter()
         .map(|q| {
-            let quest = q.quest.as_deref();
-            let left = quest
-                .and_then(|id| gone.get(id))
-                .is_some_and(|ids| ids.contains(&q.session));
-            let helper = q.stepless && quest.is_some_and(|id| stepped.contains(id));
-            Quiet {
-                alone: q.alone || left || helper,
-                ..q
-            }
+            let helper = q.stepless && q.quest.as_ref().is_some_and(|id| stepped.contains(id));
+            let spared = left(&q) || helper;
+            Quiet { spared, ..q }
         })
         .collect()
 }
@@ -172,7 +176,7 @@ pub(super) fn placed(
 /// it stops these alone, every alarm still going out. A pause unheeded,
 /// or one that holds, is said to the journal, and so is a line that
 /// couldn't be sent.
-pub fn wake(mesh: &Mesh, (config, logs): (&Path, &Path), quests: &Path, folder: &Path, now: i64) {
+pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Path, now: i64) {
     let pause = Pause::read(config, now);
     if let Some(said) = pause.said("the idle wakes") {
         eprintln!("{said}");
@@ -329,15 +333,22 @@ mod tests {
             stepless,
             working: false,
             alone: false,
+            spared: false,
             starts: None,
         }
+    }
+
+    fn spared(sessions: &[Quiet]) -> Vec<(&str, bool)> {
+        sessions
+            .iter()
+            .map(|q| (q.session.as_str(), q.spared))
+            .collect()
     }
 
     #[test]
     fn a_pause_stops_the_ticks_wakes_until_its_moment() {
         let root = tempfile::tempdir().expect("a scratch folder");
         let (config, folder) = (root.path().join("config"), root.path().join("cadence"));
-        fs::create_dir_all(config.join("cadence")).expect("the config folder");
         fs::create_dir_all(&folder).expect("cadence's folder");
         let mesh = Mesh {
             root: root.path().join("pi"),
@@ -346,17 +357,17 @@ mod tests {
         let (logs, quests) = (root.path().join("logs"), root.path().join("quests"));
         // 18:00 on Wednesday 2 December 2026 in Toronto.
         let now = 1_796_252_400;
-        fs::write(
-            config.join(crate::paused::PAUSED),
+        crate::paused::write(
+            &config,
             "2026-12-03T09:00:00-05:00\nthe overnight stop\n",
-        )
-        .expect("a pause");
-        wake(&mesh, (&config, &logs), &quests, &folder, now);
+            now,
+        );
+        wake(&mesh, &config, &logs, &quests, &folder, now);
         assert!(
             !folder.join("idle.json").exists(),
             "the idle wakes ran under a pause"
         );
-        wake(&mesh, (&config, &logs), &quests, &folder, now + 15 * 3600);
+        wake(&mesh, &config, &logs, &quests, &folder, now + 15 * 3600);
         assert!(
             folder.join("idle.json").exists(),
             "the idle wakes stayed stopped past the pause's moment"
@@ -364,7 +375,7 @@ mod tests {
     }
 
     #[test]
-    fn a_session_its_quest_lists_as_detached_is_left_alone() {
+    fn a_session_its_quest_lists_as_detached_is_spared_its_wake() {
         assert_eq!(
             crate::idle::detached(ISXEG8),
             BTreeSet::from([
@@ -387,17 +398,24 @@ mod tests {
             ],
             &gone,
         );
-        let alone: Vec<bool> = aside.iter().map(|q| q.alone).collect();
         assert_eq!(
-            alone,
-            [true, false, false],
-            "a detached helper woken, its holder left alone, or a session detached from one \
-             quest left alone on another"
+            spared(&aside),
+            [
+                ("01a23b73-b35a8b84", true),
+                ("01a1b8be-isxeg8", false),
+                ("01a23b70-b105f9da", false)
+            ],
+            "a detached helper woken, its holder spared, or a session detached from one quest \
+             spared on another"
+        );
+        assert!(
+            aside.iter().all(|q| !q.alone),
+            "a session spared was left alone, so its orchestrator would never hear"
         );
     }
 
     #[test]
-    fn a_helper_naming_no_step_on_a_quest_whose_holder_names_one_is_left_alone() {
+    fn a_helper_naming_no_step_on_a_quest_whose_holder_names_one_is_spared() {
         let none = BTreeMap::new();
         let aside = set_aside(
             vec![
@@ -408,20 +426,69 @@ mod tests {
             ],
             &none,
         );
-        let alone: Vec<(&str, bool)> = aside
-            .iter()
-            .map(|q| (q.session.as_str(), q.alone))
-            .collect();
         assert_eq!(
-            alone,
+            spared(&aside),
             [
                 ("holder", false),
                 ("helper", true),
                 ("alone", false),
                 ("waiting", false)
             ],
-            "a helper woken to its holder's quest, or a holder or a lone stepless cell left \
-             alone"
+            "a helper woken to its holder's quest, or a holder or a lone stepless cell spared"
+        );
+    }
+
+    /// A step named by a presence left behind, or by a session its quest
+    /// lists as detached, is no holder's: the live stepless session on the
+    /// quest is still woken to it.
+    #[test]
+    fn a_step_named_by_a_dead_or_detached_presence_spares_no_holder() {
+        let gone = BTreeMap::from([("QEST-1".to_owned(), BTreeSet::from(["gone".to_owned()]))]);
+        let aside = set_aside(
+            vec![
+                Quiet {
+                    running: false,
+                    ..on("dead", "QEST-1", Some("its old piece"), false)
+                },
+                on("gone", "QEST-1", Some("its old piece"), false),
+                on("holder", "QEST-1", None, true),
+            ],
+            &gone,
+        );
+        assert_eq!(
+            spared(&aside),
+            [("dead", false), ("gone", true), ("holder", false)],
+            "a dead or detached presence's step spared the quest's live holder"
+        );
+    }
+
+    /// A session spared isn't woken, but its orchestrator still hears of it
+    /// at two hours, saying why it wasn't woken, since a guess wrong would
+    /// otherwise leave it idle with nobody told.
+    #[test]
+    fn a_spared_session_is_told_of_at_two_hours_and_never_woken() {
+        let s = Quiet {
+            spared: true,
+            turned: Some(0),
+            since: Some(0),
+            ..on("helper", "QEST-1", None, true)
+        };
+        let mut told = Told::default();
+        let early = crate::idle::due(std::slice::from_ref(&s), &mut told, 1_800, |at| {
+            at.to_string()
+        });
+        assert!(early.is_empty(), "a spared session was woken: {early:?}");
+        let late = crate::idle::due(std::slice::from_ref(&s), &mut told, IDLE_FOR, |at| {
+            at.to_string()
+        });
+        assert!(
+            late.len() == 1
+                && !late[0].wakes
+                && late[0].to == "WCJQSG"
+                && late[0]
+                    .text
+                    .contains("It wasn't woken, as its quest lists it detached"),
+            "a spared session wasn't told of at two hours, or was woken: {late:?}"
         );
     }
 

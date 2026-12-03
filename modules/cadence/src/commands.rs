@@ -133,7 +133,8 @@ fn hour() -> Help {
             "and a check named there closes once it merges",
         )
         .example(
-            "printf '%s\\n' 2026-12-03T09:00:00-05:00 why > ~/.config/cadence/paused",
+            "mkdir -p ~/.config/cadence && printf '%s\\n' 2026-12-03T09:00:00-05:00 why \
+             > ~/.config/cadence/paused",
             "no hour sent nor session woken until then",
         )
         .option(

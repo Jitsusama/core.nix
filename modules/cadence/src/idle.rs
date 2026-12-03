@@ -40,34 +40,18 @@ pub fn routes(readme: &str) -> bool {
 }
 
 /// The sessions a quest's README lists as detached from it, by id, each
-/// at its last listing. A session's mesh presence keeps naming the quest
-/// it had loaded after it puts it down, so on 3 December B35A8B84,
-/// B105F9DA and 11983E63, helpers that had unloaded ISXEG8's quest at its
-/// word at 07:36, were woken to it again and again; the quest's own
-/// record said each was detached. Only the `sessions` list's own items
-/// count, `  - id:` and their `    status:`, not a session named deeper.
+/// at its last listing, as revive reads the list. A session's mesh
+/// presence keeps naming the quest it had loaded after it puts it down,
+/// so on 3 December B35A8B84, B105F9DA and 11983E63, helpers that had
+/// unloaded ISXEG8's quest at its word at 07:36, were woken to it again
+/// and again; the quest's own record said each was detached.
 #[must_use]
 pub fn detached(readme: &str) -> BTreeSet<String> {
-    let mut statuses = BTreeMap::new();
-    let mut inside = false;
-    let mut id = None;
-    for line in crate::axes::plans::front(readme).lines() {
-        if !line.starts_with(' ') {
-            inside = line.starts_with("sessions:");
-            id = None;
-            continue;
-        }
-        if !inside {
-            continue;
-        }
-        if let Some(at) = line.strip_prefix("  - id: ") {
-            id = Some(at.trim().to_owned());
-        } else if let (Some(at), Some(status)) = (&id, line.strip_prefix("    status: ")) {
-            statuses.insert(at.clone(), status.trim() == "detached");
-        }
+    let mut last = BTreeMap::new();
+    for session in crate::revive::quest(readme).sessions {
+        last.insert(session.id, session.status == "detached");
     }
-    statuses
-        .into_iter()
+    last.into_iter()
         .filter_map(|(id, detached)| detached.then_some(id))
         .collect()
 }
@@ -192,6 +176,12 @@ pub struct Quiet {
     /// Whether its quest routes or rests (see `routes` and `rests`), so it
     /// is left alone.
     pub alone: bool,
+    /// Whether it is left unwoken while its orchestrator still hears of it
+    /// at two hours: a session its quest lists as detached, or a helper
+    /// naming no step on a quest another session holds a step on (see
+    /// `tell::set_aside`). Unlike `alone`, a guess from what others say,
+    /// so the two-hour line still catches one guessed wrong.
+    pub spared: bool,
     /// When its next step says it starts (see `dated`), in seconds: its
     /// spell begins no earlier.
     pub starts: Option<i64>,
@@ -242,6 +232,7 @@ impl Quiet {
                 && p.next_step().is_none(),
             working,
             alone: false,
+            spared: false,
             starts: None,
         })
     }
@@ -249,9 +240,10 @@ impl Quiet {
     /// The step it would be woken to at `now`, its spell begun at `since`:
     /// its own next step, or none named on its quest, said as the empty
     /// step. None while background work of its own has run under
-    /// `WORKS_AT_MOST` of the spell, since that work's end wakes it.
+    /// `WORKS_AT_MOST` of the spell, since that work's end wakes it, and
+    /// while it is spared, so it is told of rather than woken.
     fn step(&self, since: i64, now: i64) -> Option<&str> {
-        if self.working && now - since < WORKS_AT_MOST {
+        if self.spared || (self.working && now - since < WORKS_AT_MOST) {
             return None;
         }
         self.next.as_deref().or(self.stepless.then_some(""))
@@ -448,12 +440,18 @@ pub fn due(
                 )
             }
         });
+        let spared = if s.spared {
+            " It wasn't woken, as its quest lists it detached or another session holds the \
+             quest's step."
+        } else {
+            ""
+        };
         tells.push(Tell {
             session: s.session.clone(),
             to: by.to_owned(),
             text: format!(
-                "{address}{on} has sat idle {h} h {m:02} min: {how} (session {session}).{woken} \
-                 Give it its next piece, or park it if it has none.",
+                "{address}{on} has sat idle {h} h {m:02} min: {how} (session {session}).{woken}\
+                 {spared} Give it its next piece, or park it if it has none.",
                 address = s.address,
                 h = minutes / 60,
                 m = minutes % 60,

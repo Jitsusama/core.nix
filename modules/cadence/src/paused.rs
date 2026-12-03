@@ -11,13 +11,15 @@
 //!
 //! Its first line is that moment, with its offset, as
 //! `2026-12-03T09:00:00-05:00`; the rest says why, for whoever reads the
-//! hour's journal. A pause is honoured up to [`AT_MOST`] ahead, a night's
-//! length: one further off, or a first line that isn't a moment, is no
-//! pause, so a mistyped date can't silence the hour for good, and the
-//! hour says so in its journal and runs.
+//! hour's journal. A pause is honoured only when its moment lies at most
+//! [`AT_MOST`] ahead, a night's length, of both now and when the file was
+//! last written. So a moment further off, a mistyped date included, is
+//! never a pause, not even once its moment draws near, and nor is a first
+//! line that isn't a moment; the hour says so in its journal and runs.
 
 use std::io::ErrorKind;
 use std::path::Path;
+use std::time::UNIX_EPOCH;
 
 use jiff::Timestamp;
 
@@ -33,8 +35,8 @@ pub const AT_MOST: i64 = 16 * 3600;
 pub enum Pause {
     /// No file, or one naming a moment passed: nothing is paused.
     Off,
-    /// Paused until `until`, in seconds, for `why`.
-    Until { until: i64, why: String },
+    /// Paused until `until`, in seconds, written as `at`, for `why`.
+    Until { until: i64, at: String, why: String },
     /// A file that pauses nothing, saying why, so the hour's journal shows
     /// a pause someone meant and cadence didn't honour.
     Unheeded(String),
@@ -44,35 +46,46 @@ impl Pause {
     /// The pause `config_home` holds at `now`, in seconds.
     #[must_use]
     pub fn read(config_home: &Path, now: i64) -> Self {
-        let at = config_home.join(PAUSED);
-        let text = match std::fs::read_to_string(&at) {
+        let path = config_home.join(PAUSED);
+        let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,
             Err(err) if err.kind() == ErrorKind::NotFound => return Self::Off,
             Err(err) => {
-                return Self::Unheeded(format!("{} can't be read: {err}", at.display()));
+                return Self::Unheeded(format!("{} can't be read: {err}", path.display()));
             }
         };
         let (first, why) = text.split_once('\n').unwrap_or((text.as_str(), ""));
-        let Ok(until) = first.trim().parse::<Timestamp>() else {
+        let at = first.trim();
+        let Ok(until) = at.parse::<Timestamp>() else {
             return Self::Unheeded(format!(
-                "{}'s first line, {:?}, isn't a moment with its offset, as \
+                "{}'s first line, {at:?}, isn't a moment with its offset, as \
                  2026-12-03T09:00:00-05:00",
-                at.display(),
-                first.trim()
+                path.display()
             ));
         };
         let until = until.as_second();
+        // When it was written, so a pause too far ahead stays refused as
+        // its moment draws near; a time unread, or one ahead of now, is
+        // taken as now.
+        let written = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .and_then(|d| i64::try_from(d.as_secs()).ok())
+            .map_or(now, |written| written.min(now));
         if until <= now {
             Self::Off
-        } else if until - now > AT_MOST {
+        } else if until - written > AT_MOST {
             Self::Unheeded(format!(
-                "{} pauses until {first}, over {} hours ahead, further than a night",
-                at.display(),
+                "{} pauses until {at}, over {} hours past when it was written, further than a \
+                 night",
+                path.display(),
                 AT_MOST / 3600
             ))
         } else {
             Self::Until {
                 until,
+                at: at.to_owned(),
                 why: why.trim().to_owned(),
             }
         }
@@ -84,9 +97,7 @@ impl Pause {
     pub fn said(&self, what: &str) -> Option<String> {
         match self {
             Self::Off => None,
-            Self::Until { until, why } => {
-                let at = Timestamp::from_second(*until)
-                    .map_or_else(|_| until.to_string(), |t| t.to_string());
+            Self::Until { at, why, .. } => {
                 let why = if why.is_empty() {
                     "no reason given"
                 } else {
@@ -105,6 +116,21 @@ impl Pause {
     }
 }
 
+/// Writes `text` as the pause in `config_home`, dated as written at
+/// `written`, in seconds, for a test to read as of any moment.
+#[cfg(test)]
+pub fn write(config_home: &Path, text: &str, written: i64) {
+    let path = config_home.join(PAUSED);
+    std::fs::create_dir_all(path.parent().expect("cadence's folder")).expect("cadence's folder");
+    std::fs::write(&path, text).expect("the pause");
+    let at = UNIX_EPOCH + std::time::Duration::from_secs(written.unsigned_abs());
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .and_then(|file| file.set_modified(at))
+        .expect("the pause's time");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,14 +138,19 @@ mod tests {
     /// 18:00 on Wednesday 2 December 2026 in Toronto, in seconds.
     const WED_2_DEC_1800: i64 = 1_796_252_400;
 
-    fn paused(text: Option<&str>) -> (tempfile::TempDir, Pause) {
+    /// The pause `text` holds, written at 18:00 on 2 December and read
+    /// `later` seconds after.
+    fn paused_at(text: Option<&str>, later: i64) -> (tempfile::TempDir, Pause) {
         let config = tempfile::tempdir().expect("a config folder");
         if let Some(text) = text {
-            std::fs::create_dir_all(config.path().join("cadence")).expect("cadence's folder");
-            std::fs::write(config.path().join(PAUSED), text).expect("the pause");
+            write(config.path(), text, WED_2_DEC_1800);
         }
-        let pause = Pause::read(config.path(), WED_2_DEC_1800);
+        let pause = Pause::read(config.path(), WED_2_DEC_1800 + later);
         (config, pause)
+    }
+
+    fn paused(text: Option<&str>) -> (tempfile::TempDir, Pause) {
+        paused_at(text, 0)
     }
 
     #[test]
@@ -131,13 +162,14 @@ mod tests {
             pause,
             Pause::Until {
                 until: WED_2_DEC_1800 + 15 * 3600,
+                at: "2026-12-03T09:00:00-05:00".into(),
                 why: "the overnight stop, until the morning".into()
             }
         );
         assert!(pause.holds(), "a pause until the morning didn't hold");
         let said = pause.said("the hour").unwrap_or_default();
         assert!(
-            said.contains("the hour paused until 2026-12-03T14:00:00Z")
+            said.contains("the hour paused until 2026-12-03T09:00:00-05:00")
                 && said.ends_with("the overnight stop, until the morning"),
             "{said}"
         );
@@ -157,6 +189,8 @@ mod tests {
         let (_config, passed) = paused(Some("2026-12-02T17:59:00-05:00\nlast night's\n"));
         assert_eq!(passed, Pause::Off, "a pause past its moment held");
         assert_eq!(passed.said("the hour"), None);
+        let (_config, lifted) = paused_at(Some("2026-12-03T09:00:00-05:00\n"), 15 * 3600);
+        assert_eq!(lifted, Pause::Off, "a pause held at its own moment");
     }
 
     #[test]
@@ -181,5 +215,23 @@ mod tests {
         }
         let (_config, edge) = paused(Some("2026-12-03T10:00:00-05:00\n"));
         assert!(edge.holds(), "a pause exactly a night ahead wasn't held");
+    }
+
+    /// A moment mistyped a day on, written on the evening of 2 December,
+    /// is still refused the next evening, once it lies within a night of
+    /// now, rather than silencing a night nobody asked for.
+    #[test]
+    fn a_pause_refused_as_too_far_stays_refused_as_its_moment_nears() {
+        let typo = "2026-12-04T09:00:00-05:00\nmeant the 3rd\n";
+        for later in [0, 15 * 3600, 30 * 3600] {
+            let (_config, pause) = paused_at(Some(typo), later);
+            assert!(
+                !pause.holds()
+                    && pause
+                        .said("the hour")
+                        .is_some_and(|s| s.contains("further than a night")),
+                "a far pause held {later} s after it was written: {pause:?}"
+            );
+        }
     }
 }

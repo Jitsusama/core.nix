@@ -309,7 +309,7 @@ fn run(args: &Args) -> io::Result<()> {
             .map_or_else(|| home.join(".pi/agent"), PathBuf::from)
             .join("sessions");
         let config = hour::config_home(&home, env::var_os("XDG_CONFIG_HOME"));
-        idle::wake(&mesh, (&config, &logs), &quests, &folder, now);
+        idle::wake(&mesh, &config, &logs, &quests, &folder, now);
     }
     let journals = units::journal::tick(&folder, now, |asked| {
         let out = Command::new("journalctl")
