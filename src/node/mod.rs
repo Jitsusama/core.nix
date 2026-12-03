@@ -606,14 +606,22 @@ fn counts_here(shares: Option<&Places>, from: Option<&str>, quest: &str) -> Resu
     // A quest another node says is taken only where it is shared with
     // that machine, not aside and not only as one above another, so a
     // far machine writes in no scratch of a quest it doesn't share.
+    // One whose ledger can't be read can't be shown shared, so it is
+    // refused too, said as such.
     if let Some(far) = from {
-        let takes_part = shares
-            .and_then(|places| places.ledgers().read(quest).ok())
-            .is_some_and(|ledger| {
-                !ledger.aside && !ledger.above && ledger.theirs.contains_key(far)
-            });
-        if !takes_part {
-            return Err(format!("{quest} isn't shared with {far:?}"));
+        let unshared = || format!("{quest} isn't shared with {far:?}");
+        let ledger = match shares.map(|places| places.ledgers().read(quest)) {
+            Some(Ok(ledger)) => ledger,
+            None => return Err(unshared()),
+            Some(Err(error)) if error.kind() == io::ErrorKind::NotFound => {
+                return Err(unshared());
+            }
+            Some(Err(error)) => {
+                return Err(format!("{quest}'s ledger couldn't be read: {error}"));
+            }
+        };
+        if ledger.aside || ledger.above || !ledger.theirs.contains_key(far) {
+            return Err(unshared());
         }
     }
     Ok(())
@@ -8165,46 +8173,57 @@ impl<S: Store> Shared<S> {
     /// its record `started`. An agent's is its quest's scratch, as a
     /// session of that quest is told, which is how pi-fence knows the one
     /// scratch it may write; a person's keeps the node's own, as does an
-    /// agent's refused one, said once. An agent's run whose quest doesn't
-    /// count here runs for none, so its record keeps no quest.
+    /// agent's refused one, said once. A run whose quest doesn't count
+    /// here runs for none, whoever asked it, so its record keeps no quest;
+    /// one whose check couldn't finish is taken as refused.
     async fn temporary(
         &self,
         by: By,
         asked: &Run,
         started: &mut serde_json::Value,
     ) -> Option<PathBuf> {
-        let (By::Agent(_), Some(quest)) = (by, asked.quest.clone()) else {
-            return None;
-        };
+        let quest = asked.quest.clone()?;
+        let agent = matches!(by, By::Agent(_));
         let (scratch, shares, far) = (
             self.scratch.clone(),
             self.shares.clone(),
             asked.from.clone(),
         );
+        let checked = quest.clone();
         let told = tokio::task::spawn_blocking(move || {
-            temporary_for(
-                scratch.as_deref(),
-                shares.as_deref(),
-                far.as_deref(),
-                &quest,
-            )
+            if agent {
+                temporary_for(
+                    scratch.as_deref(),
+                    shares.as_deref(),
+                    far.as_deref(),
+                    &checked,
+                )
+                .map(Some)
+            } else {
+                counts_here(shares.as_deref(), far.as_deref(), &checked)
+                    .map(|()| None)
+                    .map_err(Untold::Quest)
+            }
         })
         .await
         .unwrap_or_else(|error| {
-            Err(Untold::Folder(format!(
-                "its scratch couldn't be told: {error}"
+            Err(Untold::Quest(format!(
+                "{quest} couldn't be checked: {error}"
             )))
         });
         match told {
-            Ok(temporary) => {
+            Ok(Some(temporary)) => {
                 started["temporary"] = serde_json::json!(temporary);
                 Some(temporary)
             }
+            Ok(None) => None,
             Err(Untold::Quest(why)) => {
                 if let Some(kept) = started.as_object_mut() {
                     kept.remove("quest");
                 }
-                self.untemporary(started, why);
+                if agent {
+                    self.untemporary(started, why);
+                }
                 None
             }
             Err(Untold::Folder(why)) => {
