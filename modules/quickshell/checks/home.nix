@@ -70,18 +70,22 @@
   # daemon's answer for its cell, or a session on its quest, and another
   # quest's only as the one that left a look on no quest, an old look naming
   # no cell is led by the one its session goes by, a Go whose session works
-  # on another quest now says it moved on, and a served look settles only
-  # once it opened, as
-  # modules/quickshell/tests/look-cells.qml holds Looks.js to it in Qt's own
-  # engine.
+  # on another quest now says it moved on, a served look settles only once
+  # it opened, and a look a session raised as its want, as a cloud room's
+  # does, is read back as a look that leads to that session, as
+  # modules/quickshell/tests/look-cells.qml holds Looks.js and LookWants.js
+  # to it in Qt's own engine.
   a-look-leads-to-its-cell =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "a-look-leads-to-its-cell" { } ''
       cp ${../tests/look-cells.qml} look-cells.qml
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/LookForm.js} LookForm.js
+      cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/Order.js} Order.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

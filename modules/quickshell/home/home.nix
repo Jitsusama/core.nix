@@ -11,5 +11,6 @@
   "launcher/ForYouDrawers.js"
   "launcher/ForYouFilter.js"
   "launcher/LookForm.js"
+  "launcher/LookWants.js"
   "launcher/Looks.js"
 ]

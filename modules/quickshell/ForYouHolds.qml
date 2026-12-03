@@ -13,6 +13,7 @@ pragma Singleton
 import qs
 import Quickshell
 import QtQuick
+import "launcher/LookWants.js" as LookWants
 import "pieces/Holding.js" as Holding
 
 Singleton {
@@ -20,6 +21,8 @@ Singleton {
     // launcher's other sources give him to do, as Now last took them.
     property var looks: []
     property var given: []
+    // The ids of the want-looks Joel answered and the node took, as Now last took them.
+    property var wantsTaken: []
     // A session's own notices Now lists under its cell (Holding.js's joined).
     property var joined: []
     // The looks' stream, which Now takes them from and asks to settle one.
@@ -37,10 +40,14 @@ Singleton {
         // says went while the shell wasn't hearing.
         answersWhole: true
     }
+    // A session whose want is a look, as a cloud room's session raises one, counts as the look
+    // it is, once, and not at all while it asks nothing back, as a look from a file
+    // (launcher/LookWants.js); read here, since Now sets only the looks from files.
+    readonly property var wantLooks: LookWants.looks(Sessions.wanting)
     readonly property var holds: Holding.held({
-        wanting: Sessions.wanting,
+        wanting: LookWants.asking(Sessions.wanting),
         toDo: WaitingOnYou.now,
-        looks: looks,
+        looks: looks.concat(wantLooks.waiting.filter(one => !wantsTaken.includes(one.id))),
         given: given,
         toReopen: Sessions.toReopen,
         notices: Notices.history,

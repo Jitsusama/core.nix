@@ -2398,6 +2398,42 @@ ShellRoot {
                 && now.lookSide(nobody, Date.now(), now.forYouSaid(Date.now()))
                     === "Keep It not answered \u00b7 no session to tell",
             JSON.stringify(now.lookSide(nobody, Date.now(), now.forYouSaid(Date.now()))));
+        // A look a cloud room's session raised as its want (LookWants.js): answered through
+        // answerKept, naming the want it was read from, and once; one answerKept refuses keeps
+        // nothing, so its choices stay; and one For You no longer lists isn't answered.
+        const mergeIt = { value: "yes", label: "Merge It" };
+        Sessions.wanting = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R2",
+            asked: "Open: https://example.com/r2",
+            ask: { choices: [mergeIt, { value: "no", label: "Not Yet" }] } } } }];
+        const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
+        const answeredFrom = agents.answered.length;
+        let refusedKept = null;
+        if (wantLook !== null) {
+            agents.refuses = "answered already";
+            now.answerLook(wantLook, mergeIt);
+            agents.refuses = "";
+            refusedKept = now.lookAnswers[wantLook.id] ?? null;
+            now.answerLook(wantLook, mergeIt);
+            now.answerLook(wantLook, mergeIt);
+        }
+        const wantAnswers = agents.answered.slice(answeredFrom)
+            .map(one => [one.address, one.want, one.fields.want, one.fields.value]);
+        expect("a room's look answers its own want once, a refusal keeping nothing",
+            wantLook !== null && refusedKept === null && JSON.stringify(wantAnswers)
+                === JSON.stringify([["ROOMA1", "approval@2026-11-08T13:00:00.000Z",
+                    "approval@2026-11-08T13:00:00.000Z", "yes"]]),
+            JSON.stringify([wantLook?.id ?? null, refusedKept, wantAnswers]));
+        Sessions.wanting = [];
+        now.lookAnswers = {};
+        const answeredListed = agents.answered.length;
+        if (wantLook !== null)
+            now.answerLook(wantLook, mergeIt);
+        expect("a room's look For You no longer lists isn't answered",
+            agents.answered.length === answeredListed && !(wantLook?.id in now.lookAnswers),
+            JSON.stringify([agents.answered.slice(answeredListed), now.lookAnswers]));
+        // The cases after count the answers from their own, so these go.
+        agents.answered = agents.answered.slice(0, answeredFrom);
         // An answer the node is slow to say it took: shown as given, its
         // choices away while no word comes, however long, so no second
         // follows it, even from acts drawn before it was given, though the
