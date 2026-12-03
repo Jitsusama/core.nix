@@ -171,8 +171,9 @@ pub fn with_jobs(
         Err(_) => return None,
     };
     let mut waiting = HashSet::new();
-    for entry in folder {
-        let path = entry.ok()?.path();
+    // An entry the folder can't list names no session to count.
+    for entry in folder.flatten() {
+        let path = entry.path();
         if path.extension().is_none_or(|extension| extension != "json") {
             continue;
         }
@@ -194,29 +195,42 @@ pub fn with_jobs(
 }
 
 /// Whether process `pid` runs, as started at `started`, in seconds since
-/// the epoch, where the system says when it started, as the harness
-/// judges its own notes.
+/// the epoch, as the harness judges its own notes. Only the kernel's "no
+/// such process" says it's gone, since a pi of another account, which a
+/// signal may not reach, still runs. A start unread now, as another
+/// account's on macOS or under `hidepid`, can't show the pid reused, and
+/// one within [`STEP_MOST`] of the note's is the same, as the wall clock
+/// may have stepped between the two reads of the boot's second.
 pub fn pi_runs(pid: i64, started: Option<i64>) -> bool {
-    let there = i32::try_from(pid)
+    let Some(id) = i32::try_from(pid)
         .ok()
         .and_then(rustix::process::Pid::from_raw)
-        .is_some_and(|pid| rustix::process::test_kill_process(pid).is_ok());
-    there && started.is_none_or(|started| started_second(pid).is_none_or(|now| now == started))
+    else {
+        return false;
+    };
+    if rustix::process::test_kill_process(id) == Err(rustix::io::Errno::SRCH) {
+        return false;
+    }
+    started
+        .zip(started_second(pid))
+        .is_none_or(|(said, is)| said.abs_diff(is) <= STEP_MOST)
 }
 
-/// When process `pid` started, in seconds since the epoch, where procfs
-/// says: its boot's second, from `btime`, and its start's clock ticks, at
-/// the hundred a second every Linux on x86 and Arm counts in.
+/// The most seconds apart a pi's start and its note's may read and still
+/// be the one start.
+const STEP_MOST: u64 = 2;
+
+/// When process `pid` started, in seconds since the epoch, where the
+/// system says: on Linux its boot's second, from `btime`, and its start's
+/// clock ticks, at the hundred a second every Linux on x86 and Arm counts
+/// in; on macOS libproc's second.
 fn started_second(pid: i64) -> Option<i64> {
-    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    // The command's name, in parentheses, may hold spaces, so the fields
-    // are counted from the last `)`: the start is the 22nd, the 20th after.
-    let ticks: i64 = stat[stat.rfind(')')? + 1..]
-        .split_whitespace()
-        .nth(19)?
-        .parse()
-        .ok()?;
-    Some(super::standing::began()? / 1000 + ticks / TICKS_A_SECOND)
+    let at = i64::try_from(crate::receptor::started_at(u32::try_from(pid).ok()?)?).ok()?;
+    if cfg!(target_os = "linux") {
+        Some(super::standing::began()? / 1000 + at / TICKS_A_SECOND)
+    } else {
+        Some(at)
+    }
 }
 
 /// The notices due at `now` for `sessions`, as the node on `machine` sees
@@ -511,10 +525,21 @@ mod tests {
             None,
             "a folder there but unread is none"
         );
+        let me = i64::from(std::process::id());
+        let started = started_second(me).expect("this process's start");
         assert!(
-            pi_runs(i64::from(std::process::id()), None),
-            "this test's own process runs"
+            pi_runs(me, None) && pi_runs(me, Some(started)),
+            "this process runs"
         );
+        assert!(
+            pi_runs(me, Some(started + 1)),
+            "a clock step of a second is the one start"
+        );
+        assert!(
+            !pi_runs(me, Some(started - 3_600)),
+            "a pid reused started another time"
+        );
+        assert!(!pi_runs(0, None), "no pi is pid 0");
     }
 
     /// The notices for `sessions` on kestrel, each marked sent.
