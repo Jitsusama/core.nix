@@ -2,13 +2,16 @@
 # red-here's test, over a stand-in crate and a workspace member. Judged
 # against a branch that moved an old line after the change was cut, it
 # names each mutant of a function no test reads as missed, the member's
-# too, and none of the pinned function's, leaves both binaries' mains
-# out, never mutates a line the change didn't touch, and leaves the
-# checkout as it was. It refuses a checkout with changes or a stray file,
-# a missing or unknown commit and a crate with no Cargo.toml, the last
-# before mutating any; says a crate whose tests fail before any mutant
-# judged nothing; stops when a crate's tests leave the checkout changed;
-# and passes a change with no Rust.
+# once though its workspace's Cargo.toml changed too, and none of the
+# pinned function's; names a .rs file no crate holds; leaves both
+# binaries' mains out, never mutates a line the change didn't touch, and
+# leaves the checkout as it was. It refuses a checkout with changes or a
+# stray file, git's config hiding it or not; a missing or unknown commit,
+# or one already holding HEAD; a results folder inside the checkout; and
+# a crate with no Cargo.toml or outside the checkout, before mutating
+# any. It says a crate whose tests fail before any mutant judged nothing,
+# and one with no mutant on its lines so; stops when a crate's tests
+# leave the checkout changed; and passes a change with no Rust.
 #
 #   bash red-here-test.sh RED-HERE
 set -euo pipefail
@@ -66,8 +69,11 @@ mod tests {
 EOF
 printf '%s\n' 'fn main() {' '    println!("{}", pick::double(2));' '}' > pick/src/main.rs
 mkdir -p pick/src/bin
-printf '%s\n' 'fn main() {' '    println!("{}", pick::double(1));' '}' > pick/src/bin/other.rs
+printf '%s\n' 'fn main() -> Result<(), String> {' '    println!("{}", pick::double(1));' \
+  '    Ok(())' '}' > pick/src/bin/other.rs
 printf '%s\n' '' 'pub fn inner_unread(a: u32) -> bool {' '    a > 5' '}' >> ws/inner/src/lib.rs
+printf '%s\n' '# the change was here' >> ws/Cargo.toml
+printf '%s\n' 'fn main() {}' > loose.rs
 git add -A
 git commit -qm change
 
@@ -94,7 +100,11 @@ fi
 if grep -qE 'replace main' "$said"; then fail "red-here tried a binary's main"; fi
 grep -qE '^pick: [1-9][0-9]* caught, [1-9][0-9]* missed, 0 timed out' "$said" ||
   fail "red-here didn't count what it caught and missed in the crate"
-left=$(git status --porcelain)
+twice=$(grep -c 'replace inner_unread -> bool with true' "$said" || true)
+[[ $twice == 1 ]] || fail "red-here named a workspace member's mutant $twice times, not once"
+grep -qxF "not mutated  loose.rs: no crate holds it" "$said" ||
+  fail "red-here didn't name the .rs file no crate holds"
+left=$(git status --porcelain --untracked-files=normal)
 [[ -z $left ]] || fail "red-here left the checkout changed: $left"
 
 run side pick nowhere
@@ -111,10 +121,28 @@ run side
 grep -qF "this one has changes" "$said" || fail "red-here didn't say why it refused the checkout"
 git checkout -q -- pick/src/lib.rs
 
+# git's own config hiding untracked files hides them from red-here too.
+git config status.showUntrackedFiles no
 touch pick/src/stray.rs
 run side
 [[ $status == 66 ]] || fail "red-here exited $status, not 66, beside a file no commit holds"
 rm pick/src/stray.rs
+
+RED_HERE_OUT=$PWD/inside run side
+[[ $status == 64 ]] || fail "red-here exited $status, not 64, keeping results in the checkout"
+grep -qF "outside the checkout it mutates" "$said" ||
+  fail "red-here didn't say its results folder is in the checkout"
+rmdir inside
+
+mkdir -p ../far/src
+printf '%s\n' '[package]' 'name = "far"' 'version = "0.1.0"' 'edition = "2021"' > ../far/Cargo.toml
+run side ../far
+[[ $status == 64 ]] || fail "red-here exited $status, not 64, naming a crate outside the checkout"
+grep -qF "and ../far isn't" "$said" || fail "red-here didn't say the crate is outside the checkout"
+
+run HEAD
+[[ $status == 64 ]] || fail "red-here exited $status, not 64, judged against a commit holding HEAD"
+grep -qF "no change to judge" "$said" || fail "red-here didn't say there's no change to judge"
 
 run
 [[ $status == 64 ]] || fail "red-here exited $status, not 64, named no commit"
@@ -140,8 +168,8 @@ EOF
 git commit -qam 'a test that fails'
 run HEAD~1
 [[ $status == 69 ]] || fail "red-here exited $status, not 69, where the crate's tests fail"
-grep -qF "so nothing was judged" "$said" ||
-  fail "red-here didn't say a failing crate judged nothing"
+grep -qF "exited 4 in pick, so nothing was judged" "$said" ||
+  fail "red-here didn't say a crate whose tests fail judged nothing"
 git reset -q --hard HEAD~1
 
 printf '%s\n' 'kept' > pick/stamp.txt
@@ -168,6 +196,13 @@ run HEAD~1
 grep -qF "left the checkout changed" "$said" ||
   fail "red-here didn't say the checkout was left changed"
 git reset -q --hard HEAD~1
+
+printf '%s\n' '// a note, which nothing can mutate' >> pick/src/lib.rs
+git commit -qam 'a note'
+run HEAD~1
+[[ $status == 0 ]] || fail "red-here exited $status, not 0, on a change with no mutant"
+grep -qxF "pick: no mutant on the lines the change touches" "$said" ||
+  fail "red-here didn't say the crate has no mutant on the change's lines"
 
 printf '%s\n' 'notes' > notes.txt
 git add notes.txt

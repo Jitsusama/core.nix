@@ -10,28 +10,32 @@
 # and puts each file back after, so it refuses a checkout with changes,
 # untracked files included, since cargo builds and runs those too: a
 # crate's path dependencies reach outside it, so a crate copied alone
-# won't build. Run it in a clone at the commit to judge, as a gate's
-# lender has. After each crate it looks again, and a checkout left
-# changed (a test writing a tracked file) ends the run.
+# won't build. After each crate it looks again, and a checkout left
+# changed (a test writing a tracked file, or a run cut short) ends the
+# run. It takes no turn of its own and builds everything where it runs,
+# an hour's heavy work for a large change, so run it on a lender, or in
+# a clone at the commit while the machine has room.
 #
 #   bash tools/red-here/red-here.sh BASE [CRATE ...]
 #
 # BASE is what the change is judged against, such as origin/main; only
 # what HEAD changed since its merge-base with BASE counts, so lines main
-# moved since aren't judged as the change's. Each CRATE is a folder
-# holding a Cargo.toml, from the checkout's top; with none named, it's
-# the nearest crate holding each .rs or Cargo.toml file the change
-# touches. RED_HERE_OUT, when set, names the folder each crate's
-# mutants.out is kept in, under the crate's path; otherwise it's a
-# temporary folder, removed once it has printed.
+# moved since aren't judged as the change's. Each CRATE is a folder in
+# the checkout holding a package's Cargo.toml; with none named, it's the
+# nearest such crate holding each .rs or Cargo.toml file the change
+# touches, and a .rs file no crate holds is named as not mutated.
+# RED_HERE_OUT, when set, names a folder outside the checkout that each
+# crate's mutants.out is kept in, under the crate's path; otherwise it's
+# a temporary folder, removed once it has printed.
 #
-# Replacing a binary's main, or src/main.rs's run, whole is left out: no
-# unit test calls the whole program, so undoing either is missed every
-# time and says nothing. A mutant inside main's body is still tried. A crate's lines are tried against its own tests alone,
-# so a line in a shared crate that only a crate using it tests is named
-# as missed. What is judged is red-here's to say, so a crate's own
-# .cargo/mutants.toml is not read. Its help and failures take the shape
-# every command of ours does (docs/commands.md), by hand.
+# Replacing a binary's main whole is left out: no unit test calls the
+# whole program, so it's missed every time and says nothing. A mutant
+# inside main's body is still tried. A crate's lines are tried against
+# its own tests alone, so a line in a shared crate that only a crate
+# using it tests is named as missed. What is judged is red-here's to
+# say, so a crate's own .cargo/mutants.toml is not read. Its help and
+# failures take the shape every command of ours does
+# (docs/commands.md), by hand.
 set -euo pipefail
 
 usage() {
@@ -63,6 +67,14 @@ esac
 against=$1
 shift
 
+# A folder named to keep the results is read from where red-here was
+# called, before it moves to the checkout's top.
+out=${RED_HERE_OUT:-}
+if [[ -n $out ]]; then
+  mkdir -p "$out"
+  out=$(cd "$out" && pwd -P)
+fi
+
 if ! top=$(git rev-parse --show-toplevel 2> /dev/null); then
   printf '%s\n' "✕ red-here reads a git checkout, and this isn't in one" \
     "  try  cd into core.nix's checkout first" >&2
@@ -78,7 +90,21 @@ fi
 if ! base=$(git merge-base "$against" HEAD); then
   usage "red-here finds no commit HEAD shares with $against"
 fi
-changes=$(git status --porcelain)
+head=$(git rev-parse HEAD)
+if [[ $base == "$head" ]]; then
+  usage "HEAD holds nothing $against doesn't, so there's no change to judge"
+fi
+if [[ -n $out && ($out == "$top" || $out == "$top"/*) ]]; then
+  usage "red-here keeps its results outside the checkout it mutates, and $out is inside it"
+fi
+
+# What the checkout holds beyond HEAD, untracked files included whatever
+# the caller's git config says.
+differs() {
+  git status --porcelain --untracked-files=normal
+}
+
+changes=$(differs)
 if [[ -n $changes ]]; then
   printf '%s\n' "✕ red-here mutates the checkout in place, and this one has changes" \
     "$changes" \
@@ -94,58 +120,83 @@ patch() {
     --src-prefix=a/ --dst-prefix=b/ "$@"
 }
 
-out=${RED_HERE_OUT:-}
 if [[ -z $out ]]; then
   out=$(mktemp -d "${TMPDIR:-/tmp}/red-here.XXXXXX")
   trap 'rm -rf "$out"' EXIT
 fi
-# Each crate's run is made from its folder, so the folder is named whole.
-mkdir -p "$out"
-out=$(cd "$out" && pwd -P)
 
-# The nearest folder at or above `file`'s that holds a Cargo.toml, if any,
-# the checkout's top included.
+# The nearest folder at or above `file`'s that holds a Cargo.toml, the
+# checkout's top included, as `found`, or nothing.
 nearest() {
   local dir=$1
+  found=
   while [[ $dir == */* ]]; do
     dir=${dir%/*}
     if [[ -e $dir/Cargo.toml ]]; then
-      printf '%s\n' "$dir"
+      found=$dir
       return
     fi
   done
   if [[ -e Cargo.toml ]]; then
-    printf '%s\n' .
+    found=.
   fi
 }
 
 crates=("$@")
 if [[ ${#crates[@]} == 0 ]]; then
   patch --name-only "$base" HEAD -- '*.rs' '*Cargo.toml' > "$out/touched"
+  : > "$out/nearest"
+  : > "$out/alone"
   while IFS= read -r file; do
     nearest "$file"
-  done < "$out/touched" > "$out/nearest"
+    if [[ -n $found ]]; then
+      printf '%s\n' "$found" >> "$out/nearest"
+    elif [[ $file == *.rs ]]; then
+      printf '%s\n' "$file" >> "$out/alone"
+    fi
+  done < "$out/touched"
   sort -u "$out/nearest" > "$out/crates"
+  # A workspace's own Cargo.toml, with no package of its own, holds no
+  # lines to mutate, and each member it holds is found by its own files.
   while IFS= read -r crate; do
-    crates+=("$crate")
+    if grep -q '^\[package\]' "$crate/Cargo.toml"; then
+      crates+=("$crate")
+    fi
   done < "$out/crates"
+  while IFS= read -r file; do
+    printf '%s\n' "not mutated  $file: no crate holds it"
+  done < "$out/alone"
 fi
 if [[ ${#crates[@]} == 0 ]]; then
   printf '%s\n' "red-here: the change touches no Rust crate, so nothing was mutated"
   exit 0
 fi
-# Every crate named is looked at before any is mutated, so a mistyped
-# one costs a second, not the hour the others before it would take.
+
+# Every crate is placed before any is mutated, so a mistyped one costs a
+# second, not the hour the others before it would take: in the checkout,
+# and in a workspace cargo can read, whose folder cargo-mutants names its
+# files from (a crate no workspace holds is its own).
+names=()
+workspaces=()
 for crate in "${crates[@]}"; do
   if [[ ! -e $crate/Cargo.toml ]]; then
     usage "red-here finds no Cargo.toml in $crate"
   fi
+  where=$(cd "$crate" && pwd -P)
+  if [[ $where != "$top" && $where != "$top"/* ]]; then
+    usage "red-here mutates only crates in the checkout it was run in, and $crate isn't"
+  fi
+  if ! manifest=$(cd "$crate" && cargo locate-project --workspace --message-format plain \
+    2> "$out/placed"); then
+    IFS= read -r why < "$out/placed" || true
+    usage "cargo can't place $crate in a workspace: $why"
+  fi
+  from_top=${where#"$top"}
+  from_top=${from_top#/}
+  names+=("${from_top:-.}")
+  workspace=$(dirname "$manifest")
+  workspaces+=("$workspace")
 done
-
-# red-here is the heavy job wherever it runs, so the dev shell's cargo
-# runs each suite here at once, not sending a clean tree's to a lent
-# builder (modules/nix-offload/cargo.sh).
-export NIX_OFFLOAD_CARGO=here
 
 # How many mutants cargo-mutants put in `kind`'s list, as `counted`.
 count() {
@@ -156,7 +207,7 @@ count() {
 }
 
 # Each line of `list`, said with `what` and the workspace's folder before it.
-name() {
+say() {
   local line
   while IFS= read -r line; do
     printf '%s  %s%s\n' "$1" "$within" "$line"
@@ -164,29 +215,28 @@ name() {
 }
 
 missed=0
-for crate in "${crates[@]}"; do
+for i in "${!names[@]}"; do
+  crate=${names[i]}
+  workspace=${workspaces[i]}
   kept="$out/$crate"
   mkdir -p "$kept"
-  # cargo-mutants names each file from its workspace's folder, which for
-  # a crate no workspace holds is the crate's own, so the diff's paths are
-  # cut from there.
-  manifest=$(cd "$crate" && cargo locate-project --workspace --message-format plain)
-  workspace=$(dirname "$manifest")
   within=${workspace#"$top"}
   within=${within#/}
   within=${within:+$within/}
   (cd "$workspace" && patch --relative "$base" HEAD) > "$kept/change.diff"
   status=0
   (cd "$crate" && cargo mutants --in-place --no-config --in-diff "$kept/change.diff" \
-    --output "$kept" --exclude-re ': replace main( with| ->) ' \
-    --exclude-re 'src/main\.rs:[0-9]+:[0-9]+: replace run ') \
+    --output "$kept" --exclude-re ': replace main( with| ->) ') \
     > "$kept/said" 2>&1 || status=$?
-  left=$(git status --porcelain)
+  left=$(differs)
   if [[ -n $left ]]; then
+    # What the run said is kept, so its hour isn't lost with the folder.
+    trap - EXIT
     printf '%s\n' "✕ red-here: the run in $crate left the checkout changed" \
-      "  so it's no longer the commit judged:" \
-      "$left" \
-      "  try  git checkout -- FILE for each, and make the crate's tests leave its files be" >&2
+      "  so it's no longer the commit judged:" "$left" \
+      "  what the run said and found is kept in $kept" \
+      "  try  git checkout -- FILE for each; a test writing a tracked file, or a" \
+      "       run cut short, leaves one" >&2
     exit 70
   fi
   results="$kept/mutants.out"
@@ -209,17 +259,23 @@ for crate in "${crates[@]}"; do
   late=$counted
   count unviable
   unbuilt=$counted
+  if ((status == 2 && uncaught == 0)); then
+    printf '%s\n' "✕ red-here: cargo-mutants missed a mutant in $crate, and its list names none" \
+      "  so what it missed can't be said; its words are kept in $kept" >&2
+    trap - EXIT
+    exit 69
+  fi
   if ((caught + uncaught + late + unbuilt == 0)); then
     printf '%s\n' "$crate: no mutant on the lines the change touches"
     continue
   fi
   printf '%s\n' "$crate: $caught caught, $uncaught missed, $late timed out, $unbuilt couldn't build"
   if ((uncaught > 0)); then
-    name missed missed
+    say missed missed
     missed=1
   fi
   if ((late > 0)); then
-    name 'timed out' timeout
+    say 'timed out' timeout
   fi
 done
 exit "$missed"
