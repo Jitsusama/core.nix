@@ -131,13 +131,15 @@ fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
 /// where it gives none or an empty one, and a bot under the one name its
 /// commits carry, `NAME[bot]`, which `gh pr list` writes `app/NAME`. One
 /// author read as two by which lookup found the pull request otherwise,
-/// and no account's login holds a slash.
+/// and no account's login holds a slash. `gh pr list` marks with `app/`
+/// any author it has no user id for, so one since deleted reads `app/`
+/// alone, which names nobody.
 fn author_of(login: &Value) -> Option<String> {
-    let login = login.as_str().filter(|login| !login.is_empty())?;
-    Some(match login.strip_prefix("app/") {
-        Some(bot) => format!("{bot}[bot]"),
-        None => login.to_owned(),
-    })
+    let login = login.as_str()?;
+    let (name, bot) = login
+        .strip_prefix("app/")
+        .map_or((login, ""), |name| (name, "[bot]"));
+    (!name.is_empty()).then(|| format!("{name}{bot}"))
 }
 
 /// GitHub's answer `listed` as the list it is, or why it isn't one.
@@ -546,7 +548,14 @@ mod tests {
 
     #[test]
     fn a_pull_request_github_names_no_author_for_is_still_found() {
-        for author in [json!(null), json!({}), json!({"login": ""})] {
+        // The last is what `gh pr list` writes for an account since
+        // deleted: its mark for no user id before an empty login.
+        for author in [
+            json!(null),
+            json!({}),
+            json!({"login": ""}),
+            json!({"is_bot": true, "login": "app/"}),
+        ] {
             let by_branch = pull_in(&listed_by(&author), "owner", "ours")
                 .unwrap()
                 .unwrap_or_else(|| panic!("no pull request by its branch, its author {author}"));
@@ -612,7 +621,7 @@ mod tests {
     // the train running for ever either.
     #[test]
     fn a_rider_github_cant_answer_for_waits_until_it_has_waited_out() {
-        let root = super::super::tests::root("waits");
+        let root = super::super::tests::root("waits-out");
         let heads = ["rides", "unasked", "unfetched", "drafted", "closed"];
         for head in heads {
             super::super::board(&root, &ours(head)).unwrap();
