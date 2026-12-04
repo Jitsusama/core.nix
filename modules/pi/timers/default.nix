@@ -31,6 +31,11 @@ let
     ];
     text = builtins.readFile ./sweep-room.sh;
   };
+  # The slices whose stalls a sweep waits out, where Joel's apps, his
+  # desktop and the agents run, under the account's manager.
+  sweepYieldsTo = lib.concatMapStringsSep ":" (
+    slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}"
+  ) [ "app.slice" "session.slice" "agents.slice" ];
   sweepProviders = config.jitsusama.pi.sweep.providerModules;
   # Whether pi's SSH agent proxy runs here, as home.nix and host.nix decide
   # it, so the sweep is pointed at its socket only where there is one.
@@ -190,9 +195,12 @@ in
         # starts at once. A condition, so its skip leaves
         # the unit unfailed; the wait starts the sweep if it fails itself.
         # A sweep started by hand on a stalled machine waits and may skip
-        # too, ending without a failure; its journal says which.
+        # too, ending without a failure; its journal says which. The
+        # stalls it reads are those of the slices Joel's apps, his desktop
+        # and the agents run in, since the machine's count the waits of
+        # the background's own capped reads, the sweep's beside them.
         ExecCondition = lib.concatStringsSep " " [
-          "${lib.getExe sweepRoom} /proc/pressure /proc/meminfo 900 30"
+          "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
         ];
         # At systemd's weight of 100 for the disk, level with a unit
