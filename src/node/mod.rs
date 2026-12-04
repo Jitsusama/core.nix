@@ -2275,6 +2275,49 @@ async fn keep_linked(
     }
 }
 
+/// The hold of the way `dial` on the machine it reaches among this
+/// node's ways in, once it knows which that is: none before a link over
+/// it has said, nor for a way that never keeps its machine's name, as
+/// the node's own `--ssh`. Where another way carries that machine,
+/// this one gives way until that one lets it go, saying so as it
+/// starts to and as it is dialled again: dialled meanwhile, its link
+/// would take the other's over as a newer link from the machine, and
+/// the other's, dialled again, would take it back, for as long as both
+/// were named. A hold it has already, `held`, is kept as it is.
+async fn carrying_alone(
+    dial: &impl Dial,
+    carried: &refused::Carried,
+    held: Option<refused::Carrying>,
+) -> Option<refused::Carrying> {
+    if held.is_some() {
+        return held;
+    }
+    let machine = dial.machine()?;
+    let mut gave_way = false;
+    loop {
+        let other = match carried.take(&machine, &dial.describe()) {
+            Ok(carrying) => {
+                if gave_way {
+                    said!(
+                        "{} is dialled again, as no other way carries {machine} now",
+                        dial.describe()
+                    );
+                }
+                return Some(carrying);
+            }
+            Err(other) => other,
+        };
+        if !std::mem::replace(&mut gave_way, true) {
+            said!(
+                "{} reaches {machine}, which {other} carries, so it isn't dialled until \
+                 that way lets it go",
+                dial.describe()
+            );
+        }
+        carried.let_go(&machine).await;
+    }
+}
+
 /// Keeps a link up for as long as the node runs, dialling again after each
 /// drop, carrying the quests shared and starts. A link whose way in turned
 /// this machine away waits until its refusal is withdrawn instead, logging
@@ -2301,13 +2344,20 @@ async fn linking(
         );
         tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
     }
-    let (mut wait, mut ever_up) = (REDIAL_FIRST, false);
+    let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
     loop {
+        // Held from before the dial, so no other way of this node's to
+        // the same machine is dialled meanwhile, and through the next
+        // dial by a way whose link came up, so the way that carries a
+        // machine goes on carrying it across a drop.
+        carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
         // while its way in was saying it is stopped is dialled again.
         let write = whose.write();
-        let (ended, said) = match dial.dial(&membership.hello().realm).await {
+        let dialling = dial.dial(&membership.hello().realm).await;
+        let dialled = dialling.is_ok();
+        let (ended, said) = match dialling {
             Ok(mut connection) => {
                 let said = connection.said.take();
                 let starting = Some(starting.clone());
@@ -2323,6 +2373,12 @@ async fn linking(
             }
             Err(error) => (Err(error), None),
         };
+        // A dial that can't even start fails at once, here, so it keeps
+        // to a minute's waits rather than being taken as never up.
+        let up = !matches!(&ended, Err(error) if link::never_up(error));
+        // A way whose dial failed, or brought no link up, lets its
+        // machine go to any other.
+        carrying = carrying.filter(|_| dialled && up);
         // A way in turns this machine away before any link comes up, so
         // only one that brought none up refuses: once one did, what is
         // said may be the far machine's own words, quoting anything.
@@ -2339,6 +2395,7 @@ async fn linking(
             // A machine that turns this one away answered, so it isn't
             // stopped, and its refusal is said as any other's is.
             said_otherwise(&*dial, &store);
+            carrying = None;
             tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
             wait = REDIAL_FIRST;
             continue;
@@ -2349,6 +2406,7 @@ async fn linking(
         match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
             Heeded::Afresh(said) => {
+                carrying = None;
                 stood_aside(&*dial, &store, whose, write, &said).await;
                 wait = REDIAL_FIRST;
                 continue;
@@ -2357,9 +2415,6 @@ async fn linking(
             // nothing says it is stopped now.
             Heeded::Redials => said_otherwise(dial.as_ref(), &store),
         }
-        // A dial that can't even start fails at once, here, so it keeps
-        // to a minute's waits rather than being taken as never up.
-        let up = !matches!(&ended, Err(error) if link::never_up(error));
         ever_up |= up;
         match ended {
             Ok(link::Ending::HandedOver) if kept() => said!(
@@ -16717,7 +16772,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(50),
-            again_after: None,
+            ..Refusals::default()
         };
         let membership = Realm {
             name: "work".to_owned(),
@@ -16759,7 +16814,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(50),
-            again_after: None,
+            ..Refusals::default()
         };
         let starting = Starting {
             node: dir.path().join("work.sock"),
@@ -16824,6 +16879,7 @@ mod tests {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(20),
             again_after: Some(Duration::from_millis(100)),
+            ..Refusals::default()
         };
         let membership = Realm {
             name: "work".to_owned(),
