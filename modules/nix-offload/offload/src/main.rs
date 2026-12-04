@@ -477,10 +477,11 @@ fn main() -> ExitCode {
     // SAFETY: nothing has started a thread yet, and no dependency starts
     // one before `main`.
     unsafe { asking::never_ask() };
-    // A copy's ssh, its words ssh's own, which the kit is given none of.
+    // A copy's ssh, its words ssh's own, which the kit is given none of:
+    // it's handed one word it hands on unwalked, as every call's are.
     if pace::stands_in() {
         return terminal_kit::main_on(
-            &help::help(),
+            &help::help().hands_words_on(&[]),
             env!("CARGO_PKG_VERSION"),
             vec![OsString::from("paced-ssh")],
             |_| pace::ssh(env::args_os().skip(1).collect()),

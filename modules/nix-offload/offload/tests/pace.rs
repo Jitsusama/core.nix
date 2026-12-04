@@ -45,12 +45,12 @@ fn the_stand_in_passes_a_copy_on_to_the_real_ssh_booked_and_ends_as_it_did() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("the stand-in didn't start");
-    running
+    // Kept until how it ended is said, which tells why a write failed.
+    let written = running
         .stdin
         .take()
         .expect("no way in to the stand-in")
-        .write_all(&copied)
-        .expect("the copy couldn't be written to the stand-in");
+        .write_all(&copied);
     let ended = running
         .wait_with_output()
         .expect("the stand-in wasn't waited on");
@@ -60,6 +60,7 @@ fn the_stand_in_passes_a_copy_on_to_the_real_ssh_booked_and_ends_as_it_did() {
         "the stand-in didn't end as ssh did: {}",
         String::from_utf8_lossy(&ended.stderr)
     );
+    written.expect("the copy couldn't be written to the stand-in");
     assert!(
         fs::read(folder.path().join("took")).ok() == Some(copied),
         "the real ssh wasn't given the copy whole"

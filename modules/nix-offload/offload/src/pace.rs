@@ -90,19 +90,19 @@ pub fn pacing(copy: &mut Command) {
         return;
     }
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let placed = crate::there::turns_folder()
+    let standing = crate::there::turns_folder()
         .ok_or_else(|| "it has no folder for its ledger".to_owned())
         .and_then(|folder| {
             let real = real_ssh(&path).ok_or("no ssh is on its PATH")?;
             let folder = standing_in_at(&folder)?;
             Ok((real, folder))
         });
-    match placed {
+    match standing {
         Ok((real, folder)) => {
-            let mut paced = OsString::from(&folder);
-            paced.push(":");
-            paced.push(&path);
-            copy.env("PATH", paced)
+            let mut first = OsString::from(&folder);
+            first.push(":");
+            first.push(&path);
+            copy.env("PATH", first)
                 .env(REAL_SSH, real)
                 .env(REAL_PATH, &path);
         }
@@ -305,7 +305,7 @@ fn booked(next: Option<u64>, now: Duration, bytes: u64, per_minute: u64) -> (Dur
     let starts = next.max(now);
     let takes = u128::from(bytes) * 60_000 / u128::from(per_minute.max(1));
     let takes = Duration::from_millis(u64::try_from(takes).unwrap_or(u64::MAX));
-    (starts - now, starts + takes)
+    (starts.saturating_sub(now), starts + takes)
 }
 
 /// The time since 1970.
