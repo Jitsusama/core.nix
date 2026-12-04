@@ -12,6 +12,9 @@
 //! record went stale, or whose kernel can't say it, as a Mac's, has no
 //! room known.
 //!
+//! Long because a queue's room and a room felt are one reading, and their
+//! tests share its fixtures.
+//!
 //! Only the record's `v`, `at`, `heartbeat`, `machine` and `room` are
 //! read, which the harness keeps as a contract: a change to any of them
 //! changes `v`, and a field added to them doesn't.
