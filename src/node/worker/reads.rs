@@ -244,7 +244,7 @@ fn still<S>(shared: &Shared<S>, held: &str, kind: Kind) -> bool {
 }
 
 /// The most lines [`told`] remembers having said.
-const TOLD_MOST: usize = 16;
+const TOLD_MOST: usize = 64;
 
 /// How long [`told`] leaves a line unsaid once it has said it.
 const TOLD_AGAIN: Duration = Duration::from_secs(60);
@@ -358,7 +358,9 @@ pub(super) async fn keep<S: Store>(
 /// The node as a read of the cells lists it, for the hold named, in the
 /// fence it was judged in: the kinds in [`LISTED`], each as the node
 /// holds it for as long as the hold is [`still`] said to run so, and
-/// nothing steered.
+/// nothing steered. It shares no build with the node's other watches,
+/// which would send a watch records without asking whether its hold
+/// still reads.
 struct Listed<S>(Shared<S>, String, Kind);
 
 impl<S> Listed<S> {
@@ -389,10 +391,6 @@ impl<S: Store> daemon::Holds for Listed<S> {
         let mut health = self.0.health();
         health.retain(|said, _| ["version", "domain", "state"].contains(&said.as_str()));
         health
-    }
-
-    fn built(&self) -> Option<&daemon::Built> {
-        self.0.built()
     }
 
     fn deep(&self, kind: &str) -> Vec<&'static str> {

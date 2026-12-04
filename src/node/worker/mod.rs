@@ -413,6 +413,8 @@ impl<S: Store> Present<'_, S> {
     /// Holds `presence` as this connection's, in place of any it held,
     /// unless its session or a name it answers to is another's.
     fn be(&self, presence: Value) -> Reply {
+        // Before anything refuses it: what it says of its fence holds.
+        reads::latch(self.shared, (self.pid, self.started), &presence);
         let holding = holding_of(&presence)?;
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);
@@ -436,7 +438,6 @@ impl<S: Store> Present<'_, S> {
             ));
         }
         let mut body = presence;
-        reads::latch(self.shared, (self.pid, self.started), &body);
         if let Some(fields) = body.as_object_mut() {
             // What only the node, or a link, says of a presence. Its wake
             // names its hold, so a session's own word for it could claim
