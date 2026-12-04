@@ -3,7 +3,8 @@
 //!
 //! The newer version wins whole, a deletion as much as a write. Two
 //! written apart are settled here: a journey or a harness log is merged,
-//! since both ends add to it all the time; a deletion gives way to a
+//! since both ends add to it all the time, and so is a README differing
+//! only in the sessions and trees each machine writes; a deletion gives way to a
 //! write, so nothing either end wrote is lost; anything else keeps this
 //! end's and puts the other's beside it, for whoever works on the quest
 //! to settle, and is said to be.
@@ -77,6 +78,7 @@ fn merge_for(shared: &Shared) -> Option<Merge> {
     match (shared.place, shared.path.as_str()) {
         (Place::Record, "JOURNEY.md") => Some(Merge::Journey),
         (Place::Record, "harness.log") => Some(Merge::Log),
+        (Place::Record, "README.md") => Some(Merge::Readme),
         _ => None,
     }
 }
