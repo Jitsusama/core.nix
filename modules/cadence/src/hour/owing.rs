@@ -1028,8 +1028,13 @@ fn gone(key: &str, measures: &[Measure]) -> bool {
 /// is a source of its own, as one cadence stopped making, which its owner
 /// closes with `cadence owe --done`. A key with a rule of its own for an
 /// hour that couldn't look (rounds, a date told late, his apps, a miss or
-/// a finding) is left to that rule.
+/// a finding) is left to that rule. A switch hold's holder's line is
+/// measured every hour the hold is remembered, charged or not, so an hour
+/// that measured anything without it has forgotten the hold.
 fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
+    if key == HELD_BY_A_HOLD {
+        return !measures.is_empty() && !measures.iter().any(|m| m.key == key);
+    }
     let own_rule = [
         rounds::FRUITLESS,
         told_late::KEY,
@@ -1039,22 +1044,6 @@ fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
         "miss-held:",
     ];
     !own_rule.iter().any(|rule| key.starts_with(rule)) && left_by_its_source(key, owner, measures)
-}
-
-/// Files a switch hold's holder's line `e` for this hour. While a hold is
-/// charged to them it stays open or comes back in as any line does, the
-/// hour its last; once none is, it closes a day after the last hour one
-/// was. No source beside it says the card was read: an hour whose card
-/// was too old to read charges nothing, as does a quiet one, or one whose
-/// waits a long hold kept back have aged off the card, so an hour without
-/// it closes nothing, nor asks the holder again with its lateness gone.
-fn holder_owes(e: &mut Entry, measures: &[Measure], now: i64) {
-    if measures.iter().any(|m| m.key == HELD_BY_A_HOLD) {
-        e.last_to = now;
-        e.open = !back_in(&e.key, measures);
-    } else {
-        e.open = now < e.last_to + DAY;
-    }
 }
 
 /// Whether no measure this hour carries `key`, filed without its `hour:`,
@@ -1454,7 +1443,6 @@ pub fn file_asking(
             // its claim has left the count by then whatever the mesh reads.
             Some(key) if key.starts_with(ruled::KEY) => e.open = e.last_to + DAY > now && !back(e),
             _ if shown::named_and_gone(e, measures, now) => shown::close_fixed(e, now),
-            Some(key) if key == HELD_BY_A_HOLD => holder_owes(e, measures, now),
             Some(key) if vanished(key, e.owner.as_deref(), measures) && now >= e.last_to + DAY => {
                 e.open = false;
             }
@@ -2314,12 +2302,19 @@ mod tests {
     }
 
     #[test]
-    fn a_holders_ask_closes_a_day_on_once_no_hold_is_charged_to_them() {
+    fn a_holders_ask_stands_until_its_fix_is_shown_or_its_hold_is_forgotten() {
         let charged = [
             measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0)),
             measure("merge-to-on", Class::Ship, 10.0, Some(18.0)),
         ];
-        let quiet = [measure("commit-to-merge", Class::Ship, 1.0, Some(20.0))];
+        let other = measure("commit-to-merge", Class::Ship, 1.0, Some(20.0));
+        // A hold remembered that charges nothing, as a long quiet one or one
+        // whose card was too old to read, leaves its holder's line unjudged.
+        let remembered = [
+            measure(HELD_BY_A_HOLD, Class::Ship, 0.0, None),
+            other.clone(),
+        ];
+        let forgotten = [other];
         // Closed, a hold still charged would reopen it at once, counted.
         let asked = |ledger: &mut Vec<Entry>, out: &[Measure], at: i64| {
             file(ledger, out, "2026-12-04", at);
@@ -2327,31 +2322,35 @@ mod tests {
         };
         let mut standing = Vec::new();
         asked(&mut standing, &charged, 1000);
+        asked(&mut standing, &remembered, 1000 + 2 * DAY);
         assert_eq!(
-            asked(&mut standing, &charged, 1000 + DAY),
+            asked(&mut standing, &charged, 1000 + 2 * DAY + 3600),
             (true, 0),
-            "a hold still charged to its holder closed their ask"
+            "days a remembered hold charged nothing closed its holder's ask"
         );
-        // An hour charging nothing, as one whose card was too old to read,
-        // closes nothing within a day of the last that charged them.
-        asked(&mut standing, &quiet, 1000 + DAY + 3600);
+        let within = [measure(HELD_BY_A_HOLD, Class::Ship, 10.0, Some(18.0))];
+        file(&mut standing, &within, "2026-12-06", 1000 + 2 * DAY + 7200);
         assert_eq!(
-            asked(&mut standing, &charged, 1000 + DAY + 7200),
-            (true, 0),
-            "an hour charging nothing closed a holder's ask still charged"
+            (standing[0].open, standing[0].back.is_some()),
+            (true, true),
+            "a charge back within its target closed a holder's ask with no fix shown"
         );
         let mut lifted = Vec::new();
         asked(&mut lifted, &charged, 1000);
-        asked(&mut lifted, &charged, 1000 + DAY - 3600);
         assert_eq!(
-            asked(&mut lifted, &quiet, 1000 + DAY),
+            asked(&mut lifted, &forgotten, 1000 + DAY - 3600),
             (true, 0),
-            "a holder's ask closed a day from its asking, an hour after a hold was charged"
+            "a holder's ask closed within a day of its asking"
         );
         assert_eq!(
-            asked(&mut lifted, &quiet, 1000 + 2 * DAY - 3600),
+            asked(&mut lifted, &[], 1000 + DAY),
+            (true, 0),
+            "an hour that measured nothing closed a holder's ask"
+        );
+        assert_eq!(
+            asked(&mut lifted, &forgotten, 1000 + DAY + 3600),
             (false, 0),
-            "a holder's ask stayed open a day after no hold was charged to them"
+            "a holder's ask stayed open a day on once its hold was forgotten"
         );
     }
 

@@ -833,6 +833,16 @@ fn merge_to_on(
             ),
         );
     }
+    // A hold remembered that charged nothing this hour still holds its
+    // holder's ask open, unjudged, rather than letting it close.
+    if let Some(seen) = kept
+        .core_held
+        .as_ref()
+        .filter(|hold| hold.remembered_at(now))
+        && !measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD)
+    {
+        measured.push(seen.unjudged());
+    }
     measured
 }
 
@@ -2003,6 +2013,12 @@ mod tests {
         (key.to_owned(), now, owner.to_owned())
     }
 
+    /// The holder's unjudged line, of an hour a remembered hold charged
+    /// nothing.
+    fn unjudged() -> (String, f64, String) {
+        owed(measures::HELD_BY_A_HOLD, 0.0, "16V6F4")
+    }
+
     /// A hold's file is charged to its holder while it stands, and a file
     /// the disk won't give, or that doesn't read, isn't read as it lifting,
     /// and merge to on says it couldn't read it.
@@ -2074,7 +2090,7 @@ mod tests {
                     &mut kept,
                     (HELD_AT, HELD_AT)
                 ),
-                [owed("merge-to-on", 40.0, NET_RULES)],
+                [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
                 "a switch that didn't move core off the held rev since it began was the holder's"
             );
             assert!(
@@ -2126,13 +2142,13 @@ mod tests {
         );
         assert_eq!(
             an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(3900)),
-            Vec::<(String, f64, String)>::new(),
+            [unjudged()],
             "a second run charged the hold's switch again, to someone"
         );
         switches.push_str(&switch_to(HELD_AT + 6900, "cccc3333"));
         assert_eq!(
             an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(7200)),
-            [owed("merge-to-on", 40.0, NET_RULES)],
+            [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
             "a later switch was taken for the one that carried core past the hold"
         );
         let past = at(3600 + measures::LIFTED_FOR);
@@ -2152,7 +2168,7 @@ mod tests {
         write_hold(&file, "relanding now");
         assert_eq!(
             an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(300)),
-            Vec::<(String, f64, String)>::new(),
+            [unjudged()],
             "the same hold written again with another reason was charged its switch again"
         );
         let past = 300 + measures::LIFTED_FOR + 60;
@@ -2227,11 +2243,12 @@ mod tests {
                 &mut kept,
                 (HELD_AT + 7560, HELD_AT + 8460)
             ),
-            Vec::<(String, f64, String)>::new(),
+            [unjudged()],
             "a switch charged to a hold went to merge to on once its lift was past"
         );
         // A switch hours after a lift carries merges that landed since, so
-        // its median is merge to on's, though the hold is still remembered.
+        // its median is merge to on's, while the hold is still remembered
+        // and its holder's line stands.
         let (dir, file) = held(3600);
         let mut kept = Kept::default();
         an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT));
@@ -2252,8 +2269,8 @@ mod tests {
                 &mut kept,
                 (late + 300, late + 300)
             ),
-            [owed("merge-to-on", 40.0, NET_RULES)],
-            "a switch hours after a hold's lift was charged to the hold"
+            [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
+            "a switch hours after a hold's lift was charged to the hold, or the hold forgotten"
         );
     }
 }

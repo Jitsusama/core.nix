@@ -1112,6 +1112,27 @@ mod tests {
         }
     }
 
+    /// A hold remembered that charged nothing leaves its holder's line
+    /// unjudged, so their ask neither closes nor comes back in on it.
+    #[test]
+    fn a_remembered_hold_leaves_its_holders_line_unjudged() {
+        let hold = hold_since(40);
+        let line = hold.unjudged();
+        assert_eq!(
+            (line.key.as_str(), line.target, line.owner.as_str()),
+            (HELD_BY_A_HOLD, None, "16V6F4"),
+            "a hold charged nothing left its holder's line judged, or someone else's"
+        );
+        assert_eq!(
+            line.behind,
+            [format!(
+                "core held at 48cbfcc2 by 16V6F4 since {}: \"held until the lock relands\"",
+                hold.file.since
+            )],
+            "the unjudged line didn't name the hold it stands for"
+        );
+    }
+
     /// A lifted hold holds only the minutes up to its lift, and none once
     /// the card's hour is past it.
     #[test]

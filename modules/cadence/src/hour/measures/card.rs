@@ -202,6 +202,23 @@ impl Hold {
                 .moved
                 .is_some_and(|moved| now - moved <= CARD_HOUR + CARD_FRESH_FOR)
     }
+
+    /// Its holder's line in an hour it is remembered but charged nothing,
+    /// as a long quiet hold's or one whose card was too old to read:
+    /// unjudged, so the holder's ask neither closes nor comes back in, and
+    /// goes only once the hold is forgotten.
+    #[must_use]
+    pub fn unjudged(&self) -> Measure {
+        Measure {
+            key: HELD_BY_A_HOLD.to_owned(),
+            class: Class::Ship,
+            says: "a switch hold remembered, holding no wait the card names this hour".to_owned(),
+            now: 0.0,
+            target: None,
+            owner: self.file.by.clone(),
+            behind: vec![self.file.said()],
+        }
+    }
 }
 
 /// Whole minutes in `seconds`, none when it is negative.
