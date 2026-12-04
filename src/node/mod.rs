@@ -26414,14 +26414,15 @@ esac
                 "parked": parked,
                 "held": held,
                 "mesh": socket.with_file_name("mesh"),
-                "state": socket.with_file_name("state"),
+                "state": places.join("state"),
                 "shares": {
                     "quests": places.join("quests"),
                     "scratch": places.join("scratch"),
                     "home": places.join("home"),
                 },
             }}}),
-            "a node says the folders it was started with, not its asker's"
+            "a node says the folders it was started with, not its asker's, its state the \
+             one its shares keep their ledgers in"
         );
     }
 
@@ -26459,10 +26460,11 @@ esac
     async fn a_node_says_each_folder_whole_however_it_was_told_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
-        // Told from where the node stands, by way of the root, so the
-        // node makes it in the temporary folder and not where it stands.
+        // Each told from where the node stands, by way of the root, so
+        // the node makes it in the temporary folder and not where it
+        // stands.
         let stands = std::env::current_dir().expect("the folder the node stands in");
-        let told = stands
+        let by_the_root = stands
             .components()
             .skip(1)
             .map(|_| "..")
@@ -26471,19 +26473,41 @@ esac
                 dir.path()
                     .strip_prefix("/")
                     .expect("a folder from the root"),
-            )
-            .join("parked");
-        assert!(told.is_relative(), "{}", told.display());
+            );
+        let told = |name: &str| by_the_root.join("told").join(name);
+        assert!(told("parked").is_relative(), "{}", told("parked").display());
+        let sharing = Places {
+            quests: told("quests"),
+            scratch: told("scratch"),
+            home: told("home"),
+            state: told("state"),
+        };
         let given = Given {
-            parked: told.clone(),
-            ..given_beside(&socket, None, None)
+            steers: told("steers"),
+            waiting: told("waiting"),
+            parked: told("parked"),
+            held: told("held"),
+            ..given_beside(&socket, None, Some(sharing))
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        let whole = |name: &str| json!(stands.join(told(name)));
         assert_eq!(
-            said["Ok"]["Keeps"]["parked"],
-            json!(stands.join(&told)),
-            "a folder told from where the node stands is said from the root: {said}"
+            said,
+            json!({"Ok": {"Keeps": {
+                "steers": whole("steers"),
+                "waiting": whole("waiting"),
+                "parked": whole("parked"),
+                "held": whole("held"),
+                "mesh": whole("mesh"),
+                "state": whole("state"),
+                "shares": {
+                    "quests": whole("quests"),
+                    "scratch": whole("scratch"),
+                    "home": whole("home"),
+                },
+            }}}),
+            "each folder told from where the node stands is said from the root"
         );
     }
 
@@ -26491,20 +26515,40 @@ esac
     // can't be written hangs up, which reads as a node that went.
     #[tokio::test]
     async fn a_node_says_why_a_folder_no_line_holds_goes_unsaid() {
-        use std::os::unix::ffi::OsStringExt as _;
+        use std::os::unix::ffi::OsStrExt as _;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let given = Given {
-            parked: std::ffi::OsString::from_vec(b"/told/park\xffed".to_vec()).into(),
+            parked: dir.path().join(std::ffi::OsStr::from_bytes(b"park\xffed")),
             ..given_beside(&socket, None, None)
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         assert!(
-            said["Err"]
-                .as_str()
-                .is_some_and(|why| why.contains("/told/park") && why.contains("UTF-8")),
-            "it is refused in a line naming the folder, not hung up on: {said}"
+            said["Err"].as_str().is_some_and(|why| {
+                why.contains("parked sessions") && why.contains("park") && why.contains("UTF-8")
+            }),
+            "it is refused in a line naming the folder and what it holds, not hung up on: {said}"
+        );
+    }
+
+    // A folder told as nothing can't be said from the root, and a line
+    // that only said so would leave its reader to guess which of them.
+    #[tokio::test]
+    async fn a_node_says_which_folder_cant_be_said_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let given = Given {
+            waiting: PathBuf::new(),
+            ..given_beside(&socket, None, None)
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert!(
+            said["Err"].as_str().is_some_and(|why| {
+                why.contains("waiting files") && why.contains("can't be said whole")
+            }),
+            "it is refused in a line naming what the folder holds: {said}"
         );
     }
 
