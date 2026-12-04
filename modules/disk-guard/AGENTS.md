@@ -315,8 +315,9 @@ or launchd, and [`home.nix`][2] the account's.
   nothing, since a checkout it never reached would look gone. One held a
   switch's stop for 35 s before. A step that doesn't ask is left mid-way
   once a stop has waited 250 ms (`leave_when_held_up` in
-  `src/serve.rs`), leaving room under systemd's kill at 1 s for the
-  kernel to close its fanotify groups, about 0.3 s for 226. Leaving is
+  `src/serve.rs`), leaving room under systemd's kill at 3 s for the
+  kernel to close its fanotify groups, 0.5 s for 226 and over 2 s for
+  the 1,024 it may hold. Leaving is
   as safe as the kill, since state is written beside and renamed into
   place.
 - **Removal.** Everything is reached through directories opened beneath the

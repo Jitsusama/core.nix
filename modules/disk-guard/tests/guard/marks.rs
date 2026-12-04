@@ -192,7 +192,12 @@ fn marks_a_walk_changed_are_written_again() {
         2,
         "the changed root wasn't walked"
     );
-    assert!(kept.exists(), "marks a walk changed weren't written again");
+    let written = fs::read_to_string(&kept).expect("marks a walk changed weren't written again");
+    let other = home.root.join("src").join("other").join("target");
+    assert!(
+        written.contains(&*other.to_string_lossy()),
+        "the changed walk's targets weren't written: {written}"
+    );
 }
 
 #[test]

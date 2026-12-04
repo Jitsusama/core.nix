@@ -342,14 +342,16 @@ in
         # (src/commands.rs); sent to the whole unit, it made Nix abort in a
         # delete and dump core. What's left once the guard exits is killed.
         KillMode = "mixed";
-        # A stop the guard can't take mid-step is killed after 1 s, not the
+        # A stop the guard can't take mid-step is killed after 3 s, not the
         # default 90: a switch's restart of it held the shell's start behind
         # it for 91 s on 10 November, and 5 s still did on 13 November.
-        # The guard leaves by itself at 250 ms, with room to close what it
-        # holds, so the kill is a fallback.
+        # The guard leaves by itself at 250 ms, and closing the fanotify
+        # groups it holds then takes about 2.2 ms each, 0.5 s for the 226
+        # of 4 December and over 2 s for the 1,024 it may hold, which 1 s
+        # cut short. So the kill is a fallback (src/serve.rs).
         # Killing it is safe: what it learns is saved as it goes, and its
         # commands are killed the same way.
-        TimeoutStopSec = "1s";
+        TimeoutStopSec = "3s";
         # What the guard holds itself, 17 MiB at its peak while planning a
         # pass of 14,000 candidates on a workstation, is far under the high
         # mark, which reclaims the page cache its walks fill. The ceiling is the
