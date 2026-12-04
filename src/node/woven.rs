@@ -54,9 +54,10 @@ const TIE: &str = "tie:";
 const BETWEEN: char = '~';
 
 /// Where each cell was woven last, which the next weaving starts from,
-/// and the last weaving, while it stands.
+/// and the last weaving, while it stands, kept apart as well, so a
+/// reader taking it never waits out a weaving begun since.
 #[derive(Default)]
-pub struct Weaving(Mutex<Last>);
+pub struct Weaving(Mutex<Last>, Mutex<Option<Arc<Weave>>>);
 
 /// What a [`Weaving`] keeps between one weaving and the next.
 #[derive(Default)]
@@ -128,6 +129,7 @@ impl Weaving {
             heard: heard(&ties),
         });
         last.weave = Some(weave.clone());
+        *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Some(weave.clone());
         weave
     }
 
@@ -141,8 +143,12 @@ impl Weaving {
     /// weaving now would, its day's talk tying it yet; one come since joins its
     /// network at the next weaving, and one arrived since is named as it
     /// goes by there. None once it no longer stands.
-    pub fn standing(&self, _clock: impl Fn() -> i64) -> Option<Arc<Weave>> {
-        None
+    pub fn standing(&self, clock: impl Fn() -> i64) -> Option<Arc<Weave>> {
+        let last = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = clock();
+        last.as_ref()
+            .filter(|weave| (weave.at..weave.until).contains(&now))
+            .cloned()
     }
 }
 

@@ -3947,6 +3947,23 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
         self.woven();
     }
 
+    // A get or a list of them takes the weaving it made ready while that
+    // stands, so a cell coming or going since weaves none in its turn.
+    fn read_records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
+        if !woven::made_of_weaving(kind) {
+            return daemon::Holds::records(self, kind);
+        }
+        let weave = self
+            .weaving
+            .standing(|| jiff::Timestamp::now().as_millisecond())
+            .unwrap_or_else(|| self.woven());
+        Some(match kind {
+            network::KIND => self.made_records(network::records, &weave.networks),
+            cell::KIND => self.made_records(cell::records, &weave.networks),
+            _ => self.woven_records_of(&weave),
+        })
+    }
+
     fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
         let made = match kind {
             network::KIND => return Some(self.network_records()),
@@ -6433,9 +6450,14 @@ impl<S: Store> Shared<S> {
     /// The realm's networks of ties, as its ties weave them now, each as
     /// its record, a session that arrived named as it goes by.
     fn woven_records(&self) -> BTreeMap<String, daemon::Record> {
-        let weave = self.woven();
+        self.woven_records_of(&self.woven())
+    }
+
+    /// The records of the networks of ties `weave` holds, a session that
+    /// arrived named as it goes by.
+    fn woven_records_of(&self, weave: &woven::Weave) -> BTreeMap<String, daemon::Record> {
         let own = self.arrivals.own(&self.lock().state.sessions());
-        woven::records(&weave, &own)
+        woven::records(weave, &own)
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as

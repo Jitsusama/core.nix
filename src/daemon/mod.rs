@@ -295,7 +295,7 @@ fn list_answer(
     (kind, limit, fields): (String, Option<usize>, Option<&[String]>),
     begun: std::time::Instant,
 ) -> String {
-    let Some(records) = holds.records(&kind) else {
+    let Some(records) = holds.read_records(&kind) else {
         let mut refusal = refused(id, &Refusal::UnknownKind(kind));
         if let Some(fields) = refusal.as_object_mut() {
             fields.insert("took".to_owned(), took(begun));
@@ -531,7 +531,7 @@ fn got(holds: &impl Holds, keys: &[String]) -> Vec<Value> {
         .filter_map(|key| {
             let (kind, _) = key.split_once(':')?;
             if !by_kind.contains_key(kind) {
-                by_kind.insert(kind, holds.records(kind)?);
+                by_kind.insert(kind, holds.read_records(kind)?);
             }
             by_kind.get(kind)?.get(key).map(Record::value)
         })
