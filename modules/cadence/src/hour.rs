@@ -2029,6 +2029,14 @@ mod tests {
             (split.to_vec(), Some(None)),
             "a hold file that couldn't be read was taken as lifted"
         );
+        fs::remove_dir(&file).expect("the hold lifted");
+        an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT + 600));
+        let past = HELD_AT + 600 + measures::LIFTED_FOR + 60;
+        assert_eq!(
+            an_hour(dir.path(), WAITING, "", &mut kept, (past, past)),
+            [owed("merge-to-on", 90.0, NET_RULES)],
+            "a hold whose file went with no switch still held past what the card can hold"
+        );
     }
 
     /// A switch from before a hold began, or one that kept core at the held
@@ -2120,6 +2128,12 @@ mod tests {
             an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(300)),
             Vec::<(String, f64, String)>::new(),
             "the same hold written again with another reason was charged its switch again"
+        );
+        let past = 300 + measures::LIFTED_FOR + 60;
+        assert_eq!(
+            an_hour(dir.path(), WAITING, &switches, &mut kept, at(past)),
+            [owed("merge-to-on", 90.0, NET_RULES)],
+            "a hold whose file stood after a switch moved core past it still held"
         );
     }
 }
