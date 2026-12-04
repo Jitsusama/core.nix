@@ -86,6 +86,11 @@ const PLACEMENT: &str = "KP0L6A";
 /// here alone so the hour and its measures read the one record.
 const SWITCHES: &str = "integration/switches.jsonl";
 
+/// Where the switches' owner writes a hold on core's switches while it
+/// stands, under the state folder, removing it when the hold lifts
+/// (16V6F4, 4 December).
+const CORE_HELD: &str = "integration/core-held.json";
+
 /// code-health's hourly read, under the state folder, named here alone so
 /// its measures and the notes on their targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
@@ -740,6 +745,27 @@ fn quarantine(core: &Path) -> Option<String> {
     quarantine::on(&git, "main")
 }
 
+/// Merge to on from the tick's `card`, a hold on core's switches standing
+/// under `state_home` charged to its holder (see `measures::merge_to_on`).
+/// `kept` remembers the hold seen, so the hour after the hold's file goes
+/// knows the switch that carried core past it ended it. A file the disk
+/// won't give leaves what was seen standing, rather than read as lifted.
+fn merge_to_on(state_home: &Path, card: &str, kept: &mut Kept, now: i64) -> Vec<Measure> {
+    let standing = match fs::read_to_string(state_home.join(CORE_HELD)) {
+        Ok(text) => measures::CoreHold::read(&text),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => None,
+        Err(_) => kept.core_held.clone(),
+    };
+    let ended = kept.core_held.take().filter(|_| standing.is_none());
+    kept.core_held.clone_from(&standing);
+    let hold = match (&standing, &ended) {
+        (Some(hold), _) => measures::Hold::Standing(hold),
+        (None, Some(hold)) => measures::Hold::Ended(hold),
+        (None, None) => measures::Hold::None,
+    };
+    measures::merge_to_on(card, NET_RULES, hold, now)
+}
+
 /// Reads every measure from the machine: the orchestrator's misses and
 /// asks, the work system's findings on the mesh, the net's quarantine,
 /// reverts and results, the tick's card, the three mains, code health's
@@ -815,7 +841,7 @@ fn gather(
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);
-    all.extend(measures::merge_to_on(&card_text, NET_RULES));
+    all.extend(merge_to_on(state_home, &card_text, kept, now));
     let fetched = &mut kept.fetched;
     all.extend(measures::unlocked(&core, checkouts, now, BUMPS, fetched));
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
@@ -1828,6 +1854,54 @@ mod tests {
             config_home(home, Some("/etc/xdg-t".into())),
             PathBuf::from("/etc/xdg-t"),
             "an absolute XDG_CONFIG_HOME wasn't the config folder"
+        );
+    }
+
+    /// A hold's file is charged while it stands, the switch after it goes
+    /// is charged to it once, and a file the disk won't give isn't read as
+    /// the hold lifting.
+    #[test]
+    fn a_hold_is_charged_while_its_file_stands_and_once_at_its_end() {
+        const NOW: i64 = 1_796_400_000;
+        let dir = tempfile::tempdir().expect("a folder for the test");
+        let file = dir.path().join(CORE_HELD);
+        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
+        let since = Timestamp::from_second(NOW - 3600).expect("a moment");
+        let hold = serde_json::json!({"rev": "48cbfcc2", "by": "16V6F4", "why": "w",
+            "since": since.to_string()});
+        fs::write(&file, hold.to_string()).expect("the hold");
+        let waiting = "Merge to on (target median 18): none.\n  not on yet: #1 90 min\n";
+        let switched = "Merge to on (target median 18): median 80, p90 80, max 80 min (n 1).\n";
+        let charged = |measures: &[Measure]| -> Vec<(String, f64)> {
+            measures.iter().map(|m| (m.key.clone(), m.now)).collect()
+        };
+        let mut kept = Kept::default();
+        let split = [
+            ("merge-to-on".to_owned(), 30.0),
+            (measures::HELD_BY_A_HOLD.to_owned(), 60.0),
+        ];
+        assert_eq!(
+            charged(&merge_to_on(dir.path(), waiting, &mut kept, NOW)),
+            split,
+            "a standing hold's hour wasn't charged to its holder"
+        );
+        fs::remove_file(&file).expect("the hold lifted");
+        fs::create_dir(&file).expect("a file the disk won't give");
+        assert_eq!(
+            charged(&merge_to_on(dir.path(), waiting, &mut kept, NOW)),
+            split,
+            "a hold file that couldn't be read was taken as lifted"
+        );
+        fs::remove_dir(&file).expect("the hold gone");
+        assert_eq!(
+            charged(&merge_to_on(dir.path(), switched, &mut kept, NOW)),
+            [(measures::HELD_BY_A_HOLD.to_owned(), 80.0)],
+            "the switch ending a hold wasn't charged to it"
+        );
+        assert_eq!(
+            charged(&merge_to_on(dir.path(), switched, &mut kept, NOW)),
+            [("merge-to-on".to_owned(), 80.0)],
+            "a hold was charged again after the hour it ended"
         );
     }
 }
