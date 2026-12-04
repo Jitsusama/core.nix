@@ -5294,7 +5294,10 @@ Scope {
         // that changed while the card was shut made its rows for nothing,
         // as Joel's over swayimg made 40 and settled 50 ms, 114 to its
         // frame (2026-12-03). Held, home stands under it as the closed
-        // card kept it, and is kept again as it closes (keepHome).
+        // card kept it, and is kept again as it closes (keepHome). Its
+        // rows may be a while old by then, which nothing shows under the
+        // line, and the next opening of home fills them in after its
+        // frame, as any kept opening does.
         const homeStood = homeHeld;
         open = true;
         if (!homeStood) {
@@ -12994,6 +12997,13 @@ Scope {
         openLap("marking");
         prompt.take();
         openLap("taking");
+        // What waits to be told comes with the card, under the keys just
+        // taken, as an opening made whole says it: said at the fill, a Go
+        // To's why drawn kept stood a frame behind Agents, and a close
+        // before the fill kept it for a later opening (toldHere).
+        if (toldOnOpen.length > 0)
+            sayTold();
+        openLap("telling");
         if (openAsked >= 0) {
             openWorkDone();
             // A copy, and the laps let go, so nothing taken later writes
@@ -14135,9 +14145,12 @@ Scope {
         const marked = markSays === "open" && markedOpenAt >= asked
             ? Math.round(markedOpenAt - asked) : -1;
         // Numbered, since only the last 20 are kept, so a check opening more
-        // than that still sees each new one come.
+        // than that still sees each new one come. `unsaid` counts the tells
+        // still waiting at its first frame (tellOnOpen), which a check reads
+        // to know a why came with the card rather than after it.
         const timed = { nth: openingsDrawn, took, worked, parts: openParts, after, rows, weighings,
             marked, measured, toldEarly, toldLate, blocked, made: most,
+            unsaid: toldOnOpen.length,
             verbs: kept ? 0 : openVerbsWeighed, first, kept, felt,
             frames: kept ? openFramesWaited : 1, woke: kept ? {} : openWoke,
             into: openChord, thread, collecting: Math.round(collecting) };
