@@ -231,14 +231,22 @@ pub fn nearest<'a>(word: &str, known: &[&'a str]) -> Option<&'a str> {
     known
         .iter()
         .copied()
-        .filter(|name| near(word, name))
-        .min_by_key(|name| edits(word, name))
+        .filter_map(|name| {
+            let apart = edits(word, name);
+            close(apart, name).then_some((apart, name))
+        })
+        .min_by_key(|&(apart, _)| apart)
+        .map(|(_, name)| name)
 }
 
 /// Whether `word` is `name` mistyped: other than it, by at most a third
 /// of its letters in edits.
 pub fn near(word: &str, name: &str) -> bool {
-    let apart = edits(word, name);
+    close(edits(word, name), name)
+}
+
+/// Whether a word `apart` edits from `name` is it mistyped.
+fn close(apart: usize, name: &str) -> bool {
     apart > 0 && apart <= name.chars().count().div_ceil(3)
 }
 
