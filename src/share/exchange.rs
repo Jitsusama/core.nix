@@ -8206,6 +8206,63 @@ mod tests {
         );
     }
 
+    // #746 round 11 (F1, F4, F6, F7, F9), and the root of a quest ended
+    // on one machine coming back live: the guard asked only whether
+    // another machine ever changed the README the other end holds, not
+    // whether that copy holds anything the one that ended here lacks. So
+    // a laptop that once changed it, away as the quest ended here and
+    // stopped being shared on another end's word, named it live, and its
+    // older copy moved the ended record aside. The README's version is
+    // kept as sharing stops, and only a copy holding a change it lacks
+    // brings the quest back.
+    #[test]
+    fn an_older_copy_another_machine_once_changed_brings_no_ended_quest_back() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let tern = Machine::new("tern");
+        let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
+        skiff.write("README.md", &shared_readme("active"));
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let changed = format!("{}kestrel's line\n", shared_readme("active"));
+        kestrel.write("README.md", &changed);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md"),
+            Some(changed.clone()),
+            "skiff holds what kestrel changed"
+        );
+
+        // Kestrel is away as the quest ends on skiff. Tern, which shares
+        // it too, says it ended there, so skiff shares it no longer.
+        let (mut third, mut fourth) = (skiff.exchange(&tern), tern.exchange(&skiff));
+        talk(&mut third, &mut fourth);
+        let ended = format!("{}kestrel's line\n", shared_readme("concluded"));
+        skiff.write("README.md", &ended);
+        for _ in 0..3 {
+            talk(&mut third, &mut fourth);
+        }
+        assert!(!shares(&skiff), "ended on skiff and on tern");
+
+        // Kestrel links again and names it live, under the copy it held.
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (skiff.read("README.md"), shares(&skiff)),
+            (Some(ended), false),
+            "a copy older than the one that ended here brings nothing back"
+        );
+
+        kestrel.write("README.md", &format!("{changed}reopened on kestrel\n"));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(shares(&skiff), "one kestrel changed since is taken up");
+    }
+
     #[test]
     fn a_quest_ended_at_both_ends_and_reopened_at_one_is_taken_up_at_the_other() {
         let skiff = Machine::new("skiff");
