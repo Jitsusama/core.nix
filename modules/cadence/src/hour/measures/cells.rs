@@ -748,6 +748,14 @@ pub(super) mod tests {
         }
     }
 
+    /// An active quest beneath `parent`, a sidequest or else a subquest.
+    fn under(short: &str, parent: &str, sidequest: bool) -> Quest {
+        let mut q = quest_of(short, "active", "active", None);
+        q.parent = Some(format!("QEST-20261116-{parent}"));
+        q.sidequest = sidequest;
+        q
+    }
+
     fn cell(address: &str, state: &str, quest: &str) -> Value {
         json!({
             "address": address,
@@ -857,12 +865,6 @@ pub(super) mod tests {
         // At 16:11 on 3 December KP0L6A's quest read as every cell ended
         // while its room successor worked on a sidequest beneath it.
         let answers = [carrying_cells()];
-        let under = |short: &str, parent: &str, sidequest: bool| {
-            let mut q = quest_of(short, "active", "active", None);
-            q.parent = Some(format!("QEST-20261116-{parent}"));
-            q.sidequest = sidequest;
-            q
-        };
         let quests = [
             quest_of("AAAAAA", "active", "driving", None),
             under("SSSSSS", "AAAAAA", true),
@@ -1005,13 +1007,9 @@ pub(super) mod tests {
             seat("PPPPPP"),
             parked,
         ])];
-        let under = |short: &str, parent: &str, sidequest: bool| {
-            let mut q = quest_of(short, "active", "active", None);
-            q.parent = Some(format!("QEST-20261116-{parent}"));
-            q.sidequest = sidequest;
-            q
-        };
         let quests = [
+            quest_of("PPPPPP", "active", "driving", None),
+            under("QQQQQQ", "PPPPPP", true),
             quest_of("AAAAAA", "active", "driving", None),
             under("SSSSSS", "AAAAAA", true),
             quest_of("BBBBBB", "active", "driving", None),
@@ -1027,8 +1025,6 @@ pub(super) mod tests {
             },
             quest_of("FFFFFF", "active", "driving", None),
             under("GGGGGG", "FFFFFF", true),
-            quest_of("PPPPPP", "active", "driving", None),
-            under("QQQQQQ", "PPPPPP", true),
         ];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
         assert_eq!(
