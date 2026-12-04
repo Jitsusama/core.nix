@@ -50,9 +50,10 @@ BACK = 240
 # no sooner than a second after its last send, so while records change steadily a change may
 # reach it up to two seconds after it was made (mycelium's PROTOCOL.md). The shell's `pi sorts`
 # counts what it has heard but not which sessions it holds as running, and the node sends
-# nothing while nothing changes, so no count can be waited on: it is waited, stretched on a
-# loaded host as every wait is (vm_helpers.pace).
-WATCH_TELLS = dt.timedelta(seconds=2)
+# nothing while nothing changes, so no count can be waited on: it is waited, with a second
+# more for the shell to take in what it is told, stretched on a loaded host as every wait is
+# (vm_helpers.pace).
+WATCH_TELLS = dt.timedelta(seconds=3)
 # Where a window sits: its workspace's number, its column and its tile in that column.
 Sits = tuple[int, int, int]
 
