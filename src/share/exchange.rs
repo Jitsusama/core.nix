@@ -10922,6 +10922,24 @@ mod tests {
             (0, 0),
             "and none is asked or waited on once the writing is taken back"
         );
+
+        // Nor are a few asked with none queued behind them.
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write again");
+        let wants = near.hear(said(most + 30, 3)).expect("skiff hears three");
+        assert_eq!((asked(&wants).len(), near.waiting()), (3, 3));
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("given only to read");
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting(),
+            0,
+            "nor is one asked with none queued behind it waited on"
+        );
     }
 
     // #729 round 9 F: a worker's file said again while its ask was out was
@@ -10996,6 +11014,49 @@ mod tests {
             asked_small(&mut near, b"twice\n"),
             0,
             "and not twice, nothing staged of what it was"
+        );
+        let twice = "twice\n";
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: small.clone(),
+            state: holding(twice.as_bytes()),
+            body: Some(STANDARD.encode(twice)),
+            mode: None,
+        })
+        .expect("its answer taken");
+        assert_eq!(
+            skiff.read("attachments/small.md").as_deref(),
+            Some(twice),
+            "the ask out brings it as it is now"
+        );
+
+        // One whose answer was refused as too large has no ask out any
+        // longer, so said again it is asked again.
+        let grown = "record/attachments/grown.bin".to_owned();
+        let asked_grown = |near: &mut Exchange, body: &[u8]| {
+            let wants = near
+                .hear(Say::Holds {
+                    quest: QUEST.to_owned(),
+                    files: BTreeMap::from([(grown.clone(), holding(body))]),
+                })
+                .expect("skiff hears what tern holds");
+            asked(&wants).len()
+        };
+        assert_eq!(asked_grown(&mut near, &first), 1, "one too large is asked");
+        near.hear(Say::Piece {
+            quest: QUEST.to_owned(),
+            file: grown.clone(),
+            state: holding(&first),
+            at: 0,
+            len: WORKER_LARGEST + 1,
+            body: STANDARD.encode(&first[..piece]),
+            mode: None,
+        })
+        .expect("its first piece refused");
+        assert_eq!(
+            asked_grown(&mut near, b"cut down\n"),
+            1,
+            "and again once it is said smaller, its answer refused"
         );
     }
 
