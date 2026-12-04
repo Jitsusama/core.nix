@@ -543,6 +543,54 @@ fn a_stand_in_s_named_threads_are_read_from_the_kernel() {
     );
 }
 
+/// A listing cut short at one thread, as the kernel's can be when a
+/// thread exits mid-listing, is made whole by the second, in the first's
+/// order and each thread once.
+#[test]
+fn a_thread_one_listing_misses_is_found_by_the_other() {
+    let task = |tid: &str, name: &str| {
+        (
+            name.to_string(),
+            PathBuf::from(format!("/proc/60/task/{tid}/schedstat")),
+        )
+    };
+    let lists = [
+        vec![task("60", ".tuple-wrapped"), task("61", "Signaling")],
+        vec![
+            task("60", ".tuple-wrapped"),
+            task("61", "Signaling"),
+            task("62", "AudioEncoder"),
+        ],
+    ];
+    let calls = std::cell::Cell::new(0);
+    let found = listed_twice(|| {
+        let n = calls.get();
+        calls.set(n + 1);
+        lists[n.min(1)].clone()
+    });
+    assert_eq!(
+        found,
+        [
+            task("60", ".tuple-wrapped"),
+            task("61", "Signaling"),
+            task("62", "AudioEncoder"),
+        ],
+        "a thread the first listing missed was lost, or one both gave was kept twice"
+    );
+    assert_eq!(calls.get(), 2, "the threads weren't listed exactly twice");
+    let short_second = std::cell::Cell::new(0);
+    let found = listed_twice(|| {
+        let n = short_second.get();
+        short_second.set(n + 1);
+        lists[1 - n.min(1)].clone()
+    });
+    assert_eq!(
+        found.len(),
+        3,
+        "a second listing cut short dropped what the first gave: {found:?}"
+    );
+}
+
 #[test]
 fn a_cgroup_is_read_whole_or_not_at_all() {
     let root = std::env::temp_dir().join(format!("lag-watch-cg-{}", std::process::id()));

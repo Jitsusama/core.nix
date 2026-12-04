@@ -408,18 +408,38 @@ pub const CHROME_CALL_THREADS: [&str; 6] = [
 /// thread pool, unnamed, so this is the one name a call alone gives.
 const CHROME_IN_A_CALL: &str = "AudioInputDevic";
 
-/// A process's threads, by name and schedstat path.
+/// A process's threads, by name and schedstat path, from two listings of
+/// its `task/` (see `listed_twice`).
 pub fn tasks(process: &Path) -> Vec<(String, PathBuf)> {
-    fs::read_dir(process.join("task"))
+    listed_twice(|| {
+        fs::read_dir(process.join("task"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|task| {
+                let name = text(&task.path().join("comm"));
+                let name = name.strip_suffix('\n').unwrap_or(&name);
+                (!name.is_empty()).then(|| (name.to_string(), task.path().join("schedstat")))
+            })
+            .collect()
+    })
+}
+
+/// What `list` gives once, in its order, with what only a second listing
+/// gives after it. By the kernel's `proc_task_readdir` as read (untested),
+/// a thread exiting as `task/` is listed can end the listing early or skip
+/// the threads after it. A call's threads are looked for only once a
+/// minute, and Tuple's or Chrome's go unread whole when their one call
+/// thread is missed, so one short listing would lose a minute of a call.
+/// A second listing is unlikely to be cut short at the same place.
+fn listed_twice(list: impl Fn() -> Vec<(String, PathBuf)>) -> Vec<(String, PathBuf)> {
+    let mut found = list();
+    let again: Vec<(String, PathBuf)> = list()
         .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|task| {
-            let name = text(&task.path().join("comm"));
-            let name = name.strip_suffix('\n').unwrap_or(&name);
-            (!name.is_empty()).then(|| (name.to_string(), task.path().join("schedstat")))
-        })
-        .collect()
+        .filter(|(_, path)| found.iter().all(|(_, seen)| seen != path))
+        .collect();
+    found.extend(again);
+    found
 }
 
 /// Every thread of Tuple's daemon, the processes of its unit's cgroup,
