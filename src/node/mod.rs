@@ -4152,6 +4152,47 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     }
 }
 
+/// The one machine a steer for `address` goes to, of those it runs on
+/// (`running`, each once), `sessions` being every session going by it:
+/// the only one; or `only`, where what is said was meant for that machine
+/// alone and the address runs there, whoever else goes by it elsewhere.
+///
+/// # Errors
+///
+/// When it runs nowhere, on more machines than one with none named, or
+/// not on the machine named, saying where it does.
+fn steered_to(
+    address: &str,
+    running: &[String],
+    only: Option<&str>,
+    sessions: &[Session],
+) -> Result<String, String> {
+    match (only, running) {
+        (Some(only), running) if running.iter().any(|one| one == only) => Ok(only.to_owned()),
+        (Some(only), [_, ..]) => Err(format!(
+            "{address} runs on {} now, not on {only}, where it asked from",
+            running.join(" and ")
+        )),
+        (_, [one]) => Ok(one.clone()),
+        (_, []) => Err(sessions
+            .iter()
+            .find(|session| session.state == SessionState::Unreachable)
+            .map_or_else(
+                || format!("no session goes by {address} now"),
+                |session| {
+                    format!(
+                        "{} is out of reach, so {address} can't be told now",
+                        session.machine
+                    )
+                },
+            )),
+        (_, many) => Err(format!(
+            "{address} runs on {}, so it isn't told twice",
+            many.join(" and ")
+        )),
+    }
+}
+
 /// `value` as JSON, or null for what can't be, which a node's own records
 /// never are.
 fn json_of(value: &impl serde::Serialize) -> serde_json::Value {
@@ -5944,7 +5985,10 @@ impl<S: Store> Shared<S> {
                 };
                 asking.ended(&ask);
                 let answer = secret_asks::answer(&ask.want, &line);
-                match shared.steer(&ask.address, &answer).await {
+                // The person was shown the machine it asked from, so its
+                // answer is for the session there and no other.
+                let there = Some(&ask.machine[..]);
+                match shared.steer_where(&ask.address, &answer, there).await {
                     Ok(_) => said!("the secret ask from {who} was answered"),
                     Err(error) => said!("the secret ask from {who} can't be answered: {error}"),
                 }
@@ -7710,6 +7754,21 @@ impl<S: Store> Shared<S> {
     /// so the replies carried back land where the person's launcher reads
     /// them.
     async fn steer(&self, address: &str, said: &serde_json::Value) -> Reply {
+        self.steer_where(address, said, None).await
+    }
+
+    /// Steers as [`Self::steer`] does, but where `only` names a machine,
+    /// only into the inbox `address` has there, and only while a session
+    /// goes by `address` there, whoever else goes by it elsewhere: once
+    /// none does, it is refused, as what is said was meant for `only`
+    /// alone. A carry is routed by its own rules, which `only` binds
+    /// none of.
+    async fn steer_where(
+        &self,
+        address: &str,
+        said: &serde_json::Value,
+        only: Option<&str>,
+    ) -> Reply {
         match said.get("act").and_then(serde_json::Value::as_str) {
             Some(ordered::ACT) => return self.ordered_carry(address, said).await,
             Some(ordered::ITSELF) => return self.own_carry(address, said).await,
@@ -7760,29 +7819,7 @@ impl<S: Store> Shared<S> {
             .collect();
         running.sort();
         running.dedup();
-        let machine = match running.as_slice() {
-            [one] => one.clone(),
-            [] => {
-                return Err(sessions
-                    .iter()
-                    .find(|session| session.state == SessionState::Unreachable)
-                    .map_or_else(
-                        || format!("no session goes by {address} now"),
-                        |session| {
-                            format!(
-                                "{} is out of reach, so {address} can't be told now",
-                                session.machine
-                            )
-                        },
-                    ));
-            }
-            many => {
-                return Err(format!(
-                    "{address} runs on {}, so it isn't told twice",
-                    many.join(" and ")
-                ));
-            }
-        };
+        let machine = steered_to(&address, &running, only, &sessions)?;
         if let Some(talk) = steer.talk() {
             steer::open_talk(&self.steers, &address, talk)
                 .map_err(|error| format!("its talk didn't open here: {error}"))?;

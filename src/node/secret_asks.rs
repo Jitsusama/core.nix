@@ -340,7 +340,68 @@ async fn first_line(output: tokio::process::ChildStdout) -> Result<String, Strin
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
+    use crate::link::membership::{Membership as _, Realm};
+    use crate::node::Shared;
+    use crate::store::memory::Memory;
+
+    /// How long a test waits on a node before failing; each wait ends the
+    /// moment what it waits for happens, so this only bounds a hang.
+    const PATIENCE: Duration = Duration::from_secs(30);
+
+    /// A node on skiff, its steer inboxes in `dir`, running for each
+    /// secret ask a command that reads the ask, waits for a line on the
+    /// pipe `dir` holds as `gate`, then prints `answer`.
+    fn asking_node(dir: &Path, answer: &str) -> Shared<Memory> {
+        let gate = dir.join("gate");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&gate)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "mkfifo made no pipe: {made}");
+        let mut given = crate::node::tests::bare(dir.join("steer"), None);
+        given.secret_asks = shell(&format!(
+            "cat > /dev/null; read -r go < {}; echo '{answer}'",
+            gate.display()
+        ));
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = tokio::sync::mpsc::unbounded_channel();
+        let node = (membership.hello(), dir.join("node"));
+        Shared::of(Memory::default(), node, given, to_dial).0
+    }
+
+    /// Lets the command a node of [`asking_node`] in `dir` runs answer,
+    /// then the line the node says of how steering its answer went.
+    async fn answered_in(dir: &Path) -> String {
+        // Opened to read too, so the write never waits on the command,
+        // and held until the line is said, so the pipe keeps the line.
+        let mut gate = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(dir.join("gate"))
+            .expect("its pipe opens");
+        std::io::Write::write_all(&mut gate, b"go\n").expect("its pipe takes a line");
+        // Nothing tells the test when the node has steered the answer, so
+        // it looks again every few milliseconds until its log says so.
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = crate::lines::said().into_iter().find(|line| {
+                    line.contains(" was answered") || line.contains(" can't be answered: ")
+                });
+                if let Some(line) = said {
+                    return line;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the node says how its answer went")
+    }
 
     /// The session `address` on `machine`, wanting `kind` with `asked`.
     fn wanting(address: &str, machine: &str, kind: &str, asked: Option<&str>) -> Session {
@@ -573,6 +634,59 @@ mod tests {
         crate::steer::Steer::new("AAAAAA", &steered).expect("a steer the node takes");
         let unasked: Value = serde_json::from_str(&unasked("no line")).expect("JSON");
         assert_eq!(unasked, json!({"state": "unasked", "why": "no line"}));
+    }
+
+    // ISXEG8 (27471493) and the council on #720 (F13): the person is shown
+    // the machine an ask came from, so its answer is for the session
+    // there, never one going by its address on another machine.
+    #[tokio::test]
+    async fn an_answer_goes_only_to_the_machine_its_ask_came_from() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        shared.ask_secrets();
+        // Carried home under its address while the person reads its ask.
+        let mut carried = asker;
+        carried.machine = "skiff".to_owned();
+        shared.lock().state.set_sessions(vec![carried]);
+        assert_eq!(
+            answered_in(dir.path()).await,
+            "the secret ask from AAAAAA on tern can't be answered: \
+             AAAAAA runs on skiff now, not on tern, where it asked from",
+            "its answer is refused once its session runs elsewhere"
+        );
+        assert!(
+            !dir.path().join("steer").join("AAAAAA").exists(),
+            "and nothing is left for the session going by its address here"
+        );
+    }
+
+    // The council on this change (its F1 and F8): nothing proved an
+    // answer is still sent to the machine it asked from, and a session
+    // going by the address on another machine denied the asker its own.
+    #[tokio::test]
+    async fn an_answer_is_sent_to_its_machine_whoever_goes_by_its_address_elsewhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        shared.ask_secrets();
+        // Another session comes to go by its address on wren.
+        let mut twin = wanting("AAAAAA", "wren", "question", None);
+        twin.id = "twin".to_owned();
+        shared.lock().state.set_sessions(vec![asker, twin]);
+        // No link reaches tern here, so the link saying so is the answer
+        // on its way there: it was neither refused nor sent to wren.
+        assert_eq!(
+            answered_in(dir.path()).await,
+            "the secret ask from AAAAAA on tern can't be answered: no link reaches tern now",
+            "its answer is sent to tern, where it asked from"
+        );
+        assert!(
+            !dir.path().join("steer/AAAAAA").exists(),
+            "nothing is written for the address on this machine"
+        );
     }
 
     #[tokio::test]
