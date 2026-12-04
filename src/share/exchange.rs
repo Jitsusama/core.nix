@@ -1170,8 +1170,10 @@ impl Exchange {
     /// again. One already asked goes on where nothing is staged of it
     /// under another hash than `theirs`: the ask out brings it as it is
     /// now, and a second would bring a second copy, refused as unasked;
-    /// should that ask lapse it is asked again in its turn
-    /// ([`Self::ask_in_turn`]), as its answer may have been refused.
+    /// should that ask lapse with nothing staged of the file, it is asked
+    /// again in its turn ([`Self::ask_in_turn`]), as its answer may have
+    /// been refused, where one whose pieces cross under the hash said
+    /// keeps them for a late piece to go on from.
     /// Said under another hash than its pieces cross under, it changed
     /// there since, and the pieces of what it was would go astray and
     /// leave it never asked again: it is asked again from its start, in
@@ -1186,7 +1188,10 @@ impl Exchange {
             .pieces
             .crossing_another(&id, &key, theirs.hash.as_deref())
         {
-            self.said_again.insert(file);
+            let hash = theirs.hash.as_deref();
+            if hash.is_none_or(|hash| !self.pieces.crossing(&id, &key, hash)) {
+                self.said_again.insert(file);
+            }
             return None;
         }
         drop_staged(&self.pieces, &id, &key);
@@ -3325,20 +3330,35 @@ impl Exchange {
                 quests.into_iter().collect::<Vec<_>>().join(", "),
             );
         }
+        let mut again = Vec::new();
         for file in gone {
             self.wanted.remove(&file);
             self.ahead.remove(&file);
-            // One a worker said again since it was asked waits its turn
-            // again, as the answer that never came was of what it was.
             if self.said_again.contains(&file) {
-                let queued = self.to_want.entry(file.0).or_default();
-                queued.insert(file.1);
+                again.push(file);
             } else {
                 self.unanswered.insert(file);
             }
         }
         let wanted = &self.wanted;
         self.said_again.retain(|file| wanted.contains_key(file));
+        let mut asks = self.ask_each_more();
+        // One a worker said again since it was asked waits its turn again,
+        // as the answer that never came was of what it was, but behind
+        // those waiting already: one that stays refused and keeps changing
+        // would else take its own turn straight back, for ever.
+        if !again.is_empty() {
+            for (quest, file) in again {
+                self.to_want.entry(quest).or_default().insert(file);
+            }
+            asks.extend(self.ask_each_more());
+        }
+        asks
+    }
+
+    /// Asks for the next files of each quest with a turn free
+    /// ([`Self::ask_more`]).
+    fn ask_each_more(&mut self) -> Vec<Say> {
         // A quest withheld from the other end takes no turn: what it sent
         // back would only be kept until the hold lifts, and asked again.
         // A worker's is looked at wherever anything is asked of it, queued
