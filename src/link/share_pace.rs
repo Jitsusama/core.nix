@@ -202,13 +202,13 @@ pub struct AtTheMachine {
 
 impl Presence for AtTheMachine {
     fn here(&mut self) -> bool {
-        self.here_at(Instant::now())
+        self.here_by(Instant::now)
     }
 }
 
 impl AtTheMachine {
-    /// Whether the person is at the machine at `now`.
-    fn here_at(&mut self, now: Instant) -> bool {
+    /// Whether the person is at the machine, by the time `clock` reads.
+    fn here_by(&mut self, clock: impl Fn() -> Instant) -> bool {
         // A mark that can't be looked at can't say the person is away.
         if self
             .settings
@@ -227,6 +227,7 @@ impl AtTheMachine {
         } else {
             NO_CALL_ASKED_EVERY
         };
+        let now = clock();
         if self
             .call_asked
             .is_none_or(|asked| now.saturating_duration_since(asked) >= every)
@@ -945,17 +946,17 @@ mod tests {
 
         let no = r#"echo asked >> "$1"; exit 1"#;
         let mut none_on = calling(&[shell.as_str(), "-c", no, "call", record.as_str()]);
-        assert!(!none_on.here_at(began));
-        assert!(!none_on.here_at(later(6)));
+        assert!(!none_on.here_by(|| began));
+        assert!(!none_on.here_by(|| later(6)));
         assert_eq!(counted(), 2, "a no is asked again six seconds on");
 
         fs::remove_file(&asked).expect("the count begun again");
         let yes = r#"echo asked >> "$1"; exit 0"#;
         let mut one_on = calling(&[shell.as_str(), "-c", yes, "call", record.as_str()]);
-        assert!(one_on.here_at(began));
-        assert!(one_on.here_at(later(6)));
+        assert!(one_on.here_by(|| began));
+        assert!(one_on.here_by(|| later(6)));
         assert_eq!(counted(), 1, "a call on is taken as on for half a minute");
-        assert!(one_on.here_at(later(31)));
+        assert!(one_on.here_by(|| later(31)));
         assert_eq!(counted(), 2, "and asked again past it");
     }
 
