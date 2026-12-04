@@ -554,9 +554,10 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
 /// once, read from the groups its ceiling names where it names any, since
 /// machine-wide a task held back by a cap of its own counts, and from the
 /// machine's otherwise. Where a group it names says no minute, the
-/// machine's is read beside the rest, said on the node's log, so a
-/// misspelt group holds the machine to the stricter minute rather than
-/// turning its disk ceiling off.
+/// machine's is read beside the rest, said on the node's log as one
+/// saying none or one that isn't a path below the root of control groups,
+/// so a misspelt group holds the machine to the stricter minute rather
+/// than turning its disk ceiling off.
 fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64> {
     let groups = declared
         .and_then(|declared| declared.kept_lively.as_ref())
@@ -565,19 +566,29 @@ fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64>
         return room::io_full_minute(&sources.procs);
     }
     let minutes = room::io_full_minutes_of(&sources.cgroups, groups);
-    let unread: Vec<&String> = groups
+    let (outside, unread): (Vec<&String>, Vec<&String>) = groups
         .iter()
         .zip(&minutes)
         .filter_map(|(group, minute)| minute.is_none().then_some(group))
-        .collect();
+        .partition(|group| !room::is_below_the_root(Path::new(group)));
     let worst = minutes.into_iter().flatten().reduce(f64::max);
-    if unread.is_empty() {
+    if outside.is_empty() && unread.is_empty() {
         return worst;
     }
-    said!(
-        "{unread:?}, of the groups a ceiling reads its disks from, say no minute, \
-         so the machine's disks are read beside the rest"
-    );
+    if !outside.is_empty() {
+        said!(
+            "{}, of the groups a ceiling reads its disks from, aren't paths below \
+             the root of control groups, so the machine's disks are read beside the rest",
+            declared::quoted(&format!("{outside:?}"))
+        );
+    }
+    if !unread.is_empty() {
+        said!(
+            "{}, of the groups a ceiling reads its disks from, say no minute, \
+             so the machine's disks are read beside the rest",
+            declared::quoted(&format!("{unread:?}"))
+        );
+    }
     worst
         .into_iter()
         .chain(room::io_full_minute(&sources.procs))

@@ -2477,9 +2477,10 @@ at once waited on memory, machine-wide, in percent (`full avg60` of
 `io_full_from`, control groups as paths below `/sys/fs/cgroup`, it is
 the worst of their `io.pressure` instead, since machine-wide a task
 held back by its own cap, as a capped survey of the disks, counts as
-waiting on them; where one of them says none, as a misspelt group or
-one not a name, the machine's minute is read beside the rest, the
-stricter, and said on the node's log. Where no queue's record
+waiting on them; where one of them says none, as a misspelt group, one
+not a name, or one not a path below that root, the machine's minute is
+read beside the rest, the stricter, and said on the node's log with
+why. Where no queue's record
 is written at all, as on a room made in the cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
 from `MemAvailable` in `/proc/meminfo`, `pressure` from
@@ -2829,9 +2830,11 @@ machine. Each part of a ceiling is read on its own, and one in
 another shape is read as strictly as it can bear, said on the node's
 log, never loosening the ceiling or spoiling another part: a number
 not whole is rounded the strict way (a percent down, `memory_available`
-up), and words or a number out of range read as the strictest (0
+up), and words or a number out of range, as a percent past 100, read as
+the strictest (0
 percent, or every byte); a missing `cpu` reads as 0, and a ceiling
-that isn't an object of parts is held whole at the strictest. A node
+that isn't an object of parts is held whole at the strictest. The log
+quotes at most 120 characters of what was declared. A node
 older than the field ranks it as any machine, and one older than a
 part holds the machine to the rest of its ceiling, so in a realm of
 mixed builds each part holds only for work begun on a node that reads

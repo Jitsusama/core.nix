@@ -205,7 +205,8 @@ impl From<serde_json::Value> for Lively {
     fn from(declared: serde_json::Value) -> Self {
         let serde_json::Value::Object(parts) = declared else {
             said!(
-                "a ceiling isn't a map of its parts, so it's held as strictly as it can be: {declared}"
+                "a ceiling isn't a map of its parts, so it's held as strictly as it can be: {}",
+                quoted(&declared)
             );
             return Self {
                 cpu: 0,
@@ -215,7 +216,10 @@ impl From<serde_json::Value> for Lively {
                 io_full_from: Vec::new(),
             };
         };
-        let percent = |key| part_read(&parts, key, "a whole percent", f64::floor, 0);
+        let percent = |key| {
+            let within = |part: &u32| *part <= 100;
+            part_read(&parts, key, "a whole percent", f64::floor, within, 0)
+        };
         Self {
             cpu: percent("cpu").unwrap_or_else(|| {
                 said!("a ceiling names no cpu, so it's read as 0, the strictest");
@@ -226,6 +230,7 @@ impl From<serde_json::Value> for Lively {
                 "memory_available",
                 "a whole count of bytes",
                 f64::ceil,
+                |_| true,
                 u64::MAX,
             ),
             memory_full: percent("memory_full"),
@@ -360,30 +365,39 @@ fn fence_or_none<'de, D: serde::Deserializer<'de>>(
 /// The part `key` of a ceiling's `parts`, none where it isn't declared.
 /// One that isn't `what` this build reads is read the strict way, said on
 /// the node's log with why: a number `rounded` to a whole one where that
-/// is in range, as 28.5 percent to 28, and `strictest` otherwise, as for
-/// a negative number or words. A whole number written with a fraction,
-/// as 28.0, reads as itself without a word.
+/// is in range and `within`, as 28.5 percent to 28, and `strictest`
+/// otherwise, as for a negative number, words, or a percent past 100,
+/// which would turn its part off. A whole number written with a
+/// fraction, as 28.0, reads as itself without a word.
 fn part_read<T>(
     parts: &serde_json::Map<String, serde_json::Value>,
     key: &str,
     what: &str,
     rounded: fn(f64) -> f64,
+    within: fn(&T) -> bool,
     strictest: T,
 ) -> Option<T>
 where
     T: serde::de::DeserializeOwned + std::str::FromStr + std::fmt::Display,
 {
     let said = parts.get(key).filter(|said| !said.is_null())?;
-    if let Ok(part) = T::deserialize(said) {
+    if let Ok(part) = T::deserialize(said)
+        && within(&part)
+    {
         return Some(part);
     }
     let near = said.as_f64().map(rounded);
-    let read = near.and_then(|near| format!("{near:.0}").parse().ok());
+    let read = near
+        .and_then(|near| format!("{near:.0}").parse().ok())
+        .filter(within);
     if read.is_some() && near == said.as_f64() {
         return read;
     }
     let read = read.unwrap_or(strictest);
-    said!("a ceiling's {key} isn't {what}, so it's read as {read}, the stricter: {said}");
+    said!(
+        "a ceiling's {key} isn't {what}, so it's read as {read}, the stricter: {}",
+        quoted(said)
+    );
     Some(read)
 }
 
@@ -394,6 +408,20 @@ fn trees_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Tre
     Ok(Option::<serde_json::Value>::deserialize(said)?
         .and_then(|trees| serde_json::from_value::<Trees>(trees).ok())
         .filter(|trees| trees.cut.is_absolute()))
+}
+
+/// How much of what was declared a line of the node's log quotes, so a
+/// misshapen part, however long, never floods it.
+const QUOTED: usize = 120;
+
+/// `said` as the node's log quotes it: whole where it's short, its first
+/// [`QUOTED`] characters otherwise, marked as cut.
+pub(crate) fn quoted(said: &impl std::fmt::Display) -> String {
+    let whole = said.to_string();
+    if whole.chars().count() <= QUOTED {
+        return whole;
+    }
+    whole.chars().take(QUOTED).chain("…".chars()).collect()
 }
 
 /// The groups a ceiling reads its disks from as declared, none where
@@ -411,7 +439,8 @@ fn groups_read(declared: Option<&serde_json::Value>) -> Vec<String> {
                     || {
                         said!(
                             "a group a ceiling reads its disks from isn't a name, \
-                             so the machine's are read beside the rest: {group}"
+                             so the machine's are read beside the rest: {}",
+                            quoted(group)
                         );
                         String::new()
                     },
@@ -422,7 +451,8 @@ fn groups_read(declared: Option<&serde_json::Value>) -> Vec<String> {
         Some(other) => {
             said!(
                 "the groups a ceiling reads its disks from aren't a list, \
-                 so its disks are read machine-wide: {other}"
+                 so its disks are read machine-wide: {}",
+                quoted(other)
             );
             Vec::new()
         }

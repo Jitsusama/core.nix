@@ -282,16 +282,22 @@ pub fn io_full_minutes_of(cgroups: &Path, groups: &[String]) -> Vec<Option<f64>>
         .iter()
         .map(|group| {
             let group = Path::new(group);
-            let below = group.components().next().is_some()
-                && group
-                    .components()
-                    .all(|part| matches!(part, Component::Normal(_)));
-            below
+            is_below_the_root(group)
                 .then(|| fs::read_to_string(cgroups.join(group).join("io.pressure")).ok())
                 .flatten()
                 .and_then(|pressure| stalled_all_over(&pressure, "avg60="))
         })
         .collect()
+}
+
+/// Whether `group` is a path below the root of control groups: neither
+/// that root alone, nor one written from `/`, nor one climbing out of it.
+#[must_use]
+pub fn is_below_the_root(group: &Path) -> bool {
+    group.components().next().is_some()
+        && group
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
 }
 
 /// This machine's room as its own kernel says it, read from `procs`
