@@ -2403,10 +2403,11 @@ ShellRoot {
         // nothing, so its choices stay; and one For You no longer lists isn't answered.
         const mergeIt = { value: "yes", label: "Merge It" };
         const trayBare = ForYouHolds.count;
-        Sessions.wanting = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
+        const roomA = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R2",
             asked: "Open: https://example.com/r2",
             ask: { choices: [mergeIt, { value: "no", label: "Not Yet" }] } } } }];
+        Sessions.wanting = roomA;
         const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const trayAsked = ForYouHolds.count;
         const answeredFrom = agents.answered.length;
@@ -2457,6 +2458,42 @@ ShellRoot {
         expect("a room's look For You no longer lists isn't answered",
             agents.answered.length === answeredListed && !(wantLook?.id in now.lookAnswers),
             JSON.stringify([agents.answered.slice(answeredListed), now.lookAnswers]));
+        // Once the node took the first answer, none is on its way (Looks.js's awaiting), so
+        // the want's own "answered already" is the guard that holds a second.
+        Sessions.wanting = roomA;
+        const listedAgain = now.looks.waiting.find(one => one.want !== undefined) ?? null;
+        const answeredTaken = agents.answered.length;
+        if (listedAgain !== null) {
+            now.lookAnswers = { [listedAgain.id]: { label: "Merge It", at: 1, sent: 0,
+                taken: true } };
+            now.answerLook(listedAgain, mergeIt);
+        }
+        expect("a room's look whose answer the node took isn't answered again, none on its way",
+            listedAgain !== null && agents.answered.length === answeredTaken,
+            JSON.stringify([listedAgain?.id ?? null, agents.answered.slice(answeredTaken)]));
+        // Opened, a room's look asking nothing back is answered as seen, which lowers it, and
+        // one with choices waits for one of them.
+        now.lookAnswers = {};
+        const answeredChoosing = agents.answered.length;
+        const openedChoosing = listedAgain !== null && now.openLook(listedAgain);
+        expect("a room's look with choices, opened, answers nothing until one is chosen",
+            openedChoosing === true && agents.answered.length === answeredChoosing,
+            JSON.stringify([openedChoosing, agents.answered.slice(answeredChoosing)]));
+        Sessions.wanting = [{ address: "ROOMB1", title: "Room B", presence: { wants: {
+            kind: "approval", since: "2026-11-08T14:00:00.000Z", said: "Look: Read R3",
+            asked: "Open: https://example.com/r3",
+            ask: { choices: [{ value: "seen", label: "Seen" }] } } } }];
+        const seenLook = now.looks.reading.find(one => one.want !== undefined) ?? null;
+        const answeredSeen = agents.answered.length;
+        const openedSeen = seenLook !== null && now.openLook(seenLook);
+        const seenAnswers = agents.answered.slice(answeredSeen)
+            .map(one => [one.address, one.fields.value]);
+        expect("a room's look asking nothing back is answered as seen once it's opened",
+            openedSeen === true
+                && JSON.stringify(seenAnswers) === JSON.stringify([["ROOMB1", "seen"]]),
+            JSON.stringify([seenLook?.id ?? null, openedSeen, seenAnswers]));
+        Sessions.wanting = [];
+        now.lookAnswers = {};
         // The cases after count the answers from their own, so these go.
         agents.answered = agents.answered.slice(0, answeredFrom);
         // An answer the node is slow to say it took: shown as given, its

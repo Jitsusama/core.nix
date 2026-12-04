@@ -182,6 +182,11 @@ QtObject {
             Cells.joining([raised(1)], held, [], { putOff: { KELP01: true } }).length, 0);
         expect("another session's want put off, it still joins",
             Cells.joining([raised(1)], held, [], { putOff: { BBBBBB: true } }).length, 1);
+        const lost = Object.assign({}, raising, { reachable: false });
+        expect("a session's machine out of reach, its notice joins nothing until it's back",
+            [Cells.joining([raised(1)], [cellB, lost], [], {}).length,
+                Cells.joining([raised(1)], [cellB, Object.assign({}, lost, { reachable: true })],
+                    [], {}).length], [0, 1]);
         // Put away unread, it's still his to read, as Desktop holds it,
         // until its session withdraws it, which reads it and leaves it
         // dismissed (held.rs's close); gone by itself, it stays missed,

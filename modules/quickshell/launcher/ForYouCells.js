@@ -143,6 +143,10 @@ function noticeCell(notice, held) {
 // Another program's naming a cell stays in Desktop alone, so none is
 // listed twice; one from a session gone is in no list, as all pi's were,
 // but on screen, resting or put away, and one read or gone by is in none.
+// One from a session whose machine is out of reach (PiSource.js's
+// `reachable`) joins nothing, as its want waits on nobody here
+// (Waiting.js's reachable): a press on its row goes nowhere, and it joins
+// again the moment the machine is back.
 function joining(notices, held, wanting, among) {
     const off = among?.putOff ?? {};
     const gone = notice => Boolean(notice.left) && notice.left !== "dismissed";
@@ -153,7 +157,7 @@ function joining(notices, held, wanting, among) {
             return false;
         }
         const cell = noticeCell(notice, held);
-        return cell !== null && noticeCell(notice, wanting) === null
+        return cell !== null && cell.reachable !== false && noticeCell(notice, wanting) === null
             && off[String(cell.address).toUpperCase()] !== true;
     });
 }
