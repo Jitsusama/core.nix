@@ -420,7 +420,8 @@ fn book_lets_its_lines_go(socket: &Path, held: &Path) {
     });
     let mut lines = fs::read_to_string(&book).expect("a book");
     lines.push_str(&format!("{started}\n").repeat(2047));
-    lines.push_str(&format!("{last}\n"));
+    lines.push_str(&last.to_string());
+    lines.push('\n');
     fs::write(&book, lines).expect("the book is written");
     stands(held, "zzzzzzzz");
 }
