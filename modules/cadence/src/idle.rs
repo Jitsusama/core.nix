@@ -143,17 +143,19 @@ const QUOTED: usize = 160;
 /// quest's priority or its own park marker, which the harness's park
 /// workflow writes once it is idle (see `rests` and `Quiet::from`); a
 /// question it asked, while unanswered, holds its wake (`Quiet::from`'s
-/// `unasked`), and one its listing marks detached is spared its wake
-/// (`detached`, `tell::set_aside`), each still told of at two hours; so a
-/// park said only in words rests nothing. On 3 December VJYPRD, its seat moved to another
-/// session, answered "parked" in words, its quest still driving with it
-/// attached, and was woken again.
+/// `unasked`), and one its listing marks detached, or whose quest a live
+/// session on another machine carries on a sidequest beneath it, is
+/// spared its wake (`detached`, `tell::set_aside`), each still told of at
+/// two hours; so a park said only in words rests nothing. On 3 December
+/// VJYPRD, its seat moved to another session, answered "parked" in
+/// words, its quest still driving with it attached, and was woken again.
 const READ_BY: &str = "Cadence rests a session by its quest's priority or by the session's \
                        own park, which the harness makes once it is idle. A question it asked \
                        holds its wake while unanswered, and one its session listing marks \
-                       detached is spared a wake, though its orchestrator still hears of \
-                       either at two hours. An answer's words change none of these, so a park \
-                       said only in words rests nothing.";
+                       detached, or whose quest a live session on another machine carries \
+                       on a sidequest beneath it, is spared a wake, though its orchestrator \
+                       still hears of each at two hours. An answer's words change none of \
+                       these, so a park said only in words rests nothing.";
 
 /// A session, as far as waking it or telling of its idleness needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,11 +198,16 @@ pub struct Quiet {
     /// is left alone.
     pub alone: bool,
     /// Whether it is left unwoken while its orchestrator still hears of it
-    /// at two hours: a session its quest lists as detached, or a helper
-    /// naming no step on a quest another session holds a step on (see
-    /// `tell::set_aside`). Unlike `alone`, a guess from what others say,
-    /// so the two-hour line still catches one guessed wrong.
+    /// at two hours: a session its quest lists as detached, a helper
+    /// naming no step on a quest another session holds a step on, or a
+    /// seat whose quest a live session on another machine carries on a
+    /// sidequest beneath it (see `tell::set_aside`). Unlike `alone`, a
+    /// guess from what others say, so the two-hour line still catches one
+    /// guessed wrong.
     pub spared: bool,
+    /// Who carries its quest when it is spared as that seat, by address,
+    /// so the two-hour line names whom to ask.
+    pub handed: Option<String>,
     /// When its next step says it starts (see `dated`), in seconds: its
     /// spell begins no earlier.
     pub starts: Option<i64>,
@@ -252,6 +259,7 @@ impl Quiet {
             working,
             alone: false,
             spared: false,
+            handed: None,
             starts: None,
         })
     }
@@ -475,11 +483,16 @@ pub fn due(
                 )
             }
         });
-        let spared = if s.spared && unwoken {
-            " It wasn't woken, as its quest's README lists it detached, or another session \
-             on the quest names a step by its presence."
-        } else {
-            ""
+        let spared = match (&s.handed, s.spared && unwoken) {
+            (Some(by), true) => format!(
+                " It wasn't woken, as {by}, on another machine, is attached to a sidequest \
+                 beneath its quest and so taken to carry it; if {by} doesn't, it should detach \
+                 there."
+            ),
+            (None, true) => " It wasn't woken, as its quest's README lists it detached, or \
+                             another session on the quest names a step by its presence."
+                .to_owned(),
+            (_, false) => String::new(),
         };
         tells.push(Tell {
             session: s.session.clone(),

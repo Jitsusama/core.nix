@@ -1,4 +1,7 @@
-//! Reading the sessions for idle.rs and sending what it decides.
+//! Reading the sessions for idle.rs and sending what it decides. Long
+//! because its tests build, beside the reading each one checks, the
+//! scratch mesh, presences and session listings a spare is read from,
+//! so each way a session is spared or told of is seen whole.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -10,6 +13,7 @@ use serde::Deserialize;
 
 use super::{Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch};
 use crate::asking::To;
+use crate::hour::measures::{Quest, handed_on, quest};
 use crate::mesh::{self, Mesh, Presence};
 use crate::paused::Pause;
 use crate::{clock, message, start, write_whole};
@@ -105,11 +109,36 @@ fn departed(read: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<String
 /// behind, or a helper gone with its old step still named, can't spare
 /// the holder. At 07:36 on 3 December three helpers of ISXEG8's unloaded
 /// its quest at its word, and the tick woke each of them to it all
-/// morning.
+/// morning. A session is spared too whose quest, among `quests`, another
+/// session of `elsewhere` carries on a sidequest beneath it (see
+/// `handed_on`), named in `handed` by its address: at 00:47 on 4 December
+/// GRR1VG's old seat was woken after it handed its work to a room
+/// successor.
 pub(super) fn set_aside(
     sessions: Vec<Quiet>,
     gone: &BTreeMap<String, BTreeSet<String>>,
+    quests: &[Quest],
+    elsewhere: &BTreeMap<String, String>,
 ) -> Vec<Quiet> {
+    let handed = |q: &Quiet| -> Option<String> {
+        let quest = q
+            .quest
+            .as_deref()
+            .and_then(|id| quests.iter().find(|quest| quest.id == id))?;
+        let by = std::cell::RefCell::new(None);
+        let takes_up = |session: &str| {
+            let address = elsewhere.get(session);
+            if let Some(address) = address {
+                by.borrow_mut().get_or_insert_with(|| address.clone());
+            }
+            address.is_some()
+        };
+        if handed_on(quest, quests, &q.session, &takes_up) {
+            by.into_inner()
+        } else {
+            None
+        }
+    };
     let left = |q: &Quiet| {
         q.quest
             .as_deref()
@@ -125,8 +154,30 @@ pub(super) fn set_aside(
         .into_iter()
         .map(|q| {
             let helper = q.stepless && q.quest.as_ref().is_some_and(|id| stepped.contains(id));
-            let spared = left(&q) || helper;
-            Quiet { spared, ..q }
+            let handed = if left(&q) || helper { None } else { handed(&q) };
+            let spared = left(&q) || helper || handed.is_some();
+            Quiet {
+                spared,
+                handed,
+                ..q
+            }
+        })
+        .collect()
+}
+
+/// The sessions of `presences` that run on another machine, mirrored here
+/// from it, by their address: each neither parked nor ended, so a seat's
+/// successor in a room is one, and a helper on this machine, or one gone
+/// or parked, isn't.
+fn elsewhere(mesh: &Mesh, presences: &[Presence]) -> BTreeMap<String, String> {
+    presences
+        .iter()
+        .filter(|p| p.machine.is_some())
+        .filter(|p| !matches!(p.state.as_str(), "parked" | "ended"))
+        .filter(|p| !mesh.is_parked(&p.session))
+        .map(|p| {
+            let address = p.addresses.first().unwrap_or(&p.session);
+            (p.session.clone(), address.clone())
         })
         .collect()
 }
@@ -228,8 +279,8 @@ pub fn tell_idle(
     let read = quests_read(quests);
     let alone = left_alone(&read);
     let zone = TimeZone::system();
-    let each: Vec<Quiet> = mesh
-        .all()
+    let presences = mesh.all();
+    let each: Vec<Quiet> = presences
         .iter()
         .filter_map(|p| {
             Quiet::from(
@@ -242,7 +293,13 @@ pub fn tell_idle(
             .map(|q| placed(q, &alone, &told, now, &zone))
         })
         .collect();
-    let sessions = set_aside(each, &departed(&read));
+    let quests: Vec<Quest> = read.values().filter_map(|readme| quest(readme)).collect();
+    let sessions = set_aside(
+        each,
+        &departed(&read),
+        &quests,
+        &elsewhere(mesh, &presences),
+    );
     let tells = said(&sessions, &mut told, now, paused);
     let mut failed = None;
     for tell in &tells {
@@ -349,6 +406,7 @@ mod tests {
             working: false,
             alone: false,
             spared: false,
+            handed: None,
             starts: None,
         }
     }
@@ -358,6 +416,46 @@ mod tests {
             .iter()
             .map(|q| (q.session.as_str(), q.spared))
             .collect()
+    }
+
+    /// Only a session mirrored from another machine, neither parked nor
+    /// ended, can carry a seat's quest: a helper here, a successor parked
+    /// in its presence or by its holder, and one gone carry nothing.
+    #[test]
+    fn only_a_live_session_on_another_machine_takes_up_a_seats_work() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let mesh = Mesh {
+            root: root.path().to_path_buf(),
+        };
+        let presences = mesh.root.join("mesh-workflow/presence");
+        fs::create_dir_all(&presences).expect("the presences");
+        fs::create_dir_all(mesh.root.join("park-workflow/parked")).expect("the parked");
+        let say = |session: &str, state: &str, machine: Option<&str>| {
+            fs::write(
+                presences.join(format!("{session}.json")),
+                serde_json::json!({
+                    "session": session,
+                    "addresses": [session.to_ascii_uppercase()],
+                    "state": state,
+                    "machine": machine,
+                })
+                .to_string(),
+            )
+            .expect("a presence");
+        };
+        say("room", "busy", Some("yonder"));
+        say("here", "busy", None);
+        say("resting", "parked", Some("yonder"));
+        say("gone", "ended", Some("yonder"));
+        say("held", "listening", Some("yonder"));
+        fs::write(mesh.root.join("park-workflow/parked/held.json"), "{}").expect("a park");
+        let presences = mesh.all();
+        assert_eq!(
+            elsewhere(&mesh, &presences),
+            BTreeMap::from([("room".to_owned(), "ROOM".to_owned())]),
+            "a session here, parked or ended was taken to carry a seat's work, or one live \
+             elsewhere wasn't"
+        );
     }
 
     #[test]
@@ -440,6 +538,8 @@ mod tests {
                 on("01a23b70-b105f9da", "QEST-1", None, true),
             ],
             &gone,
+            &[],
+            &BTreeMap::new(),
         );
         assert_eq!(
             spared(&aside),
@@ -468,6 +568,8 @@ mod tests {
                 on("waiting", "QEST-1", None, false),
             ],
             &none,
+            &[],
+            &BTreeMap::new(),
         );
         assert_eq!(
             spared(&aside),
@@ -497,11 +599,109 @@ mod tests {
                 on("holder", "QEST-1", None, true),
             ],
             &gone,
+            &[],
+            &BTreeMap::new(),
         );
         assert_eq!(
             spared(&aside),
             [("dead", false), ("gone", true), ("holder", false)],
             "a dead or detached presence's step spared the quest's live holder"
+        );
+    }
+
+    /// At 00:47 on 4 December GRR1VG's old seat was woken after it handed
+    /// its work to a room successor on a sidequest beneath its quest.
+    #[test]
+    fn a_seat_whose_quest_a_sidequest_beneath_carries_is_spared() {
+        let readme = |id: &str, kind: &str, parent: &str, sessions: &str| {
+            format!(
+                "---\nid: {id}\nrealm: work\nkind: {kind}\nparent: {parent}\nstatus: active\n\
+                 priority: active\nsessions:\n{sessions}---\n"
+            )
+        };
+        let successor = "  - id: successor\n    status: active\n";
+        let quests: Vec<Quest> = [
+            readme("QEST-1", "quest", "null", ""),
+            readme("QEST-2", "sidequest", "QEST-1", successor),
+            readme("QEST-3", "quest", "null", ""),
+            readme("QEST-4", "subquest", "QEST-3", successor),
+            readme("QEST-5", "quest", "null", ""),
+            readme(
+                "QEST-6",
+                "sidequest",
+                "QEST-5",
+                "  - id: seat5\n    status: active\n",
+            ),
+            readme("QEST-7", "quest", "null", ""),
+            readme(
+                "QEST-8",
+                "sidequest",
+                "QEST-7",
+                "  - id: parked\n    status: active\n",
+            ),
+        ]
+        .iter()
+        .filter_map(|r| quest(r))
+        .collect();
+        // seat5 is read as live elsewhere too, so only its own name
+        // keeps it from carrying its own quest.
+        let elsewhere = BTreeMap::from([
+            ("successor".to_owned(), "SUCCES".to_owned()),
+            ("seat5".to_owned(), "SEAT5".to_owned()),
+        ]);
+        let aside = set_aside(
+            vec![
+                on("seat1", "QEST-1", Some("hand over the rest"), false),
+                on("seat3", "QEST-3", Some("hand over the rest"), false),
+                on("seat5", "QEST-5", Some("hand over the rest"), false),
+                on("seat7", "QEST-7", Some("hand over the rest"), false),
+            ],
+            &BTreeMap::new(),
+            &quests,
+            &elsewhere,
+        );
+        assert_eq!(
+            spared(&aside),
+            [
+                ("seat1", true),
+                ("seat3", false),
+                ("seat5", false),
+                ("seat7", false)
+            ],
+            "a seat a live session elsewhere carries on a sidequest woken, or one a subquest, \
+             its own attachment or a session not live elsewhere carries spared"
+        );
+        assert_eq!(
+            aside[0].handed.as_deref(),
+            Some("SUCCES"),
+            "a seat spared as handed on didn't name who carries its quest"
+        );
+    }
+
+    /// A seat spared as handed on is told of at two hours by who carries
+    /// its quest, so its orchestrator can ask that session, not look for
+    /// a detachment that isn't there.
+    #[test]
+    fn a_seat_spared_as_handed_on_is_told_of_by_who_carries_it() {
+        let s = Quiet {
+            spared: true,
+            handed: Some("SUCCES".to_owned()),
+            turned: Some(0),
+            since: Some(0),
+            ..on("seat1", "QEST-1", None, true)
+        };
+        let mut told = Told::default();
+        let late = crate::idle::due(std::slice::from_ref(&s), &mut told, IDLE_FOR, |at| {
+            at.to_string()
+        });
+        assert!(
+            late.len() == 1
+                && late[0].text.contains(
+                    "It wasn't woken, as SUCCES, on another machine, is attached to a \
+                     sidequest beneath its quest"
+                )
+                && !late[0].text.contains("lists it detached"),
+            "a seat spared as handed on was told of with another reason, or not at all: {late:?}"
         );
     }
 

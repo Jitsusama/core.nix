@@ -58,7 +58,7 @@ pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
 pub use card::{card_if_fresh, commit_to_merge, merge_to_on};
 pub use carried::{carried, world_here};
-pub use cells::{Quest, cells, mapped, mid_resume, quest, resuming};
+pub use cells::{Quest, cells, handed_on, mapped, mid_resume, quest, resuming};
 pub use locked::read as unlocked;
 pub use misses::{
     BLIND, FINDINGS, HELD, Lives, SAID_FIXED, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED,
