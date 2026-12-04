@@ -4718,5 +4718,18 @@ pub(crate) mod tests {
             Ok("the-plain"),
             "nor a cutter that costs for a zone a free machine takes"
         );
+        // #787 F1, F6 and F16: between two that cost in different
+        // currencies the code decides before the amount, and before a
+        // tree the node would rather.
+        let mut dearer = offer("the-dearer", "9.00", None, &["work"]);
+        dearer.costs.currency = "EUR".to_owned();
+        let codes = [cutting("a-cutter", "0.50"), dearer];
+        for rather in [false, true] {
+            assert_eq!(
+                to_make(&work, rather, &codes, &[]).map(|chosen| chosen.shape.as_str()),
+                Ok("the-dearer"),
+                "the earlier currency's code, though it costs more and the other cuts trees"
+            );
+        }
     }
 }

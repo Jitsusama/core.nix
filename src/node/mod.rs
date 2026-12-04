@@ -41801,6 +41801,10 @@ esac
     // #774 round 2 F17, F22, F18, F23 and F26: a zoned start no linked
     // machine takes is made one cutting its tree among free offers, and
     // among offers that cost, one cutting it only at no greater price.
+    // Pinned here too, since they are the same judgement: a start with no
+    // zone, or one no cut may be given, is made a cutter no sooner than
+    // the plain offer at its price; and a start that never said it may
+    // cost is told of the offer it would have been made of.
     #[tokio::test]
     async fn a_zoned_start_made_a_machine_is_made_a_cutter_at_no_greater_price() {
         let pair = |plain: &str, cutter: &str| {
@@ -41831,11 +41835,12 @@ esac
         );
         // #775 round 2 F1, F7 and F12: only a zone a cut may be given
         // would rather a cutter, so any other start is made by name.
-        for none in [None, Some("../rows")] {
+        for uncut in [None, Some("../rows")] {
             assert_eq!(
-                made_of(asked(none, true), &pair("0.50", "0.50")).await,
+                made_of(asked(uncut, true), &pair("0.50", "0.50")).await,
                 "a-plain\n",
-                "a start carrying {none:?} is made a cutter as any other at its price"
+                "a start carrying {uncut:?} has no tree weighed for it, so the cutter isn't made \
+                 over the plain offer at its price"
             );
         }
         // #775 round 2 F8: the offer a start that never said it may cost
@@ -41884,7 +41889,13 @@ esac
         let refused = ask(socket.clone(), Request::Start(asked))
             .await
             .expect_err("the stand-in makes nothing");
-        (refused, fs::read_to_string(told).unwrap_or_default())
+        // No file is no make asked; any other failure to read it isn't.
+        let made = match fs::read_to_string(&told) {
+            Ok(made) => made,
+            Err(absent) if absent.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(other) => panic!("what the provider was asked to make is read: {other}"),
+        };
+        (refused, made)
     }
 
     /// The shape a node alone asks its provider to make for `asked`, of
