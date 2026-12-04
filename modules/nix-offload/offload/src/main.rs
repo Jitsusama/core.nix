@@ -1957,8 +1957,8 @@ impl Kept {
 /// The lender's folder a build goes to: `more`, the second's, while the
 /// first's builder is full or doesn't answer, as `there::to_second`
 /// decides, or runs as many builds as it takes at once, as
-/// `there::slots_spill` decides, else `first`. A build waits for the first while none stands,
-/// as it always has, but not while one stands that root doesn't vouch
+/// `there::slots_spill` decides, else `first`. A build waits for the
+/// first while none stands, as it always has, but not while one stands that root doesn't vouch
 /// for yet and the second's does: it would wait on root with the second
 /// idle. Says too whether both stand full, as `there::both_full` decides,
 /// so what's left may go to an idle VM builder instead, and the pressures
@@ -1995,10 +1995,10 @@ fn more_than(
         Some(waits) if waits >= there::FULL => {
             let second = second();
             let full = there::both_full(Some(waits), &second);
-            let read = Some(there::Pressures {
-                first: Some(waits),
-                second: there::Pressures::of_second(&second),
-            });
+            let read = Some(there::Pressures::by_cpu(
+                Some(waits),
+                there::Pressures::of_second(&second),
+            ));
             if there::to_second(Some(waits), &second) {
                 eprintln!(
                     "nix-offload: the lent builder's tasks wait {waits:.0}% of the time for its \
@@ -2010,10 +2010,10 @@ fn more_than(
         }
         None => {
             let second = second();
-            let read = Some(there::Pressures {
-                first: None,
-                second: there::Pressures::of_second(&second),
-            });
+            let read = Some(there::Pressures::by_cpu(
+                None,
+                there::Pressures::of_second(&second),
+            ));
             if there::to_second(None, &second) {
                 eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
                 return (more.to_owned(), false, read);
@@ -2024,11 +2024,22 @@ fn more_than(
         // there waits for one (`there::slots_spill`).
         Some(waits) if there::full_slots(&stands, scratch, "ssh").is_some() => {
             let second = second();
+            // Kept as read, so the journal tells a stay from a spill.
+            let mut second_slots = None;
+            let spills = there::slots_spill(&second, || {
+                let slots = standing(more).map_or(there::Slots::Unread, |store| {
+                    there::slots_on(&store, scratch, "ssh")
+                });
+                second_slots = Some(slots);
+                slots == there::Slots::Free
+            });
             let read = Some(there::Pressures {
                 first: Some(waits),
                 second: there::Pressures::of_second(&second),
+                first_slots_full: true,
+                second_slots,
             });
-            if there::slots_spill(&second) {
+            if spills {
                 eprintln!(
                     "nix-offload: the lent builder runs as many builds as it takes at once, so \
                      this goes to a second"
@@ -2040,10 +2051,7 @@ fn more_than(
         Some(waits) => (
             first.to_owned(),
             false,
-            Some(there::Pressures {
-                first: Some(waits),
-                second: None,
-            }),
+            Some(there::Pressures::by_cpu(Some(waits), None)),
         ),
     }
 }
