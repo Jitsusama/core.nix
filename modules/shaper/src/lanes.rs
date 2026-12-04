@@ -436,27 +436,10 @@ impl Lanes {
             straight.waiting(self.lately(self.pressed_at.0)),
             inside.waiting(self.lately(self.pressed_at.1)),
         );
-        // The nodes' floor comes off first, never past half the rate nor
-        // into what Joel needs on his two lanes, nor into the model
-        // relay's least lane past his part in the VPN, as the room past
-        // agents' quarter must hold it; the three lanes share what it
-        // leaves. Taken before the relay's, on 4 December from 02:38 the
-        // nodes' relinks held their whole floor while the relay's calls
-        // went from a 2.1 s median to 5.5 to 7.9, since the VPN's own CAKE
-        // is held to its split and can't borrow what the nodes leave.
+        // The nodes' floor comes off first (`nodes_taken`); the three
+        // lanes share what it leaves.
         let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
-        let relay_past = (seen.relay_lane - need(seen.joel_vpn)).max(0.0);
-        let past_agents = if beside || within {
-            1.0 - AGENTS_FLOOR
-        } else {
-            1.0
-        };
-        let nodes = seen
-            .nodes
-            .min(seen.rate / 2.0)
-            .min(seen.rate - joel_needs)
-            .min(seen.rate - (joel_needs + relay_past) / past_agents)
-            .max(0.0);
+        let nodes = nodes_taken(seen, beside || within);
         let rate = seen.rate - nodes;
         if rate <= 0.0 {
             self.share = None;
@@ -634,6 +617,25 @@ impl Lanes {
 }
 
 /// What Joel needs on a lane past what he carried there, in kbit/s.
+/// What the split takes off `seen`'s rate for the nodes' floor, in
+/// kbit/s, with agents waiting or not, `waiting`: never past half the
+/// rate nor into what Joel needs on his two lanes, nor into the model
+/// relay's least lane past his part in the VPN, as the room past agents'
+/// quarter must hold it. Taken before the relay's, on 4 December from
+/// 02:38 the nodes' relinks held their whole floor while the relay's
+/// calls went from a 2.1 s median to 5.5 to 7.9, since the VPN's own CAKE
+/// is held to its split and can't borrow what the nodes leave.
+fn nodes_taken(seen: &Seen, waiting: bool) -> f64 {
+    let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
+    let relay_past = (seen.relay_lane - need(seen.joel_vpn)).max(0.0);
+    let past_agents = if waiting { 1.0 - AGENTS_FLOOR } else { 1.0 };
+    seen.nodes
+        .min(seen.rate / 2.0)
+        .min(seen.rate - joel_needs)
+        .min(seen.rate - (joel_needs + relay_past) / past_agents)
+        .max(0.0)
+}
+
 fn need(carried: f64) -> f64 {
     carried * HEADROOM + JOEL_LEAST
 }
