@@ -306,14 +306,24 @@ pub fn fenced(dir: &Path, id: &str) -> PathBuf {
 }
 
 /// Says the hold `id` in `dir` was started in the fence `kind`, for
-/// [`fenced_in`] to read back for as long as it is held.
+/// [`fenced_in`] to read back for as long as it is held. A hold's id is
+/// made anew for each start ([`new_id`]) and its holder takes the file
+/// away before its program first runs, so none says an earlier start's
+/// fence; one that can't be written whole is taken away too, so a part
+/// of it never says a fence.
 ///
 /// # Errors
 ///
 /// When its file can't be written, so nothing says which fence it is in.
 pub fn say_fenced(dir: &Path, id: &str, kind: crate::declared::Kind) -> io::Result<()> {
     let said = serde_json::to_vec(&kind)?;
-    fs::write(fenced(dir, id), said)
+    let file = fenced(dir, id);
+    let written = fs::write(&file, said);
+    if written.is_err() {
+        // Gone already, or never made: either way it says nothing.
+        let _ = fs::remove_file(&file);
+    }
+    written
 }
 
 /// The fence the node said it started the hold `id` in `dir` in

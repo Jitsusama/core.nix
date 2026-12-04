@@ -9,14 +9,19 @@
 //! the fence that hold started in is the node's own word, written beside
 //! the hold as it started ([`crate::hold::say_fenced`]). That word is
 //! the node's alone only where its sessions run as an account of their
-//! own, which can't write the folder of holds, so only there is it
-//! heeded. A hold in the strict fence, which reads strangers' text, one
-//! the node said no fence of, and any hold where sessions run as the
-//! node's account read as before: their own machine's cells alone
-//! ([`super::cells`]), since what a strict session reads a stranger may
-//! be told (WCJQSG f0b41a8a, for Joel; his to reverse).
+//! own and no other account may change the folder of holds or any
+//! above it, so only there is it heeded. A hold in the strict fence,
+//! which reads strangers' text, one whose session says or was seen to
+//! run strict since, one the node said no fence of, and any hold where
+//! sessions run as the node's account read as before: their own
+//! machine's cells alone ([`super::cells`]), since what a strict session
+//! reads a stranger may be told (WCJQSG f0b41a8a, for Joel; his to
+//! reverse). Every fence on a room runs as the one account, so code a
+//! strict hold gets a fenced hold's program to run reads as that hold
+//! does: that is shut where the fences are, never here.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -29,6 +34,7 @@ use super::super::{BUILDER, Counts, Shared, Vouched, formed, team, woven, write}
 use super::own;
 use crate::daemon;
 use crate::declared::Kind;
+use crate::mesh::HELD_AS;
 use crate::placement::Work;
 use crate::receptor;
 use crate::store::Store;
@@ -100,10 +106,22 @@ impl First {
     }
 }
 
-/// The hold process `pid` runs in and the fence the node started it in,
-/// where it reads the realm; or why it reads its own machine's cells
-/// alone, in one line.
-fn reader<S: Store>(shared: &Shared<S>, pid: i32) -> Result<(String, Kind), String> {
+/// The process that asks, as the kernel named it when its connection
+/// opened, and when it started, where that could be read then: a number
+/// is taken again once its process ends, so only the two together name
+/// the process that connected.
+pub(super) type Asker = (i32, Option<u64>);
+
+/// The hold the process `asker` names runs in and the fence the node
+/// started it in, where it reads the realm; or why it reads its own
+/// machine's cells alone, in one line. It is judged once, as its
+/// connection's first line is read, and reads for as long as that
+/// connection stays, a watch included, so a connection a fenced hold's
+/// own program hands on still reads.
+pub(super) fn reader<S: Store>(
+    shared: &Shared<S>,
+    (pid, started): Asker,
+) -> Result<(String, Kind), String> {
     let held = own::hold_of(&shared.held, pid, &shared.processes)?;
     let alone = "so it reads its own machine's cells alone";
     if !shared.starts_apart {
@@ -112,29 +130,109 @@ fn reader<S: Store>(shared: &Shared<S>, pid: i32) -> Result<(String, Kind), Stri
              fence, {alone}; the realm is read on the node's own socket"
         ));
     }
-    match crate::hold::fenced_in(&shared.held, &held) {
-        Some(kind) if kind < Kind::Strict => Ok((held, kind)),
-        Some(_) => Err(format!("{held} runs in the strict fence, {alone}")),
-        None => Err(format!(
-            "this node said no fence it started {held} in, as of one held before it said \
-             them, {alone}"
-        )),
+    let said = crate::hold::fenced(&shared.held, &held);
+    if let Err(why) = nodes_alone(&said) {
+        return Err(format!(
+            "{why}, so nothing there says {held}'s fence as this node's own word, {alone}"
+        ));
+    }
+    let kind = match crate::hold::fenced_in(&shared.held, &held) {
+        Some(kind) if kind < Kind::Strict => kind,
+        Some(_) => return Err(format!("{held} runs in the strict fence, {alone}")),
+        None => {
+            return Err(format!(
+                "this node said no fence it started {held} in, as of one held before it said \
+                 them or one whose start it was stopped in, {alone}"
+            ));
+        }
+    };
+    // Never looser than its session says or was seen in since, as a
+    // session may switch its fence on after its pi began.
+    since(shared, &held).map_err(|why| format!("{why}, {alone}"))?;
+    // The process judged is the one that connected only where it started
+    // when that one did: read again now that all else is judged, as the
+    // node's own socket does, so one that took a dead asker's number
+    // after any of it was read is refused too.
+    if started.is_none() || super::super::started_at(Some(pid), &shared.processes) != started {
+        return Err(format!(
+            "the process that asked can't be told from one that took its number since, {alone}"
+        ));
+    }
+    Ok((held, kind))
+}
+
+/// Whether the file at `said`, in the folder of holds, is this node's
+/// word alone, or why not: itself this account's, and its folder and
+/// each folder above it this account's or the system's, which no other
+/// account may change; a folder others may write only as `/tmp` lets
+/// them, each keeping what it made, counts where it isn't the folder of
+/// holds itself. A session's account that could write there, or swap a
+/// folder above, could say any fence for its own hold.
+fn nodes_alone(said: &Path) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let own = rustix::process::geteuid().as_raw();
+    let folder = said.parent().unwrap_or(said);
+    for above in folder.ancestors() {
+        let Ok(found) = std::fs::metadata(above) else {
+            return Err(format!("{} can't be read", above.display()));
+        };
+        let kept = above != folder && found.mode() & 0o1000 != 0;
+        if (found.uid() != own && found.uid() != 0) || (found.mode() & 0o022 != 0 && !kept) {
+            return Err(format!("{} may be changed by others", above.display()));
+        }
+    }
+    match std::fs::symlink_metadata(said) {
+        Ok(found) if found.uid() != own => Err(format!("{} is another's", said.display())),
+        // One that isn't there says nothing, which its reader tells.
+        _ => Ok(()),
     }
 }
 
+/// Whether no session whose presence says it runs in the hold `held`
+/// says it runs strict, or was seen to since it began; or why not.
+fn since<S: Store>(shared: &Shared<S>, held: &str) -> Result<(), String> {
+    let sessions = daemon::Holds::records(shared, "session").unwrap_or_default();
+    for session in sessions.values().map(daemon::Record::value) {
+        let within = session.pointer(&format!("/presence/{HELD_AS}"));
+        if within.and_then(Value::as_str) != Some(held) {
+            continue;
+        }
+        let claimed = session
+            .pointer("/presence/fence")
+            .and_then(|kind| serde_json::from_value::<Kind>(kind.clone()).ok())
+            .unwrap_or(Kind::None);
+        let seen = session["id"]
+            .as_str()
+            .map_or(Ok(Kind::None), |id| shared.fences.strictest(id));
+        match seen {
+            Ok(seen) if seen.max(claimed) < Kind::Strict => {}
+            Ok(_) => {
+                return Err(format!(
+                    "{held}'s session has run in the strict fence since it started"
+                ));
+            }
+            Err(why) => return Err(format!("{why}, so {held}'s session may have run strict")),
+        }
+    }
+    Ok(())
+}
+
 /// Answers the read `first` opens with, and each after it on `lines`,
-/// for process `pid`, until it hangs up or asks anything else; one that
+/// for the process `asker` names, until it hangs up or asks anything else; one that
 /// may not read the realm is refused once and hung up on.
 pub(super) async fn keep<S: Store>(
     first: First,
     shared: &Shared<S>,
-    pid: i32,
+    asker: Asker,
     mut lines: Lines<BufReader<OwnedReadHalf>>,
     mut writing: OwnedWriteHalf,
 ) {
-    let (held, kind) = match reader(shared, pid) {
+    let (held, kind) = match reader(shared, asker) {
         Ok(reader) => reader,
         Err(why) => {
+            // Said here too, so the node's log tells why a seat reads
+            // nothing of the realm.
+            said!("a worker's session was refused the realm: {why}");
             // A client that hung up already hears nothing either way.
             let _ = match first {
                 First::Wire(_) => write(&mut writing, &Reply::Err(why)).await,
@@ -161,6 +259,12 @@ pub(super) async fn keep<S: Store>(
     let mut node = shared.clone();
     node.client = None;
     node.client_started = None;
+    // A read keeps nothing: a placement asked here isn't one the
+    // placements' log tells its monitor of.
+    node.placements = None;
+    // Which hold reads and what it first read, once for the connection,
+    // never a line for each ask.
+    said!("the worker's session in {held} reads {}", read.reads());
     node.vouched = Some(Arc::new(Vouched {
         by: By::Agent(kind),
         charged: None,
@@ -168,7 +272,6 @@ pub(super) async fn keep<S: Store>(
         sprouted_from: None,
     }));
     loop {
-        said!("the worker's session in {held} reads {}", read.reads());
         let reply = match read {
             Wire::Sessions => node.answer(Request::Sessions),
             Wire::Machines => node.answer(Request::Machines),
@@ -214,8 +317,12 @@ impl<S: Store> daemon::Holds for Listed<S> {
         LISTED.contains(&kind).then(|| self.0.told(kind)).flatten()
     }
 
+    /// That the node answers, and nothing of its sources, which name
+    /// kinds, files and failures beyond what is listed here.
     fn health(&self) -> Map<String, Value> {
-        self.0.health()
+        let mut health = self.0.health();
+        health.retain(|said, _| ["version", "domain", "state"].contains(&said.as_str()));
+        health
     }
 
     fn built(&self) -> Option<&daemon::Built> {
@@ -231,11 +338,13 @@ impl<S: Store> daemon::Holds for Listed<S> {
     }
 
     fn readies(&self, kind: &str) -> bool {
-        self.0.readies(kind)
+        LISTED.contains(&kind) && self.0.readies(kind)
     }
 
     fn ready(&self, kind: &str) {
-        self.0.ready(kind);
+        if LISTED.contains(&kind) {
+            self.0.ready(kind);
+        }
     }
 }
 

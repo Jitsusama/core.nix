@@ -110,11 +110,16 @@ enum Said {
     Started(Started),
     /// The cells of this machine: the node's realm, and its records of
     /// the sessions here and of this machine, as the daemon interface
-    /// lists them.
+    /// lists them; and whether the hold that asked reads the realm
+    /// whole ([`reads`]), or why it reads this machine `alone`.
     Cells {
         realm: String,
         sessions: Vec<Value>,
         machines: Vec<Value>,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        whole: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        alone: Option<String>,
     },
 }
 
@@ -245,12 +250,15 @@ pub(super) async fn serve<S: Store>(
         let _ = write(&mut writing, &refused).await;
         return;
     };
+    // When it started, read before it says anything, so a process that
+    // later takes its number isn't read as it ([`reads`]).
+    let client = (pid, super::started_at(Some(pid), &shared.processes));
     let mut lines = BufReader::new(reading).lines();
     let Ok(Some(line)) = lines.next_line().await else {
         return;
     };
     if let Some(read) = reads::First::of(&line) {
-        return reads::keep(read, &shared, pid, lines, writing).await;
+        return reads::keep(read, &shared, client, lines, writing).await;
     }
     match serde_json::from_str::<Asked>(&line) {
         Ok(Asked::Presence { presence }) => {
@@ -307,7 +315,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::Cells(named)) => {
-            let reply = cells::here(&shared, pid, &named);
+            let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::Lend(asked)) => {
