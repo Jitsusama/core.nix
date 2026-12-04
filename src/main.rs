@@ -1595,8 +1595,10 @@ struct Sharing {
     /// `--within`.
     #[arg(long, requires = "to")]
     wait: bool,
-    /// How many seconds to wait at most.
-    #[arg(long, requires = "wait", default_value_t = 120)]
+    /// How many seconds to wait at most. Past 120, a linked
+    /// node slow to say it holds the quest is given them all;
+    /// at 120 or under it is given 30.
+    #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
     within: u64,
     /// Gives the quest to `--to`, a worker, to write as well as read, so
     /// what a session there writes of its record comes home: each file
