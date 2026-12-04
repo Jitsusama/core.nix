@@ -17,11 +17,16 @@
 //! no end yet and is left for the run writing it. Bringing them is never
 //! the run's to fail on: a copy that fails is said, and the run's status
 //! stands.
+//!
+//! A machine that builds for itself keeps that file itself, and the
+//! daily read looks only at `changed-runs.jsonl`, so until 4 December it
+//! saw none of such a machine's gates. A run here adds its lines the
+//! same way ([`length_here`], [`bring_here`]).
 
 use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::there::{self, Builder, Sending};
 
@@ -74,6 +79,52 @@ pub fn bring(lent: &Builder, scratch: &Path, from: Option<u64>, home: &Path) {
         }
         Ok((ran, _)) => couldnt(&format!("reading it there exited {}", ran.status)),
         Err(why) => couldnt(&why),
+    }
+}
+
+/// The file of runs changed-checks keeps on this machine, under XDG's
+/// state folder `state`.
+fn near(state: &Path) -> PathBuf {
+    state.join("changed-checks/runs.jsonl")
+}
+
+/// How long the file of runs under `state` is before a run here: nothing
+/// where none has kept one yet, or none when it couldn't be read.
+pub fn length_here(state: &Path) -> Option<u64> {
+    match fs::metadata(near(state)) {
+        Ok(found) => Some(found.len()),
+        Err(why) if why.kind() == io::ErrorKind::NotFound => Some(0),
+        Err(_) => None,
+    }
+}
+
+/// Adds to `home` the lines past `from` in the file of runs under
+/// `state`, as [`bring`] does a builder's, saying why when it can't.
+pub fn bring_here(state: &Path, from: Option<u64>, home: &Path) {
+    let couldnt = |why: &dyn std::fmt::Display| {
+        eprintln!(
+            "nix-offload: couldn't keep changed-checks' runs here with the rest in {}: {why}",
+            home.display()
+        );
+    };
+    let Some(from) = from else {
+        couldnt(&"its length before the run couldn't be read");
+        return;
+    };
+    let added = || -> io::Result<String> {
+        let mut file = match fs::File::open(near(state)) {
+            Ok(file) => file,
+            // A run that kept nothing, as one refused at once, leaves none.
+            Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(String::new()),
+            Err(why) => return Err(why),
+        };
+        file.seek(SeekFrom::Start(from))?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    if let Err(why) = added().and_then(|found| kept(&found, home)) {
+        couldnt(&why);
     }
 }
 

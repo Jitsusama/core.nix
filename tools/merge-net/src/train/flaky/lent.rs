@@ -92,7 +92,7 @@ fn build(
         [one] => (*one).to_owned(),
         many => format!("its {} checks", many.len()),
     };
-    println!(
+    say!(
         "merge-net: the train builds {named} again at {}, its words in {}",
         short(commit),
         log.display()

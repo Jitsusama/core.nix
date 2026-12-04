@@ -31,6 +31,24 @@ let
     ];
     text = builtins.readFile ./sweep-room.sh;
   };
+  # The slices whose stalls a sweep waits out, where Joel's apps, his
+  # desktop and the agents run, under the account's manager. Not the work
+  # he started in a terminal and waits on, which the sorter moves into
+  # jobs-awaited.slice: that sits under the jobs' slice and its weight of
+  # 1, so its stalls count the same throttled waits the machine's figure
+  # did, and beside the sweep's own slice it already weighs ten to one.
+  # The agents' memory stall counts their own ceiling too, which the
+  # sweep, charged to its own slice, doesn't press on; it read 0.2% on 4
+  # December against the 3.5% mark, and a skip names the slice, so a
+  # ceiling that holds the sweep back shows in its journal.
+  sweepYieldsTo =
+    lib.concatMapStringsSep ":"
+      (slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}")
+      [
+        "app.slice"
+        "session.slice"
+        "agents.slice"
+      ];
   sweepProviders = config.jitsusama.pi.sweep.providerModules;
   # Whether pi's SSH agent proxy runs here, as home.nix and host.nix decide
   # it, so the sweep is pointed at its socket only where there is one.
@@ -190,9 +208,13 @@ in
         # starts at once. A condition, so its skip leaves
         # the unit unfailed; the wait starts the sweep if it fails itself.
         # A sweep started by hand on a stalled machine waits and may skip
-        # too, ending without a failure; its journal says which.
+        # too, ending without a failure; its journal says which. The
+        # stalls it reads are those of the slices Joel's apps, his desktop
+        # and the agents run in, as sweepYieldsTo says, since the machine's
+        # count the waits of the background's own capped reads, the
+        # sweep's beside them.
         ExecCondition = lib.concatStringsSep " " [
-          "${lib.getExe sweepRoom} /proc/pressure /proc/meminfo 900 30"
+          "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
         ];
         # At systemd's weight of 100 for the disk, level with a unit

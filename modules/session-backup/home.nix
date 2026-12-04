@@ -187,7 +187,7 @@ in
         description = ''
           The most a copy sends in a minute while Joel is at the machine or
           in a call; while he's away it goes as fast as the line takes it.
-          The default is about a tenth of a home line's upload: one run sent
+          The default is under a tenth of a home line's upload: one run sent
           254 MB in ten minutes on 3 December, up to 39 MB a minute, while
           a call shared the line. Null never paces a copy.
         '';

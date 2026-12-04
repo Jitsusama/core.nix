@@ -65,10 +65,15 @@
 //! Long because one ride, from boarding through each run to landing, is
 //! read here in order; its parts that stand alone are modules below.
 
+// The ride says its words with `say`, never printed: a print panics
+// where the log can't take it, which ended a ride on a full disk.
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -76,6 +81,17 @@ use serde_json::{Value, json};
 use crate::state::short;
 use right_of_way::Ended;
 pub use right_of_way::gives_way;
+
+/// Say a line in the train's log, written rather than printed: `println`
+/// panics when its write fails, and a full disk under the log, which
+/// shares a folder with the riders' reasons and the record, ended the
+/// ride at a word about a rider before the rider left. A word the log
+/// can't take is lost and the ride goes on.
+macro_rules! say {
+    ($($words:tt)*) => {
+        $crate::train::say_line(::std::format_args!($($words)*))
+    };
+}
 
 mod apart;
 mod excused;
@@ -127,6 +143,12 @@ pub enum Seat {
     Rides,
     /// It fell off at this head, for the reason given: it runs again alone.
     Fell(String),
+}
+
+/// Write `words` on a line of the train's log, as `say` words them,
+/// losing them where the log can't take them.
+fn say_line(words: std::fmt::Arguments) {
+    let _ = writeln!(io::stdout(), "{words}");
 }
 
 /// The train's folder in the net's state folder `root`.
@@ -230,40 +252,156 @@ fn leave(root: &Path, head: &str, how: Left) {
     }
 }
 
+/// Take the rider at `head` off the train as it left `how`, only once
+/// its line is kept, saying whether it is off: for a rider whose reason
+/// wasn't kept, whose line is then the one trace of its fall. Its line
+/// comes first here, so one whose file then stays is counted again when
+/// it truly leaves, which a disk that takes a line and no removal isn't
+/// known to do.
+fn leave_traced(root: &Path, head: &str, how: Left) -> bool {
+    let boarded = boarded_at(root, &[head.to_owned()]);
+    if !riders_folder(root).join(format!("{head}.json")).exists() {
+        return true;
+    }
+    keep_left(root, head, &boarded, how) && {
+        alight(root, head);
+        true
+    }
+}
+
+/// What a fall whose reason wasn't kept, for `error`, says of the rider
+/// at `head` that fell as `why`: whether it `left`, and whether a part
+/// of its reason `stays` where it couldn't be taken away.
+fn unkept_said(head: &str, why: &str, error: &io::Error, left: bool, stays: bool) -> String {
+    let then = match (left, stays) {
+        (false, _) => {
+            "and neither was its line, so it stays aboard rather than leave with no \
+             trace, and rides the next run"
+        }
+        (true, false) => "so a ready of it boards again",
+        (true, true) => {
+            "and what was written of it couldn't be taken away, so a ready of it reads \
+             that part until it is removed"
+        }
+    };
+    format!("why the rider {head} fell wasn't kept, {then}: {error}; it fell as {why}")
+}
+
+/// A rider whose fall left no trace, so it stays aboard the train under
+/// `root`: its head, why it fell and what its run knew of it.
+struct Untraced {
+    root: PathBuf,
+    head: String,
+    why: String,
+    fell: landed::InHand,
+}
+
+/// The falls of this ride that left no trace, tried again before each
+/// run. They are kept in the ride itself, since the disk that refused
+/// the trace would refuse a note of it too: a ride that starts again
+/// knows none of them, and its rider rides once more.
+static UNTRACED: Mutex<Vec<Untraced>> = Mutex::new(Vec::new());
+
+/// The falls that left no trace, whatever a panic left of them.
+fn untraced() -> MutexGuard<'static, Vec<Untraced>> {
+    UNTRACED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Note whether the fall of the rider at `head` under `root`, for `why`
+/// with `fell` kept of it, `left` a trace, saying whether it is newly
+/// one that didn't: that one is kept in hand to try again, and one that
+/// did is let go.
+fn note_untraced(root: &Path, head: &str, why: &str, fell: Fell, left: bool) -> bool {
+    let mut falls = untraced();
+    let at = falls
+        .iter()
+        .position(|fall| fall.root == root && fall.head == head);
+    match (left, at) {
+        (true, Some(at)) => {
+            falls.remove(at);
+            false
+        }
+        (false, None) => {
+            falls.push(Untraced {
+                root: root.to_path_buf(),
+                head: head.to_owned(),
+                why: why.to_owned(),
+                fell: fell.in_hand(head),
+            });
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Try again each fall under `root` that left no trace, saying whether
+/// one still leaves none. The ride starts no run while one does: its
+/// rider, still aboard, would ride that run and fall from it the same
+/// way, a gate run each time on a disk that can keep none of it, and
+/// once its pull request read closed it would step off untraced.
+fn falls_again(root: &Path) -> bool {
+    let again: Vec<(String, String, landed::InHand)> = untraced()
+        .iter()
+        .filter(|fall| fall.root == root)
+        .map(|fall| (fall.head.clone(), fall.why.clone(), fall.fell.clone()))
+        .collect();
+    for (head, why, fell) in &again {
+        let _ = fall(root, head, why, fell.fell());
+    }
+    untraced().iter().any(|fall| fall.root == root)
+}
+
 /// Take the rider at `head` off the train for `why`, so `ready` runs it
 /// again alone, the record keeping what its run knew of it (`fell`). It
 /// leaves, its line is kept and its asker is told though its reason
 /// can't be written, as on a full disk: left aboard it rode the next run
 /// too, and once its pull request closed it read as stepped off, naming
-/// nobody. A reason not kept whole is taken away, and is said with its
-/// words last of all, written rather than printed: a full disk under the
-/// train's log would panic `eprintln` before the rider left.
+/// nobody. A reason not kept whole is taken away. Where its line can't
+/// be kept either, it stays aboard: off the train with neither it had
+/// left no trace, and its asker, told at boarding to push nothing, had
+/// nothing to ask again by. Its asker is told so, once, in place of
+/// being told it fell, and its fall is tried again before each run
+/// (`falls_again`), which the ride waits on. What wasn't
+/// kept is said last of all, written rather than printed: a full disk
+/// under the train's log would panic `eprintln` before the rider left.
 ///
 /// # Errors
 ///
-/// When its reason can't be written, so a `ready` of it boards again.
+/// When its reason can't be written, saying what became of the rider:
+/// a `ready` of it boards again, or reads the part of its reason that
+/// couldn't be taken away, or it stays aboard.
 fn fall(root: &Path, head: &str, why: &str, fell: Fell) -> io::Result<()> {
     let reason = fell_folder(root).join(head);
     let written =
         fs::create_dir_all(fell_folder(root)).and_then(|()| fs::write(&reason, format!("{why}\n")));
-    if written.is_err() {
-        let _ = fs::remove_file(&reason);
-    }
     // Read before leaving, which takes the rider's file.
     let rider = rider_at(root, head);
-    leave(root, head, Left::Fell(fell));
-    if let Some(rider) = rider {
-        let word = told::fell_word(head, &rider.branch, why);
+    let (left, unkept) = match written {
+        Ok(()) => {
+            leave(root, head, Left::Fell(fell));
+            (true, None)
+        }
+        Err(error) => {
+            let _ = fs::remove_file(&reason);
+            let stays = fs::symlink_metadata(&reason).is_ok();
+            let left = leave_traced(root, head, Left::Fell(fell));
+            (left, Some(unkept_said(head, why, &error, left, stays)))
+        }
+    };
+    let newly = note_untraced(root, head, why, fell, left);
+    if let Some(rider) = rider.filter(|_| left || newly) {
+        let word = if left {
+            told::fell_word(head, &rider.branch, why)
+        } else {
+            told::stays_word(head, &rider.branch, why)
+        };
         told::tell(root, rider.tell.as_deref(), &word);
     }
-    if let Err(error) = &written {
-        let _ = writeln!(
-            io::stderr(),
-            "merge-net: why the rider {head} fell wasn't kept, so a ready of it boards \
-             again: {error}; it fell as {why}"
-        );
-    }
-    written
+    let Some(said) = unkept else {
+        return Ok(());
+    };
+    let _ = writeln!(io::stderr(), "merge-net: {said}");
+    Err(io::Error::other(said))
 }
 
 /// Tell the asker of each of `heads`, as they rode under `root` before
@@ -453,7 +591,7 @@ pub fn fell_said(head: &str) -> Option<String> {
 /// `ended` so does, saying so in the train's log.
 fn way(root: &Path, ended: &Ended) {
     if let Some(said) = right_of_way::follow(root, ended, crate::state::now()) {
-        println!("merge-net: {said}");
+        say!("merge-net: {said}");
     }
 }
 
@@ -564,18 +702,18 @@ fn begin(root: &Path, handed_over: bool) {
 /// riders waiting on an asker.
 fn go_on_as_installed(root: &Path) {
     if let Some(newer) = newer(root, std::env::current_exe(), handed().as_deref()) {
-        println!(
+        say!(
             "merge-net: another merge-net is installed, so the train goes on as {}",
             newer.display()
         );
-        println!("merge-net: {}, so it goes on as it is", hand_over(&newer));
+        say!("merge-net: {}, so it goes on as it is", hand_over(&newer));
     }
 }
 
 /// Say in the train's log that it runs changed-checks at `candidate`,
 /// which merged the heads `merged`.
 fn say_it_runs(candidate: &str, merged: &[String]) {
-    println!(
+    say!(
         "merge-net: the train runs changed-checks at {} over {}",
         short(candidate),
         merged
@@ -619,7 +757,7 @@ fn fall_conflicting(
 /// next candidate, cut once this one ends.
 fn open_the_run(root: &Path, began: u64, log: &Path) {
     right_of_way::run_begins(root, began, log);
-    println!(
+    say!(
         "merge-net: the train's run is clear, so a change that would merge alone boards it \
          until the run ends"
     );
@@ -650,7 +788,7 @@ fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
     let Some(first) = held() else {
         return false;
     };
-    println!(
+    say!(
         "merge-net: {}, so the train starts no run until it goes",
         first.why
     );
@@ -679,9 +817,14 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
     loop {
+        if falls_again(&root) {
+            say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
+            std::thread::sleep(UNTAKEN_PAUSE);
+            continue;
+        }
         let waiting = riders(&root);
         if waiting.is_empty() {
-            println!("merge-net: no one waits on the train");
+            say!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
         }
         if waits_while_held(|| net_held(&root)) {
@@ -696,9 +839,8 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
         splitting.aboard(&heads);
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
-        let known = aboard.mergings;
-        let (mergings, ahead) = this_run(&root, &waiting, known.clone(), &mut splitting);
-        if mergings.is_empty() {
+        let turn = this_run(&root, &waiting, aboard.mergings, &mut splitting);
+        if turn.takes.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
             if aboard.waited {
@@ -706,14 +848,14 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        let (base, done) = cut_on_main(&root, &git, &mergings)?;
+        let (base, done) = cut_on_main(&root, &git, &turn.takes)?;
         if done.merged.is_empty() {
             continue;
         }
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
-        let run = Run::of(&mergings, &done.merged, began).knowing(&known);
+        let run = turn.run(&done.merged, began);
         if splitting.clear() {
             open_the_run(&root, began, &log);
         }
@@ -730,7 +872,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             // recuts as one (`excused`).
             Gated::Passed => {}
             Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
-            Gated::Red if ahead.is_some() => {
+            Gated::Red if turn.ahead.is_some() => {
                 fall_ahead(&root, &candidate, &log, &run, &mut splitting);
                 continue;
             }
@@ -749,33 +891,52 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         // reverting all three of a run's. Each line until the one saying it
         // ends is the landing's, and a train stopped between leaves it
         // unended, so an outside merge waits on.
-        println!("merge-net: the train lands {} on main", short(&candidate));
+        say!("merge-net: the train lands {} on main", short(&candidate));
         let landing = land(
             &checkout,
             &git,
             &GitHub { slug: slug.clone() },
             &base,
             &candidate,
-            &mergings,
+            &turn.takes,
             &done.merged,
         );
         // Held through the landing, whose recuts a change merged alone
         // would send back to run again.
         right_of_way::run_ends(&root);
         after_landing(&root, landing, &run, &mut splitting);
-        println!("merge-net: the landing of {} ends", short(&candidate));
+        say!("merge-net: the landing of {} ends", short(&candidate));
     }
 }
 
-/// Of the riders the train could cut, `mergings`, of those `waiting`,
-/// the ones this run takes, and the urgent rider riding ahead of a
+/// A turn of the ride: every rider it could cut (`known`), those of them
+/// its run takes (`takes`), and the urgent rider riding ahead of a
 /// search, when one does ([`Splitting::ahead`]).
+struct Turn {
+    known: Vec<Merging>,
+    takes: Vec<Merging>,
+    ahead: Option<String>,
+}
+
+impl Turn {
+    /// This turn's run, begun at `began`, whose candidate merged
+    /// `merged`. The ride and its tests both make a run here, so neither
+    /// can pair what the run took with other than what its turn knew: a
+    /// rider the run left behind falls named all the same.
+    fn run<'a>(&'a self, merged: &'a [String], began: u64) -> Run<'a> {
+        Run::of(&self.takes, merged, began).knowing(&self.known)
+    }
+}
+
+/// The turn of the riders the train could cut, `known`, of those
+/// `waiting`: the ones this run takes, as `splitting` narrows them.
 fn this_run(
     root: &Path,
     waiting: &[Rider],
-    mut mergings: Vec<Merging>,
+    known: Vec<Merging>,
     splitting: &mut Splitting,
-) -> (Vec<Merging>, Option<String>) {
+) -> Turn {
+    let mut mergings = known.clone();
     let boarding: Vec<String> = mergings
         .iter()
         .map(|merging| merging.head.clone())
@@ -787,7 +948,11 @@ fn this_run(
         mergings.retain(|merging| splitting.may_ride(&merging.head));
         mergings.truncate(splitting.take());
     }
-    (mergings, ahead)
+    Turn {
+        known,
+        takes: mergings,
+        ahead,
+    }
 }
 
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
@@ -823,7 +988,7 @@ fn after_unsent(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: 
 fn fall_ahead(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &mut Splitting) {
     splitting.red_ahead();
     way(root, &Ended::Otherwise);
-    println!(
+    say!(
         "merge-net: the candidate {}, an urgent rider ridden ahead of the train's search, \
          failed changed-checks, so it falls back to running again alone and the search \
          goes on",
@@ -883,7 +1048,10 @@ impl<'a> Run<'a> {
     /// What the record keeps of a rider this run lets fall unmerged: its
     /// pull request and who opened it, as the turn knew them. A train
     /// that gives up sheds riders its last run left behind, which the
-    /// turn had asked GitHub of all the same.
+    /// turn had asked GitHub of all the same. Two kinds it sheds the
+    /// turn knew nothing of, so their line names neither: a rider that
+    /// boarded while the candidate was at its gate, and one GitHub
+    /// didn't answer for, or whose head didn't fetch, as the turn began.
     const fn fell(&self) -> Fell<'a> {
         Fell::of(self.known)
     }
@@ -891,7 +1059,8 @@ impl<'a> Run<'a> {
 
 /// What a landing the train took back for `why` left of its merges: the
 /// heads it reverted, each with its revert's pull request, those it left
-/// on main, and the one GitHub couldn't say it merged.
+/// on main, and the one GitHub couldn't say it merged, or left the
+/// revert of open.
 struct TakenBack<'a> {
     reverted: &'a [(String, u64)],
     kept: &'a [String],
@@ -908,6 +1077,7 @@ fn fall_taken_back(root: &Path, merged: &[String], fell: Fell, back: &TakenBack)
         "its merge may stand on main though no gate ran that tree, as {why}; its pull \
          request says whether it merged"
     );
+    let unsure = format!("{stands}, and a revert named here whether GitHub took it back");
     for head in merged {
         let (said, fell) =
             if let Some((_, revert)) = back.reverted.iter().find(|(at, _)| at == head) {
@@ -917,7 +1087,7 @@ fn fall_taken_back(root: &Path, merged: &[String], fell: Fell, back: &TakenBack)
                 );
                 (said, fell.merged(Merged::Reverted))
             } else if back.unsure == Some(head.as_str()) {
-                (stands.clone(), fell.merged(Merged::Unknown))
+                (unsure.clone(), fell.merged(Merged::Unknown))
             } else if back.kept.contains(head) {
                 (stands.clone(), fell.merged(Merged::Stands))
             } else {
@@ -949,7 +1119,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             }
             keep_landed(root, &landed, merged, &rode, crate::state::now() - began);
             tell_landed(root, &aboard, merged, &landed);
-            println!("merge-net: the train landed {} on main", short(&landed));
+            say!("merge-net: the train landed {} on main", short(&landed));
             let left = !riders(root).is_empty();
             way(root, &Ended::Landed { left });
             return;
@@ -980,7 +1150,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
                 "{why}; {before} landed as {} and {stay}, and it leaves the train",
                 short(&landed)
             );
-            println!("merge-net: {said}");
+            say!("merge-net: {said}");
             let _ = fall(root, &refused, &said, fell);
             let left = !riders(root).is_empty();
             way(root, &Ended::Landed { left });
@@ -1000,7 +1170,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             // after it stay aboard for the next run with the train's way
             // and search kept, as after a landing that leaves riders.
             let said = format!("{why}; the train merged nothing, and it leaves the train");
-            println!("merge-net: {said}");
+            say!("merge-net: {said}");
             let _ = fall(root, &refused, &said, fell);
             let left = !riders(root).is_empty();
             way(root, &Ended::Landed { left });
@@ -1044,7 +1214,7 @@ fn unsent(
     now: u64,
 ) -> bool {
     if splitting.untaken(now) {
-        println!(
+        say!(
             "merge-net: no builder took the candidate {}, its words in {}, so the train tries \
              again with its riders aboard",
             short(candidate),
@@ -1059,7 +1229,7 @@ fn unsent(
         short(candidate),
         log.display()
     );
-    println!("merge-net: {why}, so the riders of that candidate fall");
+    say!("merge-net: {why}, so the riders of that candidate fall");
     for head in run.merged {
         let _ = fall(root, head, &why, run.fell());
     }
@@ -1113,7 +1283,7 @@ fn told_apart(
     let breaking = match apart::find(root, riders, git, &mut flaky::Lenders) {
         apart::Found::Breaking(breaking) => breaking,
         apart::Found::Unfound(why) => {
-            println!(
+            say!(
                 "merge-net: the candidate {}'s riders weren't told apart, as {why}, so the \
                  train halves them",
                 short(red.candidate)
@@ -1121,7 +1291,7 @@ fn told_apart(
             return false;
         }
     };
-    println!(
+    say!(
         "merge-net: the candidate {} failed changed-checks, and {} of its {} riders failed \
          it built alone on {}, so they fall and the rest ride the next candidate",
         short(red.candidate),
@@ -1166,7 +1336,7 @@ fn red(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &mut Spli
              failed too, so its red is not one rider's; the last",
         ),
         After::Narrows => {
-            println!(
+            say!(
                 "merge-net: the candidate {} failed changed-checks, so the train takes its \
                  first {} of {} riders next",
                 short(candidate),
@@ -1176,7 +1346,7 @@ fn red(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &mut Spli
             return;
         }
     };
-    println!(
+    say!(
         "merge-net: the candidate {} failed changed-checks, so {} of the train's riders fall \
          back to running again alone",
         short(candidate),

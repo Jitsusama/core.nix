@@ -87,6 +87,7 @@ mod world;
 
 use std::env;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -141,7 +142,8 @@ fn main() -> ExitCode {
         }
     };
     done.unwrap_or_else(|why| {
-        eprintln!("merge-net: {why}");
+        // Written: printed to a full log it panicked, ending 101, not failed.
+        let _ = writeln!(std::io::stderr(), "merge-net: {why}");
         ExitCode::FAILURE
     })
 }

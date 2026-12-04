@@ -1,13 +1,21 @@
 ''
   the tree sweep's room check lets it start at once when memory and I/O stalled little over
-  five minutes and a quarter of memory is free, and when either stalled past its mark or memory
-  is short waits, saying why, then lets it start as soon as the stall clears; a wait that runs
-  out skips the run, ending 1, only when the next quarter hour's would find the stamp young
-  enough to start before the hosts, judged by the stamp as read after its last sleep; one
-  whose last sweep ended too long ago for a wait to end before the hosts take over, or that
-  left no stamp or one ahead of the clock, lets it start at once; one that fails itself, by a
-  command or by bash, lets it start, and one asked wrongly ends 64, or under a unit says so
-  and lets it start, rather than skip every run unheard; one that can't read the
-  machine, or reads a value that isn't a number, lets it start at once, naming what it
-  couldn't read, and runs nothing it read
+  five minutes and a quarter of memory is free, judging the worst of several folders'
+  stalls wherever it comes in the list and naming the folder, naming those not there and
+  those whose memory or I/O reading can't be made, and judging what it could read when
+  no folder has a reading or free memory can't be read, warning once a run, marked for
+  the journal only where stderr is the stream its variable names, of a folder there
+  without a reading, a path whose parent isn't there, given alone too, an empty one or free
+  memory unread, never of a folder not there whose parent is, even every such folder, a
+  bare name's parent being the working folder; and when either stalled past
+  its mark or memory is short waits, saying why, then lets it start as soon as the stall
+  clears; a wait that runs out skips the run, ending 1, only when the next quarter hour's
+  would find the stamp young enough to start before the hosts, judged by the stamp as read
+  after its last sleep; one whose last sweep ended too long ago for a wait to end before
+  the hosts take over, or that left no stamp or one ahead of the clock, lets it start at
+  once; one that fails itself, by a command or by bash, lets it start, and one asked wrongly
+  ends 64, or under a unit says so and lets it start, rather than skip every run unheard;
+  one that can't read the machine, or the one folder it is given, or reads a value that
+  isn't a number, lets it start at once, naming what it couldn't read, and runs nothing it
+  read
 ''

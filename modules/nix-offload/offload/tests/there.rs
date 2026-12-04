@@ -4453,8 +4453,10 @@ impl Changed {
 /// would have been sent: it keeps the command in `here-was-given` and what
 /// came on its standard input in `here-was-fed`, what it was started with
 /// in `here-had` and the folder its checkout goes under in `here-under`,
-/// prints what the `says` file beside it holds, and exits as the `status`
-/// file beside it says, or is ended by a signal when that says `killed`.
+/// adds what the `keeps` file beside it holds to the runs changed-checks
+/// keeps, prints what the `says` file beside it holds, and exits as the
+/// `status` file beside it says, or is ended by a signal when that says
+/// `killed`.
 const SH: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 [ "$1" = -c ] || exit 64
@@ -4462,6 +4464,10 @@ printf '%s\n' "$2" > "$here/here-was-given"
 env > "$here/here-had"
 ls -ld "$NIX_OFFLOAD_CHECKOUTS" > "$here/here-under" 2>/dev/null
 cat > "$here/here-was-fed"
+if [ -f "$here/keeps" ]; then
+  mkdir -p "$XDG_STATE_HOME/changed-checks"
+  cat "$here/keeps" >> "$XDG_STATE_HOME/changed-checks/runs.jsonl"
+fi
 cat "$here/says" 2>/dev/null
 [ "$(cat "$here/status")" != killed ] || kill -KILL $$
 exit "$(cat "$here/status")"
@@ -4502,6 +4508,60 @@ fn a_changed_run_here_that_cant_start_ends_as_one_nothing_took() {
     assert!(
         changed.kept_at(&changed.head).is_empty(),
         "a run that never started was kept"
+    );
+
+    // #8071's review, F1, F12 and F27: asked as merge-net's gate asks,
+    // kept to the lent builders, it ended 69 saying no builder answered,
+    // on a machine where none was asked.
+    assert!(
+        option_env!("NIX_OFFLOAD_CHANGED_CHECKS").is_some(),
+        "built without a changed-checks of its own, which package.nix gives it"
+    );
+    for before in [&[][..], &["--lent-only"][..]] {
+        let (ran, _) = changed.ran(before, &GATE_KEPT, Path::new(NO_SECOND), &[("PATH", &path)]);
+        assert_eq!(ran.status.code(), Some(75), "{before:?}: {ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            said.contains("this machine builds for itself and didn't run it"),
+            "{before:?}: {said}"
+        );
+        assert!(
+            !said.contains("no builder or evaluator answered"),
+            "{before:?} blamed builders nobody asked: {said}"
+        );
+    }
+}
+
+#[test]
+fn a_gate_kept_to_the_lent_builders_runs_here_on_a_machine_that_builds_for_itself() {
+    // #8071's review, F11: merge-net's gate asks `--lent-only --changed`,
+    // and no test ran that on a machine that builds for itself, the call
+    // that ended 69 there on 4 December.
+    let Some(own) = option_env!("NIX_OFFLOAD_CHANGED_CHECKS") else {
+        panic!("built without a changed-checks of its own, which package.nix gives it");
+    };
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let (ran, sent) = changed.run_after(&["--lent-only"], &GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(sent, None, "it was sent to a builder");
+    let ran_here = fs::read_to_string(changed.bin.join("here-was-given")).unwrap();
+    assert!(
+        ran_here.contains(&format!("{own} --build --no-vm --system x86_64-linux")),
+        "this machine's own changed-checks runs, by its store path: {ran_here}"
+    );
+    assert!(
+        !ran_here.contains("nix run"),
+        "nothing the commit names runs: {ran_here}"
+    );
+    assert!(
+        !changed.kept_at(&changed.head).is_empty(),
+        "its pass wasn't kept: {ran:?}"
     );
 }
 
@@ -4601,6 +4661,248 @@ fn a_machine_that_builds_for_itself_runs_its_changed_checks_here_and_keeps_the_p
     assert!(
         changed.kept_at(&head).is_empty(),
         "a failed run was kept as passed"
+    );
+}
+
+#[test]
+fn what_changed_checks_keeps_of_a_run_here_joins_the_runs_brought_home() {
+    // #8062's review, F3 and F19: the daily read of where a gate's time
+    // went looks at the runs brought home from builders, so it saw none
+    // of a machine's that builds for itself.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let near = changed.folder.path().join("changed-checks/runs.jsonl");
+    fs::create_dir_all(near.parent().unwrap()).unwrap();
+    fs::write(&near, "{\"at\":1}\n").unwrap();
+    let home = changed.folder.path().join("nix-offload/changed-runs.jsonl");
+
+    fs::write(changed.bin.join("keeps"), "{\"at\":2}\n").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(
+        fs::read_to_string(&home).unwrap_or_default(),
+        "{\"at\":2}\n",
+        "only the run's own line joins them, never one from before it"
+    );
+
+    // A run that fails keeps its line too, and one beside it that wrote
+    // the same line meanwhile isn't kept twice.
+    changed.touching("modules/a/home.nix");
+    fs::write(changed.bin.join("keeps"), "{\"at\":2}\n{\"at\":3}\n").unwrap();
+    fs::write(changed.bin.join("status"), "1").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    assert_eq!(
+        fs::read_to_string(&home).unwrap(),
+        "{\"at\":2}\n{\"at\":3}\n",
+        "each line joins them once"
+    );
+
+    // Keeping them is never the run's to fail on.
+    fs::remove_file(&home).unwrap();
+    fs::create_dir(&home).unwrap();
+    fs::write(changed.bin.join("status"), "0").unwrap();
+    let head = changed.touching("modules/b/home.nix");
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr)
+            .contains("couldn't keep changed-checks' runs here with the rest"),
+        "lines that couldn't be kept weren't said: {ran:?}"
+    );
+    assert!(!changed.kept_at(&head).is_empty(), "its pass wasn't kept");
+}
+
+#[test]
+fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once() {
+    // #8062's review, F3 and F30: a run here took no turn, so as many
+    // evaluated at once as were asked, where a lent builder took four of
+    // one machine's. A gate that took nine minutes alone took 14 to 33
+    // beside three more. A fifth doesn't wait either: a gate queued is
+    // the queue the load was to be spread to end.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    // A runtime folder is used only when it's this account's alone, and
+    // a temp folder under one with a default ACL is made open to a group.
+    let alone = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+    fs::set_permissions(changed.folder.path(), alone).unwrap();
+    let turns = changed.folder.path().join("nix-offload-there");
+    fs::create_dir_all(&turns).unwrap();
+    let mut held: Vec<fs::File> = (1..=4)
+        .map(|turn| {
+            let file = fs::File::create(turns.join(format!("changed_here-{turn}"))).unwrap();
+            file.lock().unwrap();
+            file
+        })
+        .collect();
+    let given = changed.bin.join("here-was-given");
+    let began = test_pace::Timed::start();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert!(
+        began.within(Duration::from_secs(5)),
+        "a fifth run here waited, and {}: {ran:?}",
+        began.said(Duration::from_secs(5))
+    );
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "a fifth run here began beside the four");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains(
+            "this machine already runs 4 changed-checks runs of its own, so this one isn't run \
+             here and doesn't wait: take it to another machine that builds for itself\n"
+        ),
+        "where it goes wasn't said: {ran:?}"
+    );
+    assert!(
+        changed.kept_at(&changed.head).is_empty(),
+        "a run turned away was kept as passed"
+    );
+    assert!(
+        !String::from_utf8_lossy(&ran.stderr).contains("no builder or evaluator answered"),
+        "a run turned away blamed builders nobody asked: {ran:?}"
+    );
+
+    // The machine's own file names where, in its first line.
+    fs::write(
+        config.join("builds-itself"),
+        "the second gate seat\nand nothing of this line\n",
+    )
+    .unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr)
+            .contains("doesn't wait: take it to the second gate seat\n"),
+        "the machine's own word of where wasn't said: {ran:?}"
+    );
+
+    // One kept to this machine, as the merge train's and its run again's
+    // are, has no session to take it elsewhere: turned away, a candidate
+    // fell after half an hour and a run again was written down as a gate
+    // that failed. It waits, and runs on the turn one of the four lets go.
+    std::thread::scope(|scope| {
+        let kept = scope.spawn(|| changed.run_after(&["--lent-only"], &GATE_KEPT));
+        // Three seconds in which the kept run, turned away, would have
+        // ended: no event says a run still waits, only that none came.
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(
+            !kept.is_finished() && !given.exists(),
+            "a run kept to this machine didn't wait for a turn here"
+        );
+        held.pop();
+        let (ran, _) = kept.join().unwrap();
+        assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        assert!(
+            String::from_utf8_lossy(&ran.stderr).contains(
+                "this machine already runs 4 changed-checks runs of its own, and this one is \
+                 kept to it, so this waits its turn\n"
+            ),
+            "a run that waited didn't say so: {ran:?}"
+        );
+        assert!(given.exists(), "a run that waited its turn never ran");
+    });
+
+    // With one of the four gone it runs.
+    drop(held);
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stdout).contains("changed  a"),
+        "it didn't run once a turn was free: {ran:?}"
+    );
+}
+
+/// sh as a machine that builds for itself runs it, with work under way:
+/// it makes a checkout under the folder it was given, which it names in
+/// `here-under-path`, starts a sleep whose number it keeps in
+/// `here-started`, and waits on it.
+const SH_AT_WORK: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+mkdir "$NIX_OFFLOAD_CHECKOUTS/tree"
+printf '%s\n' "$NIX_OFFLOAD_CHECKOUTS" > "$here/here-under-path"
+sleep 300 &
+echo $! > "$here/here-started.new"
+mv "$here/here-started.new" "$here/here-started"
+wait
+"#;
+
+/// Whether a process numbered `pid` is still there.
+fn alive(pid: i32) -> bool {
+    // SAFETY: signal 0 only asks whether the process can be signalled.
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// Waits, up to `seconds`, for `done` to say so, and says whether it did.
+fn within(seconds: u64, done: impl Fn() -> bool) -> bool {
+    let until = std::time::Instant::now() + Duration::from_secs(seconds);
+    while std::time::Instant::now() < until {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    done()
+}
+
+#[test]
+fn a_changed_run_here_thats_killed_ends_what_it_started_and_leaves_no_folder() {
+    // Round -000002 of 4 December, F4, F16 and F29, and the round on
+    // its fix, F2, F14, F24 and F29: only the shell was told when the
+    // run ended, so its evaluation and builds ran on, and the folder of
+    // its checkout stayed for good, since nothing sweeps a name that
+    // never recurs. A kill is the ordinary end of a gate cut short: a
+    // harness's deadline, a session closing.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH_AT_WORK);
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let mut running = there_command(&changed.bin, &changed.offload, changed.folder.path())
+        .arg("--changed")
+        .args(GATE_KEPT)
+        .current_dir(&changed.tree)
+        .env("GIT_CONFIG_GLOBAL", &changed.config)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("TMPDIR", changed.folder.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let started = changed.bin.join("here-started");
+    assert!(within(30, || started.exists()), "the shell never started");
+    let work: i32 = fs::read_to_string(&started)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let under = fs::read_to_string(changed.bin.join("here-under-path")).unwrap();
+    let under = Path::new(under.trim());
+    assert!(under.join("tree").exists(), "no checkout was made");
+
+    // KILL, which nix-offload can't hear, so nothing it does on its way
+    // out is what ends the work.
+    // SAFETY: the process is this test's own child.
+    unsafe { libc::kill(running.id().cast_signed(), libc::SIGKILL) };
+    running.wait().unwrap();
+    let ended = within(20, || !alive(work));
+    if !ended {
+        // SAFETY: the sleep this test's stand-in started.
+        unsafe { libc::kill(work, libc::SIGKILL) };
+    }
+    assert!(ended, "what the run started outlived it");
+    assert!(
+        within(20, || !under.exists()),
+        "the killed run's folder, checkout and all, was left behind"
     );
 }
 
@@ -8573,6 +8875,80 @@ fn a_machine_that_builds_for_itself_runs_a_command_here_and_keeps_that_it_ran() 
     let ran = run.there(&["--run", "--", "pnpm", "audit"], &[]);
     assert_eq!(ran.status.code(), Some(1), "{ran:?}");
     assert_eq!(kept(), before, "a run a signal ended was kept");
+}
+
+/// sh as a machine that builds for itself runs a command with: it makes
+/// a checkout holding a file, starts in a session of its own what takes
+/// that checkout away once `here-let-go` is beside it, as a command's
+/// watch does once nothing follows it, and follows on, the number of
+/// what it started for that in `here-started`.
+const SH_FOLLOWS: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+mkdir "$NIX_OFFLOAD_CHECKOUTS/tree"
+: > "$NIX_OFFLOAD_CHECKOUTS/tree/file"
+printf '%s\n' "$NIX_OFFLOAD_CHECKOUTS" > "$here/here-under-path"
+setsid /bin/sh -c 'until [ -e "$1/here-let-go" ] || [ ! -d "$1" ]; do sleep 0.1; done
+rm -rf "$2"' run "$here" "$NIX_OFFLOAD_CHECKOUTS/tree" </dev/null >/dev/null 2>&1 &
+sleep 300 &
+echo $! > "$here/here-started.new"
+mv "$here/here-started.new" "$here/here-started"
+wait
+"#;
+
+#[test]
+fn a_run_here_thats_killed_keeps_its_checkout_until_its_command_lets_it_go() {
+    // The round on the fix of 4 December, F2, F14 and F24: a command
+    // runs in a session of its own, in a checkout under the run's
+    // folder, and outlives what follows it until its watch ends it. The
+    // folder went with the run that made it, from under the command, or
+    // stayed for good where the run was killed.
+    let run = RunTree::new();
+    fs::remove_file(run.offload.join("store")).unwrap();
+    executable(&run.bin.join("sh"), SH_FOLLOWS);
+    let config = run.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let mut running = there_command(&run.bin, &run.offload, run.folder.path())
+        .args(["--run", "--", "pnpm", "test"])
+        .current_dir(&run.tree)
+        .env("GIT_CONFIG_GLOBAL", &run.config)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("TMPDIR", run.folder.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let started = run.bin.join("here-started");
+    assert!(within(30, || started.exists()), "the shell never started");
+    let follows: i32 = fs::read_to_string(&started)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let under = fs::read_to_string(run.bin.join("here-under-path")).unwrap();
+    let under = Path::new(under.trim());
+
+    // SAFETY: the process is this test's own child.
+    unsafe { libc::kill(running.id().cast_signed(), libc::SIGKILL) };
+    running.wait().unwrap();
+    let ended = within(20, || !alive(follows));
+    if !ended {
+        // SAFETY: the sleep this test's stand-in started.
+        unsafe { libc::kill(follows, libc::SIGKILL) };
+    }
+    assert!(ended, "what followed the command outlived the run");
+    // The command runs on, so its checkout stays under it.
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(
+        under.join("tree/file").exists(),
+        "the checkout was taken from under a command still running"
+    );
+    // Its watch ends it and takes the checkout away; the folder follows.
+    fs::write(run.bin.join("here-let-go"), "").unwrap();
+    assert!(
+        within(20, || !under.exists()),
+        "the killed run's folder was left behind once it held nothing"
+    );
 }
 
 #[test]
