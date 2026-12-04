@@ -549,6 +549,23 @@ pub struct Ran {
     pub sent: Option<u64>,
 }
 
+impl Ran {
+    /// Whether ssh says it sent anything: one refused its connect or the
+    /// host key says nothing.
+    fn left(&self) -> bool {
+        self.sent.is_some_and(|sent| sent > 0)
+    }
+
+    /// A try that never reached `lent`.
+    fn unreached(lent: &Builder) -> Self {
+        Self {
+            on: Some(lent.host.clone()),
+            status: UNREACHED,
+            sent: None,
+        }
+    }
+}
+
 /// Builds what was asked on the builder `store` names (the store file's
 /// first line), or here when there's none or ssh can't reach it. `scratch`
 /// holds, for the length of the build, the builder's host key as ssh
@@ -602,7 +619,7 @@ pub fn run(
     });
     let reached = reached.and_then(|sending| {
         let cuts = Cuts::default();
-        let mut resends = false;
+        let mut spent = false;
         let ran = loop {
             let mut tried = std::time::Instant::now();
             // Copied to each builder that stands: one stood again holds none.
@@ -615,12 +632,13 @@ pub fn run(
             refused_last = refused;
             let ran = match copied {
                 Ok(()) => {
-                    if let Some(why) = resent(&sending, &mut resends) {
+                    if let Some(why) = resent(&sending, scratch, spent) {
                         break Err(Untaken::Stays(why));
                     }
                     let bring = Bring::asked(asked, nix, signatures);
                     tried = std::time::Instant::now();
                     let ran = on_with(&lent, &sending, bring, scratch, ssh, asked.alone.wrap());
+                    spent = ran.as_ref().is_ok_and(Ran::left);
                     if !matches!(&ran, Ok(ran) if ran.status == UNREACHED) {
                         break ran.map_err(Untaken::Waits);
                     }
@@ -629,11 +647,7 @@ pub fn run(
                 Err(uncopied) => {
                     eprintln!("nix-offload: {}", uncopied.why);
                     cuts.heard(&uncopied);
-                    Ok(Ran {
-                        on: Some(lent.host.clone()),
-                        status: UNREACHED,
-                        sent: None,
-                    })
+                    Ok(Ran::unreached(&lent))
                 }
             };
             let lost = std::time::Instant::now();
@@ -2919,14 +2933,24 @@ fn tarball_counted(
     why
 }
 
-/// Why `sending`'s tarball mustn't go up once more, when it `resends` one
-/// already sent, or nothing where it may, or there's none; each later
-/// send resends it. `packed` counted its first send, and each builder
-/// it's sent to again takes it whole once more, so each counts against
-/// the run's [`RUN_FOLDERS_AT_MOST`] too, as a copy of its own.
-fn resent(sending: &Sending, resends: &mut bool) -> Option<String> {
-    let again = std::mem::replace(resends, true);
-    let bundle = sending.bundle.as_deref().filter(|_| again)?;
+/// The name in a run's scratch folder of the tarball [`packed`] counted,
+/// which [`resent`] tells from a git tree's bundle by it.
+const TARBALL: &str = "folder.tgz";
+
+/// Why `sending`'s tarball mustn't go up once more, now a send that left
+/// has `spent` the copy counted for it, or nothing where it may. `packed`
+/// counted its first send, and each builder sent it again takes it whole
+/// once more, so each such send counts against the run's
+/// [`RUN_FOLDERS_AT_MOST`] too, as a copy of its own. A try ssh says sent
+/// nothing, as a refused connect or host key is, spent nothing, so a
+/// builder restarting under a switch's takeback costs no copy, and a git
+/// tree's bundle, which `packed` never counted, isn't counted here.
+fn resent(sending: &Sending, scratch: &Path, spent: bool) -> Option<String> {
+    let tarball = mine(scratch, TARBALL);
+    let bundle = sending
+        .bundle
+        .as_deref()
+        .filter(|bundle| spent && *bundle == tarball)?;
     let size = fs::metadata(bundle).ok().map(|file| file.len());
     tarball_counted(&FOLDERS_SENT, size, big_folder()).map(|why| {
         format!(
@@ -2978,7 +3002,7 @@ fn over_the_line(size: Option<u64>, sent: u64, big: bool) -> Option<String> {
 fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<Sending, Untaken> {
     fs::create_dir_all(scratch)
         .map_err(|error| Untaken::Waits(format!("{}: {error}", scratch.display())))?;
-    let tarball = mine(scratch, "folder.tgz");
+    let tarball = mine(scratch, TARBALL);
     let mut tar = Command::new("tar");
     tar.arg("-czf").arg(&tarball).arg("-C").arg(folder);
     let listing: &[&str] = if whole {
@@ -8269,7 +8293,7 @@ mod tests {
     // as much as its first, and one refused adds nothing, so the next that
     // fits still goes.
     #[test]
-    fn each_send_of_a_tarball_counts_toward_the_runs_cap() {
+    fn a_runs_tarball_count_refuses_past_its_cap_and_takes_back_the_refused() {
         let total = std::sync::atomic::AtomicU64::new(0);
         let copy = Some(FOLDER_AT_MOST);
         let sends = RUN_FOLDERS_AT_MOST / FOLDER_AT_MOST;
@@ -10822,6 +10846,69 @@ mod tests {
         assert_eq!(sinces.len(), 3, "lost three times");
         assert!(sinces[1] > sinces[0], "a loss after building waits afresh");
         assert_eq!(sinces[2], sinces[1], "a loss at once is more of the last");
+    }
+
+    /// How a folder's tarball fares through `run`'s tries, each a line of
+    /// `tries` its stand-in ssh ends as, and how many tries it took. The
+    /// folder holds 9 MB that gzip can't shrink: under the 10 MB a tarball
+    /// may be, and four of it past the run's 30 MB.
+    fn tarball_tried(tries: &str) -> (Ran, usize) {
+        let folder = tempfile::tempdir().unwrap();
+        let flake = folder.path().join("flake");
+        fs::create_dir(&flake).unwrap();
+        let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+        let noise: Vec<u8> = (0..9_000_000)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                state.to_le_bytes()[0]
+            })
+            .collect();
+        fs::write(flake.join("noise"), noise).unwrap();
+        fs::write(folder.path().join("tries"), tries).unwrap();
+        let ssh = folder.path().join("ssh");
+        crate::testing::executable(
+            &ssh,
+            "#!/bin/sh\nhere=$(dirname \"$0\")\n\
+             while [ $# -gt 0 ]; do [ \"$1\" = -E ] && log=$2; shift; done\n\
+             cat > /dev/null\necho x >> \"$here/count\"\n\
+             eval \"$(sed -n \"$(wc -l < \"$here/count\")p\" \"$here/tries\")\"\n",
+        );
+        let asked = asked(&words(&format!("path:{} checks.x.a", flake.display()))).unwrap();
+        FOLDERS_SENT.store(0, std::sync::atomic::Ordering::SeqCst);
+        let ran = run(
+            &asked,
+            Some("ssh-ng://far\n"),
+            &|_| Some("ssh-ng://far\n".to_owned()),
+            QUICK,
+            folder.path(),
+            [ssh.to_str().unwrap(), "false"],
+            Signatures::Unchecked,
+        );
+        let count = fs::read_to_string(folder.path().join("count")).unwrap_or_default();
+        (ran, count.lines().count())
+    }
+
+    #[test]
+    fn a_tarball_counts_again_only_once_a_send_of_it_left() {
+        // A refused connect or host key, as a switch's takeback gives,
+        // ends ssh 255 having sent nothing; a send lost after it left took
+        // the tarball whole. Only that counts once more toward the cap.
+        let left = concat!(
+            "echo 'Transferred: sent 9000000, received 9 bytes, in 1.0 seconds'",
+            " > \"$log\""
+        );
+        let unreached = "exit 255\n".repeat(3);
+        let (ran, tries) = tarball_tried(&format!("{unreached}{left}; exit 0\n"));
+        assert_eq!((ran.status, tries), (0, 4), "unreached tries cost nothing");
+        let lost = format!("{left}; exit 255\n").repeat(4);
+        let (ran, tries) = tarball_tried(&lost);
+        assert_eq!(
+            (ran.status, tries),
+            (STAYS, 3),
+            "the fourth send is past the cap"
+        );
     }
 
     #[test]
