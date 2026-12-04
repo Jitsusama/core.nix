@@ -47,15 +47,20 @@ in
       type = lib.types.nullOr lib.types.ints.positive;
       default = 20000000;
       description = ''
-        The most a node sends of the files it shares, over all its links,
-        in a minute while Joel is at the machine or in a call, so a share
-        leaves the home line to him: about a quarter of its upload. It
-        was a tenth, 6 MB, as a session backup's copy is paced, which
-        was sized for a few links: on 4 December 2026 a node shared it
-        between 36, and files asked of it went unanswered for two
-        minutes 304 times in ten. Null never paces a share. A Linux
-        node takes a new pace at its next start, as a switch keeps it
-        running; a Mac's starts again as it is switched.
+        The most one node sends of the files it shares, over all its
+        links, in a minute while Joel is at the machine or in a call, so
+        a share leaves the home line to him. Each realm's node paces
+        apart, so a machine with a node in two realms may send twice
+        this, which at the defaults is the rate for while he's away. One
+        node's 20 MB is about a quarter of the line's upload. It was
+        6 MB, the pace of a session backup's copy, which was too little
+        once a node shared it between 36 links: on 4 December 2026, over
+        ten minutes, a file asked of it went two minutes unanswered 304
+        times. Null never paces a share. Set above `awayBytesPerMinute`,
+        it shares faster while Joel is there than while he's away. A
+        Linux node reads its pace as it starts and a switch leaves it
+        running, so a new pace takes a restart of the node; a Mac's
+        starts again as it is switched.
       '';
     };
     awayBytesPerMinute = lib.mkOption {
