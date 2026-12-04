@@ -68,7 +68,9 @@ fail on all three and on a config that isn't TOML, which
 alone, so it's given a graphical machine's account too, and runs on Linux.
 `commands-agree` runs each command on the terminal kit for its help, so it's
 given those commands built, and runs on Linux, where the first builds. It
-reads the scripts Nix wrappers build as well as the crates' programs.
+reads the scripts Nix wrappers build as well as the crates' programs, and
+`commands-agree-refuses-an-unlisted-unit-option` sees its reading of what
+starts a command fail on stand-in units and a Mac's stand-in jobs.
 Every rule but `every-ruff-exception-hides-a-finding` is also given to other
 repositories built on core, through `core.lib` in `flake.nix`, each but
 `every-script-finds-what-it-imports` and `no-change-raises-a-held-count`

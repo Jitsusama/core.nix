@@ -8,6 +8,7 @@
 # issue #7793 gives each command a file of its own.
 {
   exampleLaptop,
+  nix-darwin,
   treefmtSettings,
   onLinux,
   pkgs,
@@ -608,10 +609,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     # The units read are the example laptop's: its system's, its users'
     # and its account's. It imports neither nix-offload nor house-report,
     # so they are brought in here, and a unit passes some words only where
-    # a machine sets them, so each such setting found is set here: the
-    # line that carries it is read too. A line no setting here brings out
-    # is not read, and neither is a Mac's agent, which no NixOS machine
-    # has.
+    # a machine sets them, so each setting found that adds a word or a
+    # unit is set here: the line that carries it is read too. A line no
+    # setting here brings out is not read, as the one nix-offload runs in
+    # place of its lender where it's given no helper.
     machine = exampleLaptop.extendModules {
       modules = [
         self.nixosModules.nix-offload
@@ -635,11 +636,27 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
               helper = "/run/current-system/sw/bin/false";
               prefix = "example-offload-";
               rate = "0.68";
+              longest = "12:00";
+              whenNoneAnswers = "/run/current-system/sw/bin/true";
+              more.prefix = "example-offload-more-";
               vmTests = {
                 prefix = "example-offload-vm-";
                 builds = 6;
                 more.prefix = "example-offload-vm2-";
+                extra = [ { prefix = "example-offload-vm3-"; } ];
               };
+              standing = [
+                {
+                  address = "192.0.2.4:22";
+                  line = "ssh-ng://builder@192.0.2.4 x86_64-linux - 8 1 big-parallel";
+                }
+              ];
+              beside = [
+                {
+                  address = "192.0.2.5:22";
+                  line = "ssh-ng://builder@192.0.2.5 x86_64-linux - 8 1 big-parallel";
+                }
+              ];
               gateRepos = [ "github:joel/core.nix" ];
             };
             night-shift.jobs.example = {
@@ -678,6 +695,24 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         }
       ];
     };
+    # The jobs read are the example Mac's: its daemons, its agents and
+    # its account's agents, with the key and interface house-report passes
+    # only where a machine sets them.
+    mac =
+      (import ../../examples/darwin.nix {
+        core = self;
+        inherit nix-darwin;
+      }).extendModules
+        {
+          modules = [
+            {
+              jitsusama.house-report = {
+                keyFile = "/etc/house.key";
+                interface = "en0";
+              };
+            }
+          ];
+        };
     views =
       let
         # A stand-in a script builds, where kept files would be folders a
@@ -965,4 +1000,131 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           ];
       };
   };
+
+  # The check's reading of what starts a command goes red, which the tree's
+  # own lines, all sound, never show: over house-report and disk-guard alone,
+  # stand-in units and a Mac's stand-in jobs that pass an option no help
+  # lists each fail it by name, a leaf under a name and a line sh hands
+  # over among them, as a line that can't be parted does; sound lines beside
+  # them pass, one to a leaf that hands its words on too; and a machine
+  # whose units start neither command is refused as it evaluates, where an
+  # empty read would pass.
+  commands-agree-refuses-an-unlisted-unit-option =
+    let
+      inherit (pkgs) lib;
+      house = lib.getExe (pkgs.callPackage ../../modules/house-report/package.nix { });
+      guard = lib.getExe (pkgs.callPackage ../../modules/disk-guard/package.nix { });
+      agrees =
+        name: given:
+        self.lib.commandsAgree pkgs (
+          {
+            inherit name;
+            src = lib.fileset.toSource {
+              root = ../..;
+              fileset = lib.fileset.unions [
+                ../../modules/house-report/Cargo.toml
+                ../../modules/house-report/src
+                ../../modules/disk-guard/Cargo.toml
+                ../../modules/disk-guard/src
+              ];
+            };
+            commands = {
+              house-report = pkgs.callPackage ../../modules/house-report/package.nix { };
+              disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
+            };
+            # What disk-guard waits on in the tree, it waits on here.
+            waiting = lib.filterAttrs (name: _: name == "disk-guard") (
+              waitingLists.points ./commands-agree-waiting
+            );
+          }
+          // given
+        );
+      # As much of a machine as the check reads: its units, each one line.
+      units = lines: {
+        config.systemd = {
+          services = lib.mapAttrs (_: line: { serviceConfig.ExecStart = line; }) lines;
+          user.services = { };
+        };
+      };
+      sound = agrees "sound-units-agree" {
+        machine = units {
+          keyed = "${house} --key /etc/house.key 192.0.2.3:47110";
+          handed-on = "${guard} keeps /srv/vms add --not an option, but a reason";
+          under-a-name = "${guard} keeps /srv/vms remove --json";
+        };
+      };
+      failed = pkgs.testers.testBuildFailure (
+        agrees "unlisted-unit-options-agree" {
+          machine = units {
+            loud = "${house} --loud 192.0.2.3:47110";
+            unparted = "${house} \"192.0.2.3:47110";
+            under-a-name = "${guard} keeps /srv/vms remove --loud";
+          };
+          mac.config = {
+            launchd = {
+              daemons.waits.serviceConfig.ProgramArguments = [
+                "/bin/sh"
+                "-c"
+                "/bin/wait4path /nix/store && exec ${guard} system --loud"
+              ];
+              agents = { };
+              user.agents = { };
+            };
+            home-manager.users.someone.launchd.agents = {
+              loud = {
+                enable = true;
+                config.ProgramArguments = [
+                  house
+                  "--loud"
+                  "192.0.2.3:47110"
+                ];
+              };
+              off = {
+                enable = false;
+                config.ProgramArguments = [
+                  house
+                  "--off"
+                ];
+              };
+            };
+          };
+        }
+      );
+      said = [
+        "its unit loud.service starts house-report with --loud, which house-report --help doesn't"
+        "its unit unparted.service starts house-report with a line that can't be parted into words"
+        "someone's agent loud on a Mac starts house-report with --loud, which house-report --help"
+        "its unit under-a-name.service starts disk-guard keeps NAME remove with --loud, which"
+        "a Mac's daemon waits starts disk-guard system with --loud, which disk-guard system --help"
+      ];
+      unread =
+        builtins.tryEval
+          (agrees "no-units-agree" {
+            machine = units { other = "/run/current-system/sw/bin/true --loud"; };
+          }).drvPath;
+    in
+    # Kept in Nix because it only looks for the words set just above in the
+    # failed build's log, which a file of its own would take back as
+    # arguments.
+    pkgs.runCommandLocal "commands-agree-refuses-an-unlisted-unit-option" { } ''
+      test -e ${sound}
+      log=${failed}/testBuildFailure.log
+      for words in ${lib.escapeShellArgs said}; do
+        if ! grep -qF "$words" $log; then
+          echo "commands-agree failed without saying '$words'; its log:"
+          cat $log
+          exit 1
+        fi
+      done
+      if grep -qF -e "--off" $log; then
+        echo "commands-agree read a Mac's agent that is switched off; its log:"
+        cat $log
+        exit 1
+      fi
+      ${lib.optionalString unread.success ''
+        echo "commands-agree took a machine whose units start none of its commands"
+        exit 1
+      ''}
+      touch $out
+    '';
 }

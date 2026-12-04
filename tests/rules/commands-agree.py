@@ -51,10 +51,12 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
   since any word after its name is its own. One that ends 64
   for another reason, as an argument it can't read or an option it needs,
   passes unproven, and a leaf that fails has started, with a word typed
-  for each argument, in a home that holds nothing. And each option a unit
-  starts the command with is one the help of the level it starts lists, so
-  no command that holds its leaves to their help refuses its own unit
-  (docs/commands.md, A Wrong Word);
+  for each argument, in a home that holds nothing. A word listed under a
+  name that answers no help of its own breaks the point too, since nothing
+  of it would be held. And each option a unit or a Mac's job starts the
+  command with is one the help of the level it starts lists, a leaf under
+  a name among them, so no command that holds its leaves to their help
+  refuses its own unit (docs/commands.md, A Wrong Word);
 - tables: its source pads no word to a width by hand, as `{:<10}` or
   `{name:>width$}` do, since columns padded so line up only while what's
   in them stays short and never fit the terminal; the kit's tables align
@@ -84,9 +86,10 @@ command breaking a point it doesn't wait on fails, as does one waiting on a
 point it now keeps, so the list only shrinks. VIEWS is JSON naming, for a
 command given to run, the views to set: each its words after the program,
 and the folder of stand-in state it reads, if any. STARTS is JSON naming,
-for each unit of a machine, the lines it starts, stops and reloads with,
-as its ExecStart: one whose program is a command given to run is read for
-its options. That folder's config,
+for each unit of a machine that starts a command given to run, by what's
+said of it in a failure, as "its unit shaper.service", the lines it
+starts, stops and reloads it with, as its ExecStart, each read for its
+options. That folder's config,
 state, cache, data and runtime folders are the XDG folders the view is run
 with, copied so it may write; a file in them named X.in is written as X,
 each @NOW@ in it the time it's set, in seconds since the epoch, and each
@@ -484,8 +487,8 @@ class Run:
     program: str
     views: tuple[View, ...] = ()
     # The words each unit starts it with, after the program: the unit, then
-    # its words.
-    starts: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # its words, or None where its line can't be parted into words.
+    starts: tuple[tuple[str, tuple[str, ...] | None], ...] = ()
 
 
 def stood_in(state: Path, into: Path) -> None:
@@ -899,42 +902,74 @@ def stand_ins(answer: dict[str, Any]) -> list[str]:
     return ["x" for argument in names if argument and not argument.startswith("[")]
 
 
-# A leaf as it's typed: the words that reach it, a stand-in for each name
-# on the way, its help/1, and the options it takes.
-Leaf = tuple[tuple[str, ...], dict[str, Any], set[str]]
+@dataclass(frozen=True)
+class Place:
+    """A level as it's typed: one the walk of subcommands met, or one under a name."""
+
+    # The words that reach it, a stand-in typed for each name on the way.
+    typed: tuple[str, ...]
+    # The same words, with None where a name is typed.
+    shape: tuple[str | None, ...]
+    # Its help/1.
+    answer: dict[str, Any]
+    # The options it takes: its own, and those of each level above it.
+    its: frozenset[str]
+
+    def leads(self, words: tuple[str, ...]) -> bool:
+        """Say whether a line's words start with the ones that reach it, any word a name."""
+        return len(words) >= len(self.shape) and all(
+            word is None or word == given for word, given in zip(self.shape, words, strict=False)
+        )
 
 
-def leaves(program: str, levels: list[Level]) -> list[Leaf]:
-    """Give each leaf a help lists, with the words typed to reach it.
+def places(name: str, program: str, levels: list[Level]) -> tuple[list[Place], list[str]]:
+    """Give each level a help lists, with the words typed to reach it, and those not reached.
 
-    A leaf is a level that lists no commands. The walk of subcommands stops
-    at a level that takes a name, where any word could be one, so a leaf
-    under it, as `devices NAME reserve`, is reached here with a word typed
-    for the name, and takes that level's options as any leaf takes those
-    above it.
+    The walk of subcommands stops at a level that takes a name, where any
+    word could be one, so what's under it, as `devices NAME reserve`, is
+    reached here with a word typed for the name, a level that lists
+    commands of its own walked on from, and each takes that level's
+    options as any level takes those above it. A word the walk met beside
+    the name, as `location set` is beside `location LATITUDE LONGITUDE`,
+    isn't one under it. Any other that answers no help of its own is said,
+    since neither its options nor a unit's line that starts it would be
+    held.
     """
-    out: list[Leaf] = []
+    out: list[Place] = []
+    lost: list[str] = []
+    met = {path for path, _ in levels}
 
-    def reach(typed: tuple[str, ...], answer: dict[str, Any], its: set[str], deep: int) -> None:
-        words = listed(answer)
-        if not words:
-            out.append((typed, answer, its))
-        elif answer.get("arguments") and deep < DEPTH:
-            named = (*typed, *stand_ins(answer))
-            for word in words:
-                # Where the leaf keeps its words as typed, only the flag before
-                # them is the command's.
-                below = answered(program, *named, word, "--help", "--format", "json") or answered(
-                    program, "--format", "json", *named, word, "--help"
-                )
-                if below is None or below.get("name") == answer.get("name"):
-                    continue
-                own = set(declared(below)) | set(OPTION.findall(below.get("usage", "")))
-                reach((*named, word), below, its | own, deep + 1)
+    def reach(place: Place, *, walked: bool) -> None:
+        out.append(place)
+        words = listed(place.answer)
+        names = stand_ins(place.answer)
+        # The walk went on below a level it met that takes no name.
+        if not words or (walked and not place.answer.get("arguments")):
+            return
+        typed = (*place.typed, *names)
+        if len(typed) > 2 * DEPTH:
+            lost.append(f"{' '.join((name, *typed))} lists commands deeper than the check walks")
+            return
+        for word in words:
+            if (*place.typed, word) in met:
+                continue
+            # Where the leaf keeps its words as typed, only the flag before
+            # them is the command's.
+            below = answered(program, *typed, word, "--help", "--format", "json") or answered(
+                program, "--format", "json", *typed, word, "--help"
+            )
+            if below is None or below.get("name") == place.answer.get("name"):
+                lost.append(f"{' '.join((name, *typed, word))} --help answers no help of its own")
+                continue
+            own = set(declared(below)) | set(OPTION.findall(below.get("usage", "")))
+            shape = (*place.shape, *(None for _ in names), word)
+            reach(Place((*typed, word), shape, below, place.its | own), walked=False)
 
     for path, answer in levels:
-        reach(path, answer, taken(path, levels), len(path))
-    return out
+        # The walk stopped at the depth it goes to as it stops at a name.
+        its = frozenset(taken(path, levels))
+        reach(Place(path, path, answer, its), walked=len(path) <= DEPTH)
+    return out, some(lost)
 
 
 def bare(name: str, program: str, levels: list[Level], views: tuple[View, ...] = ()) -> list[str]:
@@ -985,7 +1020,7 @@ def mistyped(name: str, program: str, levels: list[Level]) -> list[str]:
     return some(wrong)
 
 
-def anothers(name: str, program: str, levels: list[Level]) -> list[str]:
+def anothers(name: str, program: str, reached: list[Place]) -> list[str]:
     """Say which leaves start when typed with an option only another level declares.
 
     A leaf's own are the ones it declares, a level on the way down to it
@@ -998,18 +1033,19 @@ def anothers(name: str, program: str, levels: list[Level]) -> list[str]:
     act run whenever the refusal broke. A leaf that hands its words on, as
     its help/1 says, is left alone.
     """
-    reached = leaves(program, levels)
     every: dict[str, bool] = {}
-    for answer in (*(answer for _, answer in levels), *(answer for _, answer, _ in reached)):
-        every |= declared(answer)
+    for place in reached:
+        every |= declared(place.answer)
     wrong = []
-    for typed, answer, its in reached:
-        # One that hands the words after its name on takes any of them, an
-        # option's spelling too: a reason kept as typed, or a program's.
-        if answer.get("hands_on"):
+    for place in reached:
+        # Only a leaf acts, and one that hands the words after its name on
+        # takes any of them, an option's spelling too: a reason kept as
+        # typed, or a program's.
+        if listed(place.answer) or place.answer.get("hands_on"):
             continue
-        for flag in sorted(set(every) - its):
-            args = (*typed, flag, *(["x"] if every[flag] else []), *stand_ins(answer))
+        for flag in sorted(set(every) - place.its):
+            valued = ["x"] if every[flag] else []
+            args = (*place.typed, flag, *valued, *stand_ins(place.answer))
             said = ran(program, *args)
             if said is None or said.returncode != USAGE:
                 wrong.append(f"{' '.join((name, *args))} wasn't refused with {USAGE}")
@@ -1019,51 +1055,63 @@ def anothers(name: str, program: str, levels: list[Level]) -> list[str]:
     return some(wrong)
 
 
-def started(units: dict[str, list[str]]) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
+def started(units: dict[str, list[str]]) -> dict[str, list[tuple[str, tuple[str, ...] | None]]]:
     """Give, by the program's name, the words each unit's lines run it with.
 
     A line is read as systemd reads it: the marks before its program
     aside, and after an `@` the word that names the process. One a shell
-    couldn't part into words is no line of ours.
+    couldn't part into words is given without any, under the program its
+    first word names, so it's said rather than passed unread.
     """
-    out: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
+    out: dict[str, list[tuple[str, tuple[str, ...] | None]]] = {}
     for unit, lines in sorted(units.items()):
         for line in lines:
             try:
                 words = shlex.split(line)
             except ValueError:
-                continue
+                words = line.split()[:1]
+                whole = False
+            else:
+                whole = True
             if not words:
                 continue
             program = words[0].lstrip("@-:+!|")
             marks = words[0][: len(words[0]) - len(program)]
-            given = words[2:] if "@" in marks else words[1:]
-            out.setdefault(Path(program).name, []).append((unit, tuple(given)))
+            given = tuple(words[2:] if "@" in marks else words[1:]) if whole else None
+            out.setdefault(Path(program.strip("\"'")).name, []).append((unit, given))
     return out
 
 
 def unlisted(
-    name: str, levels: list[Level], starts: tuple[tuple[str, tuple[str, ...]], ...]
+    name: str, reached: list[Place], starts: tuple[tuple[str, tuple[str, ...] | None], ...]
 ) -> list[str]:
     """Say which options a unit starts the command with that its level's help never lists.
 
-    The level is the deepest whose words lead the line's, and its options
-    are read up to any `--`, past which the words are another program's.
-    A level that hands its words on is left alone, as the leaves are.
+    The level is the deepest whose words lead the line's, one under a name
+    among them, any word standing for the name, and its options are read
+    up to any `--`, past which the words are another program's. A level
+    that hands its words on is left alone, as the leaves are, and a line
+    that can't be parted into words is said.
     """
     wrong: list[str] = []
-    helps = dict(levels)
+    helps = [(place.typed, place.answer) for place in reached]
     for unit, given in starts:
-        words, flags = parted(given[: given.index("--")] if "--" in given else given, levels)
-        path = max((path for path in helps if words[: len(path)] == path), key=len, default=())
-        if helps.get(path, {}).get("hands_on"):
+        if given is None:
+            wrong.append(f"{unit} starts {name} with a line that can't be parted into words")
             continue
-        its = taken(path, levels)
-        typed = " ".join((name, *path))
+        words, flags = parted(given[: given.index("--")] if "--" in given else given, helps)
+        place = max(
+            (place for place in reached if place.leads(words)),
+            key=lambda place: len(place.shape),
+            default=None,
+        )
+        if place is None or place.answer.get("hands_on"):
+            continue
+        typed = " ".join((name, *(word or "NAME" for word in place.shape)))
         wrong.extend(
-            f"its unit {unit} starts {typed} with {flag}, which {typed} --help doesn't list"
+            f"{unit} starts {typed} with {flag}, which {typed} --help doesn't list"
             for flag in dict.fromkeys(flags)
-            if OPTION.fullmatch(flag) and flag not in its
+            if OPTION.fullmatch(flag) and flag not in place.its
         )
     return some(wrong)
 
@@ -1071,6 +1119,8 @@ def unlisted(
 def run_breaks(name: str, run: Run) -> dict[str, list[str]]:
     """Give the points a command breaks when it's run, each with what was seen."""
     lost, levels = subcommands(name, run.program)
+    reached, unreached = places(name, run.program, levels)
+    held = [*unreached, *anothers(name, run.program, reached), *unlisted(name, reached, run.starts)]
     out = {
         "helps": helps(name, run.program),
         "usage": usage(run.program),
@@ -1079,7 +1129,7 @@ def run_breaks(name: str, run: Run) -> dict[str, list[str]]:
         "subcommands": lost,
         "bare": bare(name, run.program, levels, run.views),
         "wrong": mistyped(name, run.program, levels),
-        "options": [*anothers(name, run.program, levels), *unlisted(name, levels, run.starts)],
+        "options": held,
         "quick": quick(run.program),
     }
     return {point: seen for point, seen in out.items() if seen}
