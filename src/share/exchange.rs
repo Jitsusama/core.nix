@@ -1428,6 +1428,12 @@ impl Exchange {
     /// Takes a gate's file the worker sent whole; its deletion is no file,
     /// so it is let be.
     fn gate_file(&mut self, id: &str, key: &str, theirs: &State, body: Option<&str>) -> Vec<Say> {
+        // One under what isn't a hash, bodiless or not, is no copy a node
+        // writes, so it is refused as one off its hash is.
+        if theirs.hash.as_deref().is_some_and(|hash| !is_hash(hash)) {
+            self.gate_off_its_hash(id, key);
+            return Vec::new();
+        }
         let (Some(hash), Some(body)) = (theirs.hash.as_deref(), body) else {
             self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
             return Vec::new();
@@ -2238,7 +2244,6 @@ impl Exchange {
         self.untrue.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
-        self.rehashed.retain(|(quest, _), _| quest != id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
