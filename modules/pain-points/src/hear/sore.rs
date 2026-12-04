@@ -615,7 +615,10 @@ fn at_nothing(sentence: &Sentence, at: usize, opens: bool) -> bool {
         && MAY_BE.contains(&words[at - 6])
         && {
             let doing = &words[at.saturating_sub(9)..at - 6];
-            doing.iter().any(|d| d.ends_with("ing")) && !doing.iter().any(|d| POINTING.contains(d))
+            doing
+                .iter()
+                .any(|d| d.ends_with("ing") && !d.ends_with("thing"))
+                && !doing.iter().any(|d| POINTING.contains(d))
         };
     let thanked = opens && words.get(at + 1).is_some_and(|n| THANKS.contains(n)) && {
         let skip = if words.get(at + 1..at + 3) == Some(&["thank", "you"][..]) {
@@ -624,9 +627,9 @@ fn at_nothing(sentence: &Sentence, at: usize, opens: bool) -> bool {
             2
         };
         words.get(at + skip) == Some(&"for")
-            && words
-                .get(at + skip + 1)
-                .is_some_and(|d| d.ends_with("ing") && !THANKLESS.contains(d))
+            && words.get(at + skip + 1).is_some_and(|d| {
+                d.ends_with("ing") && !d.ends_with("thing") && !THANKLESS.contains(d)
+            })
     };
     sharpening || stuff || owned || may_be || thanked
 }
@@ -1317,6 +1320,7 @@ mod tests {
             "claude broke some of our shit in main",
             "this is a pain in the ass",
             "this can be a pain in the ass",
+            "something can be a pain in the ass",
             "your fixes can be a pain in the ass",
             "working with you can be a pain in the ass",
             "can be a pain in the ass",
@@ -1380,10 +1384,17 @@ mod tests {
             );
         }
         for damage in DAMAGE {
+            // "broken" is a fault said too, so each asks only for the swear.
             let hurt = format!("we need to undo {damage} shit in it");
-            assert_eq!(kinds(&hurt, AT, &[]), swore, "damage was stuff: {hurt}");
+            assert!(
+                kinds(&hurt, AT, &[]).contains(&"swore"),
+                "damage was stuff: {hurt}"
+            );
             let hurt = format!("it {damage} some of our shit in main");
-            assert_eq!(kinds(&hurt, AT, &[]), swore, "damage was our stuff: {hurt}");
+            assert!(
+                kinds(&hurt, AT, &[]).contains(&"swore"),
+                "damage was our stuff: {hurt}"
+            );
         }
         for sharpened in SHARPENED {
             let said = format!("let's validate the shit out of {sharpened}");
