@@ -169,6 +169,7 @@ fn stood() -> Stood {
         // Its image's own mycelium, which is no build of its store.
         runs: at("mycelium"),
         key: Some(signing::KEY.to_owned()),
+        realm: Some("work".to_owned()),
         linked: Arc::new(|_| false),
         own: None,
         counted: false,

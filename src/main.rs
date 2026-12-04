@@ -2433,6 +2433,13 @@ fn orchestrates(
     reason = "one arm per action, each handing it on, reads best as one table"
 )]
 fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Result<ExitCode> {
+    // The acts are the build's own and no realm's, so they are listed
+    // with none said: a node asked to take this build runs it so, and may
+    // hold no realm in its environment for it to read.
+    if matches!(action, Action::Ssh { acts: true, .. }) {
+        writeln!(io::stdout().lock(), "{}", mycelium::ssh::acts().join("\n"))?;
+        return Ok(ExitCode::SUCCESS);
+    }
     // A link key's pinned line is no asker's words: its dialler passes the
     // code on, so a realm it gets wrong fails rather than being asked
     // wrongly, as a host its client asks for does.
@@ -2472,16 +2479,14 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     let ran = match action {
         Action::Node(node) => run_node(*node, realm, named.as_deref()),
         Action::Link { here } => run_link(here, realm, socket, None),
-        Action::Ssh { acts: true, .. } => {
-            writeln!(io::stdout().lock(), "{}", mycelium::ssh::acts().join("\n"))?;
-            return Ok(ExitCode::SUCCESS);
-        }
         Action::Ssh {
             here,
             from: Some(from),
             ..
         } => return run_asked(here, realm, socket, from),
-        Action::Ssh { from: None, .. } => unreachable!("clap asks --from unless --acts"),
+        Action::Ssh { from: None, .. } => {
+            unreachable!("clap asks --from unless --acts, which is answered before the realm")
+        }
         Action::Share(sharing) => share(sharing, realm, &socket),
         Action::Unshare(unsharing) => unshare(unsharing, realm),
         Action::Carry {
@@ -3048,6 +3053,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state);
+    builds.realm = Some(realm.clone());
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
