@@ -196,6 +196,20 @@ fn shown(text: &str) -> String {
     crate::declared::controls_escaped(&cut)
 }
 
+/// Whether the mesh reads `body` as a presence, for a test: its harness
+/// takes one only where it names its session and lists its addresses and
+/// its groups, each a list of words, and reads any other as nobody, so a
+/// send to its address is refused as naming no session.
+#[cfg(test)]
+pub(super) fn read_by_the_mesh(body: &Value) -> bool {
+    let words = |field: &str| {
+        body.get(field)
+            .and_then(Value::as_array)
+            .is_some_and(|list| list.iter().all(Value::is_string))
+    };
+    body.get("session").is_some_and(Value::is_string) && words("addresses") && words("groups")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,6 +320,37 @@ mod tests {
             "its controls are escaped: {shown}"
         );
         assert!(shown.chars().count() < 140, "it is cut: {shown}");
+    }
+
+    #[test]
+    fn a_stub_is_a_presence_the_mesh_reads() {
+        // Proves each stub, a worker's told to a peer and a peer's told to
+        // a worker, one left with no address too, is a presence the mesh
+        // reads, in no group: on 4 December a room held the stub of every
+        // session on a laptop, each naming no groups at all, and its
+        // harness read each as nobody and refused every send to one.
+        let presences = [
+            lane("k1", "kestrel", &["K1K1K1"]),
+            lane("k2", "kestrel", &["T1T1T1"]),
+            lane("t1", "tern", &["T1T1T1"]),
+        ];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let to_kestrel = told(&presences, "kestrel", true, workers, |_| false);
+
+        let stubs: Vec<&Arc<Value>> = to_tern
+            .stubs
+            .values()
+            .chain(to_kestrel.stubs.values())
+            .collect();
+        assert_eq!(stubs.len(), 3, "{to_tern:?} {to_kestrel:?}");
+        for stub in stubs {
+            assert!(
+                read_by_the_mesh(stub),
+                "the mesh reads it as nobody: {stub}"
+            );
+            assert_eq!(stub["groups"], json!([]), "and it is in no group: {stub}");
+        }
     }
 
     #[test]
