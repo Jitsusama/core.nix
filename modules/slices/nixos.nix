@@ -678,18 +678,18 @@ in
     # changed together. Their share of a full pool leaves it only as they
     # read it back, since the shrinker writes out only what the slices with
     # writeback swapped (above); a full pool turns their pages away, and
-    # they stall at the ceiling. A full pool at 53% is untried. So their
-    # share is held to 8 GiB, two thirds of the pool's 12.5, and a full
-    # share stalls only them: the apps and the session, whose swap can't
-    # leave the pool either, keep the rest. From 2 to 4 December the whole
-    # pool's 99th percentile was 6.25 GiB and its most 7.22, in 43,261
-    # five-second samples, so the sessions have not yet reached it.
+    # they stall at the ceiling. A full pool at 53% is untried: from 2 to 4
+    # December the whole pool's 99th percentile was 6.25 GiB of its 12.5
+    # and its most 7.22, in 43,261 five-second samples. Their share has no
+    # ceiling of its own (MemoryZSwapMax), since with one the kernel flushes
+    # the slice's statistics, across its hundreds of scopes, before every
+    # page it stores (obj_cgroup_may_zswap), in reclaim, where the sessions
+    # race the apps for memory.
     systemd.user.slices.agents.sliceConfig = {
       MemoryLow = agents;
       MemoryMin = agentsHeld;
       MemoryHigh = agentsHigh;
       MemoryZSwapWriteback = false;
-      MemoryZSwapMax = "8G";
     };
 
     # Beside app.slice and session.slice, so it yields to both, and held to
