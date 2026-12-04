@@ -37,10 +37,14 @@
 # December the machine read 18 to 28% stalled, nearly all of it the disk
 # guard's and the jobs' slices, while the apps' slice read 0.1%, and 68
 # runs since the day before had skipped against 15 that ran. A folder
-# given that isn't there, a slice nothing has started in yet, is passed
-# over; one whose readings can't be made is as a machine's that can't.
-# A folder may be /proc/pressure or a cgroup's, whose files end in
-# .pressure.
+# given that isn't there, a slice nothing has started in yet, or whose
+# readings can't be made, is passed over and named, so a wrong path shows
+# in the journal; only when none can be read does it start, as on a
+# machine's that can't. Judging the rest keeps one slice's readings,
+# which anything running as the account can hide, from opening the gate
+# against another's stall. Given several, it names the slice each figure
+# came from. A folder may be /proc/pressure or a cgroup's, whose files
+# end in .pressure.
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
 
@@ -104,30 +108,41 @@ if [ "$#" -ne 5 ]; then
   exit 64
 fi
 
-pressure=$1
+IFS=: read -ra folders <<< "$1"
 meminfo=$2
 most=$3
 apart=$4
 stamp=$5
 
 # The kernel's five-minute average of the share of time every task waited
-# on `$1`, the most of any folder given, or nothing where one can't be
-# read or isn't a number, or none is there.
+# on `$1`, the worst of the folders given, then the folder it came from
+# and those passed over, apart by commas, or - for none: nothing when no
+# folder is there with a reading that is a number. A cgroup's child may
+# be named io, so only a file is read by the bare name.
 full() {
-  local folders folder file stalled most=""
-  IFS=: read -ra folders <<< "$pressure"
+  local folder file stalled worst="" from="" passed=""
   for folder in "${folders[@]}"; do
-    [ -d "$folder" ] || continue
-    file=$folder/$1
-    [ -e "$file" ] || file=$folder/$1.pressure
-    stalled=$(awk '/^full/ { split($4, a, "="); if (a[2] ~ /^[0-9]+(\.[0-9]+)?$/) print a[2] }' \
-      "$file" 2> /dev/null || true)
-    [ -n "$stalled" ] || return 0
-    if [ -z "$most" ] || past "$stalled" "$most"; then
-      most=$stalled
+    stalled=""
+    if [ -d "$folder" ]; then
+      file=$folder/$1.pressure
+      [ ! -f "$folder/$1" ] || file=$folder/$1
+      stalled=$(awk '/^full/ { split($4, a, "="); if (a[2] ~ /^[0-9]+(\.[0-9]+)?$/) print a[2] }' \
+        "$file" 2> /dev/null || true)
+    fi
+    if [ -z "$stalled" ]; then
+      passed="$passed${passed:+,}${folder##*/}"
+    elif [ -z "$worst" ] || past "$stalled" "$worst"; then
+      worst=$stalled
+      from=${folder##*/}
     fi
   done
-  echo "$most"
+  [ -z "$worst" ] || echo "$worst $from ${passed:--}"
+}
+
+# The folders passed over for either reading, `$1` and `$2`, once each.
+passed_over() {
+  awk -v RS='[,\n]' 'NF && $0 != "-" && !seen[$0]++ { o = o (o ? ", " : "") $0 } END { print o }' \
+    <<< "$1,$2"
 }
 
 # What meminfo says of `$1` in kB, or nothing as above. MemAvailable may
@@ -178,22 +193,39 @@ fi
 SECONDS=0
 waited=false
 while :; do
-  memory=$(full memory)
-  io=$(full io)
+  read -r memory memory_from memory_passed <<< "$(full memory)"
+  read -r io io_from io_passed <<< "$(full io)"
   available=$(meminfo MemAvailable)
   total=$(meminfo MemTotal)
   [ "$total" != 0 ] || total=""
-  unread=""
-  [ -n "$memory" ] || unread="$unread memory pressure,"
-  [ -n "$io" ] || unread="$unread I/O pressure,"
-  [ -n "$available" ] || unread="$unread available memory,"
-  [ -n "$total" ] || unread="$unread memory in all,"
-  if [ -n "$unread" ]; then
+  stalls=""
+  [ -n "$memory" ] || stalls="$stalls memory pressure,"
+  [ -n "$io" ] || stalls="$stalls I/O pressure,"
+  amounts=""
+  [ -n "$available" ] || amounts="$amounts available memory,"
+  [ -n "$total" ] || amounts="$amounts memory in all,"
+  if [ "${#folders[@]}" -le 1 ] && [ -n "$stalls$amounts" ]; then
+    unread="$stalls$amounts"
     echo "pi-sweep starts: the machine's${unread%,} couldn't be read"
     exit 0
   fi
+  if [ -n "$stalls" ]; then
+    echo "pi-sweep starts: none of the folders given could be read for${stalls%,}"
+    exit 0
+  fi
+  if [ -n "$amounts" ]; then
+    echo "pi-sweep starts: the machine's${amounts%,} couldn't be read"
+    exit 0
+  fi
   free=$((available * 100 / total))
-  said="memory stalled $memory%, I/O stalled $io% over five minutes, $free% of memory free"
+  if [ "${#folders[@]}" -le 1 ]; then
+    said="memory stalled $memory%, I/O stalled $io% over five minutes, $free% of memory free"
+  else
+    said="memory stalled $memory% in $memory_from, I/O stalled $io% in $io_from"
+    said="$said over five minutes, $free% of memory free"
+    passed=$(passed_over "$memory_passed" "$io_passed")
+    [ -z "$passed" ] || said="$said; nothing read in $passed"
+  fi
   if ! past "$memory" 3.5 && ! past "$io" 1.4 && [ "$free" -ge 25 ]; then
     if "$waited"; then
       echo "pi-sweep starts after waiting $SECONDS s for room: $said"

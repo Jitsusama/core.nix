@@ -32,7 +32,10 @@ let
     text = builtins.readFile ./sweep-room.sh;
   };
   # The slices whose stalls a sweep waits out, where Joel's apps, his
-  # desktop and the agents run, under the account's manager.
+  # desktop and the agents run, under the account's manager, and the work
+  # he started in a terminal and waits on, which the sorter moves out of
+  # his apps into the jobs' slice the sweep shares; not the rest of that
+  # slice, whose own throttled waits are what the machine's figure counted.
   sweepYieldsTo =
     lib.concatMapStringsSep ":"
       (slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}")
@@ -40,6 +43,7 @@ let
         "app.slice"
         "session.slice"
         "agents.slice"
+        "jobs.slice/jobs-awaited.slice"
       ];
   sweepProviders = config.jitsusama.pi.sweep.providerModules;
   # Whether pi's SSH agent proxy runs here, as home.nix and host.nix decide

@@ -1,7 +1,9 @@
 ''
   the tree sweep's room check lets it start at once when memory and I/O stalled little over
-  five minutes and a quarter of memory is free, and when either stalled past its mark or memory
-  is short waits, saying why, then lets it start as soon as the stall clears; a wait that runs
+  five minutes and a quarter of memory is free, judging the worst of several folders'
+  stalls wherever it comes in the list and naming the folder, passing over and naming one
+  not there or that can't be read, and starting only when none can, and when either
+  stalled past its mark or memory is short waits, saying why, then lets it start as soon as the stall clears; a wait that runs
   out skips the run, ending 1, only when the next quarter hour's would find the stamp young
   enough to start before the hosts, judged by the stamp as read after its last sleep; one
   whose last sweep ended too long ago for a wait to end before the hosts take over, or that

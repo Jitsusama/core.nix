@@ -94,10 +94,9 @@ pi-sweep skips this run without room after waiting 2 s: $memory" \
   "a stall that outlasts the wait" 1
 
 # Stalls are read in each folder given, a cgroup's as /proc's, and the
-# worst is judged, whatever folders it isn't given say: here the machine's
-# own I/O reads 9% stalled, as the background's capped reads leave it.
-# A folder that isn't there is passed over, and with none there the
-# stalls can't be read.
+# worst is judged, wherever it comes in the list, naming the folder it
+# came from. A folder that isn't there, or whose reading can't be made,
+# is passed over and named, and with none read the stalls can't be.
 slice() {
   mkdir -p "$here/$1"
   printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$here/$1/memory.pressure"
@@ -105,36 +104,68 @@ slice() {
   printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$here/$1/io.pressure"
   printf 'full avg10=0.00 avg60=0.00 avg300=%s total=0\n' "$3" >> "$here/$1/io.pressure"
 }
-# Run the check once, unwaited, over the folders `$1`.
+# Run the check once, unwaited, over the folders `$1`, saying what it
+# said as `expect` does: a clock ticking past during the reading says a
+# second more.
 over() {
+  local said status
   touch -d '1 minute ago' "$here/stamp"
-  "$program" "$1" "$here/meminfo" 0 1 "$here/stamp"
+  said=$("$program" "$1" "$here/meminfo" 0 1 "$here/stamp")
+  status=$?
+  echo "${said//"waiting 1 s"/"waiting 0 s"}"
+  return "$status"
 }
-machine 0.00 9.00 40000000 64000000
+skip="pi-sweep skips this run without room after waiting 0 s:"
+machine 0.00 0.00 40000000 64000000
 slice apps 0.00 0.20
 slice agents 0.00 1.41
 said=$(over "$here/apps:$here/agents")
-judge "$said" "$?" "pi-sweep skips this run without room after waiting 0 s: \
-memory stalled 0.00%, I/O stalled 1.41% over five minutes, 62% of memory free" \
-  "one slice of two stalled past its mark" 1
+judge "$said" "$?" "$skip memory stalled 0.00% in apps, I/O stalled 1.41% in agents \
+over five minutes, 62% of memory free" "the last slice of two stalled past its mark" 1
+slice apps 10.00 1.41
+slice agents 9.00 0.20
+said=$(over "$here/apps:$here/agents")
+judge "$said" "$?" "$skip memory stalled 10.00% in apps, I/O stalled 1.41% in apps \
+over five minutes, 62% of memory free" "the first slice of two stalled past its marks" 1
+slice apps 0.00 0.20
 slice agents 3.51 0.90
 said=$(over "$here/apps:$here/agents")
-judge "$said" "$?" "pi-sweep skips this run without room after waiting 0 s: \
-memory stalled 3.51%, I/O stalled 0.90% over five minutes, 62% of memory free" \
-  "a slice's memory stalled past its mark" 1
+judge "$said" "$?" "$skip memory stalled 3.51% in agents, I/O stalled 0.90% in agents \
+over five minutes, 62% of memory free" "a slice's memory stalled past its mark" 1
 slice agents 0.00 0.90
 said=$(over "$here/apps:$here/gone:$here/agents")
 judge "$said" "$?" "pi-sweep starts: \
-memory stalled 0.00%, I/O stalled 0.90% over five minutes, 62% of memory free" \
-  "slices under their marks, one not there, on a stalled machine"
+memory stalled 0.00% in apps, I/O stalled 0.90% in agents over five minutes, \
+62% of memory free; nothing read in gone" "slices under their marks, one not there"
 said=$(over "$here/gone")
 judge "$said" "$?" \
   "pi-sweep starts: the machine's memory pressure, I/O pressure couldn't be read" \
-  "no slice there"
+  "the one folder given not there"
+said=$(over "$here/gone:$here/lost")
+judge "$said" "$?" "pi-sweep starts: \
+none of the folders given could be read for memory pressure, I/O pressure" \
+  "no folder given there"
+slice apps 0.00 1.41
 printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$here/agents/io.pressure"
 said=$(over "$here/apps:$here/agents")
-judge "$said" "$?" "pi-sweep starts: the machine's I/O pressure couldn't be read" \
-  "a slice whose I/O reading has no full line"
+judge "$said" "$?" "$skip memory stalled 0.00% in apps, I/O stalled 1.41% in apps \
+over five minutes, 62% of memory free; nothing read in agents" \
+  "a stalled slice beside one whose I/O reading has no full line" 1
+slice apps 0.00 0.20
+said=$(over "$here/apps:$here/agents")
+judge "$said" "$?" "pi-sweep starts: \
+memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
+62% of memory free; nothing read in agents" "a slice whose I/O reading has no full line"
+slice agents 0.00 1.41
+mkdir "$here/agents/io"
+said=$(over "$here/apps:$here/agents")
+judge "$said" "$?" "$skip memory stalled 0.00% in apps, I/O stalled 1.41% in agents \
+over five minutes, 62% of memory free" "a slice with a child named io" 1
+slice apps 0.00 0.20
+printf 'MemTotal: 64000000 kB\n' > "$here/meminfo"
+said=$(over "$here/apps:$here/agents")
+judge "$said" "$?" "pi-sweep starts: the machine's available memory couldn't be read" \
+  "slices read on a machine whose free memory can't be"
 
 # A stalled machine whose last sweep ended too long ago for a wait, or
 # that has no stamp, starts the sweep at once. A wait of 15 minutes a
