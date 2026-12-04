@@ -80,6 +80,10 @@ pub struct Kept {
     /// changes.
     #[serde(default)]
     pub notes: BTreeMap<String, String>,
+    /// The hold on core's switches the hour last saw, until it is lifted
+    /// and charged, so the switch that carries core past it is its holder's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_held: Option<super::measures::Hold>,
     /// Why what the last hour kept couldn't be read, so this hour says the
     /// asks list unread rather than read against nothing seen of it. Never
     /// kept: the hour after reads what this one saw.
@@ -314,6 +318,7 @@ pub fn compose(
         asks: kept.asks,
         red: kept.red.clone(),
         notes: kept.notes.clone(),
+        core_held: kept.core_held.clone(),
         unread: None,
         left: false,
     };
@@ -990,13 +995,22 @@ mod tests {
                 most: 853,
                 short_since: Some(1_794_700_000),
             },
+            core_held: Some(super::super::measures::Hold::standing(
+                super::super::measures::CoreHold {
+                    rev: "48cbfcc2".to_owned(),
+                    by: "16V6F4".to_owned(),
+                    why: String::new(),
+                    since: "2026-12-04T04:47:29-05:00".to_owned(),
+                },
+            )),
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none(), "");
         assert_eq!(
-            next.asks, kept.asks,
-            "the hour forgot what it saw of the asks"
+            (&next.asks, &next.core_held),
+            (&kept.asks, &kept.core_held),
+            "the hour forgot what it saw of the asks, or of a hold on core's switches"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");

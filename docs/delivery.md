@@ -102,6 +102,15 @@ filled them was runs that told nobody anything new.
   Joel's work on 2026-10-25. The net's `nix eval` of one test at a merge
   goes through `nix-offload there --run` too: on 2026-11-11 four at once
   here held 3.4 GB while a search ran.
+- A machine in the cloud builds for itself. One with
+  `nix-offload/builds-itself` in XDG's config folder runs `nix-offload
+  there --changed` and `there --run` where they're asked, in a checkout
+  of the commit as a lent builder's shell makes one, and keeps the pass,
+  so `merge-net ready` reads it there and the net's evaluations run there.
+  What it asks of `nix-offload there` to build, it builds as `--here`
+  would. Until 4 December such a machine's gate ended 75 with no
+  builder lent it, and `changed-checks --here` kept no pass, so its
+  changes merged only once the machine that lends had run the gate again.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6
