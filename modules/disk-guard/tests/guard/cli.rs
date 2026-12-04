@@ -1225,8 +1225,10 @@ fn help_asked_first_after_add_is_answered() {
         });
         assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
         assert!(
-            ending.stdout.starts_with("Usage:  disk-guard keeps "),
-            "{line} didn't answer add's help: {}",
+            ending
+                .stdout
+                .starts_with("Usage:  disk-guard keeps FOLDER add WHY...\n"),
+            "{line} didn't answer add's own help, which keeps' isn't: {}",
             ending.stdout
         );
     }

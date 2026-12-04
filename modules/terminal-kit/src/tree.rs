@@ -162,11 +162,19 @@ pub(crate) fn knows_flag(root: &Help, word: &str) -> bool {
         .any(|entry| flag_names(&entry.name).any(|name| name == word))
 }
 
-/// The first option among `args`, before any `--`, that none of `levels`
-/// takes: none declares it, and no usage line of theirs spells it. A
-/// number below nothing, as `-5`, is a word and no option, and a known
-/// option's value is passed over as the walk passes it.
-pub(crate) fn untaken<'a>(root: &Help, levels: &[&Help], args: &'a [String]) -> Option<&'a str> {
+/// The first option among `args`, before any `--`, that the command's
+/// help says nothing of, and where it stands: none of `levels` declares
+/// it or spells it in a usage line, and no other level of the tree
+/// declares it either. One another leaf declares is left to the command,
+/// which may read it at this leaf too, as a parser shared by its leaves
+/// does: help can't vouch that it's stray. A number below nothing, as
+/// `-5`, is a word and no option, and a known option's value is passed
+/// over as the walk passes it.
+pub(crate) fn untaken<'a>(
+    root: &Help,
+    levels: &[&Help],
+    args: &'a [String],
+) -> Option<(usize, &'a str)> {
     let spelt = |usage: &str, flag: &str| {
         usage
             .split(|letter: char| !(letter.is_alphanumeric() || letter == '-'))
@@ -185,24 +193,54 @@ pub(crate) fn untaken<'a>(root: &Help, levels: &[&Help], args: &'a [String]) -> 
         })
     };
     let mut value_next = false;
-    for word in args.iter().take_while(|word| *word != "--") {
+    let words = args.iter().enumerate();
+    for (at, word) in words.take_while(|(_, word)| *word != "--") {
         if value_next {
             value_next = false;
             continue;
         }
-        let number = word
-            .get(1..)
-            .is_some_and(|rest| rest.parse::<f64>().is_ok());
-        if !word.starts_with('-') || word.len() < 2 || number {
+        if !is_option(word) {
             continue;
         }
         let flag = word.split('=').next().unwrap_or(word);
-        if !takes(flag) {
-            return Some(flag);
+        if !takes(flag) && !knows_flag(root, flag) {
+            return Some((at, flag));
         }
         value_next = !word.contains('=') && takes_value(root, word);
     }
     None
+}
+
+/// Whether a command with no subcommands reads the words before `at` in
+/// a way its help doesn't say: one of them is a word, and no option or
+/// option's value, that its help gives no argument for, as the `serve` of
+/// a command whose help only shows it in an example. The kit walks no
+/// such command's words, so they reach its body as typed, and an option
+/// after one is as much the body's to read as the word was.
+pub(crate) fn reads_past_its_help(help: &Help, args: &[String], at: usize) -> bool {
+    let mut value_next = false;
+    let mut filled = 0;
+    for word in args.iter().take(at) {
+        if value_next {
+            value_next = false;
+        } else if is_option(word) {
+            value_next = !word.contains('=') && takes_value(help, word);
+        } else if takes_name(help, filled) {
+            filled += 1;
+        } else {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether a word is typed as an option: it opens with a dash and says
+/// more, and isn't a number below nothing, as `-5`.
+fn is_option(word: &str) -> bool {
+    let number = word
+        .get(1..)
+        .is_some_and(|rest| rest.parse::<f64>().is_ok());
+    word.starts_with('-') && word.len() > 1 && !number
 }
 
 /// The flags an option's name gives, as `-h` and `--help` from

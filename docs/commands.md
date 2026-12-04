@@ -321,12 +321,17 @@ nearest. It's looked for at that level first, then through the whole
 tree; with none near, the last line is the help to run.
 
 An option is the leaf's that it declares, or a level above it on the way
-down does, or its usage line spells; any other is refused before the leaf
-starts, in the kit's words and never the command's own, with the nearest
-of those and of the ones every command takes. Two kinds of command read
-their options themselves: one that hands its words on to another program,
-and one that stands in for another's program, which is typed as that
-program is and has to refuse as it does (the kit's `reads_its_options`).
+down does, or its usage line spells. One that no level of the command
+declares is refused before the leaf starts, in the kit's words and never
+the command's own, with the nearest of the leaf's and of the ones every
+command takes. The kit refuses only what help can vouch is stray, since a
+command refused wrongly never starts: an option another leaf declares is
+left to the command, whose reading may take it at this leaf too. Three
+kinds of command read their options themselves: one that hands its words
+on to another program; one that stands in for another's program, which is
+typed as that program is and has to refuse as it does (the kit's
+`reads_its_options`); and one with no subcommands, after a word its help
+gives no argument for, as a daemon's `serve` shown in an example alone.
 
 The corrected line is run as it reads, so it's whole or it's a help. Whole,
 it says back everything he typed with the one word put right: an option
@@ -537,12 +542,14 @@ each put right in the change that makes its rule true:
 - [Only a Leaf Acts][leaf]: the commands [the waiting list][waiting]
   names under `bare`, which still act typed bare, as the launcher does,
   or answer their help there without being marked as groups;
-- [A Wrong Word][wrong]: an option. The kit refuses one a leaf doesn't
-  take, but a mistyped option's last line is the help that lists it,
-  where the rule gives the corrected line, so the check's `wrong` point
-  types a mistyped word and never an option. And a level that only lists
-  its commands, undeclared to the kit, still refuses an option in its own
-  words;
+- [A Wrong Word][wrong]: an option. The kit refuses one no level of the
+  command declares, but a mistyped option's last line is the help that
+  lists it, where the rule gives the corrected line, so the check's
+  `wrong` point types a mistyped word and never an option. One that
+  another leaf declares is still refused by the command's own code, in
+  its own words, until each command reads a leaf's options as its help
+  lists them. And a command whose words its help doesn't declare, as one
+  that only lists its commands, still refuses an option in its own words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
   a state's mark up themselves and so still draw it into a pipe as onto
   a terminal. The kit's own rows, notes and waits wear one on a terminal

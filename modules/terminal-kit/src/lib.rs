@@ -324,13 +324,18 @@ pub fn run_question(
     }
 }
 
-/// What refuses an option the leaf the words reached doesn't take, before
-/// the leaf starts: one that neither it nor a level on the way down to it
-/// declares, so no command refuses its own in words of its own
-/// (docs/commands.md, A Wrong Word). Nothing is refused where the command
-/// reads the words its own way: past a subcommand that hands them on, in
-/// a command that hands on every word, at a level that only lists its
-/// commands, and in a stand-in that reads another program's options.
+/// What refuses an option the command's help says nothing of, before the
+/// leaf the words reached starts: one that no level of its tree declares
+/// and no usage line on the way down spells, so no command refuses such a
+/// one in words of its own (docs/commands.md, A Wrong Word). It refuses
+/// only what help can vouch is stray, since a command it refused wrongly
+/// would never start: one another leaf declares is left to the command,
+/// whose own reading may take it here too. And nothing is refused where
+/// the command reads the words its own way: past a subcommand that hands
+/// them on, in a command that hands on every word, at a level that only
+/// lists its commands, in a stand-in that reads another program's
+/// options, and after a word that a command with no subcommands reads
+/// though its help gives no argument for it.
 fn stray_option(
     help: &Help,
     walked: Option<&tree::Walked<'_>>,
@@ -354,15 +359,20 @@ fn stray_option(
     if lists || levels.iter().any(|level| level.refuses == Refuses::Itself) {
         return None;
     }
-    let flag = tree::untaken(help, levels, ours)?;
-    // The leaf's own come first, then each level's above it. The shared
-    // ones are offered where one is near, and never listed: help does.
-    let own: Vec<&str> = levels
-        .iter()
-        .rev()
-        .flat_map(|level| &level.options)
-        .flat_map(|entry| tree::flag_names(&entry.name))
-        .collect();
+    let (at, flag) = tree::untaken(help, levels, ours)?;
+    if walked.is_none() && tree::reads_past_its_help(help, ours, at) {
+        return None;
+    }
+    // The leaf's own come first, then each level's above it, each once
+    // though two levels declare it. The shared ones are offered where
+    // one is near, and never listed: help does.
+    let mut own: Vec<&str> = Vec::new();
+    let declared = levels.iter().rev().flat_map(|level| &level.options);
+    for name in declared.flat_map(|entry| tree::flag_names(&entry.name)) {
+        if !own.contains(&name) {
+            own.push(name);
+        }
+    }
     let shared = help.shared_options();
     let shared = shared
         .iter()
