@@ -509,21 +509,21 @@ Singleton {
     // looked for (beginOnce), until the look is told.
     property var beginning: []
     // Whether `id` may be begun now by a hand-over, a row's Reopen or an
-    // orchestrator's resume: "begun", left alone, once it was begun
-    // moments ago or while Reopen Them All's walk is beginning it;
-    // "waits", while another ask's look for its folder is out, `again`
-    // asked once that look is told, since looks are told in the order
-    // asked, so two asks within one look can't both begin it (1OGSE7's
-    // rounds on #8040 and #8043) and the second is judged by what the
-    // first did; and "begins", held as beginning until its look is told
-    // (lookedFor).
+    // orchestrator's resume, as Reopening.beginAsked judges it: "begun",
+    // left alone; "waits", while another ask's look for its folder is out,
+    // `again` asked once that look is told, since looks are told in the
+    // order asked, so two asks within one look can't both begin it
+    // (1OGSE7's rounds on #8040 and #8043) and the second is judged by
+    // what the first did; and "begins", held as beginning until its look
+    // is told (lookedFor).
     function beginOnce(id, done, again) {
-        const walking = (root.reopening?.begun ?? []).includes(id);
-        if (walking || Reopening.begunLately(root.begunAt, id, Date.now())) {
+        const may = Reopening.beginAsked(id, { begun: root.begunAt, beginning: root.beginning,
+            walk: root.reopening }, Date.now());
+        if (may === "begun") {
             root.leftAlone(id, done);
             return "begun";
         }
-        if (root.beginning.includes(id)) {
+        if (may === "waits") {
             console.info(`sessions: ${id} asked for again as its folder is looked for, `
                 + "so it waits for that look");
             lookFor([], again);

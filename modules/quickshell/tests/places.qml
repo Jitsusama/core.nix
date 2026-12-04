@@ -1110,8 +1110,11 @@ QtObject {
         // ending is its pi's only when the process the presence names
         // started after the mark. A stale presence closing after it was
         // begun past, or a pi that closed before, says nothing of the new one.
+        // The stale one's record closed after its mark, as when its presence
+        // closes once the new pi begins.
         const endedHere = [{ presence: { session: "s-a", owner: { pid: 4300,
-            startedAt: 1200 } } }, { presence: { session: "s-b", owner: staleOwner } }];
+            startedAt: 1200 } }, changed: 1300 },
+            { presence: { session: "s-b", owner: staleOwner }, changed: 2500 }];
         expect("one whose pi started since it was begun and ended goes, a stale one stays",
             Reopening.seenEnded(begunOnes, endedHere), { "s-b": 2000 });
         expect("with none ended since, the marks are the same object",
@@ -1119,6 +1122,21 @@ QtObject {
         expect("one whose presence names no start keeps its mark",
             Reopening.seenEnded(begunOnes, [{ presence: { session: "s-a" } }]) === begunOnes,
             true);
+        // An ask to begin one meets what's begun and being begun: the walk's
+        // own is only the one whose folder it looks for, since it's marked
+        // once found, so one it began that has since run or ended may be
+        // begun again while the walk goes on.
+        const walkLooking = { looking: { one: { id: "s-look" } }, begun: ["s-look", "s-ran"] };
+        expect("the one the walk looks for is begun; one begun moments ago is too",
+            [Reopening.beginAsked("s-look", { begun: {}, beginning: [], walk: walkLooking },
+                2000),
+                Reopening.beginAsked("s-a", { begun: begunOnes, beginning: [] }, 2000)],
+            ["begun", "begun"]);
+        expect("one the walk began that has run since begins again",
+            Reopening.beginAsked("s-ran", { begun: {}, beginning: [], walk: walkLooking },
+                2000), "begins");
+        expect("one another ask looks for waits for it",
+            Reopening.beginAsked("s-c", { begun: {}, beginning: ["s-c"] }, 2000), "waits");
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions

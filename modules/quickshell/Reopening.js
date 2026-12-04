@@ -196,6 +196,23 @@ function begunLately(begun, id, now) {
     return typeof at === "number" && now - at < begunFor;
 }
 
+// What an ask to begin `id` meets at `now`, as Sessions.qml holds what's
+// begun and being begun in `held`: `begun`, ids to when each was begun;
+// `beginning`, ids a hand-over, a row's Reopen or a resume is looking for
+// the folder of; and `walk`, Reopen Them All's walk, if one goes.
+// "begun" once it was begun moments ago or the walk is about to begin
+// it, "waits" while another ask's look is out, and "begins" otherwise.
+// The walk's begin is its own only while it looks for that one's folder,
+// as it's marked once found: one in the walk's begun that has since run
+// or ended may be begun again, however long the walk lasts (1OGSE7's
+// round on #8051).
+function beginAsked(id, held, now) {
+    if (held.walk?.looking?.one?.id === id || begunLately(held.begun, id, now)) {
+        return "begun";
+    }
+    return (held.beginning ?? []).includes(id) ? "waits" : "begins";
+}
+
 // `begun` without those whose pi now says it runs here among `running`,
 // since from then its presence keeps it from being begun again, and once
 // it ends it may be. Says it runs as a walk reads it (Places.foundHere,
