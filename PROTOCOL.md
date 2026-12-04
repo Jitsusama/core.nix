@@ -1007,11 +1007,16 @@ hearing the other end is said at the next look:
   there, from offset `at`. An end older than `at` names none and is
   sent the file whole. An end pacing what it shares reads the file once
   all it was asked for before has gone, so what it sends is the file as
-  it stands then, and nothing if it no longer shares it. What such an
-  end asks of the other, a `Start`, a `Run` or a `Lend` and what stops
-  one among them, keeps its place behind a share of its own not yet
-  gone, and waits on no pace there: a file's bytes said before it go
-  with it at once, and count against the files after.
+  it stands then, and nothing if it no longer shares it. A `Start` or
+  a `Carry` such an end asks of the other keeps its place behind a
+  share of its own not yet gone, and waits on no pace there: a file's
+  bytes said before it go with it at once, and count against the files
+  after. A `Carry` sends only its own quest's shares so, and goes ahead
+  of the other quests'. Whatever else it asks, a `Run` or a `Lend` and
+  what stops one, a `Steer`, an `Update`, a `Take`, an `End` or a
+  `Hands`, needs no file to be there: it goes ahead of the shares not
+  yet gone and sends none with it, behind only a `Start` or a `Carry`
+  asked before it.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end

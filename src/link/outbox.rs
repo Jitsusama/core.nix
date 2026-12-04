@@ -16,23 +16,37 @@
 //! waits on beside the rest.
 //!
 //! What is kept goes in the order it was kept: a share that carries no
-//! file still waits behind a file said before it, and so does what this
-//! end asks of the other, since a carried session's start must find the
-//! shares said before it written. What may go ahead of shares is never
-//! kept. An end given no pace keeps nothing here, and sends each thing
-//! as it is said.
+//! file still waits behind a file said before it, and so does a start
+//! or a carry this end asks of the other, since a carried session's
+//! start must find the shares said before it written. What may go ahead
+//! of shares is never kept. An end given no pace keeps nothing here,
+//! and sends each thing as it is said.
 //!
-//! An ask waits on no pace, though. Every link of the node runs up the
-//! one allowance, so a file's wait has no bound, and until 4 December
-//! 2026 a run, or what stops one, kept behind a file went minutes after
-//! its asker had given up on it. A file's bytes said before an ask go
-//! with it at once instead, and the pace is asked of them as they go,
-//! so the files after wait them out, whichever link sends them, once
-//! that ask has answered or been given up on: while it asks after the
-//! person, a file asked of the pace meanwhile goes free of them, and a
-//! later one waits them out. What goes early is what was read for one
-//! ask of the other end's: a piece, or a file whole for an end too old
-//! to ask by pieces.
+//! Such an ask waits on no pace, though. Every link of the node runs
+//! up the one allowance, so a file's wait has no bound, and until 4
+//! December 2026 an ask kept behind a file went minutes after its
+//! asker had given up on it. A file's bytes said before a start or a
+//! carry go with it at once instead, and the pace is asked of them as
+//! they go, so the files after wait them out, whichever link sends
+//! them, once that ask has answered or been given up on: while it asks
+//! after the person, a file asked of the pace meanwhile goes free of
+//! them, and a later one waits them out. What goes early is what was
+//! read for one ask of the other end's: a piece, or a file whole for an
+//! end too old to ask by pieces. A carry names its quest, so only that
+//! quest's shares go with it, and it goes ahead of the other quests',
+//! which keep to their pace.
+//!
+//! Every other ask needs no file to be there: a run or a lend and what
+//! stops one, a steer, an end, what a machine hands another, and an
+//! update or a take, which renew a machine from what its own store
+//! fetches. Until 5 December 2026 these held their place and sent the
+//! files before them at once too, so a session steered every few
+//! seconds sent its link's files at the wire's speed, whatever the pace
+//! had them wait. Now they go ahead of shares, as a message does, and
+//! send none with them: at once where no start or carry waits, and
+//! otherwise once those said before them have gone, so the asks still
+//! go in the order they were said, a steer after the start of the
+//! session it is to.
 //!
 //! A paced end doesn't read a file as it is asked for. It keeps the ask
 //! ([`Outbox::ask`]) and reads the file only once all said before has
@@ -114,9 +128,18 @@ pub(super) struct Outbox {
     overfull: bool,
     /// Whether the pace was given up on, so it is said once.
     gave_up: bool,
-    /// How many of `said` are asks of the other end, which a file said
-    /// before them goes with rather than hold back.
-    asks: usize,
+    /// The first of `said` that sends what was said before it ahead of
+    /// its pace ([`pulls`]), where one waits.
+    pull: Option<Pull>,
+    /// How many asks that send files ahead were ever kept.
+    pulls_kept: u64,
+    /// How many of them have gone.
+    pulls_gone: u64,
+    /// The asks kept that need no file said before them, the first said
+    /// first, each with how many asks that send files ahead had been
+    /// kept before it. It goes once that many have gone, ahead of every
+    /// share, so the asks go in the order they were said.
+    jumps: VecDeque<(u64, Frame)>,
     /// The asks of the pace still out as their file went with an ask.
     /// One is kept for each file gone so, until it answers or its time
     /// passes, and of those asked together only the one asking after
@@ -135,6 +158,33 @@ struct Unheard {
     asking: JoinHandle<Duration>,
     until: Instant,
     bytes: u64,
+}
+
+/// The first ask kept that sends what was said before it ahead.
+struct Pull {
+    /// Where it is in what was said.
+    at: usize,
+    /// The quest it names, whose shares alone go with it; one that
+    /// names none sends all said before it.
+    quest: Option<String>,
+    /// How many of those said before it were looked at and are no
+    /// share of its quest, so none is looked at twice.
+    passed: usize,
+}
+
+impl Pull {
+    /// `ask`, at `at` in what was said, with nothing looked at yet.
+    fn of(at: usize, ask: &Frame) -> Self {
+        let quest = match ask {
+            Frame::Carry { quest, .. } => Some(quest.clone()),
+            _ => None,
+        };
+        Self {
+            at,
+            quest,
+            passed: 0,
+        }
+    }
 }
 
 /// Where the first of those waiting stands with the pace.
@@ -162,7 +212,10 @@ impl Outbox {
             read: None,
             overfull: false,
             gave_up: false,
-            asks: 0,
+            pull: None,
+            pulls_kept: 0,
+            pulls_gone: 0,
+            jumps: VecDeque::new(),
             unheard: Vec::new(),
             first: First::Unasked,
         }
@@ -174,22 +227,40 @@ impl Outbox {
         self.pace.is_some()
     }
 
-    /// Whether `frame` is kept here rather than sent at once: it carries
-    /// a file's bytes the pace counts, or others wait that were said
-    /// before it.
+    /// Whether `frame` is kept here rather than sent at once. A share
+    /// is where it carries a file's bytes the pace counts, or others
+    /// wait that were said before it; so is an ask that must find the
+    /// shares before it written ([`pulls`]), which follows the asks
+    /// said before it too. Any other ask is kept only while an ask said
+    /// before it still waits, and never for a share.
     pub(super) fn keeps(&self, frame: &Frame) -> bool {
-        !self.said.is_empty() || (self.paced() && carried(frame) > 0)
+        if !asks(frame) {
+            return !self.said.is_empty() || (self.paced() && carried(frame) > 0);
+        }
+        if pulls(frame) {
+            return !self.said.is_empty() || !self.jumps.is_empty();
+        }
+        self.pull.is_some() || !self.jumps.is_empty()
     }
 
     /// Whether nothing waits here, to go or to be read.
     pub(super) fn is_empty(&self) -> bool {
-        self.said.is_empty() && self.asked.is_empty()
+        self.said.is_empty() && self.asked.is_empty() && self.jumps.is_empty()
     }
 
-    /// Keeps `frame` to go after all that was said before it.
+    /// Keeps `frame` to go in its turn: a share, or an ask that must
+    /// find the shares before it written, after all that was said
+    /// before it, and any other ask after the asks said before it.
     pub(super) fn keep(&mut self, frame: Frame) {
-        if asks(&frame) {
-            self.asks = self.asks.saturating_add(1);
+        if asks(&frame) && !pulls(&frame) {
+            self.jumps.push_back((self.pulls_kept, frame));
+            return;
+        }
+        if pulls(&frame) {
+            self.pulls_kept = self.pulls_kept.saturating_add(1);
+            if self.pull.is_none() {
+                self.pull = Some(Pull::of(self.said.len(), &frame));
+            }
         }
         self.said.push_back(frame);
     }
@@ -220,13 +291,14 @@ impl Outbox {
         self.asked.push_back(wanted);
     }
 
-    /// What the link does next: sends what was said first, once the pace
-    /// lets it go or at once where an ask waits behind it, or, with
-    /// nothing said waiting, reads the file asked
-    /// for first; while neither waits, it never comes. It can be let go
-    /// of and asked again, as a loop waiting on other things does: what
-    /// it learned of the first is kept, and nothing is taken until it is
-    /// given.
+    /// What the link does next: sends an ask that needs no file, the
+    /// asks said before it gone; or what was said first, once the pace
+    /// lets it go, or at once where a start or a carry waits behind it
+    /// ([`Self::sent_ahead`]); or, with nothing said waiting, reads the
+    /// file asked for first; while none waits, it never comes. It can be
+    /// let go of and asked again, as a loop waiting on other things
+    /// does: what it learned of the first is kept, and nothing is taken
+    /// until it is given.
     ///
     /// A pace that doesn't answer within [`PACE_ANSWERS_WITHIN`], as
     /// where what it reads to learn whether the person is there is on a
@@ -239,6 +311,9 @@ impl Outbox {
     /// When the pace failed as it was asked.
     pub(super) async fn next(&mut self) -> io::Result<Next> {
         self.count_unheard().await?;
+        if let Some(goes) = self.jumped().or_else(|| self.sent_ahead()) {
+            return Ok(Next::Goes(goes));
+        }
         loop {
             let Some(first) = self.said.front() else {
                 let Some(wanted) = self.asked.pop_front() else {
@@ -249,27 +324,6 @@ impl Outbox {
                 return Ok(Next::Read(wanted));
             };
             let bytes = carried(first);
-            if bytes > 0 && self.asks > 0 {
-                // A pace that answered has counted these bytes, and one
-                // asked of them counts them as it answers, whoever hears
-                // it; whether it ever does is looked at later. One not
-                // yet asked is asked now, rather than have them counted
-                // without asking after the person: a link that sent only
-                // such files would never learn the person had come back.
-                let asked = match std::mem::replace(&mut self.first, First::Unasked) {
-                    First::Unasked => self.pace.clone().map(|pace| asked_of(pace, bytes)),
-                    First::Asking(asking, until, bytes) => Some((asking, until, bytes)),
-                    First::Goes(_) => None,
-                };
-                if let Some((asking, until, bytes)) = asked {
-                    self.unheard.push(Unheard {
-                        asking,
-                        until,
-                        bytes,
-                    });
-                }
-                break;
-            }
             match &mut self.first {
                 First::Unasked => {
                     let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
@@ -305,10 +359,78 @@ impl Outbox {
             .said
             .pop_front()
             .ok_or_else(|| io::Error::other("what waited to go went missing"))?;
-        if asks(&goes) {
-            self.asks = self.asks.saturating_sub(1);
-        }
         Ok(Next::Goes(goes))
+    }
+
+    /// The first ask kept that needs no file said before it, where the
+    /// asks said before it have gone: it goes now, ahead of any share.
+    fn jumped(&mut self) -> Option<Frame> {
+        let (after, _) = self.jumps.front()?;
+        if *after > self.pulls_gone {
+            return None;
+        }
+        self.jumps.pop_front().map(|(_, ask)| ask)
+    }
+
+    /// What goes ahead of its pace for the first ask kept that must find
+    /// the shares before it written: the first share said before it, of
+    /// its quest where it names one, or, none being left, the ask
+    /// itself, ahead of what other quests' shares still wait. None where
+    /// no such ask is kept.
+    fn sent_ahead(&mut self) -> Option<Frame> {
+        let pull = self.pull.as_mut()?;
+        let ahead = match &pull.quest {
+            None => (pull.at > 0).then_some(0),
+            Some(quest) => {
+                let found = self
+                    .said
+                    .range(pull.passed..pull.at)
+                    .position(|share| shares_of(share, quest))
+                    .map(|found| found.saturating_add(pull.passed));
+                pull.passed = found.unwrap_or(pull.at);
+                found
+            }
+        };
+        let Some(ahead) = ahead else {
+            let at = pull.at;
+            let ask = self.said.remove(at)?;
+            self.pulls_gone = self.pulls_gone.saturating_add(1);
+            self.pull = self
+                .said
+                .iter()
+                .enumerate()
+                .skip(at)
+                .find_map(|(at, ask)| pulls(ask).then(|| Pull::of(at, ask)));
+            return Some(ask);
+        };
+        pull.at = pull.at.saturating_sub(1);
+        let share = self.said.remove(ahead)?;
+        let bytes = carried(&share);
+        // Only the first of what waits was ever asked of the pace.
+        let first = if ahead == 0 {
+            std::mem::replace(&mut self.first, First::Unasked)
+        } else {
+            First::Unasked
+        };
+        // A pace that answered has counted these bytes, and one asked of
+        // them counts them as it answers, whoever hears it; whether it
+        // ever does is looked at later. One not yet asked is asked now,
+        // rather than have them counted without asking after the
+        // person: a link that sent only such files would never learn
+        // the person had come back.
+        let asked = match first {
+            First::Unasked if bytes > 0 => self.pace.clone().map(|pace| asked_of(pace, bytes)),
+            First::Unasked | First::Goes(_) => None,
+            First::Asking(asking, until, bytes) => Some((asking, until, bytes)),
+        };
+        if let Some((asking, until, bytes)) = asked {
+            self.unheard.push(Unheard {
+                asking,
+                until,
+                bytes,
+            });
+        }
+        Some(share)
     }
 
     /// How long `bytes` of a file wait once the pace asked of them is
@@ -418,6 +540,25 @@ fn say_given_up(other: &str) {
 /// and is no share does: what may go ahead of shares is never kept.
 const fn asks(frame: &Frame) -> bool {
     !matches!(frame, Frame::Share(_))
+}
+
+/// Whether `frame` is an ask that must find the shares said before it
+/// written at the other end as it is acted on, so it holds its place
+/// behind them and sends them ahead of their pace: a start, which a
+/// carried session's is and a reopened one's, and a carry, which hands
+/// a quest's sessions on with the quest as the other end then holds it.
+/// Every other ask reads no shared file there.
+const fn pulls(frame: &Frame) -> bool {
+    matches!(frame, Frame::Start { .. } | Frame::Carry { .. })
+}
+
+/// Whether `frame` is a share an ask naming `quest` sends ahead: one of
+/// that quest, or one that speaks of every quest.
+fn shares_of(frame: &Frame, quest: &str) -> bool {
+    match frame {
+        Frame::Share(say) => say.quest().is_none_or(|said| said == quest),
+        _ => false,
+    }
 }
 
 /// How many bytes of a file `frame` carries, as the pace counts them:

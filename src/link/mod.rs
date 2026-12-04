@@ -2487,12 +2487,14 @@ impl<S: Store> End<S> {
     /// Says `frame` in its turn: at once, or, where a file said before it
     /// still waits on the pace, once that has gone, as the link's loop
     /// sends what its outbox keeps. What this end asks of the other goes
-    /// this way, since a carried session's start must find the shares
-    /// said before it written; until 4 December 2026 an ask went ahead of
-    /// a file waiting on its pace. The file goes with the ask then, not
-    /// after its pace, which is asked of its bytes as it goes
-    /// ([`outbox`]). What may go ahead of shares
-    /// ([`jumps_shares`]) is sent, not said.
+    /// this way. A start or a carry keeps its place, since a carried
+    /// session's start must find the shares said before it written;
+    /// until 4 December 2026 an ask went ahead of a file waiting on its
+    /// pace. The file goes with such an ask then, not after its pace,
+    /// which is asked of its bytes as it goes. Any other ask needs no
+    /// file, and goes ahead of the shares that wait, behind only the
+    /// asks said before it ([`outbox`]). What may go ahead of shares
+    /// as it is heard ([`jumps_shares`]) is sent, not said.
     async fn say(
         &mut self,
         frame: Frame,
@@ -2681,8 +2683,8 @@ impl<S: Store> End<S> {
             }
             RunSaid::Hands(handed) => Frame::Hands(handed),
         };
-        // What stops a run or a lend keeps its place behind the ask that
-        // began it, which may still wait behind a file.
+        // What stops a run or a lend follows the ask that began it,
+        // which may still wait behind a start or a carry.
         let sent = if jumps_shares(&frame) {
             send(writing, &frame).await
         } else {
