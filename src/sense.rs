@@ -50,6 +50,29 @@ pub const LONGEST: usize = 256;
 /// The term naming the fields whose change is wanted.
 pub const ON: &str = "on";
 
+/// The longest a source's name may be.
+const LONGEST_SOURCE: usize = 16;
+
+/// The most parts a unit's path may hold after its source.
+const DEEPEST: usize = 8;
+
+/// The longest one part of a path, or one value of a term, may be.
+const LONGEST_PART: usize = 100;
+
+/// The most terms a sense may hold, `on` among them.
+const MOST_TERMS: usize = 8;
+
+/// The most values one term may name.
+const MOST_VALUES: usize = 8;
+
+/// The longest id a want may go by.
+const LONGEST_ID: usize = 64;
+
+/// How many of a presence's wants of this kind are read at all: the
+/// most taken and as many again refused by id, so a list grown without
+/// end costs its reader no more than this.
+const MOST_READ: usize = MOST * 2;
+
 /// One unit of an outside source: the source, then the parts of its
 /// path, coarse to fine.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -67,8 +90,33 @@ impl Unit {
     /// or more than 8, or a part isn't 1 to 100 letters, digits, `.`,
     /// `_` and `-`, or is only dots.
     pub fn parse(said: &str) -> Result<Self, String> {
-        let _ = said;
-        Err("no unit is read yet".to_owned())
+        let mut parts = said.split('/');
+        let source = parts.next().unwrap_or_default();
+        if !(1..=LONGEST_SOURCE).contains(&source.len())
+            || !source.bytes().all(|each| each.is_ascii_lowercase())
+        {
+            return Err(format!(
+                "a unit opens with its source, 1 to {LONGEST_SOURCE} lowercase letters"
+            ));
+        }
+        let parts: Vec<String> = parts.map(str::to_owned).collect();
+        if !(1..=DEEPEST).contains(&parts.len()) {
+            return Err(format!(
+                "a unit has 1 to {DEEPEST} parts after its source, not {}",
+                parts.len()
+            ));
+        }
+        if let Some(part) = parts.iter().find(|part| !is_part(part)) {
+            return Err(format!(
+                "a unit's part is 1 to {LONGEST_PART} letters, digits, '.', '_' and '-', and \
+                 not only dots; one of {} bytes isn't",
+                part.len()
+            ));
+        }
+        Ok(Self {
+            source: source.to_owned(),
+            parts,
+        })
     }
 
     /// Its source: the interface it is a unit of.
@@ -87,8 +135,7 @@ impl Unit {
     /// source, its path opening with every part of this one's, whole.
     #[must_use]
     pub fn holds(&self, other: &Self) -> bool {
-        let _ = (self, other);
-        false
+        self.source == other.source && other.parts.starts_with(&self.parts)
     }
 }
 
@@ -96,6 +143,31 @@ impl fmt::Display for Unit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}/{}", self.source, self.parts.join("/"))
     }
+}
+
+/// Whether `part` may be one part of a unit's path: letters, digits,
+/// `.`, `_` and `-`, and not only dots, which a path reads as leading
+/// elsewhere.
+fn is_part(part: &str) -> bool {
+    (1..=LONGEST_PART).contains(&part.len())
+        && part.bytes().any(|each| each != b'.')
+        && part
+            .bytes()
+            .all(|each| each.is_ascii_alphanumeric() || b"._-".contains(&each))
+}
+
+/// Whether `value` may be one value of a term: a part's letters, and
+/// `:`, `/`, `(` and `)` besides, as a check's name holds them.
+fn is_value(value: &str) -> bool {
+    (1..=LONGEST_PART).contains(&value.len())
+        && value
+            .bytes()
+            .all(|each| each.is_ascii_alphanumeric() || b"._-:/()".contains(&each))
+}
+
+/// Whether `key` may name a term: 1 to 16 lowercase letters.
+fn is_key(key: &str) -> bool {
+    (1..=LONGEST_SOURCE).contains(&key.len()) && key.bytes().all(|each| each.is_ascii_lowercase())
 }
 
 /// What one receptor read of one unit, as far as a sense is judged
@@ -131,8 +203,37 @@ impl Sense {
     /// part's letters, `:`, `/`, `(` and `)`; when a key is named
     /// twice, or there are more than 8 terms.
     pub fn parse(said: &str) -> Result<Self, String> {
-        let _ = said;
-        Err("no sense is read yet".to_owned())
+        if said.len() > LONGEST {
+            return Err(format!(
+                "a sense is at most {LONGEST} bytes, not {}",
+                said.len()
+            ));
+        }
+        let mut words = said.split(' ');
+        let unit = Unit::parse(words.next().unwrap_or_default())?;
+        let mut terms = BTreeMap::new();
+        for word in words {
+            let (key, values) = word
+                .split_once('=')
+                .filter(|(key, _)| is_key(key))
+                .ok_or("a term is a key of lowercase letters, '=', then its values")?;
+            let values: Vec<&str> = values.split(',').collect();
+            if values.len() > MOST_VALUES || !values.iter().all(|value| is_value(value)) {
+                return Err(format!(
+                    "the term {key} names 1 to {MOST_VALUES} values, each 1 to {LONGEST_PART} \
+                     letters, digits and '._-:/()'"
+                ));
+            }
+            let values: BTreeSet<String> = values.into_iter().map(str::to_owned).collect();
+            if terms.insert(key.to_owned(), values).is_some() {
+                return Err(format!("the term {key} is named twice"));
+            }
+            if terms.len() > MOST_TERMS {
+                return Err(format!("a sense has at most {MOST_TERMS} terms"));
+            }
+        }
+        let on = terms.remove(ON).unwrap_or_default();
+        Ok(Self { unit, on, terms })
     }
 
     /// The unit it is of.
@@ -146,8 +247,17 @@ impl Sense {
     /// any, and every other term's field holding one of its values.
     #[must_use]
     pub fn takes(&self, event: &Event) -> bool {
-        let _ = (&self.on, &self.terms, event);
-        false
+        event
+            .unit
+            .as_ref()
+            .is_some_and(|unit| self.unit.holds(unit))
+            && (self.on.is_empty() || !self.on.is_disjoint(&event.changed))
+            && self.terms.iter().all(|(key, values)| {
+                event
+                    .fields
+                    .get(key)
+                    .is_some_and(|held| held.iter().any(|value| values.contains(value)))
+            })
     }
 }
 
@@ -185,8 +295,45 @@ pub struct Asked {
 /// said before is dropped, and no more than twice [`MOST`] are read.
 #[must_use]
 pub fn asked(presence: &Value) -> Asked {
-    let _ = presence;
-    Asked::default()
+    let mut said = Asked::default();
+    let mut seen = BTreeSet::new();
+    let wants = presence["wanting"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|want| want["kind"].as_str() == Some(KIND))
+        .filter_map(|want| Some((named(want["id"].as_str()?)?, want)))
+        .filter(|(id, _)| seen.insert(*id))
+        .take(MOST_READ);
+    for (id, want) in wants {
+        let judged = match want["said"].as_str() {
+            None => Err("a sense says what it wants as its want's said".to_owned()),
+            Some(_) if said.taken.len() == MOST => {
+                Err(format!("a cell senses at most {MOST} units"))
+            }
+            Some(sense) => Sense::parse(sense),
+        };
+        match judged {
+            Ok(sense) => said.taken.push(Wanted {
+                id: id.to_owned(),
+                sense,
+            }),
+            Err(why) => said.refused.push(Refused {
+                id: id.to_owned(),
+                why,
+            }),
+        }
+    }
+    said
+}
+
+/// `id` where it is one a sense's want goes by: `sense@` and then what
+/// its harness names it by, at most 64 bytes of visible ASCII, so a
+/// refusal can say it back.
+fn named(id: &str) -> Option<&str> {
+    let since = id.strip_prefix(KIND)?.strip_prefix('@')?;
+    (!since.is_empty() && id.len() <= LONGEST_ID && id.bytes().all(|each| each.is_ascii_graphic()))
+        .then_some(id)
 }
 
 #[cfg(test)]
