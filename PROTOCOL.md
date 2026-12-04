@@ -796,11 +796,14 @@ Three seams shape a link:
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
   parked here or through another link answers to that name. One whose
-  sender holds no presence through it waits, up to half a minute, and
-  is judged again as each of its presences comes: a worker's node can
-  say a session ended and say it again a moment later, and a worker
-  says a message once. At most 64 wait for one link, the oldest let go
-  for the next. When one is
+  sender holds no presence through it waits, up to two minutes, and
+  is judged again, whole, as each of its presences comes and at each
+  look: a worker's node can say a session ended and say it again a
+  moment later, and a worker says a message once to a link. At most
+  64 wait for one link, whatever their size, the oldest let go for
+  the next. One that waits is held with the link alone and in no
+  list of what this end has, so a worker whose link drops, or whose
+  home node stops, says it again over the next. When one is
   refused for a name another session answers to, each session there
   kept without it is told,
   once for each such name while the link stands: a finding from

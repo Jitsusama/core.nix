@@ -635,6 +635,7 @@ async fn run_paced(
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
+    end.leave_waiting();
     end.leave(result)
 }
 
@@ -2201,7 +2202,9 @@ impl<S: Store> End<S> {
                 )))
             }
             Frame::Message { id, body } => match self.reading().await {
-                Ok(reading) => self.message_refused(id, body, &reading.presences),
+                Ok(reading) => self
+                    .message_refused(id, body, &reading.presences)
+                    .map(Refused::from),
                 Err(error) => Some(unread_presences(other, id, &error)),
             },
             // Quest ids and reasons aren't work.
@@ -2274,56 +2277,88 @@ impl<S: Store> End<S> {
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
-    /// what no session said. One from a session between presences waits
-    /// for the next ([`waiting`]), and is taken only once it stands.
+    /// what no session said. One from a session of the worker's own
+    /// between its presences waits for the next ([`waiting`]), and is
+    /// taken only once it stands; one signed with a name a session
+    /// elsewhere answers to, between its presences or not, never waits.
     fn message_refused(
         &mut self,
         id: &str,
         body: &Value,
         presences: &[store::Presence],
-    ) -> Option<Refused> {
+    ) -> Option<Untaken> {
         let other = &self.other;
         if self.store.message(id).is_some() {
-            return Some(Refused::Dropped(format!(
+            return Some(Untaken::Dropped(format!(
                 "{other} said {id} again, which a worker can't write over"
             )));
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
-            return Some(Refused::Dropped(format!(
+            return Some(Untaken::Dropped(format!(
                 "{other} said {id}, {steers}, which a worker can't say here"
             )));
         }
         let Some(from) = body.get("from").and_then(Value::as_str) else {
-            return Some(Refused::Dropped(format!(
+            return Some(Untaken::Dropped(format!(
                 "{other} said {id} from no session, which a worker can't"
             )));
         };
-        // A sender is named by an address its presence lists, as the
-        // mesh writes it, or by its id.
-        let (mut its_own, mut taken) = (false, false);
-        for presence in presences {
-            if !answers_to(presence, from) {
-                continue;
-            }
-            if presence.elsewhere.as_deref() == Some(other.as_str()) {
-                its_own = true;
-            } else if stands(presence) {
-                taken = true;
-            }
-        }
+        let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
             let why = format!(
                 "{other} said {id} as {from}, which a session living elsewhere answers to, \
                  so a worker can't"
             );
             self.tell_refused(id, from, presences);
-            return Some(Refused::Dropped(why));
+            return Some(Untaken::Dropped(why));
         }
-        (!its_own).then(|| {
-            Refused::Waits(format!(
-                "{other} said {id} as {from}, which holds no presence through it"
-            ))
-        })
+        (!its_own).then(|| Untaken::Waits(self.without_presence(id, from)))
+    }
+
+    /// Whether a session the worker holds a presence for now answers to
+    /// `from`, and whether one standing elsewhere does. A sender is named
+    /// by an address its presence lists, as the mesh writes it, or by
+    /// its id.
+    fn speaks_as(&self, from: &str, presences: &[store::Presence]) -> (bool, bool) {
+        let (mut its_own, mut taken) = (false, false);
+        for presence in presences {
+            if !answers_to(presence, from) {
+                continue;
+            }
+            if presence.elsewhere.as_deref() == Some(self.other.as_str()) {
+                its_own = true;
+            } else if stands(presence) {
+                taken = true;
+            }
+        }
+        (its_own, taken)
+    }
+
+    /// Why a worker's message `id`, signed `from`, waits.
+    fn without_presence(&self, id: &str, from: &str) -> String {
+        format!(
+            "{} said {id} as {from}, which holds no presence through it",
+            self.other
+        )
+    }
+
+    /// Says which of a worker's messages still wait as its link ends, so
+    /// what is read of the link tells one that waited and was taken from
+    /// one that wasn't: the store holds none of them, so the worker says
+    /// each again over its next link.
+    fn leave_waiting(&mut self) {
+        let ids: Vec<String> = (self.waiting.take().into_iter())
+            .map(|(_, id, _)| id)
+            .collect();
+        if !ids.is_empty() {
+            said!(
+                "the link with {} ended with {} of its messages waiting for a presence, \
+                 to be said again over its next: {}",
+                self.other,
+                ids.len(),
+                ids.join(", ")
+            );
+        }
     }
 
     /// Holds a worker's message `id`, which came at `came`, until its
@@ -2347,9 +2382,16 @@ impl<S: Store> End<S> {
 
     /// Judges again each of a worker's messages that wait for their
     /// sender's presence: one whose sender holds one now is taken as it
-    /// would have been, one refused for another reason is let go as that
-    /// says, and one still without waits on, until
+    /// would have been, and said, one refused for another reason is let
+    /// go as that says, and one still without waits on, until
     /// [`waiting::WAITS_FOR`] has passed since it came.
+    ///
+    /// It runs at each of the worker's presences and at each look, on
+    /// the thread every link shares, and nearly every one judged still
+    /// waits. So one whose name no presence answers to is judged by that
+    /// alone, which reads nothing, and only one a presence names is
+    /// judged whole, by what a message just said is
+    /// ([`Self::message_refused`]), which reads the store.
     async fn take_waiting(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -2357,29 +2399,69 @@ impl<S: Store> End<S> {
         if self.waiting.is_empty() {
             return Ok(());
         }
+        let mut moved = self.store.presence_moved();
         // Where presence can't be read they wait for the next look.
-        let Ok(reading) = self.reading().await else {
+        let Ok(mut reading) = self.reading().await else {
             return Ok(());
         };
         let now = tokio::time::Instant::now();
-        for (came, id, body) in self.waiting.take() {
-            match self.message_refused(&id, &body, &reading.presences) {
-                None => self.take_message(&id, body, writing).await?,
-                Some(Refused::Waits(_)) if waiting::waits_on(came, now) => {
+        let mut held = VecDeque::from(self.waiting.take());
+        while let Some((came, id, body)) = held.pop_front() {
+            // Taking one waits on this machine and on the worker, and
+            // presence may move as it does: each is judged by a reading
+            // made since presence last moved, as a message just said is.
+            let now_moved = self.store.presence_moved();
+            if now_moved != moved {
+                moved = now_moved;
+                let Ok(again) = self.reading().await else {
+                    self.wait(came, id, body);
+                    self.wait_on(held);
+                    return Ok(());
+                };
+                reading = again;
+            }
+            let from = body.get("from").and_then(Value::as_str);
+            let judged = match from {
+                Some(from) if self.speaks_as(from, &reading.presences) == (false, false) => {
+                    Some(Untaken::Waits(self.without_presence(&id, from)))
+                }
+                _ => self.message_refused(&id, &body, &reading.presences),
+            };
+            match judged {
+                None => {
+                    said!(
+                        "{} said {id}, which waited {} ms for its sender's presence, \
+                         and it is taken",
+                        self.other,
+                        now.saturating_duration_since(came).as_millis()
+                    );
+                    if let Err(error) = self.take_message(&id, body, writing).await {
+                        // The rest still wait, to be named as the link ends.
+                        self.wait_on(held);
+                        return Err(error);
+                    }
+                }
+                Some(Untaken::Waits(_)) if waiting::waits_on(came, now) => {
                     self.wait(came, id, body);
                 }
-                Some(Refused::Waits(why)) => said!(
+                Some(Untaken::Waits(why)) => said!(
                     "{}",
                     refusal_said(&format!("{why}, so a worker can't"), "so it isn't taken")
                 ),
-                Some(Refused::Dropped(why)) => {
+                Some(Untaken::Dropped(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
-                // A message is refused in no other way.
-                Some(Refused::Answered(_) | Refused::HeldBack(_) | Refused::Renamed(..)) => {}
             }
         }
         Ok(())
+    }
+
+    /// Holds again each of `held`, messages that waited and weren't
+    /// judged this time.
+    fn wait_on(&mut self, held: VecDeque<waiting::Waits>) {
+        for (came, id, body) in held {
+            self.wait(came, id, body);
+        }
     }
 
     /// The names a worker's presence of `session`, saying `body`, shares
@@ -2754,7 +2836,10 @@ impl<S: Store> End<S> {
                 Ok(())
             }
             Refused::Waits(why) => {
-                if let Frame::Message { id, body } = frame {
+                // One said again as it waits is the one that waits.
+                if let Frame::Message { id, body } = frame
+                    && !self.waiting.waits(&id)
+                {
                     said!("{}", refusal_said(&why, "so it waits for one"));
                     self.wait(tokio::time::Instant::now(), id, body);
                 }
@@ -4863,6 +4948,25 @@ enum Refused {
     /// A presence taken as this one, without the names it shares with a
     /// session living elsewhere, and said here.
     Renamed(Box<Frame>, String),
+}
+
+/// Why a worker's message isn't taken as it is judged: the two ways one
+/// is refused, so what judges one again says each and can meet no other.
+enum Untaken {
+    /// Let go, and said.
+    Dropped(String),
+    /// Its sender holds no presence through the worker now, so it waits
+    /// for one ([`waiting`]).
+    Waits(String),
+}
+
+impl From<Untaken> for Refused {
+    fn from(untaken: Untaken) -> Self {
+        match untaken {
+            Untaken::Dropped(why) => Self::Dropped(why),
+            Untaken::Waits(why) => Self::Waits(why),
+        }
+    }
 }
 
 fn refusal(reason: String) -> io::Error {

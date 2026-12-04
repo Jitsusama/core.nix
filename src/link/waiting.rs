@@ -7,15 +7,20 @@
 //! its presence file a moment before the node does, naming a process the
 //! node can't see. A message of that session's judged in between was let
 //! go for good, 126 of them in 14 minutes on 4 December 2026, and a
-//! worker says a message once.
+//! worker says a message once to a link.
 //!
 //! So such a message waits here, to be judged again as the worker's
 //! presences come and at each look, and is let go only once
 //! [`WAITS_FOR`] has passed with none of its sender's. It is taken by
 //! the judgement every message is, so waiting gives a worker no word it
-//! couldn't say with its presence standing, and a worker can't fill this
-//! machine with them: at most [`MOST`] wait for one link, the oldest let
-//! go for the next.
+//! couldn't say with its presence standing. How many wait is bounded:
+//! at most [`MOST`] for one link, the oldest let go for the next,
+//! whoever sent it. How large each is isn't, here or before here, as a
+//! frame has no bound of its own.
+//!
+//! What waits is held with the link alone. The store holds none of it
+//! until it is taken, so this end's next link says it has none of it,
+//! and the worker says it again.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -23,10 +28,12 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::time::Instant;
 
-/// How long a message waits for its sender's presence: longer than a
-/// presence held to its pace takes to come again, and short enough that
-/// what waits is still what its sender meant.
-pub(super) const WAITS_FOR: Duration = Duration::from_secs(30);
+/// How long a message waits for its sender's presence: as long as a
+/// busy worker's node has taken to say a session again, which was
+/// minutes on 4 December 2026, since a late word costs less than a lost
+/// one, and short enough that what waits is still what its sender
+/// meant.
+pub(super) const WAITS_FOR: Duration = Duration::from_secs(120);
 
 /// How many of one worker's messages wait at once.
 pub(super) const MOST: usize = 64;
@@ -46,11 +53,16 @@ impl Waiting {
         self.held.is_empty()
     }
 
+    /// Whether the message `id` waits.
+    pub(super) fn waits(&self, id: &str) -> bool {
+        self.held.iter().any(|(_, held, _)| held == id)
+    }
+
     /// Holds the message `id`, which came at `came`, unless it waits
     /// already. Where [`MOST`] wait, the oldest is let go for it, and its
     /// id returned to be said.
     pub(super) fn hold(&mut self, came: Instant, id: String, body: Value) -> Option<String> {
-        if self.held.iter().any(|(_, held, _)| *held == id) {
+        if self.waits(&id) {
             return None;
         }
         let let_go = if self.held.len() >= MOST {
