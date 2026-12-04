@@ -347,8 +347,9 @@ pub fn cells(
 /// by its cell save while its dated step is due; and a step dated ahead counts
 /// its idle time from its start, as idle.rs wakes it. A quest that another
 /// machine's working cell carries on a sidequest beneath it (see `carried`
-/// and `succeeds`) is that cell's to move: at 00:47 on 4 December GRR1VG's old seat was counted idle and
-/// woken after it had handed its work to a room successor beneath it.
+/// and `succeeds`) is that cell's to move: at 00:47 on 4 December GRR1VG's
+/// old seat was counted idle and woken after it had handed its work to a
+/// room successor beneath it.
 fn idle(
     all: &[Cell],
     (readme, quests): (&BTreeMap<&str, &Quest>, &[Quest]),
