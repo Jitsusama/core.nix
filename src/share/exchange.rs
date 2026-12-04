@@ -7903,6 +7903,49 @@ mod tests {
         );
     }
 
+    // What a worker says of a quest once it is given outranks what it said
+    // of it before, and what it says of a name no quest has is never kept.
+    #[test]
+    fn what_a_worker_says_once_given_outranks_what_it_said_before() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff.exchange(&tern).look().expect("skiff looks");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let ledger = skiff.places.ledgers().read(QUEST).expect("the ledger");
+        let (key, ours) = ledger
+            .files
+            .iter()
+            .find(|(key, _)| key.ends_with("README.md"))
+            .expect("the README is shared");
+        let holds = |quest: &str, state: State| Say::Holds {
+            quest: quest.to_owned(),
+            files: BTreeMap::from([(key.clone(), state)]),
+        };
+        near.hear(holds(QUEST, ours.state()))
+            .expect("heard before the give");
+        near.hear(holds("../../escape", ours.state()))
+            .expect("heard of no quest");
+        assert!(
+            !near.ungiven_holds.contains_key("../../escape"),
+            "a name no quest has is never kept"
+        );
+
+        skiff.places.give("tern", QUEST).expect("given");
+        let changed = State {
+            hash: Some(content(b"# Changed at tern\n").hash),
+            version: Version::default(),
+        };
+        near.hear(holds(QUEST, changed)).expect("heard once given");
+        near.look().expect("skiff looks");
+        let read = skiff.places.ledgers().read(QUEST).expect("the ledger").read;
+        assert_eq!(
+            read.get("tern").and_then(|files| files.get(key)),
+            None,
+            "tern changed it since, so it doesn't hold it as skiff does"
+        );
+    }
+
     #[test]
     fn a_worker_given_a_quest_to_write_writes_its_record_home_and_nothing_else() {
         const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
