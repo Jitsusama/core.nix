@@ -999,6 +999,8 @@ pub(super) mod tests {
             seat("DDDDDD"),
             on("HHHHHH", "busy", HERE),
             own,
+            seat("FFFFFF"),
+            cell("GGGGGG", "busy", "GGGGGG"),
             seat("PPPPPP"),
             parked,
         ])];
@@ -1022,6 +1024,8 @@ pub(super) mod tests {
                 attached: vec!["e".to_owned()],
                 ..under("KKKKKK", "EEEEEE", true)
             },
+            quest_of("FFFFFF", "active", "driving", None),
+            under("GGGGGG", "FFFFFF", true),
             quest_of("PPPPPP", "active", "driving", None),
             under("QQQQQQ", "PPPPPP", true),
         ];
@@ -1033,11 +1037,12 @@ pub(super) mod tests {
                 "CCCCCC idle 90 min: hand over the rest · ORCH",
                 "DDDDDD idle 90 min: hand over the rest · ORCH",
                 "EEEEEE idle 90 min: hand over the rest · ORCH",
+                "FFFFFF idle 90 min: hand over the rest · ORCH",
                 "PPPPPP idle 90 min: hand over the rest · ORCH",
             ],
             "an old seat a working successor elsewhere carries counted idle, or one beside a \
-             subquest's cell, a successor idle with no step, a helper on its own machine, its \
-             own attachment or a parked successor didn't"
+             subquest's cell, a successor idle with no step, a helper on its own machine or on \
+             none named, its own attachment or a parked successor didn't"
         );
     }
 

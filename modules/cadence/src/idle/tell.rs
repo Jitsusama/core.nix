@@ -415,6 +415,46 @@ mod tests {
             .collect()
     }
 
+    /// Only a session mirrored from another machine, neither parked nor
+    /// ended, can carry a seat's quest: a helper here, a successor parked
+    /// in its presence or by its holder, and one gone carry nothing.
+    #[test]
+    fn only_a_live_session_on_another_machine_takes_up_a_seats_work() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let mesh = Mesh {
+            root: root.path().to_path_buf(),
+        };
+        let presences = mesh.root.join("mesh-workflow/presence");
+        fs::create_dir_all(&presences).expect("the presences");
+        fs::create_dir_all(mesh.root.join("park-workflow/parked")).expect("the parked");
+        let say = |session: &str, state: &str, machine: Option<&str>| {
+            fs::write(
+                presences.join(format!("{session}.json")),
+                serde_json::json!({
+                    "session": session,
+                    "addresses": [session.to_ascii_uppercase()],
+                    "state": state,
+                    "machine": machine,
+                })
+                .to_string(),
+            )
+            .expect("a presence");
+        };
+        say("room", "busy", Some("yonder"));
+        say("here", "busy", None);
+        say("resting", "parked", Some("yonder"));
+        say("gone", "ended", Some("yonder"));
+        say("held", "listening", Some("yonder"));
+        fs::write(mesh.root.join("park-workflow/parked/held.json"), "{}").expect("a park");
+        let presences = mesh.all();
+        assert_eq!(
+            elsewhere(&mesh, &presences),
+            BTreeMap::from([("room".to_owned(), "ROOM".to_owned())]),
+            "a session here, parked or ended was taken to carry a seat's work, or one live \
+             elsewhere wasn't"
+        );
+    }
+
     #[test]
     fn the_ticks_idle_pass_keeps_a_turn_taken_under_a_pause() {
         let root = tempfile::tempdir().expect("a scratch folder");
