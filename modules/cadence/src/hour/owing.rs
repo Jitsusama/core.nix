@@ -2377,6 +2377,11 @@ mod tests {
             (true, true),
             "a charge back within its target closed a holder's ask with no fix shown"
         );
+        assert_eq!(
+            asked(&mut standing, &charged, 1000 + 2 * DAY + 10_800),
+            (true, 1),
+            "a holder's own charge past its target again didn't reopen their ask marked back"
+        );
         let mut lifted = Vec::new();
         asked(&mut lifted, &charged, 1000);
         assert_eq!(
