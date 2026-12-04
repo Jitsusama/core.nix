@@ -39,13 +39,18 @@ its loops run with the shell caught up and idle: the storm's one frozen loop run
 own storm, and the first opening's beside the shell's start, so theirs read the shell as well
 as the builder, and those bars aren't stretched. No other subtest has failed on a slow builder.
 
-Neither count sees what a builder moving the guest's memory costs it. On 4 December on a
-builder of two NUMA nodes, balancing memory between them, one first opening in four under load
-took five to ten times as long, the guest counting nothing stolen and the loop reading a
-normal builder, as a loop that touches little memory would. So the area's machine keeps its
-memory under a policy of its own (tests/desktop/desktop.nix), which that balancing leaves
-alone, and the area first reads from the builder that it does (memory_of), since a machine
-that lost the policy would time as noisily as before with every other subtest able to pass.
+Neither count sees what a builder balancing the guest's memory between its NUMA nodes costs
+it. On a builder of two nodes on 4 December one first opening in four under load took five to
+ten times as long, the guest counting nothing stolen and the loop reading a normal builder,
+as a loop that touches little memory would. The builder's own count for the VM's threads
+(/proc/<pid>/task/<tid>/sched and stat) read 350 to 450 thousand NUMA hinting faults a run of
+sixteen starts, and every slow opening fell among tens of thousands of their minor faults;
+with the guest's memory under a policy of its own it read 3 to 4 thousand, and no opening ran
+long. So the area's machine asks QEMU for one (tests/desktop/desktop.nix), and the area reads
+from the builder that the memory lies under it (memory_of, misplaced), first and as each load
+starts, since a machine that lost it would time as noisily as before with every other
+subtest able to pass. QEMU's heap, its stack and its screen's files stay under no policy;
+which memory the few thousand faults left fell on wasn't read, and they slowed no opening.
 """
 
 from __future__ import annotations
