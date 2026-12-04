@@ -1309,8 +1309,9 @@ onLinux {
         && (linux both).home.sessionVariables.MYCELIUM_REALM == "home"
       );
 
-  # Every realm's node paces the files it shares, at a tenth of a home
-  # line's upload while Joel is there and 40 MB a minute while he's away,
+  # Every realm's node paces the files it shares, at 20 MB a minute, a
+  # quarter of a home line's upload, while Joel is there and 40 MB a
+  # minute while he's away,
   # told he's there by swayidle-away's mark where the account's uid names
   # its runtime folder, by rhythm's minutes and by the calls; a Mac keeps
   # no mark and no minutes, so it shares at the rate for while he's there.
@@ -1343,7 +1344,7 @@ onLinux {
         away: mark:
         builtins.toJSON (
           {
-            bytesPerMinute = 6000000;
+            bytesPerMinute = 20000000;
             afterSeconds = 600;
             inherit seen call;
           }
@@ -1382,8 +1383,8 @@ onLinux {
         same ${files.mac} ${
           lib.escapeShellArg (
             builtins.toJSON {
-              bytesPerMinute = 6000000;
-              awayBytesPerMinute = 6000000;
+              bytesPerMinute = 20000000;
+              awayBytesPerMinute = 20000000;
               afterSeconds = 600;
               inherit call;
             }
