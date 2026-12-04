@@ -10,13 +10,14 @@
 //! gives silence until a cycle and a frame are cleaned, a cushion against a
 //! frame that cleans late, and gives silence again for any it's short of.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread::Thread;
+use std::time::Instant;
 
 use pipewire as pw;
 use pw::context::ContextRc;
@@ -26,6 +27,7 @@ use pw::spa;
 use pw::spa::param::audio::{AudioFormat, AudioInfoRaw, MAX_CHANNELS};
 use pw::spa::pod::Pod;
 use pw::spa::utils::dict::DictRef;
+use pw::spa::utils::result::AsyncSeq;
 use pw::stream::{StreamFlags, StreamListener, StreamRc};
 use pw::types::ObjectType;
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -102,6 +104,7 @@ fn ends(id: u32, res: i32) -> bool {
 /// is started again on its own (modules/noise-cancelled/home.nix).
 /// Errors about one object are said and served past.
 pub fn serve(models: &Path, chosen: Chosen, offers: Offers) -> Result<(), String> {
+    let started = Instant::now();
     pw::init();
     let main_loop = MainLoopRc::new(None).map_err(|why| format!("PipeWire's loop: {why}"))?;
     let context =
@@ -194,6 +197,7 @@ pub fn serve(models: &Path, chosen: Chosen, offers: Offers) -> Result<(), String
             }
         })
         .register();
+    let _ready = says_ready(&core, started)?;
 
     main_loop.run();
     let went = went.borrow_mut().take();
@@ -201,6 +205,65 @@ pub fn serve(models: &Path, chosen: Chosen, offers: Offers) -> Result<(), String
         "PipeWire went away: {}",
         went.as_deref().unwrap_or("its loop ended")
     ))
+}
+
+/// Says the ready line health times a restart to once every microphone
+/// PipeWire had is offered, in two syncs. PipeWire answers the first, asked
+/// once the registry is followed, after announcing every object it had,
+/// and the twin of each microphone among them is asked for as it's
+/// announced. It answers the second, asked from the first's answer, after
+/// every one of those asks, so each twin is made by then. Answers what
+/// hears the answers, kept while serving.
+fn says_ready(core: &pw::core::CoreRc, started: Instant) -> Result<pw::core::Listener, String> {
+    let synced: Rc<Cell<Synced>> = Rc::new(Cell::new(Synced::Idle));
+    let listener = core
+        .add_listener_local()
+        .done({
+            let (core, synced) = (core.clone(), Rc::clone(&synced));
+            move |id, seq| {
+                if id != pw::core::PW_ID_CORE {
+                    return;
+                }
+                let next = synced.get().answered(seq, || core.sync(0).ok());
+                if next == Synced::Ready {
+                    eprintln!("noise-cancelled: {}", crate::ready(started.elapsed()));
+                }
+                synced.set(next);
+            }
+        })
+        .register();
+    let asked = core
+        .sync(0)
+        .map_err(|why| format!("asking PipeWire to sync: {why}"))?;
+    synced.set(Synced::Announced(asked));
+    Ok(listener)
+}
+
+/// Where the two syncs that time the ready line stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Synced {
+    /// Nothing asked yet, or the ready line said: answers are let go.
+    Idle,
+    /// Waiting on the sync that follows every object being announced.
+    Announced(AsyncSeq),
+    /// Waiting on the sync that follows every twin being asked for.
+    Made(AsyncSeq),
+    /// The ready line is due now.
+    Ready,
+}
+
+impl Synced {
+    /// Where they stand once PipeWire answers sync `seq`, asking the second
+    /// with `ask` when the first is answered. A second sync PipeWire won't
+    /// take says ready at once, rather than never.
+    fn answered(self, seq: AsyncSeq, ask: impl FnOnce() -> Option<AsyncSeq>) -> Self {
+        match self {
+            Self::Announced(waited) if waited == seq => ask().map_or(Self::Ready, Self::Made),
+            Self::Made(waited) if waited == seq => Self::Ready,
+            Self::Ready => Self::Idle,
+            other => other,
+        }
+    }
 }
 
 /// Follows calls that record from a microphone itself (plain.rs), telling
