@@ -10,7 +10,10 @@
 # `into`, the place's name, so the launcher steps into it with the card up
 # rather than shut it and open the place whole (Piece.qml's actions), and
 # never `stays`, which reads as a setting. Where its run names the place
-# itself, it's the one `into` says.
+# itself, it's the one `into` says. An act is whatever braces hold a `run`
+# that takes anything, its fields read in any order and past the braces of
+# a chord or a name between them; a run that goes there by a function of
+# the piece's own is held only to saying some place.
 # usage: now-pieces-have-a-way-in.sh <pieces folder>
 set -euo pipefail
 
@@ -37,27 +40,49 @@ for file in "$1"/[A-Z]*.qml; do
   failed=1
 done
 
-# An act's fields are read from the brace that opens it to its `run`, past
-# comments, so a `stays` of the act before it isn't taken for its own.
+# Each brace opens a frame holding what's said inside it and closes it,
+# judged then if a run in it took anything; the place a run goes into is
+# its act's wherever in the run's own braces it's named.
 for file in "$1"/[A-Z]*.qml; do
   awk -v name="$(basename "$file")" '
+    BEGIN {
+      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays:[ \t]*true"
+      said = said "|run:[ \t]*(function[ \t]*)?\\(?[A-Za-z_][A-Za-z0-9_]*[ \t]*[,)=]"
+      said = said "|launcher\\.into\\(\"[^\"]*\"\\)"
+    }
     /^[[:space:]]*\/\// { next }
-    /run:[[:space:]]*\(?shell\)?[[:space:]]*=>/ {
-      went = match($0, /launcher\.into\("[^"]*"\)/) ? substr($0, RSTART + 15, RLENGTH - 17) : into
-      if (into == "" || stays || went != into) {
-        printf "%s line %d: an act given the shell goes to a place of the launcher\047s own, " \
-          "so it says into, that place\047s name, and never stays (Piece.qml\047s actions)\n", \
-          name, NR
-        failed = 1
+    {
+      line = $0
+      while (match(line, said)) {
+        token = substr(line, RSTART, RLENGTH)
+        line = substr(line, RSTART + RLENGTH)
+        if (token == "{") {
+          depth++
+          into[depth] = ""; stays[depth] = 0; given[depth] = 0; went[depth] = ""
+        } else if (token == "}") {
+          wrong = into[depth] == "" || stays[depth]
+          wrong = wrong || (went[depth] != "" && went[depth] != into[depth])
+          if (depth > 0 && given[depth] && wrong) {
+            printf "%s line %d: an act given the shell goes to a place of the launcher\047s own, " \
+              "so it says into, that place\047s name, and never stays (Piece.qml\047s actions)\n", \
+              name, given[depth]
+            failed = 1
+          }
+          if (depth > 0) depth--
+        } else if (token ~ /^into:/) {
+          gsub(/^into:[ \t]*"|"$/, "", token)
+          into[depth] = token
+        } else if (token ~ /^stays:/) {
+          stays[depth] = 1
+        } else if (token ~ /^run:/) {
+          given[depth] = NR
+        } else {
+          gsub(/^launcher\.into\("|"\)$/, "", token)
+          for (act = depth; act > 0 && !given[act]; act--) { }
+          if (act > 0 && went[act] == "") went[act] = token
+        }
       }
-      next
     }
-    /\{/ { into = ""; stays = 0 }
-    match($0, /into:[[:space:]]*"[^"]*"/) {
-      into = substr($0, RSTART, RLENGTH)
-      gsub(/^into:[[:space:]]*"|"$/, "", into)
-    }
-    /stays:[[:space:]]*true/ { stays = 1 }
     END { exit failed }
   ' "$file" >&2 || failed=1
 done

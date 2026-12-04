@@ -154,11 +154,77 @@
   # tests/now-pieces-have-a-way-in.sh says, since a piece saying a state with
   # nothing to engage is the miss Joel found on the Work Network; and each of
   # its acts that goes to a place of the launcher's own says which, so the
-  # launcher steps into it with the card up.
-  every-piece-in-now-has-a-way-in = pkgs.runCommandLocal "every-piece-in-now-has-a-way-in" { } ''
-    ${lib.getExe pkgs.bash} ${../tests/now-pieces-have-a-way-in.sh} ${../pieces}
-    touch $out
-  '';
+  # launcher steps into it with the card up. It first sees the script name
+  # each of three pieces planted with a miss, an act that stays, one saying
+  # no place and one whose run goes into another, and pass a fourth whose
+  # acts are right in shapes the pieces don't write yet.
+  every-piece-in-now-has-a-way-in =
+    let
+      held = "${lib.getExe pkgs.bash} ${../tests/now-pieces-have-a-way-in.sh}";
+    in
+    pkgs.runCommandLocal "every-piece-in-now-has-a-way-in" { } ''
+      mkdir planted
+      cat > planted/Stays.qml <<'EOF'
+      Piece {
+          active: true
+          actions: [{
+              stays: true,
+              chord: [{ text: "Super" }, { text: "N" }],
+              into: "notices",
+              run: shell => shell.launcher.into("notices")
+          }]
+      }
+      EOF
+      cat > planted/Unsaid.qml <<'EOF'
+      Piece {
+          active: true
+          actions: [{
+              name: "Show Them",
+              run: s => s.launcher.into("notices")
+          }]
+      }
+      EOF
+      cat > planted/Elsewhere.qml <<'EOF'
+      Piece {
+          active: true
+          actions: [{
+              into: "notices",
+              run: function (shell) {
+                  shell.launcher.into("forYou");
+              }
+          }]
+      }
+      EOF
+      cat > planted/Right.qml <<'EOF'
+      Piece {
+          active: true
+          actions: [{
+              name: "End It Now",
+              stays: true,
+              run: () => Quiet.end()
+          }, {
+              into: "notices",
+              chord: [{ text: "Super" }, { text: "N" }],
+              run: shell => shell.launcher.into("notices")
+          }, { name: "Show", run: shell => piece.show(shell), into: "bluetooth" }]
+          function show(shell) {
+              shell.launcher.into("bluetooth");
+          }
+      }
+      EOF
+      if ${held} planted 2> said; then
+        echo "the pieces planted with an act that says no place, or stays, passed" >&2
+        exit 1
+      fi
+      named=$(cut -d ' ' -f 1 said | sort -u | tr '\n' ' ')
+      if [ "$named" != "Elsewhere.qml Stays.qml Unsaid.qml " ]; then
+        echo "of the planted pieces, these failed rather than the three planted wrong: $named" >&2
+        cat said >&2
+        exit 1
+      fi
+      ${held} ${../pieces}
+      touch $out
+    '';
 
   # Every glyph in the margin stands the same height on the gap's middle line,
   # however tall its font draws it, and they line up from the corner by how much
