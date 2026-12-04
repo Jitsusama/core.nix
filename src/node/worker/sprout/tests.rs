@@ -389,17 +389,98 @@ fn holder_keeping_its_record(dir: &Path, held: &Path) -> PathBuf {
     holder
 }
 
-/// Whether any file in `held` names the hold another sprouted from.
-fn names_a_parent(held: &Path) -> bool {
-    fs::read_dir(held)
-        .expect("the held folder reads")
+/// The folder beside the book of the node at `socket` where it keeps
+/// the hold each held sprout came from.
+fn keeps_of(socket: &Path) -> PathBuf {
+    socket.with_file_name("starts.sprouted")
+}
+
+/// The name of each thing the node at `socket` keeps of sprouts, in
+/// order: none where it keeps no folder of them.
+fn kept_of_sprouts(socket: &Path) -> Vec<String> {
+    let mut kept: Vec<String> = fs::read_dir(keeps_of(socket))
+        .into_iter()
+        .flatten()
         .filter_map(Result::ok)
-        .any(|entry| {
-            entry
-                .path()
-                .extension()
-                .is_some_and(|ext| ext == "sprouted")
-        })
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    kept.sort();
+    kept
+}
+
+/// Waits for what the node at `socket` keeps of sprouts to be `kept`
+/// alone, a sweep taking each file away after the end it follows.
+async fn keeps_only(socket: &Path, kept: &[&str], why: &str) {
+    let began = Instant::now();
+    while kept_of_sprouts(socket) != kept {
+        assert!(
+            began.elapsed() < Duration::from_secs(30),
+            "{why}: {:?}",
+            kept_of_sprouts(socket)
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// Leaves `said` as what the node at `socket` keeps of the sprout `name`.
+fn kept_as(socket: &Path, name: &str, said: &str) {
+    fs::create_dir_all(keeps_of(socket)).expect("the folder of what is kept");
+    fs::write(keeps_of(socket).join(name), said).expect("a file kept of a sprout");
+}
+
+/// Sprouts a lane below hold `5e551011` on a node in `dir` at `socket`
+/// whose holder keeps its record, and stops that node: the folder of
+/// held sessions and the sprout's id.
+async fn sprouted_and_stopped(dir: &Path, socket: &Path, store: &Memory) -> (PathBuf, String) {
+    let worker = dir.join("worker").join("socket");
+    let (mut node_given, _given) = sprouting(dir, socket, None);
+    let held = node_given.held.clone();
+    node_given.starter.as_mut().expect("a starter").program = holder_keeping_its_record(dir, &held);
+    let (stop, node) = alone_with(store, socket, node_given);
+    let present = present_in_its_hold(&worker, socket).await;
+    let sprouted = asks(&worker, json!({"Sprout": {"words": ["hello"]}})).await;
+    let child = sprouted["Ok"]["Sprouted"]["held"]
+        .as_str()
+        .unwrap_or_else(|| panic!("it names its hold: {sprouted}"))
+        .to_owned();
+    assert!(
+        held.join(format!("{child}.json")).exists(),
+        "its holder keeps its record"
+    );
+    drop(present);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+    (held, child)
+}
+
+/// A node at `socket` again, holding what is in `held`, with the folder
+/// it was otherwise given, which lasts as long as it is kept.
+fn again_with(
+    store: &Memory,
+    socket: &Path,
+    held: &Path,
+) -> (
+    tempfile::TempDir,
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<io::Result<()>>,
+) {
+    let again = tempfile::tempdir().expect("a temporary folder");
+    let (mut node_given, _given) = sprouting(again.path(), socket, None);
+    node_given.held = held.to_owned();
+    let (stop, node) = alone_with(store, socket, node_given);
+    (again, stop, node)
+}
+
+/// Waits for the hold `id` to leave `held`, as a sweep's end makes it.
+async fn gone_from(held: &Path, id: &str) {
+    let began = Instant::now();
+    while held.join(format!("{id}.json")).exists() {
+        assert!(
+            began.elapsed() < Duration::from_secs(30),
+            "{id}, sprouted below a hold long gone, never ended"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }
 
 /// Fills the book beside `socket`, its node down, with the 2,048 starts
@@ -430,55 +511,114 @@ fn book_lets_its_lines_go(socket: &Path, held: &Path) {
 async fn a_sprout_ends_with_its_parent_though_the_book_let_its_line_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
-    let worker = dir.path().join("worker").join("socket");
     let store = Memory::default();
-    let (mut node_given, _given) = sprouting(dir.path(), &socket, None);
-    let held = node_given.held.clone();
-    node_given.starter.as_mut().expect("a starter").program =
-        holder_keeping_its_record(dir.path(), &held);
-    let (stop, node) = alone_with(&store, &socket, node_given);
-    let present = present_in_its_hold(&worker, &socket).await;
-    let sprouted = asks(&worker, json!({"Sprout": {"words": ["hello"]}})).await;
-    let child = sprouted["Ok"]["Sprouted"]["held"]
-        .as_str()
-        .unwrap_or_else(|| panic!("it names its hold: {sprouted}"))
-        .to_owned();
-    let record = held.join(format!("{child}.json"));
-    assert!(record.exists(), "its holder keeps its record");
-    drop(present);
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
+    let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
 
     book_lets_its_lines_go(&socket, &held);
+    let booked = super::super::super::starts::Starts::at(socket.with_file_name("starts.jsonl"))
+        .sprouted("skiff");
+    assert!(
+        !booked.contains_key(&child) && booked.contains_key("zzzzzzzz"),
+        "the book let the sprout's line go and holds the last: {booked:?}"
+    );
     // The sprout's parent goes, and a file is left naming the parent of
     // a hold that is no longer there.
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
-    fs::write(held.join("0ld0ld00.sprouted"), "5e551011\n").expect("a file beside no hold");
+    kept_as(&socket, "0ld0ld00", "5e551011\n");
 
-    let again = tempfile::tempdir().expect("a temporary folder");
-    let (mut node_given, _given) = sprouting(again.path(), &socket, None);
-    node_given.held.clone_from(&held);
-    let (stop, node) = alone_with(&store, &socket, node_given);
-    let began = Instant::now();
-    while held.join("zzzzzzzz.json").exists() {
-        assert!(
-            began.elapsed() < Duration::from_secs(30),
-            "the sprout of a hold long gone never ended"
-        );
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, "zzzzzzzz").await;
     assert!(
-        !record.exists(),
+        !held.join(format!("{child}.json")).exists(),
         "a sprout ends with its parent, though 2,048 later starts pushed its line out of the book"
     );
     assert!(
         held.join("b0b0d1ce.json").exists(),
         "a hold beside it stands"
     );
+    keeps_only(&socket, &[], "nothing kept of a sprout outlives its hold").await;
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+#[tokio::test]
+async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
+    // As a node that kept nothing of sprouts left it, or one whose write
+    // failed: on its book alone, which still names it.
+    let _ = fs::remove_dir_all(keeps_of(&socket));
+
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    let began = Instant::now();
+    while !kept_of_sprouts(&socket).contains(&child) {
+        assert!(
+            began.elapsed() < Duration::from_secs(30),
+            "a held sprout the book names was never kept beside it"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+
+    book_lets_its_lines_go(&socket, &held);
+    fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, "zzzzzzzz").await;
     assert!(
-        !names_a_parent(&held),
-        "no file naming a parent outlives its hold"
+        !held.join(format!("{child}.json")).exists(),
+        "a sprout kept from the book at a sweep ends with its parent once its line is gone"
     );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+#[tokio::test]
+async fn what_is_kept_of_no_sprout_ends_nothing_and_is_taken_away() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (node_given, _given) = sprouting(dir.path(), &socket, None);
+    let held = node_given.held.clone();
+    for id in ["a11ce000", "c0ffee00", "d0d0d0d0", "zzzzzzzz"] {
+        stands(&held, id);
+    }
+    // The book's newest start of one hold is no sprout's.
+    let plain = json!({
+        "at": 1_795_000_000_000_i64, "by": {"Agent": "strict"}, "started_by": "7WRKR1",
+        "machine": "skiff", "held": "c0ffee00",
+    });
+    fs::write(socket.with_file_name("starts.jsonl"), format!("{plain}\n")).expect("a book");
+    // A sprout of a hold that stands, and one of a hold long gone, which
+    // sorts after every other, so a sweep ends it last.
+    kept_as(&socket, "a11ce000", "5e551011\n");
+    kept_as(&socket, "zzzzzzzz", "0dd0dd00\n");
+    // What says nothing: a line that is no id, a name that is none, what
+    // a write never finished, a link to a file that names a hold long
+    // gone, and a file the book's newer word overrules.
+    kept_as(&socket, "b0b0d1ce", "../0dd0dd00\n");
+    kept_as(&socket, "not-an-id", "0dd0dd00\n");
+    kept_as(&socket, ".d0d0d0d0.part", "0dd0dd00\n");
+    std::os::unix::fs::symlink(
+        keeps_of(&socket).join("zzzzzzzz"),
+        keeps_of(&socket).join("d0d0d0d0"),
+    )
+    .expect("a link where a file is kept");
+    kept_as(&socket, "c0ffee00", "0dd0dd00\n");
+
+    let (stop, node) = alone_with(&store, &socket, node_given);
+    gone_from(&held, "zzzzzzzz").await;
+    for id in ["5e551011", "a11ce000", "b0b0d1ce", "c0ffee00", "d0d0d0d0"] {
+        assert!(held.join(format!("{id}.json")).exists(), "{id} stands");
+    }
+    keeps_only(
+        &socket,
+        &["a11ce000"],
+        "what names the parent of a held sprout is kept, and all that says nothing goes",
+    )
+    .await;
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
