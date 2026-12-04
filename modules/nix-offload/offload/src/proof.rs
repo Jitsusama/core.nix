@@ -8,10 +8,12 @@
 //! writing a fresh nonce to its output, so nothing caches it and only a
 //! builder that evaluates, builds and answers passes. A lent builder is
 //! proven over the ssh its `there` builds take, with its store's key and
-//! host key, and then carries a fresh 256 KiB up over its store as a
-//! copy goes, so a way to it that can't carry a copy fails it too, unless
-//! its relay says others' copies went up it in the last minute, which is
-//! a busy way, not a stalled one ([`busy`]); a
+//! host key, and then, every ten minutes and after any proof that failed,
+//! carries a fresh 256 KiB up over its store as a copy goes, so a way to
+//! it that can't carry a copy fails it too, unless its relay says others'
+//! copies went up it in the last minute, which is a busy way, not a
+//! stalled one ([`busy`]). A way that stalls just after a carry is found
+//! at the next, within ten minutes, and dropped a minute later; a
 //! builder beside, reached only by root's ssh, through the
 //! daemon's build hook, as every build sent to it is, passing once its
 //! output comes back. The daemon takes a builder line only from an account
@@ -241,6 +243,20 @@ impl Health {
     }
 }
 
+/// Whether the next proof of a builder standing as `health` carries a
+/// copy up at `now`: always after a proof that failed, and otherwise once
+/// [`CARRY_EVERY`] has passed since the last that carried and passed
+/// began.
+pub fn carry_due(health: &Health, carried: Option<Instant>, now: Instant) -> Carry {
+    if health.failures > 0 || health.stalled {
+        Carry::Always
+    } else if carried.is_none_or(|carried| now.saturating_duration_since(carried) >= CARRY_EVERY) {
+        Carry::UnlessBusy
+    } else {
+        Carry::Not
+    }
+}
+
 /// Whether a proof is due, the last having begun at `began`.
 pub fn due(began: Option<Instant>, now: Instant) -> bool {
     began.is_none_or(|began| now.saturating_duration_since(began) >= EVERY)
@@ -262,32 +278,57 @@ impl Prover {
         now: Instant,
         prove: impl FnOnce() -> P + Send + 'static,
     ) -> Option<Proven> {
+        let heard = self.ended().ok()?;
+        self.start(now, prove);
+        heard
+    }
+
+    /// What the proof running ended with, if one ran and ended, or
+    /// [`Running`] while one still runs.
+    fn ended(&mut self) -> Result<Option<Proven>, Running> {
         let heard = match &self.running {
             Some(running) => match running.try_recv() {
                 Ok(passed) => Some(passed),
-                Err(mpsc::TryRecvError::Empty) => return None,
+                Err(mpsc::TryRecvError::Empty) => return Err(Running),
                 // A proof that panicked proved nothing.
                 Err(mpsc::TryRecvError::Disconnected) => Some(Proven::default()),
             },
             None => None,
         };
         self.running = None;
-        if due(self.began, now) {
-            let (said, running) = mpsc::channel();
-            thread::spawn(move || {
-                let _ = said.send(prove().into());
-            });
-            self.began = Some(now);
-            self.running = Some(running);
+        Ok(heard)
+    }
+
+    /// Start the next proof with `prove` if one is due; whether it did.
+    fn start<P: Into<Proven>>(
+        &mut self,
+        now: Instant,
+        prove: impl FnOnce() -> P + Send + 'static,
+    ) -> bool {
+        if !due(self.began, now) {
+            return false;
         }
-        heard
+        let (said, running) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = said.send(prove().into());
+        });
+        self.began = Some(now);
+        self.running = Some(running);
+        true
     }
 }
+
+/// A proof that hasn't ended yet.
+struct Running;
 
 /// A builder's health and its proofs.
 pub struct Keeper {
     pub health: Health,
     prover: Prover,
+    /// When its last proof that carried a copy up, and passed, began.
+    carried: Option<Instant>,
+    /// When the proof running began, if it was told to carry one.
+    telling: Option<Instant>,
 }
 
 impl Keeper {
@@ -302,6 +343,8 @@ impl Keeper {
         Self {
             health: earlier,
             prover: Prover::default(),
+            carried: None,
+            telling: None,
         }
     }
 
@@ -316,6 +359,31 @@ impl Keeper {
         let heard = self.prover.tick(now, prove)?;
         self.health.heard(heard, at);
         Some(heard.passed)
+    }
+
+    /// As [`Keeper::keep`], telling `prove` whether its proof carries a
+    /// copy up ([`carry_due`]). The proof that ended is taken in before
+    /// the next is told, so one after a failure always carries, and a
+    /// carry counts only once its proof passed.
+    pub fn keep_carrying(
+        &mut self,
+        now: Instant,
+        at: u64,
+        prove: impl FnOnce(Carry) -> Proven + Send + 'static,
+    ) -> Option<bool> {
+        let heard = self.prover.ended().ok()?;
+        let told = self.telling.take();
+        if let Some(heard) = heard {
+            self.health.heard(heard, at);
+            if heard.passed && told.is_some() {
+                self.carried = told;
+            }
+        }
+        let carry = carry_due(&self.health, self.carried, now);
+        if self.prover.start(now, move || prove(carry)) && carry != Carry::Not {
+            self.telling = Some(now);
+        }
+        heard.map(|heard| heard.passed)
     }
 }
 
@@ -469,9 +537,46 @@ pub fn answers_over_ssh(store: &str, scratch: &Path, ssh: &str, within: Duration
 /// How many bytes a lent builder's proof carries up, fresh each time, as
 /// a copy goes: built proofs passed all through 13 November's evening
 /// while copies up to both lent builders stalled, since a proof sent
-/// next to nothing. At 6.6 Mbit/s they take about 0.3 s of the uplink a
-/// minute, under 1% of it, for each builder lent.
+/// next to nothing.
 pub const CARRIED: usize = 256 * 1024;
+
+/// How often a lent builder's proof carries [`CARRIED`] bytes up while
+/// its way carries: carried every minute, they came to about 270 KB a
+/// minute up the home line for each builder lent, built for or not, and
+/// a VM run's ten made the bursts seen on 4 December. Ten minutes is
+/// about 27 KB a minute each. A way that stalls just after a carry is
+/// found within ten minutes and dropped at the proof after, which carries
+/// since the one before it failed: 11 to 12 minutes, where every minute's
+/// carry found one within two.
+pub const CARRY_EVERY: Duration = Duration::from_secs(600);
+
+/// Whether a lent builder's proof carries a copy up once it has built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Carry {
+    /// It carried one within [`CARRY_EVERY`], and passed since.
+    Not,
+    /// One is due, but a way already carrying others' copies needs none.
+    UnlessBusy,
+    /// The proof before it failed, so only a carry shows the way carries:
+    /// a pass that only built would clear a stall it never tested.
+    Always,
+}
+
+/// What a lent builder's proof that `built` comes to, told `carry`: it
+/// carries a copy up as [`carrying`] says unless told not to, or unless a
+/// due one finds its way `busy` with others' copies.
+pub fn carried_as(
+    carry: Carry,
+    built: Proven,
+    busy: impl FnOnce() -> bool,
+    carries: impl FnOnce() -> bool,
+) -> Proven {
+    match carry {
+        Carry::Not => built,
+        Carry::UnlessBusy if busy() => built,
+        Carry::UnlessBusy | Carry::Always => carrying(built, carries),
+    }
+}
 
 /// How long carrying [`CARRIED`] bytes up may take: under 20 s is more
 /// than 105 kbit/s, and a way slower than that carries no copy worth
@@ -1255,6 +1360,93 @@ mod tests {
         );
         assert_eq!(prover.tick(later, || false), None, "it starts now");
         assert_eq!(heard(&mut prover, later, false), Some(false));
+    }
+
+    /// What the proof `keeper` starts at `now`, once the one before it is
+    /// heard, is told of carrying, within 5 s; it ends as `ends`.
+    fn told_at(keeper: &mut Keeper, now: Instant, ends: Proven) -> Option<Carry> {
+        let ending = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < ending {
+            let (told, carry) = mpsc::channel();
+            keeper.keep_carrying(now, 0, move |carry| {
+                let _ = told.send(carry);
+                ends
+            });
+            if let Ok(carry) = carry.recv_timeout(Duration::from_millis(100)) {
+                return Some(carry);
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        None
+    }
+
+    // On 4 December every lent builder's proof carried 256 KiB up the home
+    // line each minute, built for or not.
+    #[test]
+    fn a_proof_carries_a_copy_up_every_ten_minutes_and_after_any_failure() {
+        let began = Instant::now();
+        let at = |minutes: u32| began + EVERY * minutes;
+        let passes = Proven::from(true);
+        let stalls = Proven {
+            stalled: true,
+            ..Proven::default()
+        };
+        let unbuilt = Proven::default();
+        let mut keeper = Keeper::of("lend-5");
+        // At each minute, how its proof ends, what it's told, and why.
+        let minutes = [
+            (0, passes, Carry::UnlessBusy, "the first is due"),
+            (1, passes, Carry::Not, "the next isn't"),
+            (9, passes, Carry::Not, "nor one at nine minutes"),
+            (10, stalls, Carry::UnlessBusy, "ten minutes on, one is"),
+            (11, stalls, Carry::Always, "one after a stall must carry"),
+            (12, passes, Carry::Always, "so must one after the second"),
+            (13, unbuilt, Carry::Not, "a carry that passed ends it"),
+            (14, passes, Carry::Always, "one after an unbuilt must carry"),
+            (15, passes, Carry::Not, "and once it passed, none is due"),
+            (24, unbuilt, Carry::UnlessBusy, "ten minutes on, one is"),
+            (25, passes, Carry::Always, "one counts once it passed"),
+            (26, passes, Carry::Not, "as this one did"),
+        ];
+        for (minute, ends, told, why) in minutes {
+            assert_eq!(told_at(&mut keeper, at(minute), ends), Some(told), "{why}");
+            if minute == 12 {
+                assert!(keeper.health.dropped(), "two stalls in a row drop it");
+            }
+        }
+        assert_eq!(keeper.health.state(), State::Passing, "it passes again");
+    }
+
+    #[test]
+    fn a_proof_carries_only_when_told_and_a_busy_way_skips_a_due_carry() {
+        let built = Proven::from(true);
+        let stalled = Proven {
+            stalled: true,
+            ..Proven::default()
+        };
+        let never = || -> bool { panic!("asked when it needn't be") };
+        let cases = [
+            (Carry::Not, built, "told not to, it asks nothing"),
+            (Carry::UnlessBusy, built, "a busy way needs no carry"),
+        ];
+        for (carry, proven, why) in cases {
+            assert_eq!(carried_as(carry, built, || true, never), proven, "{why}");
+        }
+        assert_eq!(
+            carried_as(Carry::UnlessBusy, built, || false, || false),
+            stalled,
+            "an idle way that can't carry stalls"
+        );
+        assert_eq!(
+            carried_as(Carry::Always, built, never, || false),
+            stalled,
+            "after a failure it must carry, busy or not"
+        );
+        assert_eq!(
+            carried_as(Carry::Always, built, never, || true),
+            built,
+            "and passes once it does"
+        );
     }
 
     #[test]
