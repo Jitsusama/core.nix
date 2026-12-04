@@ -18,6 +18,20 @@
 /// boot, which its unit's `ConditionPathExists` reads (nixos.nix).
 pub const HELD_OFF: &str = "/run/shaper-held/off";
 
+/// Whether [`HELD_OFF`] stands, read as itself and never through a link:
+/// systemd skips a start for a link there whatever it points at
+/// (`ConditionPathIsSymbolicLink`), and a stop reading it inside the
+/// unit's sandbox must see what systemd saw, or a link to a path only the
+/// host has would leave the queues for a start that never comes.
+pub fn held_off() -> bool {
+    // Not there is the usual state, nothing held; one that can't be read
+    // for any other cause is counted as there, so a stop takes the queues.
+    match std::fs::symlink_metadata(HELD_OFF) {
+        Ok(_) => true,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
 /// Whether a stop leaves the queues for the shaper systemd starts next:
 /// only while its unit is `restarting` and nothing `held_off` skips that
 /// start.

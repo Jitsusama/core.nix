@@ -630,8 +630,12 @@ in
     before = [ "network-pre.target" ];
     after = [ "nftables.service" ];
     requires = [ "nftables.service" ];
-    # Kept off until the next boot while this is there (above).
+    # Kept off until the next boot while this is there (above), a link
+    # there too whatever it points at, as the stop reads it
+    # (src/restart.rs), so the two never disagree on a link to a path
+    # only one of them sees.
     unitConfig.ConditionPathExists = "!/run/shaper-held/off";
+    unitConfig.ConditionPathIsSymbolicLink = "!/run/shaper-held/off";
     # While an account's calls-heard says a call is on, an app's UDP goes
     # as video (shaper.nft says why); the shaper reads its file, and runs
     # nothing as the account.

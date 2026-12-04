@@ -348,6 +348,16 @@ pub fn command(args: &[String]) -> Result<(), Failure> {
     if let Some(out) = &asked.out {
         let _ = fs::remove_file(out);
     }
+    // Kept off, each start an arm gives the shaper succeeds and runs
+    // nothing, so the proof would weigh the router against itself.
+    if crate::restart::held_off() {
+        return Err(Failure::new(Exit::Unavailable, "the shaper is kept off")
+            .because(format!(
+                "{} stands, so an arm with it on would measure it off",
+                crate::restart::HELD_OFF
+            ))
+            .try_this(format!("rm {}", crate::restart::HELD_OFF)));
+    }
     let marker = stop::marker();
     // Held to the end, released however the proof ends.
     let _alone = marker.as_deref().map(alone).transpose()?;
@@ -510,6 +520,7 @@ fn window(
     if idle.is_empty() && !halted(&stop) {
         touched = true;
         systemctl("start");
+        started(&stop);
         // The shaper settles before its quiet counts.
         settle(&stop);
         if !halted(&stop) {
@@ -597,6 +608,9 @@ fn run_pairs(
             }
             *touched = true;
             systemctl(if arm == Arm::On { "start" } else { "stop" });
+            if arm == Arm::On && !started(stop) {
+                break 'pairs;
+            }
             settle(stop);
             if halted(stop) {
                 break 'pairs;
@@ -612,6 +626,19 @@ fn run_pairs(
         }
     }
     pairs
+}
+
+/// Whether the shaper is on once an arm started it, ending the window with
+/// `stop` when it isn't: a start its unit skips, as while
+/// `restart::HELD_OFF` stands, still succeeds, so an arm counted as on
+/// without asking would weigh the router alone against itself.
+fn started(stop: &AtomicBool) -> bool {
+    if stop::shaper_on() == Some(true) {
+        return true;
+    }
+    stop.store(true, Ordering::Relaxed);
+    tell("the shaper didn't start, so the pair under way is dropped");
+    false
 }
 
 /// Lets an arm settle before it counts, as SETTLE says, or until a stop

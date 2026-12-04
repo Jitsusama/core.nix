@@ -29,6 +29,20 @@ const GIVES_WAY: [usize; 3] = [3, 5, 2];
 /// What the shaper holds each uplink to, and what each tin carried.
 pub fn status(runtime: &Path, context: &Context) -> Result<(), Failure> {
     let Ok(text) = fs::read_to_string(runtime.join("status.json")) else {
+        // A shaper kept off says so, since every start it's given then
+        // succeeds and runs nothing, and a mark forgotten would leave the
+        // link unshaped until the next boot unseen.
+        if crate::restart::held_off() {
+            return Err(Failure::new(Exit::Unavailable, "the shaper is kept off")
+                .because(format!(
+                    "{} stands, so every start is skipped until it goes or the machine boots",
+                    crate::restart::HELD_OFF
+                ))
+                .try_this(format!(
+                    "rm {} && systemctl start shaper",
+                    crate::restart::HELD_OFF
+                )));
+        }
         return Err(Failure::new(Exit::Unavailable, "the shaper isn't running")
             .because(format!("{} holds no status", runtime.display())));
     };

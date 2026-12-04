@@ -218,7 +218,7 @@ fn asked(context: &Context) -> Result<(), Failure> {
                 }
             };
             if let Some(unit) = unit.filter(|unit| restarting(unit)) {
-                if restart::queues_stay(true, Path::new(restart::HELD_OFF).exists()) {
+                if restart::queues_stay(true, restart::held_off()) {
                     eprintln!("{unit} is restarting, so its queues stay for it to take back");
                     return Ok(());
                 }

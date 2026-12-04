@@ -975,10 +975,15 @@ def test_stopping(on_eth2: Connection) -> None:
     client.succeed(f"! ip link show {wg0_ifb}")
     client.succeed("runuser -u bob -- systemctl start shaper.service")
     client.succeed("systemctl is-active shaper.service")
+    client.wait_until_succeeds(f"ip link show {eth2_ifb}", timeout=SHAPING)
+    skipped = (
+        "! systemctl is-active shaper.service"
+        " && systemctl show -P ConditionResult shaper.service | grep -qx no"
+    )
     client.succeed("runuser -u bob -- touch /run/shaper-held/off")
-    client.succeed("systemctl restart shaper.service; ! systemctl is-active shaper.service")
+    client.succeed(f"systemctl restart shaper.service; {skipped}")
     assert not shaped(on_eth2.queues("eth2")), "a restart kept off left eth2 its lanes"
-    client.succeed("systemctl start shaper.service; ! systemctl is-active shaper.service")
+    client.succeed(f"systemctl start shaper.service; {skipped}")
     client.succeed("runuser -u bob -- rm /run/shaper-held/off")
     client.succeed("runuser -u bob -- systemctl start shaper.service")
     client.succeed("systemctl is-active shaper.service")
