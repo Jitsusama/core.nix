@@ -918,6 +918,14 @@ mod tests {
             Some(Next::Goes(piece("a", 4, "efgh"))),
             "the first's bytes are waited out once, not twice"
         );
+        // Round council-20261204T210249934-000017: a second count told
+        // with the next piece's ask held that piece back no longer, so
+        // it passed. The pace goes by the machine's clock, which the
+        // stopped one never moved: the two pieces' eight minutes stand.
+        assert!(
+            pace.owed_unasked(0) <= Duration::from_secs(8 * 60),
+            "nor are they counted again with the next piece's"
+        );
         assert_eq!(
             crate::lines::said(),
             Vec::<String>::new(),
@@ -978,6 +986,17 @@ mod tests {
         assert!(
             pace.owed_unasked(0) >= Duration::from_secs(2 * 60),
             "the piece that went with the ask is counted all the same"
+        );
+        // Round council-20261204T210249934-000017: counted twice, or
+        // said to be given up on, it passed.
+        assert!(
+            pace.owed_unasked(0) <= Duration::from_secs(4 * 60),
+            "and counted once"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            Vec::<String>::new(),
+            "a pace that failed isn't said to be given up on"
         );
     }
 
