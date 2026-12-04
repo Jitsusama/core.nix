@@ -44,6 +44,9 @@ pub enum Merge {
     Journey,
     /// A quest's harness log, by line.
     Log,
+    /// A quest's README, by session and tree where nothing else differs;
+    /// otherwise kept beside, as any other file.
+    Readme,
 }
 
 /// What to do with this end's file, `ours`, on hearing `theirs`.
@@ -103,6 +106,20 @@ mod tests {
         let here = shared.changed_on("skiff");
         let there = shared.changed_on("kestrel");
         (shared, here, there)
+    }
+
+    #[test]
+    fn a_readme_written_apart_is_merged_by_its_entries() {
+        let (_, here, there) = versions();
+        assert_eq!(
+            settle(
+                &record("README.md"),
+                &state(Some("a"), &here),
+                &state(Some("b"), &there)
+            ),
+            Settled::Merge(Merge::Readme),
+            "a README written apart is merged where only its entries differ"
+        );
     }
 
     #[test]
