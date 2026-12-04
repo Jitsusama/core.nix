@@ -614,6 +614,12 @@ in
           assertion = cfg.helper != null;
           message = "jitsusama.nix-offload.lendsAtMost needs jitsusama.nix-offload.helper, which makes each builder lent.";
         }
+        # A lend's folder opens through openat2, which Linux alone has, so a
+        # lender elsewhere would answer no lend at all, not even a refusal.
+        {
+          assertion = pkgs.stdenv.hostPlatform.isLinux;
+          message = "jitsusama.nix-offload.lendsAtMost lends only from Linux, whose openat2 opens each lend's folder.";
+        }
       ];
       home.packages = [ offload ];
       xdg.configFile."nix-offload/lending".text = builtins.toJSON {
