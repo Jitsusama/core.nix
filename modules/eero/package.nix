@@ -27,6 +27,8 @@ rustPlatform.buildRustPackage rec {
       ./tests/rows.json
       # eero run as the console runs it, for the marks it's given.
       ./tests/console.rs
+      # The acts as the binary runs them, each refusing --watch.
+      ./tests/acts.rs
       # eero asked what Tab offers where a name goes, over a record.
       ./tests/tab.rs
       ../daemon-serve/Cargo.toml

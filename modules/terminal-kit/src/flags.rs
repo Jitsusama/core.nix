@@ -240,14 +240,17 @@ pub fn nearest<'a>(word: &str, known: &[&'a str]) -> Option<&'a str> {
 }
 
 /// Whether `word` is `name` mistyped: other than it, by at most a third
-/// of its letters in edits.
+/// of its letters in edits, and by fewer than it has letters, its dashes
+/// aside. A name of one letter has no mistyping, since another letter is
+/// another name: `-a` typed where `-v` is taken wasn't meant as it.
 pub fn near(word: &str, name: &str) -> bool {
     close(edits(word, name), name)
 }
 
 /// Whether a word `apart` edits from `name` is it mistyped.
 fn close(apart: usize, name: &str) -> bool {
-    apart > 0 && apart <= name.chars().count().div_ceil(3)
+    let letters = name.trim_start_matches('-').chars().count();
+    apart > 0 && apart < letters && apart <= name.chars().count().div_ceil(3)
 }
 
 /// How many letters must change, go or come to make one word the other.
@@ -424,6 +427,18 @@ mod tests {
         assert_eq!(nearest("shwo", &known), Some("show"));
         assert_eq!(nearest("comp", &known), Some("completion"));
         assert_eq!(nearest("zebra", &known), None);
+        // One letter for another is another option, never a slip of it.
+        let options = ["-v", "-h", "--all"];
+        assert_eq!(
+            nearest("-a", &options),
+            None,
+            "a short option was offered for another letter"
+        );
+        assert_eq!(
+            nearest("--al", &options),
+            Some("--all"),
+            "a long option one letter short wasn't offered"
+        );
         let failure = unknown("subcommand", "shwo", &known);
         assert_eq!(failure.what, "no subcommand called shwo");
         assert_eq!(failure.why.as_deref(), Some("did you mean show?"));

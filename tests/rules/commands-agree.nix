@@ -31,15 +31,53 @@
   # `exits` it names, as 1 where it says something differs.
   # Each is set at the widths its help is, and has to fit as help does.
   views ? { },
+  # An evaluated NixOS machine, whose systemd units start the commands:
+  # its system's, its users' and each Home Manager account's. Every option
+  # such a unit's line passes a command given here has to be one the help
+  # of the level it starts lists, so a command that holds its leaves to
+  # their help can't refuse a unit read here. Only the lines this machine
+  # has as it's set are read, and no launchd agent. With none, no unit is
+  # read.
+  machine ? null,
   name ? "commands-agree",
 }:
 let
   runs = lib.mapAttrs (program: package: lib.getExe' package program) commands;
+  # A unit's words as written, without what building them would need, since
+  # the check reads a command line and builds none of the programs in it.
+  said = value: builtins.unsafeDiscardStringContext (toString value);
+  # Every line a unit runs a program with: to start, to stop and to reload.
+  lines =
+    unit:
+    lib.concatMap (key: map said (lib.toList (unit.${key} or [ ]))) [
+      "ExecStartPre"
+      "ExecStart"
+      "ExecStartPost"
+      "ExecReload"
+      "ExecStop"
+      "ExecStopPost"
+    ];
+  named = whose: lib.mapAttrs' (unit: service: lib.nameValuePair "${whose}${unit}.service" service);
+  starts = lib.optionalAttrs (machine != null) (
+    lib.mapAttrs (_: service: lines service.serviceConfig) (
+      let
+        inherit (machine.config.systemd) services user;
+      in
+      named "" services // named "a user's " user.services
+    )
+    // lib.concatMapAttrs (
+      who: account:
+      lib.mapAttrs (_: service: lines (service.Service or { })) (
+        named "${who}'s " account.systemd.user.services
+      )
+    ) (machine.config.home-manager.users or { })
+  );
 in
 runCommandLocal name { } ''
   ${lib.getExe python3} ${./commands-agree.py} ${src} \
     ${writeText "runs.json" (builtins.toJSON runs)} \
     ${writeText "waiting.json" (builtins.toJSON waiting)} \
-    ${writeText "views.json" (builtins.toJSON views)}
+    ${writeText "views.json" (builtins.toJSON views)} \
+    ${writeText "starts.json" (builtins.toJSON starts)}
   touch $out
 ''

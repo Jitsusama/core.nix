@@ -766,6 +766,12 @@ impl Help {
         if let Some(words) = &self.passes {
             value["passes"] = json!(words);
         }
+        // Said only of a level that hands the words after its name on, to
+        // a program or to its own reading of a person's: an option among
+        // them isn't the command's, so nothing asks it to refuse one.
+        if self.hands_on.is_some() {
+            value["hands_on"] = json!(true);
+        }
         value
     }
 }
@@ -1178,6 +1184,25 @@ mod tests {
             ),
             (Some("the job's own code"), Some(2)),
             "the stand-in's code went among the table's: {value}"
+        );
+    }
+
+    #[test]
+    fn as_json_a_level_says_when_the_words_after_it_are_anothers() {
+        // The check types each leaf with another's option and asks it to
+        // refuse, which a leaf that keeps every word after its name
+        // can't: `keeps FOLDER add --band` is a reason.
+        let program = Help::new("run", "runs a program").hands_words_on(&[]);
+        let reason = Help::new("add", "keeps a folder").keeps_words_as_typed();
+        let plain = Help::new("list", "every folder");
+        let said: Vec<Value> = [&program, &reason, &plain]
+            .iter()
+            .map(|help| help.json()["hands_on"].clone())
+            .collect();
+        assert_eq!(
+            said,
+            [json!(true), json!(true), Value::Null],
+            "help/1 misstated which levels hand their words on"
         );
     }
 

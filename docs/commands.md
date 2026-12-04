@@ -317,8 +317,10 @@ A word or an option the command doesn't take is refused before anything
 starts, with exit 64, in the three parts every failure has: his own word
 and where it was read, the nearest word there is or else the words there
 are, and the corrected line to run. Only a word help lists is offered as
-nearest. It's looked for at that level first, then through the whole
-tree; with none near, the last line is the help to run.
+nearest, and never a one-letter option for another letter, as `-v` for
+`-a`, which is another option and no slip of it. It's looked for at
+that level first, then through the whole tree; with none near, the last
+line is the help to run.
 
 An option is the leaf's that it declares, or a level above it on the way
 down does, or its usage line spells. One that no level of the command
@@ -551,11 +553,14 @@ each put right in the change that makes its rule true:
   command declares, but a mistyped option's last line is the help that
   lists it, where the rule gives the corrected line, so the check's
   `wrong` point types a mistyped word and never an option. One that
-  another leaf declares is refused by every command, as the check's
-  `options` point holds, but in the kit's words only by one that says
+  another leaf declares starts no command, as the check's `options`
+  point holds, but is refused in the kit's words only by one that says
   its help lists every option, as jobs-broker, collector and shaper do:
-  the rest refuse it in their own, until each has read its leaves against
-  its help and says so, when the kit holds every leaf to its help unasked.
+  the rest refuse it in their own, or the line for another reason, until
+  each has read its leaves against its help and says so, when the kit
+  holds every leaf to its help unasked. A command says so only once each
+  option its units pass is in its help, which the same point holds of
+  the units it reads and of no other.
   And a command whose words its help doesn't declare, as one
   that only lists its commands, still refuses an option in its own words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
@@ -1002,7 +1007,9 @@ Run 'launcher COMMAND --help' for more on a command.
   script's to read. `--help --format json` holds them, in `help/1`, beside
   the line to type as `usage` and whether the level is a `group`. Its
   `options` are named as help draws them, a value's word and all, as
-  `--format FORMAT`, so the flag is a name's first word.
+  `--format FORMAT`, so the flag is a name's first word. A level that
+  hands the words after its name on says `hands_on`, so a reader knows
+  an option among them is no longer the command's.
 - **A group typed bare** answers its help and exits 0 (`Help::group`),
   by [Only a Leaf Acts][leaf], and what's true now is a leaf of its own,
   such as `system status`. Asked for a machine's form, with `--json` or a
@@ -1314,7 +1321,8 @@ Its Nix package then names the kit's hash beside its lock, in
 `cargoLock.outputHashes."terminal-kit-0.1.0"`: set to `lib.fakeHash`
 first, a build refuses it and prints the real one. It holds its commands
 to this page with `core.lib.commandsAgree`, as core does, given the
-commands it builds on the kit and a waiting list of its own.
+commands it builds on the kit, a waiting list of its own and, as
+`machine`, a machine of its own whose units start them.
 
 Inside core, the three crates whose builds the initrd holds,
 hibernate-unlock, console-font and boot-stopped, pin the kit to a commit
@@ -1394,13 +1402,34 @@ reads every program a crate builds, and holds it to thirteen points:
 - **wrong:** a word one letter off a listed subcommand, where no name
   could stand, is refused with 64 and a try line that is the line put
   right, never its help, as [A Wrong Word][wrong] says;
-- **options:** each leaf, a level that lists no commands, typed with an
-  option that only another level of the command declares, is refused
-  with 64, as [A Wrong Word][wrong] says. The check types each such
-  option, with a value where its help names one and a word for each
-  argument the leaf needs. The code is all it reads, since a private
-  word's refusal names nothing, so a leaf that refuses the line for
-  another reason, as a value it can't read, passes;
+- **options:** each leaf its help lists, a level that lists no commands,
+  typed with an option that only another level of the command declares,
+  ends 64, as [A Wrong Word][wrong] says, so none starts on such a line.
+  The check types each such option, with a value where its help names one
+  and a word for each argument the leaf needs. A leaf under a level that
+  takes a name, as `eero devices NAME reserve`, is reached with a word
+  typed for the name. One that hands its words on, which its `help/1`
+  says as `hands_on`, is left alone, since any word after its name is its
+  own, as a reason kept as typed is. What it proves is that the leaf
+  didn't start. The code is all it reads, since a private word's refusal
+  names nothing, so a leaf that ends 64 for another reason, as an argument
+  it can't read or an option it needs, passes unproven: pi-packages ends
+  64 for want of `--config` whatever else is typed. A line sound but for
+  the option would prove more, and would be the leaf's act, run whenever
+  its refusal broke. So a leaf that fails the point has started, on words
+  that name nothing, in a home and a runtime folder that hold nothing.
+  And each option a unit starts a command with, on the machine the check
+  is given, is one the help of the level it starts lists, so a command
+  that has the kit hold its leaves to their help can't refuse a unit the
+  check reads. Those are the machine's systemd units: its system's, its
+  users' and each Home Manager account's. Core gives its example laptop
+  with nix-offload and house-report brought in, which it doesn't import,
+  and with the settings found that add a word to a line set: cadence's
+  owners and realm, shaper's VPNs and networks, a night job's bars and a
+  site's reader among them. A line that only another setting brings out
+  isn't read, and neither is a Mac's launchd agent, so an option only
+  those pass is held by nothing yet. Nor is a line a script inside a
+  unit runs, or a script's own, which refuses nothing through the kit;
 - **tables:** its own code pads no word to a width by hand, as `{:<10}`
   or `{name:>width$}` do, since columns padded so line up only while
   their words stay short and never fit the terminal: the kit's tables

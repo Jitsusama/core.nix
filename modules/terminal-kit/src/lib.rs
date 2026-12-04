@@ -365,13 +365,19 @@ fn stray_option(
         return None;
     }
     // The leaf's own come first, then each level's above it, each once
-    // though two levels declare it. The shared ones are offered where
-    // one is near, and never listed: help does.
+    // though two levels declare it: a level's are the ones it declares,
+    // then the ones its usage line spells, since it takes those as well
+    // and "its one option" would be untrue with one left out. The shared
+    // ones are offered where one is near, and never listed: help does.
     let mut own: Vec<&str> = Vec::new();
-    let declared = levels.iter().rev().flat_map(|level| &level.options);
-    for name in declared.flat_map(|entry| tree::flag_names(&entry.name)) {
-        if !own.contains(&name) {
-            own.push(name);
+    for level in levels.iter().rev() {
+        let declared = level.options.iter();
+        let declared = declared.flat_map(|entry| tree::flag_names(&entry.name));
+        let spelt = level.usage.as_deref().map(tree::spelt_flags);
+        for name in declared.chain(spelt.into_iter().flatten()) {
+            if !own.contains(&name) {
+                own.push(name);
+            }
         }
     }
     let shared = help.shared_options();

@@ -166,12 +166,24 @@ fn a_command_whose_help_lists_every_option_has_each_leaf_held_to_its_own() {
     for (line, refusal) in [
         (
             "rows show 3 --all",
-            "\u{2715} thing rows show takes no --all\n  its one option is --root\n  \
+            "\u{2715} thing rows show takes no --all\n  its options are --raw and --root\n  \
              try  thing rows show 3 --help\n",
         ),
         (
             "rows show --since yesterday 3",
-            "\u{2715} thing rows show takes no --since\n  its one option is --root\n  \
+            "\u{2715} thing rows show takes no --since\n  its options are --raw and --root\n  \
+             try  thing rows show 3 --help\n",
+        ),
+        // Spelt with its value, it's the same option.
+        (
+            "rows show 3 --since=yesterday",
+            "\u{2715} thing rows show takes no --since\n  its options are --raw and --root\n  \
+             try  thing rows show 3 --help\n",
+        ),
+        // And by its short name.
+        (
+            "rows show 3 -a",
+            "\u{2715} thing rows show takes no -a\n  its options are --raw and --root\n  \
              try  thing rows show 3 --help\n",
         ),
     ] {
@@ -187,14 +199,28 @@ fn a_command_whose_help_lists_every_option_has_each_leaf_held_to_its_own() {
     // neighbour is no word.
     for line in [
         "rows list --all --since yesterday",
+        "rows list -a --since=yesterday",
         "--root /srv rows show 3 --raw",
         "rows show --root /srv 3",
+        // Past a `--` it's a word, whatever it opens with.
+        "rows show -- --all",
     ] {
         let (ending, seen) = ran(&listed, line);
         assert_eq!(
             (ending.exit, seen.as_deref()),
             (Exit::Done, Some(line)),
             "{line:?}: an option the leaf takes was refused: {}",
+            ending.stderr
+        );
+    }
+    // One every command takes is every leaf's, though no level's help
+    // declares it: the kit reads it and the leaf starts.
+    for line in ["rows show 3 --verbose", "rows show --color never 3"] {
+        let (ending, seen) = ran(&listed, line);
+        assert_eq!(
+            (ending.exit, seen.is_some()),
+            (Exit::Done, true),
+            "{line:?}: an option every command takes was refused: {}",
             ending.stderr
         );
     }
