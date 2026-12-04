@@ -141,7 +141,8 @@ pub struct Folders {
     /// node's word alone, never a file's, as the workers are.
     left: Arc<Mutex<BTreeMap<String, jiff::Timestamp>>>,
     /// Each presence this store's node holds as its own, by its session,
-    /// as the node last wrote it and until it lets it go. Where a session
+    /// as the node last wrote it and until it lets it go or is refused a
+    /// write of it. Where a session
     /// runs fenced, its harness writes the same file, naming its own
     /// process as its fence numbers it, a few milliseconds before the
     /// node writes over it; read in between, the session was ended, told
@@ -1083,6 +1084,10 @@ impl Store for Folders {
             && held.owner.as_ref() != Some(&mine)
             && self.stands(&held, &was, mine.boot_id.as_deref())
         {
+            // What the node wrote before is no longer its word of the
+            // session, so it never stands in once this file stands no
+            // more: the names it said may be another's by then.
+            self.own_presences().remove(session);
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session another process or machine holds"),

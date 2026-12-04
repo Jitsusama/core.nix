@@ -5013,13 +5013,14 @@ is listed as held there and a node that relayed its start finds its
 starter. A presence's own `wake` is never taken, since the presence
 proves nothing. It lets the presence go as the connection closes.
 Until then the session is read as the node wrote it, and is no other
-machine's to take, whatever file stands over the presence, unless
-that file's owner runs here, or it is parked or another machine's:
-where a session runs fenced and its harness keeps its mesh
-folder in the node's, the harness writes the same file a moment before
-the node does, naming its own process as its fence numbers it, which
-is none the node sees, and read in between the session was ended and
-told so to the realm. It
+machine's to take, whatever file stands over the presence. A file
+whose owner runs here, a parked one and another machine's are each
+read as they stand, and a presence the node is refused under one is
+no longer kept. This is for a session that runs fenced, whose harness
+keeps its mesh folder in the node's. The harness writes the same file
+a moment before the node does, naming its own process as its fence
+numbers it, which is none the node sees. Read in between, the session
+was ended, and told so to the realm. It
 refuses a session, or any address,
 that a session living or parked here or elsewhere answers to, and a
 session another connection holds. Later lines on it are another
