@@ -609,9 +609,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     # The units read are the example laptop's: its system's, its users'
     # and its account's. It imports neither nix-offload nor house-report,
     # so they are brought in here, and a unit passes some words only where
-    # a machine sets them, so each such setting found is set here: the
-    # line that carries it is read too. A line no setting here brings out
-    # is not read.
+    # a machine sets them, so each setting found that adds a word or a
+    # unit is set here: the line that carries it is read too. A line no
+    # setting here brings out is not read, as the one nix-offload runs in
+    # place of its lender where it's given no helper.
     machine = exampleLaptop.extendModules {
       modules = [
         self.nixosModules.nix-offload
@@ -635,11 +636,27 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
               helper = "/run/current-system/sw/bin/false";
               prefix = "example-offload-";
               rate = "0.68";
+              longest = "12:00";
+              whenNoneAnswers = "/run/current-system/sw/bin/true";
+              more.prefix = "example-offload-more-";
               vmTests = {
                 prefix = "example-offload-vm-";
                 builds = 6;
                 more.prefix = "example-offload-vm2-";
+                extra = [ { prefix = "example-offload-vm3-"; } ];
               };
+              standing = [
+                {
+                  address = "192.0.2.4:22";
+                  line = "ssh-ng://builder@192.0.2.4 x86_64-linux - 8 1 big-parallel";
+                }
+              ];
+              beside = [
+                {
+                  address = "192.0.2.5:22";
+                  line = "ssh-ng://builder@192.0.2.5 x86_64-linux - 8 1 big-parallel";
+                }
+              ];
               gateRepos = [ "github:joel/core.nix" ];
             };
             night-shift.jobs.example = {
