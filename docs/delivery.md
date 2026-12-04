@@ -127,7 +127,15 @@ filled them was runs that told nobody anything new.
   where a fifth gate goes), or made by hand where no home is built for
   the machine (`mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/nix-offload"`,
   then `touch` its `builds-itself`), and outranks `--lent-only`, since
-  such a machine is the builder. What
+  such a machine is the builder. A machine going from the hand-made file
+  to the option has the file removed before its first switch: Home
+  Manager links over a file it didn't make only when the two hold the
+  same, so an empty one passes under `buildsItself = ""` and any other
+  stops the activation at "would be clobbered", leaving the whole new
+  generation unlinked. Going back, by dropping the option or by an
+  earlier generation, takes the file away, and the machine sends its
+  work off again: with no builder lent it, its gates end 75 saying so.
+  What
   it runs there runs as the account that asked, so it goes only on a
   machine whose every session is trusted with that account, never one a
   person's things rest on.

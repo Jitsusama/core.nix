@@ -333,7 +333,10 @@ fn there_command(bin: &Path, offload: &Path, state: &Path) -> Command {
         .env("XDG_CONFIG_HOME", state)
         // Round -000016's B: a grant's key from the shell running the
         // tests never reaches one; a test that wants one gives its own.
-        .env_remove("NIX_OFFLOAD_MAC_GRANT");
+        .env_remove("NIX_OFFLOAD_MAC_GRANT")
+        // Nor does the folder a run on a machine that builds for itself
+        // was handed, where every test's run would keep its files.
+        .env_remove("NIX_OFFLOAD_CHECKOUTS");
     command
 }
 
@@ -5384,7 +5387,7 @@ fn a_changed_run_sent_first_tells_the_builders_gate_so() {
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     let sent = sent.unwrap();
     assert!(
-        sent.contains("NIX_OFFLOAD_FIRST=1 nix run .#changed-checks"),
+        sent.contains("NIX_OFFLOAD_FIRST=1 env -u NIX_OFFLOAD_CHECKOUTS nix run .#changed-checks"),
         "{sent}"
     );
     let _ = fs::remove_dir_all(changed.folder.path().join("nix-offload/passed"));
