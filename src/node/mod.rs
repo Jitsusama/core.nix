@@ -35787,21 +35787,37 @@ esac
         said.trees = Some(crate::declared::Trees { cut: cut.clone() });
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let cutting = words(zoned(Some("areas/rows"))).await;
-        let cut_at = cutting
+        // Each run of it goes within these, the first and every one
+        // after a park, whatever command pi names for its next.
+        let within = cutting
+            .iter()
+            .position(|word| word == "--within")
+            .and_then(|at| cutting.get(at + 1))
+            .unwrap_or_else(|| panic!("it runs within a launcher: {cutting:?}"));
+        let within: Vec<String> = serde_json::from_str(within).expect("a launcher's words");
+        let cut_at = within
             .iter()
             .position(|word| *word == cut.display().to_string())
-            .unwrap_or_else(|| panic!("it runs the cut: {cutting:?}"));
+            .unwrap_or_else(|| panic!("each run of it cuts its tree first: {within:?}"));
         assert!(
-            cutting[..cut_at]
+            within[..cut_at]
                 .iter()
                 .any(|word| word.contains("FENCED=fence")),
-            "within the agent fence's launcher: {cutting:?}"
+            "within the agent fence's launcher: {within:?}"
         );
         assert!(
-            cutting[cut_at + 1].starts_with("sprout-")
-                && cutting[cut_at + 2] == "areas/rows"
-                && cutting.last().map(String::as_str) == Some("pi"),
-            "naming a tree of its own and its zone, then running its own command: {cutting:?}"
+            within[cut_at + 1].starts_with("sprout-") && within[cut_at + 2] == "areas/rows",
+            "naming a tree of its own and its zone: {within:?}"
+        );
+        let own = cutting
+            .iter()
+            .position(|word| word == "--")
+            .map(|at| &cutting[at + 1..])
+            .unwrap_or_else(|| panic!("its own command: {cutting:?}"));
+        assert_eq!(
+            own,
+            ["pi"],
+            "its command as asked, so the one it names at a park begins in the tree too"
         );
         for (zone, why) in [
             (None, "one carrying no zone"),
@@ -35810,7 +35826,9 @@ esac
         ] {
             let words = words(zoned(zone)).await;
             assert!(
-                !words.contains(&cut.display().to_string()),
+                !words
+                    .iter()
+                    .any(|word| word.contains(&*cut.display().to_string())),
                 "{why} cuts none: {words:?}"
             );
             assert_eq!(words, before, "{why} begins as ever");

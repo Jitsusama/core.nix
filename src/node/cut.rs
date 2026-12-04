@@ -97,6 +97,7 @@ pub(super) fn is_a_zone(zone: &Path) -> bool {
 }
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::path::PathBuf;
     use std::process::Command;
 
@@ -144,6 +145,30 @@ mod tests {
             "it begins in the zone's folder within the tree, its own words whole: {err}"
         );
         assert_eq!(err, "", "saying nothing more");
+    }
+
+    // A session sprouted begins where its folder was judged, never by a
+    // name that leads elsewhere, so a tree printed by way of a link is
+    // entered where the link ends.
+    #[test]
+    fn a_tree_printed_through_a_link_is_entered_where_it_ends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        fs::create_dir_all(began.join("trees/w-sprout-1-0a1b2c3d/src/areas/rows")).expect("a tree");
+        std::os::unix::fs::symlink(began.join("trees"), began.join("linked")).expect("a link");
+        let cut = began.join("cut");
+        crate::stand_in::program(&cut, "#!/bin/sh\necho \"$PWD/linked/w-$1/src/$2\"\n");
+        let (out, err) = ran(&began, &cut, &["sh", "-c", "echo \"$PWD\""]);
+        assert_eq!(
+            out,
+            format!(
+                "{}\n",
+                began
+                    .join("trees/w-sprout-1-0a1b2c3d/src/areas/rows")
+                    .display()
+            ),
+            "where the link leads, not by it: {err}"
+        );
     }
 
     #[test]
