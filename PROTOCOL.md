@@ -1011,14 +1011,22 @@ hearing the other end is said at the next look:
   a `Carry` such an end asks of the other keeps its place behind a
   share of its own not yet gone, and waits on no pace there: a file's
   bytes said before it go with it at once, and count against the files
-  after. A `Carry` sends only its own quest's shares so, and goes ahead
-  of the other quests'. Whatever else it asks, a `Run` or a `Lend` and
-  what stops one, a `Steer`, an `Update`, a `Take`, an `End` or a
-  `Hands`, needs no file to be there: it goes ahead of the shares not
-  yet gone and sends none with it, behind only a `Start` or a `Carry`
-  asked before it. An `Update` and a `Take` are among these because
-  the other end serves each from what its own store fetches, so
-  nothing said before one on this link is needed for it.
+  after. A `Carry` sends only its own quest's shares so, with any
+  `Shares`, and goes ahead of the other quests'. Whatever else it asks,
+  a `Run` or a `Lend` and what stops one, a `Steer`, an `Update`, a
+  `Take`, an `End` or a `Hands`, needs no file to be there: it goes
+  ahead of the shares not yet gone and sends none with it, behind only
+  an ask kept before it. An `Update` and a `Take` are among these
+  because the other end serves each from what its own store fetches,
+  so nothing said before one on this link is needed for it. A `Run`
+  naming a quest needs that quest's `Holds` heard, since the other end
+  takes the quest only for a machine it has heard holds it. While this
+  end's `Holds` of the quest is not yet gone, with no file of the
+  quest's before it, such a `Run` keeps its place as a `Carry` does
+  and sends ahead the quest's shares up to that `Holds`, with any
+  `Shares`: none carries a file's bytes. A `Run` asked just after this
+  end stops sharing its quest may still be taken for it, until the
+  `Shares` saying so is heard.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end
