@@ -6,7 +6,9 @@
 //! kept, so a worker reaches its own quest and peers by address and
 //! steers nothing. Its starts are a lane sprouted below the hold it runs
 //! in ([`sprout`]) and a builder borrowed of the machine that made it
-//! ([`lend`]), each asked by the session the kernel's word names.
+//! ([`lend`]), each asked by the session the kernel's word names, and it
+//! reads its own machine's cells ([`cells`]), or, from a hold the node
+//! started looser than strict on a room, the realm ([`reads`]).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -247,6 +249,9 @@ pub(super) async fn serve<S: Store>(
     let Ok(Some(line)) = lines.next_line().await else {
         return;
     };
+    if let Some(read) = reads::First::of(&line) {
+        return reads::keep(read, &shared, pid, lines, writing).await;
+    }
     match serde_json::from_str::<Asked>(&line) {
         Ok(Asked::Presence { presence }) => {
             let present = Present {
@@ -366,6 +371,9 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(Asked::Sprout(_) | Asked::Lend(_)) => {
                         Err("a sprout or a lend is asked on a connection of its own".to_owned())
+                    }
+                    Err(_) if reads::First::of(&line).is_some() => {
+                        Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
                     Err(error) => Err(format!("not an ask of the worker socket: {error}")),
                 };
@@ -756,6 +764,7 @@ impl Watch {
 mod cells;
 mod lend;
 mod own;
+mod reads;
 mod socket;
 mod sprout;
 

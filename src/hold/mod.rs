@@ -296,6 +296,34 @@ pub fn ending(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.ending"))
 }
 
+/// The file the node writes for the hold `id` in `dir` once it holds,
+/// naming the fence it started it in ([`say_fenced`]): the node's own
+/// word for it, where no session's account may write `dir`, as on a
+/// room, whose sessions run as an account of their own.
+#[must_use]
+pub fn fenced(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.fenced"))
+}
+
+/// Says the hold `id` in `dir` was started in the fence `kind`, for
+/// [`fenced_in`] to read back for as long as it is held.
+///
+/// # Errors
+///
+/// When its file can't be written, so nothing says which fence it is in.
+pub fn say_fenced(dir: &Path, id: &str, kind: crate::declared::Kind) -> io::Result<()> {
+    let said = serde_json::to_vec(&kind)?;
+    fs::write(fenced(dir, id), said)
+}
+
+/// The fence the node said it started the hold `id` in `dir` in
+/// ([`say_fenced`]); none where it said none, as for one held before
+/// nodes said it, or said one this build can't read.
+#[must_use]
+pub fn fenced_in(dir: &Path, id: &str) -> Option<crate::declared::Kind> {
+    serde_json::from_str(read_small(&fenced(dir, id))?.trim()).ok()
+}
+
 /// What a held program is told the path of [`parked`] in.
 pub const PARKED_SAID: &str = "MYCELIUM_PARKED";
 

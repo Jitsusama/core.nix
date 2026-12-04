@@ -12975,6 +12975,16 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its start stopped: {error}"))?
         .map_err(|error| format!("it didn't start: {error}"))?;
+        // Said beside the hold, so what it reads on the worker socket is
+        // judged by the fence this node started it in, never by what its
+        // session says of itself ([`worker`]).
+        let started_in = fence.unwrap_or(crate::declared::Kind::None);
+        if let Err(error) = hold::say_fenced(&self.held, &held, started_in) {
+            said!(
+                "the fence {held} started in couldn't be said beside it, so it reads the realm \
+                 as a strict hold does: {error}"
+            );
+        }
         Ok(Response::Started(Started {
             folder,
             attach: start::attach_here(&self.realm, &held),
