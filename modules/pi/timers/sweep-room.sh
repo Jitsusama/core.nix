@@ -45,10 +45,14 @@
 # letting the sweep start over a stall or a shortage it did read. It
 # warns once a run of a folder there without a reading, which is never
 # a healthy state, and of free memory it couldn't read, but not of a
-# folder not there, even every folder, as at a login whose catch-up run
-# comes before the slices' first units: that is no fault, and a renamed
-# slice fails the unit's check. On a kernel with no stall readings it so
-# warns every run and judges free memory alone. That is
+# folder not there whose parent is, even every folder, as at a login
+# whose catch-up run comes before the slices' first units: the account
+# manager's own folder stands while the unit runs, so that is no fault,
+# and a renamed slice fails the unit's check. A folder whose parent
+# isn't there either is a wrong path, which it names in full and warns
+# of, so a gate that could never read a slice doesn't pass for a login.
+# On a kernel with no stall readings it so warns every run and judges
+# free memory alone. That is
 # robustness, not a guard against the account, whose own processes can
 # open the gate more cheaply by the stamp. A folder may be
 # /proc/pressure or a cgroup's, whose files end in .pressure; given
@@ -90,8 +94,8 @@ pi-sweep-room  wait for room before the tree sweep
   where one folder is given; given several, it judges
   the readings it can make, naming the folders it can't.
   The sweep's unit runs it before each sweep, with the
-  arguments  systemctl --user show pi-sweep
-  -p ExecCondition  shows.
+  arguments this shows:
+    systemctl --user show pi-sweep -p ExecCondition
 
 EXAMPLES
   cd ~/.local/state/pi/agentic-harness.pi/work
@@ -132,16 +136,21 @@ between=$'\x1f'
 # The kernel's five-minute average of the share of time every task waited
 # on `$1`, the worst of the folders given, or nothing when no folder
 # given has a reading that is a number; then the folder it came from,
-# the folders not there and those there whose reading can't be made, each
-# list apart by commas, all apart by $between. A cgroup's child may be
-# named io, so only a file is read by the bare name.
+# the folders not there whose parent is, the paths with no parent, and
+# those there whose reading can't be made, each list apart by commas,
+# all apart by $between. A cgroup's child may be named io, so only a
+# file is read by the bare name.
 full() {
-  local folder name file stalled worst="" from="" absent="" unread=""
+  local folder name file stalled worst="" from="" absent="" astray="" unread=""
   for folder in "${folders[@]}"; do
     folder=${folder%/}
     name=${folder##*/}
     if [ ! -d "$folder" ]; then
-      absent="$absent${absent:+, }$name"
+      if [ -d "${folder%/*}" ]; then
+        absent="$absent${absent:+, }$name"
+      else
+        astray="$astray${astray:+, }$folder"
+      fi
       continue
     fi
     file=$folder/$1.pressure
@@ -155,7 +164,7 @@ full() {
       from=$name
     fi
   done
-  printf '%s\n' "$worst$between$from$between$absent$between$unread"
+  printf '%s\n' "$worst$between$from$between$absent$between$astray$between$unread"
 }
 
 # Whether stderr is the journal's own stream, as JOURNAL_STREAM names it
@@ -228,9 +237,9 @@ warned=false
 while :; do
   # Read apart from their parsing, so a failure of either isn't masked.
   reading=$(full memory)
-  IFS=$between read -r memory memory_from absent memory_unread <<< "$reading"
+  IFS=$between read -r memory memory_from absent astray memory_unread <<< "$reading"
   reading=$(full io)
-  IFS=$between read -r io io_from absent io_unread <<< "$reading"
+  IFS=$between read -r io io_from absent astray io_unread <<< "$reading"
   available=$(meminfo MemAvailable)
   total=$(meminfo MemTotal)
   [ "$total" != 0 ] || total=""
@@ -249,11 +258,13 @@ while :; do
   else
     # Whether a reading couldn't be made where it should have been, known
     # where it is, rather than read back from the line, which holds the
-    # folders' names. A kind unread only as no folder is there isn't.
+    # folders' names. A kind unread only as no folder is there isn't,
+    # but a path with no parent is.
     blind=false
-    [ -z "$memory_unread$io_unread" ] || blind=true
+    [ -z "$memory_unread$io_unread$astray" ] || blind=true
     notes=""
     [ -z "$absent" ] || notes="$notes; not there: $absent"
+    [ -z "$astray" ] || notes="$notes; no such path: $astray"
     [ -z "$memory_unread" ] || notes="$notes; no memory reading in $memory_unread"
     [ -z "$io_unread" ] || notes="$notes; no I/O reading in $io_unread"
     if [ -n "$memory" ]; then

@@ -259,8 +259,10 @@ onLinux {
   # quiet machine, one at each mark, one past each, the worst of several
   # slices' stalls wherever it comes, named, with those not there or
   # unreadable named, a reading no slice has, or free memory's, left out
-  # of the judging and warned of once a run, a wait run out, a
-  # stall that clears, a last sweep too long ago to wait for, none or one
+  # of the judging, a slice there without a reading, a path with no
+  # parent or free memory unread warned of once a run, marked only on
+  # the journal's own stream, but no folder not there whose parent is,
+  # a wait run out, a stall that clears, a last sweep too long ago to wait for, none or one
   # ahead of the clock, a stamp aging in the last sleep, a wait that fails
   # itself, and readings it can't make or that aren't numbers.
   pi-sweep-waits-for-room =
