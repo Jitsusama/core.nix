@@ -602,6 +602,9 @@ pub fn run(
     });
     let reached = reached.and_then(|sending| {
         let cuts = Cuts::default();
+        // `packed` counted the tarball's first send, and each builder it's
+        // sent to again takes it whole once more, so each counts too.
+        let mut resends = false;
         let ran = loop {
             let mut tried = std::time::Instant::now();
             // Copied to each builder that stands: one stood again holds none.
@@ -614,6 +617,10 @@ pub fn run(
             refused_last = refused;
             let ran = match copied {
                 Ok(()) => {
+                    if let Some(why) = resent(&sending, resends) {
+                        break Err(Untaken::Stays(why));
+                    }
+                    resends = true;
                     let bring = Bring::asked(asked, nix, signatures);
                     tried = std::time::Instant::now();
                     let ran = on_with(&lent, &sending, bring, scratch, ssh, asked.alone.wrap());
@@ -2885,15 +2892,45 @@ fn big_folder() -> bool {
 }
 
 /// The most all of one run's folder tarballs carry up from here together,
-/// unless it's started with [`BIG_FOLDER`]: each of a run's parts, and each
-/// retry of one, packs and sends a copy of its own, so the cap on one
-/// alone let a run of many parts send it many times over. Three copies'
+/// unless it's started with [`BIG_FOLDER`]: each of a run's parts packs a
+/// copy of its own, and each retry of one sends that copy up again, so
+/// the cap on one alone let a run of many parts, or of a part sent to
+/// builder after builder, send it many times over. Three copies'
 /// worth still lets a 6 MB folder go up for five parts.
 pub const RUN_FOLDERS_AT_MOST: u64 = 3 * FOLDER_AT_MOST;
 
 /// What this run's folder tarballs have sent up so far, across the threads
 /// its parts go in.
 static FOLDERS_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Counts a folder's tarball of `size` going up into `total`, what this
+/// run's tarballs have sent, and says why it mustn't go, taking it back
+/// out of `total` then, or nothing where it may. It's added before it's
+/// judged, so two parts packing at once can't both pass beside a total
+/// neither has added to yet.
+fn counted(total: &std::sync::atomic::AtomicU64, size: Option<u64>, big: bool) -> Option<String> {
+    let adds = size.unwrap_or(0);
+    let sent = total.fetch_add(adds, std::sync::atomic::Ordering::SeqCst);
+    let why = over_the_line(size, sent, big);
+    if why.is_some() {
+        total.fetch_sub(adds, std::sync::atomic::Ordering::SeqCst);
+    }
+    why
+}
+
+/// Why `sending`'s tarball mustn't go up once more, when it `resends` one
+/// already sent, counted against the run's [`RUN_FOLDERS_AT_MOST`] as a
+/// copy of its own, or nothing where it may, or there's none.
+fn resent(sending: &Sending, resends: bool) -> Option<String> {
+    let bundle = sending.bundle.as_deref().filter(|_| resends)?;
+    let size = fs::metadata(bundle).ok().map(|file| file.len());
+    counted(&FOLDERS_SENT, size, big_folder()).map(|why| {
+        format!(
+            "its tarball isn't sent to another builder: {why}; set {}={} to send it whole",
+            BIG_FOLDER.0, BIG_FOLDER.1
+        )
+    })
+}
 
 /// Why a folder's tarball of `size` mustn't go up beside the `sent` this
 /// run's tarballs already carried, or nothing where it may. A size that
@@ -2970,11 +3007,7 @@ fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<S
         )));
     }
     let size = fs::metadata(&tarball).ok().map(|file| file.len());
-    // Counted before it's judged, so two parts packing at once can't both
-    // pass beside a total neither has added to yet.
-    let sent = FOLDERS_SENT.fetch_add(size.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
-    if let Some(why) = over_the_line(size, sent, big_folder()) {
-        FOLDERS_SENT.fetch_sub(size.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
+    if let Some(why) = counted(&FOLDERS_SENT, size, big_folder()) {
         let _ = fs::remove_file(&tarball);
         let instead = if whole {
             "give it as its git tree, `.` rather than `path:.`, to send its commits and changes, \
@@ -4710,15 +4743,18 @@ pub fn to_second(first: Option<f64>, second: &Second) -> bool {
 /// room but its slots are all taken, so the build would wait there for a
 /// slot: on 3 December 20 to 25 runs shared a first that builds 16 at
 /// once, its tasks waiting for a CPU 4% of the time, while the second
-/// stood idle. One unlent is asked for, so the run that finds the first's
-/// slots taken may wait for it to stand, as one finding its CPUs full
-/// does. One standing goes while its CPUs have room and, read only then,
+/// stood idle. One unlent keeps the build on the first, which has CPUs to
+/// spare and frees a slot as any build there ends, while every run but a
+/// keep already asks for one ([`want`]) for the runs after: waiting for it
+/// to stand could cost a run [`WAITING`]'s `longest`, 240 s, where a
+/// lender's builder never comes.
+/// One standing goes while its CPUs have room and, read only then,
 /// `second_slot_free` says its slots have one free too: a second whose slots
 /// are taken would make the build wait there instead. One whose CPUs or
 /// slots can't be read keeps the build on the first.
 pub fn slots_spill(second: &Second, second_slot_free: impl FnOnce() -> bool) -> bool {
     match second {
-        Second::Unlent => true,
+        Second::Unlent => false,
         Second::Stands(second) => second.is_some_and(|second| second < FULL) && second_slot_free(),
     }
 }
@@ -8225,6 +8261,37 @@ mod tests {
         }
     }
 
+    // Each tarball a run sends counts toward its total, a copy sent again
+    // as much as its first, and one refused adds nothing, so the next that
+    // fits still goes.
+    #[test]
+    fn each_send_of_a_tarball_counts_toward_the_runs_cap() {
+        let total = std::sync::atomic::AtomicU64::new(0);
+        let copy = Some(FOLDER_AT_MOST);
+        let sends = RUN_FOLDERS_AT_MOST / FOLDER_AT_MOST;
+        for send in 1..=sends {
+            assert_eq!(counted(&total, copy, false), None, "send {send} of {sends}");
+        }
+        assert!(
+            counted(&total, copy, false).is_some(),
+            "one send past the cap"
+        );
+        assert_eq!(
+            total.load(std::sync::atomic::Ordering::SeqCst),
+            RUN_FOLDERS_AT_MOST,
+            "the refused one isn't counted"
+        );
+        assert!(
+            counted(&total, Some(1), false).is_some(),
+            "the run is at its cap"
+        );
+        assert_eq!(
+            counted(&total, Some(1), true),
+            None,
+            "asked to send it whole"
+        );
+    }
+
     // The net's copies go up one at a time: one waits on the net's turn
     // while another holds it, saying so once, and takes it once it's free.
     #[test]
@@ -11727,8 +11794,8 @@ mod tests {
         let unread =
             || -> bool { panic!("the second's slots are read only when its CPUs have room") };
         assert!(
-            slots_spill(&Second::Unlent, unread),
-            "none stands, so one is asked for"
+            !slots_spill(&Second::Unlent, unread),
+            "none stands, so the first keeps it while one is asked for"
         );
         assert!(
             slots_spill(&Second::Stands(Some(FULL - 1.0)), || true),
