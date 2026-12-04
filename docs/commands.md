@@ -1323,7 +1323,8 @@ first, a build refuses it and prints the real one. It holds its commands
 to this page with `core.lib.commandsAgree`, as core does, given the
 commands it builds on the kit, a waiting list of its own and, as
 `machine`, a machine of its own whose units start them, or as `mac` a
-Mac whose launchd jobs do.
+Mac whose launchd jobs do. Either is left out where nothing starts them:
+one given that starts none is refused by name as it evaluates.
 
 Inside core, the three crates whose builds the initrd holds,
 hibernate-unlock, console-font and boot-stopped, pin the kit to a commit
@@ -1437,9 +1438,10 @@ reads every program a crate builds, and holds it to thirteen points:
   store or the program, or a script's own, which refuses nothing through
   the kit. Only the lines that start a command the check is given are
   kept, so a change to any other unit leaves it as built, and a machine
-  whose units start none of them is refused rather than passed unread.
-  `commands-agree-refuses-an-unlisted-unit-option` shows the reading go
-  red on stand-in units and jobs;
+  whose units, or a Mac whose jobs, start none of them is refused rather
+  than passed unread. `commands-agree-refuses-an-unlisted-unit-option`
+  shows the reading go red on stand-in units and jobs, and on a stand-in
+  command's levels it can't reach;
 - **tables:** its own code pads no word to a width by hand, as `{:<10}`
   or `{name:>width$}` do, since columns padded so line up only while
   their words stay short and never fit the terminal: the kit's tables
