@@ -14135,9 +14135,12 @@ Scope {
         const marked = markSays === "open" && markedOpenAt >= asked
             ? Math.round(markedOpenAt - asked) : -1;
         // Numbered, since only the last 20 are kept, so a check opening more
-        // than that still sees each new one come.
+        // than that still sees each new one come. `unsaid` counts the tells
+        // still waiting at its first frame (tellOnOpen), which a check reads
+        // to know a why came with the card rather than after it.
         const timed = { nth: openingsDrawn, took, worked, parts: openParts, after, rows, weighings,
             marked, measured, toldEarly, toldLate, blocked, made: most,
+            unsaid: toldOnOpen.length,
             verbs: kept ? 0 : openVerbsWeighed, first, kept, felt,
             frames: kept ? openFramesWaited : 1, woke: kept ? {} : openWoke,
             into: openChord, thread, collecting: Math.round(collecting) };

@@ -783,6 +783,7 @@ def test_a_go_to_told_in_agents_is_drawn_from_what_was_kept(shell: Shell) -> Non
     opening = told_gone_in_agents(shell)
     assert opening.get("into") == "agents", f"the Go To's why didn't open Agents: {opening}"
     assert opening.get("kept"), f"the Go To's why opened Agents whole: {opening}"
+    assert opening.get("unsaid") == 0, f"the Go To's why waited past its first frame: {opening}"
 
 
 def test_a_chord_first_after_a_restart_searches_no_more_than_a_later_one(shell: Shell) -> None:
