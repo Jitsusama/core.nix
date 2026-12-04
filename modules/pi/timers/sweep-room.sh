@@ -43,10 +43,12 @@
 # journal. It judges every reading it could make: one it can't make in
 # any folder, free memory's too, is left out of the judging rather than
 # letting the sweep start over a stall or a shortage it did read. It
-# warns once a run of any reading it couldn't make, a folder there
-# without one, as a renamed slice's never is, included, but not of a
-# folder not there, which is no fault. On a kernel with no stall
-# readings it so warns every run and judges free memory alone. That is
+# warns once a run of a folder there without a reading, which is never
+# a healthy state, and of free memory it couldn't read, but not of a
+# folder not there, even every folder, as at a login whose catch-up run
+# comes before the slices' first units: that is no fault, and a renamed
+# slice fails the unit's check. On a kernel with no stall readings it so
+# warns every run and judges free memory alone. That is
 # robustness, not a guard against the account, whose own processes can
 # open the gate more cheaply by the stamp. A folder may be
 # /proc/pressure or a cgroup's, whose files end in .pressure; given
@@ -88,7 +90,8 @@ pi-sweep-room  wait for room before the tree sweep
   where one folder is given; given several, it judges
   the readings it can make, naming the folders it can't.
   The sweep's unit runs it before each sweep, with the
-  folders  systemctl --user cat pi-sweep  shows.
+  arguments  systemctl --user show pi-sweep
+  -p ExecCondition  shows.
 
 EXAMPLES
   cd ~/.local/state/pi/agentic-harness.pi/work
@@ -155,10 +158,19 @@ full() {
   printf '%s\n' "$worst$between$from$between$absent$between$unread"
 }
 
+# Whether stderr is the journal's own stream, as JOURNAL_STREAM names it
+# by device and inode: a command run from a terminal a unit started
+# inherits the variable, but not the stream.
+marked=false
+if [ -n "${JOURNAL_STREAM:-}" ]; then
+  stream=$(stat -Lc %d:%i "/proc/$$/fd/2" 2> /dev/null || true)
+  [ "$stream" != "$JOURNAL_STREAM" ] || marked=true
+fi
+
 # Say `$1` on stderr, marked as a warning where that is the journal's
 # own stream, which journald reads from its prefix (docs/commands.md).
 warn() {
-  if [ -n "${JOURNAL_STREAM:-}" ]; then
+  if "$marked"; then
     printf '<4>%s\n' "$1" >&2
   else
     printf '%s\n' "$1" >&2
@@ -235,8 +247,9 @@ while :; do
     free=$((available * 100 / total))
     said="memory stalled $memory%, I/O stalled $io% over five minutes, $free% of memory free"
   else
-    # Whether a reading couldn't be made, known where it is, rather than
-    # read back from the line, which holds the folders' names.
+    # Whether a reading couldn't be made where it should have been, known
+    # where it is, rather than read back from the line, which holds the
+    # folders' names. A kind unread only as no folder is there isn't.
     blind=false
     [ -z "$memory_unread$io_unread" ] || blind=true
     notes=""
@@ -248,14 +261,12 @@ while :; do
     else
       said="memory stall unread"
       memory=0
-      blind=true
     fi
     if [ -n "$io" ]; then
       said="$said, I/O stalled $io% in $io_from"
     else
       said="$said, I/O stall unread"
       io=0
-      blind=true
     fi
     if [ -n "$available" ] && [ -n "$total" ]; then
       free=$((available * 100 / total))
