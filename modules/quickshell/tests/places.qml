@@ -1096,6 +1096,14 @@ QtObject {
             Reopening.seenRunning(begunOnes, staleHosted, () => "gone") === begunOnes, true);
         expect("its host listing it does",
             Reopening.seenRunning(begunOnes, staleHosted, () => "running"), { "s-b": 2000 });
+        // A pi that ends as it starts never says it runs, so its ending
+        // ends the mark; one that closed before it was begun doesn't.
+        const endedHere = [{ presence: { session: "s-a" }, changed: 1500 },
+            { presence: { session: "s-b" }, changed: 1500 }];
+        expect("one whose pi ended since it was begun goes, one that closed before stays",
+            Reopening.seenEnded(begunOnes, endedHere), { "s-b": 2000 });
+        expect("with none ended since, the marks are the same object",
+            Reopening.seenEnded(begunOnes, endedHere.slice(1)) === begunOnes, true);
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions

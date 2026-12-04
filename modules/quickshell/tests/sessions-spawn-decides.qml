@@ -5,7 +5,8 @@ pragma ComponentBehavior: Bound
 // the decider first: the one it hosts opens no window, the one it keeps out
 // opens told why, the one it says nothing of in three seconds opens once
 // it's ended, and the one it fails on opens as before; a saved one opens
-// at once, never asked. Then, with the harness's config saying sessions start
+// at once, never asked; the hosted one, handed over twice in the list, is
+// asked of its decider once. Then, with the harness's config saying sessions start
 // in its host, nine are started on quests: the one hosted opens only a
 // viewer, the ones kept out open their windows, four hosted under an id or
 // host no viewer could carry open neither, and are said, and of two the
@@ -24,6 +25,8 @@ ShellRoot {
 
     property string stage: "handing"
     property real handedAt: 0
+    // Each session Sessions left alone as begun moments ago, with how.
+    property var leftBegun: []
     property var opened: ({})
     // Why Sessions said each start by its quest wasn't viewed, and the
     // name it gave each, which the launcher's foot says it by.
@@ -96,8 +99,13 @@ ShellRoot {
         root.handedAt = Date.now();
         const taken = Sessions.handedOver(JSON.stringify({ sessions: [one("s-saved", false),
             one("s-hosted", true), one("s-stayed", true), one("s-broken", true),
-            one("s-slow", true)] }));
-        Expect.expect("all five are taken", taken === "taken", taken);
+            one("s-slow", true), one("s-hosted", true)] }));
+        Expect.expect("all of them are taken", taken === "taken", taken);
+        // Marked as its decider is asked, the second of the hosted one is
+        // left alone, so it's never begun twice, in a host or a window.
+        Expect.expect("one fresh handed over twice is asked of its decider once",
+            JSON.stringify(root.leftBegun) === '["s-hosted reopened"]',
+            JSON.stringify(root.leftBegun));
         stage = "deciding";
     }
 
@@ -131,6 +139,15 @@ ShellRoot {
             lines.join("\n"));
         Expect.expect("a saved one is never asked", !lines.some(line => line.includes("s-saved")),
             lines.join("\n"));
+        // Begun by the walk, its pi not yet saying it runs, the saved one is
+        // left alone by a row's Reopen and by an orchestrator's resume.
+        Sessions.reopen({ id: "s-saved", cwd: root.folder }, () => {});
+        Sessions.resumed({ id: "s-saved", folder: root.folder },
+            JSON.stringify({ cwd: root.folder }));
+        Expect.expect("begun moments ago, a row's Reopen and a resume leave it alone",
+            JSON.stringify(root.leftBegun.slice(1))
+                === '["s-saved reopened","s-saved resumed"]',
+            JSON.stringify(root.leftBegun));
         Expect.expect("the config says sessions start in pi's host", Sessions.startsHosted, "");
         Sessions.start("QEST-HOSTED", root.folder, true, "Kelp Harbour");
         Sessions.start("QEST-AWAY", root.folder, false);
@@ -266,6 +283,10 @@ ShellRoot {
 
     Connections {
         target: Sessions
+
+        function onLeftBegun(id, done) {
+            root.leftBegun = root.leftBegun.concat([`${id} ${done}`]);
+        }
 
         function onUnhosted(session, why) {
             root.unhosted = Object.assign({}, root.unhosted, { [session.address]: why });

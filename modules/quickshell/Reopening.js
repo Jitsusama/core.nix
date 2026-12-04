@@ -202,17 +202,35 @@ function begunLately(begun, id, now) {
 // over `listed`): a stale hosted presence, which is why it was begun, is
 // still in `running` until the new pi's replaces it, and taking it for
 // that pi let a hand-over between begin a second (1OGSE7's round on
-// #8040). The same object when none has, so nothing bound to it is made
-// again. Built key by key, as Qt's engine has no Object.fromEntries.
+// #8040). The same object when none has.
 function seenRunning(begun, running, listed) {
     const ids = Object.keys(begun ?? {});
-    const seen = new Set(ids.filter(id =>
+    return without(begun, ids.filter(id =>
         Places.foundHere(id, running, [], listed).as === "running"));
-    if (seen.size === 0) {
+}
+
+// `begun` without those whose pi said it ended since it was begun, among
+// `ending` as Sessions.qml lists the sessions here that closed this boot
+// (each `{ presence, changed }`, in milliseconds), since a pi that ends
+// as it starts, as with a model it can't find, never says it runs, and
+// its mark would keep its session from being begun again for begunFor
+// (1OGSE7's round on #8040). One that closed before it was begun keeps
+// its mark. The same object when none has.
+function seenEnded(begun, ending) {
+    const ids = Object.keys(begun ?? {});
+    return without(begun, ids.filter(id => ending.some(entry =>
+        entry.presence?.session === id && entry.changed >= begun[id])));
+}
+
+// `begun` without `gone`, or `begun` itself when `gone` is empty, so
+// nothing bound to it is made again. Built key by key, as Qt's engine has
+// no Object.fromEntries.
+function without(begun, gone) {
+    if (gone.length === 0) {
         return begun;
     }
     const left = {};
-    for (const id of ids.filter(one => !seen.has(one))) {
+    for (const id of Object.keys(begun).filter(one => !gone.includes(one))) {
         left[id] = begun[id];
     }
     return left;
