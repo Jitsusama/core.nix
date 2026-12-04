@@ -24,7 +24,8 @@
 //! its asker had given up on it. A file's bytes said before an ask go
 //! with it at once instead, and the pace is told of them with the next
 //! file's, so the files after wait them out. What goes early is what
-//! was read for one ask of the other end's, a piece at most.
+//! was read for one ask of the other end's: a piece, or a file whole
+//! for an end too old to ask by pieces.
 //!
 //! A paced end doesn't read a file as it is asked for. It keeps the ask
 //! ([`Outbox::ask`]) and reads the file only once all said before has
