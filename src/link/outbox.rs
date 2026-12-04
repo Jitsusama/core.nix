@@ -718,6 +718,54 @@ mod tests {
         assert_eq!(given(&mut outbox), Some(Next::Goes(piece("a", 4, "efgh"))));
     }
 
+    // Round judge-20261204T190917618-000012: nothing failed were a pace
+    // given up on though its answer had come, as where the link's loop
+    // comes back round to it only once the time to give up has passed.
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_that_came_is_taken_though_the_time_to_give_up_has_passed() {
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(There)))), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        outbox.keep(piece("a", 4, "efgh"));
+        assert_eq!(
+            given_once_answered(&mut outbox).await,
+            Next::Goes(piece("a", 0, "abcd"))
+        );
+
+        // The pace is asked of the next piece and answers, with nobody
+        // back to hear it until the time to give up on it has passed.
+        assert_eq!(given(&mut outbox), None, "the piece waits on its pace");
+        let guard = std::time::Instant::now() + GUARD;
+        while let First::Asking(asking, ..) = &outbox.first {
+            if asking.is_finished() {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never said how long the piece waits"
+            );
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        assert_eq!(given(&mut outbox), None, "the piece waits as its pace said");
+        assert_eq!(
+            crate::lines::said(),
+            Vec::<String>::new(),
+            "a pace that answered isn't given up on"
+        );
+        tokio::time::advance(Duration::from_secs(4 * 60)).await;
+        assert_eq!(
+            given(&mut outbox),
+            Some(Next::Goes(piece("a", 4, "efgh"))),
+            "the piece goes once the first's bytes are waited out, counted once"
+        );
+    }
+
     // Round judge-20261204T190917618-000012: the line said of a pace
     // given up on named no link, on a node that keeps several, and blamed
     // a call program, which is stopped before the pace is given up on.
