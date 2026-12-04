@@ -317,8 +317,10 @@ A word or an option the command doesn't take is refused before anything
 starts, with exit 64, in the three parts every failure has: his own word
 and where it was read, the nearest word there is or else the words there
 are, and the corrected line to run. Only a word help lists is offered as
-nearest. It's looked for at that level first, then through the whole
-tree; with none near, the last line is the help to run.
+nearest, and never a one-letter option for another letter, as `-v` for
+`-a`, which is another option and no slip of it. It's looked for at
+that level first, then through the whole tree; with none near, the last
+line is the help to run.
 
 An option is the leaf's that it declares, or a level above it on the way
 down does, or its usage line spells. One that no level of the command
