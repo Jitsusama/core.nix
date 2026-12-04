@@ -1098,6 +1098,47 @@ mod tests {
         slow.join().expect("the link that asked");
     }
 
+    // Round judge-20261204T201458807-000014: a link gives up on its ask
+    // by its own clock, begun as it handed the ask to a thread, so an ask
+    // that thread began a moment late was not yet out too long by the
+    // pace's reckoning, and the bytes went on the last answer: uncounted
+    // where that was away and away has no pace.
+    #[test]
+    fn bytes_counted_unasked_take_the_person_as_there_whenever_an_ask_is_out() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        answer.send(false).expect("the pace holds the person asked");
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        asking.recv().expect("the first send asks");
+        let slow = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(30))
+        });
+        asking.recv().expect("a link asks again");
+        // Ten seconds into that ask, short of the time an answer holds
+        // for, its link has given up on it all the same.
+        assert_eq!(
+            (
+                pace.owed_unasked_at(RATE, at(40)),
+                pace.owed_unasked_at(1, at(40))
+            ),
+            (Duration::ZERO, at(60)),
+            "bytes counted unasked go at the person's rate while any ask is out"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        slow.join().expect("the link that asked");
+    }
+
     // Round judge-20261204T173654299-000004: the rule went by how old the
     // last answer was, not by how long the ask now out had been out, so
     // an ask a second old was taken as stale after any quiet spell, and
