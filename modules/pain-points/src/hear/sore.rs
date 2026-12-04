@@ -1442,6 +1442,8 @@ mod tests {
             "looks like the bot read some of that shit in main",
             "having fixed targets will be a pain in the ass",
             "fuck, thanks, still checking that",
+            "we need to verify shit claude wrote",
+            "we need to verify shit, for claude writes it",
         ] {
             assert!(
                 kinds(hurt, AT, &[]).contains(&"swore"),
@@ -1667,6 +1669,23 @@ mod tests {
                 "a short word, or a repeat of none of its own words, made it new: {again}"
             );
         }
+    }
+
+    /// An impatient word said around a short ask is no word of its own,
+    /// so the ask is still heard said again.
+    #[test]
+    fn an_impatient_word_around_a_short_ask_leaves_it_said_again() {
+        let asked = vec![(AT - 60_000, "deploy to staging".to_owned())];
+        let again = "i've been asking, deploy to staging";
+        assert!(
+            alike("deploy to staging", again) > ALIKE,
+            "the repeat no longer reads as alike, so it tests nothing: {again}"
+        );
+        assert_eq!(
+            kinds(again, AT, &asked),
+            vec!["said again"],
+            "an impatient word made a short repeat new: {again}"
+        );
     }
 
     #[test]
