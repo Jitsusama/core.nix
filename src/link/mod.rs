@@ -2352,7 +2352,7 @@ impl<S: Store> End<S> {
             self.tell_refused(id, from, presences);
             return Some(Untaken::Dropped(why));
         }
-        (!its_own).then(|| Untaken::Waits(self.without_presence(id, from)))
+        (!its_own).then_some(Untaken::Waits)
     }
 
     /// Whether a session the worker holds a presence for now answers to
@@ -2403,11 +2403,18 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Holds a worker's message `id`, which came at `came`, until its
-    /// sender holds a presence through it, and says the oldest let go for
-    /// it where too many wait.
-    fn wait(&mut self, came: tokio::time::Instant, id: String, body: Value) {
-        if let Some(let_go) = self.waiting.hold(came, id, body) {
+    /// Holds again a worker's message `id`, which came at `came` and
+    /// was judged again, until its sender holds a presence through it,
+    /// and says the oldest let go for it where too many wait.
+    fn wait_on(&mut self, came: tokio::time::Instant, id: String, body: Value) {
+        let let_go = self.waiting.hold(came, id, body);
+        self.let_go_said(let_go);
+    }
+
+    /// Says `let_go`, the oldest of a worker's messages that waited, let
+    /// go for one more where too many wait.
+    fn let_go_said(&self, let_go: Option<String>) {
+        if let Some(let_go) = let_go {
             said!(
                 "{}",
                 refusal_said(
@@ -2486,7 +2493,7 @@ impl<S: Store> End<S> {
             }
             let unnamed = from.is_some_and(|from| !named.contains(&from.to_ascii_lowercase()));
             if unnamed {
-                self.wait(came, id, body);
+                self.wait_on(came, id, body);
                 continue;
             }
             match self.message_refused(&id, &body, &reading.presences) {
@@ -2499,7 +2506,7 @@ impl<S: Store> End<S> {
                     );
                     self.take_message(&id, body, writing).await?;
                 }
-                Some(Untaken::Waits(_)) => self.wait(came, id, body),
+                Some(Untaken::Waits) => self.wait_on(came, id, body),
                 Some(Untaken::Dropped(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
@@ -2982,13 +2989,33 @@ impl<S: Store> End<S> {
                 self.hold_back(frame);
                 Ok(())
             }
-            Refused::Waits(why) => {
+            Refused::Waits => {
                 // One said again as it waits is the one that waits.
-                if let Frame::Message { id, body } = frame
-                    && !self.waiting.waits(&id)
-                {
-                    said!("{}", refusal_said(&why, "so it waits for one"));
-                    self.wait(tokio::time::Instant::now(), id, body);
+                let Frame::Message { id, body } = frame else {
+                    return Ok(());
+                };
+                if self.waiting.waits(&id) {
+                    return Ok(());
+                }
+                let from = (body.get("from").and_then(Value::as_str)).unwrap_or("no session");
+                // A worker says what it likes, so what this end holds
+                // for it is bounded by size as well as count: one that
+                // may not wait is let go, as each was before any
+                // waited, and said by no more of it than is shown of
+                // any word another end says.
+                match (self.waiting).wait(tokio::time::Instant::now(), &id, &body) {
+                    Ok(let_go) => {
+                        let why = self.without_presence(&id, from);
+                        said!("{}", refusal_said(&why, "so it waits for one"));
+                        self.let_go_said(let_go);
+                    }
+                    Err(unfit) => {
+                        let why = self.without_presence(&cut(&id), &cut(from));
+                        said!(
+                            "{}",
+                            refusal_said(&format!("{why}, and {unfit}"), "so it isn't taken")
+                        );
+                    }
                 }
                 Ok(())
             }
@@ -5088,7 +5115,7 @@ enum Refused {
     HeldBack(String),
     /// A message whose sender holds no presence through the worker now,
     /// kept to be judged again as one comes ([`waiting`]), and said here.
-    Waits(String),
+    Waits,
     /// A presence taken as this one, without the names it shares with a
     /// session living elsewhere, and said here.
     Renamed(Box<Frame>, String),
@@ -5101,14 +5128,14 @@ enum Untaken {
     Dropped(String),
     /// Its sender holds no presence through the worker now, so it waits
     /// for one ([`waiting`]).
-    Waits(String),
+    Waits,
 }
 
 impl From<Untaken> for Refused {
     fn from(untaken: Untaken) -> Self {
         match untaken {
             Untaken::Dropped(why) => Self::Dropped(why),
-            Untaken::Waits(why) => Self::Waits(why),
+            Untaken::Waits => Self::Waits,
         }
     }
 }
@@ -11099,6 +11126,139 @@ mod tests {
         );
     }
 
+    // The owner's fix-after on #789: what waits was bounded by count
+    // alone, so a worker could have this end hold 64 messages of any
+    // size for two minutes, where before it held one as it judged it.
+    #[tokio::test]
+    async fn a_workers_message_too_large_to_wait_is_let_go() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (large, most) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let (standing, after) = (recent(0, "SAK9FZ", 3), recent(0, "SAK9FZ", 4));
+        // Our round on #795 (F34): each is as many bytes as it is
+        // written, to the byte, with what a count by characters or by
+        // its text alone would get wrong: a quote and a line's end, each
+        // written as two, a letter of two bytes, and a part within it.
+        let message = |id: &str, bytes: usize| {
+            let body = |text: String| {
+                json!({
+                    "id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text,
+                    "quoted": {"said": "a \"na\u{ef}ve\"\nword"},
+                })
+            };
+            let written = |body: &Value| serde_json::to_string(body).map_or(0, |all| all.len());
+            let body = body("x".repeat(bytes - written(&body(String::new()))));
+            assert_eq!(written(&body), bytes, "the body is as large as asked");
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(&large, 65537),
+                message(&most, 65536),
+            ],
+        )
+        .await;
+        // F33: it is let go as it comes, before any presence is said,
+        // rather than held until it would be taken, and the log says
+        // so in a line no longer than a line.
+        let line = said_holding("more than the 65536 bytes").await;
+        assert!(line.contains(&large), "it names the one let go: {line}");
+        assert!(line.len() < 400, "it says what was too large whole: {line}");
+        // F39: only one that waits is bounded, so one as large from a
+        // session that stands is taken as it was.
+        says(
+            &mut far_writing,
+            &[
+                present("sak9fz"),
+                message(&standing, 65537),
+                message(&after, 300),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&most).is_some(),
+            "one of just the bound didn't wait for its presence"
+        );
+        assert!(
+            skiff.message(&large).is_none(),
+            "one a byte past the bound waited for its presence"
+        );
+        assert!(
+            skiff.message(&standing).is_some(),
+            "one past the bound from a session that stands isn't taken"
+        );
+    }
+
+    // Our round on #795 (F32): a frame's id has no bound of its own and
+    // only the body was measured, so a small body under an id of any
+    // size still waited, and the bound by size bounded nothing. One
+    // whose body doesn't name its id is refused as it is taken, so it
+    // never waits, and the body's bound is the id's too.
+    #[tokio::test]
+    async fn a_workers_message_under_an_id_its_body_doesnt_name_never_waits() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (long, waits) = ("m".repeat(70 * 1024), recent(0, "SAK9FZ", 1));
+        let message = |id: &str, body: Value| Frame::Message {
+            id: id.to_owned(),
+            body,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(
+                    &long,
+                    json!({"from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"}),
+                ),
+                message(
+                    &waits,
+                    json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"}),
+                ),
+            ],
+        )
+        .await;
+        let line = said_holding("isn't the id its body names").await;
+        assert!(line.len() < 400, "it says the id whole: {line}");
+        // The link ends naming what waited: the one whose body names it,
+        // alone.
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let line = said_holding("of its messages waiting for a presence").await;
+        assert!(
+            line.contains("with 1 of") && line.contains(&waits),
+            "what waited as the link ended: {line}"
+        );
+    }
+
     // One that waits is held with the link alone: the store holds none
     // of it until it is taken, so the next link's Have names none of it
     // and the worker says it again, where one this end said it held
@@ -11229,8 +11389,9 @@ mod tests {
             },
             None,
         );
-        let (plain, after) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 5));
+        let (plain, written) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
         let (answering, machines) = (recent(0, "SAK9FZ", 3), recent(0, "WCJQSG", 4));
+        let after = recent(0, "SAK9FZ", 5);
         let message = |id: &str, said: Value| {
             let mut body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"});
             if let (Some(body), Value::Object(said)) = (body.as_object_mut(), said) {
@@ -11250,6 +11411,7 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 message(&plain, json!({})),
+                message(&written, json!({})),
                 message(&answering, json!({"intent": "fyi", "re": machines})),
                 present("another"),
             ],
@@ -11272,8 +11434,15 @@ mod tests {
             "what still waits is read from the store as another's presence comes"
         );
 
-        // As they wait, what one answers comes to be the whole
-        // machine's.
+        // As they wait, skiff comes to hold one's id, and what another
+        // answers comes to be the whole machine's. The store keeps the
+        // first under an id today, so the first of these pins what the
+        // link leans on rather than what it does itself: the owner asked
+        // for it back once our second round had taken it out.
+        skiff.send_here(
+            &written,
+            json!({"id": written, "to": ["@SAK9FZ"], "text": "ours"}),
+        );
         skiff.send_here(
             &machines,
             json!({"id": machines, "to": ["#machine"], "intent": "hold", "text": "a reboot"}),
@@ -11284,9 +11453,19 @@ mod tests {
         )
         .await;
         until(&skiff, |store| store.message(&after).is_some()).await;
+        // Our round on #795 (F35): the store would keep the first by
+        // itself, so what the link says of it is what pins the link.
+        said_holding(&format!("said {written} again")).await;
         assert!(
             skiff.message(&plain).is_some(),
             "one that waited isn't taken as its presence comes"
+        );
+        assert_eq!(
+            skiff
+                .message(&written)
+                .and_then(|body| body["text"].as_str().map(str::to_owned)),
+            Some("ours".to_owned()),
+            "one that waited wrote over a message skiff came to hold"
         );
         assert!(
             skiff.message(&answering).is_none(),
