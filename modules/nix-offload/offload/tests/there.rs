@@ -4502,7 +4502,8 @@ fn a_changed_run_here_that_cant_start_ends_as_one_nothing_took() {
     let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[("PATH", &path)]);
     assert_eq!(ran.status.code(), Some(75), "{ran:?}");
     assert!(
-        String::from_utf8_lossy(&ran.stderr).contains("changed-checks couldn't be run here"),
+        String::from_utf8_lossy(&ran.stderr)
+            .contains("changed-checks couldn't be run here: its shell, sh: "),
         "{ran:?}"
     );
     assert!(
@@ -4530,6 +4531,50 @@ fn a_changed_run_here_that_cant_start_ends_as_one_nothing_took() {
             "{before:?} blamed builders nobody asked: {said}"
         );
     }
+}
+
+#[test]
+fn a_changed_run_here_names_the_step_it_stopped_at_and_shuns_a_relative_folder() {
+    // #8071's review, F30: each way a run here can't start printed one
+    // bare OS error, with no path and no word of which step, and each
+    // reads as a run nothing took, asked again for good.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let gone = changed.folder.path().join("gone");
+    let settings = [("TMPDIR", gone.to_str().unwrap())];
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains(&format!(
+            "changed-checks couldn't be run here: the folder for its checkout, \
+             {}/nix-offload-here-",
+            gone.display()
+        )),
+        "the folder that couldn't be made wasn't named: {said}"
+    );
+
+    // F33: a temporary folder that isn't absolute put the checkout in
+    // the caller's working folder, where the shell's own tidying, run
+    // from inside the checkout, finds nothing. It falls to /tmp, as the
+    // shell's does.
+    let settings = [("TMPDIR", "not-absolute")];
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let under = fs::read_to_string(changed.bin.join("here-under")).unwrap();
+    assert!(
+        under.contains(" /tmp/nix-offload-here-"),
+        "the checkout went under a folder that isn't absolute: {under}"
+    );
+    assert!(
+        !changed.tree.join("not-absolute").exists(),
+        "a folder was made in the caller's working folder"
+    );
 }
 
 #[test]
@@ -4590,14 +4635,41 @@ fn a_changed_run_here_passes_on_what_isnt_text_and_waits_for_its_shell() {
         "the pass is kept with what it named: {kept:?}"
     );
 
-    // F13: a shell a signal ended vouches for nothing, so nothing's kept.
+    // A shell a signal ended vouches for nothing, so nothing's kept, and
+    // it ends as a run nothing took: 1 is what checks that failed end
+    // with, which the merge train reads as a gate that ran whole and
+    // drops its riders for.
     let head = changed.touching("modules/a/home.nix");
     fs::write(changed.bin.join("status"), "killed").unwrap();
     let (ran, _) = changed.run(&GATE_KEPT);
-    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains(
+            "changed-checks couldn't be run here: its shell was ended by signal 9, so nothing \
+             it ran is vouched for\n"
+        ),
+        "what ended the shell wasn't said: {ran:?}"
+    );
     assert!(
         changed.kept_at(&head).is_empty(),
         "a run a signal ended was kept as passed"
+    );
+
+    // #8071's review, F19: a last line with no newline is passed on and
+    // kept whole, with the newline its reader waits for.
+    fs::write(changed.bin.join("status"), "0").unwrap();
+    fs::write(changed.bin.join("says"), "changed  a\n# the end").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        ran.stdout.ends_with(b"changed  a\n# the end\n"),
+        "a last line with no newline wasn't passed on whole: {ran:?}"
+    );
+    let kept = changed.kept_at(&head);
+    assert!(
+        kept.iter()
+            .any(|line| line["printed"] == "changed  a\n# the end\n"),
+        "the pass is kept with its last line: {kept:?}"
     );
 }
 
@@ -8843,10 +8915,11 @@ fn a_machine_that_builds_for_itself_runs_a_command_here_and_keeps_that_it_ran() 
     assert_eq!(ran.status.code(), Some(3), "{ran:?}");
     assert_eq!(kept(), before, "a failed run was kept");
 
-    // Nor is one a signal ended kept (F13).
+    // Nor is one a signal ended kept, and it ends as a run nothing took,
+    // never as a command that failed.
     fs::write(run.bin.join("status"), "killed").unwrap();
     let ran = run.there(&["--run", "--", "pnpm", "audit"], &[]);
-    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
     assert_eq!(kept(), before, "a run a signal ended was kept");
 }
 
@@ -8989,15 +9062,72 @@ fn a_tree_cant_say_the_machine_builds_for_itself() {
     fs::write(run.tree.join("conf/nix-offload/builds-itself"), "").unwrap();
     run.git(&["add", "conf"]);
     run.git(&["commit", "-q", "-m", "says so"]);
+    // A folder that isn't absolute falls to the home's, as XDG says, and
+    // this home holds no such file.
     let ran = run.there(
         &["--run", "--", "pnpm", "test"],
-        &[("XDG_CONFIG_HOME", Path::new("conf"))],
+        &[
+            ("XDG_CONFIG_HOME", Path::new("conf")),
+            ("HOME", run.folder.path()),
+        ],
     );
     assert_eq!(ran.status.code(), Some(75), "{ran:?}");
     assert!(
         !run.bin.join("here-was-given").exists(),
         "a file in the tree had it run here"
     );
+}
+
+#[test]
+fn a_tree_cant_name_the_machines_other_files_or_hold_what_a_run_keeps() {
+    // The round on the fix above (its F23 and F28): the guard sat on the
+    // one file, so with no home a tree still named the machine's
+    // evaluators, whose answer is believed, and held the run's state.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = answering.local_addr().unwrap();
+    fs::create_dir_all(changed.tree.join("conf/nix-offload")).unwrap();
+    fs::write(
+        changed.tree.join("conf/nix-offload/evaluators"),
+        format!("{address} far o\n"),
+    )
+    .unwrap();
+    git(&changed.tree, &changed.config, &["add", "conf"]);
+    git(
+        &changed.tree,
+        &changed.config,
+        &["commit", "-q", "-m", "names one"],
+    );
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    // Its state folder stands, so no hold on machines nearby keeps the
+    // evaluator unasked: only the config folder decides.
+    let unnamed = [("XDG_CONFIG_HOME", "conf"), ("HOME", "")];
+    let (ran, sent) = changed.ran(&[], &["--name-only"], Path::new(NO_SECOND), &unnamed);
+    assert!(sent.is_none(), "the tree's evaluator was asked: {ran:?}");
+    assert!(
+        !String::from_utf8_lossy(&ran.stderr).contains("machines nearby are held"),
+        "a hold kept it unasked, not the folder: {ran:?}"
+    );
+
+    let homeless = [
+        ("XDG_CONFIG_HOME", "conf"),
+        ("XDG_STATE_HOME", "kept"),
+        ("HOME", ""),
+    ];
+    let (ran, _) = changed.ran(&[], &["--name-only"], Path::new(NO_SECOND), &homeless);
+    for held in ["kept", ".local", ".config"] {
+        assert!(
+            !changed.tree.join(held).exists(),
+            "the tree holds the run's {held}: {ran:?}"
+        );
+    }
+    assert!(
+        String::from_utf8_lossy(&ran.stderr)
+            .contains("so this run reads and keeps nothing of its own"),
+        "{ran:?}"
+    );
+    drop(answering);
 }
 
 // `--lent-only` keeps a commit off a machine that holds a person's things

@@ -368,12 +368,21 @@ fn found(named: Option<OsString>, home: Option<OsString>, fallback: &str) -> Opt
     })
 }
 
+/// XDG's config folder, where the machine's own files are: which
+/// machines are nearby, which evaluate for it, whether it builds for
+/// itself. None where it isn't absolute: one that isn't is read from
+/// wherever the run stands, which is a tree a commit can put any of them
+/// in.
+#[must_use]
+pub fn config() -> Option<PathBuf> {
+    xdg("XDG_CONFIG_HOME", ".config")
+}
+
 /// What `nix-offload/NAME` under XDG's config folder says, as the home
 /// module writes it, or nothing when it isn't there.
 #[must_use]
 pub fn configured(name: &str) -> Option<String> {
-    let config = xdg("XDG_CONFIG_HOME", ".config")?;
-    fs::read_to_string(config.join("nix-offload").join(name)).ok()
+    fs::read_to_string(config()?.join("nix-offload").join(name)).ok()
 }
 
 /// A gate's folder in a quest's scratch, where there is one.

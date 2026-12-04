@@ -119,8 +119,11 @@ filled them was runs that told nobody anything new.
   Until 4 December such a machine's gate ended 75 with no
   builder lent it, and `changed-checks --here` kept no pass, so its
   changes merged only once the machine that lends had run the gate again.
-  The file is made by hand (`touch ~/.config/nix-offload/builds-itself`)
-  and outranks `--lent-only`, since such a machine is the builder. What
+  The file is declared (`jitsusama.nix-offload.buildsItself`, which says
+  where a fifth gate goes), or made by hand where no home is built for
+  the machine (`mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/nix-offload"`,
+  then `touch` its `builds-itself`), and outranks `--lent-only`, since
+  such a machine is the builder. What
   it runs there runs as the account that asked, so it goes only on a
   machine whose every session is trusted with that account, never one a
   person's things rest on.
