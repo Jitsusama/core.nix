@@ -2923,12 +2923,12 @@ fn big_folder() -> bool {
     std::env::var_os(BIG_FOLDER.0).is_some_and(|value| value == BIG_FOLDER.1)
 }
 
-/// The most all of one run's folder tarballs carry up from here together,
-/// unless it's started with [`BIG_FOLDER`]: each of a run's parts packs a
-/// copy of its own, and each retry of one sends that copy up again, so
-/// the cap on one alone let a run of many parts, or of a part sent to
-/// builder after builder, send it many times over. Three copies'
-/// worth still lets a 6 MB folder go up for five parts.
+/// The most one run's folder tarballs carry up from here on their first
+/// sends, unless it's started with [`BIG_FOLDER`]: each of a run's parts
+/// packs a copy of its own, so the cap on one alone let a run of many
+/// parts send it many times over. Three copies' worth still lets a 6 MB
+/// folder go up for five parts. Their resends to other builders have
+/// [`RESENDS_AT_MOST`] of their own, so a run carries at most twice this.
 pub const RUN_FOLDERS_AT_MOST: u64 = 3 * FOLDER_AT_MOST;
 
 /// The most a run's tarballs carry up again, to builders after the first
@@ -10909,6 +10909,12 @@ mod tests {
     /// that gzip can't shrink: under the 10 MB a tarball may be, and four
     /// of it past a run's 30 MB, of first sends or of resends.
     fn tarball_tried(tries: &str, already: u64) -> (Ran, usize) {
+        // The run's counts are the process's, and libtest runs tests on
+        // threads of one process, so each run of this holds them alone.
+        static ALONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _alone = ALONE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let folder = tempfile::tempdir().unwrap();
         let flake = folder.path().join("flake");
         fs::create_dir(&flake).unwrap();
