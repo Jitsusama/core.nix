@@ -1196,13 +1196,21 @@ fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
 /// to one it didn't choose for that alone, and still goes where none
 /// cuts one. Only this node weighs that; none it asks hears it.
 fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
-    let zoned = asked.zone.as_deref().is_some_and(cut::is_a_zone);
-    if !zoned || asked.work.prefers.contains(&Need::Trees) {
+    if !rather_a_cutter(asked) {
         return std::borrow::Cow::Borrowed(&asked.work);
     }
     let mut work = asked.work.clone();
     work.prefers.push(Need::Trees);
     std::borrow::Cow::Owned(work)
+}
+
+/// Whether this node would rather `asked` went to a machine cutting
+/// trees than it prefers itself: where it carries a zone a cut may be
+/// given and doesn't prefer one already, which it weighs where it names
+/// it. Among offers to make that is weighed after the price
+/// ([`placement::to_make`]).
+fn rather_a_cutter(asked: &Start) -> bool {
+    asked.zone.as_deref().is_some_and(cut::is_a_zone) && !asked.work.prefers.contains(&Need::Trees)
 }
 
 /// `asked`, the person's start past room, as it is asked of the cloud:
@@ -12359,14 +12367,14 @@ impl<S: Store> Shared<S> {
         }
         let who = self.asker_of_a_make().await;
         let offer = self
-            .offer_to_make(&placed_as(&asked), misses, fence)
+            .offer_to_make(&asked.work, rather_a_cutter(&asked), misses, fence)
             .await?;
         self.start_made_of(asked, &offer, &who, fence).await
     }
 
     /// The cheapest offer a machine may be made of for `work`, asked in
     /// the fence `fence`, which `misses` say no machine of the realm
-    /// takes.
+    /// takes, one cutting trees where `zoned` and at no greater price.
     ///
     /// # Errors
     ///
@@ -12374,6 +12382,7 @@ impl<S: Store> Shared<S> {
     async fn offer_to_make(
         &self,
         work: &Work,
+        zoned: bool,
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
     ) -> Result<Offer, String> {
@@ -12383,7 +12392,7 @@ impl<S: Store> Shared<S> {
         offers.offers = self
             .offered_on_ground(offers.offers, fence)
             .map_err(|why| format!("nowhere: {}, and {why}", placement::said(misses)))?;
-        placement::to_make(work, &offers.offers, &self.machines())
+        placement::to_make(work, zoned, &offers.offers, &self.machines())
             .map_err(|offered| nothing_offered(misses, &offered, &offers.unanswered))
             .cloned()
     }
@@ -12559,12 +12568,12 @@ impl<S: Store> Shared<S> {
             .cloned()
             .collect();
         let machines = self.machines();
-        let judged = placed_as(&asked).into_owned();
-        if let Ok(offer) = placement::to_make(&judged, &free, &machines) {
+        let zoned = rather_a_cutter(&asked);
+        if let Ok(offer) = placement::to_make(&asked.work, zoned, &free, &machines) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;
         }
-        match placement::to_make(&judged, &offers, &machines) {
+        match placement::to_make(&asked.work, zoned, &offers, &machines) {
             Ok(costs) => Err(format!(
                 "{nowhere}; and {} from {} would, but costs {} {} an hour, so say it may cost",
                 costs.shape, costs.provider, costs.costs.hourly, costs.costs.currency
@@ -39053,7 +39062,7 @@ esac
     // (WCJQSG 59a7a385): of two machines alike but for their room, the one
     // declaring a cut takes it though the other has more room, while a
     // start carrying none goes where there is more room, as ever. It is a
-    // preference, last of all (round 1 F4-F6, F2, F8): one whose zone no
+    // preference, last of all (#774 round 1 F4-F6, F2, F8): one whose zone no
     // cut is given, one preferring the other machine, one where the cutter
     // is past its room, and one where none cuts, each go to the other.
     #[tokio::test]
@@ -39189,7 +39198,7 @@ esac
 
     // A zoned start past every machine's room is judged for the cloud as
     // any start is placed, rather a machine cutting trees, while the start
-    // asked there carries no such preference (round 1 F1, F7, F13).
+    // asked there carries no such preference (#774 round 1 F1, F7, F13).
     #[test]
     fn a_zoned_start_past_room_would_rather_a_cloud_machine_cutting_trees() {
         let (cloud, judged) = asked_of_the_cloud(&zoned(Some("areas/rows"), Vec::new()));
@@ -41785,5 +41794,155 @@ esac
         name(receptor::Source::Slack, &change);
         shared.feed_once(&receptors, &both).await;
         assert_eq!(senders(), ["github@skiff", "github@skiff", "slack@skiff"]);
+    }
+
+    /// The shape a node alone makes for the person's start carrying a zone,
+    /// which only a machine made reaching basin takes, where its provider
+    /// offers one at `plain` an hour and one cutting trees at `cutter`, and
+    /// its make writes the shape it is asked for and fails, so nothing
+    /// links.
+    async fn made_for_a_zoned_start(plain: &str, cutter: &str, may_cost: bool) -> String {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let told = dir.path().join("told");
+        let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+        asks_as_person(&socket);
+        let shape = |name: &str, hourly: &str, trees: Option<Value>| {
+            let mut declared = json!({"reach": ["basin"], "outlives": [], "costs_money": false,
+                                      "taints": [], "fence": shut_fences()});
+            if let Some(trees) = trees {
+                declared["trees"] = trees;
+            }
+            json!({"shape": name, "costs": {"hourly": hourly, "currency": "USD"},
+                   "lasts": 600, "facts": {"declared": declared}})
+            .to_string()
+        };
+        let cuts = json!({"cut": "/nix/store/cut/bin/room-world-tree"});
+        crate::stand_in::program(
+            &socket.with_file_name("provider"),
+            &format!(
+                "#!/bin/sh\ncase \"$1\" in\noffers) printf '%s\\n' '{}' '{}' ;;\nmake) printf '%s\\n' \"$2\" > '{}'; exit 1 ;;\nesac\n",
+                shape("a-plain", plain, None),
+                shape("the-cutter", cutter, Some(cuts)),
+                told.display()
+            ),
+        );
+        let mut asked = zoned(Some("areas/rows"), Vec::new());
+        asked.may_cost = may_cost;
+        let started = ask(socket.clone(), Request::Start(asked)).await;
+        assert!(started.is_err(), "the stand-in makes nothing: {started:?}");
+        fs::read_to_string(told).expect("the provider was asked to make one")
+    }
+
+    // #774 round 2 F17, F22, F18, F23 and F26: a zoned start no linked
+    // machine takes is made one cutting its tree among free offers, and
+    // among offers that cost, one cutting it only at no greater price.
+    #[tokio::test]
+    async fn a_zoned_start_made_a_machine_is_made_a_cutter_at_no_greater_price() {
+        assert_eq!(
+            made_for_a_zoned_start("0", "0", false).await,
+            "the-cutter\n",
+            "of free offers, the one cutting its tree"
+        );
+        assert_eq!(
+            made_for_a_zoned_start("0.50", "3.00", true).await,
+            "a-plain\n",
+            "never a dearer machine for its tree"
+        );
+        assert_eq!(
+            made_for_a_zoned_start("0.50", "0.50", true).await,
+            "the-cutter\n",
+            "at the same price, the one cutting its tree"
+        );
+    }
+
+    /// An offer of `shape` at `hourly` in `currency`, reaching `reach`,
+    /// cutting trees where `cuts`, as a provider's `offers` prints it.
+    fn offered(shape: &str, hourly: &str, currency: &str, reach: &[&str], cuts: bool) -> String {
+        let mut declared = json!({"reach": reach, "outlives": [], "costs_money": false,
+                                  "taints": [], "fence": shut_fences()});
+        if cuts {
+            declared["trees"] = json!({"cut": "/nix/store/cut/bin/room-world-tree"});
+        }
+        json!({"shape": shape, "costs": {"hourly": hourly, "currency": currency},
+               "lasts": 600, "facts": {"declared": declared}})
+        .to_string()
+    }
+
+    /// The shape a node alone asks its provider to make for `asked`, of
+    /// `offers`.
+    async fn made_of(asked: Start, offers: &[String]) -> String {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let told = dir.path().join("told");
+        let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+        asks_as_person(&socket);
+        let printed: Vec<String> = offers.iter().map(|one| format!("'{one}'")).collect();
+        crate::stand_in::program(
+            &socket.with_file_name("provider"),
+            &format!(
+                "#!/bin/sh\ncase \"$1\" in\noffers) printf '%s\\n' {} ;;\nmake) printf '%s\\n' \"$2\" > '{}'; exit 1 ;;\nesac\n",
+                printed.join(" "),
+                told.display()
+            ),
+        );
+        let started = ask(socket.clone(), Request::Start(asked)).await;
+        assert!(started.is_err(), "the stand-in makes nothing: {started:?}");
+        fs::read_to_string(told).expect("the provider was asked to make one")
+    }
+
+    // #775 F2, F7, F10, F14, F4 and F6: a tree a start prefers itself is
+    // wanted where it names it, above the price, as every other
+    // preference it names is; only the one a zone gives is weighed after.
+    #[tokio::test]
+    async fn a_tree_a_start_prefers_itself_is_wanted_above_the_price() {
+        let mut asked = zoned(None, Vec::new());
+        asked.may_cost = true;
+        asked.work.prefers = vec![Need::Trees];
+        assert_eq!(
+            made_of(
+                asked.clone(),
+                &[
+                    offered("a-plain", "0.50", "USD", &["basin"], false),
+                    offered("the-cutter", "3.00", "USD", &["basin"], true),
+                ]
+            )
+            .await,
+            "the-cutter\n",
+            "its own tree, dearer"
+        );
+        let mut asked = zoned(Some("areas/rows"), Vec::new());
+        asked.may_cost = true;
+        asked.work.prefers = vec![Need::Reach("harbour".to_owned())];
+        assert_eq!(
+            made_of(
+                asked,
+                &[
+                    offered("a-plain", "3.00", "USD", &["basin", "harbour"], false),
+                    offered("the-cutter", "0.50", "USD", &["basin"], true),
+                ]
+            )
+            .await,
+            "a-plain\n",
+            "what it prefers itself, dearer, over a cheaper cutter"
+        );
+    }
+
+    // #775 F1 and F5: offers that cost nothing are all one price, whatever
+    // currency each names, so a zoned start is made the one cutting its
+    // tree among them.
+    #[tokio::test]
+    async fn free_offers_in_two_currencies_are_one_price_to_a_zoned_start() {
+        assert_eq!(
+            made_of(
+                zoned(Some("areas/rows"), Vec::new()),
+                &[
+                    offered("a-plain", "0", "EUR", &["basin"], false),
+                    offered("the-cutter", "0.00", "USD", &["basin"], true),
+                ]
+            )
+            .await,
+            "the-cutter\n"
+        );
     }
 }

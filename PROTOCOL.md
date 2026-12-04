@@ -3037,7 +3037,8 @@ it as a request it doesn't know, which refuses the carry too, saying
 this machine's node is too old.
 
 `"Start"` places `work` as `"PlaceToStart"` does (as `"Place"`,
-an agent's start held to `runs` too) and starts `command` held
+an agent's start held to `runs` too, and one carrying a `zone` rather
+a machine cutting its tree, below) and starts `command` held
 there through the person's login shell (`$SHELL -lic`), so it has their
 environment rather than the node's, and the realm's kit's tools first on
 its path where its node is given a kit (`--kit`) and carries it, having
@@ -3727,8 +3728,15 @@ opening with `-`, spelled as its parts are: no `.` or `..` part, no
 doubled `/` and none ending it; any other, or a start no launcher runs, starts as
 before. The node placing a start carrying such a zone would rather a
 machine declaring `trees`, after every preference the start names and
-below its tier, so it still goes where none declares one; the start
-asked of the machine chosen doesn't carry that preference. A sprout
+below its tier, so it still goes where none declares one; among offers
+to make, only at no greater price, offers costing nothing being one
+price whatever currency each names. A start preferring `"trees"` itself
+has it weighed where it names it, above the price, as any preference.
+It weighs what a machine declares,
+so one running the start with no launcher still begins it where it
+would have. The start asked of the machine chosen doesn't carry that
+preference, and `"Place"` and `"PlaceToStart"`, which carry no zone,
+never weigh it, so they may answer otherwise than the start goes. A sprout
 carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
 passes over it, and begins the start where it would have.
