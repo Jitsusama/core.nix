@@ -56,9 +56,11 @@ pub mod wifi;
 
 pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
-pub use card::{CoreHold, Hold, card_if_fresh, card_median, commit_to_merge, merge_to_on};
 #[cfg(test)]
-pub use card::{HELD_BY_A_HOLD, LIFTED_FOR};
+pub use card::LIFTED_FOR;
+pub use card::{
+    CoreHold, HELD_BY_A_HOLD, Hold, card_if_fresh, card_median, commit_to_merge, merge_to_on,
+};
 pub use carried::{carried, world_here};
 pub use cells::{Quest, cells, handed_on, mapped, mid_resume, quest, resuming};
 pub use locked::read as unlocked;
@@ -1068,12 +1070,12 @@ mod tests {
                 10.0,
                 "80ECO2",
                 vec![
+                    format!(
+                        "less what 16V6F4's hold kept back, charged to them as {HELD_BY_A_HOLD}"
+                    ),
                     "#1 waiting 90 min".to_owned(),
                     "#2 waiting 10 min".to_owned(),
                     "#3 waiting 0 min".to_owned(),
-                    format!(
-                        "less what 16V6F4's hold kept back, charged to them as {HELD_BY_A_HOLD}"
-                    )
                 ]
             ),
             "merge to on kept a wait's minutes since the hold began, or didn't say it gave them"
@@ -1125,11 +1127,47 @@ mod tests {
             ],
             "a wait's minutes after the lift were the holder's, or those before it weren't"
         );
+        // A switch past the hold that didn't carry a merge it kept back
+        // leaves the card naming it for hours, its share still the holder's.
+        hold.lifted = Some(NOW - 2 * 3600);
+        let uncarried = "Merge to on (target median 18): none.\n  not on yet: #1 150 min\n";
+        assert_eq!(
+            charges(&merge_to_on(uncarried, "80ECO2", Some(&hold), NOW)),
+            [
+                ("merge-to-on", 120.0, "80ECO2"),
+                (HELD_BY_A_HOLD, 30.0, "16V6F4")
+            ],
+            "a hold lifted two hours since gave its share of a wait still not on to merge to on"
+        );
         hold.lifted = Some(NOW - super::card::LIFTED_FOR - 60);
         assert_eq!(
             charges(&merge_to_on(card, "80ECO2", Some(&hold), NOW)),
             [("merge-to-on", 55.0, "80ECO2")],
             "a hold lifted before the card's hour still held"
+        );
+    }
+
+    /// Of the switches since a hold began, the first to move core off its
+    /// rev carried core past it: one before it began, one keeping core at
+    /// its rev and any later one didn't.
+    #[test]
+    fn the_switch_carrying_core_past_a_hold_is_the_first_to_move_it() {
+        let journal_line = |minutes: i64, core: &str| {
+            let at = Timestamp::from_second(NOW - minutes * 60).expect("a moment");
+            let line = serde_json::json!({"at": at.to_string(), "revs": {"core": core}});
+            format!("{line}\n")
+        };
+        let switches = [
+            journal_line(300, "9f00aa11"),
+            journal_line(150, "48cbfcc2"),
+            journal_line(100, "9f00aa11"),
+            journal_line(30, "cccc3333"),
+        ]
+        .concat();
+        assert_eq!(
+            hold_since(200).file.moved(&switches),
+            Some(NOW - 100 * 60),
+            "a switch before the hold, one keeping its rev, or a later one carried core past it"
         );
     }
 

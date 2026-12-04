@@ -117,9 +117,10 @@ const REV_AT_MOST: usize = 40;
 const REV_AT_LEAST: usize = 7;
 
 /// How long past its lift a hold may still be behind the card: the card
-/// reads merges of the last hour, and may be a quarter hour old, so a card
-/// drawn later holds no merge the hold kept back.
-pub const LIFTED_FOR: i64 = 75 * 60;
+/// names a merge not on yet for six hours after it lands, so a merge the
+/// hold kept back that a switch past it didn't carry still waits there,
+/// its share the holder's, until then.
+pub const LIFTED_FOR: i64 = 6 * 60 * 60;
 
 /// How far back the card's merge to on reads: the merges of its hour.
 const CARD_HOUR: i64 = 60 * 60;
@@ -364,12 +365,16 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec
         _ => return measures,
     };
     most_held.sort_by(|a, b| b.1.total_cmp(&a.1));
-    // Merge to on's owner sees what was moved off it, and to whom.
+    // Merge to on's owner sees what was moved off it, and to whom, first,
+    // since the card names only a measure's first three lines.
     if let Some(on) = measures.first_mut() {
-        on.behind.push(format!(
-            "less what {}'s hold kept back, charged to them as {HELD_BY_A_HOLD}",
-            holder.by
-        ));
+        on.behind.insert(
+            0,
+            format!(
+                "less what {}'s hold kept back, charged to them as {HELD_BY_A_HOLD}",
+                holder.by
+            ),
+        );
     }
     measures.push(Measure {
         key: HELD_BY_A_HOLD.to_owned(),

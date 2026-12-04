@@ -823,11 +823,15 @@ fn merge_to_on(
         .core_held
         .take()
         .filter(|seen| stands || seen.remembered_at(now));
+    // First, as the card names only a measure's first three lines.
     if let (Some(why), Some(on)) = (unread, measured.first_mut()) {
-        on.behind.push(format!(
-            "the hold on core's switches in {CORE_HELD} can't be read ({why}), so the hold \
-             last seen, if any, stands"
-        ));
+        on.behind.insert(
+            0,
+            format!(
+                "the hold on core's switches in {CORE_HELD} can't be read ({why}), so the \
+                 hold last seen, if any, stands"
+            ),
+        );
     }
     measured
 }
@@ -2018,7 +2022,7 @@ mod tests {
         assert!(
             torn[0]
                 .behind
-                .last()
+                .first()
                 .is_some_and(|line| line.contains("can't be read")),
             "merge to on didn't say the hold's file couldn't be read: {:?}",
             torn[0].behind
@@ -2127,7 +2131,8 @@ mod tests {
             [owed("merge-to-on", 40.0, NET_RULES)],
             "a later switch was taken for the one that carried core past the hold"
         );
-        an_hour(dir.path(), WAITING, &switches, &mut kept, at(9000));
+        let past = at(3600 + measures::LIFTED_FOR);
+        an_hour(dir.path(), WAITING, &switches, &mut kept, past);
         assert!(
             kept.core_held.is_none(),
             "a hold was kept past what the card can hold"

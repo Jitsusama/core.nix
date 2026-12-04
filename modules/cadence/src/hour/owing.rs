@@ -24,9 +24,9 @@ use super::lines::figure;
 use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
-    BLIND, Class, FINDINGS, FIRST_WORK, HELD, Measure, SLIPS, UNRUN, UNSEEN, UNTESTED, apps,
-    at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, spared, told_late,
-    unproven, wear, worst,
+    BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, SLIPS, UNRUN, UNSEEN,
+    UNTESTED, apps, at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site,
+    spared, told_late, unproven, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -1028,8 +1028,14 @@ fn gone(key: &str, measures: &[Measure]) -> bool {
 /// is a source of its own, as one cadence stopped making, which its owner
 /// closes with `cadence owe --done`. A key with a rule of its own for an
 /// hour that couldn't look (rounds, a date told late, his apps, a miss or
-/// a finding) is left to that rule.
+/// a finding) is left to that rule. A switch hold's holder's line has no
+/// source beside it to say it was read: none carries it once the hold
+/// lifts and the waits it kept back are on, so it closes a day on too,
+/// which an hour whose card was too old to read doesn't bring forward.
 fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
+    if key == HELD_BY_A_HOLD {
+        return !measures.iter().any(|m| m.key == key);
+    }
     let own_rule = [
         rounds::FRUITLESS,
         told_late::KEY,
@@ -2294,6 +2300,31 @@ mod tests {
             owners.iter().filter(|o| **o == "OWNER").count(),
             1,
             "the lead was told twice in one hour: {owners:?}"
+        );
+    }
+
+    #[test]
+    fn a_holders_ask_closes_a_day_on_once_no_hold_is_charged_to_them() {
+        let held = measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0));
+        let asked = |ledger: &mut Vec<Entry>, out: &[Measure], at: i64| {
+            file(ledger, out, "2026-12-04", at);
+            ledger[0].open
+        };
+        let mut standing = Vec::new();
+        asked(&mut standing, std::slice::from_ref(&held), 1000);
+        assert!(
+            asked(&mut standing, std::slice::from_ref(&held), 1000 + DAY),
+            "a hold still charged to its holder closed their ask"
+        );
+        let mut lifted = Vec::new();
+        asked(&mut lifted, std::slice::from_ref(&held), 1000);
+        assert!(
+            asked(&mut lifted, &[], 4600),
+            "a holder's ask closed within its day, as an hour with no card would"
+        );
+        assert!(
+            !asked(&mut lifted, &[], 1000 + DAY),
+            "a holder's ask stayed open a day after no hold was charged to them"
         );
     }
 
