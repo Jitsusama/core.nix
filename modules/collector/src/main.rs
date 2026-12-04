@@ -52,6 +52,10 @@ fn help() -> Help {
         "collector",
         "keeps the traces programs send, to read a moment back",
     )
+    // One reading serves every command (`asked`), and each uses only what
+    // its help lists, so the kit holds each to them: a place or a moment
+    // a command wouldn't use is refused rather than read and dropped.
+    .lists_every_option()
     .example(
         "collector spans --at 09:01:57 --around 5s",
         "every span open then",
