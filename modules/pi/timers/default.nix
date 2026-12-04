@@ -33,9 +33,14 @@ let
   };
   # The slices whose stalls a sweep waits out, where Joel's apps, his
   # desktop and the agents run, under the account's manager.
-  sweepYieldsTo = lib.concatMapStringsSep ":" (
-    slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}"
-  ) [ "app.slice" "session.slice" "agents.slice" ];
+  sweepYieldsTo =
+    lib.concatMapStringsSep ":"
+      (slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}")
+      [
+        "app.slice"
+        "session.slice"
+        "agents.slice"
+      ];
   sweepProviders = config.jitsusama.pi.sweep.providerModules;
   # Whether pi's SSH agent proxy runs here, as home.nix and host.nix decide
   # it, so the sweep is pointed at its socket only where there is one.
