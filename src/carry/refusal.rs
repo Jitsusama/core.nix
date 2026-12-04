@@ -109,8 +109,9 @@ pub(super) fn one_line(said: &str) -> String {
 ///   is, between letters of its own script: after one and its marks,
 ///   since a terminal gives it no cell, and before one that doesn't
 ///   join on itself;
-/// - an emoji's tone or selector straight after an emoji that already
-///   takes two cells, and a joiner between two emoji.
+/// - an emoji's selector straight after an emoji that already takes two
+///   cells, its tone where the emoji takes one too, and a joiner after
+///   such an emoji before another.
 ///
 /// Any other mark, joiner, selector, tone or joining letter goes as its
 /// code, since it would ride or join what is ours or draw nothing a
@@ -120,9 +121,11 @@ pub(super) fn one_line(said: &str) -> String {
 /// scholar's accent drawn as two ticks is; one script's mark on
 /// another's letter; a mark on a space, a stop, an apostrophe, an ASCII
 /// letter or a code; a selector or tone on an emoji of one cell, which
-/// it would widen onto what follows; the selector for a text drawing,
-/// which spells nothing. The rest go as [`escaped`] writes them, a
-/// quote of any kind we know before all of this.
+/// it would widen onto what follows, and so a joiner after one; a tone
+/// on an emoji that takes none; a letter given no cell on a letter of
+/// one; the selector for a text drawing, which spells nothing. The rest
+/// go as [`escaped`] writes them, a quote of any kind we know before
+/// all of this.
 fn written(each: &[char], at: usize, bears: Bears) -> Written {
     let now = each[at];
     let after = each.get(at + 1).copied();
@@ -150,7 +153,13 @@ fn written(each: &[char], at: usize, bears: Bears) -> Written {
                 after.is_some_and(|after| stays(after) || rides(after, script, marks))
                     && crate::swarm::joiner_kept(each, at)
             }
-            Bears::Emoji { .. } => now == JOINER && after.is_some_and(pictograph),
+            // One of a single cell is drawn as two once joined, as a
+            // heart joined to a fire is, over the cell after the run.
+            Bears::Emoji { settled } => {
+                now == JOINER
+                    && after.is_some_and(pictograph)
+                    && (settled || at.checked_sub(1).is_some_and(|before| wide(each[before])))
+            }
             Bears::Nothing => false,
         };
         return if spells { kept(bears, true) } else { coded() };
@@ -159,10 +168,14 @@ fn written(each: &[char], at: usize, bears: Bears) -> Written {
         // A selector or a tone picks the emoji's wide drawing, which a
         // terminal that gave the emoji one cell draws over the cell after
         // it; the selector for a text drawing takes a cell away instead.
+        // A tone on an emoji that takes none is a swatch of its own, two
+        // cells more, which a terminal that counts the tone as part of
+        // the emoji gives no cell: the tables say which by the cells
+        // they give the two together.
         let emoji = at.checked_sub(1).map(|before| each[before]);
-        let wide = emoji.and_then(unicode_width::UnicodeWidthChar::width) == Some(2);
+        let fits = emoji.is_some_and(|emoji| wide(emoji) && cells_of(emoji, now) == Some(2));
         return match bears {
-            Bears::Emoji { settled: false } if wide && now != '\u{FE0E}' => {
+            Bears::Emoji { settled: false } if fits && now != '\u{FE0E}' => {
                 kept(Bears::Emoji { settled: true }, false)
             }
             _ => coded(),
@@ -184,7 +197,7 @@ fn written(each: &[char], at: usize, bears: Bears) -> Written {
     }
     if is_combining_mark(now) || joins_back(now) {
         return match bears {
-            Bears::Letter(script, marks) if rides(now, script, marks) => {
+            Bears::Letter(script, marks) if rides(now, script, marks) && has_room(each, at) => {
                 kept(Bears::Letter(script, marks + 1), false)
             }
             _ => coded(),
@@ -224,6 +237,41 @@ fn rides(each: char, script: Script, marks: usize) -> bool {
         } else {
             joins_back(each)
         }
+}
+
+/// Whether a terminal gives `each` two cells.
+fn wide(each: char) -> bool {
+    each.width() == Some(2)
+}
+
+/// The cells a terminal gives `first` and `then` together, by the
+/// tables unicode-width carries, which count a tone on an emoji that
+/// takes one as no cell more.
+fn cells_of(first: char, then: char) -> Option<usize> {
+    let mut together = [0; 8];
+    let mut end = first.encode_utf8(&mut together).len();
+    end += then.encode_utf8(&mut together[end..]).len();
+    str::from_utf8(&together[..end])
+        .ok()
+        .map(unicode_width::UnicodeWidthStr::width)
+}
+
+/// Whether what `each[at]` rides has the cells it is drawn in. A mark
+/// is drawn within its letter's, and a sign with a cell brings its own.
+/// A letter a terminal gives no cell, as a Hangul vowel or final apart
+/// from its syllable is, is drawn for a syllable's two, so on a letter
+/// of one cell, as a halfwidth one is, it reaches the cell beside it:
+/// it has room only on a letter two cells wide.
+fn has_room(each: &[char], at: usize) -> bool {
+    let now = each[at];
+    if is_combining_mark(now) || now.width() != Some(0) {
+        return true;
+    }
+    each[..at]
+        .iter()
+        .rev()
+        .find(|before| !is_combining_mark(**before) && before.width() != Some(0))
+        .is_some_and(|ridden| wide(*ridden))
 }
 
 /// The script `each` is a letter of, where it is one a mark of that
