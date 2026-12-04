@@ -31,7 +31,10 @@
 //! A queue's record is a file any session can write, so that verdict
 //! comes only from the kernel's own readings, [`felt`], judged by
 //! [`crate::balance`]'s copy of the queue's lines. Should the queue's
-//! lines move, its copy moves with them by hand.
+//! lines move, its copy moves with them by hand. Memory pressure past
+//! its line counts only on a machine short of memory, since the kernel's
+//! machine-wide pressure counts a lane stalled at its own memory cap
+//! too, with most of the machine's memory free.
 //!
 //! [`Room`] and [`Limit`] say a queue's room; a room felt says the same
 //! fields, judged by the node.
@@ -325,10 +328,12 @@ pub fn felt(procs: &Path, at: &str) -> Option<Room> {
 /// The room the kernel's `cpu`, `memory` and `io` pressure and its
 /// `meminfo` say, `at`, or none where any can't be read. Memory pressure
 /// past the line is over the machine's memory only where the machine is
-/// short of it, past [`crate::balance::ROOM_MEMORY`] of it used, or
-/// stalls whole past the line: a lane held at its own memory cap stalls
-/// there with most of the machine free, and isn't the machine crowded.
-/// One whose total can't be read is judged by its pressure alone.
+/// short of it, with under a fifth of it free, past the
+/// [`crate::balance::ROOM_MEMORY`] a machine with room may use: a lane
+/// held at its own memory cap stalls there with most of the machine free,
+/// even every task of the machine at once where it is all that runs, and
+/// isn't the machine crowded. One whose total can't be read is judged by
+/// its pressure alone.
 fn felt_from(cpu: &str, memory: &str, io: &str, meminfo: &str, at: &str) -> Option<Room> {
     let pressure = Pressure {
         cpu: stalled(cpu)?,
@@ -342,14 +347,9 @@ fn felt_from(cpu: &str, memory: &str, io: &str, meminfo: &str, at: &str) -> Opti
         })
     };
     let memory_available = read("MemAvailable:")?;
-    let short = read("MemTotal:").is_none_or(|total| {
-        let free = u32::try_from(memory_available / (total / 100).max(1)).unwrap_or(u32::MAX);
-        f64::from(free) / 100.0 < 1.0 - crate::balance::ROOM_MEMORY
-    });
-    let whole = stalled_all_over(memory, "avg10=")
-        .is_some_and(|full| full >= crate::balance::OVER_MEMORY_PRESSURE);
+    let short = read("MemTotal:").is_none_or(|total| memory_available.saturating_mul(5) < total);
     let mut over = Vec::new();
-    if pressure.memory >= crate::balance::OVER_MEMORY_PRESSURE && (short || whole) {
+    if pressure.memory >= crate::balance::OVER_MEMORY_PRESSURE && short {
         over.push(Limit::Memory);
     }
     if pressure.cpu >= crate::balance::OVER_CPU_PRESSURE {
@@ -607,6 +607,7 @@ mod tests {
         );
     }
 
+    // On a machine short of memory, as a capped lane never makes one.
     #[test]
     fn memory_stalled_past_the_line_is_over_memory() {
         let room = felt_from(&psi(90.0), &psi(12.0), &psi(0.0), SHORT_MEMINFO, FELT_AT)
@@ -633,23 +634,38 @@ mod tests {
         };
         assert_eq!(free(199_999), vec![Limit::Memory], "short of memory");
         assert_eq!(free(200_000), Vec::new(), "a fifth of it free");
+        assert!(
+            (1.0 - crate::balance::ROOM_MEMORY - 0.2).abs() < 1e-9,
+            "a fifth free is past what a machine with room may use"
+        );
+        let untold = felt_from(
+            &psi(0.0),
+            &psi(10.0),
+            &psi(0.0),
+            "MemAvailable: 41943040 kB\n",
+            FELT_AT,
+        );
+        assert_eq!(
+            untold.and_then(|room| room.over),
+            Some(vec![Limit::Memory]),
+            "a machine whose total can't be read is judged by its pressure alone"
+        );
     }
 
     // cadence hour:crowded (13:58 Thu, 6d7031b2): a room whose one lane
     // stalled at its own memory cap, a 28 GiB `memory.high`, was judged
     // over its memory machine-wide, though most of its memory was free,
     // so it counted as crowded while another machine had room. Pressure
-    // with most of the memory free and nothing stalled whole is one
-    // capped part of the machine, not the machine.
+    // with most of the memory free is one capped part of the machine, not
+    // the machine, even where that part is all that runs.
     #[test]
     fn a_lane_stalled_at_its_own_cap_leaves_its_machine_under_memory() {
         let capped = "some avg10=35.00 avg60=30.00 avg300=20.00 total=123456\n\
                       full avg10=2.00 avg60=1.50 avg300=1.00 total=1234\n";
         let room = felt_from(&psi(4.6), capped, &psi(0.0), MEMINFO, FELT_AT).expect("room felt");
         assert_eq!(room.over, Some(Vec::new()), "most of its memory free");
-        let short = "MemTotal:       65536000 kB\n\
-                     MemAvailable:    6553600 kB\n";
-        let room = felt_from(&psi(4.6), capped, &psi(0.0), short, FELT_AT).expect("room felt");
+        let room =
+            felt_from(&psi(4.6), capped, &psi(0.0), SHORT_MEMINFO, FELT_AT).expect("room felt");
         assert_eq!(
             room.over,
             Some(vec![Limit::Memory]),
@@ -660,8 +676,8 @@ mod tests {
         let room = felt_from(&psi(4.6), whole, &psi(0.0), MEMINFO, FELT_AT).expect("room felt");
         assert_eq!(
             room.over,
-            Some(vec![Limit::Memory]),
-            "as is one stalled whole, whatever is free"
+            Some(Vec::new()),
+            "nor every task at once, where the capped lane is all that runs"
         );
     }
 
