@@ -43,6 +43,11 @@ pub const READERS_DISAGREE: &str = "two readers of one thing disagree";
 pub const NOT_AT_HEAD: &str = "check not run at the head";
 /// A budget set by working it out rather than by measuring.
 pub const ARITHMETIC_BUDGET: &str = "a budget set by arithmetic, not measured";
+/// One bad part of what's read drops more than itself: a misspelt group
+/// or a fractional figure spoiling a whole ceiling, or an optional folder
+/// missing failing a whole suite. The keeper gave it on 3 December, from
+/// five cases on mycelium and the harness left unfolded that week.
+pub const BAD_VALUE: &str = "a bad value drops more than itself";
 
 /// One way of saying a class: a run of steps, each a set of words, one of
 /// which must come after the step before it, as a pattern `a.*(b|c)` does.
@@ -89,6 +94,16 @@ const FOLDS: &[(&str, &[Pattern])] = &[
     (
         ARITHMETIC_BUDGET,
         &[&[&["budget"], &["arithmetic", "not measured", "unmeasured"]]],
+    ),
+    (
+        BAD_VALUE,
+        &[&[&[
+            "drops more than itself",
+            "spoils more than itself",
+            "spoils the whole",
+            "drops the whole",
+            "fails the whole",
+        ]]],
     ),
     (
         TEST_PASSES_UNDONE,
@@ -329,6 +344,12 @@ mod tests {
             "page budget set by arithmetic, not measured",
             ARITHMETIC_BUDGET,
         ),
+        ("a bad value drops more than itself", BAD_VALUE),
+        (
+            "a fractional memory_full spoils the whole kept_lively",
+            BAD_VALUE,
+        ),
+        ("an absent optional /tmp fails the whole suite", BAD_VALUE),
     ];
 
     #[test]

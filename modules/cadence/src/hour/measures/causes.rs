@@ -124,6 +124,9 @@ const OWNERS: &[(&str, &str, &str)] = &[
     (folds::GNU_ONLY, "", "1OGSE7"),
     (TIMING, "", "A210E4CA"),
     (MAIN_MOVES, "", "80ECO2"),
+    // KP0L6A took mycelium's on 3 December: one reader for each part of a
+    // ceiling, keeping the good parts and saying each it leaves out.
+    (folds::BAD_VALUE, "mycelium", "KP0L6A"),
 ];
 
 /// Short names a repository goes by, and the name it is counted under.

@@ -33,6 +33,8 @@ pub struct Quest {
     pub status: String,
     pub priority: String,
     pub parent: Option<String>,
+    /// Whether its kind is sidequest, whose live cell carries its parent.
+    pub sidequest: bool,
     /// Whether it routes, its cell idle by design (see `idle::routes`).
     pub routes: bool,
     /// The sessions attached to it and not detached, by id, which carry
@@ -53,6 +55,7 @@ pub fn quest(readme: &str) -> Option<Quest> {
         parent: field(front, "parent")
             .filter(|p| !p.is_empty() && *p != "null")
             .map(str::to_owned),
+        sidequest: field(front, "kind") == Some("sidequest"),
         routes: routes(readme),
         attached: attached(front),
     })
@@ -417,20 +420,23 @@ fn unrun(
                 && dated::starts(next, c.at.unwrap_or(now), zone).is_some_and(|s| s <= now)
         })
     };
+    let of = |q: &Quest| -> Vec<&Cell> {
+        all.iter()
+            .filter(|c| {
+                c.quest == Some(q.id.as_str())
+                    || c.id.is_some_and(|id| q.attached.iter().any(|a| a == id))
+            })
+            .collect()
+    };
+    let runs = |q: &Quest| of(q).iter().any(|c| c.runs(now));
     let (mut never, mut ended, mut parked) = (Vec::new(), Vec::new(), Vec::new());
     for q in quests.iter().filter(|q| {
         q.status == "active"
             && MOVING.contains(&q.priority.as_str())
             && realms.contains(q.realm.as_str())
     }) {
-        let of_quest: Vec<&Cell> = all
-            .iter()
-            .filter(|c| {
-                c.quest == Some(q.id.as_str())
-                    || c.id.is_some_and(|id| q.attached.iter().any(|a| a == id))
-            })
-            .collect();
-        if of_quest.iter().any(|c| c.runs(now)) {
+        let of_quest = of(q);
+        if of_quest.iter().any(|c| c.runs(now)) || carried(&q.id, quests, &runs, CARRIED_DEPTH) {
             continue;
         }
         let named = short_id(&q.id);
@@ -455,6 +461,24 @@ fn unrun(
         }
     }
     [never, ended, parked]
+}
+
+/// How many sidequests deep a live cell still carries a quest: a chain of
+/// successors rarely passes two, and a bound keeps a parent cycle finite.
+const CARRIED_DEPTH: usize = 8;
+
+/// Whether a live cell runs a sidequest beneath `id`, through sidequests
+/// alone. A room successor starts on a sidequest under the quest it
+/// carries on, while the old seat lives, and the node names the sidequest
+/// as its quest: at 16:11 on 3 December KP0L6A's, V6XBU7's and D9TU7M's
+/// quests read as every cell ended, each with a live successor one level
+/// down. A subquest is work of its own, so its cell carries only itself.
+fn carried(id: &str, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth: usize) -> bool {
+    depth > 0
+        && quests
+            .iter()
+            .filter(|s| s.sidequest && s.parent.as_deref() == Some(id))
+            .any(|s| runs(s) || carried(&s.id, quests, runs, depth - 1))
 }
 
 /// How long after a pi host starts the node may still be missing its
@@ -647,6 +671,7 @@ pub(super) mod tests {
             status: status.to_owned(),
             priority: priority.to_owned(),
             parent: parent.map(|p| format!("QEST-20261007-{p}")),
+            sidequest: false,
             routes: false,
             attached: Vec::new(),
         }
@@ -684,6 +709,7 @@ pub(super) mod tests {
                 status: "active".to_owned(),
                 priority: "driving".to_owned(),
                 parent: Some("QEST-0".to_owned()),
+                sidequest: false,
                 routes: true,
                 attached: Vec::new(),
             }),
@@ -693,6 +719,59 @@ pub(super) mod tests {
             quest("no frontmatter"),
             None,
             "a README with no id said a quest"
+        );
+        let side =
+            quest("---\nid: QEST-2\nkind: sidequest\nparent: QEST-1\n---\n").expect("a quest");
+        assert!(side.sidequest, "a sidequest's kind wasn't read: {side:?}");
+    }
+
+    #[test]
+    fn a_live_cell_on_a_sidequest_beneath_carries_its_quest_and_a_subquest_doesnt() {
+        // At 16:11 on 3 December KP0L6A's quest read as every cell ended
+        // while its room successor worked on a sidequest beneath it.
+        let ended = |address: &str| {
+            let mut c = cell(address, "ended", address);
+            c["orchestrated_by"] = json!("ORCH");
+            c
+        };
+        let answers = [answer(&[
+            ended("AAAAAA"),
+            cell("SSSSSS", "busy", "SSSSSS"),
+            ended("BBBBBB"),
+            cell("UUUUUU", "busy", "UUUUUU"),
+            ended("CCCCCC"),
+            ended("TTTTTT"),
+            cell("VVVVVV", "busy", "VVVVVV"),
+            ended("DDDDDD"),
+            ended("WWWWWW"),
+        ])];
+        let under = |short: &str, parent: &str, sidequest: bool| {
+            let mut q = quest_of(short, "active", "active", None);
+            q.parent = Some(format!("QEST-20261116-{parent}"));
+            q.sidequest = sidequest;
+            q
+        };
+        let quests = [
+            quest_of("AAAAAA", "active", "driving", None),
+            under("SSSSSS", "AAAAAA", true),
+            quest_of("BBBBBB", "active", "driving", None),
+            under("UUUUUU", "BBBBBB", false),
+            quest_of("CCCCCC", "active", "driving", None),
+            under("TTTTTT", "CCCCCC", true),
+            under("VVVVVV", "TTTTTT", true),
+            quest_of("DDDDDD", "active", "driving", None),
+            under("WWWWWW", "DDDDDD", true),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
+        assert_eq!(
+            measure(&all, "quests-cells-ended").behind,
+            [
+                "BBBBBB driving, every cell ended · ORCH",
+                "DDDDDD driving, every cell ended · ORCH",
+                "WWWWWW active, every cell ended · ORCH",
+            ],
+            "a quest a sidequest's live cell carries, one or two deep, counted, or one \
+             a subquest's or an ended sidequest's cell runs didn't"
         );
     }
 

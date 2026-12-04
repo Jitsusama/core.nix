@@ -139,6 +139,14 @@ pub const WORKS_AT_MOST: i64 = 3600;
 /// How much of a next step a wake quotes back to its session.
 const QUOTED: usize = 160;
 
+/// What a wake says of how its answer is read: by the quest's README and
+/// its session listing (see `rests` and `detached`), so a park said only in
+/// words rests nothing. On 3 December VJYPRD, its seat moved to another
+/// session, answered "parked" in words, its quest still driving with it
+/// attached, and was woken again.
+const READ_BY: &str = "Cadence reads the quest's priority and session listing, not an \
+                       answer's words, so a park said only in words is woken again.";
+
 /// A session, as far as waking it or telling of its idleness needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(
@@ -544,9 +552,11 @@ fn wakes(
             format!(
                 "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no \
                  next step: {how}. Take up its next piece now, and focus a plan whose next \
-                 item says it, so it can be woken to it. If it waits on someone, park saying \
-                 on whom or on what; if nothing is left, park saying so. Answer this with \
-                 re, saying which. {ANSWERS_GO} {by} hears of it at two hours idle.",
+                 item says it, so it can be woken to it. If it waits on someone, run `quest \
+                 park` with a note saying on whom or on what; if nothing is left, `quest \
+                 park` saying so; if its work moved to another session, `quest \
+                 session-detach` this one. {READ_BY} Answer this with re, saying which. \
+                 {ANSWERS_GO} {by} hears of it at two hours idle.",
                 address = s.address,
                 quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
             )
@@ -554,9 +564,9 @@ fn wakes(
             format!(
                 "{address}: this session has sat idle {h} h {m:02} min with a next step of \
                  its own, \"{next}\": {how}. Take it up now. If it waits on someone or on its \
-                 work, park saying on what; if it is another's, hand it to them by name. \
-                 Answer this with re, saying which. {ANSWERS_GO} {by} hears of it at two \
-                 hours idle.",
+                 work, run `quest park` with a note saying on what; if it is another's, hand \
+                 it to them by name. {READ_BY} Answer this with re, saying which. \
+                 {ANSWERS_GO} {by} hears of it at two hours idle.",
                 address = s.address,
                 next = quoted(next),
             )
