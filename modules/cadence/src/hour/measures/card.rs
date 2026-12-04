@@ -144,10 +144,6 @@ fn card_number(line: &str, after: &str) -> Option<f64> {
 /// 48cbfcc2 until mycelium's lock relanded, and merge to on read 75
 /// against 18, asked of the net's owner, whose train had merged on time.
 #[must_use]
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a hold's minutes, far below 2^52"
-)]
 pub fn merge_to_on(card: &str, owner: &str, hold: Hold<'_>, now: i64) -> Vec<Measure> {
     let label = "Merge to on";
     let Some(line) = card.lines().find(|line| line.starts_with(label)) else {
@@ -170,9 +166,9 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Hold<'_>, now: i64) -> Vec<Mea
     waits.sort_by(|a, b| b.1.total_cmp(&a.1));
     // Each wait's minutes since a standing hold began are the holder's.
     let held_for = match hold {
-        Hold::Standing(hold) => hold
-            .since_at()
-            .map_or(0.0, |since| ((now - since) / 60).max(0) as f64),
+        Hold::Standing(hold) => hold.since_at().map_or(0.0, |since| {
+            f64::from(i32::try_from((now - since) / 60).unwrap_or(i32::MAX).max(0))
+        }),
         Hold::None | Hold::Ended(_) => 0.0,
     };
     let kept_back: Vec<(&str, f64)> = waits.iter().map(|(pr, m)| (*pr, m.min(held_for))).collect();
