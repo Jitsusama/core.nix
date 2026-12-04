@@ -69,8 +69,14 @@ pub enum AsksHelp {
 /// Who refuses an option a command doesn't take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refuses {
-    /// The kit, holding it to the ones it declares.
+    /// The kit, refusing one that no level of the command declares, and
+    /// leaving one another leaf declares to the command, whose reading
+    /// may take it at this leaf too.
     Kit,
+    /// The kit, holding each leaf to the ones it declares and the levels
+    /// above it do, for a command whose help lists every option each
+    /// leaf reads (`Help::lists_every_option`).
+    KitByLeaf,
     /// The command, reading its options as the program it stands in for
     /// does (`Help::reads_its_options`).
     Itself,
@@ -424,6 +430,19 @@ impl Help {
     #[must_use]
     pub fn reads_its_options(mut self) -> Self {
         self.refuses = Refuses::Itself;
+        self
+    }
+
+    /// The same, its help listing every option each of its leaves reads,
+    /// said of the command at its root: the kit then holds each leaf to
+    /// the options it declares and the levels above it do, and refuses
+    /// one that only another leaf declares, so the command's own code
+    /// needn't. Said only once each leaf's reading has been checked
+    /// against its help, since a leaf refused an option it reads would
+    /// never start.
+    #[must_use]
+    pub fn lists_every_option(mut self) -> Self {
+        self.refuses = Refuses::KitByLeaf;
         self
     }
 

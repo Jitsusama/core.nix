@@ -330,12 +330,13 @@ pub fn run_question(
 /// one in words of its own (docs/commands.md, A Wrong Word). It refuses
 /// only what help can vouch is stray, since a command it refused wrongly
 /// would never start: one another leaf declares is left to the command,
-/// whose own reading may take it here too. And nothing is refused where
-/// the command reads the words its own way: past a subcommand that hands
-/// them on, in a command that hands on every word, at a level that only
-/// lists its commands, in a stand-in that reads another program's
-/// options, and after a word that a command with no subcommands reads
-/// though its help gives no argument for it.
+/// whose own reading may take it here too, until the command says its
+/// help lists every option each leaf reads (`Help::lists_every_option`).
+/// And nothing is refused where the command reads the words its own way:
+/// past a subcommand that hands them on, in a command that hands on every
+/// word, at a level that only lists its commands, in a stand-in that
+/// reads another program's options, and after a word that a command with
+/// no subcommands reads though its help gives no argument for it.
 fn stray_option(
     help: &Help,
     walked: Option<&tree::Walked<'_>>,

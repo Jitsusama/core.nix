@@ -158,6 +158,49 @@ fn an_option_another_leaf_declares_is_left_to_the_command() {
 }
 
 #[test]
+fn a_command_whose_help_lists_every_option_has_each_leaf_held_to_its_own() {
+    // Said of the command, its help is the kit's to hold each leaf to:
+    // another leaf's option is refused before the leaf starts, with the
+    // nearest this one takes, and the command's own code needn't.
+    let listed = tree().lists_every_option();
+    for (line, refusal) in [
+        (
+            "rows show 3 --all",
+            "\u{2715} thing rows show takes no --all\n  its one option is --root\n  \
+             try  thing rows show 3 --help\n",
+        ),
+        (
+            "rows show --since yesterday 3",
+            "\u{2715} thing rows show takes no --since\n  its one option is --root\n  \
+             try  thing rows show 3 --help\n",
+        ),
+    ] {
+        let (ending, seen) = ran(&listed, line);
+        assert_eq!(
+            (ending.exit, seen, ending.stderr.as_str()),
+            (Exit::Usage, None, refusal),
+            "{line:?}: another leaf's option wasn't refused by the kit"
+        );
+    }
+    // What the leaf declares, a level above it does, and its usage line
+    // spells still reach it, and the value of a refused option's
+    // neighbour is no word.
+    for line in [
+        "rows list --all --since yesterday",
+        "--root /srv rows show 3 --raw",
+        "rows show --root /srv 3",
+    ] {
+        let (ending, seen) = ran(&listed, line);
+        assert_eq!(
+            (ending.exit, seen.as_deref()),
+            (Exit::Done, Some(line)),
+            "{line:?}: an option the leaf takes was refused: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
 fn a_command_that_reads_words_its_help_doesnt_declare_reads_their_options_too() {
     // A daemon started as `system serve --socket PATH`, by a help that
     // shows `serve` in an example alone: the kit walks no words of a
