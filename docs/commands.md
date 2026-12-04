@@ -1004,7 +1004,9 @@ Run 'launcher COMMAND --help' for more on a command.
   script's to read. `--help --format json` holds them, in `help/1`, beside
   the line to type as `usage` and whether the level is a `group`. Its
   `options` are named as help draws them, a value's word and all, as
-  `--format FORMAT`, so the flag is a name's first word.
+  `--format FORMAT`, so the flag is a name's first word. A level that
+  hands the words after its name on says `hands_on`, so a reader knows
+  an option among them is no longer the command's.
 - **A group typed bare** answers its help and exits 0 (`Help::group`),
   by [Only a Leaf Acts][leaf], and what's true now is a leaf of its own,
   such as `system status`. Asked for a machine's form, with `--json` or a
