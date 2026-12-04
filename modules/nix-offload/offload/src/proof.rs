@@ -269,25 +269,25 @@ impl Prover {
         now: Instant,
         prove: impl FnOnce() -> P + Send + 'static,
     ) -> Option<Proven> {
-        let heard = self.ended()?;
+        let heard = self.ended().ok()?;
         self.start(now, prove);
         heard
     }
 
-    /// What the proof running ended with, if one ran and ended; none at
-    /// all while one still runs.
-    fn ended(&mut self) -> Option<Option<Proven>> {
+    /// What the proof running ended with, if one ran and ended, or
+    /// [`Running`] while one still runs.
+    fn ended(&mut self) -> Result<Option<Proven>, Running> {
         let heard = match &self.running {
             Some(running) => match running.try_recv() {
                 Ok(passed) => Some(passed),
-                Err(mpsc::TryRecvError::Empty) => return None,
+                Err(mpsc::TryRecvError::Empty) => return Err(Running),
                 // A proof that panicked proved nothing.
                 Err(mpsc::TryRecvError::Disconnected) => Some(Proven::default()),
             },
             None => None,
         };
         self.running = None;
-        Some(heard)
+        Ok(heard)
     }
 
     /// Start the next proof with `prove` if one is due; whether it did.
@@ -308,6 +308,9 @@ impl Prover {
         true
     }
 }
+
+/// A proof that hasn't ended yet.
+struct Running;
 
 /// A builder's health and its proofs.
 pub struct Keeper {
@@ -355,7 +358,7 @@ impl Keeper {
         at: u64,
         prove: impl FnOnce(bool) -> Proven + Send + 'static,
     ) -> Option<bool> {
-        let heard = self.prover.ended()?;
+        let heard = self.prover.ended().ok()?;
         if let Some(heard) = heard {
             self.health.heard(heard, at);
         }
