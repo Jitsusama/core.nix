@@ -624,6 +624,20 @@ if [[ ${now} != "${before}" ]]; then
     "$((now - before)) times" >&2
   failed=1
 fi
+# One this checkout pushed whose tip alone is signed, on the unsigned
+# train's first two merges, and named to be found first: it is never the
+# train made, since every merge of one is signed where its checkout
+# signs.
+half=$(git log -1 --format=%B "${tip}" |
+  GIT_AUTHOR_DATE="${stamp} +0000" GIT_COMMITTER_DATE="${stamp} +0000" \
+    git commit-tree -S "${tip}^{tree}" -p "${tip}^1" -p "${peer}" -F -)
+merges "${half}" 1 signed "the stand-in for a train signed only at its tip is"
+echo "${half}" >> "${record}"
+git push -q origin "${half}:refs/heads/train/000000000000"
+rode goes "already made as train/${signed:0:12}" \
+  "a train signed only at its tip is never the train made" \
+  make "${north}" "${south}" "${peer}"
+git push -q origin --delete train/000000000000
 # Where the checkout has git show each signature it reads, git's words
 # about one are no part of a rider's subject or a merge's date.
 git config log.showSignature true
@@ -648,10 +662,21 @@ git push -q origin --delete "train/${lone:0:12}"
 git config --unset log.showSignature
 # Git's other words for yes and no are taken as git takes them.
 git config commit.gpgsign yes
-rode goes "riding ${south:0:12} ${north:0:12};" \
-  "a train made where commit.gpgsign is yes" make "${south}" "${north}"
+# A head left off between two that ride leaves the signed train the
+# riders the unsigned one had, each on its own tree.
+rode goes "riding ${north:0:12} ${south:0:12}; 1 left off" \
+  "a train made where commit.gpgsign is yes" \
+  make "${north}" "${clash}" "${south}"
 yes=$(made)
 merges "${yes}" 2 signed "a checkout whose commit.gpgsign is yes signs each merge"
+parents=$(git rev-parse "${yes}^1^1" "${yes}^1^2" "${yes}^2")
+held=$(git show "${yes}^1:north" "${yes}:north" "${yes}:south")
+if [[ ${parents} != "${base}"$'\n'"${north}"$'\n'"${south}" ||
+  ${held} != north$'\n'north$'\n'south ]]; then
+  echo "FAIL a signed train with a head left off is main's merge of north," \
+    "then south, each holding its riders' changes: ${parents} holding ${held}" >&2
+  failed=1
+fi
 git push -q origin --delete "train/${yes:0:12}"
 git config commit.gpgsign off
 rode goes "none of its 2 merges signed" \
@@ -659,7 +684,24 @@ rode goes "none of its 2 merges signed" \
   make "${south}" "${north}"
 off=$(made)
 merges "${off}" 2 unsigned "a checkout whose commit.gpgsign is off signs no merge"
-git push -q origin --delete "train/${off:0:12}"
+# A merge git can't make, as one by nobody, ends the train saying so,
+# with no word of signing where nothing was being signed.
+GIT_COMMITTER_NAME='' rode refuses \
+  "merge-train: git couldn't make the merge of ${north:0:12}" \
+  "a merge git can't make ends the train, named" make "${north}" "${south}"
+if [[ ${said} == *gpgsign* ]]; then
+  echo "FAIL a merge that couldn't be made unsigned isn't put down to" \
+    "signing: ${said}" >&2
+  failed=1
+fi
+# A train pushed unsigned doesn't land from a checkout that signs,
+# every check passed at it or not: until 4 December 2026 only making it
+# again passed it over, and landing took it.
+pass "${off}"
+git config commit.gpgsign true
+rode refuses "none of its 2 merges signed, so it doesn't land" \
+  "an unsigned train doesn't land from a checkout that signs" land "${off}"
+points refs/heads/main "${base}" "an unsigned train refused leaves main where it was"
 # A setting git can't read as yes or no, or a signer that fails, ends
 # the train saying which, with nothing pushed.
 before=$(trains)
@@ -667,6 +709,11 @@ git config commit.gpgsign maybe
 rode refuses "merge-train: this checkout's commit.gpgsign" \
   "a commit.gpgsign that is neither yes nor no ends the train, named" \
   make "${south}" "${north}"
+rode refuses "merge-train: this checkout's commit.gpgsign" \
+  "a commit.gpgsign that is neither yes nor no lands no train, named" \
+  land "${off}"
+points refs/heads/main "${base}" \
+  "a train not known to need signing leaves main where it was"
 git config commit.gpgsign true
 SIGNER_FAILS=1 rode refuses "merge-train: git couldn't sign the merge of ${south:0:12}" \
   "a signer that fails ends the train, named" make "${south}" "${north}"
@@ -677,6 +724,7 @@ if [[ ${now} != "${before}" ]]; then
   failed=1
 fi
 git push -q origin --delete "train/${signed:0:12}"
+git push -q origin --delete "train/${off:0:12}"
 git config --unset commit.gpgsign
 
 rode refuses "nothing kept in ${MERGE_GATE_PASSED} says" \
@@ -693,6 +741,14 @@ if [[ ${said} != *"none of its 3 merges signed"* ]]; then
 fi
 points refs/heads/main "${tip}" "main moves to the train's tip"
 points "refs/heads/train/${tip:0:12}" "" "a landed train's branch goes"
+# Landed again, as one whose first landing wasn't heard of is, it says
+# main holds it, rather than count the merges of nothing.
+rode goes "main already holds ${tip:0:12}" \
+  "a train landed again says main holds it" land "${tip}"
+if [[ ${said} == *"merges signed"* ]]; then
+  echo "FAIL a train landed again counts no merges: ${said}" >&2
+  failed=1
+fi
 
 rode refuses "main or a rider before it already holds" \
   "a train of heads main holds has no riders" make "${north}" "${south}"
@@ -742,5 +798,21 @@ pass "${raced}"
 rode refuses "main moved while the gate judged ${raced:0:12}" \
   "a train main moved under while its gate judged doesn't land" land "${raced}"
 points refs/heads/main "${interloper}" "main keeps the change that landed first"
+
+# A main whose tip is signed, as mycelium's is, read where the checkout
+# has git show each signature: git's words about that one are no part
+# of main's date, which until 4 December 2026 they were.
+git config commit.gpgsign true
+git config log.showSignature true
+git checkout -q -b sealed "${interloper}"
+sealed=$(commit sealed)
+merges "${sealed}" 1 signed "the stand-in for a signed main is"
+git push -q origin HEAD:main
+git checkout -q -b onward "${sealed}"
+onward=$(commit onward)
+rode goes "riding ${onward:0:12};" \
+  "a train made on a signed main where git shows signatures" make "${onward}"
+git config --unset log.showSignature
+git config --unset commit.gpgsign
 
 finish
