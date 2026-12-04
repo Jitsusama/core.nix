@@ -412,6 +412,28 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
 /// When no node answers there, or it refuses, as it does a process it
 /// holds in no hold.
 pub fn read_here(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium> {
+    read_roomed(socket, realm, within).map(|(here, _)| here)
+}
+
+/// How far the node lets a hold read through its worker socket.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// The realm whole, as [`read`] reads it there.
+    Realm,
+    /// This machine alone, and why, in the node's words; a node from
+    /// before it said says nothing.
+    Here(Option<String>),
+}
+
+/// Reads the mycelium of this machine alone through the worker socket
+/// at `socket`, as [`read_here`] does, and how far the node says the
+/// hold that asks reads: so one refused the realm is told from one whose
+/// read of it failed.
+///
+/// # Errors
+///
+/// As [`read_here`].
+pub fn read_roomed(socket: &Path, realm: &str, within: Duration) -> io::Result<(Mycelium, Reach)> {
     use std::io::{BufRead as _, Write as _};
     let stream = std::os::unix::net::UnixStream::connect(socket).map_err(|error| {
         io::Error::new(
@@ -445,7 +467,15 @@ pub fn read_here(socket: &Path, realm: &str, within: Duration) -> io::Result<Myc
         sessions.add(session);
     }
     let machines = cells["machines"].as_array().cloned().unwrap_or_default();
-    Ok(Mycelium::whole(realm, &[], sessions, &machines, &[], &[]))
+    let reach = if cells["whole"] == true {
+        Reach::Realm
+    } else {
+        Reach::Here(cells["alone"].as_str().map(str::to_owned))
+    };
+    Ok((
+        Mycelium::whole(realm, &[], sessions, &machines, &[], &[]),
+        reach,
+    ))
 }
 
 /// The most subjects a cell is held to declare, as the harness reads
