@@ -9041,6 +9041,75 @@ mod tests {
         );
     }
 
+    // #729 round 9 D: a worker's file was written at no mode, which keeps
+    // the mode of the file it lands on, so what a worker wrote over a file
+    // this machine runs was left for it to run. Its bytes land in a file
+    // nobody runs, read and written as the one before it was. And G's,
+    // which drove only an honest worker: whichever end's name sorts
+    // first, neither the mode it says nor its deletion is taken.
+    #[test]
+    fn a_workers_file_lands_with_no_run_bit_whatever_stood_there() {
+        use std::os::unix::fs::PermissionsExt;
+        const RUN: &str = "attachments/run.sh";
+        const NEW: &str = "attachments/new.sh";
+        let at = |machine: &Machine, path: &str| machine.places.quests.join(QUEST).join(path);
+        let mode = |machine: &Machine, path: &str| {
+            fs::metadata(at(machine, path))
+                .map(|held| held.permissions().mode() & 0o777)
+                .ok()
+        };
+        let run = |machine: &Machine, path: &str, mode: u32| {
+            fs::set_permissions(at(machine, path), fs::Permissions::from_mode(mode)).expect("set");
+        };
+        // One worker's name sorts before skiff's and one after.
+        for worker in ["kestrel", "tern"] {
+            let skiff = Machine::new("skiff");
+            let room = Machine::new(worker);
+            shared(&skiff, QUEST, "# Given\n");
+            skiff.write(RUN, "#!/bin/sh\necho skiff\n");
+            run(&skiff, RUN, 0o750);
+            skiff
+                .places
+                .give_to_write(worker, QUEST)
+                .expect("the quest given to write");
+            let mut near = skiff.exchange(&room).for_worker();
+            let mut far = room.exchange(&skiff);
+            talk(&mut near, &mut far);
+            assert_eq!(mode(&room, RUN), Some(0o750), "{worker} holds it as skiff");
+
+            room.write(RUN, "#!/bin/sh\necho room\n");
+            room.write(NEW, "#!/bin/sh\necho new\n");
+            run(&room, NEW, 0o755);
+            talk(&mut near, &mut far);
+            assert_eq!(
+                (skiff.read(RUN).as_deref(), skiff.read(NEW).as_deref()),
+                (
+                    Some("#!/bin/sh\necho room\n"),
+                    Some("#!/bin/sh\necho new\n")
+                ),
+                "what {worker} wrote comes home"
+            );
+            assert_eq!(
+                mode(&skiff, RUN),
+                Some(0o640),
+                "written over a file skiff runs, it is run by nobody, and read as it was"
+            );
+            assert_eq!(
+                mode(&skiff, NEW).map(|mode| mode & 0o111),
+                Some(0),
+                "and the mode {worker} says for a new file isn't taken"
+            );
+
+            fs::remove_file(at(&room, RUN)).expect("deleted by the worker");
+            talk(&mut near, &mut far);
+            assert_eq!(
+                skiff.read(RUN).as_deref(),
+                Some("#!/bin/sh\necho room\n"),
+                "nor is the deletion {worker} says"
+            );
+        }
+    }
+
     #[test]
     fn a_worker_claiming_every_change_is_judged_by_this_ends_own_record() {
         let skiff = Machine::new("skiff");
@@ -10665,6 +10734,120 @@ mod tests {
                 "{key} isn't asked: {wants:?}"
             );
         }
+    }
+
+    // #729 round 9 F: only as many of a worker's files as left eight
+    // asked at once were asked for, and the rest waited for the worker to
+    // say them again, as it does only of a file it writes again: of twenty
+    // plans a room wrote, twelve never came home on that link, nor were
+    // they waited on. The rest are asked in their turn, as a node's are.
+    // And G's, which drove only an honest worker: nothing comes of a
+    // second quest it was given only to read, nor of a file sent unasked.
+    #[test]
+    fn every_file_a_worker_wrote_is_asked_in_its_turn() {
+        const READ: &str = "QEST-20261026-IZH11J";
+        const UNASKED: &str = "plans/PLAN-20261204-UNASKD.md";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given to write\n");
+        shared(&skiff, READ, "# Given to read\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("one quest given to write");
+        skiff.places.give("tern", READ).expect("one given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(readme(&tern, READ).as_deref(), Some("# Given to read\n"));
+
+        let plans: Vec<String> = (0..20)
+            .map(|nth| format!("plans/PLAN-20261204-{nth:06}.md"))
+            .collect();
+        for plan in &plans {
+            tern.write(plan, &format!("# {plan}\n"));
+        }
+        fs::write(
+            tern.places.quests.join(READ).join("README.md"),
+            "# Written by its reader\n",
+        )
+        .expect("written");
+        talk(&mut near, &mut far);
+        let home = plans
+            .iter()
+            .filter(|plan| skiff.read(plan).is_some())
+            .count();
+        assert_eq!(
+            (home, near.waiting()),
+            (plans.len(), 0),
+            "every plan the worker wrote comes home on the one link, none still waited on"
+        );
+        assert_eq!(
+            readme(&skiff, READ).as_deref(),
+            Some("# Given to read\n"),
+            "and nothing of the quest it was given only to read"
+        );
+
+        let unasked = "# Never asked for\n";
+        let _ = near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: format!("record/{UNASKED}"),
+            state: holding(unasked.as_bytes()),
+            body: Some(STANDARD.encode(unasked)),
+            mode: None,
+        });
+        assert_eq!(skiff.read(UNASKED), None, "nor a file it sends unasked");
+    }
+
+    // #729 round 9 F: a worker's file said again while its ask was out was
+    // passed over, so one that changed as it crossed in pieces, whose later
+    // pieces then come under another hash and go astray, was never asked
+    // again on that link. It is asked again from its start, as a node's
+    // is, unless the hash said is the one its pieces cross under.
+    #[test]
+    fn a_workers_file_said_anew_while_asked_is_asked_from_its_start() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = "record/attachments/large.bin".to_owned();
+        let asked_whole = |near: &mut Exchange, body: &[u8]| {
+            near.hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), holding(body))]),
+            })
+            .expect("skiff hears what tern holds")
+            .iter()
+            .filter(|say| matches!(say, Say::Want { file, at: Some(0), .. } if *file == key))
+            .count()
+        };
+        let piece = usize::try_from(PIECE).expect("a piece fits");
+        let (first, second) = (vec![b'1'; 2 * piece], vec![b'2'; 2 * piece]);
+        assert_eq!(asked_whole(&mut near, &first), 1, "asked as first said");
+        assert_eq!(
+            asked_whole(&mut near, &second),
+            1,
+            "and again from its start, said under another hash while asked"
+        );
+        near.hear(Say::Piece {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: holding(&second),
+            at: 0,
+            len: 2 * PIECE,
+            body: STANDARD.encode(&second[..piece]),
+            mode: None,
+        })
+        .expect("its first piece staged");
+        assert_eq!(
+            asked_whole(&mut near, &second),
+            0,
+            "but it goes on, said under the hash its pieces cross under"
+        );
     }
 
     // A worker's copy off its hash is asked once again from its start, as
