@@ -1132,12 +1132,13 @@ struct Node {
     /// follow its words, and the first line it prints answers the ask.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     secret_asks_with: Option<Words>,
-    /// A JSON file saying how fast this machine's links together send
-    /// quests' files while the person is at it, such as
+    /// A JSON file saying how fast the links this node keeps together send
+    /// quests' files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
     /// "afterSeconds": 600, "mark": PATH, "seen": PATH, "call": [WORDS]}`,
     /// as `mycelium::link::share_pace` says; read once as the node starts.
-    /// Unnamed, shares go as fast as each link takes them.
+    /// Links other machines dial in run apart, and go unpaced. Unnamed,
+    /// shares go as fast as each link takes them.
     #[arg(long, value_name = "FILE")]
     pace_shares: Option<PathBuf>,
 }
@@ -1173,8 +1174,8 @@ fn pace_shares(file: Option<&Path>) -> io::Result<()> {
             |away| format!("{away} bytes a minute"),
         );
         tell!(
-            "mycelium: shares go at most {} bytes a minute while the person is at the \
-             machine and {away} while away, as {} says",
+            "mycelium: shares over this node's links go at most {} bytes a minute while the \
+             person is at the machine and {away} while away, as {} says",
             rates.here,
             file.display()
         );

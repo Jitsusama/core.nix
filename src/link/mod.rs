@@ -3872,10 +3872,15 @@ impl<S: Store> End<S> {
         let Some(pace) = share_pace::given().filter(|_| bytes > 0) else {
             return Ok(());
         };
-        // The pace may ask the call program, which can take seconds.
-        let owed = tokio::task::spawn_blocking(move || pace.owed(bytes))
-            .await
-            .map_err(io::Error::other)?;
+        // The pace may ask the call program, which can take seconds, so it
+        // is asked apart and the link keeps meanwhile.
+        let mut asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
+        let owed = loop {
+            tokio::select! {
+                owed = &mut asking => break owed.map_err(io::Error::other)?,
+                _ = keeping.tick() => self.send_machine(writing).await?,
+            }
+        };
         if owed.is_zero() {
             return Ok(());
         }
