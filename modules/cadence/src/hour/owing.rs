@@ -1474,7 +1474,7 @@ pub fn file_asking(
             // of the count, or a day after it went, answered or not, since
             // its claim has left the count by then whatever the mesh reads.
             Some(key) if key.starts_with(ruled::KEY) => e.open = e.last_to + DAY > now && !back(e),
-            _ if shown::named_and_gone(e, measures, now) => shown::close_fixed(e, now),
+            _ if shown::named_and_gone(e, measures, now) => shown::close_as_said(e, now),
             Some(key) if vanished(key, e, measures) && now >= e.last_to + DAY => {
                 e.open = false;
             }
@@ -2423,6 +2423,21 @@ mod tests {
             Some(crate::findings::shown::How::Fixed),
             "a holder's named fix went uncounted once its hold was forgotten"
         );
+        // One answered as needing no fix, as its holder is told it may be,
+        // closes counted so once its hold is forgotten.
+        let mut unneeded = Vec::new();
+        asked(&mut unneeded, &charged, 1000);
+        unneeded[0].shown.word = Some(Word {
+            said: Said::Unneeded("held on purpose.".to_owned()),
+            at: 2000,
+        });
+        asked(&mut unneeded, &forgotten, 5600);
+        assert_eq!(
+            unneeded[0].shown.ended.map(|e| e.how),
+            Some(crate::findings::shown::How::Unneeded),
+            "a holder's ask answered as needing no fix didn't close counted so once its \
+             hold was forgotten"
+        );
     }
 
     /// A hold forgotten with no hold line left at all closes its holder's
@@ -2456,7 +2471,8 @@ mod tests {
         let mut within = measure(HELD_BY_A_HOLD, Class::Ship, 10.0, Some(18.0));
         within.owner = "THEIRS".to_owned();
         let forgotten = format!(
-            "back in, or, its fix named, once its hold is forgotten: the first hour past {} \
+            "back in, or, its fix named or none needed, once its hold is forgotten: the first \
+             hour past {} \
              hours after it lifted, by a switch",
             crate::hour::measures::LIFTED_FOR / 3600
         );
