@@ -3784,7 +3784,17 @@ same trust the first words give it, naming a cell the asker could name there.
 The seed, its id with it, is left out where the link or words run
 past 4000 UTF-16 units, the most a session reads, and the first words
 alone stand, so a session of it started again can't tell it made its
-quest. Where a seed is sent, a `from` that isn't an address is left
+quest. Where the first words are told more than the work, as a rule's
+zone or the folder it begins in instead, the seed's `told`, a string,
+holds the same sentences, since a harness writes a seeded session's
+first words from the seed: it says them after the work, and one from
+before `told` leaves them out, as it leaves any key it doesn't know.
+They name what the asker named, as a place, so they are a seed as the
+rest is, never a command, and a `told` the node didn't add reads no
+differently, since any agent can start pi with one. One that would run
+past 4000 UTF-16 units stays as it was, said on the node's log, the
+first words alone saying it.
+Where a seed is sent, a `from` that isn't an address is left
 out of it, so a harness making the quest from the seed leaves the
 quest untied to that cell. What was left out is said once the session
 has started, naming the sprout by its id, the machine it started on
