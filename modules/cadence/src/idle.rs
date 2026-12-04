@@ -143,11 +143,12 @@ const QUOTED: usize = 160;
 /// quest's priority or its own park marker, which the harness's park
 /// workflow writes once it is idle (see `rests` and `Quiet::from`); a
 /// question it asked, while unanswered, holds its wake (`Quiet::from`'s
-/// `unasked`), and one its listing marks detached is spared its wake
-/// (`detached`, `tell::set_aside`), each still told of at two hours; so a
-/// park said only in words rests nothing. On 3 December VJYPRD, its seat moved to another
-/// session, answered "parked" in words, its quest still driving with it
-/// attached, and was woken again.
+/// `unasked`), and one its listing marks detached, or whose quest a live
+/// session on another machine carries on a sidequest beneath it, is
+/// spared its wake (`detached`, `tell::set_aside`), each still told of at
+/// two hours; so a park said only in words rests nothing. On 3 December
+/// VJYPRD, its seat moved to another session, answered "parked" in
+/// words, its quest still driving with it attached, and was woken again.
 const READ_BY: &str = "Cadence rests a session by its quest's priority or by the session's \
                        own park, which the harness makes once it is idle. A question it asked \
                        holds its wake while unanswered, and one its session listing marks \

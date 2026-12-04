@@ -482,16 +482,16 @@ fn running(q: &Quest, all: &[Cell], now: i64) -> bool {
     all.iter().any(|c| c.on(q) && c.runs(now))
 }
 
-/// Whether a cell of `all` other than `seat`, on `sidequest`, takes up its
-/// work at `now`: it runs, works or names a step of its own, and runs on
-/// a machine the node names and `seat` doesn't, as a seat's successor in
-/// a room does. A helper's tangent on the seat's own machine, the seat's
-/// own attachment, or a successor idle with no step holds nothing, so
-/// the seat's step is still counted.
+/// Whether a cell of `all` on `sidequest` takes up `seat`'s work at
+/// `now`: it runs, works or names a step of its own, and runs on a
+/// machine the node names and `seat` doesn't, as a seat's successor in a
+/// room does. A helper's tangent on the seat's own machine, or a
+/// successor idle with no step, holds nothing, so the seat's step is
+/// still counted; the seat's own attachment never carries, since the
+/// seat runs on its own machine.
 fn succeeds(seat: &Cell, sidequest: &Quest, all: &[Cell], now: i64) -> bool {
     all.iter().any(|c| {
-        c.address != seat.address
-            && c.on(sidequest)
+        c.on(sidequest)
             && c.runs(now)
             && (c.state == "busy" || c.next.is_some())
             && c.machine.is_some()
