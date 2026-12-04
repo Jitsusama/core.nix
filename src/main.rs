@@ -1134,10 +1134,10 @@ struct Node {
     secret_asks_with: Option<Words>,
     /// A JSON file saying how fast this machine's links together send
     /// quests' files while the person is at it, such as
-    /// `{"bytesPerMinute": 6000000, "afterSeconds": 600, "mark": PATH,
-    /// "seen": PATH, "call": [WORDS]}`, as `mycelium::link::share_pace`
-    /// says; read once as the node starts. Unnamed, shares go as fast as
-    /// each link takes them.
+    /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
+    /// "afterSeconds": 600, "mark": PATH, "seen": PATH, "call": [WORDS]}`,
+    /// as `mycelium::link::share_pace` says; read once as the node starts.
+    /// Unnamed, shares go as fast as each link takes them.
     #[arg(long, value_name = "FILE")]
     pace_shares: Option<PathBuf>,
 }
@@ -1162,12 +1162,17 @@ fn words_of(said: &str) -> Result<Words, String> {
 /// says while the person is at the machine, and says so.
 fn pace_shares(file: &Path) -> io::Result<()> {
     let settings = share_pace::Settings::read(file)?;
-    let per_minute = settings.bytes_per_minute;
-    let pace = share_pace::Pace::new(per_minute, Box::new(settings.presence()));
+    let rates = settings.rates();
+    let pace = share_pace::Pace::new(rates, Box::new(settings.presence()));
     if share_pace::give(pace) {
+        let away = rates.away.map_or_else(
+            || "unpaced".to_owned(),
+            |away| format!("{away} bytes a minute"),
+        );
         tell!(
-            "mycelium: shares go at most {per_minute} bytes a minute while the person is at \
-             the machine, as {} says",
+            "mycelium: shares go at most {} bytes a minute while the person is at the \
+             machine and {away} while away, as {} says",
+            rates.here,
             file.display()
         );
     }

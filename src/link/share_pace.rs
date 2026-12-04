@@ -8,8 +8,9 @@
 //! three minutes, on a line carrying about 11 Mbit/s up. So where the node
 //! is given a pace (`mycelium node --pace-shares`), every link it keeps
 //! sends a file's bytes only as one allowance across all of them earns
-//! them, while the person is there; while they are away, as fast as the
-//! line takes them.
+//! them: `bytesPerMinute` while the person is there, and while they are
+//! away `awayBytesPerMinute`, so agents' own sends keep room overnight,
+//! or as fast as the line takes them where it names none.
 //!
 //! The person is there while a mark file is, as an idle watcher keeps one
 //! while someone is at the machine; while the last minute a record of
@@ -73,6 +74,10 @@ pub struct Settings {
     /// The most every link together sends of files in a minute while the
     /// person is at the machine.
     pub bytes_per_minute: u64,
+    /// The most they send in a minute while the person is away; none
+    /// sends them unpaced then.
+    #[serde(default)]
+    pub away_bytes_per_minute: Option<u64>,
     /// How long after the record of their minutes last saw them they
     /// still count as there, in seconds.
     #[serde(default = "after")]
@@ -114,7 +119,19 @@ impl Settings {
         if settings.bytes_per_minute == 0 {
             return Err(invalid("bytesPerMinute is 0".to_owned()));
         }
+        if settings.away_bytes_per_minute == Some(0) {
+            return Err(invalid("awayBytesPerMinute is 0".to_owned()));
+        }
         Ok(settings)
+    }
+
+    /// The rates these settings pace at.
+    #[must_use]
+    pub fn rates(&self) -> Rates {
+        Rates {
+            here: self.bytes_per_minute,
+            away: self.away_bytes_per_minute,
+        }
     }
 
     /// Whether the person is at the machine, as these settings tell.
@@ -260,13 +277,6 @@ impl Allowance {
         owed
     }
 
-    /// Lets what is owed go and starts afresh from `now`, as while the
-    /// person is away, when nothing waits.
-    pub fn spare(&mut self, now: Duration) {
-        self.held = 0;
-        self.filled_at = now;
-    }
-
     /// The most it holds unspent: what [`MOST_HELD`] earns, a byte at
     /// least.
     fn most(&self) -> i128 {
@@ -294,31 +304,54 @@ impl Allowance {
     }
 }
 
-/// The pace every link of this process sends files at: one allowance,
-/// spent only while the person is at the machine.
+/// The most every link together sends of files in a minute: while the
+/// person is at the machine, and while they are away, where `away` is
+/// none when nothing paces them then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rates {
+    /// While the person is there.
+    pub here: u64,
+    /// While they are away.
+    pub away: Option<u64>,
+}
+
+impl Rates {
+    /// The rate while the person is there or not, as `here` says.
+    fn of(self, here: bool) -> Option<u64> {
+        if here { Some(self.here) } else { self.away }
+    }
+}
+
+/// The pace every link of this process sends files at: one allowance at a
+/// time, the person's while they are there and the one for while they are
+/// away otherwise, each begun afresh as they come or go.
 pub struct Pace {
     began: Instant,
+    rates: Rates,
     state: Mutex<State>,
 }
 
 /// A pace's state, behind its lock.
 struct State {
     presence: Box<dyn Presence>,
-    allowance: Allowance,
+    allowance: Option<Allowance>,
     asked_at: Option<Duration>,
     here: bool,
 }
 
 impl Pace {
-    /// Sends paced to `per_minute` while `presence` says the person is
-    /// at the machine.
+    /// Sends paced to `rates` as `presence` says the person is at the
+    /// machine or away.
     #[must_use]
-    pub fn new(per_minute: u64, presence: Box<dyn Presence>) -> Self {
+    pub fn new(rates: Rates, presence: Box<dyn Presence>) -> Self {
         Self {
             began: Instant::now(),
+            rates,
             state: Mutex::new(State {
                 presence,
-                allowance: Allowance::new(per_minute, Duration::ZERO),
+                allowance: rates
+                    .away
+                    .map(|per_minute| Allowance::new(per_minute, Duration::ZERO)),
                 asked_at: None,
                 here: false,
             }),
@@ -343,14 +376,22 @@ impl Pace {
             .asked_at
             .is_none_or(|asked| now.saturating_sub(asked) >= ASKED_EVERY)
         {
-            state.here = state.presence.here();
+            let here = state.presence.here();
             state.asked_at = Some(now);
+            // What one rate owed is let go as the other begins, so the
+            // person coming back waits on nothing sent while away.
+            if here != state.here {
+                state.here = here;
+                state.allowance = self
+                    .rates
+                    .of(here)
+                    .map(|per_minute| Allowance::new(per_minute, now));
+            }
         }
-        if !state.here {
-            state.allowance.spare(now);
-            return Duration::ZERO;
-        }
-        state.allowance.take(bytes, now)
+        state
+            .allowance
+            .as_mut()
+            .map_or(Duration::ZERO, |allowance| allowance.take(bytes, now))
     }
 }
 
@@ -373,12 +414,12 @@ pub fn given() -> Option<&'static Pace> {
 /// length, or none for what carries no file.
 #[must_use]
 pub fn carried(say: &Say) -> u64 {
-    let body = match say {
-        Say::Piece { body, .. }
-        | Say::File {
-            body: Some(body), ..
-        } => body,
-        _ => return 0,
+    let (Say::Piece { body, .. }
+    | Say::File {
+        body: Some(body), ..
+    }) = say
+    else {
+        return 0;
     };
     u64::try_from(body.len()).unwrap_or(u64::MAX)
 }
@@ -412,7 +453,9 @@ mod tests {
         }
     }
 
-    fn told(here: bool) -> (Pace, Arc<AtomicBool>, Arc<AtomicUsize>) {
+    /// A pace at [`RATE`] while the person is there and `away` while not,
+    /// with a person there as long as the flag it hands back says.
+    fn told(here: bool, away: Option<u64>) -> (Pace, Arc<AtomicBool>, Arc<AtomicUsize>) {
         let (flag, asked) = (
             Arc::new(AtomicBool::new(here)),
             Arc::new(AtomicUsize::new(0)),
@@ -421,7 +464,8 @@ mod tests {
             here: Arc::clone(&flag),
             asked: Arc::clone(&asked),
         };
-        (Pace::new(RATE, Box::new(presence)), flag, asked)
+        let rates = Rates { here: RATE, away };
+        (Pace::new(rates, Box::new(presence)), flag, asked)
     }
 
     #[test]
@@ -461,26 +505,38 @@ mod tests {
 
     #[test]
     fn nothing_waits_while_the_person_is_away_and_nothing_is_owed_after() {
-        let (pace, flag, _) = told(false);
+        let (pace, flag, _) = told(false, None);
         assert_eq!(pace.owed_at(10_000_000, at(0)), Duration::ZERO);
         assert_eq!(pace.owed_at(10_000_000, at(0)), Duration::ZERO);
         flag.store(true, Ordering::SeqCst);
-        // What went while away is owed for nothing once they're back: a
-        // second earns 100, and the send past it waits for its debt alone.
+        // What went while away is owed for nothing once they're back: the
+        // person's allowance begins empty as they come, and the send past
+        // their first waits for that first's 200 alone.
         assert_eq!(pace.owed_at(200, at(1)), Duration::ZERO);
-        assert_eq!(pace.owed_at(1, at(1)), at(1));
+        assert_eq!(pace.owed_at(1, at(1)), at(2));
+    }
+
+    #[test]
+    fn sends_wait_on_the_away_rate_while_the_person_is_away() {
+        let (pace, flag, _) = told(false, Some(12 * RATE));
+        assert_eq!(pace.owed_at(12 * RATE, at(0)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(0)), at(60));
+        flag.store(true, Ordering::SeqCst);
+        // Coming back, the away rate's debt is let go for the person's.
+        assert_eq!(pace.owed_at(RATE, at(1)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(1)), at(60));
     }
 
     #[test]
     fn sends_wait_while_the_person_is_there() {
-        let (pace, _, _) = told(true);
+        let (pace, _, _) = told(true, Some(12 * RATE));
         assert_eq!(pace.owed_at(6_000, at(0)), Duration::ZERO);
         assert_eq!(pace.owed_at(1, at(0)), at(60));
     }
 
     #[test]
     fn the_person_is_asked_no_oftener_than_a_second() {
-        let (pace, _, asked) = told(true);
+        let (pace, _, asked) = told(true, None);
         for millis in [0, 200, 400, 999] {
             pace.owed_at(1, Duration::from_millis(millis));
         }
@@ -540,13 +596,22 @@ mod tests {
     #[test]
     fn settings_are_read_as_the_flag_names_them() {
         let read = settings(
-            r#"{"bytesPerMinute": 6000000, "mark": "/run/mark", "seen": "/s", "call": ["c", "--x"]}"#,
+            r#"{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000, "mark": "/run/mark",
+                "seen": "/s", "call": ["c", "--x"]}"#,
         )
         .expect("settings");
+        assert_eq!(
+            read.rates(),
+            Rates {
+                here: 6_000_000,
+                away: Some(40_000_000)
+            }
+        );
         assert_eq!(
             read,
             Settings {
                 bytes_per_minute: 6_000_000,
+                away_bytes_per_minute: Some(40_000_000),
                 after_seconds: AFTER,
                 mark: Some(PathBuf::from("/run/mark")),
                 seen: Some(PathBuf::from("/s")),
@@ -559,6 +624,7 @@ mod tests {
     fn settings_of_no_rate_or_an_unknown_word_are_refused() {
         for text in [
             r#"{"bytesPerMinute": 0}"#,
+            r#"{"bytesPerMinute": 6000, "awayBytesPerMinute": 0}"#,
             r#"{"bytesPerMinute": 6000, "pace": 1}"#,
             "{}",
         ] {
@@ -571,6 +637,7 @@ mod tests {
     fn calling(words: &[&str]) -> AtTheMachine {
         Settings {
             bytes_per_minute: RATE,
+            away_bytes_per_minute: None,
             after_seconds: AFTER,
             mark: None,
             seen: None,
@@ -603,6 +670,7 @@ mod tests {
         let (mark, seen) = (dir.path().join("mark"), dir.path().join("seen"));
         let mut presence = Settings {
             bytes_per_minute: RATE,
+            away_bytes_per_minute: None,
             after_seconds: AFTER,
             mark: Some(mark.clone()),
             seen: Some(seen.clone()),
