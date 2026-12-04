@@ -50,6 +50,8 @@ struct Held {
     /// How removing a machine's presence fails, while it does, as a
     /// folder the account can't write does.
     removes_fail: Option<io::ErrorKind>,
+    /// How many removals of a machine's presence have failed so.
+    removes_failed: usize,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
@@ -271,6 +273,11 @@ impl Memory {
     /// as `failing` says.
     pub fn fail_removes(&self, failing: bool) {
         self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// How many removals of a machine's presence have failed.
+    pub fn removes_failed(&self) -> usize {
+        self.held().removes_failed
     }
 
     /// Has the carries told read again with no change told, as a failure
@@ -779,6 +786,7 @@ impl Store for Memory {
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()> {
         let mut held = self.held();
         if let Some(kind) = held.removes_fail {
+            held.removes_failed += 1;
             return Err(io::Error::new(kind, "the presence can't be removed"));
         }
         if held.carries(session, machine) {
