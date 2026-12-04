@@ -71,7 +71,7 @@ const WAITING: [&str; 3] = ["queued", "bench", "someday"];
 /// By 04:32 on 1 December V48DDA had been woken five times since parking
 /// its quest on the bench at 20:32, answering the same each time, a turn
 /// each. Its status alone never rests it, so a cell on a quest blocked is
-/// still woken to park saying so, and its orchestrator told; and an ended
+/// still woken to park with a note, and its orchestrator told; and an ended
 /// quest keeps the priority it had, so one concluded or retired never
 /// rests, its cell woken to park as it ended. A cell whose next step is
 /// dated is not left alone once its start comes until it is woken to it
@@ -139,13 +139,15 @@ pub const WORKS_AT_MOST: i64 = 3600;
 /// How much of a next step a wake quotes back to its session.
 const QUOTED: usize = 160;
 
-/// What a wake says of how its answer is read: by the quest's README and
-/// its session listing (see `rests` and `detached`), so a park said only in
-/// words rests nothing. On 3 December VJYPRD, its seat moved to another
-/// session, answered "parked" in words, its quest still driving with it
-/// attached, and was woken again.
-const READ_BY: &str = "Cadence reads the quest's priority and session listing, not an \
-                       answer's words, so a park said only in words is woken again.";
+/// What a wake says of how its answer is read: by the quest's README, its
+/// session listing and the session's own park marker (see `rests`,
+/// `detached` and `Quiet::from`), so a park said only in words rests
+/// nothing. On 3 December VJYPRD, its seat moved to another session,
+/// answered "parked" in words, its quest still driving with it attached,
+/// and was woken again.
+const READ_BY: &str = "Cadence rests a session by its quest's priority, its session listing \
+                       or the session's own park, not by an answer's words, so a park said \
+                       only in words rests nothing.";
 
 /// A session, as far as waking it or telling of its idleness needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -553,9 +555,10 @@ fn wakes(
                 "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no \
                  next step: {how}. Take up its next piece now, and focus a plan whose next \
                  item says it, so it can be woken to it. If it waits on someone, run `quest \
-                 park` with a note saying on whom or on what; if nothing is left, `quest \
-                 park` saying so; if its work moved to another session, `quest \
-                 session-detach` this one. {READ_BY} Answer this with re, saying which. \
+                 park` with a note saying on whom or on what, which rests the quest for \
+                 every session on it; if nothing is left, `quest park` saying so; if its \
+                 work moved to another session, `quest session-detach` this one. {READ_BY} \
+                 Answer this with re, saying which. \
                  {ANSWERS_GO} {by} hears of it at two hours idle.",
                 address = s.address,
                 quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
@@ -563,9 +566,11 @@ fn wakes(
         } else {
             format!(
                 "{address}: this session has sat idle {h} h {m:02} min with a next step of \
-                 its own, \"{next}\": {how}. Take it up now. If it waits on someone or on its \
-                 work, run `quest park` with a note saying on what; if it is another's, hand \
-                 it to them by name. {READ_BY} Answer this with re, saying which. \
+                 its own, \"{next}\": {how}. Take it up now. If it waits on someone, run \
+                 `quest park` with a note saying on whom, which rests the quest for every \
+                 session on it; if it waits on work it runs in the background, say so and \
+                 when it ends, not parking; if it is another's, hand it to them by name. \
+                 {READ_BY} Answer this with re, saying which. \
                  {ANSWERS_GO} {by} hears of it at two hours idle.",
                 address = s.address,
                 next = quoted(next),

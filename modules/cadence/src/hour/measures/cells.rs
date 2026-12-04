@@ -55,7 +55,7 @@ pub fn quest(readme: &str) -> Option<Quest> {
         parent: field(front, "parent")
             .filter(|p| !p.is_empty() && *p != "null")
             .map(str::to_owned),
-        sidequest: field(front, "kind") == Some("sidequest"),
+        sidequest: field(front, "kind").map(|k| k.trim_matches(['"', '\''])) == Some("sidequest"),
         routes: routes(readme),
         attached: attached(front),
     })
@@ -436,7 +436,7 @@ fn unrun(
             && realms.contains(q.realm.as_str())
     }) {
         let of_quest = of(q);
-        if of_quest.iter().any(|c| c.runs(now)) || carried(&q.id, quests, &runs, CARRIED_DEPTH) {
+        if of_quest.iter().any(|c| c.runs(now)) || carried(q, quests, &runs, CARRIED_DEPTH) {
             continue;
         }
         let named = short_id(&q.id);
@@ -467,18 +467,29 @@ fn unrun(
 /// successors rarely passes two, and a bound keeps a parent cycle finite.
 const CARRIED_DEPTH: usize = 8;
 
-/// Whether a live cell runs a sidequest beneath `id`, through sidequests
-/// alone. A room successor starts on a sidequest under the quest it
-/// carries on, while the old seat lives, and the node names the sidequest
-/// as its quest: at 16:11 on 3 December KP0L6A's, V6XBU7's and D9TU7M's
-/// quests read as every cell ended, each with a live successor one level
-/// down. A subquest is work of its own, so its cell carries only itself.
-fn carried(id: &str, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth: usize) -> bool {
+/// Whether a live cell runs a sidequest beneath `quest`, through active
+/// sidequests of its own realm alone. A room successor starts on a
+/// sidequest under the quest it carries on, while the old seat lives, and
+/// the node names the sidequest as its quest: at 16:11 on 3 December
+/// KP0L6A's, V6XBU7's and D9TU7M's quests read as every cell ended, each
+/// with a live successor one level down. A subquest is work of its own,
+/// so its cell carries only itself; a concluded sidequest's lingering cell
+/// carries nothing, as an idle cell outlives its quest. A parent is
+/// matched by its short id, as a short-minted sidequest may name it.
+fn carried(quest: &Quest, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth: usize) -> bool {
+    let beneath = |s: &&Quest| {
+        s.sidequest
+            && s.status == "active"
+            && s.realm == quest.realm
+            && s.parent
+                .as_deref()
+                .is_some_and(|p| short_id(p) == short_id(&quest.id))
+    };
     depth > 0
         && quests
             .iter()
-            .filter(|s| s.sidequest && s.parent.as_deref() == Some(id))
-            .any(|s| runs(s) || carried(&s.id, quests, runs, depth - 1))
+            .filter(beneath)
+            .any(|s| runs(s) || carried(s, quests, runs, depth - 1))
 }
 
 /// How long after a pi host starts the node may still be missing its
@@ -720,9 +731,13 @@ pub(super) mod tests {
             None,
             "a README with no id said a quest"
         );
-        let side =
-            quest("---\nid: QEST-2\nkind: sidequest\nparent: QEST-1\n---\n").expect("a quest");
-        assert!(side.sidequest, "a sidequest's kind wasn't read: {side:?}");
+        for kind in ["sidequest", "\"sidequest\"", "'sidequest'"] {
+            let side = quest(&format!(
+                "---\nid: QEST-2\nkind: {kind}\nparent: QEST-1\n---\n"
+            ))
+            .expect("a quest");
+            assert!(side.sidequest, "a sidequest's kind wasn't read: {side:?}");
+        }
     }
 
     #[test]
@@ -743,6 +758,15 @@ pub(super) mod tests {
             ended("TTTTTT"),
             cell("VVVVVV", "busy", "VVVVVV"),
             ended("DDDDDD"),
+            cell("XXXXXX", "busy", "XXXXXX"),
+            ended("FFFFFF"),
+            cell("YYYYYY", "busy", "YYYYYY"),
+            ended("GGGGGG"),
+            cell("ZZZZZZ", "busy", "ZZZZZZ"),
+            ended("MMMMMM"),
+            ended("NNNNNN"),
+            ended("RRRRRR"),
+            cell("OOOOOO", "busy", "OOOOOO"),
             ended("WWWWWW"),
         ])];
         let under = |short: &str, parent: &str, sidequest: bool| {
@@ -761,6 +785,33 @@ pub(super) mod tests {
             under("VVVVVV", "TTTTTT", true),
             quest_of("DDDDDD", "active", "driving", None),
             under("WWWWWW", "DDDDDD", true),
+            // No cell of its own, carried all the same.
+            quest_of("EEEEEE", "active", "driving", None),
+            under("XXXXXX", "EEEEEE", true),
+            // A concluded sidequest's lingering cell carries nothing.
+            quest_of("FFFFFF", "active", "driving", None),
+            {
+                let mut q = under("YYYYYY", "FFFFFF", true);
+                q.status = "concluded".to_owned();
+                q
+            },
+            // Nor does one in another realm.
+            quest_of("GGGGGG", "active", "driving", None),
+            {
+                let mut q = under("ZZZZZZ", "GGGGGG", true);
+                q.realm = "home".to_owned();
+                q
+            },
+            // Two sidequests naming each other end, each counted.
+            under("MMMMMM", "NNNNNN", true),
+            under("NNNNNN", "MMMMMM", true),
+            // A parent named by its short id carries.
+            quest_of("RRRRRR", "active", "driving", None),
+            {
+                let mut q = under("OOOOOO", "RRRRRR", true);
+                q.parent = Some("RRRRRR".to_owned());
+                q
+            },
         ];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
         assert_eq!(
@@ -769,9 +820,19 @@ pub(super) mod tests {
                 "BBBBBB driving, every cell ended · ORCH",
                 "DDDDDD driving, every cell ended · ORCH",
                 "WWWWWW active, every cell ended · ORCH",
+                "FFFFFF driving, every cell ended · ORCH",
+                "GGGGGG driving, every cell ended · ORCH",
+                "MMMMMM active, every cell ended · ORCH",
+                "NNNNNN active, every cell ended · ORCH",
             ],
-            "a quest a sidequest's live cell carries, one or two deep, counted, or one \
-             a subquest's or an ended sidequest's cell runs didn't"
+            "a quest a sidequest's live cell carries, one or two deep or by a short id, \
+             counted, or one a subquest's, an ended, concluded or other realm's \
+             sidequest's cell runs didn't, or a parent cycle didn't end"
+        );
+        let never = &measure(&all, "quests-without-cells").behind;
+        assert!(
+            !never.iter().any(|l| l.starts_with("EEEEEE")),
+            "a quest with no cell of its own wasn't carried by its sidequest's: {never:?}"
         );
     }
 

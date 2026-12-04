@@ -96,16 +96,6 @@ const FOLDS: &[(&str, &[Pattern])] = &[
         &[&[&["budget"], &["arithmetic", "not measured", "unmeasured"]]],
     ),
     (
-        BAD_VALUE,
-        &[&[&[
-            "drops more than itself",
-            "spoils more than itself",
-            "spoils the whole",
-            "drops the whole",
-            "fails the whole",
-        ]]],
-    ),
-    (
         TEST_PASSES_UNDONE,
         &[
             &[
@@ -232,6 +222,12 @@ const FOLDS: &[(&str, &[Pattern])] = &[
         UNSENT,
         &[&[&["unseen", "unheard", "fyi", "wake", "journaled, never shown"]]],
     ),
+    // Last, as its words name a consequence many causes share: a timeout
+    // or an error that fails a whole suite folds by its cause first.
+    (
+        BAD_VALUE,
+        &[&[&["drops more than itself", "spoils the whole"]]],
+    ),
 ];
 
 /// The class `plain`, a cause written plain and lower case, is folded
@@ -349,7 +345,6 @@ mod tests {
             "a fractional memory_full spoils the whole kept_lively",
             BAD_VALUE,
         ),
-        ("an absent optional /tmp fails the whole suite", BAD_VALUE),
     ];
 
     #[test]
@@ -409,6 +404,8 @@ mod tests {
             ("a fix on the error path, not its twin", TWIN),
             ("a flaky check under a busy builder", TIMING),
             ("the docs say more than the code does", WORDS_DIFFER),
+            ("a timeout spoils the whole suite", TIMING),
+            ("a torn listing spoils the whole page", ERROR_READ_EMPTY),
         ] {
             assert_eq!(fold(said), class, "{said:?} folded into the wrong class");
         }

@@ -73,18 +73,22 @@ fn a_class_owned_apart_by_repository_goes_to_each_repositorys_owner() {
 }
 
 /// On 3 December the keeper was asked of a bad value dropping more than
-/// itself, unfolded, on three mycelium changes and one of the harness's;
-/// folded, mycelium's go to its owner, and the harness's one is under the
-/// bar.
+/// itself, unfolded, on three mycelium changes and one of the harness's,
+/// each said in those words; folded as the hour folds what was said,
+/// mycelium's go to its owner, and the harness's one is under the bar.
 #[test]
 fn a_bad_value_on_mycelium_goes_to_its_owner_not_the_keeper() {
+    let said = "a bad value drops more than itself";
     let cases = [
         "mycelium#520",
         "mycelium#561",
         "mycelium#571",
         "agentic-harness.pi#2248",
     ]
-    .map(|change| case("a bad value drops more than itself", change, 100));
+    .map(|change| Case {
+        said: said.to_owned(),
+        ..case(&fold(said), change, 100)
+    });
     assert_eq!(
         keys(&cases),
         [(
