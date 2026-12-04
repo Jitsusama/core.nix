@@ -33,9 +33,10 @@ fn main() {
     );
     // Held short of the five seconds the system's unit gives a stop before
     // it kills the guard (nixos.nix's TimeoutStopSec), which a stop slower
-    // than that would never reach. The account's unit gives one second,
-    // too near the stop's own half second to time on a busy host, so
-    // serve.rs holds the guard's patience under it where it's set.
+    // than that would never reach. The account's unit gives three seconds,
+    // which the stop's patience and its closing of as many as 1,024
+    // fanotify groups, 2.5 ms each, come too near to time on a busy host,
+    // so serve.rs holds them under it where they're set.
     let told = test_pace::Timed::start().short_of(Duration::from_secs(5));
     let pid = libc::pid_t::try_from(child.id()).unwrap();
     // SAFETY: kill takes a pid and a signal and touches no memory.

@@ -253,16 +253,12 @@ const ACCOUNT_STOP_TIMEOUT: Duration = Duration::from_secs(3);
 #[cfg(target_os = "linux")]
 const LEAVING_A_GROUP_MICROS: u64 = 2_500;
 
-/// The most groups the guard holds where core sets the account's limit:
-/// half of the 2,048 nixos.nix gives it.
-#[cfg(target_os = "linux")]
-const MOST_GROUPS_HELD: u64 = 1_024;
-
 /// How long the guard takes to leave once the stop is let through, with
 /// as many groups as it may hold. With 500 ms of patience and no room for
 /// this, systemd killed the guard at a switch on 4 December.
 #[cfg(target_os = "linux")]
-const LEAVING: Duration = Duration::from_micros(LEAVING_A_GROUP_MICROS * MOST_GROUPS_HELD);
+const LEAVING: Duration =
+    Duration::from_micros(LEAVING_A_GROUP_MICROS * crate::opens::MOST_GROUPS_EVER as u64);
 
 // The patience, a look to see the stop, a look to let it through and the
 // guard's leaving fit under the account's unit's timeout, said where

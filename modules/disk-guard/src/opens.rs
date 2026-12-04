@@ -74,15 +74,26 @@ const MAX_HANDLE: usize = 128;
 /// keep room for theirs.
 pub const MOST_GROUPS: usize = 64;
 
+/// The most groups a watch makes however many the account may hold: half
+/// of the 2,048 nixos.nix gives it. Each takes the kernel about 2.2 ms to
+/// close as the guard leaves, which its stop's timeout must leave room
+/// for (`serve.rs`), so a higher limit isn't taken up.
+pub const MOST_GROUPS_EVER: usize = 1_024;
+
 /// Half the fanotify groups this account may hold, or [`MOST_GROUPS`] where
 /// the limit can't be read.
 fn most_groups() -> usize {
+    most_of(std::fs::read_to_string("/proc/sys/fs/fanotify/max_user_groups").ok())
+}
+
+/// Half of `limit`, the account's fanotify groups as the kernel says it,
+/// at most [`MOST_GROUPS_EVER`].
+fn most_of(limit: Option<String>) -> usize {
     // A kernel that doesn't say its limit still holds the default of 128, so
     // an unread limit falls back to half of that rather than to nothing.
-    std::fs::read_to_string("/proc/sys/fs/fanotify/max_user_groups")
-        .ok()
+    limit
         .and_then(|limit| limit.trim().parse::<usize>().ok())
-        .map_or(MOST_GROUPS, |limit| (limit / 2).max(1))
+        .map_or(MOST_GROUPS, |limit| (limit / 2).clamp(1, MOST_GROUPS_EVER))
 }
 
 /// How many of `groups` mark under a filesystem id.
@@ -514,6 +525,25 @@ mod tests {
     use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
     const HANDLE: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    #[test]
+    fn a_limit_past_what_a_stop_can_close_is_held_to_it() {
+        assert_eq!(
+            super::most_of(Some("4096\n".to_owned())),
+            super::MOST_GROUPS_EVER,
+            "a limit of 4,096 took more groups than a stop leaves room to close"
+        );
+        assert_eq!(
+            super::most_of(Some("2048\n".to_owned())),
+            1_024,
+            "core's own limit wasn't halved"
+        );
+        assert_eq!(
+            super::most_of(None),
+            super::MOST_GROUPS,
+            "an unread limit didn't fall back"
+        );
+    }
 
     /// A group under `fsid` that holds `/dev/null` rather than fanotify.
     fn stand_in(fsid: Option<[u8; 8]>) -> super::Group {
