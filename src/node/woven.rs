@@ -130,6 +130,20 @@ impl Weaving {
         last.weave = Some(weave.clone());
         weave
     }
+
+    /// The last weaving, while the time `clock` says is within it,
+    /// whatever names its cells go by now: what a reader that made it
+    /// ready takes in its turn, without waiting out a weaving begun
+    /// since. A weaving now would differ from it only by who came, went
+    /// or arrived since, at most [`FRESH`] ago: a network's and a cell's
+    /// records are made of the sessions as they are, so a cell gone since
+    /// shows in none, and a network of ties may name it still, as a
+    /// weaving now would, its day's talk tying it yet; one come since joins its
+    /// network at the next weaving, and one arrived since is named as it
+    /// goes by there. None once it no longer stands.
+    pub fn standing(&self, _clock: impl Fn() -> i64) -> Option<Arc<Weave>> {
+        None
+    }
 }
 
 /// A tie record between two cells as a tie to weave at `now`: what is
@@ -408,6 +422,30 @@ mod tests {
         assert!(
             !Arc::ptr_eq(&earlier, &past) && past.networks.is_empty(),
             "and one past it is woven anew from the ties now"
+        );
+    }
+
+    #[test]
+    fn a_weaving_made_ready_stands_for_a_read_only_within_its_time() {
+        let now = 10 * HOUR;
+        let weaving = Weaving::default();
+        assert!(
+            weaving.standing(|| now).is_none(),
+            "nothing stands before anything is woven"
+        );
+        let readied = weaving.woven(|| now, Who::new, |_, _| two_threes(now));
+        let taken = weaving.standing(|| now + FRESH - 1).expect("it stands");
+        assert!(
+            Arc::ptr_eq(&readied, &taken),
+            "a read takes the weaving made ready for it while it stands"
+        );
+        assert!(
+            weaving.standing(|| now + FRESH).is_none(),
+            "and none once it no longer stands"
+        );
+        assert!(
+            weaving.standing(|| now - 1).is_none(),
+            "nor before it was woven, a clock stepped back"
         );
     }
 

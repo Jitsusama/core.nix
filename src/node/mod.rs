@@ -42040,4 +42040,41 @@ esac
             "the-cutter\n"
         );
     }
+
+    #[tokio::test]
+    async fn a_get_or_a_list_takes_the_weaving_made_ready_though_a_session_came_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let presence = |session: &str, address: &str| {
+            json!({"session": session, "addresses": [address], "groups": [],
+                   "busy": true, "state": "working",
+                   "at": jiff::Timestamp::now().to_string()})
+        };
+        let store = Memory::default();
+        store.start_here("s-kelp", presence("s-kelp", "KELP01"), true);
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let shared = holding_skiff(dir.path(), store.clone(), None, processes);
+        shared.read_sessions();
+        let now = || jiff::Timestamp::now().as_millisecond();
+        daemon::Holds::ready(&shared, network::KIND);
+        let readied = shared.weaving.standing(now).expect("a weaving made ready");
+        // A session comes between the readying and the read, as a busy
+        // realm's do; the read follows within the few seconds a weaving
+        // stands.
+        store.start_here("s-tern", presence("s-tern", "TERN01"), true);
+        shared.read_sessions();
+        for kind in [network::KIND, cell::KIND, woven::KIND] {
+            daemon::Holds::read_records(&shared, kind).expect("a kind the node holds");
+            let taken = shared.weaving.standing(now).expect("a weaving standing");
+            assert!(
+                Arc::ptr_eq(&readied, &taken),
+                "a read of {kind} takes the weaving made ready, weaving none anew"
+            );
+        }
+        daemon::Holds::records(&shared, network::KIND).expect("the networks");
+        let watched = shared.weaving.standing(now).expect("a weaving standing");
+        assert!(
+            !Arc::ptr_eq(&readied, &watched),
+            "where a watch's records, a session come since, are woven anew"
+        );
+    }
 }

@@ -101,6 +101,14 @@ pub trait Holds: Send + Sync + 'static {
     /// one of the [`MAKING_AT_ONCE`] turns: those waiting on it then hold
     /// no turn, which a get or a list of any other kind takes meanwhile.
     fn ready(&self, _kind: &str) {}
+    /// Every record of `kind` it holds, as a get or a list reads it in
+    /// its turn once [`Holds::ready`] has made ready what they share: of
+    /// what was made ready while that stands, so a get or a list makes
+    /// nothing anew in its turn where a watch's records would. A watch
+    /// reads [`records`](Holds::records), which this is unless it says.
+    fn read_records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+        self.records(kind)
+    }
 }
 
 /// `records` in the order `kind`'s are listed: by key, or newest first
