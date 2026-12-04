@@ -1074,9 +1074,10 @@ mod tests {
     }
 
     // The same round as the first: the link counting them is one whose ask
-    // has been out too long, by when the line is kept the person's.
+    // is out, so the line is kept the person's, and what the away rate
+    // held is left for their rate's allowance.
     #[test]
-    fn bytes_counted_unasked_while_an_ask_is_out_too_long_go_at_the_persons_rate() {
+    fn bytes_counted_unasked_leave_the_away_rate_for_the_persons_while_an_ask_is_out() {
         use std::sync::mpsc;
         let (asked, asking) = mpsc::channel();
         let (answer, answering) = mpsc::channel();
@@ -1105,7 +1106,7 @@ mod tests {
                 pace.owed_unasked_at(1, at(46))
             ),
             (Duration::ZERO, at(60)),
-            "bytes counted unasked go at the person's rate once an ask is out too long"
+            "bytes counted unasked leave the away rate for the person's while an ask is out"
         );
         answer.send(true).expect("the link waits on its answer");
         slow.join().expect("the link that asked");
