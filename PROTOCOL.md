@@ -932,8 +932,12 @@ the copy as it stands is taken, landing as a plain file whatever mode it
 says. One that is the copy of this machine's the worker last said it
 held, this machine's having changed since, holds nothing new: it is
 neither asked for nor put beside, and this machine's is said newer
-where the worker's version isn't older already. One written apart from this machine's copy is read whole, and
-folds in where it only adds to it. The worker's journey is merged by
+where the worker's version isn't older already. That holds only while
+the worker's version doesn't follow this machine's: one that does was
+written on this machine's copy, a return to those bytes on purpose,
+and is asked for as any change is. One written apart from this
+machine's copy is read whole, and folds in where it only adds to it.
+The worker's journey is merged by
 entry against this machine's journey as the worker last said it held
 it on this link, adding the worker's new entries and taking none of
 this machine's out, so an entry taken out or reworded here since stays

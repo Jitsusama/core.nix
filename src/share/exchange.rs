@@ -1094,9 +1094,12 @@ impl Exchange {
             }
             // One only behind is never asked for: where its version
             // isn't older already, this end's is said newer instead.
-            if only_behind(&ledger, &self.other, key, theirs) {
-                let ours = ledger.state_of(key).version;
-                if ours.against(&theirs.version) != Standing::Newer {
+            // One whose version follows this end's was written on this
+            // end's copy, so it is a change, and asked for as any is.
+            let ours = ledger.state_of(key).version;
+            let standing = ours.against(&theirs.version);
+            if standing != Standing::Older && only_behind(&ledger, &self.other, key, theirs) {
+                if standing != Standing::Newer {
                     beside.insert(key.clone(), theirs.version.clone());
                 }
                 continue;
