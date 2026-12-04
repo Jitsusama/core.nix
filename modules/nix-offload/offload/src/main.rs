@@ -2455,6 +2455,20 @@ fn none_answered(lending: bool) -> Failure {
     unsent("no builder or evaluator answered")
 }
 
+/// How a changed-checks run ends that a machine that builds for itself
+/// didn't run, its shell not started or its turns all held: as one
+/// nothing took, kept to the lent builders or not, since no builder was
+/// asked and none is to blame. Until 4 December it ended as
+/// [`none_answered`] has it: 69 under `--lent-only`, which is how
+/// merge-net's gate asks, saying no builder answered.
+fn unrun_here() -> Failure {
+    ended::backs_off(
+        taken_nowhere(),
+        "this machine builds for itself and didn't run it, as the line above says, so no \
+         builder was asked",
+    )
+}
+
 /// The table's exit for [`changed::NOT_TAKEN`], which a run nothing else
 /// took ends with, so its caller runs it here.
 fn taken_nowhere() -> Exit {
@@ -2622,6 +2636,9 @@ fn changed_there(
     let finished = sent.for_its_system(arguments, [&dir, &more_dir], &vm_dirs(&vm_dir), vm_apart);
     forget();
     let Some(finished) = finished else {
+        if changed::itself::builds_itself(&config()) {
+            return Err(unrun_here());
+        }
         return Err(none_answered(there::lends(&dir) || there::lends(&more_dir)));
     };
     if let Err(code) = kept_after_a_mac(

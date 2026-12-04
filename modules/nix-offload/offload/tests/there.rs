@@ -4509,6 +4509,60 @@ fn a_changed_run_here_that_cant_start_ends_as_one_nothing_took() {
         changed.kept_at(&changed.head).is_empty(),
         "a run that never started was kept"
     );
+
+    // #8071's review, F1, F12 and F27: asked as merge-net's gate asks,
+    // kept to the lent builders, it ended 69 saying no builder answered,
+    // on a machine where none was asked.
+    assert!(
+        option_env!("NIX_OFFLOAD_CHANGED_CHECKS").is_some(),
+        "built without a changed-checks of its own, which package.nix gives it"
+    );
+    for before in [&[][..], &["--lent-only"][..]] {
+        let (ran, _) = changed.ran(before, &GATE_KEPT, Path::new(NO_SECOND), &[("PATH", &path)]);
+        assert_eq!(ran.status.code(), Some(75), "{before:?}: {ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            said.contains("this machine builds for itself and didn't run it"),
+            "{before:?}: {said}"
+        );
+        assert!(
+            !said.contains("no builder or evaluator answered"),
+            "{before:?} blamed builders nobody asked: {said}"
+        );
+    }
+}
+
+#[test]
+fn a_gate_kept_to_the_lent_builders_runs_here_on_a_machine_that_builds_for_itself() {
+    // #8071's review, F11: merge-net's gate asks `--lent-only --changed`,
+    // and no test ran that on a machine that builds for itself, the call
+    // that ended 69 there on 4 December.
+    let Some(own) = option_env!("NIX_OFFLOAD_CHANGED_CHECKS") else {
+        panic!("built without a changed-checks of its own, which package.nix gives it");
+    };
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let (ran, sent) = changed.run_after(&["--lent-only"], &GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(sent, None, "it was sent to a builder");
+    let ran_here = fs::read_to_string(changed.bin.join("here-was-given")).unwrap();
+    assert!(
+        ran_here.contains(&format!("{own} --build --no-vm --system x86_64-linux")),
+        "this machine's own changed-checks runs, by its store path: {ran_here}"
+    );
+    assert!(
+        !ran_here.contains("nix run"),
+        "nothing the commit names runs: {ran_here}"
+    );
+    assert!(
+        !changed.kept_at(&changed.head).is_empty(),
+        "its pass wasn't kept: {ran:?}"
+    );
 }
 
 #[test]
@@ -4710,6 +4764,10 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
     assert!(
         changed.kept_at(&changed.head).is_empty(),
         "a run turned away was kept as passed"
+    );
+    assert!(
+        !String::from_utf8_lossy(&ran.stderr).contains("no builder or evaluator answered"),
+        "a run turned away blamed builders nobody asked: {ran:?}"
     );
 
     // The machine's own file names where, in its first line.
