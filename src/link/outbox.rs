@@ -27,10 +27,12 @@
 //! 2026 a run, or what stops one, kept behind a file went minutes after
 //! its asker had given up on it. A file's bytes said before an ask go
 //! with it at once instead, and the pace is asked of them as they go,
-//! so the files after wait them out, whichever link sends them. What
-//! goes early is what
-//! was read for one ask of the other end's: a piece, or a file whole
-//! for an end too old to ask by pieces.
+//! so the files after wait them out, whichever link sends them, once
+//! that ask has answered or been given up on: while it asks after the
+//! person, a file asked of the pace meanwhile goes free of them, and a
+//! later one waits them out. What goes early is what was read for one
+//! ask of the other end's: a piece, or a file whole for an end too old
+//! to ask by pieces.
 //!
 //! A paced end doesn't read a file as it is asked for. It keeps the ask
 //! ([`Outbox::ask`]) and reads the file only once all said before has
@@ -118,14 +120,17 @@ pub(super) struct Outbox {
     /// The asks of the pace still out as their file went with an ask.
     /// One is kept for each file gone so, until it answers or its time
     /// passes, and of those asked together only the one asking after
-    /// the person is ever out long: few, however many files go.
+    /// the person is ever out long: few, however many files go. The
+    /// other end adds none at will, since a file goes so only ahead of
+    /// an ask this end itself keeps.
     unheard: Vec<Unheard>,
     first: First,
 }
 
-/// An ask of the pace let go of unanswered, its file gone with an ask
-/// of the other end's: it counts the bytes as it answers, and one still
-/// out at the time to give up on it never counted them.
+/// An ask of the pace nobody waits on, its file gone with an ask of
+/// the other end's, whether let go of unanswered or begun as the file
+/// went: it counts the bytes as it answers, and one still out at the
+/// time to give up on it never counted them.
 struct Unheard {
     asking: JoinHandle<Duration>,
     until: Instant,
@@ -330,9 +335,9 @@ impl Outbox {
     /// Lets go of each ask of the pace that has answered since its file
     /// went. One still out past its time is given up on, and one that
     /// failed counted nothing: either's bytes are counted here and now,
-    /// without asking after the person, since the file has gone and this
-    /// link may never send another to tell the pace of them with. An ask
-    /// that failed ends the link, as one waited on does.
+    /// without asking after the person, since the file has gone and
+    /// nothing else would count them. An ask that failed ends the link,
+    /// as one waited on does.
     async fn count_unheard(&mut self) -> io::Result<()> {
         let now = Instant::now();
         let mut at = 0;
@@ -363,8 +368,9 @@ impl Drop for Outbox {
     /// task that outlives the link, since each still owes its file's
     /// count: one that never answers by its time, or fails, has its
     /// bytes counted without asking after the person, as the link would
-    /// have. Outside a runtime, as where the process ends, they are let
-    /// go.
+    /// have. Where no runtime is they are let go. The node's own is
+    /// left as it stands when the node stops, so a task begun then
+    /// never runs, and the process ends.
     fn drop(&mut self) {
         let unheard = std::mem::take(&mut self.unheard);
         let (Some(pace), false) = (self.pace.clone(), unheard.is_empty()) else {
