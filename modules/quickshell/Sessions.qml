@@ -491,9 +491,9 @@ Singleton {
         root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
     }
     // Each fresh one its spawn decider gave back to open in a window, by
-    // id, to when, which lets the walk past the mark the ask set
-    // (Reopening.walkBegins), and that alone. Told as decidedWindow too,
-    // which the cases hear.
+    // id, to the mark the ask set, which lets the walk past that mark
+    // (Reopening.givenBack), and that alone, until the walk begins it and
+    // it goes. Told as decidedWindow too, which the cases hear.
     property var handedBack: ({})
     signal decidedWindow(string id)
     // Each one left alone as begun moments ago, its pi not yet saying it
@@ -945,7 +945,8 @@ Singleton {
     }
     // A pi begun that ended since, never having said it runs, may be begun
     // again at once (Reopening.seenEnded).
-    onEndingChanged: root.begunAt = Reopening.seenEnded(root.begunAt, root.ending)
+    onEndingChanged: root.begunAt = Reopening.seenEnded(root.begunAt, root.ending,
+        root.handedBack)
     // Joel going away lets a moved session's kept viewer open (viewKept).
     Connections {
         target: Away
@@ -1782,7 +1783,8 @@ Singleton {
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;
-            reopening.queue = Reopening.queuedOnce(reopening.queue, queue, reopening.begun);
+            reopening.queue = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
+                { begun: root.begunAt, handedBack: root.handedBack });
             // Settled again once these are placed too, beside the rest.
             reopening.settling = false;
             reopenSettling.stop();
@@ -2048,8 +2050,12 @@ Singleton {
                         : way === "late" ? "said nothing in time" : "failed"));
                 // Its mark stays as its decider gives it back, so a second
                 // hand-over before the walk begins it leaves it alone, and
-                // only the walk is let past it.
-                root.handedBack = Object.assign({}, root.handedBack, { [one.id]: Date.now() });
+                // only the walk is let past it. One whose mark went as its
+                // host's pi closed is marked again, held for the walk too.
+                if (typeof root.begunAt[one.id] !== "number")
+                    root.markBegun(one.id);
+                root.handedBack = Object.assign({}, root.handedBack,
+                    { [one.id]: root.begunAt[one.id] });
                 root.decidedWindow(one.id);
                 root.reopenAll([Object.assign({}, one, stayed)], gone);
             }
@@ -2140,6 +2146,9 @@ Singleton {
         if (found.as === "stale")
             console.info(`sessions: ${next.one.id}'s hosted presence is stale, since `
                 + `${found.session.presence.owner.host} doesn't list it, so it's reopened`);
+        // Its give-back is spent as the walk begins it.
+        if (next.one.id in root.handedBack)
+            root.handedBack = Reopening.without(root.handedBack, [next.one.id]);
         reopening.begun.push(next.one.id);
         reopening.looking = next;
         lookFor([next.one.cwd], there => {

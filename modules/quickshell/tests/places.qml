@@ -1149,19 +1149,32 @@ QtObject {
                 2000), "begins");
         expect("one another ask looks for waits for it",
             Reopening.beginAsked("s-c", { begun: {}, beginning: ["s-c"] }, 2000), "waits");
-        // The walk is let past a mark only by the decider's give-back since
-        // it, never by what its entry carries, as a restore list's could.
+        // The walk is let past a mark only by the decider's give-back of
+        // that mark, never by what its entry carries, as a restore list's
+        // or the give-back's own could.
         expect("the walk leaves alone one begun moments ago, whatever its entry says",
-            Reopening.walkBegins({ id: "s-a", decided: true }, { begun: begunOnes,
-                handedBack: {} }, 2000), false);
-        expect("one its decider gave back since it was begun is begun",
-            Reopening.walkBegins({ id: "s-a" }, { begun: begunOnes, handedBack: { "s-a": 1500 } },
+            Reopening.walkBegins({ id: "s-a", decided: true, stayed: "kept out", fresh: true },
+                { begun: begunOnes, handedBack: {} }, 2000), false);
+        expect("one its decider gave back under its mark is begun",
+            Reopening.walkBegins({ id: "s-a" }, { begun: begunOnes, handedBack: { "s-a": 1000 } },
                 2000), true);
         expect("one begun since its give-back is left alone again",
             Reopening.walkBegins({ id: "s-b" }, { begun: begunOnes, handedBack: { "s-b": 1500 } },
                 2100), false);
+        expect("and so is one begun since under a clock stepped back",
+            Reopening.walkBegins({ id: "s-a" }, { begun: begunOnes, handedBack: { "s-a": 1800 } },
+                2000), false);
         expect("one never begun is begun",
             Reopening.walkBegins({ id: "s-c" }, { begun: begunOnes, handedBack: {} }, 2000), true);
+        // One its decider gave back joins a walk that began it once before,
+        // and its mark outlasts a closing until the walk begins it.
+        const givenOnes = { begun: begunOnes, handedBack: { "s-a": 1000 } };
+        expect("a give-back joins a walk that began it before",
+            Reopening.queuedOnce([], [asked("s-a"), asked("s-b")], ["s-a", "s-b"], givenOnes)
+                .map(entry => entry.one.id), ["s-a"]);
+        expect("a hosted closing leaves the mark of one given back to the walk",
+            Reopening.seenEnded(begunOnes, closedHosted(1200), givenOnes.handedBack) === begunOnes,
+            true);
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions

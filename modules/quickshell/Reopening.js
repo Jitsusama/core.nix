@@ -215,16 +215,23 @@ function beginAsked(id, held, now) {
 
 // Whether Reopen Them All's walk begins `one` at `now`, as Sessions.qml
 // holds what's begun in `held`: `begun`, ids to when each was begun, and
-// `handedBack`, ids to when the spawn decider gave each back to open in a
-// window, its mark set as the decider was asked. One begun moments ago
-// is left alone, but for one handed back since it was begun, which only
-// the decider's own give-back says: nothing the entry carries, which a
-// restore list could, lets one past its mark, and a begin since the
-// give-back holds it again (1OGSE7's rounds on #8043 and #8051).
+// `handedBack`, ids to the mark each had as the spawn decider gave it
+// back to open in a window. One begun moments ago is left alone, but for
+// one handed back under the mark it has now (givenBack): nothing the
+// entry carries, which a restore list could, lets one past its mark
+// (1OGSE7's rounds on #8043, #8051 and #8054).
 function walkBegins(one, held, now) {
-    const back = held.handedBack?.[one.id];
-    const begun = held.begun?.[one.id];
-    return (typeof back === "number" && back >= begun) || !begunLately(held.begun, one.id, now);
+    return givenBack(held, one.id) || !begunLately(held.begun, one.id, now);
+}
+
+// Whether `id`'s decider gave it back to the walk under the mark it has
+// now, so the walk alone may begin it. The mark itself names the
+// give-back, not a clock read beside it, so a clock stepped back can't
+// let a later begin's mark pass as given back, and any begin since,
+// which marks it afresh, holds it again.
+function givenBack(held, id) {
+    const back = held.handedBack?.[id];
+    return typeof back === "number" && back === held.begun?.[id];
 }
 
 // `begun` without those whose pi now says it runs here among `running`,
@@ -250,9 +257,13 @@ function seenRunning(begun, running, listed) {
 // (its owner's startedAt, in milliseconds): a stale presence closing, or
 // its record touched, after a session is begun past it says nothing of
 // the new pi (1OGSE7's round on #8043). One whose presence names no
-// start keeps its mark. The same object when none has.
-function seenEnded(begun, ending) {
-    const ids = Object.keys(begun ?? {});
+// start keeps its mark, as does one its decider gave back to the walk
+// (givenBack, with `handedBack`): whatever closed, the walk is yet to
+// begin it, and a second hand-over meanwhile would ask the decider again
+// (1OGSE7's round on #8054). The same object when none has.
+function seenEnded(begun, ending, handedBack = {}) {
+    const ids = Object.keys(begun ?? {})
+        .filter(id => !givenBack({ begun, handedBack }, id));
     return without(begun, ids.filter(id => ending.some(entry =>
         entry.presence?.session === id && startedSince(entry.presence, begun[id]))));
 }
@@ -374,8 +385,12 @@ function notedAway(awayFrom, away, id) {
 // own sessions as it comes back, while the queue still holds them, would
 // otherwise begin each twice, two pis on one log, before either has said
 // it runs here.
-function queuedOnce(queue, more, begun) {
-    const asked = new Set(queue.map(entry => entry.one.id).concat(begun));
+// One its decider gave back since (givenBack, with `held`) is joined
+// though the walk began it once before, as the decider has said it
+// opens: dropped, it would open nowhere, its mark refusing it again.
+function queuedOnce(queue, more, begun, held = {}) {
+    const asked = new Set(queue.map(entry => entry.one.id)
+        .concat(begun.filter(id => !givenBack(held, id))));
     return queue.concat(more.filter(entry => !asked.has(entry.one.id)));
 }
 
