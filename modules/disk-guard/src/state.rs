@@ -81,8 +81,17 @@ pub struct Memory {
     /// filling's, its band's pass ended the rest and walked every source,
     /// about 10 GB a switch on 3 December. Apart from `emptied`, so a
     /// guard from before it was kept reads a rest as filling's.
+    ///
+    /// Each carries the end of the rest it was kept with, so one a guard
+    /// from before it left behind, keeping it unread while it wrote a
+    /// later rest's end, is told apart and read as filling's. Each is read
+    /// on its own, so a band a newer guard names fails that entry alone,
+    /// not the whole memory. Kept under a name of its own, as the guard
+    /// before kept bare bands as `emptied_band` and can't read this shape:
+    /// going back to it would set aside its whole memory, frozen writers
+    /// included.
     #[serde(default)]
-    pub emptied_band: std::collections::BTreeMap<PathBuf, Band>,
+    pub emptied_bands: std::collections::BTreeMap<PathBuf, serde_json::Value>,
     /// Whether builds whose owner ended, or that went an hour unused, wait
     /// to be judged on some disk, which goes past a survey's spacing until
     /// a pass there has. Kept, so a guard restarted before a pass judged
@@ -119,11 +128,39 @@ impl Default for Memory {
             owners: None,
             emptied: std::collections::BTreeMap::new(),
             emptied_for: std::collections::BTreeMap::new(),
-            emptied_band: std::collections::BTreeMap::new(),
+            emptied_bands: std::collections::BTreeMap::new(),
             spent_due: false,
             ended: BTreeSet::new(),
             rest: serde_json::Map::new(),
         }
+    }
+}
+
+impl Memory {
+    /// Keeps `band` as the one the emptied rest on the disk mounted at
+    /// `path`, ending at the wall time `until`, was given in.
+    pub fn keep_band(&mut self, path: &Path, until: f64, band: Band) {
+        // The guard before kept bare bands, tied to no rest, which it would
+        // pair with this one's later rests were it brought back.
+        self.rest.remove("emptied_band");
+        self.emptied_bands.insert(
+            path.to_path_buf(),
+            serde_json::json!({ "until": until, "band": band }),
+        );
+    }
+
+    /// The band kept for the emptied rest on the disk mounted at `path`,
+    /// when it was kept with the rest `emptied` holds and names a band this
+    /// guard knows.
+    pub fn kept_band(&self, path: &Path) -> Option<Band> {
+        let kept = self.emptied_bands.get(path)?;
+        let until = self.emptied.get(path)?;
+        // Written and read back exactly, as serde_json's float_roundtrip
+        // reads them, so one kept with this rest has its end to the bit.
+        if kept.get("until")?.as_f64()?.to_bits() != until.to_bits() {
+            return None;
+        }
+        serde_json::from_value(kept.get("band")?.clone()).ok()
     }
 }
 
