@@ -12237,11 +12237,13 @@ mod tests {
                    Transferred: sent 4321, received 98765 bytes, in 3.2 seconds\n";
         assert_eq!(sent(log), Some(4321));
         assert_eq!(sent("Authenticated to far\n"), None);
-        assert!(reached(
-            "debug1: x\nAuthenticated to far ([1.2.3.4]:22) using \"publickey\".\n"
-        ));
-        assert!(!reached(
-            "ssh: connect to host far port 22: Connection refused\n"
-        ));
+        assert!(
+            reached("debug1: x\nAuthenticated to far ([1.2.3.4]:22) using \"publickey\".\n"),
+            "an authenticated ssh got through"
+        );
+        assert!(
+            !reached("ssh: connect to host far port 22: Connection refused\n"),
+            "a refused connect got nowhere"
+        );
     }
 }
