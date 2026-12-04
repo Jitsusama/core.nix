@@ -1,4 +1,7 @@
-//! Reading the sessions for idle.rs and sending what it decides.
+//! Reading the sessions for idle.rs and sending what it decides. Long
+//! because its tests build, beside the reading each one checks, the
+//! scratch mesh, presences and session listings a spare is read from,
+//! so each way a session is spared or told of is seen whole.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
