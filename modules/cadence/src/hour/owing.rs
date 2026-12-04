@@ -1695,7 +1695,7 @@ mod tests {
     use super::super::measure;
     use super::super::measures::{cited, drag};
     use super::*;
-    use crate::findings::shown::{Said, Word};
+    use crate::findings::shown::{How, Said, Word};
 
     /// What the hour files and tells, the asks about claims of his rule
     /// after the rest, as the hour files them.
@@ -2399,56 +2399,37 @@ mod tests {
             (false, 0),
             "a holder's ask stayed open a day on once its hold was forgotten"
         );
-        // A fix named closes it counted fixed the hour its hold is forgotten,
-        // though it was charged within the day and another holds core now.
-        let mut fixed = Vec::new();
-        asked(&mut fixed, &charged, 1000);
-        name_fix(&mut fixed, "hour:", 2000);
-        asked(&mut fixed, &remembered, 1000 + 2 * DAY);
-        assert_eq!(
-            (fixed[0].open, fixed[0].shown.ended.map(|e| e.how)),
-            (true, None),
-            "a named fix closed a holder's ask while its hold was remembered"
-        );
-        asked(&mut fixed, &charged, 1000 + 2 * DAY + 3600);
-        asked(&mut fixed, &[unread, other], 1000 + 2 * DAY + 5400);
-        assert_eq!(
-            (fixed[0].open, fixed[0].shown.ended.map(|e| e.how)),
-            (true, None),
-            "a named fix closed a holder's ask in an hour that couldn't read the hold"
-        );
-        asked(&mut fixed, &forgotten, 1000 + 2 * DAY + 7200);
-        assert_eq!(
-            fixed[0].shown.ended.map(|e| e.how),
-            Some(crate::findings::shown::How::Fixed),
-            "a holder's named fix went uncounted once its hold was forgotten"
-        );
-        // One answered as needing no fix, as its holder is told it may be,
-        // closes counted so once its hold is forgotten.
-        let mut unneeded = Vec::new();
-        asked(&mut unneeded, &charged, 1000);
-        unneeded[0].shown.word = Some(Word {
-            said: Said::Unneeded("held on purpose.".to_owned()),
-            at: 2000,
-        });
-        asked(&mut unneeded, &remembered, 1000 + 2 * DAY);
-        assert!(
-            unneeded[0].shown.ended.is_none(),
-            "a None: answer closed a holder's ask while its hold was remembered"
-        );
-        asked(&mut unneeded, &charged, 1000 + 2 * DAY + 3600);
-        assert_eq!(
-            (unneeded[0].open, unneeded[0].shown.ended.map(|e| e.how)),
-            (true, None),
-            "a None: answer closed a holder's ask while its hold was charged"
-        );
-        asked(&mut unneeded, &forgotten, 1000 + 2 * DAY + 7200);
-        assert_eq!(
-            unneeded[0].shown.ended.map(|e| e.how),
-            Some(crate::findings::shown::How::Unneeded),
-            "a holder's ask answered as needing no fix didn't close counted so once its \
-             hold was forgotten"
-        );
+        // A fix named, or none needed as its holder is told they may answer,
+        // closes it counted so the hour its hold is forgotten, though it was
+        // charged within the day and another holds core now, and not before.
+        for (said, how) in [
+            (Said::Fix("core #6000".to_owned()), How::Fixed),
+            (Said::Unneeded("held on purpose.".to_owned()), How::Unneeded),
+        ] {
+            let mut worded = Vec::new();
+            asked(&mut worded, &charged, 1000);
+            worded[0].shown.word = Some(Word { said, at: 2000 });
+            asked(&mut worded, &remembered, 1000 + 2 * DAY);
+            assert_eq!(
+                (worded[0].open, worded[0].shown.ended.map(|e| e.how)),
+                (true, None),
+                "a holder's word closed their ask while its hold was remembered"
+            );
+            asked(&mut worded, &charged, 1000 + 2 * DAY + 3600);
+            let unread_hour = [unread.clone(), other.clone()];
+            asked(&mut worded, &unread_hour, 1000 + 2 * DAY + 5400);
+            assert_eq!(
+                (worded[0].open, worded[0].shown.ended.map(|e| e.how)),
+                (true, None),
+                "a holder's word closed their ask in an hour that couldn't read the hold"
+            );
+            asked(&mut worded, &forgotten, 1000 + 2 * DAY + 7200);
+            assert_eq!(
+                worded[0].shown.ended.map(|e| e.how),
+                Some(how),
+                "a holder's word went uncounted as said once its hold was forgotten"
+            );
+        }
     }
 
     /// A hold forgotten with no hold line left at all closes its holder's
