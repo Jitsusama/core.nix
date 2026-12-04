@@ -480,20 +480,24 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
 /// Checks that this machine belongs to `realm` as its node's start settled
 /// it, settling nothing. A link is let in under a key that pins a realm, so
 /// where no realm is settled yet, an empty record included, it is refused
-/// until the node starts rather than naming the machine's realm itself.
+/// until the node starts rather than naming the machine's realm itself:
+/// as `NotFound`, which a link waits out, where another realm's refusal
+/// is `PermissionDenied`.
 pub fn joined_realm(state: &Path, realm: &str) -> io::Result<()> {
     let marker = state.join("realm");
     let held = held_realm(&marker)?;
     if held == realm {
         return Ok(());
     }
-    let stands = if held.is_empty() {
-        "has settled no realm yet".to_owned()
+    let (kind, stands) = if held.is_empty() {
+        let unsettled = "has settled no realm yet".to_owned();
+        (io::ErrorKind::NotFound, unsettled)
     } else {
-        format!("belongs to the {held} realm")
+        let another = format!("belongs to the {held} realm");
+        (io::ErrorKind::PermissionDenied, another)
     };
     Err(io::Error::new(
-        io::ErrorKind::PermissionDenied,
+        kind,
         format!(
             "this machine {stands}, so it can't join {realm}; {} says so",
             marker.display()

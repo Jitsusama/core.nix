@@ -3605,9 +3605,26 @@ fn node_awaited(
     mut joined: impl FnMut() -> io::Result<()>,
     mut named: impl FnMut() -> io::Result<Option<String>>,
 ) -> io::Result<()> {
-    // It waits for nothing yet.
-    let _ = (within, every, &mut named);
-    joined()
+    let looks = within.as_millis() / every.as_millis().max(1);
+    let mut left = looks;
+    loop {
+        match joined() {
+            Err(error) if error.kind() == io::ErrorKind::NotFound && left > 0 => {
+                left -= 1;
+                std::thread::sleep(every);
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound && looks > 0 => {
+                let waited = format!("{error}, though this link waited {within:?} for its node");
+                return Err(io::Error::new(error.kind(), waited));
+            }
+            joined => break joined?,
+        }
+    }
+    while left < looks && left > 0 && named()?.is_none() {
+        left -= 1;
+        std::thread::sleep(every);
+    }
+    Ok(())
 }
 
 /// Opens the realm's store once `joins` lets `realm` in: settling it, or
