@@ -26459,16 +26459,30 @@ esac
     async fn a_node_says_each_folder_whole_however_it_was_told_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
+        // Told from where the node stands, by way of the root, so the
+        // node makes it in the temporary folder and not where it stands.
+        let stands = std::env::current_dir().expect("the folder the node stands in");
+        let told = stands
+            .components()
+            .skip(1)
+            .map(|_| "..")
+            .collect::<PathBuf>()
+            .join(
+                dir.path()
+                    .strip_prefix("/")
+                    .expect("a folder from the root"),
+            )
+            .join("parked");
+        assert!(told.is_relative(), "{}", told.display());
         let given = Given {
-            parked: PathBuf::from("told").join("parked"),
+            parked: told.clone(),
             ..given_beside(&socket, None, None)
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
-        let stands = std::env::current_dir().expect("the folder the node stands in");
         assert_eq!(
             said["Ok"]["Keeps"]["parked"],
-            json!(stands.join("told").join("parked")),
+            json!(stands.join(&told)),
             "a folder told from where the node stands is said from the root: {said}"
         );
     }
