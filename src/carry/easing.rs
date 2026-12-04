@@ -2452,6 +2452,44 @@ mod tests {
              {lines:?}"
         );
         assert_eq!(lines.last().expect("a line")["why"], json!(full_day()));
+        // Told another count as it is built, its looks stop at that one,
+        // past a machine's own or short of it, and the line says it.
+        let told = |daily: usize, carried: usize| {
+            let mut easing = Easing::after(&[], Vec::new(), daily);
+            assert_eq!(easing.carries_a_day(), daily);
+            looks_kept(&mut easing, &[cell("s1")], &Ok(carried))
+        };
+        let stops = |carried: usize, at: usize| {
+            json!(format!(
+                "it carried {carried} sessions within the day, and carries at most {at} a day"
+            ))
+        };
+        for (daily, short) in [(ease::DAILY + 2, ease::DAILY + 1), (2, 1)] {
+            let lines = told(daily, short);
+            assert!(
+                lines.iter().any(|line| line["choice"] == "carry"),
+                "one short of the {daily} it was told, it carries: {lines:?}"
+            );
+            assert_eq!(
+                told(daily, daily).last().expect("a line")["why"],
+                stops(daily, daily)
+            );
+        }
+        assert_eq!(
+            told(0, 0).last().expect("a line")["why"],
+            stops(0, 0),
+            "told none, it carries none"
+        );
+        // Told fewer than its day already holds, as a node started again
+        // with a lower count is, it carries none, by the record or by
+        // what it remembers, and says both numbers.
+        let lines = told(2, 5);
+        assert!(lines.iter().all(|line| line["choice"] != "carry"));
+        assert_eq!(lines.last().expect("a line")["why"], stops(5, 2));
+        let mut after = Easing::after(&kept[..3], Vec::new(), 2);
+        let lines = looks_kept(&mut after, &[cell("s1")], &Ok(0));
+        assert!(lines.iter().all(|line| line["choice"] != "carry"));
+        assert_eq!(lines.last().expect("a line")["why"], stops(3, 2));
     }
 
     #[test]

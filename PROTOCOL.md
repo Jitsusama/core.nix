@@ -1959,7 +1959,18 @@ carry it made to ease itself is still ordered or carrying, by the
 carries kept here, since neither machine's readings say what that
 carry eased until it lands; one ordered half an hour ago stands stuck
 and holds nothing, nor does one its session refused as it was told,
-while the node runs on. It would carry at most 48 in a day. A session moved
+while the node runs on. It would carry at most 48 in a day, or as
+many as `--eases-carries-a-day N` tells it, none where that is 0;
+the five minutes after each carry hold whatever it is told, so no
+count buys more than twelve an hour. Its log says the count its looks
+run on once it eases, which is once the carries kept here and its own
+lines are read, and whether it makes its carries or only says which.
+A carry it only said counts within the day as one it made, so a node
+told a small count after a day of only saying may carry none at
+first. A build older than the flag refuses it and ends, so name it
+only once every build the machine may start, one it is pointed back
+to included, knows it.
+A session moved
 by anyone stays put for a day, by the carries kept here, and nothing
 goes to a machine a session came from within the hour, nor to a Mac
 whose node doesn't say `fences_held` but a session shown unfenced
@@ -2013,7 +2024,7 @@ saying the node chose it by its own machine's reading, and that
 why: one refused for ground no firmer, a machine not the realm's,
 or a session no longer here is neither kept nor told, and one whose
 inbox refused it stays kept. A refused carry still counts as one
-made, toward the five minutes and the 48 a day. It still puts no
+made, toward the five minutes and the day's count. It still puts no
 session to sleep, so the sleep it would have made only delays a
 carry by the minutes it waits to see whether sleeping eased it.
 An orchestrator's order after the node's carry still stands, as
@@ -2125,7 +2136,7 @@ kept whenever that why comes, changes or clears, though nothing else
 changed, until the day's file is full. A node with no quests' record
 served therefore never eases.
 
-The 48 a day are counted twice, and the larger counts. One count is
+The day's carries are counted twice, and the larger counts. One count is
 what the node remembers: what it did since it began, and from when it
 began, each carry its own lines in `eases` say it made, or would have,
 within the day, and each carry the record of carries keeps `by`

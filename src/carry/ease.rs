@@ -2386,6 +2386,15 @@ pub(super) mod tests {
             why_not(&eased(0, Err("the record is unreadable".to_owned()))),
             "the record is unreadable"
         );
+        // Told another count by its node, that one is the day's; how
+        // far past a machine's own, and what it says, is `easing`'s
+        // `a_record_of_carries_cut_short_still_stops_the_next`.
+        let told = |daily: usize| {
+            let mut history = hot_for(&realm, 11);
+            history.carries_at_most(daily);
+            carries(&chose(&realm, &[cell("s1")], &history)).is_some()
+        };
+        assert!(told(1) && !told(0), "having carried none, one more or none");
         let mut unread = History::default();
         unread.read("skiff", &reading(&realm, ago(11)));
         unread.read("skiff", &reading(&realm, now()));

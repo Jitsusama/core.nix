@@ -3299,6 +3299,20 @@ fn name_room_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> 
     Ok(named)
 }
 
+/// What a node says in its log once it eases: how many sessions its
+/// looks carry away in a day at most, `daily`, and whether it makes the
+/// carries they choose, `carries`, or only says which.
+fn eases_said(daily: usize, carries: bool) -> String {
+    if carries {
+        format!("to ease its machine this node carries at most {daily} sessions away in a day")
+    } else {
+        format!(
+            "to ease its machine this node would carry at most {daily} sessions away in a day, \
+             and only says which"
+        )
+    }
+}
+
 /// Names a machine `made` for a proven agent a room, as its asker would
 /// ask, so every agent's work may go to its places: on 27 November a
 /// start naming no room asked for a thirteenth machine past the
@@ -8899,7 +8913,8 @@ impl<S: Store> Shared<S> {
     /// has been clear of its memory limit for five minutes, and otherwise does none
     /// of it. It begins once the carries kept here, which say what moved
     /// lately, and its own lines of the last two days can be read, saying
-    /// why while they can't.
+    /// why while they can't, and says then how many sessions it carries
+    /// away in a day at most ([`eases_said`]).
     async fn ease(self, eases: Eases) {
         let mut easing = None;
         let mut sampler = easing::Sampler::default();
@@ -8946,6 +8961,9 @@ impl<S: Store> Shared<S> {
                 {
                     Ok((kept, own_lines)) => {
                         let mut after = Easing::after(&kept, own_lines, eases.daily);
+                        // From what its looks hold, so the log says the
+                        // count they run on, not the one it was told.
+                        said!("{}", eases_said(after.carries_a_day(), eases.carries));
                         if parking.is_some() {
                             after.acts_on_sleep();
                         }
@@ -32425,6 +32443,15 @@ esac
         );
     }
 
+    /// How many times this thread's node has said the count its looks
+    /// run on, a machine's own, as one that only says its carries does.
+    fn counts_said() -> usize {
+        crate::lines::said()
+            .into_iter()
+            .filter(|line| *line == eases_said(ease::DAILY, false))
+            .count()
+    }
+
     /// The first easing line a node on `socket` keeps in `folder` today.
     async fn first_easing(folder: &Path) -> Value {
         let day = folder.join(format!(
@@ -32520,6 +32547,7 @@ esac
         );
         stop.send(()).expect("the node still runs");
         node.await.expect("the node ends").expect("the node ran");
+        assert_eq!(counts_said(), 1, "it said once what its looks run on");
     }
 
     #[tokio::test]
