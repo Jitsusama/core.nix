@@ -602,8 +602,6 @@ pub fn run(
     });
     let reached = reached.and_then(|sending| {
         let cuts = Cuts::default();
-        // `packed` counted the tarball's first send, and each builder it's
-        // sent to again takes it whole once more, so each counts too.
         let mut resends = false;
         let ran = loop {
             let mut tried = std::time::Instant::now();
@@ -617,10 +615,9 @@ pub fn run(
             refused_last = refused;
             let ran = match copied {
                 Ok(()) => {
-                    if let Some(why) = resent(&sending, resends) {
+                    if let Some(why) = resent(&sending, &mut resends) {
                         break Err(Untaken::Stays(why));
                     }
-                    resends = true;
                     let bring = Bring::asked(asked, nix, signatures);
                     tried = std::time::Instant::now();
                     let ran = on_with(&lent, &sending, bring, scratch, ssh, asked.alone.wrap());
@@ -2923,10 +2920,13 @@ fn tarball_counted(
 }
 
 /// Why `sending`'s tarball mustn't go up once more, when it `resends` one
-/// already sent, counted against the run's [`RUN_FOLDERS_AT_MOST`] as a
-/// copy of its own, or nothing where it may, or there's none.
-fn resent(sending: &Sending, resends: bool) -> Option<String> {
-    let bundle = sending.bundle.as_deref().filter(|_| resends)?;
+/// already sent, or nothing where it may, or there's none; each later
+/// send resends it. `packed` counted its first send, and each builder
+/// it's sent to again takes it whole once more, so each counts against
+/// the run's [`RUN_FOLDERS_AT_MOST`] too, as a copy of its own.
+fn resent(sending: &Sending, resends: &mut bool) -> Option<String> {
+    let again = std::mem::replace(resends, true);
+    let bundle = sending.bundle.as_deref().filter(|_| again)?;
     let size = fs::metadata(bundle).ok().map(|file| file.len());
     tarball_counted(&FOLDERS_SENT, size, big_folder()).map(|why| {
         format!(
