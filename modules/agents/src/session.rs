@@ -251,8 +251,15 @@ impl<'a> Session<'a> {
     /// want his still open, it needs him, as For You lists it (wants.rs),
     /// so it wears his mark, counts, ranks and sorts first and is never
     /// folded away, though its acts stay a parked one's
-    /// (`standing::acts`); else as it stands.
+    /// (`standing::acts`); else as it stands. One on a machine out of reach
+    /// stands as it would wanting nothing, since nothing Joel presses
+    /// reaches it (Joel, 2026-12-02 18:53: "we can't have things waiting on
+    /// me that i can't interact with"), so Home's summary counts it as the
+    /// shell's For You and bell do (Waiting.js's reachable).
     pub fn stands_to_joel(self, joel_can: &JoelCan, jobs: &[Value]) -> Stands {
+        if !self.reachable() {
+            return self.stands_wanting_nothing(jobs);
+        }
         match self.stands(joel_can, jobs) {
             Stands::Parked if asks_joel(self.presence(), joel_can) => Stands::Needs,
             stands => stands,
@@ -581,6 +588,23 @@ mod tests {
             "no want asks nothing"
         );
         assert!(!asks_joel(None, &can(&["P"])), "no record asks nothing");
+    }
+
+    #[test]
+    fn a_want_from_a_machine_out_of_reach_needs_joel_nowhere() {
+        let yes = json!({"wants": {"kind": "approval"}, "state": "parked"});
+        let near = json!({"presence": yes, "reachable": true});
+        let far = json!({"presence": yes, "reachable": false});
+        assert_eq!(
+            Session(&near).stands_to_joel(&can(&[]), &[]),
+            Stands::Needs,
+            "a parked yes in reach waits on Joel"
+        );
+        assert_eq!(
+            Session(&far).stands_to_joel(&can(&[]), &[]),
+            Stands::Parked,
+            "one out of reach stands as it would wanting nothing"
+        );
     }
 
     #[test]

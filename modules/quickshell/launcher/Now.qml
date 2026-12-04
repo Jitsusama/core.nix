@@ -1539,18 +1539,25 @@ Provider {
                 + ` answered`);
             return;
         }
+        const before = lookAnswers[one.id];
         lookAnswers = Object.assign({}, lookAnswers,
             { [one.id]: { label: choice.label, at: at, sent: sent } });
         const heard = (put, answer, reached, refused) => {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
                 return;
-            // Refused here before it went (answerKept's walk or second answer): nothing is
-            // kept, so its choices stay, and the journal says the shell's why, never the node's.
+            // Refused here before it went (answerKept's walk or second answer): what it stood
+            // as before is kept, an earlier failure still said, so its choices stay, and the
+            // foot says the shell's why, as For You's own want answers do, never the node's.
             if (refused !== undefined) {
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${refused}`);
-                delete left[one.id];
+                if (before === undefined)
+                    delete left[one.id];
+                else
+                    left[one.id] = before;
                 provider.lookAnswers = left;
+                if (refused !== "")
+                    provider.launcher?.say([[refused, ""]], true);
                 return;
             }
             if (put) {

@@ -2402,21 +2402,46 @@ ShellRoot {
         // answerKept, naming the want it was read from, and once; one answerKept refuses keeps
         // nothing, so its choices stay; and one For You no longer lists isn't answered.
         const mergeIt = { value: "yes", label: "Merge It" };
+        const trayBare = ForYouHolds.count;
         Sessions.wanting = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R2",
             asked: "Open: https://example.com/r2",
             ask: { choices: [mergeIt, { value: "no", label: "Not Yet" }] } } } }];
         const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
+        const trayAsked = ForYouHolds.count;
         const answeredFrom = agents.answered.length;
         let refusedKept = null;
+        let refusedSaid = null;
+        let failedKept = null;
+        const footBefore = theLauncher.said;
         if (wantLook !== null) {
+            theLauncher.said = [];
             agents.refuses = "answered already";
             now.answerLook(wantLook, mergeIt);
-            agents.refuses = "";
             refusedKept = now.lookAnswers[wantLook.id] ?? null;
+            refusedSaid = JSON.stringify(theLauncher.said);
+            // One that failed before and is refused now still says it failed.
+            now.lookAnswers = { [wantLook.id]: { label: "Merge It", at: 1, sent: 0,
+                failed: "untaken" } };
+            now.answerLook(wantLook, mergeIt);
+            failedKept = now.lookAnswers[wantLook.id]?.failed ?? null;
+            now.lookAnswers = {};
+            agents.refuses = "";
+            // The cases after read the foot as it stood before these.
+            theLauncher.said = footBefore;
             now.answerLook(wantLook, mergeIt);
             now.answerLook(wantLook, mergeIt);
         }
+        // Counted once in the tray, as a look and not as what its session asks, and gone from
+        // it once the node took the answer, though its session hasn't lowered its want yet.
+        const trayTaken = ForYouHolds.count;
+        expect("a room's look counts once in the tray, and leaves it once its answer is taken",
+            trayAsked === trayBare + 1 && trayTaken === trayBare,
+            JSON.stringify([trayBare, trayAsked, trayTaken]));
+        expect("a refused answer to a room's look says why on the foot",
+            refusedSaid === JSON.stringify([["answered already", ""]]), refusedSaid);
+        expect("a refusal leaves an earlier failure as it stood", failedKept === "untaken",
+            failedKept);
         const wantAnswers = agents.answered.slice(answeredFrom)
             .map(one => [one.address, one.want, one.fields.want, one.fields.value]);
         expect("a room's look answers its own want once, a refusal keeping nothing",

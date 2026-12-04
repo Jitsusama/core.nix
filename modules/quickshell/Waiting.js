@@ -363,10 +363,10 @@ function asksJoel(presence, by) {
 // can't interact with"): it waits on nobody here, his steward hearing it on the mesh, and
 // comes back the moment it has one again.
 function reachable(session, answers) {
-    const words = session?.attach;
     if (session?.reachable === false) {
         return false;
     }
+    const words = session?.attach;
     return session?.here !== false || !!session?.window || !!session?.kitty
         || (Array.isArray(words) ? words.length > 0 : !!words)
         || (answers !== null && answers !== undefined);

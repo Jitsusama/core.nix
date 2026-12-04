@@ -198,7 +198,7 @@ ShellRoot {
             JSON.stringify(live.window));
         // The bell rings for what the daemon says rings, known as it says,
         // whatever each one's presence holds, of those Joel can act on: OUTRCH's
-        // rings, but out of reach with nothing to answer, a press would go nowhere.
+        // rings, but its machine is out of reach, so a press or an answer would go nowhere.
         expect("only a want the daemon says rings stops its session",
             Sessions.stopped.map(session => session.address).join(" ") === "LIVE01",
             Sessions.stopped.map(session => session.address).join(" "));
@@ -214,6 +214,8 @@ ShellRoot {
             Sessions.asks(find("OUTRCH"))
                 && !Sessions.wanting.some(session => session.address === "OUTRCH"),
             JSON.stringify(Sessions.wanting.map(session => session.address)));
+        expect("the want left off is named for the journal", Sessions.unreached === "OUTRCH",
+            Sessions.unreached);
         // One elsewhere with no way in is his to act on where the daemon serves its answers,
         // as it does OTHER2's, whatever the address's case, and not where it serves none.
         const noWayIn = address => ({ address: address, here: false, attach: null });
