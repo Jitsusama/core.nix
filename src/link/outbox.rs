@@ -2,6 +2,10 @@
 //! asked of it that it has still to read, each going as the node's pace
 //! lets it.
 //!
+//! Long because its tests, over half of it, each walk the outbox by
+//! hand through one order of asks, files and a pace that answers, makes
+//! them wait or never answers, on the fakes they share.
+//!
 //! A link paces a file's bytes ([`share_pace`]), and the wait can be
 //! long: an allowance spent leaves the next piece owing seconds, and the
 //! pace may first run a call program to learn whether the person is at
