@@ -8,6 +8,7 @@
   bareNixos,
   holds,
   lib,
+  onLinux,
   pkgs,
   self,
   ...
@@ -503,7 +504,20 @@ let
     lib.any (check: !check.assertion && lib.hasInfix "jitsusama.mycelium.flows" check.message)
       (linux (both // { inherit flows; })).assertions;
 in
-{
+# The Linux node's start script runs only on Linux: built for x86-64, it
+# can't run on a Mac, whose own realpath then misreads every case.
+onLinux {
+  # A Linux node starts as the build its own link names, where a take
+  # pointed it at one, counting a start on trial and pointing a second
+  # back before anything starts, as mycelium's PROTOCOL.md asks of a unit
+  # (starts-its-link.sh). The script the home realm's unit runs is held to
+  # each case in tests/starts-its-link.sh, with stand-in builds.
+  mycelium-node-starts-its-link = pkgs.runCommandLocal "mycelium-node-starts-its-link" { } ''
+    bash ${./tests/starts-its-link.sh} ${lib.head (lib.splitString " " linuxNode)}
+    touch "$out"
+  '';
+}
+// {
   # A flow is kept by both realms' nodes, one way: the sending realm's node
   # hands text into the other, and the receiving realm's takes it from the
   # first, neither naming the reverse. A machine in the sending realm alone
@@ -562,7 +576,8 @@ in
       "A machine's links, over SSH or through a provider's program, don't each get dialled in its realm, its providers' programs aren't each asked, a via or a provider naming its program by no path or a place it could misread evaluates, Linux's node signs in with a key that may ask for a PIN or not the one its realm names, or through an agent the account's SSH config names, a Mac's node starts sessions whose commits wait on its sensor or finds the system's ssh after the account's programs or none of them, Linux's node isn't given a soft 65536 and a hard 524288 open files, or a Mac's a soft 10240 and no hard limit of its own, the home realm's node doesn't write how it would ease the machine or a further realm's does, it doesn't name each machine lent for agents it may ease onto, or names one where none is set, in a further realm's node, or by a name it could misread, it asks the harness to park sessions or makes its carries though its machine doesn't say to or doesn't where it does, on Linux or a Mac, a machine in a realm naming none runs no node, or one in none runs one."
       (
         lib.hasInfix "--realm personal node --ssh one --ssh two" linuxNode
-        && lib.hasInfix "--health-socket %t/daemons/system.sock --eases" linuxNode
+        && lib.hasInfix "--health-socket %t/daemons/system.sock --pace-shares /nix/store/" linuxNode
+        && lib.hasInfix "-mycelium-pace-shares.json --eases" linuxNode
         && !(lib.hasInfix "--eases" otherNode)
         && !(lib.hasInfix "--eases" (
           toString
@@ -664,6 +679,8 @@ in
             "${(mac links).xdg.configHome}/mycelium/serves-personal.json"
             "--health-socket"
             "${(mac links).xdg.stateHome}/daemons/system.sock"
+            "--pace-shares"
+            (lib.elemAt (unkitted macNode) (lib.length (unkitted macNode) - 2))
             "--eases"
           ]
         && (mac links).launchd.agents.mycelium.enable
@@ -1292,6 +1309,87 @@ in
         && (linux both).home.sessionVariables.MYCELIUM_REALM == "home"
       );
 
+  # Every realm's node paces the files it shares, at a tenth of a home
+  # line's upload while Joel is there and 40 MB a minute while he's away,
+  # told he's there by swayidle-away's mark where the account's uid names
+  # its runtime folder, by rhythm's minutes and by the calls; a Mac keeps
+  # no mark and no minutes, so it shares at the rate for while he's there.
+  # An away rate of null leaves it out, so shares go unpaced while he's
+  # away. A machine setting no rate paces nothing. The settings are
+  # read as the node will, from the file its line names.
+  mycelium-paces-its-shares =
+    let
+      pacedAt =
+        words:
+        let
+          at = lib.lists.findFirstIndex (word: word == "--pace-shares") null words;
+        in
+        if at == null then null else lib.elemAt words (at + 1);
+      linuxPaced =
+        services: realm: pacedAt (lib.splitString " " (toString services.${realm}.Service.ExecStart));
+      numbered =
+        (account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone.jitsusama.mycelium = both;
+            users.users.someone.uid = 1000;
+          }
+        ])).systemd.user.services;
+      unpaced = (linux (both // { paceShares.bytesPerMinute = null; })).systemd.user.services;
+      unaway = (linux (both // { paceShares.awayBytesPerMinute = null; })).systemd.user.services;
+      seen = "/home/someone/.local/state/rhythm/seen";
+      call = [ "/etc/profiles/per-user/someone/bin/a-call-is-on" ];
+      expectedAway =
+        away: mark:
+        builtins.toJSON (
+          {
+            bytesPerMinute = 6000000;
+            afterSeconds = 600;
+            inherit seen call;
+          }
+          // lib.optionalAttrs (away != null) { awayBytesPerMinute = away; }
+          // lib.optionalAttrs (mark != null) { inherit mark; }
+        );
+      expected = expectedAway 40000000;
+      macPaced = pacedAt (mac both).launchd.agents.mycelium.config.ProgramArguments;
+      files = {
+        marked = linuxPaced numbered "mycelium";
+        unmarked = linuxPaced bothLinux "mycelium";
+        unaway = linuxPaced unaway "mycelium";
+        mac = macPaced;
+      };
+    in
+    if
+      lib.any (file: file == null) (lib.attrValues files)
+      || linuxPaced numbered "mycelium-other" != files.marked
+      || linuxPaced unpaced "mycelium" != null
+      || linuxPaced unpaced "mycelium-other" != null
+    then
+      holds "mycelium-paces-its-shares"
+        "A realm's node isn't told to pace its shares, or one told to pace none still is."
+        false
+    else
+      pkgs.runCommandLocal "mycelium-paces-its-shares" { } ''
+        same() {
+          ${lib.getExe pkgs.jq} -e --argjson want "$2" '. == $want' "$1" > /dev/null \
+            || { echo "$1 paces shares as $(cat "$1"), not as $2"; exit 1; }
+        }
+        same ${files.marked} ${lib.escapeShellArg (expected "/run/user/1000/someone-at-the-machine")}
+        same ${files.unmarked} ${lib.escapeShellArg (expected null)}
+        same ${files.unaway} ${lib.escapeShellArg (expectedAway null null)}
+        same ${files.mac} ${
+          lib.escapeShellArg (
+            builtins.toJSON {
+              bytesPerMinute = 6000000;
+              awayBytesPerMinute = 6000000;
+              afterSeconds = 600;
+              inherit call;
+            }
+          )
+        }
+        touch $out
+      '';
+
   # Each realm's node serves the harness's files of its realm, as the
   # harness keeps them: the home realm's in the harness's usual folders, a
   # further realm's in its own, and the machine's waiting and verdicts on
@@ -1375,16 +1473,6 @@ in
       done
       touch $out
     '';
-
-  # A Linux node starts as the build its own link names, where a take
-  # pointed it at one, counting a start on trial and pointing a second
-  # back before anything starts, as mycelium's PROTOCOL.md asks of a unit
-  # (starts-its-link.sh). The script the home realm's unit runs is held to
-  # each case in tests/starts-its-link.sh, with stand-in builds.
-  mycelium-node-starts-its-link = pkgs.runCommandLocal "mycelium-node-starts-its-link" { } ''
-    bash ${./tests/starts-its-link.sh} ${lib.head (lib.splitString " " linuxNode)}
-    touch "$out"
-  '';
 
   # Each Linux node's unit tells its start script the node's own state
   # folder, a further realm's its own, the build it holds, the take key
@@ -2258,11 +2346,12 @@ in
   # above) into kept_lively, an Option<Lively>, whose fields are those core
   # writes by name and type, in any order since serde reads a struct's
   # fields by name: the held ones, then memory_full, io_full and
-  # io_full_from from the lock that first has each. Declared reads it
-  # through lively_or_none, so a ceiling in a shape the lock can't read
-  # drops whole and silently, and the machine ranks as any machine does.
-  # No serde attribute may stand over Declared or Lively, a cfg_attr's
-  # included, as rename_all, try_from or transparent would read core's
+  # io_full_from from the lock that first has each; a field serde skips
+  # is never read, so it is none of them. Lively may be read whole as a
+  # value, each part taken from it by name and read strictly where
+  # misshapen, but then its PARTS must name each field it reads. Beside
+  # that, no serde attribute may stand over Declared or Lively, a
+  # cfg_attr's included, as rename_all, try_from or transparent would read core's
   # words otherwise and deny_unknown_fields would make a lock from before
   # a part drop a ceiling naming it; nor may kept_lively or a field of
   # Lively take a serde word off its list, as skip, with, from or another
@@ -2271,7 +2360,7 @@ in
   # each with one change, show the pin refuses each for its own reason.
   mycelium-reads-a-lively-ceiling =
     holds "mycelium-reads-a-lively-ceiling"
-      "The locked mycelium doesn't read kept_lively as an Option<Lively> of the fields core writes, by name and type in any order, a serde attribute stands over Declared or Lively, kept_lively or a field of Lively takes a serde word off its list, or a copy of today's source with one such change isn't refused for its own reason."
+      "The locked mycelium doesn't read kept_lively as an Option<Lively> of the fields core writes, by name and type in any order, a serde attribute but from serde_json::Value stands over Declared or Lively, Lively read from a value has a PARTS not naming each field it reads, kept_lively or a field of Lively takes a serde word off its list, or a copy of today's source with one such change isn't refused for its own reason."
       (
         let
           held = [
@@ -2325,6 +2414,25 @@ in
           # Whether item FOUND has no serde attribute over it, as itself or
           # within a cfg_attr.
           plain = found: found.serde == [ ] && !lib.any (lib.hasInfix "serde(") found.over;
+          # The one serde attribute Lively may have: read whole as a value
+          # and its parts taken from it by name, as PARTS names them.
+          fromValue = "#[serde(from = \"serde_json::Value\")]";
+          # The part names LINES' PARTS lists, or null where it has none or
+          # a line of it isn't one name.
+          partsIn =
+            lines:
+            let
+              from = lib.lists.findFirstIndex (
+                line: builtins.match "const PARTS: [[]&str; [0-9]+[]] = [[]" line != null
+              ) null lines;
+              rest = lib.drop (from + 1) lines;
+              to = lib.lists.findFirstIndex (line: line == "];") null rest;
+              names = map (builtins.match "    \"([a-z_]+)\",") (lib.take to rest);
+            in
+            if from == null || to == null || lib.any (name: name == null) names then
+              null
+            else
+              map lib.head names;
           # What in LINES, a declared.rs, keeps the ceiling from being read
           # as core writes it, by name: none where nothing does, and only
           # that it can't be read where the scan reads null.
@@ -2334,8 +2442,23 @@ in
               declaration = rust.structIn lines "Declared";
               lively = rust.structIn lines "Lively";
               kept = lib.findFirst (field: field.name == "kept_lively") null declaration.fields;
-              ceiling = byName (map (field: { inherit (field) name type; }) lively.fields);
-              fieldSerde = lib.concatMap (field: field.serde) lively.fields;
+              # Lively's fields serde reads, a skipped one never being.
+              read = lib.filter (field: field.serde != [ "skip" ]) lively.fields;
+              ceiling = byName (map (field: { inherit (field) name type; }) read);
+              # The words over each field core writes, skipped or not, so
+              # one it writes skipped is refused, though the shape left
+              # would be an older lock's.
+              written = lib.filter (field: lib.elem field.name (map (part: part.name) newest)) lively.fields;
+              fieldSerde = lib.concatMap (field: field.serde) written;
+              whole = lib.elem fromValue lively.serde;
+              unwhole =
+                found:
+                found
+                // {
+                  serde = lib.remove fromValue found.serde;
+                  over = lib.remove fromValue found.over;
+                };
+              parts = partsIn lines;
             in
             if declaration == null || lively == null then
               [ "unread" ]
@@ -2343,7 +2466,8 @@ in
               lib.attrNames (
                 lib.filterAttrs (_: passes: !passes) {
                   declared-plain = plain declaration;
-                  lively-plain = plain lively;
+                  lively-plain = plain (unwhole lively);
+                  parts-read = !whole || parts != null && lib.all (field: lib.elem field.name parts) read;
                   kept-type = kept.type or null == "Option<Lively>";
                   kept-words = allowed keptWords (kept.serde or [ ]);
                   field-words = allowed fieldWords fieldSerde;
@@ -2359,36 +2483,41 @@ in
             #[cfg_attr(test, derive(Default))]
             pub struct Declared {
                 /// How lightly it is kept loaded.
-                #[serde(
-                    default,
-                    skip_serializing_if = "Option::is_none",
-                    deserialize_with = "lively_or_none"
-                )]
+                #[serde(default, skip_serializing_if = "Option::is_none")]
                 pub kept_lively: Option<Lively>,
             }
 
             /// The ceiling a machine kept lively holds its load to.
-            #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+            #[derive(Debug, Clone, Eq, Serialize, Deserialize)]
+            #[serde(from = "serde_json::Value")]
             pub struct Lively {
                 /// The processor pressure it stays at or under.
                 pub cpu: u32,
                 /// The memory it keeps available at least.
-                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[serde(skip_serializing_if = "Option::is_none")]
                 pub memory_available: Option<u64>,
                 /// The memory pressure it stays at or under.
-                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[serde(skip_serializing_if = "Option::is_none")]
                 pub memory_full: Option<u32>,
                 /// The disk pressure it stays at or under.
-                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[serde(skip_serializing_if = "Option::is_none")]
                 pub io_full: Option<u32>,
                 /// The groups whose disk pressure is read.
-                #[serde(
-                    default,
-                    skip_serializing_if = "Vec::is_empty",
-                    deserialize_with = "groups_or_none"
-                )]
+                #[serde(skip_serializing_if = "Vec::is_empty")]
                 pub io_full_from: Vec<String>,
+                /// Each part not in the shape this build reads.
+                #[serde(skip)]
+                pub misshapen: Vec<String>,
             }
+
+            /// The parts of a ceiling this build reads.
+            const PARTS: [&str; 5] = [
+                "cpu",
+                "memory_available",
+                "memory_full",
+                "io_full",
+                "io_full_from",
+            ];
           '';
           # Today's source with each of FROM changed to the TO in its place.
           # A FROM not there changes nothing, so the copy is today's.
@@ -2399,7 +2528,7 @@ in
           livelyLine = "pub struct Lively {";
           declaredLine = "pub struct Declared {";
           cpu = "    /// The processor pressure it stays at or under.\n    pub cpu: u32,\n";
-          last = "    pub io_full_from: Vec<String>,\n";
+          last = "    #[serde(skip_serializing_if = \"Vec::is_empty\")]\n    pub io_full_from: Vec<String>,\n";
           # Lively's fields with cpu moved last, which serde reads the same.
           moving = [
             cpu
@@ -2418,11 +2547,26 @@ in
         && over "#[serde(rename_all = \"camelCase\")]" declaredLine == [ "declared-plain" ]
         && over "#[serde(deny_unknown_fields)]" livelyLine == [ "lively-plain" ]
         && over "#[cfg_attr(test, serde(deny_unknown_fields))]" livelyLine == [ "lively-plain" ]
-        && over "    #[serde(skip)]" "    pub cpu: u32," == [ "field-words" ]
-        && refusedAs [ "\"groups_or_none\"" ] [ "\"other\"" ] == [ "field-words" ]
+        &&
+          over "    #[serde(skip)]" "    pub cpu: u32," == [
+            "field-words"
+            "fields"
+          ]
+        &&
+          refusedAs
+            [ "skip_serializing_if = \"Vec::is_empty\")]\n    pub io_full_from" ]
+            [ "skip)]\n    pub io_full_from" ] == [ "field-words" ]
+        && refusedAs [ "\"Vec::is_empty\")]" ] [ "\"Vec::is_empty\", other)]" ] == [ "field-words" ]
         && refusedAs [ "pub cpu: u32," ] [ "pub cpu: f64," ] == [ "fields" ]
-        && refusedAs [ "pub memory_full:" ] [ "pub memory_stall:" ] == [ "fields" ]
-        && refusedAs [ "\"lively_or_none\"" ] [ "\"lively_or_none\", skip" ] == [ "kept-words" ]
+        &&
+          refusedAs [ "pub memory_full:" ] [ "pub memory_stall:" ] == [
+            "fields"
+            "parts-read"
+          ]
+        && refusedAs [ "    \"io_full\",\n" ] [ "" ] == [ "parts-read" ]
+        && refusedAs [ "    \"io_full\",\n" ] [ "    io_full,\n" ] == [ "parts-read" ]
+        && refusedAs [ "serde_json::Value\")]" ] [ "Other\")]" ] == [ "lively-plain" ]
+        && over "    #[serde(skip)]" "    pub kept_lively: Option<Lively>," == [ "kept-words" ]
         && refusedAs [ "Option<Lively>," ] [ "Option<Ceiling>," ] == [ "kept-type" ]
         && over "    #[serde(rename = \"memory\")]" "    pub memory_full:" == [ "unread" ]
       );
@@ -2438,7 +2582,7 @@ in
   # names and its rule's are pinned to those written here.
   mycelium-declares-what-work-needs =
     holds "mycelium-declares-what-work-needs"
-      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud or trees need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
       (
         let
           rule = {
@@ -2452,6 +2596,7 @@ in
               "tool=gcloud"
               "accelerator=gpu"
               "cloud"
+              "trees"
             ];
           };
           taken =
@@ -2491,7 +2636,16 @@ in
           read = over: body: rust.structIn (fixture (fields over body)) "Rule";
           readEnum = over: body: rust.enumIn (fixture (variants over body)) "Need";
           said =
-            kind: if kind == "cloud" then kind else "${kind}=${if kind == "accelerator" then "gpu" else "a"}";
+            kind:
+            if
+              lib.elem kind [
+                "cloud"
+                "trees"
+              ]
+            then
+              kind
+            else
+              "${kind}=${if kind == "accelerator" then "gpu" else "a"}";
         in
         (declaredAs { needsIn = [ rule ]; }).needs_in or null == [
           {
@@ -2504,6 +2658,7 @@ in
               { tool = "gcloud"; }
               { accelerator = "gpu"; }
               "cloud"
+              "trees"
             ];
           }
         ]
@@ -2538,6 +2693,10 @@ in
             }
             {
               name = "cloud";
+              holds = null;
+            }
+            {
+              name = "trees";
               holds = null;
             }
           ]
