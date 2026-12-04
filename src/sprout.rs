@@ -677,11 +677,28 @@ fn guard(linger: u32) -> String {
 const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
 
 /// `command`, a sprout's ([`command`]), telling its session `more` after
-/// its first words.
+/// its first words, and in its seed's `told` where it has a seed, since
+/// a harness given a seed writes the session's first words from the seed
+/// alone (WCJQSG 82b4bfb1); its words stay as asked.
 fn tell_too(command: &mut [String], more: &str) {
     if let Some(first) = command.iter_mut().find(|word| word.starts_with(FIRST_TEXT)) {
         first.push(' ');
         first.push_str(more);
+    }
+    let seed = command.iter_mut().find_map(|word| {
+        let data = word.strip_prefix(SEED_VARIABLE)?.strip_prefix('=')?;
+        let serde_json::Value::Object(data) = serde_json::from_str(data).ok()? else {
+            return None;
+        };
+        Some((word, data))
+    });
+    if let Some((word, mut data)) = seed {
+        let told = match data.get("told").and_then(serde_json::Value::as_str) {
+            Some(told) if !told.is_empty() => format!("{told} {more}"),
+            _ => more.to_owned(),
+        };
+        data.insert("told".to_owned(), told.into());
+        *word = format!("{SEED_VARIABLE}={}", serde_json::Value::Object(data));
     }
 }
 
@@ -1090,7 +1107,7 @@ pub fn begins_told(begun: &Path, ruled: Option<(PathBuf, PathBuf)>) -> Option<St
         .filter(|(folder, _)| begun.ends_with(folder))
         .map(|(_, zone)| zone)?;
     Some(format!(
-        "its session begins in {}, told to work {} within the tree it works in",
+        "its session is asked to begin in {}, and told to work {} within the tree it works in",
         begun.display(),
         zone_within(&zone)
     ))
