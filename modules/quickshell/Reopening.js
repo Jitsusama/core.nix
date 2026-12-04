@@ -196,6 +196,23 @@ function begunLately(begun, id, now) {
     return typeof at === "number" && now - at < begunFor;
 }
 
+// What an ask to begin `id` meets at `now`, as Sessions.qml holds what's
+// begun and being begun in `held`: `begun`, ids to when each was begun;
+// `beginning`, ids a hand-over, a row's Reopen or a resume is looking for
+// the folder of; and `walk`, Reopen Them All's walk, if one goes.
+// "begun" once it was begun moments ago or the walk is about to begin
+// it, "waits" while another ask's look is out, and "begins" otherwise.
+// The walk's begin is its own only while it looks for that one's folder,
+// as it's marked once found: one in the walk's begun that has since run
+// or ended may be begun again, however long the walk lasts (1OGSE7's
+// round on #8051).
+function beginAsked(id, held, now) {
+    if (held.walk?.looking?.one?.id === id || begunLately(held.begun, id, now)) {
+        return "begun";
+    }
+    return (held.beginning ?? []).includes(id) ? "waits" : "begins";
+}
+
 // `begun` without those whose pi now says it runs here among `running`,
 // since from then its presence keeps it from being begun again, and once
 // it ends it may be. Says it runs as a walk reads it (Places.foundHere,
@@ -211,15 +228,25 @@ function seenRunning(begun, running, listed) {
 
 // `begun` without those whose pi said it ended since it was begun, among
 // `ending` as Sessions.qml lists the sessions here that closed this boot
-// (each `{ presence, changed }`, in milliseconds), since a pi that ends
-// as it starts, as with a model it can't find, never says it runs, and
-// its mark would keep its session from being begun again for begunFor
-// (1OGSE7's round on #8040). One that closed before it was begun keeps
-// its mark. The same object when none has.
+// (each `{ presence }`), since a pi that ends as it starts, as with a
+// model it can't find, never says it runs, and its mark would keep its
+// session from being begun again for begunFor (1OGSE7's round on #8040).
+// The node keeps one record for each session, so a closing is the begun
+// pi's only when the process its presence names started after the mark
+// (its owner's startedAt, in milliseconds): a stale presence closing, or
+// its record touched, after a session is begun past it says nothing of
+// the new pi (1OGSE7's round on #8043). One whose presence names no
+// start keeps its mark. The same object when none has.
 function seenEnded(begun, ending) {
     const ids = Object.keys(begun ?? {});
     return without(begun, ids.filter(id => ending.some(entry =>
-        entry.presence?.session === id && entry.changed >= begun[id])));
+        entry.presence?.session === id && startedSince(entry.presence, begun[id]))));
+}
+
+// Whether the process `presence` names started at `at` or after.
+function startedSince(presence, at) {
+    const started = presence?.owner?.startedAt;
+    return Number.isInteger(started) && started >= at;
 }
 
 // `begun` without `gone`, or `begun` itself when `gone` is empty, so

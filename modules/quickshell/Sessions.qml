@@ -360,7 +360,7 @@ Singleton {
     }
 
     function resumed(asked, text) {
-        if (root.begunLately(asked.id, "resumed"))
+        if (root.beginOnce(asked.id, "resumed", () => root.resumed(asked, text)) !== "begins")
             return;
         let cwd = "";
         try {
@@ -369,6 +369,7 @@ Singleton {
             cwd = "";
         }
         lookFor([cwd, asked.folder], there => {
+            root.lookedFor(asked.id);
             if (there[0]) {
                 reopened({ id: asked.id, env: asked.kept?.env ?? null }, cwd);
                 asked.kept?.done?.(cwd);
@@ -489,19 +490,55 @@ Singleton {
     function markBegun(id) {
         root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
     }
+    // Taken back from one marked as its decider was asked once the decider
+    // gives it back, so the walk can begin it.
+    function unmarkBegun(id) {
+        root.begunAt = Reopening.without(root.begunAt, [id]);
+    }
     // Whether `id` was begun moments ago and hasn't said it runs, said
-    // `done` to it when so, as every way of beginning one asks before it
-    // does: Reopen Them All's walk, a hand-over, a row's Reopen and an
-    // orchestrator's resume (1OGSE7's round on #8040). Told as leftBegun
-    // too, which the cases hear.
+    // `done` to it when so, as Reopen Them All's walk asks before it
+    // begins one. Told as leftBegun too, which the cases hear.
     signal leftBegun(string id, string done)
     function begunLately(id, done) {
         if (!Reopening.begunLately(root.begunAt, id, Date.now()))
             return false;
+        root.leftAlone(id, done);
+        return true;
+    }
+    // Those a row's Reopen or a resume is beginning, whose folder is being
+    // looked for (beginOnce), until the look is told.
+    property var beginning: []
+    // Whether `id` may be begun now by a hand-over, a row's Reopen or an
+    // orchestrator's resume, as Reopening.beginAsked judges it: "begun",
+    // left alone; "waits", while another ask's look for its folder is out,
+    // `again` asked once that look is told, since looks are told in the
+    // order asked, so two asks within one look can't both begin it
+    // (1OGSE7's rounds on #8040 and #8043) and the second is judged by
+    // what the first did; and "begins", held as beginning until its look
+    // is told (lookedFor).
+    function beginOnce(id, done, again) {
+        const may = Reopening.beginAsked(id, { begun: root.begunAt, beginning: root.beginning,
+            walk: root.reopening }, Date.now());
+        if (may === "begun") {
+            root.leftAlone(id, done);
+            return "begun";
+        }
+        if (may === "waits") {
+            console.info(`sessions: ${id} asked for again as its folder is looked for, `
+                + "so it waits for that look");
+            lookFor([], again);
+            return "waits";
+        }
+        root.beginning = root.beginning.concat([id]);
+        return "begins";
+    }
+    function lookedFor(id) {
+        root.beginning = root.beginning.filter(one => one !== id);
+    }
+    function leftAlone(id, done) {
         console.info(`sessions: ${id} not ${done}, since it was begun moments ago `
             + "and hasn't said it runs");
         root.leftBegun(id, done);
-        return true;
     }
 
     // What a session was started with that it's started with again, from
@@ -630,9 +667,15 @@ Singleton {
                 reopenWaiting(lost);
             return;
         }
-        if (root.begunLately(lost.id, "reopened"))
+        // One begun moments ago is said as its window asked for already,
+        // never a press that does nothing.
+        const may = root.beginOnce(lost.id, "reopened", () => root.reopen(lost, gone));
+        if (may === "begun")
+            unhosted(Viewers.rowSaid(lost.id, reopenRows[lost.id]), "opening");
+        if (may !== "begins")
             return;
         lookFor([lost.cwd], there => {
+            root.lookedFor(lost.id);
             if (there[0])
                 reopened(lost, lost.cwd);
             else
@@ -1829,18 +1872,22 @@ Singleton {
         if (now.length > 0)
             reopenAll(now, gone);
         // A fresh one is marked as its decider is asked, since it may start
-        // it in a host, and that one's walk, when it opens in a window, is
-        // told it's its own.
-        // Each looked at as the one before is marked, so one handed over
-        // twice in the same list is asked of its decider once.
-        for (const one of given.filter(each => each.fresh)) {
-            if (root.begunLately(one.id, "reopened"))
-                continue;
-            root.markBegun(one.id);
-            deciding.createObject(root, { one, gone });
-        }
+        // it in a host, each before the next is looked at, so one handed
+        // over twice in the same list is asked of its decider once.
+        for (const one of given.filter(each => each.fresh))
+            root.decideFresh(one, gone);
         return given.length === listed.length ? "taken"
             : `taken ${given.length} of ${listed.length}`;
+    }
+    // A fresh one handed over, asked of its decider unless it's begun or
+    // being begun already, and marked as it's asked, since the decider may
+    // start it in a host.
+    function decideFresh(one, gone) {
+        if (root.beginOnce(one.id, "reopened", () => root.decideFresh(one, gone)) !== "begins")
+            return;
+        root.lookedFor(one.id);
+        root.markBegun(one.id);
+        deciding.createObject(root, { one, gone });
     }
 
     // What asks whether a session the harness starts afresh runs in one of
@@ -2005,7 +2052,12 @@ Singleton {
                 console.info(`sessions: ${one.id} opens in a window, since its decider `
                     + (way === "stayed" ? `kept it out of a host: "${why}"`
                         : way === "late" ? "said nothing in time" : "failed"));
-                root.reopenAll([Object.assign({}, one, stayed, { decided: true })], gone);
+                // Its mark is taken back as its decider gives it back, so
+                // the walk begins it as any other; asked for again before
+                // the walk gets to it, whichever asked first begins it, and
+                // the other leaves it alone.
+                root.unmarkBegun(one.id);
+                root.reopenAll([Object.assign({}, one, stayed)], gone);
             }
 
             workingDirectory: one.cwd
@@ -2077,7 +2129,15 @@ Singleton {
             reopenNext();
             return;
         }
-        if (next.one.decided !== true && root.begunLately(next.one.id, "reopened")) {
+        if (root.begunLately(next.one.id, "reopened")) {
+            reopenNext();
+            return;
+        }
+        // One a row's Reopen or a resume is beginning, its folder being
+        // looked for, is left to it.
+        if (root.beginning.includes(next.one.id)) {
+            console.info(`sessions: ${next.one.id} not reopened, since it's being reopened `
+                + "already");
             reopenNext();
             return;
         }
