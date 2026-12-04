@@ -2341,11 +2341,12 @@ onLinux {
   # above) into kept_lively, an Option<Lively>, whose fields are those core
   # writes by name and type, in any order since serde reads a struct's
   # fields by name: the held ones, then memory_full, io_full and
-  # io_full_from from the lock that first has each. Declared reads it
-  # through lively_or_none, so a ceiling in a shape the lock can't read
-  # drops whole and silently, and the machine ranks as any machine does.
-  # No serde attribute may stand over Declared or Lively, a cfg_attr's
-  # included, as rename_all, try_from or transparent would read core's
+  # io_full_from from the lock that first has each; a field serde skips
+  # is never read, so it is none of them. Lively may be read whole as a
+  # value, each part taken from it by name and read strictly where
+  # misshapen, but then its PARTS must name each field it reads. Beside
+  # that, no serde attribute may stand over Declared or Lively, a
+  # cfg_attr's included, as rename_all, try_from or transparent would read core's
   # words otherwise and deny_unknown_fields would make a lock from before
   # a part drop a ceiling naming it; nor may kept_lively or a field of
   # Lively take a serde word off its list, as skip, with, from or another
@@ -2354,7 +2355,7 @@ onLinux {
   # each with one change, show the pin refuses each for its own reason.
   mycelium-reads-a-lively-ceiling =
     holds "mycelium-reads-a-lively-ceiling"
-      "The locked mycelium doesn't read kept_lively as an Option<Lively> of the fields core writes, by name and type in any order, a serde attribute stands over Declared or Lively, kept_lively or a field of Lively takes a serde word off its list, or a copy of today's source with one such change isn't refused for its own reason."
+      "The locked mycelium doesn't read kept_lively as an Option<Lively> of the fields core writes, by name and type in any order, a serde attribute but from serde_json::Value stands over Declared or Lively, Lively read from a value has a PARTS not naming each field it reads, kept_lively or a field of Lively takes a serde word off its list, or a copy of today's source with one such change isn't refused for its own reason."
       (
         let
           held = [
@@ -2408,6 +2409,25 @@ onLinux {
           # Whether item FOUND has no serde attribute over it, as itself or
           # within a cfg_attr.
           plain = found: found.serde == [ ] && !lib.any (lib.hasInfix "serde(") found.over;
+          # The one serde attribute Lively may have: read whole as a value
+          # and its parts taken from it by name, as PARTS names them.
+          fromValue = "#[serde(from = \"serde_json::Value\")]";
+          # The part names LINES' PARTS lists, or null where it has none or
+          # a line of it isn't one name.
+          partsIn =
+            lines:
+            let
+              from = lib.lists.findFirstIndex (
+                line: builtins.match "const PARTS: [[]&str; [0-9]+[]] = [[]" line != null
+              ) null lines;
+              rest = lib.drop (from + 1) lines;
+              to = lib.lists.findFirstIndex (line: line == "];") null rest;
+              names = map (builtins.match "    \"([a-z_]+)\",") (lib.take to rest);
+            in
+            if from == null || to == null || lib.any (name: name == null) names then
+              null
+            else
+              map lib.head names;
           # What in LINES, a declared.rs, keeps the ceiling from being read
           # as core writes it, by name: none where nothing does, and only
           # that it can't be read where the scan reads null.
@@ -2417,8 +2437,19 @@ onLinux {
               declaration = rust.structIn lines "Declared";
               lively = rust.structIn lines "Lively";
               kept = lib.findFirst (field: field.name == "kept_lively") null declaration.fields;
-              ceiling = byName (map (field: { inherit (field) name type; }) lively.fields);
-              fieldSerde = lib.concatMap (field: field.serde) lively.fields;
+              # Lively's fields serde reads, a skipped one never being.
+              read = lib.filter (field: field.serde != [ "skip" ]) lively.fields;
+              ceiling = byName (map (field: { inherit (field) name type; }) read);
+              fieldSerde = lib.concatMap (field: field.serde) read;
+              whole = lib.elem fromValue lively.serde;
+              unwhole =
+                found:
+                found
+                // {
+                  serde = lib.remove fromValue found.serde;
+                  over = lib.remove fromValue found.over;
+                };
+              parts = partsIn lines;
             in
             if declaration == null || lively == null then
               [ "unread" ]
@@ -2426,7 +2457,8 @@ onLinux {
               lib.attrNames (
                 lib.filterAttrs (_: passes: !passes) {
                   declared-plain = plain declaration;
-                  lively-plain = plain lively;
+                  lively-plain = plain (unwhole lively);
+                  parts-read = !whole || parts != null && lib.all (field: lib.elem field.name parts) read;
                   kept-type = kept.type or null == "Option<Lively>";
                   kept-words = allowed keptWords (kept.serde or [ ]);
                   field-words = allowed fieldWords fieldSerde;
@@ -2442,36 +2474,41 @@ onLinux {
             #[cfg_attr(test, derive(Default))]
             pub struct Declared {
                 /// How lightly it is kept loaded.
-                #[serde(
-                    default,
-                    skip_serializing_if = "Option::is_none",
-                    deserialize_with = "lively_or_none"
-                )]
+                #[serde(default, skip_serializing_if = "Option::is_none")]
                 pub kept_lively: Option<Lively>,
             }
 
             /// The ceiling a machine kept lively holds its load to.
-            #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+            #[derive(Debug, Clone, Eq, Serialize, Deserialize)]
+            #[serde(from = "serde_json::Value")]
             pub struct Lively {
                 /// The processor pressure it stays at or under.
                 pub cpu: u32,
                 /// The memory it keeps available at least.
-                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[serde(skip_serializing_if = "Option::is_none")]
                 pub memory_available: Option<u64>,
                 /// The memory pressure it stays at or under.
-                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[serde(skip_serializing_if = "Option::is_none")]
                 pub memory_full: Option<u32>,
                 /// The disk pressure it stays at or under.
-                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[serde(skip_serializing_if = "Option::is_none")]
                 pub io_full: Option<u32>,
                 /// The groups whose disk pressure is read.
-                #[serde(
-                    default,
-                    skip_serializing_if = "Vec::is_empty",
-                    deserialize_with = "groups_or_none"
-                )]
+                #[serde(skip_serializing_if = "Vec::is_empty")]
                 pub io_full_from: Vec<String>,
+                /// Each part not in the shape this build reads.
+                #[serde(skip)]
+                pub misshapen: Vec<String>,
             }
+
+            /// The parts of a ceiling this build reads.
+            const PARTS: [&str; 5] = [
+                "cpu",
+                "memory_available",
+                "memory_full",
+                "io_full",
+                "io_full_from",
+            ];
           '';
           # Today's source with each of FROM changed to the TO in its place.
           # A FROM not there changes nothing, so the copy is today's.
@@ -2482,7 +2519,7 @@ onLinux {
           livelyLine = "pub struct Lively {";
           declaredLine = "pub struct Declared {";
           cpu = "    /// The processor pressure it stays at or under.\n    pub cpu: u32,\n";
-          last = "    pub io_full_from: Vec<String>,\n";
+          last = "    #[serde(skip_serializing_if = \"Vec::is_empty\")]\n    pub io_full_from: Vec<String>,\n";
           # Lively's fields with cpu moved last, which serde reads the same.
           moving = [
             cpu
@@ -2501,11 +2538,18 @@ onLinux {
         && over "#[serde(rename_all = \"camelCase\")]" declaredLine == [ "declared-plain" ]
         && over "#[serde(deny_unknown_fields)]" livelyLine == [ "lively-plain" ]
         && over "#[cfg_attr(test, serde(deny_unknown_fields))]" livelyLine == [ "lively-plain" ]
-        && over "    #[serde(skip)]" "    pub cpu: u32," == [ "field-words" ]
-        && refusedAs [ "\"groups_or_none\"" ] [ "\"other\"" ] == [ "field-words" ]
+        && over "    #[serde(skip)]" "    pub cpu: u32," == [ "fields" ]
+        && refusedAs [ "\"Vec::is_empty\")]" ] [ "\"Vec::is_empty\", other)]" ] == [ "field-words" ]
         && refusedAs [ "pub cpu: u32," ] [ "pub cpu: f64," ] == [ "fields" ]
-        && refusedAs [ "pub memory_full:" ] [ "pub memory_stall:" ] == [ "fields" ]
-        && refusedAs [ "\"lively_or_none\"" ] [ "\"lively_or_none\", skip" ] == [ "kept-words" ]
+        &&
+          refusedAs [ "pub memory_full:" ] [ "pub memory_stall:" ] == [
+            "fields"
+            "parts-read"
+          ]
+        && refusedAs [ "    \"io_full\",\n" ] [ "" ] == [ "parts-read" ]
+        && refusedAs [ "    \"io_full\",\n" ] [ "    io_full,\n" ] == [ "parts-read" ]
+        && refusedAs [ "serde_json::Value\")]" ] [ "Other\")]" ] == [ "lively-plain" ]
+        && over "    #[serde(skip)]" "    pub kept_lively: Option<Lively>," == [ "kept-words" ]
         && refusedAs [ "Option<Lively>," ] [ "Option<Ceiling>," ] == [ "kept-type" ]
         && over "    #[serde(rename = \"memory\")]" "    pub memory_full:" == [ "unread" ]
       );
@@ -2521,7 +2565,7 @@ onLinux {
   # names and its rule's are pinned to those written here.
   mycelium-declares-what-work-needs =
     holds "mycelium-declares-what-work-needs"
-      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud or trees need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
       (
         let
           rule = {
@@ -2535,6 +2579,7 @@ onLinux {
               "tool=gcloud"
               "accelerator=gpu"
               "cloud"
+              "trees"
             ];
           };
           taken =
@@ -2574,7 +2619,16 @@ onLinux {
           read = over: body: rust.structIn (fixture (fields over body)) "Rule";
           readEnum = over: body: rust.enumIn (fixture (variants over body)) "Need";
           said =
-            kind: if kind == "cloud" then kind else "${kind}=${if kind == "accelerator" then "gpu" else "a"}";
+            kind:
+            if
+              lib.elem kind [
+                "cloud"
+                "trees"
+              ]
+            then
+              kind
+            else
+              "${kind}=${if kind == "accelerator" then "gpu" else "a"}";
         in
         (declaredAs { needsIn = [ rule ]; }).needs_in or null == [
           {
@@ -2587,6 +2641,7 @@ onLinux {
               { tool = "gcloud"; }
               { accelerator = "gpu"; }
               "cloud"
+              "trees"
             ];
           }
         ]
@@ -2621,6 +2676,10 @@ onLinux {
             }
             {
               name = "cloud";
+              holds = null;
+            }
+            {
+              name = "trees";
               holds = null;
             }
           ]

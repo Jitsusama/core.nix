@@ -21,13 +21,21 @@ let
     // runsIn kind
   ) (lib.filterAttrs (_: doors: doors != null) cfg.declares.fence);
   # Each need as mycelium reads it, from the words `--need` takes: cloud
-  # alone, and every other as its kind keyed to its value.
+  # and trees alone, and every other as its kind keyed to its value.
   need =
     said:
     let
       kind = lib.head (lib.splitString "=" said);
     in
-    if said == "cloud" then said else { ${kind} = lib.removePrefix "${kind}=" said; };
+    if
+      lib.elem said [
+        "cloud"
+        "trees"
+      ]
+    then
+      said
+    else
+      { ${kind} = lib.removePrefix "${kind}=" said; };
   needsIn = map (rule: rule // { needs = map need rule.needs; }) cfg.declares.needsIn;
   # Each preference as a need is, its folder and words left out where none
   # is said, as mycelium writes them.
