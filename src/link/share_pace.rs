@@ -545,6 +545,7 @@ pub fn carried(say: &Say) -> u64 {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::io::{BufRead as _, BufReader, Read as _};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     use super::*;
@@ -956,6 +957,75 @@ mod tests {
         assert_eq!(counted(), 1, "a call on is taken as on for half a minute");
         assert!(one_on.here_at(later(31)));
         assert_eq!(counted(), 2, "and asked again past it");
+    }
+
+    /// How long a test waits on what should come at once before it fails
+    /// rather than hang.
+    const GUARD: Duration = Duration::from_secs(30);
+
+    /// A pipe made in `folder` for a call program to write to. Its name
+    /// comes with whether the program has begun, set once it writes a
+    /// line, and with all it wrote, sent once every hand that held the
+    /// pipe open has let go: a process left running holds it, so nothing
+    /// comes while one is.
+    fn pipe_in(folder: &Path) -> (String, Arc<AtomicBool>, std::sync::mpsc::Receiver<String>) {
+        let pipe = folder.join("pipe");
+        let made = Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the pipe is made");
+        let began = Arc::new(AtomicBool::new(false));
+        let (writing, written) = std::sync::mpsc::channel();
+        let (reading, wrote) = (pipe.clone(), Arc::clone(&began));
+        thread::spawn(move || {
+            let mut pipe = BufReader::new(fs::File::open(reading).expect("the pipe opens"));
+            let mut all = String::new();
+            let _ = pipe.read_line(&mut all);
+            wrote.store(true, Ordering::SeqCst);
+            let _ = pipe.read_to_string(&mut all);
+            let _ = writing.send(all);
+        });
+        (pipe.display().to_string(), began, written)
+    }
+
+    /// A call program that starts a long sleep holding the pipe named as
+    /// its first word, says it began, then does `last`.
+    fn leaving_a_sleep(pipe: &str, last: &str) -> Vec<String> {
+        let script = format!("exec 3>\"$1\"; sleep 600 >&3 3>&- & echo began >&3; {last}");
+        [shell().as_str(), "-c", script.as_str(), "call", pipe]
+            .map(str::to_owned)
+            .to_vec()
+    }
+
+    #[test]
+    fn what_a_call_program_left_running_is_stopped_once_it_answers() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (pipe, _, written) = pipe_in(dir.path());
+        let call = leaving_a_sleep(&pipe, "exit 1");
+        assert!(!call_on(&call, |_| false), "its no is still its answer");
+        assert_eq!(
+            written.recv_timeout(GUARD).as_deref(),
+            Ok("began\n"),
+            "the sleep it left still holds the pipe"
+        );
+    }
+
+    #[test]
+    fn a_call_program_that_hangs_is_stopped_with_all_it_started_and_counts_as_a_call() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (pipe, began, written) = pipe_in(dir.path());
+        let call = leaving_a_sleep(&pipe, "wait");
+        // Given up on once it has begun, whatever time that took.
+        assert!(
+            call_on(&call, |_| began.load(Ordering::SeqCst)),
+            "a program given up on counts as a call"
+        );
+        assert_eq!(
+            written.recv_timeout(GUARD).as_deref(),
+            Ok("began\n"),
+            "the sleep it started still holds the pipe"
+        );
     }
 
     #[test]
