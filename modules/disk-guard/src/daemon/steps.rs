@@ -42,7 +42,7 @@ impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
         let state = &places.state;
         let memory_path = state.join("memory.json");
-        let (memory, damaged) = memory_kept(&memory_path)?;
+        let (memory, damaged, unfinished) = memory_kept(&memory_path)?;
         let predicates = predicates(&config);
         let status_path = places.status.clone().filter(|_| config.status_file);
         let listing_path = state.join("garbage.json");
@@ -134,6 +134,7 @@ impl Guard {
             remeasure: false,
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
+            unfinished,
         })
     }
 
@@ -444,29 +445,23 @@ fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, wo
     })
 }
 
-/// What the last guard remembered at `path`, and whether it was damaged:
-/// begun afresh then, and set aside at the first save for whoever wants to
-/// know why, so a plan that never saves changes nothing.
-fn memory_kept(path: &Path) -> io::Result<(Memory, bool)> {
+/// What the last guard remembered at `path`, whether it was damaged, and
+/// when the measure it left unfinished began. Damaged, it's begun afresh,
+/// and set aside at the first save for whoever wants to know why, so a
+/// plan that never saves changes nothing.
+fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
     let (mut memory, damaged) = match state::load(path) {
         Ok(memory) => (memory.unwrap_or_default(), false),
         Err(error) if error.kind() == io::ErrorKind::InvalidData => (Memory::default(), true),
         Err(error) => return Err(error),
     };
     // A measure the last guard didn't finish took no time yet, and is
-    // measured again at once, as before any was kept. Said, since
-    // restarts closer together than a measure lasts each throw one away.
-    if let Some(measure) = memory
+    // measured again at once, as before any was kept.
+    let unfinished = memory
         .holders_measured
         .take_if(|measure| measure.took <= 0.0)
-    {
-        say!(
-            "disk-guard: the measure of what holds the disks begun at {:.0} didn't finish, \
-             so it begins again",
-            measure.at
-        );
-    }
-    Ok((memory, damaged))
+        .map(|measure| measure.at);
+    Ok((memory, damaged, unfinished))
 }
 
 /// The targets the marks' walks found, as the last guard saved them in

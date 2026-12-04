@@ -131,12 +131,25 @@ impl Guard {
         let sources: std::collections::BTreeSet<String> =
             self.config.sources.keys().cloned().collect();
         let last = self.memory.holders_measured.as_ref();
-        // A source the last measure didn't size shows unsized until one does.
-        let unmeasured = last.is_some_and(|last| last.sources.as_ref() != Some(&sources));
+        // A source the last measure didn't size shows unsized until one
+        // does. One gone or renamed leaves nothing unsized, so it waits.
+        let unmeasured = last.is_some_and(|last| {
+            last.sources
+                .as_ref()
+                .is_none_or(|sized| !sources.is_subset(sized))
+        });
         if !pressed || !(self.remeasure || unmeasured || crate::holders::due(last, now, &used)) {
             return;
         }
         self.remeasure = false;
+        // Said, since restarts closer together than a measure lasts each
+        // throw one away.
+        if let Some(began) = self.unfinished.take() {
+            say!(
+                "disk-guard: the measure of what holds the disks begun at {began:.0} didn't \
+                 finish, so it begins again"
+            );
+        }
         self.memory.holders_measured = Some(crate::holders::LastMeasure {
             at: now,
             used,

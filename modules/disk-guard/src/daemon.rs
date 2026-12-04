@@ -362,6 +362,10 @@ pub struct Guard {
     /// The thread measuring them, while it does, giving how long it took
     /// and what it read from disk.
     measuring: Option<std::thread::JoinHandle<Walked>>,
+    /// When the measure the last guard left unfinished began, said as
+    /// this one measures again, so `plan` and `explain`, which build a
+    /// guard on the daemon's state and never measure, don't say it.
+    unfinished: Option<f64>,
 }
 
 /// What holds the disks, as a thread of its own measured it.
