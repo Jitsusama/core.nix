@@ -45,7 +45,7 @@
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -164,14 +164,32 @@ struct Apart {
 impl Apart {
     /// Made for this account alone, and never one that's there already:
     /// a process in another session of this machine may have this one's
-    /// number.
+    /// number. A temporary folder that isn't absolute would put it in
+    /// the caller's working folder, where the shell's own tidying, run
+    /// from inside the checkout, finds nothing, so it falls to `/tmp`,
+    /// as the shell's does.
     fn new() -> io::Result<Self> {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.subsec_nanos());
-        let folder =
-            std::env::temp_dir().join(format!("nix-offload-here-{}-{nanos}", std::process::id()));
-        fs::DirBuilder::new().mode(0o700).create(&folder)?;
+        let under = Some(std::env::temp_dir())
+            .filter(|under| under.is_absolute())
+            .unwrap_or_else(|| PathBuf::from("/tmp"));
+        Self::at(under.join(format!("nix-offload-here-{}-{nanos}", std::process::id())))
+    }
+
+    /// `folder` made, closed to every other account, and refused where
+    /// something is there already.
+    fn at(folder: PathBuf) -> io::Result<Self> {
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&folder)
+            .map_err(|error| {
+                at(
+                    &format!("the folder for its checkout, {}", folder.display()),
+                    &error,
+                )
+            })?;
         Ok(Self {
             folder,
             left: false,
@@ -185,6 +203,15 @@ impl Drop for Apart {
             let _ = fs::remove_dir_all(&self.folder);
         }
     }
+}
+
+/// `error` with the step it came at ahead of it. A run here that can't
+/// start ends as one nothing took, which its callers ask again, so a
+/// cause that isn't passing (a temporary folder gone or full, no shell)
+/// loops with one line as the only clue: the line names the step and
+/// its path.
+fn at(step: &str, error: &io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{step}: {error}"))
 }
 
 /// A run's ender, started before its shell: this program again, reading
@@ -362,7 +389,10 @@ struct Running {
 impl Shell {
     /// Starts it, and tells its ender which it is.
     fn started(mut self) -> io::Result<Running> {
-        let shell = self.command.spawn()?;
+        let shell = self
+            .command
+            .spawn()
+            .map_err(|error| at(&format!("its shell, {SHELL}"), &error))?;
         let mut ender = self.ender;
         // An ender that can't be told ends nothing, so the run doesn't go
         // on without one: the shell is ended here, while this can.
@@ -381,12 +411,22 @@ impl Shell {
 impl Running {
     /// Waits for the shell and gives its status. One that ended itself is
     /// done, and its folder goes here; one a signal ended is left to the
-    /// ender, with what it started and its folder, as a run killed is.
+    /// ender, with what it started and its folder, as a run killed is,
+    /// and is a run that couldn't be made, as one that never started is:
+    /// it vouches for nothing it ran, and a status of 1 is what checks
+    /// that failed end with, which the merge train reads as a gate that
+    /// ran whole and drops its riders for.
     fn ended(mut self) -> io::Result<i32> {
-        let Some(status) = self.shell.wait()?.code() else {
+        let ended = self.shell.wait()?;
+        let Some(status) = ended.code() else {
             self.apart.left = true;
-            // A shell a signal ended ran nothing it can vouch for.
-            return Ok(1);
+            let signal = ended.signal().map_or_else(
+                || "a signal".to_owned(),
+                |signal| format!("signal {signal}"),
+            );
+            return Err(io::Error::other(format!(
+                "its shell was ended by {signal}, so nothing it ran is vouched for"
+            )));
         };
         self.ender.done();
         Ok(status)
@@ -409,7 +449,10 @@ fn shell(sending: &Sending, gone: Gone) -> io::Result<Shell> {
         command.env_remove(name);
     }
     match &sending.bundle {
-        Some(bundle) => command.stdin(fs::File::open(bundle)?),
+        Some(bundle) => command.stdin(
+            fs::File::open(bundle)
+                .map_err(|error| at(&format!("its bundle, {}", bundle.display()), &error))?,
+        ),
         None => command.stdin(Stdio::null()),
     };
     there::dies_with_run(&mut command);
@@ -475,6 +518,42 @@ mod tests {
         ] {
             assert_eq!(ours(Path::new(folder)), taken, "{folder}");
         }
+    }
+
+    #[test]
+    fn the_variables_taken_from_the_shell_are_the_ones_git_names() {
+        // The list was copied by hand from one git. A git that learns
+        // another leaves the checkout's git reading the caller's
+        // repository again, and nothing said the list had fallen behind.
+        let said = Command::new("git")
+            .args(["rev-parse", "--local-env-vars"])
+            .output()
+            .expect("git couldn't be run");
+        let said = String::from_utf8(said.stdout).expect("git named a variable that isn't text");
+        let mut said: Vec<&str> = said.lines().collect();
+        said.sort_unstable();
+        assert_eq!(said, GITS, "git names other variables than the shell loses");
+    }
+
+    #[test]
+    fn a_runs_folder_is_its_own_and_never_one_thats_there() {
+        // #8071's review, F17: nothing showed two runs get two folders,
+        // or that one already there is refused rather than shared.
+        use std::os::unix::fs::PermissionsExt;
+        let (first, second) = (Apart::new().unwrap(), Apart::new().unwrap());
+        assert_ne!(first.folder, second.folder, "two runs took one folder");
+        let mode = fs::metadata(&first.folder).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700, "the folder is open to another account");
+        let taken = Apart::at(first.folder.clone()).map(|apart| apart.folder.clone());
+        assert_eq!(
+            taken.as_ref().map_err(io::Error::kind),
+            Err(io::ErrorKind::AlreadyExists),
+            "a folder that was there already was taken: {taken:?}"
+        );
+        assert!(first.folder.is_dir(), "refusing a folder took it away");
+        let folder = first.folder.clone();
+        drop(first);
+        assert!(!folder.exists(), "a run's folder outlived it");
     }
 
     #[test]

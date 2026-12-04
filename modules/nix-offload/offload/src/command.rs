@@ -213,8 +213,13 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
     .replace("{RUN_NAME}", run)
 }
 
-/// Where a run keeps its files there, named `{RUN_NAME}`.
-const RUN_DIR: &str = "run=\"${TMPDIR:-/tmp}/nix-offload-runs/{RUN_NAME}\";";
+/// Where a run keeps its files there, named `{RUN_NAME}`: under the
+/// folder of its own a run on a machine that builds for itself is given
+/// (`changed/itself.rs`), which nobody else enters, and in the temp
+/// folder on a builder, which one account has to itself. Its status is
+/// believed, so it never rests where another account can write one.
+const RUN_DIR: &str =
+    "run=\"${NIX_OFFLOAD_CHECKOUTS:-${TMPDIR:-/tmp}}/nix-offload-runs/{RUN_NAME}\";";
 
 /// What follows the run `run` there, from the `out` bytes of its output and
 /// the `err` of its errors already come back: each is printed on from
@@ -669,6 +674,35 @@ mod tests {
             began.elapsed() < Duration::from_secs(10),
             "its clock held the shell open"
         );
+    }
+
+    #[test]
+    fn a_run_given_a_folder_of_its_own_keeps_its_files_there() {
+        // The round on #8071 (F21): a run on a machine that builds for
+        // itself got a folder nobody else enters for its checkout, and
+        // still kept its status, output and pid in the temp folder every
+        // account shares, where another could write a passing status.
+        let folder = tempfile::tempdir().unwrap();
+        let (apart, shared) = (folder.path().join("apart"), folder.path().join("shared"));
+        std::fs::create_dir(&apart).unwrap();
+        std::fs::create_dir(&shared).unwrap();
+        let asked = shell(
+            60,
+            "test -s \"$NIX_OFFLOAD_CHECKOUTS/nix-offload-runs/a-run/pid\" && echo apart; \
+             test -e \"$TMPDIR/nix-offload-runs\" && echo shared; exit 0"
+                .to_owned(),
+        );
+        let said = Command::new("sh")
+            .args(["-c", &command("", &asked, "a-run")])
+            .current_dir(folder.path())
+            .env("TMPDIR", &shared)
+            .env("NIX_OFFLOAD_CHECKOUTS", &apart)
+            .process_group(0)
+            .output()
+            .unwrap();
+        assert_eq!(said.status.code(), Some(0), "{said:?}");
+        assert_eq!(String::from_utf8_lossy(&said.stdout), "apart\n", "{said:?}");
+        assert!(!shared.join("nix-offload-runs").exists(), "{said:?}");
     }
 
     /// Most builders' `sh` is dash, which drops a signal landing on a
