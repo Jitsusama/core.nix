@@ -1636,6 +1636,85 @@ mod tests {
         assert!(outbox.is_empty());
     }
 
+    // The same ruling, where more than one such ask waits: each sends
+    // its own files ahead as its turn comes, the asks between go in the
+    // order said, and each file is counted once, one the pace had told
+    // how long it waits as much as one it had not.
+    #[tokio::test(start_paused = true)]
+    async fn each_ask_kept_sends_its_own_files_ahead_in_its_turn() {
+        const OTHER_QUEST: &str = "QEST-20261204-LAGOON";
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(There)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        let said = [
+            piece("a", 0, "abcd"),
+            piece_of(OTHER_QUEST, "b", 0, "mnop"),
+            piece("a", 4, "efgh"),
+            piece_of(OTHER_QUEST, "b", 4, "qrst"),
+        ];
+        for frame in said.clone() {
+            outbox.keep(frame);
+        }
+        let [first, others, second, others_next] = said.map(Next::Goes);
+        assert_eq!(given_once_answered(&mut outbox).await, first);
+        // The other quest's first piece is told how long it waits.
+        told_how_long(&mut outbox).await;
+        for unsent in [carry(1, QUEST), steer(2), carry(3, OTHER_QUEST), steer(4)] {
+            assert_eq!(says(&mut outbox, unsent.clone()), None, "{unsent:?}");
+        }
+
+        assert_eq!(
+            given(&mut outbox),
+            Some(second),
+            "the first carry's piece goes ahead of another quest's"
+        );
+        assert_eq!(given(&mut outbox), Some(Next::Goes(carry(1, QUEST))));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(steer(2))));
+        // Twelve bytes are counted so far: the piece that went with the
+        // carry was asked of the pace, though the one left before it had
+        // been already. The guard is against a hang.
+        let guard = std::time::Instant::now() + GUARD;
+        while pace.owed_unasked(0) < Duration::from_secs(11 * 60) {
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never counted the piece that went with the first carry"
+            );
+            tokio::task::yield_now().await;
+        }
+
+        assert_eq!(
+            given(&mut outbox),
+            Some(others),
+            "the second carry's pieces go in its turn"
+        );
+        assert_eq!(given(&mut outbox), Some(others_next));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(carry(3, OTHER_QUEST))));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(steer(4))));
+        assert!(outbox.is_empty());
+
+        // All sixteen bytes are counted, and none twice: the link is
+        // looked at until it keeps no ask of the pace, so none answers
+        // after the count is read.
+        let guard = std::time::Instant::now() + GUARD;
+        while pace.owed_unasked(0) < Duration::from_secs(15 * 60) || !outbox.unheard.is_empty() {
+            assert_eq!(given(&mut outbox), None, "nothing waits to go");
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never counted the piece that went with the second carry"
+            );
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            pace.owed_unasked(0) <= Duration::from_secs(16 * 60),
+            "a piece the pace had told how long it waits was counted again"
+        );
+    }
+
     #[test]
     fn nothing_comes_while_nothing_waits() {
         let mut outbox = Outbox::new(Some(swift()), OTHER);
