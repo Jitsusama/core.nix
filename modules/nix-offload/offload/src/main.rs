@@ -1309,7 +1309,14 @@ const PAST_HOLD: (&str, &str) = ("NIX_OFFLOAD_PAST_HOLD", "1");
 /// `asks` for nothing (`--never-ask`) waits for nothing either: it ends at
 /// once, as untaken, as it would finding no builder standing.
 fn switched_past(marker: &Path, asks: bool) -> Result<(), Failure> {
-    if there::first() || env::var_os(PAST_HOLD.0).is_some_and(|value| value == PAST_HOLD.1) {
+    let past_already = env::var_os(PAST_HOLD.0).is_some_and(|value| value == PAST_HOLD.1);
+    past_unless_exempt(marker, asks, there::first() || past_already)
+}
+
+/// [`switched_past`] once it's known whether the run is `exempt`: sent
+/// first, or started by a run already past the hold.
+fn past_unless_exempt(marker: &Path, asks: bool, exempt: bool) -> Result<(), Failure> {
+    if exempt {
         return Ok(());
     }
     if !asks {
@@ -5744,6 +5751,21 @@ mod tests {
             ended.code(),
             Exit::TryAgain.code(),
             "it ends untaken, as with no builder standing"
+        );
+    }
+
+    #[test]
+    fn a_run_sent_first_or_started_past_the_hold_goes_through_it() {
+        let folder = tempfile::tempdir().expect("a temporary folder is made");
+        let marker = folder.path().join("held");
+        fs::write(&marker, "a switch\n").expect("the marker is written");
+        assert!(
+            past_unless_exempt(&marker, false, true).is_ok(),
+            "an exempt run neither waits nor ends untaken"
+        );
+        assert!(
+            past_unless_exempt(&marker, false, false).is_err(),
+            "the same run, not exempt, is held"
         );
     }
 
