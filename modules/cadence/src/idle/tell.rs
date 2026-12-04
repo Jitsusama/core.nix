@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use super::{Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch};
 use crate::asking::To;
+use crate::hour::measures::{Quest, handed_on, quest};
 use crate::mesh::{self, Mesh, Presence};
 use crate::paused::Pause;
 use crate::{clock, message, start, write_whole};
@@ -105,11 +106,21 @@ fn departed(read: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<String
 /// behind, or a helper gone with its old step still named, can't spare
 /// the holder. At 07:36 on 3 December three helpers of ISXEG8's unloaded
 /// its quest at its word, and the tick woke each of them to it all
-/// morning.
+/// morning. A session is spared too whose quest, among `quests`, another
+/// session carries on a sidequest beneath it (see `handed_on`): at 00:47
+/// on 4 December GRR1VG's old seat was woken after it handed its work to
+/// a room successor.
 pub(super) fn set_aside(
     sessions: Vec<Quiet>,
     gone: &BTreeMap<String, BTreeSet<String>>,
+    quests: &[Quest],
 ) -> Vec<Quiet> {
+    let handed = |q: &Quiet| {
+        q.quest
+            .as_deref()
+            .and_then(|id| quests.iter().find(|quest| quest.id == id))
+            .is_some_and(|quest| handed_on(quest, quests, &q.session))
+    };
     let left = |q: &Quiet| {
         q.quest
             .as_deref()
@@ -125,7 +136,7 @@ pub(super) fn set_aside(
         .into_iter()
         .map(|q| {
             let helper = q.stepless && q.quest.as_ref().is_some_and(|id| stepped.contains(id));
-            let spared = left(&q) || helper;
+            let spared = left(&q) || helper || handed(&q);
             Quiet { spared, ..q }
         })
         .collect()
@@ -242,7 +253,8 @@ pub fn tell_idle(
             .map(|q| placed(q, &alone, &told, now, &zone))
         })
         .collect();
-    let sessions = set_aside(each, &departed(&read));
+    let quests: Vec<Quest> = read.values().filter_map(|readme| quest(readme)).collect();
+    let sessions = set_aside(each, &departed(&read), &quests);
     let tells = said(&sessions, &mut told, now, paused);
     let mut failed = None;
     for tell in &tells {
@@ -440,6 +452,7 @@ mod tests {
                 on("01a23b70-b105f9da", "QEST-1", None, true),
             ],
             &gone,
+            &[],
         );
         assert_eq!(
             spared(&aside),
@@ -468,6 +481,7 @@ mod tests {
                 on("waiting", "QEST-1", None, false),
             ],
             &none,
+            &[],
         );
         assert_eq!(
             spared(&aside),
@@ -497,11 +511,56 @@ mod tests {
                 on("holder", "QEST-1", None, true),
             ],
             &gone,
+            &[],
         );
         assert_eq!(
             spared(&aside),
             [("dead", false), ("gone", true), ("holder", false)],
             "a dead or detached presence's step spared the quest's live holder"
+        );
+    }
+
+    /// At 00:47 on 4 December GRR1VG's old seat was woken after it handed
+    /// its work to a room successor on a sidequest beneath its quest.
+    #[test]
+    fn a_seat_whose_quest_a_sidequest_beneath_carries_is_spared() {
+        let readme = |id: &str, kind: &str, parent: &str, sessions: &str| {
+            format!(
+                "---\nid: {id}\nrealm: work\nkind: {kind}\nparent: {parent}\nstatus: active\n\
+                 priority: active\nsessions:\n{sessions}---\n"
+            )
+        };
+        let successor = "  - id: successor\n    status: active\n";
+        let quests: Vec<Quest> = [
+            readme("QEST-1", "quest", "null", ""),
+            readme("QEST-2", "sidequest", "QEST-1", successor),
+            readme("QEST-3", "quest", "null", ""),
+            readme("QEST-4", "subquest", "QEST-3", successor),
+            readme("QEST-5", "quest", "null", ""),
+            readme(
+                "QEST-6",
+                "sidequest",
+                "QEST-5",
+                "  - id: seat5\n    status: active\n",
+            ),
+        ]
+        .iter()
+        .filter_map(|r| quest(r))
+        .collect();
+        let aside = set_aside(
+            vec![
+                on("seat1", "QEST-1", Some("hand over the rest"), false),
+                on("seat3", "QEST-3", Some("hand over the rest"), false),
+                on("seat5", "QEST-5", Some("hand over the rest"), false),
+            ],
+            &BTreeMap::new(),
+            &quests,
+        );
+        assert_eq!(
+            spared(&aside),
+            [("seat1", true), ("seat3", false), ("seat5", false)],
+            "a seat a sidequest's other session carries woken, or one a subquest or its own \
+             attachment beneath carries spared"
         );
     }
 
