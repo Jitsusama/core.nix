@@ -145,19 +145,33 @@ const LOOK_EVERY: Duration = Duration::from_secs(1);
 /// fenced session as ended says it again within a second: 170 returns
 /// in eleven minutes, the longest 670 ms. And a worker's node replaced
 /// as it runs has no session until each says its presence again, 12 to
-/// 14 s on: a session tries its socket again 1, 3, 7 and 15 s after
-/// it went, and the socket was gone 6 s. So a session that truly ended
-/// reads as living that much longer. It is the least an end is held:
-/// one is carried out at the first look after, up to [`LOOK_EVERY`]
-/// on.
+/// 14 s on: a session tries its socket again 1, 3, 7, 15 and 31 s
+/// after it went and every 30 s from then, and the socket was gone
+/// 6 s. So a node back within 15 s is covered however its word came:
+/// its sessions have said their presence again by 15 s after they
+/// went. One gone longer is covered only where its link dropped with
+/// it, since the hold then counts from its next link's Have, and the
+/// sessions' next try is at most 16 s off for a node back within 31 s.
+/// Past those its sessions go at 20 s and come back at their next
+/// try, which the log says with the time ([`End::returned`]). And a
+/// session that truly ended reads as living that much longer. It is the least an end is held: one is carried
+/// out at the first look after, up to [`LOOK_EVERY`] on.
 const ENDS_AFTER: Duration = Duration::from_secs(20);
 
 /// How long a worker's presence of a session that stands through
 /// another worker waits for that one's end, as a session carried from
-/// one to the other does ([`End::moving`]): as long as an end is held
-/// and a few looks more. Past it the one that stands is no end being
-/// held, and the presence is let go as it was before any waited.
-const MOVES_WITHIN: Duration = Duration::from_secs(25);
+/// one to the other does ([`End::moving`]): as long as an end is
+/// held and as long again and a few looks more, counted from its
+/// first word, since this link can't see when the other worker's
+/// link began to hold that end. So a session that comes up on the
+/// second worker up to 24 s before the first says it ended is kept.
+/// Past it the one that stands is no end being held, and the presence
+/// is let go as it was before any waited.
+const MOVES_WITHIN: Duration = Duration::from_secs(45);
+
+/// The most sessions whose words wait so, or waited their time out,
+/// that a link remembers at once.
+const MOST_MOVING: usize = 64;
 
 /// How long this end remembers an end it held and carried out, to say
 /// how long after it the session returned ([`End::ended`]): a return
@@ -588,6 +602,8 @@ async fn run_paced(
         unkept: BTreeMap::new(),
         waiting: waiting::Waiting::default(),
         ending: BTreeMap::new(),
+        asked_kept: None,
+        unnamed: Unnamed::default(),
         moving: BTreeMap::new(),
         longest_return: None,
         ended: VecDeque::new(),
@@ -1601,16 +1617,24 @@ struct End<S> {
     /// though not while a word of its session waits to be judged
     /// ([`Self::unkept`]), which settles it. One that can't be carried
     /// out is tried again, ever less often. Those held as the link
-    /// ends are left as any session of a machine out of reach is, for
-    /// its next link's Have. Only a session the store keeps through
-    /// this machine's link is here ([`Self::kept_through`]), so a
-    /// worker can't fill it.
+    /// ends outlive it ([`Self::leave_held`]). Only a session the
+    /// store keeps through this machine's link is here
+    /// ([`Self::kept_through`]), so a worker can't fill it.
     ending: BTreeMap<String, HeldEnd>,
+    /// When the store was last asked whether it keeps a session
+    /// through this link ([`Self::kept_through`]), which it is once a
+    /// look's time at most.
+    asked_kept: Option<tokio::time::Instant>,
+    /// How the sessions a Have left unnamed have fared since, said in
+    /// one line once the last of them is settled
+    /// ([`Self::unnamed_settled`]).
+    unnamed: Unnamed,
     /// The sessions a worker spoke for while each stood through
-    /// another worker, with when it first did and which worker: its
-    /// word waits among the unkept for that one's end, no longer than
-    /// [`MOVES_WITHIN`].
-    moving: BTreeMap<String, (tokio::time::Instant, String)>,
+    /// another worker ([`Moving`]): its word waits among the unkept
+    /// for that one's end, no longer than [`MOVES_WITHIN`], and one
+    /// that waited its time out is remembered, so saying it again
+    /// starts no new wait. At most [`MOST_MOVING`].
+    moving: BTreeMap<String, Moving>,
     /// The longest a session a worker said had ended took to return,
     /// said as it grows, so the log holds the measure the hold is sized
     /// by without a line for every return.
@@ -2159,9 +2183,14 @@ impl<S: Store> End<S> {
                 // inside the hold.
                 self.unkept.remove(&session);
                 self.moving.remove(&session);
+                // Nor does the presence it last said whole come back as
+                // a name it was kept without comes free
+                // ([`Self::names_back`]): that word is from before its
+                // end, and kept again it would read as its return.
+                self.renamed.remove(&session);
                 // Counted from the first, so saying it again holds it
                 // no longer.
-                (self.ending.entry(session)).or_insert_with(HeldEnd::now);
+                (self.ending.entry(session)).or_insert_with(|| HeldEnd::now(false));
             }
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Share(say) => {
@@ -2640,17 +2669,40 @@ impl<S: Store> End<S> {
     /// Whether `session`'s word, which the worker said while the
     /// session stood through `machine`, another worker, still waits
     /// for that one's end: it does for [`MOVES_WITHIN`] from the first
-    /// such word, and past that it is forgotten here, for the one
-    /// asking to let the word go.
-    fn moves_still(&mut self, session: &str, machine: &str) -> bool {
-        let now = tokio::time::Instant::now();
-        let (came, _) =
-            (self.moving.entry(session.to_owned())).or_insert_with(|| (now, machine.to_owned()));
-        if came.elapsed() < MOVES_WITHIN {
-            return true;
+    /// such word. Past that it is let go by the one asking, and
+    /// remembered as spent while the session stands so, so the worker
+    /// saying it again starts no new wait and no new line.
+    fn moves_still(&mut self, session: &str, machine: &str) -> Moves {
+        let stood = self.moving.get(session);
+        if stood.is_some_and(|moving| moving.machine != machine) {
+            // It stands through another worker now, which is a new move.
+            self.moving.remove(session);
         }
-        self.moving.remove(session);
-        false
+        if !self.moving.contains_key(session) && self.moving.len() >= MOST_MOVING {
+            // The oldest that waited its time out makes room, and where
+            // every one still waits this one doesn't.
+            let spent = (self.moving.iter())
+                .filter(|(_, moving)| moving.spent)
+                .min_by_key(|(_, moving)| moving.came)
+                .map(|(session, _)| session.clone());
+            let Some(spent) = spent else {
+                return Moves::Full;
+            };
+            self.moving.remove(&spent);
+        }
+        let moving = (self.moving.entry(session.to_owned())).or_insert_with(|| Moving {
+            came: tokio::time::Instant::now(),
+            machine: machine.to_owned(),
+            spent: false,
+        });
+        if moving.spent {
+            return Moves::Spent;
+        }
+        if moving.came.elapsed() < MOVES_WITHIN {
+            return Moves::Waits;
+        }
+        moving.spent = true;
+        Moves::Over
     }
 
     /// Holds back `frame`, a worker's presence that can't be judged yet,
@@ -2981,13 +3033,25 @@ impl<S: Store> End<S> {
     /// one whose end is held already, or one an earlier link to the
     /// machine left, which the store is asked of. A session living
     /// here, carried to the worker, is none of them.
-    fn kept_through(&self, session: &str) -> bool {
-        self.carried.contains(session)
-            || self.ending.contains_key(session)
-            || (self.store.presences().iter()).any(|presence| {
-                presence.session == session
-                    && presence.elsewhere.as_deref() == Some(self.other.as_str())
-            })
+    ///
+    /// The store is asked only of a session this link neither put nor
+    /// holds the end of, and once in a look's time at most, since it
+    /// reads every presence on the thread all links share and a worker
+    /// says an end as often as it likes: a second such end inside that
+    /// time is carried out as it comes, as every end was before any
+    /// was held.
+    fn kept_through(&mut self, session: &str) -> bool {
+        if self.carried.contains(session) || self.ending.contains_key(session) {
+            return true;
+        }
+        if (self.asked_kept).is_some_and(|asked| asked.elapsed() < LOOK_EVERY) {
+            return false;
+        }
+        self.asked_kept = Some(tokio::time::Instant::now());
+        (self.store.presences().iter()).any(|presence| {
+            presence.session == session
+                && presence.elsewhere.as_deref() == Some(self.other.as_str())
+        })
     }
 
     /// Takes a worker's Have at a home node: each session the store
@@ -2995,7 +3059,9 @@ impl<S: Store> End<S> {
     /// has its end held, where any other end lets it go at once, and a
     /// held end of one it does name is taken back. A worker's node
     /// replaced as it runs opens its link naming none, and its
-    /// sessions say their presence again seconds later.
+    /// sessions say their presence again seconds later. Each is held
+    /// from this Have, not from when its link dropped, so a node gone
+    /// a while still has its sessions' next try inside the hold.
     fn hold_unnamed(&mut self, living: &HashSet<String>) {
         let back: Vec<String> = (self.ending.keys())
             .filter(|session| living.contains(*session))
@@ -3008,48 +3074,68 @@ impl<S: Store> End<S> {
             if presence.elsewhere.as_deref() == Some(self.other.as_str())
                 && !living.contains(&presence.session)
             {
-                (self.ending.entry(presence.session)).or_insert_with(HeldEnd::now);
+                (self.ending.entry(presence.session)).or_insert_with(|| HeldEnd::now(true));
             }
         }
     }
 
-    /// Says which ends are held as the link ends, and leaves them: the
-    /// sessions stay as any of a machine out of reach do, and its next
-    /// link's Have holds again each it doesn't name. Carried out here,
-    /// a worker's node replaced as it runs would lose every session it
-    /// had said ended a moment before.
+    /// Says which ends are held as the link ends, and hands them to a
+    /// watch that outlives it ([`settle_left`]). Carried out here, a
+    /// worker's node replaced as it runs would lose every session it
+    /// had said ended a moment before; forgotten here, a worker that
+    /// never links again would keep each for good.
     fn leave_held(&mut self) {
-        let held: Vec<String> = std::mem::take(&mut self.ending).into_keys().collect();
-        if !held.is_empty() {
-            said!(
-                "the link with {} ended holding the end of {} of its sessions, which its \
-                 next link's Have settles: {}",
-                self.other,
-                held.len(),
-                crate::declared::controls_escaped(&held.join(", "))
-            );
+        let held: Vec<(String, tokio::time::Instant)> = std::mem::take(&mut self.ending)
+            .into_iter()
+            .map(|(session, held)| (session, held.came + ENDS_AFTER))
+            .collect();
+        self.unnamed_settled();
+        if held.is_empty() {
+            return;
         }
+        let sessions: Vec<&str> = held.iter().map(|(session, _)| session.as_str()).collect();
+        said!(
+            "the link with {} ended holding the end of {} of its sessions, each carried \
+             out as its time comes unless it has said its presence again or a link with \
+             {} stands then: {}",
+            self.other,
+            held.len(),
+            self.other,
+            crate::declared::controls_escaped(&sessions.join(", "))
+        );
+        drop(tokio::spawn(settle_left(
+            self.store.clone(),
+            self.other.clone(),
+            held,
+        )));
     }
 
     /// Drops the end held for `session`, which stands again: the store
     /// kept a presence of it the other end said since
     /// ([`Self::keep_presence`]), or a Have names it as living. It
     /// stands as if no end had been said, and how long it took is said
-    /// where no return on this link took longer. A presence refused,
-    /// or held back to judge again, is no return until it is kept.
-    /// Where the end was carried out already as its time came, the
-    /// session went and came back for every machine told, and the log
-    /// says how long its return took and how far past the hold that
-    /// was: the measure the hold is sized by.
+    /// where no return on this link took longer; one a Have left
+    /// unnamed is counted for the one line said of them all
+    /// ([`Self::unnamed_settled`]). A presence refused, or held back
+    /// to judge again, is no return until it is kept. Where the end
+    /// was carried out already as its time came, the session went and
+    /// came back for every machine told, and the log says how long its
+    /// return took and how far past the hold that was: the measure the
+    /// hold is sized by.
     fn returned(&mut self, session: &str) {
-        if let Some(HeldEnd { came, .. }) = self.ending.remove(session) {
-            let took = came.elapsed();
-            if self.longest_return.is_none_or(|longest| took > longest) {
+        if let Some(held) = self.ending.remove(session) {
+            let took = held.came.elapsed();
+            if held.unnamed {
+                self.unnamed.back += 1;
+                self.unnamed.longest = self.unnamed.longest.max(took);
+                self.unnamed_settled();
+            } else if self.longest_return.is_none_or(|longest| took > longest) {
                 self.longest_return = Some(took);
                 said!(
-                    "{} said {session} ended and said it again {} ms on, the longest \
-                     it has taken a session to return over this link, so it stands",
+                    "{} said {} ended and said it again {} ms on, the longest it has \
+                     taken a session to return over this link, so it stands",
                     self.other,
+                    crate::declared::controls_escaped(session),
                     took.as_millis()
                 );
             }
@@ -3063,12 +3149,38 @@ impl<S: Store> End<S> {
         {
             let took = came.elapsed();
             said!(
-                "{} said {session} ended and said it again {} ms on, after its end was \
-                 carried out, so it went and came back: {} ms past the {} s an end is held",
+                "{} said {} ended, or left it out of a Have, and said it again {} ms on, \
+                 after its end was carried out, so it went and came back: {} ms past the \
+                 {} s an end is held",
                 self.other,
+                crate::declared::controls_escaped(session),
                 took.as_millis(),
                 took.saturating_sub(ENDS_AFTER).as_millis(),
                 ENDS_AFTER.as_secs()
+            );
+        }
+    }
+
+    /// Says how the sessions a Have left unnamed fared, in one line,
+    /// once the end of none is held still: a node replaced as it runs
+    /// leaves out every session it has, and a line for each return
+    /// would be one for each of them.
+    fn unnamed_settled(&mut self) {
+        if self.ending.values().any(|held| held.unnamed) {
+            return;
+        }
+        let Unnamed {
+            back,
+            longest,
+            went,
+        } = std::mem::take(&mut self.unnamed);
+        if back + went > 0 {
+            said!(
+                "{}'s Have left out {} sessions it had: {back} said their presence again, \
+                 the last {} ms on, so they stand, and {went} were let go",
+                self.other,
+                back + went,
+                longest.as_millis()
             );
         }
     }
@@ -3093,10 +3205,10 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Carries out the end held for `session`, if one is, and remembers
-    /// one carried out as its time came a while, for its session's
-    /// return ([`Self::ended`]). One that can't be carried out stays
-    /// held and is tried again ever less often, as the unkept are
+    /// Carries out the end held for `session`, whose time has come,
+    /// and remembers it a while, for its session's return
+    /// ([`Self::ended`]). One that can't be carried out stays held and
+    /// is tried again ever less often, as the unkept are
     /// ([`looks_after`]), since each try writes to the store; that is
     /// said at the first, and once more when a later try carries it
     /// out.
@@ -3109,26 +3221,29 @@ impl<S: Store> End<S> {
                 self.ending.remove(session);
                 if held.tries > 0 {
                     said!(
-                        "let go of {session}, which {} said ended, at try {}",
+                        "let go of {}, which {} said ended, at try {}",
+                        crate::declared::controls_escaped(session),
                         self.other,
                         held.tries + 1
                     );
                 }
                 (self.ended)
                     .retain(|(ended, at)| ended != session && at.elapsed() < RETURN_WATCHED);
-                if held.came.elapsed() < ENDS_AFTER {
-                    return;
-                }
                 if self.ended.len() >= MOST_ENDED {
                     self.ended.pop_front();
                 }
                 self.ended.push_back((session.to_owned(), held.came));
+                if held.unnamed {
+                    self.unnamed.went += 1;
+                    self.unnamed_settled();
+                }
             }
             Err(error) => {
                 if held.tries == 0 {
                     said!(
-                        "couldn't let go of {session}, which {} said ended, so looks try \
-                         again, ever less often: {error}",
+                        "couldn't let go of {}, which {} said ended, so looks try again, \
+                         ever less often: {error}",
+                        crate::declared::controls_escaped(session),
                         self.other
                     );
                 }
@@ -3157,6 +3272,7 @@ impl<S: Store> End<S> {
                 said!("{}", refusal_said(&why, "so it isn't taken"));
                 Ok(())
             }
+            Refused::Unsaid => Ok(()),
             Refused::Renamed(presence, why) => {
                 self.keep_renamed(frame, &why);
                 self.take_presence(*presence, writing).await
@@ -3166,7 +3282,12 @@ impl<S: Store> End<S> {
                     "{}",
                     refusal_said(&why, "so it is held back until it can be judged")
                 );
-                self.hold_back(frame, true);
+                // One of a session whose end is held is the worker's
+                // own already, so its return owes no proof that this
+                // node carried it there.
+                let own = matches!(&frame, Frame::Presence { session, .. }
+                    if self.ending.contains_key(session));
+                self.hold_back(frame, !own);
                 Ok(())
             }
             Refused::Moving(why) => {
@@ -3214,15 +3335,19 @@ impl<S: Store> End<S> {
                 "{} spoke for {session}, which stands through {machine}",
                 self.other
             );
-            if self.moves_still(session, &machine) {
+            let moves = self.moves_still(session, &machine);
+            if matches!(moves, Moves::Waits) {
                 return Some(Refused::Moving(why));
             }
             self.unkept.remove(session);
-            return Some(Refused::Dropped(format!(
-                "{why} still, {} s after it first did",
-                MOVES_WITHIN.as_secs()
-            )));
+            return Some(match moves.why_not() {
+                Some(why_not) => Refused::Dropped(format!("{why} {why_not}")),
+                None => Refused::Unsaid,
+            });
         }
+        // It stands through no other worker now, so no wait of its
+        // is remembered.
+        self.moving.remove(session);
         self.stripped.remove(session);
         self.renamed.remove(session);
         if !taken.is_empty() {
@@ -3595,15 +3720,15 @@ impl<S: Store> End<S> {
             self.moving.remove(session);
             return false;
         };
-        if self.moves_still(session, &machine) {
+        let moves = self.moves_still(session, &machine);
+        if matches!(moves, Moves::Waits) {
             self.unkept.insert(session.to_owned(), word);
-        } else {
+        } else if let Some(why_not) = moves.why_not() {
             said!(
-                "{} spoke for {}, which stands through {machine} still, {} s after it \
-                 first did, and it isn't taken",
+                "{} spoke for {}, which stands through {machine} {why_not}, and it isn't \
+                 taken",
                 self.other,
-                crate::declared::controls_escaped(session),
-                MOVES_WITHIN.as_secs()
+                crate::declared::controls_escaped(session)
             );
         }
         true
@@ -3705,10 +3830,10 @@ impl<S: Store> End<S> {
         let now = tokio::time::Instant::now();
         // A word that waits for another worker's end is put at each
         // look, for the little while it waits.
-        (self.moving).retain(|session, _| self.unkept.contains_key(session));
+        (self.moving).retain(|session, moving| moving.spent || self.unkept.contains_key(session));
         if (self.unsettled > 0 && now >= self.unsettled_next)
             || (self.unjudged > 0 && now >= self.unjudged_next)
-            || !self.moving.is_empty()
+            || self.moving.values().any(|moving| !moving.spent)
         {
             self.put_unkept().await;
         }
@@ -5344,6 +5469,87 @@ fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
     )
 }
 
+/// Carries out the ends a link with `machine`, a worker, held as it
+/// ended ([`End::leave_held`]), each `held` session as its time
+/// comes, so an end outlives the link that held it. One whose session
+/// has said its presence again by then, or that a link carried out,
+/// is settled already: the store keeps it in reach, or not at all.
+/// While a link with the machine stands, the rest are left to it,
+/// since its Have holds again each session it doesn't name, and are
+/// looked at again each [`LOOK_EVERY`]; so an end is carried out at
+/// the first moment past its time that no link with its machine
+/// stands, where no link held it its whole time. It runs with the
+/// node: one that stops leaves these as any session of a machine out
+/// of reach, for the worker's next Have. After [`RETURN_WATCHED`] of
+/// a store that can't let one go it gives up, saying which.
+async fn settle_left<S: Store>(
+    store: S,
+    machine: String,
+    mut held: Vec<(String, tokio::time::Instant)>,
+) {
+    let gives_up = tokio::time::Instant::now() + RETURN_WATCHED;
+    let mut failed = false;
+    while let Some(first) = held.iter().map(|(_, due)| *due).min() {
+        tokio::time::sleep_until(first).await;
+        let now = tokio::time::Instant::now();
+        let (due, later): (Vec<_>, Vec<_>) = held.into_iter().partition(|(_, due)| *due <= now);
+        let sessions: Vec<String> = due.into_iter().map(|(session, _)| session).collect();
+        let (reading, of) = (store.clone(), machine.clone());
+        let settled = tokio::task::spawn_blocking(move || let_go_left(&reading, &of, sessions));
+        let (left, error) = settled.await.unwrap_or_default();
+        if let Some(error) = error.filter(|_| !std::mem::replace(&mut failed, true)) {
+            said!(
+                "couldn't let go of a session {machine} said ended before its link did, so \
+                 it is tried again each look: {error}"
+            );
+        }
+        if now >= gives_up && !left.is_empty() {
+            said!(
+                "gave up letting go of {} sessions {machine} said ended before its link \
+                 did, which its next link's Have settles: {}",
+                left.len(),
+                crate::declared::controls_escaped(&left.join(", "))
+            );
+            return;
+        }
+        held = later;
+        held.extend((left.into_iter()).map(|session| (session, now + LOOK_EVERY)));
+    }
+}
+
+/// Lets go of each of `sessions` that still stands out of reach
+/// through `machine`, where no link with it stands ([`settle_left`]):
+/// those still to settle, and the first error of a removal that
+/// failed.
+fn let_go_left<S: Store>(
+    store: &S,
+    machine: &str,
+    sessions: Vec<String>,
+) -> (Vec<String>, Option<String>) {
+    // A link holds its machine's claim for as long as it runs.
+    let claim = match store.claim(machine) {
+        Ok(claim) => claim,
+        Err(error) => return (sessions, Some(error.to_string())),
+    };
+    let unreached: HashSet<String> = (store.presences().into_iter())
+        .filter(|presence| {
+            presence.elsewhere.as_deref() == Some(machine) && presence.unreachable_since.is_some()
+        })
+        .map(|presence| presence.session)
+        .collect();
+    let mut error = None;
+    let left = (sessions.into_iter())
+        .filter(|session| unreached.contains(session))
+        .filter(|session| {
+            claim.is_none()
+                || (store.remove_presence(session, machine))
+                    .map_err(|failed| error.get_or_insert(failed.to_string()))
+                    .is_err()
+        })
+        .collect();
+    (left, error)
+}
+
 /// An end a home node holds for a worker's session ([`End::ending`]).
 #[derive(Clone, Copy)]
 struct HeldEnd {
@@ -5353,16 +5559,71 @@ struct HeldEnd {
     tries: u32,
     /// When it is next tried, once its hold is over.
     next: tokio::time::Instant,
+    /// Whether the worker said no end of it: its Have left it unnamed.
+    unnamed: bool,
 }
 
 impl HeldEnd {
-    /// One that came now.
-    fn now() -> Self {
+    /// One that came now, the worker's own word, or its Have leaving
+    /// the session `unnamed`.
+    fn now(unnamed: bool) -> Self {
         let came = tokio::time::Instant::now();
         Self {
             came,
             tries: 0,
             next: came,
+            unnamed,
+        }
+    }
+}
+
+/// How the sessions a worker's Have left unnamed fared ([`End::unnamed`]).
+#[derive(Default)]
+struct Unnamed {
+    /// How many said their presence again inside the hold.
+    back: usize,
+    /// The longest one of those took.
+    longest: Duration,
+    /// How many had their end carried out.
+    went: usize,
+}
+
+/// A worker's word of a session that stands through another worker
+/// ([`End::moving`]).
+struct Moving {
+    /// When the worker first spoke for it so.
+    came: tokio::time::Instant,
+    /// The worker it stood through then.
+    machine: String,
+    /// Whether it waited its time out and was let go.
+    spent: bool,
+}
+
+/// Whether a worker's word of a session that stands through another
+/// worker still waits for that one's end ([`End::moves_still`]).
+enum Moves {
+    /// It waits on.
+    Waits,
+    /// Its time is up as of now.
+    Over,
+    /// Its time was up before, and said then.
+    Spent,
+    /// As many wait as a link remembers, so it never waited.
+    Full,
+}
+
+impl Moves {
+    /// Why the word isn't taken, to say, where it is to be said.
+    fn why_not(&self) -> Option<String> {
+        match self {
+            Self::Waits | Self::Spent => None,
+            Self::Over => Some(format!(
+                "still, {} s after it first did",
+                MOVES_WITHIN.as_secs()
+            )),
+            Self::Full => Some(format!(
+                "while {MOST_MOVING} more of its words wait on sessions that do"
+            )),
         }
     }
 }
@@ -5373,6 +5634,9 @@ enum Refused {
     Answered(Box<Frame>),
     /// Anything else, let go and said here.
     Dropped(String),
+    /// A presence let go that was said to be as it first was, so
+    /// saying it again fills no log.
+    Unsaid,
     /// A presence that can't be judged yet, kept among the unkept to be
     /// judged again, and said here.
     HeldBack(String),
