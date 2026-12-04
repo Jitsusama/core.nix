@@ -325,21 +325,15 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
         // On 15 November #4791 rebased four times in 20 minutes as main
         // moved eight times, none of them in its files, and no rebase ran
         // anything again. A head behind main is judged as a rebased one
-        // is, by its own run first, unless its base lacks main's newest
-        // rules for which VM tests run, which its needs answer can't know.
-        let rules = newest_rules(&main);
-        if rules.is_empty() || holds(&rules, &commit) {
-            return by_change(&commit, &main, &on_main);
-        }
-        eprintln!(
-            "merge-net: {} doesn't sit on origin's main as it is now, {}, and its base \
-             lacks main's newest rules for which VM tests run (must-run.txt, lock-after.txt), \
-             so what needs said of it can't speak for them; rebase onto origin/main, push, \
-             and merge again",
-            short(&commit),
-            short(&main)
-        );
-        return Ok(ExitCode::FAILURE);
+        // is, by its own run first. Main's rules for which VM tests run
+        // may have moved past its base: whether what needs said of it
+        // still speaks for them is judged where needs is heard
+        // (`rules/heard.rs`), by the list that answered, not by the base. On 4
+        // December a head whose base lacked the newest change to the
+        // rules was refused here outright, and five open changes whose
+        // files the new area didn't name each took main in and ran their
+        // gate again.
+        return by_change(&commit, &main, &on_main);
     }
     if !ready::built_there(&ready::record(&commit), &on_main) {
         return by_change(&commit, &main, &on_main);
@@ -404,9 +398,12 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
     }
     eprintln!(
         "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
-         change on a base holding main's rules for it (must-run.txt, lock-after.txt), so no \
-         one has heard which VM tests run before it merges; run merge-net needs there, run \
-         what it names, and merge again",
+         change, with an answer that speaks for main's list as it is now (must-run.txt, as \
+         the merge-net asked was built with it and as the head's base holds it; for a lock \
+         change, lock-after.txt at its base), so no one has heard which VM tests run before \
+         it merges; run merge-net needs there, run what it names, and merge again; if needs \
+         was already asked there, main's list has named more for its files since, and \
+         asking again answers the same, so take main in first, push, and gate it again",
         short(commit)
     );
     ExitCode::FAILURE
@@ -428,31 +425,25 @@ fn mark_skipped_macs(commit: &str, passes: &[&str]) {
 }
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of
-/// `passes` or at an earlier commit of the same change, on a base holding
-/// main's newest `must-run.txt`. On 15 November #4653 merged at a rebase
-/// onto #4770, which added the rule that its initrd moved, after needs had
-/// been asked only at commits whose base lacked it.
+/// `passes` or at an earlier commit of the same change, with an answer
+/// that speaks for main's rules as they are now (`rules/heard.rs`). On 15
+/// November #4653 merged at a rebase onto #4770, which added the rule
+/// that its initrd moved, after needs had been asked only at commits
+/// whose base lacked it.
 fn needs_heard(commit: &str, main: &str, passes: &[&str], files: &[String]) -> bool {
-    let rules = newest_rules(main);
-    let knows_rules = |asked: &str| {
-        rules.is_empty()
-            || Command::new("git")
-                .args(["merge-base", "--is-ancestor", &rules, asked])
-                .status()
-                .is_ok_and(|status| status.success())
-    };
+    let judge = rules::heard::Judge::at(main, files);
+    let speaks = |head: &str, list: Option<&str>| judge.speaks(head, list);
     let mut asked: Vec<&str> = passes.to_vec();
     asked.push(commit);
-    asked.retain(|at| knows_rules(at));
-    if gated::asked(&asked) {
+    if gated::asked(&asked, &speaks) {
         return true;
     }
     let records = ready::recent_records();
-    let earlier: Vec<String> = earlier::same::same_change(commit, main, files, &records, patch_id)
-        .into_iter()
-        .filter(|candidate| knows_rules(candidate))
-        .collect();
-    gated::asked(&earlier.iter().map(String::as_str).collect::<Vec<_>>())
+    let earlier = earlier::same::same_change(commit, main, files, &records, patch_id);
+    gated::asked(
+        &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
+        &speaks,
+    )
 }
 
 /// What to do about `commit`, which must run again: wait for the run
@@ -476,22 +467,6 @@ fn run_again(commit: &str) -> String {
                 short(commit)
             )
         })
-}
-
-/// The newest commit on `main` to change the rules for which VM tests run
-/// before a merge, the inputs a lock may move alone among them, or nothing
-/// when git can't say.
-fn newest_rules(main: &str) -> String {
-    git(&[
-        "log",
-        "-1",
-        "--format=%H",
-        main,
-        "--",
-        "tools/merge-net/must-run.txt",
-        rules::lock::LOCK_AFTER,
-    ])
-    .unwrap_or_default()
 }
 
 /// Where `commit` stands against origin's main at `main`, as `ready` says
