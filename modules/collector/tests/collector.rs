@@ -167,6 +167,53 @@ fn request(now: u128) -> String {
 }
 
 #[test]
+fn an_option_only_another_command_uses_is_refused_not_read_and_dropped() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let store = dir.path().join("store");
+    // Nowhere a socket can be made, so a `serve` that isn't refused fails
+    // rather than serving on.
+    let nowhere = dir.path().join("a-file");
+    std::fs::write(&nowhere, "").expect("a file");
+    let nowhere = nowhere.join("lines.sock");
+    let nowhere = nowhere.to_str().expect("a path in words");
+    for (words, refusal) in [
+        (
+            vec!["spans", "--socket", "elsewhere.sock"],
+            "collector spans takes no --socket",
+        ),
+        (
+            vec!["span", "--pressure", "/elsewhere"],
+            "collector spans takes no --pressure",
+        ),
+        (
+            vec!["traces", TRACE, "--at", "09:01:57"],
+            "collector traces takes no --at",
+        ),
+        (
+            vec!["trace", TRACE, "--around", "5s"],
+            "collector traces takes no --around",
+        ),
+        (
+            vec!["at", "now", "--at", "09:01:57"],
+            "collector at takes no --at",
+        ),
+        (
+            vec!["serve", "--socket", nowhere, "--around", "5s"],
+            "collector serve takes no --around",
+        ),
+    ] {
+        let out = ask(&store, &words);
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(64),
+            "{words:?} wasn't refused as asked wrongly: {said}"
+        );
+        assert!(said.contains(refusal), "{words:?} never said why: {said}");
+    }
+}
+
+#[test]
 fn a_span_sent_is_read_back_at_its_moment_and_in_its_trace() {
     let dir = tempfile::tempdir().expect("a folder");
     let socket = dir.path().join("run/lines.sock");

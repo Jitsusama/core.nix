@@ -11,6 +11,9 @@ pub fn help() -> Help {
         "jobs-broker",
         "makes a fenced command's own scope in agents' work, and says how units stand",
     )
+    // Each command reads only the flags its help lists (main.rs), so the
+    // kit holds each to them: `status` takes a flag for no unit's name.
+    .lists_every_option()
     .example(
         "jobs-broker run -- nix build .#thing",
         "runs the build in a scope of its own, in its quest's slice",

@@ -13,6 +13,12 @@ pub fn help() -> Help {
         "shaper",
         "keeps the network's queue here, sorted by the slices' classes",
     )
+    // Each command's help lists every flag its reading takes, and
+    // `status` and `record`, which share `run`'s reading, use only
+    // theirs. So the kit holds each to its own: a folder `status` would
+    // read and drop, or a flag `replay` would take for a day's file, is
+    // refused before the command starts.
+    .lists_every_option()
     .example("shaper status", "how each link is shaped now")
     .example("shaper day", "today's and yesterday's records summed")
     .subcommand(run())
@@ -268,6 +274,51 @@ mod tests {
                 ending.stderr
             );
             assert_eq!(ending.stdout, "", "{words:?} said something on stdout");
+        }
+    }
+
+    #[test]
+    fn a_flag_only_another_command_takes_is_refused_before_the_command_starts() {
+        for (words, refusal) in [
+            // Read by the reading `run` shares, and never used.
+            (
+                &["status", "--state", "/elsewhere"][..],
+                "shaper status takes no --state",
+            ),
+            (
+                &["record", "--runtime", "/elsewhere"],
+                "shaper record takes no --runtime",
+            ),
+            (
+                &["record", "--state", "/elsewhere", "--vpns", "wg0"],
+                "shaper record takes no --vpns",
+            ),
+            // Taken for a day's file, and its value for another.
+            (
+                &["replay", "--record", "/elsewhere", "day.jsonl"],
+                "shaper replay takes no --record",
+            ),
+            (
+                &["stop", "--state", "/elsewhere"],
+                "shaper stop takes no --state",
+            ),
+        ] {
+            let started = RefCell::new(false);
+            let ending = ran(words, |_| {
+                started.replace(true);
+                Ok(())
+            });
+            assert_eq!(
+                (ending.exit, started.into_inner()),
+                (Exit::Usage, false),
+                "{words:?} started its command: {}",
+                ending.stderr
+            );
+            assert!(
+                ending.stderr.contains(refusal),
+                "{words:?} never said why: {}",
+                ending.stderr
+            );
         }
     }
 

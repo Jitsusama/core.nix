@@ -326,10 +326,15 @@ declares is refused before the leaf starts, in the kit's words and never
 the command's own, with the nearest of the leaf's and of the ones every
 command takes. The kit refuses only what help can vouch is stray, since a
 command refused wrongly never starts: an option another leaf declares is
-left to the command, whose reading may take it at this leaf too. Three
-kinds of command read their options themselves: one that hands its words
-on to another program; one that stands in for another's program, which is
-typed as that program is and has to refuse as it does (the kit's
+left to the command, whose reading may take it at this leaf too. The
+command refuses that one itself, or says its help lists every option each
+leaf reads (the kit's `lists_every_option`), and then the kit holds each
+leaf to its own. Either way it's refused: none is read and dropped, or
+taken for a word.
+
+Three kinds of command read their options themselves: one that hands its
+words on to another program; one that stands in for another's program,
+which is typed as that program is and has to refuse as it does (the kit's
 `reads_its_options`); and one with no subcommands, after a word its help
 gives no argument for, as a daemon's `serve` shown in an example alone.
 
@@ -546,9 +551,12 @@ each put right in the change that makes its rule true:
   command declares, but a mistyped option's last line is the help that
   lists it, where the rule gives the corrected line, so the check's
   `wrong` point types a mistyped word and never an option. One that
-  another leaf declares is still refused by the command's own code, in
-  its own words, until each command reads a leaf's options as its help
-  lists them. And a command whose words its help doesn't declare, as one
+  another leaf declares is refused by every command, as the check's
+  `options` point holds, but in the kit's words only by one that says
+  its help lists every option, as jobs-broker, collector and shaper do:
+  the rest refuse it in their own, until each has read its leaves against
+  its help and says so, when the kit holds every leaf to its help unasked.
+  And a command whose words its help doesn't declare, as one
   that only lists its commands, still refuses an option in its own words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
   a state's mark up themselves and so still draw it into a pipe as onto
@@ -1335,7 +1343,7 @@ change that tightens them needs one too.
 ## When a Command Doesn't Agree Yet
 
 The `commands-agree` check ([`tests/rules/commands-agree.py`][check])
-reads every program a crate builds, and holds it to twelve points:
+reads every program a crate builds, and holds it to thirteen points:
 
 - **kit:** its crate builds on the terminal kit;
 - **exits:** its own code never ends the process, with `process::exit`
@@ -1386,6 +1394,13 @@ reads every program a crate builds, and holds it to twelve points:
 - **wrong:** a word one letter off a listed subcommand, where no name
   could stand, is refused with 64 and a try line that is the line put
   right, never its help, as [A Wrong Word][wrong] says;
+- **options:** each leaf, a level that lists no commands, typed with an
+  option that only another level of the command declares, is refused
+  with 64, as [A Wrong Word][wrong] says. The check types each such
+  option, with a value where its help names one and a word for each
+  argument the leaf needs. The code is all it reads, since a private
+  word's refusal names nothing, so a leaf that refuses the line for
+  another reason, as a value it can't read, passes;
 - **tables:** its own code pads no word to a width by hand, as `{:<10}`
   or `{name:>width$}` do, since columns padded so line up only while
   their words stay short and never fit the terminal: the kit's tables

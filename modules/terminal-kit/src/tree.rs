@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use crate::environment::Environment;
 use crate::failure::{Exit, Failure};
 use crate::flags;
-use crate::help::Help;
+use crate::help::{Help, Refuses};
 
 /// Whether a word cut short is read as the one listed subcommand it
 /// begins, as `ip a` is `ip address`. Only for a person at a terminal:
@@ -169,7 +169,9 @@ pub(crate) fn knows_flag(root: &Help, word: &str) -> bool {
 /// it or spells it in a usage line, and no other level of the tree
 /// declares it either. One another leaf declares is left to the command,
 /// which may read it at this leaf too, as a parser shared by its leaves
-/// does: help can't vouch that it's stray. A number below nothing, as
+/// does: help can't vouch that it's stray, unless the command says its
+/// help lists every option each leaf reads (`Help::lists_every_option`),
+/// and then it's refused as well. A number below nothing, as
 /// `-5`, is a word and no option, and a known option's value is passed
 /// over as the walk passes it.
 pub(crate) fn untaken<'a>(
@@ -194,6 +196,7 @@ pub(crate) fn untaken<'a>(
                     .is_some_and(|usage| spelt(usage, flag))
         })
     };
+    let by_leaf = root.refuses == Refuses::KitByLeaf;
     let mut value_next = false;
     let words = args.iter().enumerate();
     for (at, word) in words.take_while(|(_, word)| *word != "--") {
@@ -205,7 +208,7 @@ pub(crate) fn untaken<'a>(
             continue;
         }
         let flag = word.split('=').next().unwrap_or(word);
-        if !takes(flag) && !knows_flag(root, flag) {
+        if !takes(flag) && (by_leaf || !knows_flag(root, flag)) {
             return Some((at, flag));
         }
         value_next = !word.contains('=') && takes_value(root, word);

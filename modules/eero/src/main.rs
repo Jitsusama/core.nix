@@ -77,7 +77,7 @@ use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use terminal_kit::{Context, Exit, Failure, Room};
+use terminal_kit::{Context, Exit, Failure, Room, flags};
 
 use cloud::Cloud;
 
@@ -91,6 +91,9 @@ fn run(context: &Context) -> Result<(), Failure> {
     let mut words: Vec<&str> = context.args.iter().map(String::as_str).collect();
     let watching = words.contains(&"--watch");
     words.retain(|word| *word != "--watch");
+    if let Some(refusal) = watched_act(&words).filter(|_| watching) {
+        return Err(refusal);
+    }
     match words.as_slice() {
         ["watch"] => {
             Err(Failure::new(Exit::Usage, "name a view to watch").try_this("eero devices --watch"))
@@ -121,6 +124,24 @@ fn run(context: &Context) -> Result<(), Failure> {
         _ if watching => watch(context, &view_words(&words)),
         _ => view(context, &view_words(&words)),
     }
+}
+
+/// The refusal for `--watch` beside an act, which is done once and leaves
+/// nothing to draw again: a sign-in, the daemon, a speed test, a setting
+/// turned on or off, an address kept. It names the act as it was typed,
+/// short of what it was given. The kit can't refuse it, since a view's
+/// `--watch` is declared on the level an act sits under, and the bare
+/// `eero --watch` is the status watched.
+fn watched_act(words: &[&str]) -> Option<Failure> {
+    let named = match words {
+        ["sign-in" | "daemon" | "speedtest", ..] => 1,
+        ["speeds", "run"] | ["sqm", "on" | "off"] => 2,
+        ["internet", "sqm", "on" | "off"]
+        | ["devices" | "device", _, "reserve" | "unreserve", ..] => 3,
+        _ => return None,
+    };
+    let act = format!("eero {}", words.get(..named)?.join(" "));
+    Some(flags::no_option(&act, "--watch", &[]).try_this(format!("{act} --help")))
 }
 
 /// A view's words as `views::View` reads them: one of a collection named
@@ -454,7 +475,7 @@ fn each_said(networks: &[api::Network]) -> String {
 mod tests {
     use super::{
         Report, acts, api, asking, commands, each_said, reported, reservation, undone_said,
-        view_words,
+        view_words, watched_act,
     };
     use serde_json::json;
     use terminal_kit::{Exit, tree};
@@ -521,6 +542,50 @@ mod tests {
                 reads_as(new),
                 words,
                 "eero {new} doesn't read as eero {old}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_act_asked_to_watch_is_refused_rather_than_done_unwatched() {
+        // Each was done as if `--watch` hadn't been typed: the sign-in
+        // asked for its code and the daemon started.
+        for (line, act) in [
+            ("sign-in you@example.com", "eero sign-in"),
+            ("daemon", "eero daemon"),
+            ("speeds run", "eero speeds run"),
+            ("speedtest", "eero speedtest"),
+            ("internet sqm on", "eero internet sqm on"),
+            ("sqm off", "eero sqm off"),
+            (
+                "devices 02:00:00:00:00:01 reserve 192.168.4.20",
+                "eero devices 02:00:00:00:00:01 reserve",
+            ),
+            (
+                "device 02:00:00:00:00:01 unreserve",
+                "eero devices 02:00:00:00:00:01 unreserve",
+            ),
+        ] {
+            let words = walked(&format!("{line} --watch"));
+            let words: Vec<&str> = words
+                .iter()
+                .map(String::as_str)
+                .filter(|word| *word != "--watch")
+                .collect();
+            let refusal = watched_act(&words).map(|refusal| (refusal.exit, refusal.what));
+            assert_eq!(
+                refusal,
+                Some((Exit::Usage, format!("{act} takes no --watch"))),
+                "eero {line} --watch wasn't refused"
+            );
+        }
+        // A view is what's watched, the one an act sits under too.
+        for line in ["", "nodes Study", "internet sqm", "speeds", "devices"] {
+            let words = walked(line);
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            assert!(
+                watched_act(&words).is_none(),
+                "eero {line} --watch, a view, was refused"
             );
         }
     }

@@ -512,6 +512,8 @@ fn words_under(root: &Help, here: &Help, walked: &Walked<'_>) -> Vec<Offer> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
 
     fn thing() -> Help {
@@ -722,7 +724,10 @@ mod tests {
             std::thread::sleep(Duration::from_millis(300));
             asked_back(asked)
         }
+        /// How many times the walk asked the command that never answers.
+        static ASKED: AtomicUsize = AtomicUsize::new(0);
         fn never(_: &Asked) -> Vec<(String, String)> {
+            ASKED.fetch_add(1, Ordering::SeqCst);
             loop {
                 std::thread::park();
             }
@@ -760,6 +765,14 @@ mod tests {
         assert!(
             took >= PATIENCE,
             "Tab gave the line back in {took:?}, before the {PATIENCE:?} it waits"
+        );
+        // And it asks once: a walk that asked again would wait the
+        // second over again, which no clock here could tell from a busy
+        // builder.
+        assert_eq!(
+            ASKED.load(Ordering::SeqCst),
+            1,
+            "the walk asked a command that never answers more than once, waiting each time"
         );
     }
 

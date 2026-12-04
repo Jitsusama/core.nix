@@ -134,6 +134,27 @@ fn a_status_short_of_its_units_is_refused_as_asked_wrongly() {
 }
 
 #[test]
+fn a_flag_another_command_takes_is_refused_and_no_units_name() {
+    // `status` reads no flag, and took one for a unit to ask after.
+    for flag in ["--socket", "--quest"] {
+        ended(
+            "status-flag",
+            &["status", flag, "elsewhere", "jobs.slice"],
+            64,
+            &format!("jobs-broker status takes no {flag}"),
+            "try  jobs-broker status jobs.slice --help",
+        );
+    }
+    ended(
+        "serve-flag",
+        &["serve", "--quest", "0tud09"],
+        64,
+        "jobs-broker serve takes no --quest",
+        "its one option is --socket",
+    );
+}
+
+#[test]
 fn a_run_with_no_broker_never_runs_its_command() {
     let marker = runtime("no-broker").join("ran");
     let marker_path = marker.to_str().expect("a path in words");
