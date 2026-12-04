@@ -32,10 +32,11 @@ let
     text = builtins.readFile ./sweep-room.sh;
   };
   # The slices whose stalls a sweep waits out, where Joel's apps, his
-  # desktop and the agents run, under the account's manager, and the work
-  # he started in a terminal and waits on, which the sorter moves out of
-  # his apps into the jobs' slice the sweep shares; not the rest of that
-  # slice, whose own throttled waits are what the machine's figure counted.
+  # desktop and the agents run, under the account's manager. Not the work
+  # he started in a terminal and waits on, which the sorter moves into
+  # jobs-awaited.slice: that sits under the jobs' slice and its weight of
+  # 1, so its stalls count the same throttled waits the machine's figure
+  # did, and beside the sweep's own slice it already weighs ten to one.
   sweepYieldsTo =
     lib.concatMapStringsSep ":"
       (slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}")
@@ -43,7 +44,6 @@ let
         "app.slice"
         "session.slice"
         "agents.slice"
-        "jobs.slice/jobs-awaited.slice"
       ];
   sweepProviders = config.jitsusama.pi.sweep.providerModules;
   # Whether pi's SSH agent proxy runs here, as home.nix and host.nix decide
@@ -206,8 +206,9 @@ in
         # A sweep started by hand on a stalled machine waits and may skip
         # too, ending without a failure; its journal says which. The
         # stalls it reads are those of the slices Joel's apps, his desktop
-        # and the agents run in, since the machine's count the waits of
-        # the background's own capped reads, the sweep's beside them.
+        # and the agents run in, as sweepYieldsTo says, since the machine's
+        # count the waits of the background's own capped reads, the
+        # sweep's beside them.
         ExecCondition = lib.concatStringsSep " " [
           "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside"

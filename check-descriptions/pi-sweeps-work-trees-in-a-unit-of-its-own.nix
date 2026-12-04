@@ -5,10 +5,10 @@
   them, only the agents' SSH proxy its hosts get and none of the variables a pi host's unit
   clears, nor bash's start-up variables, rather than on a host's thread; left running through
   a switch for up to two hours, started only once it has waited up to 15 minutes for the
-  machine to have room, judged by the stalls of Joel's apps, his desktop, the agents and the
-  work he awaits rather than the machine's, reading when the last sweep ended, as a
-  condition whose skip leaves the unit unfailed, at disk weight 100 with its reads of its home's and its state folder's disks
-  capped at 40 MB/s, made to give memory back past 6 GiB with no hard
+  machine to have room, judged by the stalls of Joel's apps, his desktop and the agents
+  rather than the machine's, reading when the last sweep ended, as a condition whose skip
+  leaves the unit unfailed, at disk weight 100 with its reads of its home's and its state
+  folder's disks capped at 40 MB/s, made to give memory back past 6 GiB with no hard
   limit, its own, its slices' or its account manager's, to kill it at, skipped where the
   harness isn't installed, and never on a Mac
 ''
