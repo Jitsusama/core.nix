@@ -57,9 +57,9 @@
 //! until a mark goes, as `src/low.rs` says why and how.
 //!
 //! With `--door`, a new Nix evaluation or build under a cgroup waits while
-//! memory is short, and through a call `--calls`' pw-dump hears, or the
-//! hourly test call `--test-call` names, as `src/door.rs` and
-//! `src/calls.rs` say why and how. Through such a call,
+//! memory is short, and through a call `--calls`' pw-dump hears, as
+//! `src/door.rs` and `src/calls.rs` say why and how. Through such a call,
+//! or the hourly test call `--test-call` names,
 //! build.slice and jobs.slice are held to a quarter of the processors, as
 //! `src/brake.rs` says why and how, and through a call on another of the
 //! person's machines too, which `--calls-elsewhere`' mycelium hears, as
@@ -3238,6 +3238,23 @@ mod settings_tests {
     }
 
     #[test]
+    fn the_test_calls_brake_is_said_as_its_own() {
+        assert_eq!(
+            braked_for(false, true, false),
+            "Braked builds and jobs, the hourly test call on"
+        );
+        assert_eq!(
+            braked_for(true, true, false),
+            "Braked builds and jobs, a call on",
+            "a call of Joel's beside the test call was said as the test call"
+        );
+        assert_eq!(
+            braked_for(false, false, false),
+            "Let go of builds and jobs, no call on"
+        );
+    }
+
+    #[test]
     fn the_test_call_is_heard_only_beside_the_calls() {
         let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
         let got = parsed("--calls /bin/pw-dump --test-call /run/user/1000/test-call")
@@ -3800,14 +3817,16 @@ impl Doorway {
 }
 
 /// Holds builds and jobs to a quarter of the processors while a call is
-/// on, here or on another of the person's machines (src/elsewhere.rs), and
-/// lets them go once it ends, as src/brake.rs says. A slice that
+/// on, here or on another of the person's machines (src/elsewhere.rs), or
+/// the hourly test call is (src/calls.rs), and lets them go once it ends,
+/// as src/brake.rs says. A slice that
 /// couldn't be set is tried again once it has waited, and one found let go
 /// mid-call is set again; `account` is the account's manager's cgroup.
 fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let now = std::time::Instant::now();
     let (here, there) = calling(doorway, now);
-    let calling = here || there;
+    let testing = doorway.calls.as_ref().is_some_and(calls::Calls::testing);
+    let calling = here || testing || there;
     let processors = std::thread::available_parallelism().map_or(1, usize::from);
     let lost = if calling {
         let read = |place| braked_cpu_max(place, account);
@@ -3860,16 +3879,22 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
         }
     }
     if doorway.brake.stands(calling) {
-        eprintln!(
-            "{}.",
-            if here {
-                "Braked builds and jobs, a call on"
-            } else if there {
-                "Braked builds and jobs, a call on another machine"
-            } else {
-                "Let go of builds and jobs, no call on"
-            }
-        );
+        eprintln!("{}.", braked_for(here, testing, there));
+    }
+}
+
+/// What the journal says of the brake as it comes to stand, a call `here`,
+/// the hourly test call `testing` or a call `there` on, so a test call's
+/// brake is never read as one of Joel's calls.
+fn braked_for(here: bool, testing: bool, there: bool) -> &'static str {
+    if here {
+        "Braked builds and jobs, a call on"
+    } else if there {
+        "Braked builds and jobs, a call on another machine"
+    } else if testing {
+        "Braked builds and jobs, the hourly test call on"
+    } else {
+        "Let go of builds and jobs, no call on"
     }
 }
 

@@ -10,12 +10,16 @@
 //! [`Call`] with what it heard, which says a call is on once the
 //! recording has gone on two seconds.
 //!
-//! The hourly test call (modules/call-under-load) counts as a call too,
-//! though it records from no microphone PipeWire sees: its Chromiums use
-//! their own fake devices. Unbraked, it measured a machine Joel's calls
-//! never see, with builds and jobs at every processor, so its freezes said
-//! less of his calls than they seemed to. While its media flows it names
-//! its process in a file, `--test-call`, which is read each look.
+//! The hourly test call (modules/call-under-load) is followed apart, since
+//! it records from no microphone PipeWire sees: its Chromiums use their
+//! own fake devices. Unbraked, it measured a machine Joel's calls never
+//! see, with builds and jobs at every processor, so its freezes said less
+//! of his calls than they seemed to. While its media flows it names its
+//! process in a file, `--test-call`, which is read each look. It brakes
+//! builds and jobs as a call does, and only that: the door neither holds
+//! starts through it nor paces them after it, since it comes every hour,
+//! night and day, and ten paced minutes after each would slow agents'
+//! work a fifth of all time for a call nobody is in.
 
 use calls::{Call, Recording};
 use serde_json::Value;
@@ -68,10 +72,13 @@ impl Calls {
 
     /// Whether a call is on `now`.
     pub fn on(&mut self, now: Instant) -> bool {
-        let testing = self.test_call.as_deref().is_some_and(testing);
-        self.call
-            .step(self.recording.load(Ordering::Relaxed) || testing, now);
+        self.call.step(self.recording.load(Ordering::Relaxed), now);
         matches!(self.call, Call::On | Call::Ending(_))
+    }
+
+    /// Whether the hourly test call is on now.
+    pub fn testing(&self) -> bool {
+        self.test_call.as_deref().is_some_and(testing)
     }
 }
 
@@ -149,6 +156,27 @@ mod tests {
             held("4242", Some(TEST_LONGEST), alive),
             "a file as old as the run's longest held no call"
         );
+    }
+
+    #[test]
+    fn a_test_calls_file_is_read_with_its_age_and_its_run() {
+        let folder = std::env::temp_dir().join(format!("sorter-test-call-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("test-call");
+        let missing = testing(&file);
+        fs::write(&file, format!("{}\n", std::process::id())).unwrap();
+        let running = testing(&file);
+        let old = SystemTime::now() - TEST_LONGEST - Duration::from_mins(1);
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .and_then(|opened| opened.set_modified(old))
+            .unwrap();
+        let stale = testing(&file);
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(!missing, "no file held a call");
+        assert!(running, "a fresh file naming this process held no call");
+        assert!(!stale, "a file past the run's longest held a call");
     }
 
     #[test]

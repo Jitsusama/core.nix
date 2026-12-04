@@ -59,7 +59,8 @@ pub const UNSURE: usize = 3;
 
 /// The file in Joel's runtime folder that names this run's process while
 /// its media flows, so jobs-sorter brakes builds and jobs for it as for a
-/// call of his (modules/slices/jobs-sorter's src/calls.rs, `--test-call`).
+/// call of his, though its door holds and paces nothing for it
+/// (modules/slices/jobs-sorter's src/calls.rs, `--test-call`).
 /// The figures are then what his calls see of the machine: PipeWire hears
 /// no microphone in this call, since both Chromiums use their own fakes.
 /// Named apart from the run's `call-under-load-` folders, which a sweep

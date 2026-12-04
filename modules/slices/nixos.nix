@@ -1183,11 +1183,13 @@ in
             "agents.slice"
             "--calls"
             (lib.getExe' pkgs.pipewire "pw-dump")
-            # The hourly test call (modules/call-under-load) counts as a call
-            # while its media flows, though its fake microphone is none
-            # pw-dump hears: unbraked, it measured builds and jobs at every
-            # processor, which none of Joel's calls sees. It names its
-            # process in this file, which says nothing once the run is gone.
+            # The hourly test call (modules/call-under-load) brakes build.slice
+            # and jobs.slice as a call does while its media flows, though its
+            # fake microphone is none pw-dump hears: unbraked, it measured
+            # builds and jobs at every processor, which none of Joel's calls
+            # sees. The door neither holds starts through it nor paces them
+            # after, since it comes every hour. It names its process in this
+            # file, which says nothing once the run is gone.
             "--test-call"
             "%t/test-call"
             # A call on another of Joel's machines, a meeting carried over
