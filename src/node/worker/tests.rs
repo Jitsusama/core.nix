@@ -351,10 +351,10 @@ async fn a_presence_refused_as_anothers_ends_the_hold_until_its_next_is_taken() 
         let mut present = Client::connect(&worker);
         let said = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
         assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
-        let mut sent = 0;
+        let mut said_so_far = 0;
         let mut send = |present: &mut Client| {
-            sent += 1;
-            let now = jiff::Timestamp::now().as_millisecond() + sent;
+            said_so_far += 1;
+            let now = jiff::Timestamp::now().as_millisecond() + said_so_far;
             present.ask(&json!({"Send": {"message": message(now, &["@P9R1KI"], "fyi")}}))
         };
         assert!(send(&mut present)["Ok"].is_object(), "it speaks while held");
