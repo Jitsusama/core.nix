@@ -1554,21 +1554,8 @@ pub fn file_asking(
             e.names = heard;
             e.names
                 .extend(one.names.into_iter().map(|name| (name, now)));
-            // Moved, it takes a fresh day, as its new date says, and goes
-            // late, should it, from its new owner, not round the old one's
-            // holders.
             if owner_moved {
-                e.moved = Some(now);
-                e.hub = None;
-                e.put_to.clear();
-                // A switch hold's ask moves to the next holder, whose own
-                // hold it is: the last holder's fix named, and the questions
-                // they answered it in, are theirs alone.
-                if key == format!("hour:{HELD_BY_A_HOLD}") {
-                    e.shown.word = None;
-                    e.back = None;
-                    e.asked.clear();
-                }
+                moved_on(e, &key, now);
             }
         }
         let text = if held_to_a_fix(&key, m.class.name()) {
@@ -1580,6 +1567,22 @@ pub fn file_asking(
     }
     shown::keep_the_unfiled_fallen(ledger, now);
     told
+}
+
+/// An ask moved to a new owner `now` takes a fresh day, as its new date
+/// says, and goes late, should it, from its new owner, not round the old
+/// one's holders. A switch hold's ask moves to the next holder, whose own
+/// hold it is: the last holder's fix named, and the questions they
+/// answered it in, are theirs alone.
+fn moved_on(e: &mut Entry, key: &str, now: i64) {
+    e.moved = Some(now);
+    e.hub = None;
+    e.put_to.clear();
+    if key == format!("hour:{HELD_BY_A_HOLD}") {
+        e.shown.word = None;
+        e.back = None;
+        e.asked.clear();
+    }
 }
 
 /// What an ask the hour files from `m` says of who filed it: the hour,
