@@ -19,12 +19,18 @@
 //! checkout or any file a refresh writes. Each fails closed: with no login
 //! nothing is said, a repository of an owner the realm doesn't list counts
 //! nowhere, and an owner listed for two realms counts in neither.
+//!
+//! A refresh that couldn't read one of the owners' repositories is said
+//! failing and names no change, so mycelium keeps those it had. A
+//! repository GitHub answers isn't there for its asker, one the App isn't
+//! installed on or that is gone, is not such a refresh: it is left out,
+//! the refresh's own log naming it, and the rest are counted and named.
 
 use std::ffi::OsString;
 
 use receptor_say::{Declared, Owners, Source, Speaker, State, Told, named};
 
-use crate::github::Seen;
+use crate::github::{Seen, UNSEEN};
 use crate::model::Change;
 
 /// How often the receptor is said, the refresh's own timer (home.nix),
@@ -53,7 +59,8 @@ fn holds(owners: &Owners, key: &str) -> bool {
 /// asked, since a review waits on Joel until he gives it. Mycelium refuses
 /// an `addressed` past `today`, so the two count from the same changes.
 /// It's failing while any of the owners' repositories went unread, its
-/// counts then of those read.
+/// counts then of those read; one its asker can't see, or that is gone,
+/// is left out and fails nothing, since no later refresh would read it.
 pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
     let read: Vec<&Change> = seen
         .changes
@@ -62,9 +69,14 @@ pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
         .flat_map(|(_, changes)| changes)
         .collect();
     let within_the_hour = (now.saturating_sub(HOUR) + 1)..=now;
+    // A repository its asker can't see stays so until a person changes
+    // what the asker sees, so it is left out rather than read as a
+    // refresh that failed, which would name no change of any other.
     let unread = seen.unread.iter().any(|why| {
-        why.split_once(": ")
-            .is_some_and(|(key, _)| holds(owners, key))
+        !why.ends_with(UNSEEN)
+            && why
+                .split_once(": ")
+                .is_some_and(|(key, _)| holds(owners, key))
     });
     let addressed = count(
         read.iter()
