@@ -1317,7 +1317,13 @@ onLinux {
   # no mark and no minutes, so it shares at the rate for while he's there.
   # An away rate of null leaves it out, so shares go unpaced while he's
   # away. A machine setting no rate paces nothing. The settings are
-  # read as the node will, from the file its line names.
+  # read as the node will, from the file its line names. A machine that
+  # sets its own rates has those in the file, a Mac the one for while
+  # he's there twice, so the file follows the options rather than
+  # happening to equal their defaults. A Linux machine paced faster
+  # while he's there than while he's away is warned at the switch, as
+  # one that set only an away rate under the default is; a Mac, given
+  # one rate, never is.
   mycelium-paces-its-shares =
     let
       pacedAt =
@@ -1340,24 +1346,53 @@ onLinux {
       unaway = (linux (both // { paceShares.awayBytesPerMinute = null; })).systemd.user.services;
       seen = "/home/someone/.local/state/rhythm/seen";
       call = [ "/etc/profiles/per-user/someone/bin/a-call-is-on" ];
-      expectedAway =
-        away: mark:
+      # Rates no default is, and unlike each other, so a file holding a
+      # default or the wrong one of the two tells.
+      set = both // {
+        paceShares = {
+          bytesPerMinute = 7000000;
+          awayBytesPerMinute = 9000000;
+        };
+      };
+      expectedAt =
+        here: away: mark:
         builtins.toJSON (
           {
-            bytesPerMinute = 20000000;
+            bytesPerMinute = here;
             afterSeconds = 600;
             inherit seen call;
           }
           // lib.optionalAttrs (away != null) { awayBytesPerMinute = away; }
           // lib.optionalAttrs (mark != null) { inherit mark; }
         );
+      expectedAway = expectedAt 20000000;
       expected = expectedAway 40000000;
-      macPaced = pacedAt (mac both).launchd.agents.mycelium.config.ProgramArguments;
+      expectedMac =
+        here:
+        builtins.toJSON {
+          bytesPerMinute = here;
+          awayBytesPerMinute = here;
+          afterSeconds = 600;
+          inherit call;
+        };
+      macPaced = joins: pacedAt (mac joins).launchd.agents.mycelium.config.ProgramArguments;
       files = {
         marked = linuxPaced numbered "mycelium";
         unmarked = linuxPaced bothLinux "mycelium";
         unaway = linuxPaced unaway "mycelium";
-        mac = macPaced;
+        set = linuxPaced (linux set).systemd.user.services "mycelium";
+        mac = macPaced both;
+        setMac = macPaced set;
+      };
+      # The switch's warnings of a pace above its away rate, for a
+      # machine setting these of the pace's options.
+      warnedOn =
+        machine: paceShares:
+        lib.filter (lib.hasInfix "paceShares.bytesPerMinute")
+          (machine (both // { inherit paceShares; })).warnings;
+      backwards = {
+        bytesPerMinute = 9000000;
+        awayBytesPerMinute = 7000000;
       };
     in
     if
@@ -1369,8 +1404,20 @@ onLinux {
       holds "mycelium-paces-its-shares"
         "A realm's node isn't told to pace its shares, or one told to pace none still is."
         false
+    else if
+      lib.length (warnedOn linux backwards) != 1
+      || lib.length (warnedOn linux { awayBytesPerMinute = 10000000; }) != 1
+      || warnedOn linux { } != [ ]
+      || warnedOn linux { bytesPerMinute = 40000000; } != [ ]
+      || warnedOn linux (backwards // { awayBytesPerMinute = null; }) != [ ]
+      || warnedOn linux (backwards // { bytesPerMinute = null; }) != [ ]
+      || warnedOn mac backwards != [ ]
+    then
+      holds "mycelium-paces-its-shares"
+        "A Linux machine paced faster while Joel is there than while he's away isn't warned once at the switch, or one paced no faster, with no away rate or no pace, or a Mac, is."
+        false
     else
-      # Kept in Nix because it holds four files Nix wrote against the
+      # Kept in Nix because it holds six files Nix wrote against the
       # settings Nix expects of each, so the script is only their glue.
       pkgs.runCommandLocal "mycelium-paces-its-shares" { } ''
         same() {
@@ -1380,16 +1427,9 @@ onLinux {
         same ${files.marked} ${lib.escapeShellArg (expected "/run/user/1000/someone-at-the-machine")}
         same ${files.unmarked} ${lib.escapeShellArg (expected null)}
         same ${files.unaway} ${lib.escapeShellArg (expectedAway null null)}
-        same ${files.mac} ${
-          lib.escapeShellArg (
-            builtins.toJSON {
-              bytesPerMinute = 20000000;
-              awayBytesPerMinute = 20000000;
-              afterSeconds = 600;
-              inherit call;
-            }
-          )
-        }
+        same ${files.set} ${lib.escapeShellArg (expectedAt 7000000 9000000 null)}
+        same ${files.mac} ${lib.escapeShellArg (expectedMac 20000000)}
+        same ${files.setMac} ${lib.escapeShellArg (expectedMac 7000000)}
         touch $out
       '';
 
