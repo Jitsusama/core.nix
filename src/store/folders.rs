@@ -944,17 +944,22 @@ impl Store for Folders {
         // this boot still stands here, for its holder to start again, and
         // so does one its pi host here woke, for its pi to name itself.
         // A session the node holds under a file that gives way to its own
-        // stands here as much, whatever that file says.
+        // stands here as much, whatever that file says, and so does one
+        // it holds with no file that reads: the mesh rewrites these files
+        // as it runs, and a claim refused is put again at each change.
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
-        if let Some((held, was)) = read_facts(&presence, &file)
-            && held.machine.as_deref() != Some(machine)
-            && (self.stands(&held, &was, boot.as_deref())
+        let whose = match (read_facts(&presence, &file), mine) {
+            (Some((held, _)), _) if held.machine.as_deref() == Some(machine) => None,
+            (Some((held, was)), mine) => (self.stands(&held, &was, boot.as_deref())
                 || mine
                     .is_some_and(|(mine, _)| self.gives_way(&mine, &held, &was, boot.as_deref())))
-        {
-            let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
+            .then_some(held.machine),
+            (None, mine) => mine.map(|_| None),
+        };
+        if let Some(whose) = whose {
+            let whose = whose.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session of {whose}'s, not {machine}'s"),
@@ -1087,7 +1092,12 @@ impl Store for Folders {
             // What the node wrote before is no longer its word of the
             // session, so it never stands in once this file stands no
             // more: the names it said may be another's by then.
-            self.own_presences().remove(session);
+            if self.own_presences().remove(session).is_some() {
+                said!(
+                    "{session} is read by its file alone from now, which another process or \
+                     machine holds, so what was kept of it stands in no more"
+                );
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session another process or machine holds"),
@@ -1108,12 +1118,19 @@ impl Store for Folders {
         );
         let written = write_in(&presence, &file, &body);
         // Kept before the reading moves, so none made after reads the
-        // session from a file written over this one.
-        if written.is_ok()
-            && let Ok(facts) = Facts::deserialize(&body)
-        {
-            self.own_presences()
-                .insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
+        // session from a file written over this one. One whose facts
+        // don't read is read as no session, so none kept before it stands
+        // in for it either.
+        if written.is_ok() {
+            let mut own = self.own_presences();
+            match Facts::deserialize(&body) {
+                Ok(facts) => {
+                    own.insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
+                }
+                Err(_) => {
+                    own.remove(session);
+                }
+            }
         }
         self.wrote(&file);
         written
