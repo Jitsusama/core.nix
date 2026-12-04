@@ -926,7 +926,9 @@ copy the worker last said it held, never by the version it sends, and
 of that version only the worker's own changes are kept. One built on
 the copy as it stands is taken, landing as a plain file whatever mode it
 says. Anything else is put beside this machine's copy and said, never
-merged in, and the version this machine then holds is newer than the
+merged in, though a copy already beside as it came, its places read
+as this machine names them, is neither written nor said again, and the
+version this machine then holds is newer than the
 worker's, so the worker takes this machine's copy up whichever end's
 name sorts first. Its harness log and a deletion are never taken, nor
 anything of its scratch or clones, and the worker is kept apart from the
@@ -1024,14 +1026,34 @@ hearing the other end is said at the next look:
 - `{"File": {"quest", "file", "state", "body", "mode"}}`: the file, in
   base64, or no body once deleted, and its mode's permission bits, so a
   secret at 0600 lands at 0600. Its hash is checked before it is written,
-  and it is made at its mode before anything is written to it. A file
-  with no mode, as from an end older than `mode` or a merged journey,
+  and it is made at its mode before anything is written to it. One
+  asked for and not holding what its hash says isn't taken, and is
+  asked once again from its start. A second off the same hash isn't
+  taken nor asked again on this link, even from a `Holds` naming that
+  hash, until the other end says another hash of it, and its quest's
+  sessions are told, once a link until one is taken; of a worker's copy
+  they are never told, since the worker picks its name, and it is only
+  logged. It is still waited on, so a machine handing over isn't let
+  go without it. A file said, or a copy or piece sent, under what
+  isn't a hash (64 lowercase hex digits) is passed over: asked no more
+  under it, not waited on, and only logged, since no node writes one.
+  A sender hashes a whole file again as it
+  sends it if what it reads doesn't hold the hash it holds, and a file
+  crossing in pieces again at its first piece, at most twice a minute
+  so that a doubt's one ask again is hashed too, whatever its size and
+  time say, so a file replaced under the same size and time crosses as
+  it now is once it is asked for; one nobody asks for isn't hashed
+  again. A copy already beside as it came isn't written again, nor
+  asked for on this link while it is still there; one that can't be
+  read is written over, readable by its owner.
+  A file with no mode, as from an end older than `mode` or a merged journey,
   keeps its own. A change of mode alone waits for the file's next write.
 
 A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase
 each other: the journey and the log keep both ends' entries, and any
-other file keeps the far end's beside it as `<file>.from-<machine>`, and
+other file keeps the far end's beside it as `<file>.from-<machine>`,
+written and told once for each copy that comes, and
 the settling node tells the quest's sessions so: a `finding` from
 `mycelium@<machine>` to the quest's whole group, such as
 `#quest/wcjqsg/4uhc5q`, named from the README's parents outermost first.
