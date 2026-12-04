@@ -1324,7 +1324,8 @@ to this page with `core.lib.commandsAgree`, as core does, given the
 commands it builds on the kit, a waiting list of its own and, as
 `machine`, a machine of its own whose units start them, or as `mac` a
 Mac whose launchd jobs do. Either is left out where nothing starts them:
-one given that starts none is refused by name as it evaluates.
+one given that starts none fails the check, which names the one to leave
+out.
 
 Inside core, the three crates whose builds the initrd holds,
 hibernate-unlock, console-font and boot-stopped, pin the kit to a commit

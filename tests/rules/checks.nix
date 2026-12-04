@@ -1009,10 +1009,11 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # them pass, one to a leaf that hands its words on too, with an agent
   # switched off whose unlisted option would fail them were it read; and a
   # machine whose units, or a Mac whose jobs, start neither command is
-  # refused as it evaluates, where an empty read would pass. A level it
-  # can't reach is said as well, where neither its options nor a line that
-  # starts it would be held: a stand-in command lists, under a name, a word
-  # that answers no help and a level that lists itself without end.
+  # refused in words that name what to leave out, where an empty read would
+  # pass. A level it can't reach is said as well, where neither its options
+  # nor a line that starts it would be held: a stand-in command lists, under
+  # a name, a word that answers no help and a level that lists itself
+  # without end.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1152,20 +1153,23 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           fi
         done
       '';
-      # What is given that starts neither command, and whether it was taken.
-      taken = given: (builtins.tryEval (agrees "none-agree" given).drvPath).success;
-      unread = lib.filterAttrs (_: taken) {
-        "a machine whose units start" = {
-          machine = units { other = "/run/current-system/sw/bin/true --loud"; };
-        };
-        "a Mac whose jobs start" = {
-          mac.config = jobs {
-            other.serviceConfig.ProgramArguments = [
-              "/usr/bin/true"
-              "--loud"
-            ];
-          } { };
-        };
+      # What is given that starts neither command fails in words that name
+      # the argument to leave out.
+      unread = given: pkgs.testers.testBuildFailure (agrees "none-agree" given);
+      none =
+        whose: given:
+        "none-agree is given ${whose} that start none of its commands, so none would be held: "
+        + "leave `${given}` out where nothing starts them.";
+      noUnits = unread {
+        machine = units { other = "/run/current-system/sw/bin/true --loud"; };
+      };
+      noJobs = unread {
+        mac.config = jobs {
+          other.serviceConfig.ProgramArguments = [
+            "/usr/bin/true"
+            "--loud"
+          ];
+        } { };
       };
     in
     # Kept in Nix because it only looks for the words set just above in the
@@ -1175,10 +1179,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       test -e ${sound}
       ${says failed said}
       ${says unreached lost}
-      ${lib.concatMapStrings (whose: ''
-        echo "commands-agree took ${whose} none of its commands"
-        exit 1
-      '') (builtins.attrNames unread)}
+      ${says noUnits [ (none "a machine's units" "machine") ]}
+      ${says noJobs [ (none "a Mac's jobs" "mac") ]}
       touch $out
     '';
 }
