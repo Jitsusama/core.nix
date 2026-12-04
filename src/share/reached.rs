@@ -1042,13 +1042,23 @@ mod tests {
     /// A worker is never sent a large scratch file no carry names, so a
     /// wait for it that counted one would read behind for as long as it
     /// was let: it counts none, and says which it left out and the size
-    /// past which it does. A machine that is no worker is sent it, and
-    /// waited for.
+    /// past which it does. One a carry names is sent and counted, and one
+    /// the worker holds already isn't named as left out. A machine that
+    /// is no worker is sent it, and waited for.
     #[test]
     fn a_wait_for_a_worker_counts_no_large_file_it_is_never_sent() {
         const LARGE: &str = "scratch/handover/kestrel/dump.tar";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = kestrel(dir.path());
+        let handover = places.scratch.join(QUEST).join("handover/kestrel");
+        put(
+            handover.join("one.done.json"),
+            r#"{"session":"one","trees":[{"bundle":"one.bundle"}]}"#,
+        );
+        for name in ["one.bundle", "held.tar"] {
+            let file = fs::File::create(handover.join(name)).expect("made");
+            file.set_len((16 << 20) + 1).expect("sized");
+        }
         says_skiff_holds(
             &places,
             holds_here(&places, QUEST, "kestrel").expect("read"),
@@ -1069,9 +1079,17 @@ mod tests {
         )
         .expect("waited");
         assert!(reached.held, "held without it: {reached:?}");
-        assert_eq!((reached.files, reached.holding), (2, 2), "{reached:?}");
+        assert_eq!(
+            (reached.files, reached.holding),
+            (3, 3),
+            "the carry's bundle is counted: {reached:?}"
+        );
         let line = serde_json::to_value(&reached).expect("a line");
-        assert_eq!(line["withheld"], serde_json::json!([LARGE]), "{line}");
+        assert_eq!(
+            line["withheld"],
+            serde_json::json!([LARGE]),
+            "only what it lacks is left out: {line}"
+        );
         assert_eq!(line["larger_than"], serde_json::json!(16 << 20), "{line}");
 
         let reached = reach(

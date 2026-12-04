@@ -8292,6 +8292,17 @@ mod tests {
         assert!(protocol.contains(&written), "PROTOCOL.md says: {written}");
     }
 
+    /// The files of [`QUEST`] that `near` says it holds at its next look.
+    fn holds_said(near: &mut Exchange) -> BTreeSet<String> {
+        near.watch.hear_anything();
+        let says = near.look().expect("it looks");
+        let held = says.into_iter().filter_map(|say| match say {
+            Say::Holds { quest, files } if quest == QUEST => Some(files),
+            _ => None,
+        });
+        held.flat_map(BTreeMap::into_keys).collect()
+    }
+
     // On 4 December a room given a quest only to read took 343 MB of its
     // handover at 9 MB a minute, the whole uplink, most of it one 218 MB
     // tar under two names that no carry had put there. A worker is sent
@@ -8317,15 +8328,7 @@ mod tests {
         skiff.places.give("tern", QUEST).expect("given to read");
         let mut near = skiff.exchange(&tern).for_worker();
         let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
-        let looked = |near: &mut Exchange| -> BTreeSet<String> {
-            near.watch.hear_anything();
-            let says = near.look().expect("skiff looks");
-            let held = says.into_iter().filter_map(|say| match say {
-                Say::Holds { quest, files } if quest == QUEST => Some(files),
-                _ => None,
-            });
-            held.flat_map(BTreeMap::into_keys).collect()
-        };
+        let looked = holds_said;
         let asked = |near: &mut Exchange| {
             near.hear(Say::Want {
                 quest: QUEST.to_owned(),
@@ -8346,11 +8349,27 @@ mod tests {
             "but not a large one no carry names: {said:?}"
         );
         assert!(asked(&mut near).is_empty(), "nor is it sent when asked");
+        // However often it looks or is asked, with the note changed between.
+        fs::write(handover.join("note.md"), "changed\n").expect("written");
+        assert!(!looked(&mut near).contains(&key(BUNDLE)), "nor said later");
+        assert!(looked(&mut near).is_empty(), "nothing new at a third look");
+        assert!(asked(&mut near).is_empty(), "nor sent when asked again");
         let lines = crate::lines::said()[before..]
             .iter()
             .filter(|line| line.contains(BUNDLE))
             .count();
         assert_eq!(lines, 1, "and the log is told so once");
+
+        fs::write(handover.join("one.done.json"), "no done file").expect("written");
+        assert!(
+            !looked(&mut near).contains(&key(BUNDLE)),
+            "nor is it said once a done file that can't be read is beside it"
+        );
+        let why = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(BUNDLE) && line.contains("one.done.json"))
+            .count();
+        assert_eq!(why, 1, "which the log is told");
 
         let done = format!(
             r#"{{"session":"one","quest":"{QUEST}","cwd":"~","trees":[{{"bundle":"{BUNDLE}"}}]}}"#
@@ -8365,6 +8384,65 @@ mod tests {
             matches!(asked(&mut near).as_slice(), [Say::Piece { .. }]),
             "and sent when asked"
         );
+    }
+
+    // What a carry names is read from its done file as the harness writes
+    // it (its lib/internal/carry/handover.ts): its session's file and each
+    // tree's bundle and patch, each a name beside it. The council on the
+    // first cut found only a bundle proved named, no link to a machine of
+    // the person's shown the stray, and a file the worker holds already,
+    // as a gate's bundle it sent home, said back to it no longer.
+    #[test]
+    fn a_carry_names_its_sessions_file_and_its_trees_bundle_and_patch() {
+        const NAMED: [&str; 3] = ["skiff/one.jsonl.gz", "skiff/a.bundle", "skiff/a.patch"];
+        const STRAY: &str = "skiff/stray.tar";
+        const SENT_HOME: &str = "gates/0123456789abcdef0123456789abcdef01234567/gate.bundle";
+        let skiff = Machine::new("skiff");
+        let (tern, kestrel) = (Machine::new("tern"), Machine::new("kestrel"));
+        shared(&skiff, QUEST, "# Given\n");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        for name in NAMED.iter().chain(&[STRAY, SENT_HOME]) {
+            let path = handover.join(name);
+            fs::create_dir_all(path.parent().expect("in a folder")).expect("made");
+            let file = fs::File::create(path).expect("made");
+            file.set_len(WORKER_LARGEST + 1).expect("sized");
+        }
+        let done = format!(
+            r#"{{"session":"one","quest":"{QUEST}","cwd":"~/src/a","title":"A",
+            "sessionFile":"one.jsonl.gz","trees":[{{"path":"~/src/a",
+            "origin":"git@example.com:a.git","branch":"main","head":"0123abc",
+            "bundle":"a.bundle","needs":[],"patch":"a.patch"}}],
+            "fence":"strict","notes":[]}}"#
+        );
+        fs::write(handover.join("skiff/one.done.json"), done).expect("written");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let key = |name: &str| format!("scratch/{HANDOVER}/{name}");
+
+        let said = holds_said(&mut skiff.exchange(&kestrel));
+        assert!(
+            said.contains(&key(STRAY)) && said.contains(&key(SENT_HOME)),
+            "a machine of the person's is sent all of it: {said:?}"
+        );
+        let mut near = skiff.exchange(&tern).for_worker();
+        let ledger = skiff.places.ledgers().read(QUEST).expect("read");
+        let held = ledger.files[&key(SENT_HOME)].state();
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key(SENT_HOME), held)]),
+        })
+        .expect("the worker says what it holds already");
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        for name in NAMED.iter().chain(&[SENT_HOME]) {
+            assert!(said.contains(&key(name)), "{name} is said: {said:?}");
+        }
+        assert!(!said.contains(&key(STRAY)), "the stray isn't: {said:?}");
+        let lines = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("isn't sent it"))
+            .count();
+        assert_eq!(lines, 1, "and only the stray is said withheld");
     }
 
     #[test]
