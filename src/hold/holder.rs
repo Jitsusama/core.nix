@@ -3246,6 +3246,9 @@ mod tests {
             steers(dir, id),
             gone(dir, id),
             reached(dir, id),
+            // The fence a node said an earlier hold as this id started in
+            // would let this one read as that one did.
+            dir.join(format!("{id}.fenced")),
         ];
         for file in &left {
             fs::write(file, "harbour-background").expect("a file written");

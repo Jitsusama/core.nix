@@ -416,6 +416,10 @@ mod tests {
         let holding = holder();
         let (holder, program) = (holding.pid(), program.pid());
         let _answers = holds(dir.path(), "ending1", holder, program);
+        // What its node said of it would be read for a hold as that id
+        // after it.
+        let fenced = dir.path().join("ending1.fenced");
+        fs::write(&fenced, "\"fence\"").expect("its fence is said");
 
         assert_eq!(
             end(dir.path(), "ending1", GRACE).expect("it ends"),
@@ -435,8 +439,9 @@ mod tests {
         assert!(
             held(dir.path()).is_empty()
                 && !dir.path().join("ending1.json").exists()
-                && !socket(dir.path(), "ending1").exists(),
-            "its record and socket are taken away"
+                && !socket(dir.path(), "ending1").exists()
+                && !fenced.exists(),
+            "its record and socket, and what its node said of it, are taken away"
         );
     }
 

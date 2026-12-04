@@ -35775,6 +35775,35 @@ esac
         );
     }
 
+    // A room's session reads the realm through the worker socket only
+    // from a hold its node started looser than strict (worker/reads.rs).
+    // Nothing the session says of itself proves that, and the book of
+    // starts names no fence for a start a person relayed, so the node
+    // says the fence it started each hold in beside the hold, where only
+    // its own account writes.
+    #[tokio::test]
+    async fn a_start_on_a_room_says_the_fence_it_started_in_beside_its_hold() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        link.held = dir.path().join("held");
+        fs::create_dir(&link.held).expect("its folder of holds");
+        // Over a link its key proved, in the agent fence the start
+        // declares; over one no key proved, strict.
+        for (proven, said) in [(true, "\"fence\""), (false, "\"strict\"")] {
+            let started = match link.relayed_over("tern", fenced.clone(), proven).await {
+                Ok(Response::Started(started)) => started,
+                other => panic!("a start on skiff starts: {other:?}"),
+            };
+            let beside = link.held.join(format!("{}.fenced", started.held));
+            assert_eq!(
+                fs::read_to_string(&beside).ok().as_deref(),
+                Some(said),
+                "the fence {} started in, as its node says it",
+                beside.display()
+            );
+        }
+    }
+
     // A room declaring how to cut a tree cuts one for the zone a start
     // carries, within the start's own launcher, before its command runs
     // there (WCJQSG 3f5ed791); a start carrying none, or a zone that

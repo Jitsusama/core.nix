@@ -10,6 +10,7 @@ use super::super::Given;
 use super::super::tests::{alone_with, bare};
 
 mod lend;
+mod reads;
 use super::*;
 use crate::store::memory::Memory;
 
