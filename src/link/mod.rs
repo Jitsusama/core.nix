@@ -6590,6 +6590,7 @@ mod tests {
             json!({
                 "session": "wren01",
                 "addresses": ["W1W1W1"],
+                "groups": [],
                 "relayedFrom": "wren",
                 "title": "a lane",
             }),

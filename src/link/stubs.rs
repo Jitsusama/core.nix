@@ -12,7 +12,10 @@
 //! node judged and kept that no other session standing goes by, the machine
 //! it lives on as `relayedFrom`, its state, when it was last heard, its
 //! title shown as a log line shows it, and its fence where it is one of
-//! [`FENCES`]. It is in no group, holds no lease
+//! [`FENCES`]. It is in no group, which it says as a list of none, since
+//! the mesh reads a presence only where it lists its groups, and one that
+//! lists none at all reads as nobody: a send to its address is then
+//! refused where the stub landed. It holds no lease
 //! and is held by no holder, so no group send and no hold's count reaches
 //! it. It gives no name the right to speak through the link it went over:
 //! what is said to it still crosses this node, which judges each word as
@@ -159,7 +162,8 @@ fn addresses(body: &Value) -> Vec<String> {
 
 /// The stub of `presence`, living on `machine`, with only the addresses
 /// no other session standing goes by, as `held` counts them, which may be
-/// none.
+/// none, and its groups, which are none, said as a list so the mesh
+/// reads it.
 fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) -> Value {
     let own: Vec<String> = addresses(&presence.body)
         .into_iter()
@@ -168,6 +172,7 @@ fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) ->
     let mut stub = Map::new();
     stub.insert("session".to_owned(), json!(presence.session));
     stub.insert("addresses".to_owned(), json!(own));
+    stub.insert("groups".to_owned(), json!([]));
     stub.insert(RELAYED_FROM.to_owned(), json!(machine));
     let body = &presence.body;
     if let Some(state) = body.get("state").and_then(Value::as_str) {
@@ -280,9 +285,10 @@ mod tests {
 
     #[test]
     fn a_stub_says_who_a_session_is_and_nothing_else() {
-        // Proves a stub is built of its allowed fields alone: no group,
-        // prompt, folder or environment, a title cut and its controls
-        // escaped, and the machine it lives on as `relayedFrom`.
+        // Proves a stub is built of its allowed fields alone: none of its
+        // session's groups, no prompt, folder or environment, a title cut
+        // and its controls escaped, and the machine it lives on as
+        // `relayedFrom`.
         let mut long = lane("k1", "kestrel", &["K1K1K1"]);
         let title = format!("line\u{1b}[2J{}", "x".repeat(200));
         Arc::make_mut(&mut long.body)["title"] = json!(title);
@@ -301,6 +307,7 @@ mod tests {
                 "addresses",
                 "at",
                 "fence",
+                "groups",
                 RELAYED_FROM,
                 "session",
                 "state",
@@ -308,6 +315,7 @@ mod tests {
             ],
             "only who it is, and its fence, crosses: {stub}"
         );
+        assert_eq!(stub["groups"], json!([]), "none of its groups crosses");
         assert_eq!(stub["fence"], "fence", "a fence crosses as it is");
         assert!(
             to_tern.stubs["k2"].get("fence").is_none(),
