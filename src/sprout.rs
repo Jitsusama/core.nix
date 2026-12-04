@@ -3397,16 +3397,87 @@ pub(crate) mod tests {
             told.iter()
                 .any(|word| word.starts_with("QUEST_WORKFLOW_SPROUT="))
         };
-        tell_too(&mut told, &"a".repeat(SEED_MOST - 1000));
-        tell_too(&mut told, &"b".repeat(999));
+        assert_eq!(tell_too(&mut told, &"a".repeat(SEED_MOST - 1000)), None);
+        assert_eq!(tell_too(&mut told, &"b".repeat(999)), None);
         assert!(seeded(&told), "told to exactly what a seed holds, together");
-        tell_too(&mut told, "c");
+        let why = tell_too(&mut told, "c").expect("the seed left out is said");
         assert!(!seeded(&told), "and one more past it, though short alone");
+        assert!(
+            why.contains(&format!("{} UTF-16 units it was told", SEED_MOST + 2)),
+            "counting all it was told together: {why}"
+        );
         assert!(
             told.iter()
                 .any(|word| word.starts_with("QUEST_WORKFLOW_FIRST_TEXT=hello a")
                     && word.ends_with("b c")),
             "its first words told all"
+        );
+        assert_eq!(
+            tell_too(&mut told, "d"),
+            None,
+            "and nothing again once it's gone"
+        );
+    }
+
+    // A seed its telling leaves out takes with it what it left out before,
+    // so the log says only that it went.
+    #[test]
+    fn a_seed_told_past_what_it_holds_is_all_that_is_said_of_it() {
+        let past = "w".repeat(SEED_MOST + 1);
+        let asked = start(
+            Some("tern"),
+            None,
+            &words("make tea"),
+            (Some("QEST-20261116-42P0R4"), Some(&past)),
+            ID,
+        );
+        let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
+        assert!(
+            said.len() == 1 && said[0].contains("its seed is left out, its id with it"),
+            "not the cell it would have left out: {said:?}"
+        );
+    }
+
+    // A prefers_in rule telling a sprout more than its seed holds leaves the
+    // seed out, and the node's log says so, and only that.
+    #[test]
+    fn a_rule_telling_past_what_a_seed_holds_leaves_it_out_and_says_so() {
+        let (disk, mut rules) = a_tree_only_here();
+        rules[0].told = Some("t".repeat(SEED_MOST));
+        let home = Path::new("/home/kestrel");
+        let asked = sprouting("tidy the rows", Some("reef/trees/tidy/areas"), None);
+        let mut sprouted = start(
+            None,
+            Some(PathBuf::from("reef/trees/tidy/areas")),
+            &words("tidy the rows"),
+            (Some("QEST-20261116-42P0R4"), None),
+            ID,
+        );
+        let moved = as_declared(&mut sprouted, &asked, home, (&[], &rules), &disk);
+        assert!(moved.is_some(), "the move is said");
+        assert_eq!(
+            sprouted.start.folder,
+            Some(PathBuf::from("reef/trees")),
+            "the rule moved it"
+        );
+        assert!(
+            !sprouted
+                .start
+                .command
+                .iter()
+                .any(|word| word.starts_with(SEED_VARIABLE)),
+            "so it begins with no seed"
+        );
+        assert!(
+            first_text(&sprouted.start).contains(&"t".repeat(SEED_MOST)),
+            "its first words told what the rule tells"
+        );
+        let said = sprouted.left_out.told(&Ok(started_as("tern", "5e55")));
+        assert!(
+            said.len() == 1
+                && said[0].starts_with(&format!("sprout {ID} on tern, held as 5e55: "))
+                && said[0].contains("its seed is left out, its id with it"),
+            "which the node's log says, and only that: {said:?}"
         );
     }
 

@@ -2304,6 +2304,32 @@ mod tests {
         assert!(spoiled.prefers_in.is_empty() && spoiled.reach == ["internet"]);
     }
 
+    // A prefers_in rule telling more than a sprout's seed holds is read,
+    // and said on reading, since every sprout it moves loses its seed.
+    #[test]
+    fn a_rule_telling_past_what_a_seed_holds_is_said_on_reading() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let rule = |told: &str| {
+            format!(
+                r#"{{"reach": ["internet"], "outlives": [], "costs_money": false,
+                    "taints": [], "prefers_in": [{{"folders": ["repo"],
+                    "prefers": ["cloud"], "told": "{told}"}}]}}"#
+            )
+        };
+        fs::write(&file, rule(&"t".repeat(4000))).expect("written");
+        read(&file).expect("it reads");
+        assert!(crate::lines::said().is_empty(), "one a seed holds is quiet");
+        fs::write(&file, rule(&"t".repeat(4001))).expect("written");
+        let declared = read(&file).expect("it reads");
+        assert_eq!(declared.prefers_in.len(), 1, "one longer is still read");
+        let said = crate::lines::said();
+        assert!(
+            said.len() == 1 && said[0].contains("4001 UTF-16 units"),
+            "and said, with how long: {said:?}"
+        );
+    }
+
     #[test]
     fn what_work_needs_reads_as_written_and_a_misshapen_rule_spoils_only_it() {
         let folder = tempfile::tempdir().expect("a temporary folder");
