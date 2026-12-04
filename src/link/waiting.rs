@@ -101,20 +101,23 @@ mod tests {
         assert!(waiting.is_empty(), "what is taken waits no more");
     }
 
-    // One judged again and still without its sender is held anew with
-    // the time it first came, so it neither waits twice nor waits longer.
+    // A worker may say an id again as it waits: the one that waits
+    // keeps its time, its place and its words, so a worker can neither
+    // make one wait longer nor change what waits. And one held with an
+    // earlier time, as one judged again is, goes before those after it.
     #[test]
     fn one_held_again_keeps_its_time_and_its_place() {
         let began = Instant::now();
         let later = began + Duration::from_secs(1);
         let mut waiting = Waiting::default();
         waiting.hold(later, "second".to_owned(), json!({}));
-        waiting.hold(began, "first".to_owned(), json!({}));
+        waiting.hold(began, "first".to_owned(), json!({"said": "first"}));
         waiting.hold(later, "first".to_owned(), json!({"said": "again"}));
         let held = waiting.take();
         let ids: Vec<&str> = held.iter().map(|(_, id, _)| id.as_str()).collect();
         assert_eq!(ids, ["first", "second"]);
         assert_eq!(held[0].0, began, "it kept the time it first came");
+        assert_eq!(held[0].2, json!({"said": "first"}), "and its words");
     }
 
     #[test]
