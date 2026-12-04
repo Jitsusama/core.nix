@@ -52,8 +52,10 @@
 //! keeps the ask, and the file is read once all said before it has
 //! gone: as it stands then, and only if this end still shares it. Where
 //! a link's ask after the person hasn't come back [`ANSWER_HOLDS_FOR`]
-//! and a second more, the piece waiting on it goes without, so a pace
-//! that can't answer never holds a link's shares for good.
+//! and a second more, the piece waiting on it is counted without
+//! asking after them ([`Pace::owed_unasked`]) and goes as that lets
+//! it, so a pace that can't answer never holds a link's shares for
+//! good, nor lets them go uncounted.
 //!
 //! A file crosses a piece to a frame because the other end asks for it
 //! by place. Which way is the asker's choice: an end that asks for a
@@ -474,6 +476,25 @@ impl Pace {
         self.owed_at(bytes, self.began.elapsed())
     }
 
+    /// How long a link waits before it sends `bytes` of a file now, going
+    /// on what the pace last learned of the person and asking after
+    /// nobody, so it waits on nothing but the state's own lock: for a
+    /// link whose ask of [`Self::owed`] never came back, whose bytes are
+    /// counted all the same. While any ask after the person is out they
+    /// are taken as there, however long it has been out: the link gave
+    /// up by its own clock, begun before the ask was. Should that ask
+    /// come back after all it counts them again, which errs toward the
+    /// person; where it comes back saying they are away, what was
+    /// counted at their rate is let go, as at any change of rate.
+    pub fn owed_unasked(&self, bytes: u64) -> Duration {
+        self.owed_unasked_at(bytes, self.began.elapsed())
+    }
+
+    /// How long a send of `bytes` at `now` waits, asking after nobody.
+    fn owed_unasked_at(&self, bytes: u64, now: Duration) -> Duration {
+        self.counted(bytes, now, None, Some(Duration::ZERO))
+    }
+
     /// How long a send of `bytes` at `now`, since the pace began, waits.
     fn owed_at(&self, bytes: u64, now: Duration) -> Duration {
         // The link that finds the person due to be asked asks with the
@@ -504,15 +525,32 @@ impl Pace {
         } else {
             None
         };
+        self.counted(bytes, now, answer, due.then_some(ANSWER_HOLDS_FOR))
+    }
+
+    /// Counts a send of `bytes` at `now` and says how long it waits, the
+    /// person being there as `answer` says where one just came, and
+    /// otherwise as last learned. `out_for` is how long an ask may have
+    /// been out before they are taken as there: [`ANSWER_HOLDS_FOR`] to
+    /// a link due to ask, no time to one that gave up on its own ask,
+    /// and to the others no ask is ever out too long.
+    fn counted(
+        &self,
+        bytes: u64,
+        now: Duration,
+        answer: Option<bool>,
+        out_for: Option<Duration>,
+    ) -> Duration {
         let mut state = self.state();
         // The link asking has been out past any answer a probe is given,
         // so it can't tell, and the line is kept the person's until an
         // answer comes. How long that ask has been out, not how old the
         // last answer is: after a quiet spell every answer is old.
-        let unanswered = due
-            && state
+        let unanswered = out_for.is_some_and(|most| {
+            state
                 .asking_since
-                .is_some_and(|since| now.saturating_sub(since) >= ANSWER_HOLDS_FOR);
+                .is_some_and(|since| now.saturating_sub(since) >= most)
+        });
         if let Some(here) = answer.or_else(|| unanswered.then_some(true)) {
             // What one rate owed is let go as the other begins, so the
             // person coming back waits on nothing sent while away.
@@ -958,6 +996,161 @@ mod tests {
         );
         answer.send(true).expect("the link waits on its answer");
         stuck.join().expect("the link that asked");
+    }
+
+    // Round judge-20261204T190917618-000012: a link whose own ask never
+    // came back sent its file's bytes uncounted. Counted on what the pace
+    // last learned, they ask after nobody, so the link can count them
+    // without waiting on anything.
+    #[test]
+    fn bytes_counted_unasked_are_owed_by_the_next_and_ask_after_nobody() {
+        let (pace, _here, asked) = told(true, None);
+        assert_eq!(
+            (
+                pace.owed_unasked_at(RATE, at(0)),
+                pace.owed_unasked_at(1, at(0))
+            ),
+            (Duration::ZERO, at(60)),
+            "bytes counted unasked are waited out by the send after them"
+        );
+        assert_eq!(asked.load(Ordering::SeqCst), 0, "and nobody is asked after");
+    }
+
+    // Round council-20261204T200358558-000013: both tests of bytes
+    // counted unasked had the person there, as a pace begins, so a count
+    // that always took them as there would have passed.
+    #[test]
+    fn bytes_counted_unasked_go_at_the_away_rate_where_the_person_was_last_away() {
+        let (pace, _here, asked) = told(false, Some(12 * RATE));
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        // A minute's worth at the away rate goes on the second's worth
+        // two seconds earned, and the next waits out the rest of it.
+        assert_eq!(
+            (
+                pace.owed_unasked_at(12 * RATE, at(2)),
+                pace.owed_unasked_at(1, at(2))
+            ),
+            (Duration::ZERO, at(59)),
+            "bytes counted unasked go on the last answer, which was away"
+        );
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "only the first send asked");
+    }
+
+    // The same round: nothing held the pace to what its notes say of an
+    // ask that comes back after its link counted the bytes unasked.
+    #[test]
+    fn bytes_counted_unasked_are_counted_again_should_their_ask_come_back() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        let stuck = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(RATE, at(0))
+        });
+        asking.recv().expect("the send asks");
+        // Sixteen seconds on its link counts the minute's worth unasked,
+        // on the second's worth the pace holds at most.
+        assert_eq!(pace.owed_unasked_at(RATE, at(16)), Duration::ZERO);
+        answer.send(true).expect("the link waits on its answer");
+        assert_eq!(
+            stuck.join().expect("the link that asked"),
+            at(59),
+            "the ask come back counts the bytes again, behind their first count"
+        );
+        assert_eq!(
+            pace.owed_unasked_at(1, at(16)),
+            at(119),
+            "and the send after waits both counts out"
+        );
+    }
+
+    // The same round as the first: the link counting them is one whose ask
+    // is out, so the line is kept the person's, and what the away rate
+    // held is left for their rate's allowance.
+    #[test]
+    fn bytes_counted_unasked_leave_the_away_rate_for_the_persons_while_an_ask_is_out() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: Some(12 * RATE),
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        answer.send(false).expect("the pace holds the person asked");
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        asking.recv().expect("the first send asks");
+        let slow = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(30))
+        });
+        asking.recv().expect("a link asks again");
+        // Sixteen seconds into that ask the person is taken as there, at
+        // their rate, whose allowance begins empty.
+        assert_eq!(
+            (
+                pace.owed_unasked_at(RATE, at(46)),
+                pace.owed_unasked_at(1, at(46))
+            ),
+            (Duration::ZERO, at(60)),
+            "bytes counted unasked leave the away rate for the person's while an ask is out"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        slow.join().expect("the link that asked");
+    }
+
+    // Round judge-20261204T201458807-000014: a link gives up on its ask
+    // by its own clock, begun as it handed the ask to a thread, so an ask
+    // that thread began a moment late was not yet out too long by the
+    // pace's reckoning, and the bytes went on the last answer: uncounted
+    // where that was away and away has no pace.
+    #[test]
+    fn bytes_counted_unasked_take_the_person_as_there_whenever_an_ask_is_out() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        answer.send(false).expect("the pace holds the person asked");
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        asking.recv().expect("the first send asks");
+        let slow = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(30))
+        });
+        asking.recv().expect("a link asks again");
+        // Ten seconds into that ask, short of the time an answer holds
+        // for, its link has given up on it all the same.
+        assert_eq!(
+            (
+                pace.owed_unasked_at(RATE, at(40)),
+                pace.owed_unasked_at(1, at(40))
+            ),
+            (Duration::ZERO, at(60)),
+            "bytes counted unasked go at the person's rate while any ask is out"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        slow.join().expect("the link that asked");
     }
 
     // Round judge-20261204T173654299-000004: the rule went by how old the
