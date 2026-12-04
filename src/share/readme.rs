@@ -293,22 +293,107 @@ mod tests {
     }
 
     #[test]
-    fn a_third_machines_session_is_kept_from_either() {
-        let ours = readme("2026-12-03", &[session("c", "tern", "active")], &[], BODY);
-        let theirs = readme("2026-12-03", &[session("d", "osprey", "active")], &[], BODY);
+    fn a_third_machines_session_merges_only_where_the_copies_agree() {
+        let both = readme(
+            "2026-12-03",
+            &[session("c", "tern", "active")],
+            &[],
+            BODY,
+        );
+        let skiffs = readme(
+            "2026-12-03",
+            &[
+                session("c", "tern", "active"),
+                session("b", "skiff", "active"),
+            ],
+            &[],
+            BODY,
+        );
         assert_eq!(
-            merged(&ours, &theirs, "kestrel", "skiff"),
+            merged(&both, &skiffs, "kestrel", "skiff"),
+            Some(skiffs.clone()),
+            "tern's session, the same on both, is kept"
+        );
+        // tern detached c, and the word reached skiff but not kestrel:
+        // neither end can tell which copy is tern's latest.
+        let detached = readme(
+            "2026-12-03",
+            &[session("b", "skiff", "active")],
+            &[],
+            BODY,
+        );
+        assert_eq!(
+            merged(&both, &detached, "kestrel", "skiff"),
+            None,
+            "a third machine's entry on one copy only is not merged"
+        );
+        let ended = both.replace("status: active\n    process", "status: ended\n    process");
+        assert_eq!(
+            merged(&both, &ended, "kestrel", "skiff"),
+            None,
+            "nor one the copies differ on"
+        );
+    }
+
+    #[test]
+    fn a_session_carried_between_the_machines_is_not_merged() {
+        // Session x moved from kestrel to skiff, keeping its id.
+        let kestrels = readme(
+            "2026-12-03",
+            &[session("x", "kestrel", "active")],
+            &[],
+            BODY,
+        );
+        let skiffs = readme("2026-12-03", &[session("x", "skiff", "active")], &[], BODY);
+        assert_eq!(merged(&kestrels, &skiffs, "kestrel", "skiff"), None);
+        assert_eq!(merged(&skiffs, &kestrels, "skiff", "kestrel"), None);
+    }
+
+    #[test]
+    fn a_machine_is_known_by_its_short_name_in_any_case() {
+        let kestrels = readme("2026-12-03", &[session("b", "skiff", "active")], &[], BODY);
+        let skiffs = readme("2026-12-03", &[session("b", "Skiff", "ended")], &[], BODY);
+        assert_eq!(
+            merged(&kestrels, &skiffs, "kestrel.local", "skiff.local"),
+            Some(skiffs.clone()),
+            "skiff.local's word on skiff's session stands"
+        );
+    }
+
+    #[test]
+    fn a_list_missing_from_one_copy_is_an_empty_one() {
+        let kestrels = readme(
+            "2026-12-03",
+            &[
+                session("a", "kestrel", "active"),
+                session("b", "skiff", "active"),
+            ],
+            &[],
+            BODY,
+        );
+        let skiffs = readme("2026-12-03", &[], &[], BODY).replace("sessions: []\n", "");
+        assert_eq!(
+            merged(&kestrels, &skiffs, "kestrel", "skiff"),
             Some(readme(
                 "2026-12-03",
-                &[
-                    session("c", "tern", "active"),
-                    session("d", "osprey", "active")
-                ],
+                &[session("a", "kestrel", "active")],
                 &[],
                 BODY
             )),
-            "neither end decides another machine's, so both are kept"
+            "skiff holding no sessions detached its own"
         );
+    }
+
+    #[test]
+    fn a_session_whose_process_names_no_machine_is_not_merged() {
+        let ours = readme("2026-12-03", &[], &[], BODY);
+        merges_without_the_difference(&ours);
+        // A hostId deeper than the process's is not the session's machine.
+        let theirs = ours.replace(
+            "sessions: []\n",
+            "sessions:\n  - id: b\n    process:\n      pid: 7\n    lent:\n      hostId: skiff\n",
+        );
+        assert_eq!(merged(&ours, &theirs, "kestrel", "skiff"), None);
     }
 
     #[test]
