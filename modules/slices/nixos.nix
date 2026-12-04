@@ -663,10 +663,20 @@ in
     # of the account swapping on 2026-11-10, and Joel's typing stalled each
     # time a session opened. Inside the account's hard floor it sits beside
     # session.slice's 4.5 GiB and app.slice's 8.1.
+    #
+    # What the sessions swap stays compressed in memory, as the apps' and
+    # the session's does, rather than going on to the disk. On 1 December,
+    # in three interleaved pairs of 20 minutes under agents' load, writeback
+    # off cut the sessions' swap to the disk by 60% or more in all three
+    # (from 20 to 25 GB an hour to none), while the apps and the session
+    # waited no more in all three, nothing was ended and the pool stayed
+    # under 10.4 GB of its 12.5. Off, the sessions at their ceiling can
+    # only compress what they give back, which the pool then charges them.
     systemd.user.slices.agents.sliceConfig = {
       MemoryLow = agents;
       MemoryMin = agentsHeld;
       MemoryHigh = agentsHigh;
+      MemoryZSwapWriteback = false;
     };
 
     # Beside app.slice and session.slice, so it yields to both, and held to
