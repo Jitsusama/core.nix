@@ -224,13 +224,15 @@ class Turns:
     def settle(self) -> None:
         """Wait until the shell has heard the last of what the stand-ins wrote before freezing."""
         heard = sorts(self.desktop)["heard"]
+        began = time.monotonic()
         for _ in range(LOOKS):
             time.sleep(UNHEARD * vm_helpers.pace(vm_helpers.busyness()))
             now = sorts(self.desktop)["heard"]
             if now == heard:
                 return
             heard = now
-        pytest.fail(f"the shell went on sorting pi's sessions {LOOKS * UNHEARD} s after a freeze")
+        waited = round(time.monotonic() - began)
+        pytest.fail(f"the shell went on sorting pi's sessions {waited} s after a freeze")
 
     def keys(self, rows: int) -> list[str]:
         """Give a turn's keys, down and up the band, turning before an end a key couldn't pass."""
