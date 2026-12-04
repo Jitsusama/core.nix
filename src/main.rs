@@ -3860,12 +3860,12 @@ fn drawn_networks(socket: &Path, realm: &str, asked: &NetworksAsked) -> io::Resu
     networks::network(&mycelium, &name, &look, asked.all).map_err(not_found)
 }
 
-/// The worker socket a read of the cells goes through in place of the
+/// The worker socket a read of the realm goes through in place of the
 /// node's socket `node`: the one the node named to this process, as it
 /// names it to a session it holds on a room, where that session runs as
 /// an account of its own with no node socket, and only where none is
 /// `named` and no node's socket is there.
-fn worker_socket_for_cells(
+fn worker_socket_for_reads(
     named: bool,
     node: &Path,
     worker: Option<std::ffi::OsString>,
@@ -3878,7 +3878,7 @@ fn worker_socket_for_cells(
 
 /// The mycelium a read of the cells draws: the node's at `socket`, else
 /// this machine's alone through the worker socket the node named to this
-/// process ([`worker_socket_for_cells`]), and whether it was read so, when
+/// process ([`worker_socket_for_reads`]), and whether it was read so, when
 /// no node's socket answers anything more.
 fn cells_read(
     socket: &Path,
@@ -3886,7 +3886,7 @@ fn cells_read(
     realm: &str,
 ) -> io::Result<(mycelium::networks::Mycelium, bool)> {
     let worker = std::env::var_os(hold::start::WORKER_SOCKET_SAID);
-    match worker_socket_for_cells(named, socket, worker) {
+    match worker_socket_for_reads(named, socket, worker) {
         Some(worker) => Ok((
             mycelium::networks::read_here(&worker, realm, SWARM_WITHIN)?,
             true,
@@ -5167,28 +5167,28 @@ mod tests {
     use mycelium::wire::Request;
 
     #[test]
-    fn cells_are_read_through_the_worker_socket_only_where_no_node_socket_is() {
+    fn the_realm_is_read_through_the_worker_socket_only_where_no_node_socket_is() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let absent = dir.path().join("work.sock");
         let worker = || Some(std::ffi::OsString::from("/run/mycelium-worker/socket"));
         assert_eq!(
-            super::worker_socket_for_cells(false, &absent, worker()),
+            super::worker_socket_for_reads(false, &absent, worker()),
             Some(std::path::PathBuf::from("/run/mycelium-worker/socket")),
             "a session with no node socket reads through its worker socket"
         );
         assert_eq!(
-            super::worker_socket_for_cells(true, &absent, worker()),
+            super::worker_socket_for_reads(true, &absent, worker()),
             None,
             "a socket named is the one asked"
         );
         assert_eq!(
-            super::worker_socket_for_cells(false, &absent, None),
+            super::worker_socket_for_reads(false, &absent, None),
             None,
             "no worker socket was named to it"
         );
         std::fs::write(&absent, "").expect("a node's socket stands");
         assert_eq!(
-            super::worker_socket_for_cells(false, &absent, worker()),
+            super::worker_socket_for_reads(false, &absent, worker()),
             None,
             "a node's own socket is asked where it stands"
         );
