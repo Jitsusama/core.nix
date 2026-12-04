@@ -56,7 +56,9 @@ pub mod wifi;
 
 pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
-pub use card::{CoreHold, HELD_BY_A_HOLD, Hold, card_if_fresh, commit_to_merge, merge_to_on};
+#[cfg(test)]
+pub use card::HELD_BY_A_HOLD;
+pub use card::{CoreHold, Hold, card_if_fresh, commit_to_merge, merge_to_on};
 pub use carried::{carried, world_here};
 pub use cells::{Quest, cells, mapped, mid_resume, quest, resuming};
 pub use locked::read as unlocked;

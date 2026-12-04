@@ -318,6 +318,7 @@ pub fn compose(
         asks: kept.asks,
         red: kept.red.clone(),
         notes: kept.notes.clone(),
+        core_held: kept.core_held.clone(),
         unread: None,
         left: false,
     };
