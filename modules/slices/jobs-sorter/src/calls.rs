@@ -84,6 +84,8 @@ impl Calls {
 
 /// Whether the test call's file at `file` says a call is on now.
 fn testing(file: &Path) -> bool {
+    // No file is the hour's usual state, no test call running, and one
+    // that can't be read brakes nothing rather than brakes for ever.
     let Ok(said) = fs::read_to_string(file) else {
         return false;
     };
