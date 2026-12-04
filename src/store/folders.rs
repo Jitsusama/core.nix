@@ -140,6 +140,15 @@ pub struct Folders {
     /// until it made one of that name again, the earliest kept: the
     /// node's word alone, never a file's, as the workers are.
     left: Arc<Mutex<BTreeMap<String, jiff::Timestamp>>>,
+    /// Each presence this store's node holds as its own, by its session,
+    /// as the node last wrote it and until it lets it go. Where a session
+    /// runs fenced, its harness writes the same file, naming its own
+    /// process as its fence numbers it, a few milliseconds before the
+    /// node writes over it; read in between, the session was ended, told
+    /// so to every link, and back at the next reading. So what the node
+    /// holds is read from here while the file names an owner that isn't
+    /// running.
+    own: Arc<Mutex<BTreeMap<String, Own>>>,
     /// A gate a test shuts on the next scan of the presence folder, so
     /// it can ask beside a scan still under way.
     #[cfg(test)]
@@ -167,6 +176,10 @@ struct Counted {
     /// while.
     refusing_folder: std::sync::atomic::AtomicBool,
 }
+
+/// A presence the node holds as its own: what it says of its session, and
+/// its body, as the node wrote them.
+type Own = (Arc<Facts>, Arc<Value>);
 
 /// Each presence in the folder, with what it says of its session where
 /// that reads, and whether every file in it was read or found gone.
@@ -253,6 +266,7 @@ impl Folders {
             judged: Arc::default(),
             workers: Arc::default(),
             left: Arc::default(),
+            own: Arc::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
             #[cfg(test)]
@@ -455,11 +469,25 @@ impl Folders {
             .filter(|owner| !ended.contains(&owner.pid))
             .collect();
         self.forget_judged(&owners);
+        let own = self.own_presences().clone();
         let presences = read
             .iter()
             .map(|(facts, body)| {
                 let elsewhere = facts.machine.clone();
                 let lives = elsewhere.is_some() || self.own_lives(facts, &ended, boot.as_deref());
+                // A file over a presence the node holds, of an owner that
+                // isn't running and is parked nowhere: the node's stands.
+                let held = own.get(&facts.session).filter(|(mine, _)| {
+                    !lives
+                        && mine.owner != facts.owner
+                        && !self.stands(facts, body, boot.as_deref())
+                });
+                let (facts, body, lives) = match held {
+                    Some((mine, said)) => {
+                        (mine, said, self.own_lives(mine, &ended, boot.as_deref()))
+                    }
+                    None => (facts, body, lives),
+                };
                 Presence {
                     session: facts.session.clone(),
                     unreachable_since: elsewhere.as_ref().and(facts.unreachable_since),
@@ -597,6 +625,11 @@ impl Folders {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .retain(|owner, _| present.contains(owner));
+    }
+
+    fn own_presences(&self) -> MutexGuard<'_, BTreeMap<String, Own>> {
+        // Each change to the map is one insert or remove, whole either way.
+        self.own.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn ended_processes(&self) -> MutexGuard<'_, BTreeSet<i32>> {
@@ -1058,18 +1091,37 @@ impl Store for Folders {
             }),
         );
         let written = write_in(&presence, &file, &body);
+        // Kept before the reading moves, so none made after reads the
+        // session from a file written over this one.
+        if written.is_ok()
+            && let Ok(facts) = Facts::deserialize(&body)
+        {
+            self.own_presences()
+                .insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
+        }
         self.wrote(&file);
         written
     }
 
     fn remove_own_presence(&self, session: &str) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
+        // Let go before the file is, so what is left of it is read as it
+        // stands.
+        let held = self.own_presences().remove(session).is_some();
         let presence = self.folder("presence")?;
         match read_in::<Facts>(&presence, &file) {
             Some(held) if held.owner == Some(Owner::mine()) => {
                 let removed = presence.remove(&file);
                 self.wrote(&file);
                 removed
+            }
+            // Another's file stood over the one let go, and no change to
+            // it follows, so the readers are told the session is to be
+            // judged again, by the file alone.
+            _ if held => {
+                self.reading.moved();
+                self.tell_presence();
+                Ok(())
             }
             _ => Ok(()),
         }
