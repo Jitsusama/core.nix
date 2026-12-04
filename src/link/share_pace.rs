@@ -484,7 +484,8 @@ impl Pace {
     /// are taken as there, however long it has been out: the link gave
     /// up by its own clock, begun before the ask was. Should that ask
     /// come back after all it counts them again, which errs toward the
-    /// person.
+    /// person; where it comes back saying they are away, what was
+    /// counted at their rate is let go, as at any change of rate.
     pub fn owed_unasked(&self, bytes: u64) -> Duration {
         self.owed_unasked_at(bytes, self.began.elapsed())
     }
