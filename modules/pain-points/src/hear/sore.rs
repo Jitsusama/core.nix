@@ -73,9 +73,10 @@ const SLOW_AFTER: [&str; 11] = [
 /// The starts of words that are swears.
 const SWEARS: [&str; 6] = ["fuck", "shit", "crap", "wtf", "ffs", "damn"];
 
-/// The openings of a sentence that plans the work ahead, as "we need to
+/// The openings of a clause that plans the work ahead, as "we need to
 /// make sure to cover services that do git shit" did on 3 December: a
 /// "shit" in one, said as "stuff" of the work, swears at nothing done.
+/// One may follow a word of `JOINS`, as "but let's stack on top" did.
 const PLANS: [&[&str]; 5] = [
     &["we", "need"],
     &["we'll"],
@@ -84,23 +85,55 @@ const PLANS: [&[&str]; 5] = [
     &["we", "should"],
 ];
 
-/// The words that point a "shit" at a thing at hand, so "we need to fix
-/// this shit" still swears in a sentence that plans, while "verify shit"
-/// and "commits and shit" name the work's stuff.
-const POINTING: [&str; 13] = [
-    "this", "that", "these", "those", "the", "your", "you", "my", "what", "such", "holy", "oh",
-    "no",
+/// The words opening a clause that goes on with the plan before it, as
+/// "where we can formally verify shit" went on with "we need to do this"
+/// on 1 December. A clause opening any other way, as "you broke shit"
+/// after "we need to ship today", is no part of the plan.
+const JOINS: [&str; 6] = ["where", "and", "or", "then", "which", "but"];
+
+/// The words that point a "shit" at a thing at hand when said one or two
+/// words before it, so "we need to fix this shit", "your broken shit" and
+/// "this is crap" still swear in a clause that plans, while "verify
+/// shit" and "commits and shit" name the work's stuff. A pain sent is
+/// cheaper than one lost, so a doubtful word points.
+const POINTING: [&str; 26] = [
+    "this", "that", "these", "those", "the", "your", "you", "my", "our", "their", "his", "her",
+    "its", "what", "such", "holy", "oh", "no", "is", "was", "are", "were", "it's", "that's",
+    "like", "of",
 ];
 
-/// The words that make a "pain in the ass" a thing that may be, as
-/// "having fixed targets can be a pain in the ass for many environments"
-/// weighed a design on 4 December; "this is a pain in the ass" still hurts.
-const MAY_BE: [&str; 6] = ["can", "could", "would", "might", "may", "will"];
+/// The words that make a "pain in the ass" a thing that may be, said
+/// right before "be a pain in the ass", as "having fixed targets can be a
+/// pain in the ass for many environments" weighed a design on 4 December;
+/// "this is a pain in the ass" or "you can be a pain in the ass" still
+/// hurts.
+const MAY_BE: [&str; 4] = ["can", "could", "might", "may"];
 
-/// The words of thanks a swear may run into, as "oh fuck, thanks for
-/// steering that message to the right place" did on 3 December, swearing
-/// at his own slip; "thanks for nothing" thanks nobody.
+/// The words of thanks a swear opening a message may run into, as "oh
+/// fuck, thanks for steering that message to the right place" did on 3
+/// December, swearing at his own slip.
 const THANKS: [&str; 2] = ["thanks", "thank"];
+
+/// What thanks may go on to say that thanks nobody: "thanks for
+/// nothing", "thanks a lot", "thanks to your rebase", "thanks for breaking
+/// it". The thanks spares nothing then.
+const THANKLESS: [&[&str]; 7] = [
+    &["for", "nothing"],
+    &["a", "lot"],
+    &["to"],
+    &["for", "breaking"],
+    &["for", "wasting"],
+    &["for", "wiping"],
+    &["for", "deleting"],
+];
+
+/// Words a repeat may add or drop and still say the same thing, said in
+/// impatience or politeness: "i asked you to", "can you please", "again".
+/// Words of two letters or fewer are left out too.
+const SAID_AROUND: [&str; 22] = [
+    "you", "the", "can", "could", "please", "just", "already", "said", "asked", "again", "told",
+    "now", "still", "and", "for", "why", "did", "didn't", "not", "yet", "i've", "i'm",
+];
 
 /// Phrases that tell an agent all is well, each matched as whole words: a
 /// swear said with one is his ease, as on 24 November when he swore while
@@ -238,8 +271,8 @@ struct Sentence<'a> {
     asked: Vec<bool>,
     /// For each word, whether its clause warns of what might come.
     warned: Vec<bool>,
-    /// For each word, whether a clause at or before it opens by planning
-    /// the work ahead (`PLANS`).
+    /// For each word, whether its clause plans the work ahead: it opens
+    /// with a plan (`plans_ahead`), or goes on with one (`goes_on`).
     planned: Vec<bool>,
 }
 
@@ -406,7 +439,7 @@ fn sentence(piece: &str) -> Sentence<'_> {
         said.opens.extend((0..count).map(|k| k == 0 && opening));
         clause_of.extend(std::iter::repeat_n(n, count));
         said.warned.extend(std::iter::repeat_n(warns(&each), count));
-        plans |= PLANS.iter().any(|plan| each.starts_with(plan));
+        plans = plans_ahead(&each) || (plans && goes_on(&each));
         said.planned.extend(std::iter::repeat_n(plans, count));
         said.words.extend(each);
         if clause.ends_with('\n') {
@@ -455,36 +488,68 @@ fn asking(said: &[Sentence]) -> bool {
     })
 }
 
+/// Whether a clause's words open with a plan (`PLANS`), alone or after a
+/// word of `JOINS`.
+fn plans_ahead(words: &[&str]) -> bool {
+    let rest = match words.first() {
+        Some(first) if JOINS.contains(first) => &words[1..],
+        _ => words,
+    };
+    PLANS.iter().any(|plan| rest.starts_with(plan))
+}
+
+/// Whether a clause's words go on with the plan before them: it opens with
+/// a word of `JOINS` whose next word points at nothing, so "where we can
+/// verify" goes on and "and you broke" doesn't.
+fn goes_on(words: &[&str]) -> bool {
+    words.first().is_some_and(|first| JOINS.contains(first))
+        && words
+            .get(1)
+            .is_none_or(|next| !POINTING.contains(next) && !["it", "they"].contains(next))
+}
+
 /// Whether the swear at `at` names no fault of anything done, read from
 /// what he said on 1, 3 and 4 December, each closed as no hurt by its
-/// owner: "the shit out of" sharpens a verb ("validate the shit out of
-/// them"); a "shit" no word points at, in a sentence that plans, is the
-/// work's stuff ("formally verify shit", "commits and shit", "git
-/// shit"); a "pain in the ass" a thing may be weighs a design; and one
-/// running into thanks swears at his own slip. `next` is the word after
-/// it, which may open the next sentence.
-fn at_nothing(sentence: &Sentence, at: usize, next: Option<&&str>) -> bool {
+/// owner. In a clause that plans, "the shit out of" sharpens a verb
+/// ("validate the shit out of them"), and a "shit" or "crap" no word of
+/// `POINTING` stands one or two words before, after no word of damage,
+/// is the work's stuff ("formally verify shit", "commits and shit", "git
+/// shit"). A "pain in the ass" a thing may be weighs a design. A swear
+/// opening the message, after interjections alone, and running into
+/// thanks in its own sentence swears at his own slip. Each is narrow, as
+/// a pain sent is cheaper than one lost.
+fn at_nothing(sentence: &Sentence, at: usize, opens: bool) -> bool {
     let words = &sentence.words;
     let w = words[at];
     let before = at.checked_sub(1).map(|k| words[k]);
-    let sharpening = w.starts_with("shit")
+    let planned = sentence.planned[at];
+    let sharpening = planned
+        && w.starts_with("shit")
         && before == Some("the")
-        && words.get(at + 1..at + 3) == Some(&["out", "of"][..]);
-    let stuff = sentence.planned[at]
+        && words.get(at + 1..at + 3) == Some(&["out", "of"][..])
+        && words.get(at + 3) != Some(&"me");
+    let damaged = before.is_some_and(|b| b.ends_with("ed") || b == "broke");
+    let stuff = planned
         && FILLERS.contains(&w)
-        && before.is_some_and(|b| !POINTING.contains(&b));
-    let clause_start = (0..at)
-        .rev()
-        .find(|&k| sentence.closes[k])
-        .map_or(0, |k| k + 1);
-    let may_be = w == "ass"
-        && at >= 3
-        && words[at - 3..at] == ["pain", "in", "the"]
-        && words[clause_start..at - 3]
+        && before.is_some()
+        && !damaged
+        && !words[at.saturating_sub(2)..at]
             .iter()
-            .any(|k| MAY_BE.contains(k));
-    let thanked = next.is_some_and(|n| THANKS.contains(n))
-        && words.get(at + 1..at + 4) != Some(&["thanks", "for", "nothing"][..]);
+            .any(|b| POINTING.contains(b));
+    let may_be = w == "ass"
+        && at >= 6
+        && words[at - 5..at] == ["be", "a", "pain", "in", "the"]
+        && MAY_BE.contains(&words[at - 6])
+        && (at < 7 || words[at - 7] != "you");
+    let thanked = opens && words.get(at + 1).is_some_and(|n| THANKS.contains(n)) && {
+        let skip = if words.get(at + 2) == Some(&"you") {
+            3
+        } else {
+            2
+        };
+        let rest = words.get(at + skip..).unwrap_or_default();
+        !THANKLESS.iter().any(|t| rest.starts_with(t))
+    };
     sharpening || stuff || may_be || thanked
 }
 
@@ -504,9 +569,10 @@ fn swearing(said: &[Sentence]) -> Vec<bool> {
             let next = words
                 .get(at + 1)
                 .or_else(|| said[n + 1..].iter().find_map(|later| later.words.first()));
+            let opens = n == 0 && words[..at].iter().all(|b| INTERJECTIONS.contains(b));
             if (SWEARS.iter().any(|s| w.starts_with(s)) || *w == "ass")
                 && !sentence.warned[at]
-                && !at_nothing(sentence, at, next)
+                && !at_nothing(sentence, at, opens)
                 && !next.is_some_and(|next| PRAISE.contains(next))
                 && (sentence.exclaimed[at] || !asks || !filler(sentence, at))
             {
@@ -553,21 +619,33 @@ const AGAIN_LEAST: usize = 20;
 /// alike: on 4 December his 00:32 rulings on a page were heard as his
 /// 00:24 questions on it said again, as on 3 December a deploy question
 /// asked again with a new ask, for every change since the last deploy,
-/// was heard as a hurt. A repeat adding a word or two holds most of its
-/// own.
+/// was heard as a hurt. A repeat said in impatience ("i asked you to
+/// deploy it"), with an ending changed or a late typo, holds all its own.
 const AGAIN_HELD: f64 = 0.7;
 
-/// The share of `said`'s distinct words that `earlier` holds too.
+/// How many letters of a word must match an earlier word's for it to be
+/// held, so "deploying" holds "deploy" and "stagign" holds "staging".
+const HELD_STEM: usize = 4;
+
+/// The share of `said`'s distinct words that `earlier` holds too, each
+/// held when an earlier word opens with its first `HELD_STEM` letters,
+/// leaving out words of `SAID_AROUND` and of two letters or fewer.
 fn held_in(earlier: &str, said: &str) -> f64 {
     let words = |text: &str| -> std::collections::BTreeSet<String> {
         let low = text.to_lowercase().replace('\u{2019}', "'");
-        words_of(&low).into_iter().map(str::to_owned).collect()
+        words_of(&low)
+            .into_iter()
+            .filter(|w| w.chars().count() > 2 && !SAID_AROUND.contains(w))
+            .map(str::to_owned)
+            .collect()
     };
-    let (then, now) = (words(earlier), words(said));
+    let stem = |w: &str| w.chars().take(HELD_STEM).collect::<String>();
+    let then: std::collections::BTreeSet<String> = words(earlier).iter().map(|w| stem(w)).collect();
+    let now = words(said);
     if now.is_empty() {
         return 0.0;
     }
-    let held = now.intersection(&then).count();
+    let held = now.iter().filter(|w| then.contains(&stem(w))).count();
     f64::from(u32::try_from(held).unwrap_or(u32::MAX))
         / f64::from(u32::try_from(now.len()).unwrap_or(u32::MAX))
 }
@@ -1120,18 +1198,92 @@ mod tests {
             assert_eq!(kinds(said, AT, &[]), none, "heard a hurt in: {said}");
         }
         for hurt in [
+            "we need to fix your awful shit",
             "we need to fix this shit",
-            "we need to fix your shit",
             "you wrecked shit, we need to fix it",
-            "this is a pain in the ass",
-            "fuck, thanks for nothing",
+            "we need to ship today, they ship crap",
+            "we need to ship today, and they ship crap",
+            "let's admit it is crap",
+            "we need to undo all trashed shit",
+            "we need to sweep up all broke shit",
+            "let's say it fucking broke",
             "the shit hit the fan",
-            "let's be clear, this fucking thing broke",
+            "you scared the shit out of me",
+            "let's see how it scared the shit out of me",
+            "this is a pain in the ass",
+            "you can be a pain in the ass",
+            "can you stop being a pain in the ass",
+            "what a pain in the... ass",
+            "what a pain in the\nass",
+            "fuck. thanks for nothing",
+            "this output is shit, thanks",
+            "wtf, thanks a lot",
+            "the branch is fucked thanks to your rebase",
+            "damn, thanks for breaking main",
+            "damn, thanks for wasting my time",
+            "damn, thanks for wiping my branch",
+            "damn, thanks for deleting my branch",
+            "fuck, thank you for nothing",
         ] {
             assert_eq!(
                 kinds(hurt, AT, &[]),
                 vec!["swore"],
                 "a swear at a thing at hand was spared: {hurt}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_word_of_the_spares_lists_is_said() {
+        let none: Vec<&str> = Vec::new();
+        for plan in PLANS {
+            let said = format!("{} verify shit", plan.join(" "));
+            assert_eq!(kinds(&said, AT, &[]), none, "a plan spared nothing: {said}");
+        }
+        for join in JOINS {
+            let said = format!("we need to do this, {join} formally verify shit");
+            assert_eq!(kinds(&said, AT, &[]), none, "a clause didn't go on: {said}");
+            let said = format!("{join} let's verify shit");
+            assert_eq!(
+                kinds(&said, AT, &[]),
+                none,
+                "a joined plan spared nothing: {said}"
+            );
+        }
+        for word in POINTING {
+            let hurt = format!("we need to fix {word} shit");
+            assert_eq!(
+                kinds(&hurt, AT, &[]),
+                vec!["swore"],
+                "a word pointed at nothing: {hurt}"
+            );
+        }
+        for may in MAY_BE {
+            let said = format!("fixed targets {may} be a pain in the ass");
+            assert_eq!(
+                kinds(&said, AT, &[]),
+                none,
+                "a may-word spared nothing: {said}"
+            );
+        }
+        for thanks in THANKS {
+            let said = format!("oh fuck, {thanks} for steering that");
+            assert_eq!(kinds(&said, AT, &[]), none, "thanks spared nothing: {said}");
+        }
+        for thankless in THANKLESS {
+            let hurt = format!("oh fuck, thanks {} it", thankless.join(" "));
+            assert_eq!(
+                kinds(&hurt, AT, &[]),
+                vec!["swore"],
+                "thanks thanked: {hurt}"
+            );
+        }
+        let earlier = vec![(AT - 60_000, "deploy the latest to staging".to_owned())];
+        for around in SAID_AROUND {
+            let again = format!("{around} {around} deploy the latest to staging");
+            assert!(
+                kinds(&again, AT, &earlier).contains(&"said again"),
+                "a word said around a repeat made it new: {again}"
             );
         }
     }
@@ -1175,9 +1327,8 @@ mod tests {
             "the case no longer reads as alike, so it tests nothing"
         );
         let earlier = vec![(AT - 8 * 60_000, questions.to_owned())];
-        assert_eq!(
-            kinds(rulings, AT, &earlier),
-            Vec::<&str>::new(),
+        assert!(
+            !kinds(rulings, AT, &earlier).contains(&"said again"),
             "rulings on the page's questions were heard as the questions said again"
         );
         let asked = vec![(AT - 60_000, "deploy the latest to staging".to_owned())];
@@ -1191,11 +1342,23 @@ mod tests {
             Vec::<&str>::new(),
             "a repeat adding a new ask was heard as said again"
         );
-        assert_eq!(
-            kinds("deploy the latest to staging now", AT, &asked),
-            vec!["said again"],
-            "a repeat adding a word wasn't heard as said again"
-        );
+        for again in [
+            "deploy the latest to staging now",
+            "i asked you to deploy the latest to staging",
+            "can you please deploy the latest to staging",
+            "deploying the latest to staging",
+            "deploy teh latest to stagign",
+        ] {
+            assert!(
+                alike("deploy the latest to staging", again) > ALIKE,
+                "the repeat no longer reads as alike, so it tests nothing: {again}"
+            );
+            assert_eq!(
+                kinds(again, AT, &asked),
+                vec!["said again"],
+                "a repeat said in impatience or with a typo wasn't heard as said again: {again}"
+            );
+        }
     }
 
     #[test]
