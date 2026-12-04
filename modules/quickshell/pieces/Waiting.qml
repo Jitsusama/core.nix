@@ -36,6 +36,8 @@ Piece {
         glyph: Words.glyph("verb:notices:show"),
         name: Words.name("verb:notices:show"),
         chord: opening.chord,
+        // Into a place of the launcher's own, so it stays (Piece.qml's actions).
+        stays: true,
         run: shell => shell.launcher.into("notices")
     }, {
         glyph: Words.glyph("verb:notices:seen"),

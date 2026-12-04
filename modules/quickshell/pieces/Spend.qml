@@ -60,6 +60,8 @@ Piece {
         name: "Show where it went",
         verb: "show",
         chord: opening.chord,
+        // Into a place of the launcher's own, so it stays (Piece.qml's actions).
+        stays: true,
         run: shell => shell.launcher.into("spend")
     }]).concat(silent ? [{
         glyph: Theme.glyph.resume,
