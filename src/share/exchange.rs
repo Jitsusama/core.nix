@@ -6917,7 +6917,7 @@ mod tests {
         // Skiff answers one of them, late but within the wait.
         let first = wants
             .iter()
-            .position(|say| matches!(say, Say::Want { .. }))
+            .position(|say| matches!(say, Say::Want { file, .. } if file != LARGE))
             .expect("a file asked");
         for answer in near.hear(wants.remove(first)).expect("skiff hears") {
             far.hear(answer).expect("kestrel hears");
@@ -6929,8 +6929,23 @@ mod tests {
             "no ask gives its turn up while the other end still answers"
         );
 
+        // Then a piece of the large file, still asked: an answer too.
+        let since = Instant::now();
+        let large = wants
+            .iter()
+            .position(|say| matches!(say, Say::Want { file, .. } if file == LARGE))
+            .expect("the large file asked");
+        for answer in near.hear(wants.remove(large)).expect("skiff hears") {
+            far.hear(answer).expect("kestrel hears");
+        }
+        let still = far.ask_in_turn_at(since + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&still).len(), far.unanswered.len()),
+            (0, 0),
+            "nor while it sends a piece of a file still asked"
+        );
+
         // Another quest is asked for a while after that answer came.
-        std::thread::sleep(Duration::from_millis(5));
         let after = Instant::now();
         let small = skiff.places.quests.join(SMALL);
         fs::create_dir_all(&small).expect("made");
