@@ -1836,7 +1836,10 @@ impl Exchange {
     /// whose own record was moved aside and so names the quest live with
     /// nothing of it to give, or one that never heard of the end and
     /// holds only a README this machine wrote, so no newer than the one
-    /// that ended here, as a laptop away while a quest ends does. What it
+    /// that ended here, as a laptop away while a quest ends does; or one
+    /// another machine once changed that holds no change the README this
+    /// machine stopped sharing lacked ([`Ledgers::stopped_at`]), as that
+    /// laptop holds where it wrote to the quest before it left. What it
     /// lacks, it says.
     fn brings_back(&self, id: &str, files: &BTreeMap<String, State>) -> Result<(), &'static str> {
         let Some(theirs) = self.theirs.as_ref() else {
@@ -1853,6 +1856,13 @@ impl Exchange {
         };
         if !readme.version.is_unchanged() && readme.version.of(&self.machine) == readme.version {
             return Err("holds only a README this machine wrote, none newer than its end");
+        }
+        let stopped = self.places.ledgers().stopped_at(id);
+        if stopped.is_some_and(|stopped| {
+            let standing = readme.version.against(&stopped.version);
+            matches!(standing, Standing::Older | Standing::Same)
+        }) {
+            return Err("holds a README with no change the one that ended here lacks");
         }
         Ok(())
     }

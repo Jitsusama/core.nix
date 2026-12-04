@@ -1054,7 +1054,12 @@ hearing the other end is said at the next look:
   that brings it back, as reopening it there does, unless its README's
   changes are this machine's alone: one only this machine wrote, as a
   laptop away while the quest ended holds, is no newer than the one
-  that ended here, so the ended record stays. A scratch where a
+  that ended here, so the ended record stays. So it does for a README
+  another machine once changed that holds no change this machine's
+  lacked as it stopped sharing the quest: the version its README stood
+  at then is kept in `<quest>.stopped` beside where its ledger was, and
+  only a copy holding a change that version lacks, as one written since
+  does, brings the quest back. A scratch where a
   process has its working folder or an open file is let be, with the
   quest still shared, and tried again a minute on; one that can't be
   removed, or read through to find its copies aside, is left and said,

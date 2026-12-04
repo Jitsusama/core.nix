@@ -471,6 +471,9 @@ pub struct LetGo {
     pub failed: Vec<(String, io::Error)>,
 }
 
+/// A quest's README, as a ledger names its files.
+const README: &str = "record/README.md";
+
 /// Where this machine keeps its ledgers, one a shared quest.
 #[derive(Debug, Clone)]
 pub struct Ledgers {
@@ -736,9 +739,19 @@ impl Ledgers {
         self.folder.join(format!("{quest}.json")).exists()
     }
 
-    /// Stops sharing `quest`, leaving its files as they are.
+    /// Stops sharing `quest`, leaving its files as they are, and keeps
+    /// the state its README stood at ([`Self::stopped_at`]) beside where
+    /// its ledger was, a line a quest once shared.
     pub fn stop(&self, quest: &str) -> io::Result<()> {
         let held = self.hold(quest)?;
+        let readme = held.ledger.files.get(README);
+        if let Some(readme) = readme.filter(|readme| readme.hash.is_some()) {
+            let stopped = self.folder.join(format!("{quest}.stopped"));
+            let staged = stopped.with_extension("stopped.mycelium.tmp");
+            let text = serde_json::to_vec(&readme.state()).map_err(io::Error::other)?;
+            fs::write(&staged, text)?;
+            fs::rename(staged, stopped)?;
+        }
         // Kept from here on only while it is shared, so a node up for
         // weeks holds no ledger of every quest it ever shared.
         read_before().remove(&held.path);
@@ -746,6 +759,18 @@ impl Ledgers {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
         }
+    }
+
+    /// The state `quest`'s README stood at as this machine last stopped
+    /// sharing it, if it has since that was kept: what a copy of an ended
+    /// quest another machine still names live is held against, so one
+    /// with no change this machine's lacked brings nothing back. Read
+    /// only for a quest shared here no longer; one shared again and
+    /// stopped again is kept anew.
+    #[must_use]
+    pub fn stopped_at(&self, quest: &str) -> Option<State> {
+        let text = fs::read(self.folder.join(format!("{quest}.stopped"))).ok()?;
+        serde_json::from_slice(&text).ok()
     }
 
     /// Holds `quest`'s ledger for changing, a new one if it has none,
