@@ -274,7 +274,8 @@ fn borrow() -> Help {
     )
     .option(
         "--on MACHINE",
-        "the machine that lends, else nix-offload/gates-on in XDG's config",
+        "the machine that lends, else nix-offload/gates-on in XDG's config; a session told \
+         MYCELIUM_WORKER_SOCKET asks its node there, which asks the machine that made it",
     )
     .exit(Exit::Usage, "asked wrongly; it says how it's asked")
     .exit(Exit::Config, "no machine is named to lend")

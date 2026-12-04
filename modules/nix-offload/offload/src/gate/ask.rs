@@ -209,7 +209,7 @@ fn unanswered(why: &str) -> bool {
 /// November a gating machine that "didn't answer within 90s" ended two
 /// gates of #7485 as refused, saying asking again wouldn't change the
 /// answer.
-fn judged(ran: bool, said: &str, errors: &str) -> Result<(), Said> {
+pub(super) fn judged(ran: bool, said: &str, errors: &str) -> Result<(), Said> {
     match reply(said) {
         Some(answer) => answer.map_err(|why| {
             if unanswered(&why) {
