@@ -273,7 +273,12 @@ same code, each line a JSON value:
    under it) lives, as the presences that end sent say; where it
    answers (`re`) a message from a peer there; or where its addressing
    can't be judged, as when it names no target, a target that is
-   neither, or a peer no presence this end holds names. A group is
+   neither, or a peer no presence this end holds names. A presence of
+   a machine no link has reached for ten minutes names none, so a
+   message for its peers goes over every link, a worker's too, as one
+   for a peer no presence names does; one out of reach for less counts
+   where it was, since every machine reads so just after a node
+   starts, while its links come back. A group is
    judged only over a link to a worker, which passes no message on;
    over any other link a message for a group goes, since presences
    cross one link and that end may pass it to members this end never
@@ -285,8 +290,12 @@ same code, each line a JSON value:
    within reach it didn't list that the other end can use, judged the
    same way. What is held
    back is kept for the next link to that machine, written each minute
-   and as the link ends, and judged again there while the mark stays
-   at the last word heard. One sent over an hour ago is held, judged
+   and as the link ends, and judged again there, as its Have is
+   answered and each minute after, though it was sent before that
+   link's reach, while the mark stays at the last word heard. So one
+   held back for a peer whose machine then stays out of reach goes
+   within a minute of the ten, if it was sent within the hour. One
+   sent over an hour ago is held, judged
    and kept no more, since a worker's link holds back nearly every
    message. One let go stays kept, within the week, until a later
    link's Have lists it, since a link dropping as it was sent may not

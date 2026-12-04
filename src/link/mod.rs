@@ -2097,7 +2097,7 @@ impl<S: Store> End<S> {
                 self.end_held(true);
                 store::let_go(&self.store, &self.other, |session| living.contains(session));
                 self.has.extend(messages);
-                self.catch_up_asked(writing).await?;
+                self.catch_up(writing).await?;
             }
             Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
@@ -4240,13 +4240,17 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Sends every message within reach the other end lacks, and this
-    /// machine's living sessions, once each unkept presence is put again,
-    /// as a watch that missed a session ending here tells no presence
-    /// change, only a rescan or the next keep.
+    /// Sends every message within reach the other end lacks, and what the
+    /// last link held back that it can use now, and this machine's living
+    /// sessions, once each unkept presence is put again, as a watch that
+    /// missed a session ending here tells no presence change, only a
+    /// rescan or the next keep. What the other end can't use is held back
+    /// as ever, so a link opening again after a drop holds back again, as
+    /// its Have is answered, what the last held back, until the first
+    /// presences there, or a later minute's catch-up, judge it.
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         self.put_unkept().await;
-        let ids = self.store.message_ids(self.reach);
+        let ids = self.reached_or_held();
         self.send_messages(ids, writing, true).await?;
         self.hearing.caught_up.get_or_insert_with(now);
         self.send_presence(writing).await
@@ -4298,17 +4302,13 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Sends every message within reach the other end didn't say it holds
-    /// and can use, then catches up. What it can't use is held back as
-    /// ever, so a link opening again after a drop holds back again what
-    /// the last held back, until the first presences there judge it.
-    async fn catch_up_asked(
-        &mut self,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
+    /// The messages a catch-up judges: those within reach, and those the
+    /// last link held back from before it, however long ago they were
+    /// sent, and nothing else older. What is held back waits on where
+    /// its peers live, which moves with no word from the other end, as
+    /// when a machine has been out of reach long enough to count no more.
+    fn reached_or_held(&self) -> Vec<String> {
         let mut ids = self.store.message_ids(self.reach);
-        // What the last link held back is judged again with the rest,
-        // however long ago it was sent, and nothing else older is sent.
         let within: HashSet<&String> = ids.iter().collect();
         let kept: Vec<String> = self
             .held_back
@@ -4318,8 +4318,7 @@ impl<S: Store> End<S> {
             .cloned()
             .collect();
         ids.extend(kept);
-        self.send_messages(ids, writing, true).await?;
-        self.catch_up(writing).await
+        ids
     }
 
     /// Sends the messages held back from the other end that it can use
@@ -7451,6 +7450,41 @@ mod tests {
                 .chain(&after)
                 .any(|frame| message_of(frame, &usable)),
             "and the one sent before isn't sent again: {early:?} {after:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_minute_judges_again_what_the_last_link_held_back() {
+        // Proves a message the last link held back, sent before this
+        // link's reach, is judged again with the minute's catch-up, not
+        // only as the Have is answered or a presence there moves: once
+        // its peer's machine has been out of reach ten minutes it goes
+        // where it may be carried on, though nothing of kestrel's moved.
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(180_000, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let (_again, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let later = recent(0, "16V6F4", 2);
+        said(&skiff, &later, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+        // A minute while osprey still counts judges it and holds it back
+        // again; the minute says skiff's machine once it has caught up.
+        tokio::time::advance(KEEP_EVERY).await;
+        early.extend(heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await);
+        let gone_since = now() - usable::UNREACHED_STILL_COUNTS;
+        store::out_of_reach(&skiff, "osprey", gone_since, None);
+        tokio::time::advance(KEEP_EVERY).await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "the message waits while its peer's machine counts: {early:?}"
         );
     }
 
