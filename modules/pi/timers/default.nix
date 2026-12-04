@@ -287,8 +287,8 @@ in
         # faulted in again, 1.8 million times, as each tree's status maps
         # those packs anew. 6 GiB is over the 5.8 GB peak, and the same on
         # every machine, as what thrashes is the packs and the trees, not
-        # the memory there is, though on a machine under about 23 GiB
-        # jobs.slice's own ceiling, at least a quarter of memory, may come
+        # the memory there is, though on a machine under about 32 GiB
+        # jobs.slice's own ceiling, at least 19% of memory, may come
         # first. The mark reserves nothing: what Joel is using keeps its
         # slices' floors beneath it. No hard limit of its own: a kill partway
         # through a take leaves a tree moved aside for the next run to put

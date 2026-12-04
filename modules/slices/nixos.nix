@@ -290,9 +290,11 @@ let
   # can't sum past memory: in 34,808 five-second samples from 1 to 3
   # December, jobs held over 17% in a fifth of them, its p90 12.0 GiB,
   # without Joel's slices waiting more for it, and shared's p99 was 4.0
-  # GiB; jobs-sorter still lifts jobs' ceiling while memory is roomy. The sessions' 53%, jobs' 19% and shared's 7% sum with Joel's
-  # hard floors, app.slice's 13% and session.slice's 7%, to at most all of
-  # memory (the-ceilings-leave-joels-floors-whole), agents.slice's own hard
+  # GiB; jobs-sorter still lifts jobs' ceiling while memory is roomy.
+  # The sessions' 53%, jobs' 19% and shared's 7% sum with Joel's hard
+  # floors, app.slice's 13% and session.slice's 4.5 GiB, counted as
+  # 8% of 62 GiB rounded up, to at most all of memory
+  # (the-ceilings-leave-joels-floors-whole), agents.slice's own hard
   # floor inside its 53%, so a burst in any of them reclaims its own pages
   # first.
   agentsHigh = "53%";

@@ -723,9 +723,8 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
             " | awk '/^frozen 1/ { n++ } END { print n + 0 }'"
         )
     )
-    # Every one is still there, none ended for want of memory, and some still wait, frozen
-    # before they grew. One the door has just let in may be neither yet.
-    assert len(resident) == STARTS, resident
+    # None ended (their units say, as a shell awaiting its scope hasn't built), some wait frozen.
+    machine.succeed(f"systemctl -M alice@ --user is-active --quiet grows-{{0..{STARTS - 1}}}")
     assert 0 < grown < STARTS, (grown, resident)
     assert 0 < frozen <= STARTS - grown, (frozen, grown)
     assert late < LATEST_WAKE, f"the foreground woke {late} us late"
