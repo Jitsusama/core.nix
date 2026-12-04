@@ -417,6 +417,8 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
         "We kept it shut (as agreed) for Joel said so.",
         "We kept it shut \u{201c} for Joel said so.",
         "We kept it shut \" for Joel said so.",
+        "We kept it shut,\"ok\" for Joel said so.",
+        "We kept it shut;`x` for Joel said so.",
         "We kept it shut 'as agreed.' for Joel said so.",
         "We kept it shut: for Joel said so.",
         "We kept it shut / for Joel said so.",

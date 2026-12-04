@@ -1067,8 +1067,9 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
 /// [`TO_WHOM`], as "the note to Joel says whether it's live": he is who
 /// the note goes to, and the note says it. The word must follow another
 /// ending in a letter or a digit, as "note", or a named one: a word in
-/// brackets, as "(T6E7X6)", or one quoted whole, as "`a.md`". A "for"
-/// set off by any other mark, a stop, comma, dash or stray quote, a
+/// brackets, as "(T6E7X6)", or one quoted whole, as "`a.md`", nothing
+/// glued to its quotes. A "for" set off by any other mark, a stop, comma,
+/// dash or stray quote, a quote glued to another mark, as "shut,`ok`", a
 /// bracket closing more than one word, or a mark not thought of, opens a
 /// clause of his saying, as "I held it, for Joel said so", and claims
 /// it. A "for" set off by nothing, as "I held it for Joel said so", reads
@@ -1086,9 +1087,9 @@ fn addressed(before: &str, phrase: &str) -> bool {
             None => Some(word),
         };
         let quoted = |mark: &char| {
-            word.strip_suffix(*mark)
-                .and_then(|word| word.strip_suffix("..."))
-                .is_some_and(|word| word.ends_with(*mark))
+            word.strip_prefix(*mark)
+                .and_then(|word| word.strip_suffix(*mark))
+                == Some("...")
         };
         named.is_some_and(|word| word.ends_with(char::is_alphanumeric))
             || QUOTES_CLOSED.iter().any(quoted)

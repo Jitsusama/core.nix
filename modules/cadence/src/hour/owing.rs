@@ -1049,14 +1049,14 @@ fn vanished(key: &str, entry: &Entry, measures: &[Measure]) -> bool {
 /// Whether the switch hold `entry` asked its holder of is forgotten. The
 /// hour measures a holder's line every hour their hold is remembered,
 /// charged or not, so one with no line of theirs, none or only another
-/// holder's, has forgotten it. Its holder is who it was first given to,
-/// since one gone late is given on to a hub. A line owned by no one says
-/// the hour couldn't read the hold it last kept, and forgets none.
+/// holder's, has forgotten it. Its holder is its owner, since an ask the
+/// hour files is never put to a hub. A line owned by no one says the hour
+/// couldn't read the hold it last kept, and forgets none.
 pub(super) fn hold_forgotten(entry: &Entry, measures: &[Measure]) -> bool {
-    let holder = entry.put_to.first().or(entry.owner.as_ref());
-    !measures
-        .iter()
-        .any(|m| m.key == HELD_BY_A_HOLD && (m.owner.is_empty() || holder == Some(&m.owner)))
+    let holder = entry.owner.as_deref();
+    !measures.iter().any(|m| {
+        m.key == HELD_BY_A_HOLD && (m.owner.is_empty() || holder == Some(m.owner.as_str()))
+    })
 }
 
 /// Whether no measure this hour carries `key`, filed without its `hour:`,
@@ -2362,7 +2362,7 @@ mod tests {
             "a holder's ask closed within a day of its asking"
         );
         assert_eq!(
-            asked(&mut lifted, &[unread, other.clone()], 1000 + DAY),
+            asked(&mut lifted, &[unread.clone(), other.clone()], 1000 + DAY),
             (true, 0),
             "an hour that couldn't read the hold it kept closed a holder's ask"
         );
@@ -2371,7 +2371,8 @@ mod tests {
             (false, 0),
             "a holder's ask stayed open a day on once its hold was forgotten"
         );
-        // A fix named closes it counted fixed the hour its hold is forgotten.
+        // A fix named closes it counted fixed the hour its hold is forgotten,
+        // though it was charged within the day and another holds core now.
         let mut fixed = Vec::new();
         asked(&mut fixed, &charged, 1000);
         name_fix(&mut fixed, "hour:", 2000);
@@ -2381,7 +2382,14 @@ mod tests {
             (true, None),
             "a named fix closed a holder's ask while its hold was remembered"
         );
-        asked(&mut fixed, &[other], 1000 + 2 * DAY + 3600);
+        asked(&mut fixed, &charged, 1000 + 2 * DAY + 3600);
+        asked(&mut fixed, &[unread, other], 1000 + 2 * DAY + 5400);
+        assert_eq!(
+            (fixed[0].open, fixed[0].shown.ended.map(|e| e.how)),
+            (true, None),
+            "a named fix closed a holder's ask in an hour that couldn't read the hold"
+        );
+        asked(&mut fixed, &forgotten, 1000 + 2 * DAY + 7200);
         assert_eq!(
             fixed[0].shown.ended.map(|e| e.how),
             Some(crate::findings::shown::How::Fixed),

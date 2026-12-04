@@ -1114,11 +1114,14 @@ mod tests {
     }
 
     /// A hold remembered that charged nothing leaves its holder's line
-    /// unjudged, so their ask neither closes nor comes back in on it.
+    /// unjudged, so their ask neither closes nor comes back in on it, and
+    /// names its holder and rev, saying whether its card was read. The
+    /// line of an hour that couldn't read the hold it kept is unjudged and
+    /// owned by no one.
     #[test]
     fn a_remembered_hold_leaves_its_holders_line_unjudged() {
         let hold = hold_since(40);
-        let line = hold.unjudged();
+        let line = hold.unjudged(true);
         assert_eq!(
             (line.key.as_str(), line.target, line.owner.as_str()),
             (HELD_BY_A_HOLD, None, "16V6F4"),
@@ -1132,10 +1135,45 @@ mod tests {
             )],
             "the unjudged line didn't name the hold it stands for"
         );
+        assert_eq!(
+            (line.says.as_str(), hold.unjudged(false).says.as_str()),
+            (
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: holding no wait the card \
+                 names this hour",
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its card too old to say \
+                 what it holds"
+            ),
+            "the unjudged line didn't name its holder and rev, or said the same of a stale card"
+        );
+        let unread = hold_unread();
+        assert_eq!(
+            (unread.key.as_str(), unread.target, unread.owner.as_str()),
+            (HELD_BY_A_HOLD, None, ""),
+            "the line of an hour that couldn't read its hold was judged, or someone's"
+        );
+    }
+
+    /// The switch that carried core past a hold is its own only on a card
+    /// drawn within the card's hour and freshness of its lift: one drawn
+    /// later reads merges the hold kept back from none.
+    #[test]
+    fn a_hold_carries_a_switch_only_on_a_card_drawn_within_its_hour_past_the_lift() {
+        let mut hold = hold_since(200);
+        hold.moved = Some(NOW - 30 * 60);
+        hold.lifted = Some(NOW - 74 * 60);
+        assert!(
+            hold.carried_by(NOW),
+            "a card drawn 74 minutes past a lift didn't show the switch carrying it"
+        );
+        hold.lifted = Some(NOW - 76 * 60);
+        assert!(
+            !hold.carried_by(NOW),
+            "a card drawn 76 minutes past a lift showed the switch carrying it"
+        );
     }
 
     /// A lifted hold holds only the minutes up to its lift, and none once
-    /// the card's hour is past it.
+    /// `LIFTED_FOR` is past it, as long as the card names a merge not on.
     #[test]
     fn a_lifted_hold_holds_a_wait_only_up_to_its_lift() {
         let card = "Merge to on (target median 18): none.\n  not on yet: #2 20 min, #1 90 min\n";

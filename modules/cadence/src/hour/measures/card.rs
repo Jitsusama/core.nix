@@ -195,15 +195,26 @@ impl Hold {
     }
 
     /// Its holder's line in an hour it is remembered but charged nothing,
-    /// as a long quiet hold's or one whose card was too old to read:
-    /// unjudged, so the holder's ask neither closes nor comes back in, and
-    /// goes only once the hold is forgotten.
+    /// as a long quiet hold's, or one whose card was too old to read, as
+    /// `card_read` says: unjudged, so the holder's ask neither closes nor
+    /// comes back in, and goes only once the hold is forgotten. Its
+    /// sentence names the holder and the rev, since the card prints an
+    /// unjudged line's sentence and nothing behind it.
     #[must_use]
-    pub fn unjudged(&self) -> Measure {
+    pub fn unjudged(&self, card_read: bool) -> Measure {
+        let what = if card_read {
+            "holding no wait the card names this hour"
+        } else {
+            "its card too old to say what it holds"
+        };
+        let rev = self.file.rev.get(..9).unwrap_or(&self.file.rev);
         Measure {
             key: HELD_BY_A_HOLD.to_owned(),
             class: Class::Ship,
-            says: "a switch hold remembered, holding no wait the card names this hour".to_owned(),
+            says: format!(
+                "a switch hold by {} on core {rev}, remembered: {what}",
+                self.file.by
+            ),
             now: 0.0,
             target: None,
             owner: self.file.by.clone(),

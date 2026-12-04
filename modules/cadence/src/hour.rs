@@ -838,7 +838,7 @@ fn merge_to_on(
     // does one the hour couldn't read it kept.
     if !measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD) {
         match kept.core_held.as_ref().filter(|hold| hold.applies(now)) {
-            Some(seen) => measured.push(seen.unjudged()),
+            Some(seen) => measured.push(seen.unjudged(!card.is_empty())),
             None if kept.unread.is_some() => measured.push(measures::hold_unread()),
             None => {}
         }
@@ -2019,11 +2019,60 @@ mod tests {
         owed(measures::HELD_BY_A_HOLD, 0.0, "16V6F4")
     }
 
+    /// A card too old to read leaves a standing hold's holder's line
+    /// unjudged, saying the card couldn't say what it holds, and an hour
+    /// that couldn't read the hold it kept says so in a line owned by no
+    /// one, unjudged too.
+    #[test]
+    fn an_hour_that_couldnt_read_its_card_or_what_it_kept_leaves_the_holders_line_unjudged() {
+        let (dir, _file) = held(3600);
+        let mut kept = Kept::default();
+        an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT));
+        let stale = merge_to_on(dir.path(), "", HELD_AT, "", &mut kept, HELD_AT + 60);
+        let lines = |measured: &[Measure]| {
+            measured
+                .iter()
+                .map(|m| {
+                    (
+                        m.key.clone(),
+                        m.target,
+                        m.owner.clone(),
+                        m.says.contains("too old"),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            lines(&stale),
+            [(
+                measures::HELD_BY_A_HOLD.to_owned(),
+                None,
+                "16V6F4".to_owned(),
+                true
+            )],
+            "an hour with too old a card didn't leave its holder's line unjudged, saying so"
+        );
+        let mut lost = Kept {
+            unread: Some("torn".to_owned()),
+            ..Kept::default()
+        };
+        let nothing = tempfile::tempdir().expect("a folder for the test");
+        let unread = merge_to_on(nothing.path(), "", HELD_AT, "", &mut lost, HELD_AT);
+        assert_eq!(
+            lines(&unread),
+            [(
+                measures::HELD_BY_A_HOLD.to_owned(),
+                None,
+                String::new(),
+                false
+            )],
+            "an hour that couldn't read the hold it kept took it for forgotten"
+        );
+    }
+
     /// A hold's file is charged to its holder while it stands, and a file
     /// the disk won't give, or that doesn't read, isn't read as it lifting,
-    /// and merge to on says it couldn't read it. A card too old to read
-    /// leaves its holder's line unjudged, and an hour that couldn't read
-    /// the hold it kept says so in a line owned by no one.
+    /// and merge to on says it couldn't read it.
     #[test]
     fn a_hold_is_charged_while_its_file_stands_or_cant_be_read() {
         let (dir, file) = held(3600);
@@ -2038,21 +2087,6 @@ mod tests {
             an_hour(dir.path(), WAITING, "", &mut kept, at),
             split,
             "a standing hold's hour wasn't charged to its holder"
-        );
-        assert_eq!(
-            an_hour(dir.path(), "", "", &mut kept, at),
-            [unjudged()],
-            "an hour with too old a card made no line of a standing hold's holder"
-        );
-        let mut lost = Kept {
-            unread: Some("torn".to_owned()),
-            ..Kept::default()
-        };
-        let nothing = tempfile::tempdir().expect("a folder for the test");
-        assert_eq!(
-            an_hour(nothing.path(), "", "", &mut lost, at),
-            [owed(measures::HELD_BY_A_HOLD, 0.0, "")],
-            "an hour that couldn't read the hold it kept took it for forgotten"
         );
         fs::write(&file, "{\"rev\": \"48c").expect("a hold caught mid-write");
         let torn = merge_to_on(dir.path(), WAITING, HELD_AT, "", &mut kept, HELD_AT + 60);
