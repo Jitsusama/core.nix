@@ -13,7 +13,11 @@
 # itself, it's the one `into` says. An act is whatever braces hold a `run`
 # that takes anything, its fields read in any order and past the braces of
 # a chord or a name between them; a run that goes there by a function of
-# the piece's own is held only to saying some place.
+# the piece's own is held only to saying some place. What the rule can't
+# read it fails rather than passes: a run is taken to be given the shell
+# unless it's written to take nothing, a `stays` to be set unless it says
+# false, and a place a run names any other way than in quotes to be
+# another than `into` says.
 # usage: now-pieces-have-a-way-in.sh <pieces folder>
 set -euo pipefail
 
@@ -46,9 +50,9 @@ done
 for file in "$1"/[A-Z]*.qml; do
   awk -v name="$(basename "$file")" '
     BEGIN {
-      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays:[ \t]*true"
-      said = said "|run:[ \t]*(function[ \t]*)?\\(?[A-Za-z_][A-Za-z0-9_]*[ \t]*[,)=]"
-      said = said "|launcher\\.into\\(\"[^\"]*\"\\)"
+      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays:[ \t]*[^ \t,}]+"
+      said = said "|run:[ \t]*(function[ \t]*[A-Za-z0-9_]*[ \t]*)?\\(\\)|run\\(\\)|run[ \t]*[:(]"
+      said = said "|launcher\\??\\.into\\([^)]*\\)"
     }
     /^[[:space:]]*\/\// { next }
     {
@@ -73,11 +77,13 @@ for file in "$1"/[A-Z]*.qml; do
           gsub(/^into:[ \t]*"|"$/, "", token)
           into[depth] = token
         } else if (token ~ /^stays:/) {
-          stays[depth] = 1
-        } else if (token ~ /^run:/) {
-          given[depth] = NR
+          if (token !~ /^stays:[ \t]*false$/) stays[depth] = 1
+        } else if (token ~ /^run/) {
+          # The longest reading wins, so one ending in () takes nothing.
+          if (token !~ /\(\)$/) given[depth] = NR
         } else {
-          gsub(/^launcher\.into\("|"\)$/, "", token)
+          gsub(/^launcher\??\.into\(|\)$/, "", token)
+          gsub(/^["\047]|["\047]$/, "", token)
           for (act = depth; act > 0 && !given[act]; act--) { }
           if (act > 0 && went[act] == "") went[act] = token
         }
