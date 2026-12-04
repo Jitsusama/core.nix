@@ -489,7 +489,8 @@ async fn gone_from(held: &Path, id: &str) {
 /// by then and counting toward nothing, is let go; the last of them a
 /// sprout of a hold long gone, held as `zzzzzzzz` in `held`, which sorts
 /// after every holder's id, those being hex, so a sweep ends it last.
-fn book_lets_its_lines_go(socket: &Path, held: &Path) {
+/// The book then names `child` as no sprout.
+fn book_lets_its_lines_go(socket: &Path, held: &Path, child: &str) {
     let book = socket.with_file_name("starts.jsonl");
     let at = jiff::Timestamp::now().as_millisecond() + 2 * 3_600_000;
     let started = json!({
@@ -506,6 +507,17 @@ fn book_lets_its_lines_go(socket: &Path, held: &Path) {
     lines.push('\n');
     fs::write(&book, lines).expect("the book is written");
     stands(held, "zzzzzzzz");
+    let booked = super::super::super::starts::Starts::at(book).sprouted("skiff");
+    assert!(
+        !booked.contains_key(child) && booked.contains_key("zzzzzzzz"),
+        "the book let the sprout's line go and holds the last: {booked:?}"
+    );
+}
+
+/// Lets only its owner, or nobody, read and write `path`, as `mode` says.
+fn only(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt as _;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its mode is set");
 }
 
 #[tokio::test]
@@ -515,13 +527,7 @@ async fn a_sprout_ends_with_its_parent_though_the_book_let_its_line_go() {
     let store = Memory::default();
     let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
 
-    book_lets_its_lines_go(&socket, &held);
-    let booked = super::super::super::starts::Starts::at(socket.with_file_name("starts.jsonl"))
-        .sprouted("skiff");
-    assert!(
-        !booked.contains_key(&child) && booked.contains_key("zzzzzzzz"),
-        "the book let the sprout's line go and holds the last: {booked:?}"
-    );
+    book_lets_its_lines_go(&socket, &held, &child);
     // The sprout's parent goes, and a file is left naming the parent of
     // a hold that is no longer there.
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
@@ -550,7 +556,8 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
     let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
     // As a node that kept nothing of sprouts left it, or one whose write
     // failed: on its book alone, which still names it. A folder is left
-    // where its file is written first, which holds nothing up.
+    // where its file is written first, which the sweep takes away before
+    // it keeps.
     let _ = fs::remove_dir_all(keeps_of(&socket));
     fs::create_dir_all(
         keeps_of(&socket)
@@ -569,7 +576,7 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 
-    book_lets_its_lines_go(&socket, &held);
+    book_lets_its_lines_go(&socket, &held, &child);
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
     let (_again, stop, node) = again_with(&store, &socket, &held);
     gone_from(&held, "zzzzzzzz").await;
@@ -577,6 +584,86 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
         !held.join(format!("{child}.json")).exists(),
         "a sprout kept from the book at a sweep ends with its parent once its line is gone"
     );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// What couldn't be looked at may be a sprout's only word of its parent,
+// so it is left, and believed once it can be read.
+#[tokio::test]
+async fn what_is_kept_and_cant_be_read_is_left_until_it_can_be() {
+    if rustix::process::geteuid().is_root() {
+        // Nothing is unreadable to root.
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
+    book_lets_its_lines_go(&socket, &held, &child);
+    fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    let kept = keeps_of(&socket).join(&child);
+    only(&kept, 0o000);
+
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, "zzzzzzzz").await;
+    assert!(
+        kept.exists() && held.join(format!("{child}.json")).exists(),
+        "what couldn't be read is left where it is, and ends nothing"
+    );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+
+    only(&kept, 0o600);
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, &child).await;
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A hold whose record is there and can't be read, as where the node is
+// out of open files, isn't known to be gone.
+#[tokio::test]
+async fn a_sprout_stands_while_its_parents_record_cant_be_read() {
+    if rustix::process::geteuid().is_root() {
+        // Nothing is unreadable to root.
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (node_given, _given) = sprouting(dir.path(), &socket, None);
+    let held = node_given.held.clone();
+    // A sprout of a hold that stands, and one of a hold long gone, which
+    // sorts after it, so a sweep ends it last.
+    let mut book = String::new();
+    for (child, parent) in [("c3c3c3c3", "5e551011"), ("zzzzzzzz", "0dd0dd00")] {
+        stands(&held, child);
+        let line = json!({
+            "at": 1_795_000_000_000_i64, "by": {"Agent": "strict"},
+            "started_by": "7WRKR1", "machine": "skiff", "held": child,
+            "sprouted_from": parent,
+        });
+        book.push_str(&line.to_string());
+        book.push('\n');
+    }
+    fs::write(socket.with_file_name("starts.jsonl"), book).expect("a book");
+    let parent = held.join("5e551011.json");
+    only(&parent, 0o000);
+
+    let (stop, node) = alone_with(&store, &socket, node_given);
+    gone_from(&held, "zzzzzzzz").await;
+    assert!(
+        held.join("c3c3c3c3.json").exists(),
+        "a sprout whose parent's record couldn't be read stands"
+    );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+
+    only(&parent, 0o600);
+    fs::remove_file(&parent).expect("its parent goes");
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, "c3c3c3c3").await;
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
@@ -593,6 +680,7 @@ async fn what_is_kept_of_no_sprout_ends_nothing_and_is_taken_away() {
         "c0ffee00",
         "d0d0d0d0",
         "e0e0e0e0",
+        "f0f0f0f0",
         "not-an-id",
         "zzzzzzzz",
     ] {
@@ -617,15 +705,16 @@ async fn what_is_kept_of_no_sprout_ends_nothing_and_is_taken_away() {
     // sorts after every other, so a sweep ends it last.
     kept_as(&socket, "a11ce000", "5e551011\n");
     kept_as(&socket, "zzzzzzzz", "0dd0dd00\n");
-    // What says nothing: a line that is no id, a name that is none, what
-    // a write never finished, a link to a file that names a hold long
-    // gone, a folder, and a file the book's newer word overrules: one
-    // of a hold the book has as no sprout, and one of a sprout the book
-    // names another parent of.
+    // What says nothing: a line that is no id, bytes that are no words,
+    // a name that is none, what a write never finished, a link to a file
+    // that names a hold long gone, a folder, and a file the book's newer
+    // word overrules: one of a hold the book has as no sprout, and one of
+    // a sprout the book names another parent of.
     fs::create_dir_all(keeps_of(&socket).join("f00df00d").join("within"))
         .expect("a folder where a file is kept");
     kept_as(&socket, "e0e0e0e0", "0dd0dd00\n");
     kept_as(&socket, "b0b0d1ce", "../0dd0dd00\n");
+    fs::write(keeps_of(&socket).join("f0f0f0f0"), b"\xff\n").expect("a file of no words");
     kept_as(&socket, "not-an-id", "0dd0dd00\n");
     kept_as(&socket, ".d0d0d0d0.part", "0dd0dd00\n");
     std::os::unix::fs::symlink(
@@ -644,6 +733,7 @@ async fn what_is_kept_of_no_sprout_ends_nothing_and_is_taken_away() {
         "c0ffee00",
         "d0d0d0d0",
         "e0e0e0e0",
+        "f0f0f0f0",
         "not-an-id",
     ] {
         assert!(held.join(format!("{id}.json")).exists(), "{id} stands");
@@ -664,9 +754,10 @@ async fn what_is_kept_of_no_sprout_ends_nothing_and_is_taken_away() {
 }
 
 // The folder beside the book is believed and written as the node's own,
-// so one that is a link to another's is neither.
+// so one that is a link to another's, or that others may write in, is
+// neither.
 #[tokio::test]
-async fn what_is_kept_through_a_link_is_no_word_of_the_nodes() {
+async fn only_a_folder_of_the_nodes_own_keeps_its_word_of_sprouts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
@@ -685,10 +776,12 @@ async fn what_is_kept_through_a_link_is_no_word_of_the_nodes() {
     );
 
     // Through the link a file names a hold as a sprout of one long gone;
-    // the book names another so, which sorts after it and so ends last.
+    // the book names another so, which sorts after it and so ends last,
+    // and a file through the link is named for that one too.
     stands(&held, "a0a0a0a0");
     stands(&held, "zzzzzzzz");
     fs::write(aside.join("a0a0a0a0"), "0dd0dd00\n").expect("a file aside");
+    fs::write(aside.join("zzzzzzzz"), "0dd0dd00\n").expect("a file aside");
     let last = json!({
         "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "strict"},
         "started_by": "7WRKR1", "machine": "skiff", "held": "zzzzzzzz",
@@ -715,6 +808,31 @@ async fn what_is_kept_through_a_link_is_no_word_of_the_nodes() {
         "a sprout that couldn't be kept is, once it can be",
     )
     .await;
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+    assert!(
+        aside.join("zzzzzzzz").exists(),
+        "nor is what a link leads to taken away as its hold ends"
+    );
+
+    // The folder the node made, opened for others to write in, is
+    // believed no more than the link was.
+    only(&keeps_of(&socket), 0o777);
+    kept_as(&socket, "a0a0a0a0", "0dd0dd00\n");
+    stands(&held, "zzzzzzzz");
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, "zzzzzzzz").await;
+    assert!(
+        held.join("a0a0a0a0.json").exists() && keeps_of(&socket).join("a0a0a0a0").exists(),
+        "what is kept where others may write ends nothing and isn't taken away"
+    );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+
+    // The node's alone again, it is believed.
+    only(&keeps_of(&socket), 0o700);
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, "a0a0a0a0").await;
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
