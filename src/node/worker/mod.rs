@@ -9,7 +9,6 @@
 //! ([`lend`]), each asked by the session the kernel's word names.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -25,38 +24,6 @@ use crate::mesh;
 use crate::record::Message;
 use crate::store::Store;
 use crate::wire::{Event, Started};
-
-/// Where a node takes its worker machine's sessions, and whose.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Worker {
-    /// The socket, in a folder no account but the node's, or the
-    /// system's, may change.
-    pub socket: PathBuf,
-    /// The account whose processes it answers; no other is.
-    pub uid: u32,
-}
-
-impl Worker {
-    /// The socket each program the node holds is told to speak through:
-    /// this one, where it answers the account the node runs as, which is
-    /// the account every program the node starts runs as; none where it
-    /// answers another, since it would refuse them.
-    #[must_use]
-    pub fn told_to_starts(&self) -> Option<PathBuf> {
-        // The kernel names a connecting process by its effective account.
-        (self.uid == rustix::process::geteuid().as_raw()).then(|| self.socket.clone())
-    }
-
-    /// Whether the sessions its node starts run as this account rather
-    /// than the node's own, as a room's fence runs them (9R6RA6's image,
-    /// whose launcher runs each as `worker`), so none of them opens the
-    /// node's own socket, which only the node's account may. A machine
-    /// naming its node's own account here keeps nothing apart.
-    #[must_use]
-    pub fn keeps_starts_apart(&self) -> bool {
-        self.uid != rustix::process::geteuid().as_raw()
-    }
-}
 
 /// How far from the node's clock a message's time may be, in
 /// milliseconds: its sender stamps it as it writes it, a moment before.
@@ -794,6 +761,7 @@ mod sprout;
 
 pub(super) use sprout::end_orphans;
 
+pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};
 
 #[cfg(test)]
