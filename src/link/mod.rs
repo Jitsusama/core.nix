@@ -13765,12 +13765,14 @@ mod tests {
         .expect("skiff answers the update itself");
         assert!(refused.is_err(), "tern is asked no update: {refused:?}");
 
-        answers_from_now(&answer);
+        // The person's answer is still held, so no pace has let the
+        // file go: it is the carry that sends it.
         let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Carry { .. })).await;
         assert!(
             heard.iter().any(|frame| carries_of(frame, CHILD)),
             "the carry went ahead of the file said before it: {heard:?}"
         );
+        answers_from_now(&answer);
     }
 
     // Round judge-20261204T173654299-000004: nothing failed if a machine
