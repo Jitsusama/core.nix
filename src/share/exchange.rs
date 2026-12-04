@@ -10588,6 +10588,55 @@ mod tests {
         );
     }
 
+    // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
+    // their quests on this machine, a worker's README written apart going
+    // beside though only each machine's sessions differed. A worker's
+    // README differing from this end's only in sessions is merged as a
+    // node's is, each machine's sessions standing, with no copy.
+    #[test]
+    fn a_workers_readme_differing_in_sessions_folds_in_with_no_copy() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let session = |id: &str, machine: &str| {
+            format!("  - id: {id}\n    status: active\n    process:\n      hostId: {machine}\n")
+        };
+        let readme = |sessions: &str| {
+            format!("---\nid: {QUEST}\nupdated: 2026-12-03\nsessions:\n{sessions}---\n# A Quest\n")
+        };
+        shared(&skiff, QUEST, &readme(&session("old", "skiff")));
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+
+        skiff.write(
+            "README.md",
+            &readme(&[session("old", "skiff"), session("here", "skiff")].concat()),
+        );
+        kestrel.write(
+            "README.md",
+            &readme(&[session("old", "skiff"), session("room", "kestrel")].concat()),
+        );
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let read = skiff.read("README.md").expect("a README");
+        assert!(
+            ["id: old", "id: here", "id: room"]
+                .iter()
+                .all(|id| read.contains(id)),
+            "each machine's sessions stand: {read}"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+    }
+
     // A worker's copy naming both its own home and this machine's crosses
     // with only its own marked, so marked again here it doesn't hash as it
     // crossed and a new link asks for it; coming again, it is known beside
