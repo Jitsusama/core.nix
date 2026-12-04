@@ -547,13 +547,17 @@ pub struct Ran {
     pub status: i32,
     /// What ssh sent the builder, as its own count says.
     pub sent: Option<u64>,
+    /// Whether ssh got through to the builder, as its log says.
+    pub reached: bool,
 }
 
 impl Ran {
     /// Whether ssh says it sent anything: one refused its connect or the
-    /// host key says nothing.
+    /// host key says nothing. One that got through and was lost says no
+    /// count, since ssh writes it only as it ends well, and a lost one
+    /// ends at its keepalive's timeout; it may have sent the whole copy.
     fn left(&self) -> bool {
-        self.sent.is_some_and(|sent| sent > 0)
+        self.sent.map_or(self.reached, |sent| sent > 0)
     }
 
     /// A try that never reached `lent`.
@@ -562,6 +566,7 @@ impl Ran {
             on: Some(lent.host.clone()),
             status: UNREACHED,
             sent: None,
+            reached: false,
         }
     }
 }
@@ -1357,6 +1362,7 @@ fn stays(asked: &Asked, nix: &str, why: &str) -> Ran {
         on: None,
         status: STAYS,
         sent: None,
+        reached: false,
     }
 }
 
@@ -2684,6 +2690,7 @@ fn unsent(asked: &Asked, nix: &str, why: &str) -> Ran {
         on: None,
         status: UNSENT,
         sent: None,
+        reached: false,
     }
 }
 
@@ -2785,6 +2792,7 @@ fn here(asked: &Asked, nix: &str) -> Ran {
         on: None,
         status,
         sent: None,
+        reached: false,
     }
 }
 
@@ -2803,6 +2811,7 @@ fn here_until(asked: &Asked, nix: &str, busy: &dyn Fn() -> bool) -> Option<Ran> 
             on: None,
             status: 1,
             sent: None,
+            reached: false,
         });
     };
     let mut read = std::time::Instant::now();
@@ -2836,6 +2845,7 @@ fn here_until(asked: &Asked, nix: &str, busy: &dyn Fn() -> bool) -> Option<Ran> 
         on: None,
         status,
         sent: None,
+        reached: false,
     })
 }
 
@@ -4129,7 +4139,8 @@ pub fn on_with(
         Bring::Folder(out) => unpacked_into(&mut command, out),
         Bring::Store(nix, signatures) => brought_from(&mut command, &lent.store, nix, signatures),
     };
-    let sent = fs::read_to_string(&said).ok().and_then(|log| sent(&log));
+    let log = fs::read_to_string(&said).unwrap_or_default();
+    let (sent, reached) = (sent(&log), reached(&log));
     let _ = fs::remove_file(&known);
     let _ = fs::remove_file(&said);
     let status = status.map_err(|error| format!("couldn't run {ssh}: {error}"))?;
@@ -4138,6 +4149,7 @@ pub fn on_with(
         // A build killed by a signal there comes back as ssh's status.
         status: status.code().unwrap_or(UNREACHED),
         sent,
+        reached,
     })
 }
 
@@ -4214,7 +4226,8 @@ fn captured_on(
             stderr: Vec::new(),
         })
     });
-    let sent = fs::read_to_string(&said).ok().and_then(|log| sent(&log));
+    let log = fs::read_to_string(&said).unwrap_or_default();
+    let (sent, reached) = (sent(&log), reached(&log));
     let _ = fs::remove_file(&known);
     let _ = fs::remove_file(&said);
     let output = output.map_err(|error| format!("couldn't run {ssh}: {error}"))?;
@@ -4222,6 +4235,7 @@ fn captured_on(
         on: Some(lent.host.clone()),
         status: output.status.code().unwrap_or(UNREACHED),
         sent,
+        reached,
     };
     Ok((ran, String::from_utf8_lossy(&output.stdout).into_owned()))
 }
@@ -6554,6 +6568,7 @@ fn sent_nearby(
                 on: Some(machine.host.clone()),
                 status: 1,
                 sent,
+                reached: false,
             });
         }
         Some(folder) => {
@@ -6568,6 +6583,7 @@ fn sent_nearby(
                     on: Some(machine.host.clone()),
                     status,
                     sent,
+                    reached: false,
                 });
             }
             copy_pinned(&folder, &machine.host, nix);
@@ -6607,6 +6623,7 @@ fn sent_nearby(
             on: Some(machine.host.clone()),
             status: UNSENT,
             sent,
+            reached: false,
         });
     }
     let status = if asked.print {
@@ -6637,6 +6654,7 @@ fn sent_nearby(
         on: Some(machine.host.clone()),
         status: status.code().unwrap_or(UNREACHED),
         sent,
+        reached: false,
     })
 }
 
@@ -7024,6 +7042,12 @@ pub fn at_of(source: &Source) -> Option<passed::At> {
             passed::At::new(commit, dir.clone())
         }
     }
+}
+
+/// Whether ssh's verbose log says it got through to the builder.
+fn reached(log: &str) -> bool {
+    log.lines()
+        .any(|line| line.starts_with("Authenticated to "))
 }
 
 /// What ssh's verbose log says it sent, from its closing count:
@@ -10902,12 +10926,20 @@ mod tests {
         let unreached = "exit 255\n".repeat(3);
         let (ran, tries) = tarball_tried(&format!("{unreached}{left}; exit 0\n"));
         assert_eq!((ran.status, tries), (0, 4), "unreached tries cost nothing");
-        let lost = format!("{left}; exit 255\n").repeat(4);
-        let (ran, tries) = tarball_tried(&lost);
+        // A lost one ends at its keepalive's timeout, through ssh's
+        // cleanup_exit, before it writes any count.
+        let lost = "echo 'Authenticated to far' > \"$log\"; exit 255\n";
+        let (ran, tries) = tarball_tried(&lost.repeat(4));
         assert_eq!(
             (ran.status, tries),
             (STAYS, 3),
             "the fourth send is past the cap"
+        );
+        let (ran, tries) = tarball_tried(&format!("{lost}{unreached}{left}; exit 0\n"));
+        assert_eq!(
+            (ran.status, tries),
+            (0, 5),
+            "tries unreached after one that left cost nothing more"
         );
     }
 
@@ -12210,5 +12242,11 @@ mod tests {
                    Transferred: sent 4321, received 98765 bytes, in 3.2 seconds\n";
         assert_eq!(sent(log), Some(4321));
         assert_eq!(sent("Authenticated to far\n"), None);
+        assert!(reached(
+            "debug1: x\nAuthenticated to far ([1.2.3.4]:22) using \"publickey\".\n"
+        ));
+        assert!(!reached(
+            "ssh: connect to host far port 22: Connection refused\n"
+        ));
     }
 }
