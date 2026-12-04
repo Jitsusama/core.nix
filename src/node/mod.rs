@@ -35837,7 +35837,8 @@ esac
 
     // Where pi fences itself no launcher runs a start, so it runs as the
     // node's own account, which holds the link key: a zoned one there
-    // cuts no tree, since the cut would run outside any fence.
+    // cuts no tree, since the cut would run outside any fence, though the
+    // same machine fencing its held starts cuts one within the launcher.
     #[tokio::test]
     async fn a_zoned_start_where_pi_fences_itself_cuts_no_tree() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -35868,7 +35869,9 @@ esac
             once: None,
             zone: Some(PathBuf::from("areas/rows")),
         };
-        link.relayed("tern", zoned).await.expect("it starts here");
+        link.relayed("tern", zoned.clone())
+            .await
+            .expect("it starts here");
         let words = fs::read_to_string(dir.path().join("given")).expect("its words");
         assert!(
             words.contains("PI_SANDBOX=strict"),
@@ -35877,6 +35880,15 @@ esac
         assert!(
             !words.contains(&*cut.display().to_string()),
             "and no tree is cut as the node's account: {words}"
+        );
+        link.fences_held = true;
+        link.relayed("tern", zoned)
+            .await
+            .expect("it starts here, in its fence");
+        let words = fs::read_to_string(dir.path().join("given")).expect("its words");
+        assert!(
+            words.contains("FENCED=strict") && words.contains(&*cut.display().to_string()),
+            "where its launcher runs it, a tree is cut within that: {words}"
         );
     }
 
