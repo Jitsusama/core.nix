@@ -16,9 +16,11 @@
 # test, merged on a green gate, and took stepping into Programs under
 # load from 90 ms to 225, found fifty minutes before a switch would have
 # carried it. Its area is the shell's files, the pages of other modules
-# the test steps into, the slices whose weights decide the wait it
-# bounds, and the test's own files. It's a test of timing, so the machine
-# that runs it before a merge runs nothing beside it.
+# the test steps into or lists by the hundred, each with the `.js` it
+# works its rows out in, the files that set the weights of the slices
+# the test loads, and the test's own files and stand-ins. It's a test of
+# timing, so the machine that runs it before a merge runs nothing beside
+# it.
 boot: modules/plymouth/* modules/console/* modules/kmscon/* modules/systemd/* tests/vm/boot/plymouth* tests/vm/boot/shutdown* => vm-boot-* vm-reboot-cannot-hang
 a machine's initrd: check:example-*-initrd => vm-boot-* vm-hibernation-*
 initrd: modules/bluetooth-disk-prompt/* tests/vm/boot/bluetooth-disk-prompt* => vm-boot-* vm-bluetooth-types-at-the-disk-prompt
@@ -28,6 +30,6 @@ tpm: modules/tpm/* modules/tpm-signing/* modules/ssh-tpm-agent/* modules/signing
 secure boot: modules/lanzaboote/* => vm-secure-boot-installs vm-boot-*
 install: modules/guide/* tests/vm/guide/* => vm-guide-* vm-secure-boot-installs
 greeter and lock: modules/greetd/* modules/swayidle/* modules/quickshell/Lock.qml tests/vm/boot/greeter* modules/quickshell/tests/sessions-behind-the-lock* => vm-greeter-signs-in vm-desktop-locks-and-asks
-desktop pace: modules/quickshell/* modules/chrome/*.qml modules/inkscape/*.qml modules/neovim/*.qml modules/passwords/*.qml modules/reader/*.qml modules/slices/* tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps* tests/desktop/stand-ins/window-storm.py => vm-desktop-keeps-pace
+desktop pace: modules/quickshell/* modules/chrome/*.qml modules/chrome/*.js modules/inkscape/*.qml modules/inkscape/*.js modules/neovim/*.qml modules/neovim/*.js modules/passwords/*.qml modules/passwords/*.js modules/people/*.qml modules/people/*.js modules/reader/*.qml modules/reader/*.js modules/slices/*.nix modules/nix-daemon/nixos.nix tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps_pace.py tests/desktop/stand-ins/keyboard.py tests/desktop/stand-ins/window-storm.py => vm-desktop-keeps-pace
 flake.lock: flake.lock => vm-*
 nix-offload: modules/nix-offload/* => vm-* there
