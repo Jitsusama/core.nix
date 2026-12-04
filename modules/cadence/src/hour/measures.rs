@@ -1161,8 +1161,8 @@ mod tests {
                 hold_file_unread("").owner
             ),
             (
-                "a switch hold's file unread this hour (torn here), with no hold kept to stand \
-                 for it"
+                "a switch hold's file, integration/core-held.json, unread this hour (torn \
+                 here), with no hold kept to stand for it, so past holders' asks wait on it"
                     .to_owned(),
                 String::new()
             ),

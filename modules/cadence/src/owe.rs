@@ -514,7 +514,8 @@ mod tests {
                     "cadence: {key} is fixed by core #6000, closing once an hour finds it \
                      back in, or once its hold is forgotten: the first hour past {hours} hours \
                      after it lifted, by a switch carrying core past it or, failing one, the \
-                     hour that found its file gone, or the hour another's hold replaces it"
+                     hour that found its file gone, or the hour another's hold replaces it, \
+                     in an hour that can read the hold's file and what the hour kept"
                 )),
                 true
             ),

@@ -2431,9 +2431,12 @@ mod tests {
     /// own, whether the last holder's ask closed hours before, stands open
     /// a day or was marked back: nothing the last holder named, or was
     /// asked, is theirs, and the last holder's ask is judged by their own
-    /// line alone.
+    /// line alone. The four ways the last holder's ask may stand are kept
+    /// as a guard against holders sharing one key again, as each would
+    /// then show a different leak; and what the next holder is sent is read
+    /// from what the hour sends, not rebuilt.
     #[test]
-    fn a_holders_ask_closes_with_no_hold_line_and_passes_to_one_charged_after() {
+    fn a_holders_ask_closes_with_no_hold_line_and_the_next_is_asked_under_their_own_key() {
         let charged = [measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0))];
         let other = [measure("commit-to-merge", Class::Ship, 1.0, Some(20.0))];
         let mut unnamed = Vec::new();
@@ -2452,8 +2455,14 @@ mod tests {
         theirs[0].owner = "THEIRS".to_owned();
         let mut within = measure(HELD_BY_A_HOLD, Class::Ship, 10.0, Some(18.0));
         within.owner = "THEIRS".to_owned();
+        let forgotten = format!(
+            "back in, or, its fix named, once its hold is forgotten: the first hour past {} \
+             hours after it lifted, by a switch",
+            crate::hour::measures::LIFTED_FOR / 3600
+        );
         // The next holder's ask, at its asking: open, never reopened, with
-        // no word and no question but its own, and whether they were told.
+        // no word and no question but its own, and whether they were sent
+        // how it closes once their hold is forgotten.
         let passed = |ledger: &mut Vec<Entry>, at: i64| {
             let told = file(ledger, &theirs, "2026-12-04", at);
             let fresh = ledger.iter().any(|e| {
@@ -2463,7 +2472,10 @@ mod tests {
                     && e.shown.word.is_none()
                     && e.asked.is_empty()
             });
-            (fresh, told.iter().any(|(to, _)| to == "THEIRS"))
+            let sent = told
+                .iter()
+                .any(|(to, text)| to == "THEIRS" && text.contains(&forgotten));
+            (fresh, sent)
         };
         let mut handed = Vec::new();
         file(&mut handed, &charged, "2026-12-04", 1000);
@@ -2486,8 +2498,9 @@ mod tests {
                 passed(&mut back, 11_800),
             ],
             [(true, true); 4],
-            "the next holder charged went unasked, or their ask carried the last holder's \
-             word, questions or reopening"
+            "the next holder charged went unasked, wasn't sent that their ask closes once their \
+             hold is forgotten, or their ask carried the last holder's word, questions or \
+             reopening"
         );
         assert_eq!(
             [&handed, &closed_first].map(|l| l[0].shown.ended.map(|e| e.how)),
@@ -2498,15 +2511,6 @@ mod tests {
             (back[0].open, back[0].back.is_some(), back[0].reopened),
             (true, true, 0),
             "the last holder's ask was judged by another holder's figure"
-        );
-        let closes = shown::closes_by(&format!("hour:{HELD_BY_A_HOLD}:THEIRS"));
-        assert!(
-            closes.contains(&format!(
-                "back in, or, its fix named, once its hold is forgotten: the first hour past {} \
-                 hours after it lifted, by a switch",
-                crate::hour::measures::LIFTED_FOR / 3600
-            )),
-            "a holder wasn't told their ask closes once its hold is forgotten: {closes}"
         );
     }
 
