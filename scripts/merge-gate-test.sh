@@ -546,30 +546,136 @@ git push -q origin --delete "train/${other:0:12}"
 # Where the checkout signs its commits, each merge of a train is signed
 # too. A stand-in for ssh-keygen writes what git takes for a signature:
 # git names the file to sign last, and reads the signature beside it.
+# It keeps a line in `SIGNER_ASKED` each time it is asked, signs with
+# how many times that is, as a real signer signs otherwise each time,
+# and signs nothing where `SIGNER_FAILS` is set.
 {
   echo "#!${BASH}"
   cat << 'SIGNER'
-printf '%s\n' '-----BEGIN SSH SIGNATURE-----' stand-in \
+echo asked >> "${SIGNER_ASKED}"
+[[ -z ${SIGNER_FAILS:-} ]] || exit 1
+printf '%s\n' '-----BEGIN SSH SIGNATURE-----' \
+  "stand-in $(wc -l < "${SIGNER_ASKED}")" \
   '-----END SSH SIGNATURE-----' > "${!#}.sig"
 SIGNER
 } > "${work}/signer"
 chmod +x "${work}/signer"
 touch "${work}/key.pub"
+export SIGNER_ASKED="${work}/signer-asked"
+: > "${SIGNER_ASKED}"
+# How many times the signer has been asked.
+asked() {
+  wc -l < "${SIGNER_ASKED}"
+}
+# Whether each of the `$2` merges from tip `$1` back is signed, `$3`
+# saying `signed`, or unsigned, as `$4` says it should be.
+merges() {
+  local at=$1 count=$2 meant=$3 why=$4 written is i
+  for ((i = 0; i < count; i++)); do
+    written=$(git cat-file -p "${at}")
+    is=unsigned
+    [[ ${written} != *$'\ngpgsig -----BEGIN SSH SIGNATURE-----\n'* ]] || is=signed
+    if [[ ${is} != "${meant}" ]]; then
+      echo "FAIL ${why}: ${written}" >&2
+      failed=1
+    fi
+    at=$(git rev-parse "${at}^1")
+  done
+}
+# How many trains origin holds.
+trains() {
+  git ls-remote origin 'refs/heads/train/*' | wc -l
+}
 git config commit.gpgsign true
 git config gpg.format ssh
 git config gpg.ssh.program "${work}/signer"
 git config user.signingkey "${work}/key.pub"
-rode goes "riding ${south:0:12} ${north:0:12};" \
-  "a train made where commits are signed" make "${south}" "${north}"
+# The train this checkout pushed unsigned, before it signed, is no
+# longer the train made: taken, it would land unsigned from a checkout
+# that signs.
+rode goes "riding ${north:0:12} ${south:0:12} ${peer:0:12};" \
+  "a train made where commits are signed" make "${north}" "${south}" "${peer}"
 signed=$(made)
-for merge in "${signed}" "${signed}^1"; do
-  written=$(git cat-file -p "${merge}")
-  if [[ ${written} != *$'\ngpgsig -----BEGIN SSH SIGNATURE-----\n'* ]]; then
-    echo "FAIL each merge of a train is signed where its checkout signs" \
-      "commits: ${written}" >&2
-    failed=1
-  fi
-done
+if [[ ${signed} == "${tip}" || ${said} == *"already made"* ]]; then
+  echo "FAIL a train pushed unsigned is made anew once its checkout signs," \
+    "not taken: ${said}" >&2
+  failed=1
+fi
+merges "${signed}" 3 signed \
+  "each merge of a train is signed where its checkout signs commits"
+if [[ ${said} != *"each of its 3 merges signed"* ]]; then
+  echo "FAIL making a signed train says its merges are signed: ${said}" >&2
+  failed=1
+fi
+# Made again, it is the tip pushed, though a signer signs otherwise each
+# time, and the signer isn't asked for merges that would be thrown away.
+before=$(asked)
+rode goes "already made as train/${signed:0:12}" "a signed train made again" \
+  make "${north}" "${south}" "${peer}"
+again=$(made)
+if [[ ${again} != "${signed}" ]]; then
+  echo "FAIL a signed train made again is the tip pushed: ${again} against" \
+    "${signed}" >&2
+  failed=1
+fi
+now=$(asked)
+if [[ ${now} != "${before}" ]]; then
+  echo "FAIL a train found already made asks nothing of the signer: asked" \
+    "$((now - before)) times" >&2
+  failed=1
+fi
+# Where the checkout has git show each signature it reads, git's words
+# about one are no part of a rider's subject or a merge's date.
+git config log.showSignature true
+git checkout -q -b shown "${base}"
+echo shown > shown
+git add shown
+git commit -q -m shown
+shown=$(git rev-parse HEAD)
+rode goes "already made as train/${signed:0:12}" \
+  "a signed train made again where git shows signatures" \
+  make "${north}" "${south}" "${peer}"
+rode goes "riding ${shown:0:12};" "a signed rider where git shows signatures" \
+  make "${shown}"
+lone=$(made)
+words=$(git log -1 --no-show-signature --format=%B "${lone}")
+if [[ ${words} != "Merge ${shown:0:12} on the merge train"$'\n\n'shown ]]; then
+  echo "FAIL a signed rider's subject is its merge's words, and nothing git" \
+    "says of its signature: ${words}" >&2
+  failed=1
+fi
+git push -q origin --delete "train/${lone:0:12}"
+git config --unset log.showSignature
+# Git's other words for yes and no are taken as git takes them.
+git config commit.gpgsign yes
+rode goes "riding ${south:0:12} ${north:0:12};" \
+  "a train made where commit.gpgsign is yes" make "${south}" "${north}"
+yes=$(made)
+merges "${yes}" 2 signed "a checkout whose commit.gpgsign is yes signs each merge"
+git push -q origin --delete "train/${yes:0:12}"
+git config commit.gpgsign off
+rode goes "none of its 2 merges signed" \
+  "a train made where commit.gpgsign is off says it's unsigned" \
+  make "${south}" "${north}"
+off=$(made)
+merges "${off}" 2 unsigned "a checkout whose commit.gpgsign is off signs no merge"
+git push -q origin --delete "train/${off:0:12}"
+# A setting git can't read as yes or no, or a signer that fails, ends
+# the train saying which, with nothing pushed.
+before=$(trains)
+git config commit.gpgsign maybe
+rode refuses "merge-train: this checkout's commit.gpgsign" \
+  "a commit.gpgsign that is neither yes nor no ends the train, named" \
+  make "${south}" "${north}"
+git config commit.gpgsign true
+SIGNER_FAILS=1 rode refuses "merge-train: git couldn't sign the merge of ${south:0:12}" \
+  "a signer that fails ends the train, named" make "${south}" "${north}"
+now=$(trains)
+if [[ ${now} != "${before}" ]]; then
+  echo "FAIL a train that couldn't be signed, or told whether to be, pushes" \
+    "nothing: ${before} trains before, ${now} after" >&2
+  failed=1
+fi
 git push -q origin --delete "train/${signed:0:12}"
 git config --unset commit.gpgsign
 
@@ -581,6 +687,10 @@ points "refs/heads/train/${tip:0:12}" "${tip}" \
 
 pass "${tip}"
 rode goes "main is now ${tip:0:12}" "a train every check passed at lands" land "${tip}"
+if [[ ${said} != *"none of its 3 merges signed"* ]]; then
+  echo "FAIL landing a train says whether its merges are signed: ${said}" >&2
+  failed=1
+fi
 points refs/heads/main "${tip}" "main moves to the train's tip"
 points "refs/heads/train/${tip:0:12}" "" "a landed train's branch goes"
 
