@@ -173,6 +173,26 @@ fn marks_nothing_changed_in_are_not_written_again() {
 }
 
 #[test]
+fn marks_a_walk_changed_are_written_again() {
+    // Written only when they changed, they must be when they do, or a
+    // guard started again walks again what this one found.
+    let Marked {
+        home, mut guard, ..
+    } = marked();
+    let kept = home.root.join("state").join(disk_guard::marks::FILE);
+    assert!(kept.exists(), "the first save didn't keep the marks");
+    fs::remove_file(&kept).unwrap();
+    home.replaced_crate("other");
+    guard.step(&after(3601.0), &CALM).unwrap();
+    assert_eq!(
+        walks(&home, "marks").len(),
+        2,
+        "the changed root wasn't walked"
+    );
+    assert!(kept.exists(), "marks a walk changed weren't written again");
+}
+
+#[test]
 fn a_guard_started_again_marks_an_unchanged_root_without_a_walk() {
     // On 3 December each switch's restart walked every root again,
     // reading 7 GB to find the targets the last guard had.

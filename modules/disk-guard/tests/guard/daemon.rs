@@ -826,6 +826,24 @@ fn a_guard_started_again_with_a_source_added_measures_at_once() {
     );
 }
 
+#[test]
+fn a_guard_started_again_with_a_source_gone_waits_to_measure() {
+    // A source gone leaves nothing unsized, and measuring for it would read
+    // 24 to 34 GB for nothing.
+    let home = Home::new();
+    let config = home.config("100%", "100%");
+    let (at, began) = measured_by_a_first_guard(&home, &config);
+    let mut fewer = config.clone();
+    fewer.sources.remove("trash");
+    let mut guard = home.guard(fewer);
+    guard.step(&tick_at(at), &CALM).unwrap();
+    assert_eq!(
+        home.memory()["holders_measured"]["at"],
+        began,
+        "a guard started with a source fewer measured again"
+    );
+}
+
 /// Has a first guard on `config` step until a measure of what holds the
 /// disks has finished and been saved, and answers the step's clock after
 /// it and when that measure began.
@@ -855,17 +873,19 @@ fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once() {
     let home = Home::new();
     home.cold_scratch("build");
     let unfinished = wall() - 60.0;
+    let config = home.config("100%", "100%");
+    // Of the sources this guard names, so only its being unfinished is due.
     let memory = disk_guard::state::Memory {
         holders_measured: Some(disk_guard::holders::LastMeasure {
             at: unfinished,
             used: std::collections::BTreeMap::new(),
             took: 0.0,
-            sources: None,
+            sources: Some(config.sources.keys().cloned().collect()),
         }),
         ..Default::default()
     };
     disk_guard::state::save(&home.root.join("state/memory.json"), &memory).unwrap();
-    let mut guard = home.guard(home.config("100%", "100%"));
+    let mut guard = home.guard(config);
     guard.step(&tick_at(0.0), &CALM).unwrap();
     let began = home.memory()["holders_measured"]["at"].as_f64();
     assert!(
