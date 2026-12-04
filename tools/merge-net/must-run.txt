@@ -8,7 +8,31 @@
 # whose change moves none of them: it asks for one VM test sent through
 # the change itself, end to end. A path opening `check:` is a check whose
 # derivation moved, rather than a file: what moves a machine's initrd can
-# be anything it builds from, as the kit was for #4513.
+# be anything it builds from, as the kit was for #4513. A path opening
+# `lock:` is a flake input whose lock moved alone and was let through by
+# lock-after.txt, so the lock's own area below wasn't touched: its line
+# names the few VM tests that input's lock still runs first, and the
+# input must be one lock-after.txt holds.
+#
+# Mycelium's lock is here though lock-after.txt lets it through, since a
+# revert mends it only after a person has typed into the wrong window:
+# on 4 December its bump to 966b4e1c (#8088) merged with every VM test
+# left for the net, which then failed the test of a session moving into
+# its host six runs of six, green the five before, because the window a
+# person types in was redrawn as the session moved. The lock was reverted
+# ninety minutes on (#8102), with a second bump held behind it.
+#
+# The desktop's pace is here though a revert mends it, since a person
+# feels it at the next switch and the net says so only an hour on: on
+# 4 December #8078, a change to the launcher's own files, named no VM
+# test, merged on a green gate, and took stepping into Programs under
+# load from 90 ms to 225, found fifty minutes before a switch would have
+# carried it. Its area is the shell's files, the pages of other modules
+# the test steps into or lists by the hundred, each with the `.js` it
+# works its rows out in, the files that set the weights of the slices
+# the test loads, and the test's own files and stand-ins. It's a test of
+# timing, so the machine that runs it before a merge runs nothing beside
+# it.
 boot: modules/plymouth/* modules/console/* modules/kmscon/* modules/systemd/* tests/vm/boot/plymouth* tests/vm/boot/shutdown* => vm-boot-* vm-reboot-cannot-hang
 a machine's initrd: check:example-*-initrd => vm-boot-* vm-hibernation-*
 initrd: modules/bluetooth-disk-prompt/* tests/vm/boot/bluetooth-disk-prompt* => vm-boot-* vm-bluetooth-types-at-the-disk-prompt
@@ -18,5 +42,7 @@ tpm: modules/tpm/* modules/tpm-signing/* modules/ssh-tpm-agent/* modules/signing
 secure boot: modules/lanzaboote/* => vm-secure-boot-installs vm-boot-*
 install: modules/guide/* tests/vm/guide/* => vm-guide-* vm-secure-boot-installs
 greeter and lock: modules/greetd/* modules/swayidle/* modules/quickshell/Lock.qml tests/vm/boot/greeter* modules/quickshell/tests/sessions-behind-the-lock* => vm-greeter-signs-in vm-desktop-locks-and-asks
+desktop pace: modules/quickshell/* modules/chrome/*.qml modules/chrome/*.js modules/inkscape/*.qml modules/inkscape/*.js modules/neovim/*.qml modules/neovim/*.js modules/passwords/*.qml modules/passwords/*.js modules/people/*.qml modules/people/*.js modules/reader/*.qml modules/reader/*.js modules/slices/*.nix modules/nix-daemon/nixos.nix tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps_pace.py tests/desktop/stand-ins/keyboard.py tests/desktop/stand-ins/window-storm.py => vm-desktop-keeps-pace
 flake.lock: flake.lock => vm-*
+mycelium's lock: lock:mycelium => vm-desktop-moves-keep-their-window
 nix-offload: modules/nix-offload/* => vm-* there

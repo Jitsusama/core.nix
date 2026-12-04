@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use super::hub::Hub;
+use super::hub::{Hub, Unreverted};
 use super::{Merging, RECUTS, cut};
 use crate::state::short;
 
@@ -18,10 +18,15 @@ pub(super) enum Landing {
     /// What GitHub merged wasn't what the train tested, for `why`, so it
     /// reverted its merges, the newest first: each rider's head beside
     /// the pull request that reverted it, and, when a revert failed, the
-    /// heads of the merges it couldn't revert, left on main.
+    /// heads of the merges it couldn't revert, left on main. Where GitHub
+    /// couldn't say whether it merged a rider the train reverts nothing:
+    /// the merges made stay, and that rider's head is `unsure`, as its
+    /// merge may never have been made. So is the head of a rider whose
+    /// revert GitHub opened and left open, as that revert may merge yet.
     Reverted {
         reverted: Vec<(String, u64)>,
         kept: Vec<String>,
+        unsure: Option<String>,
         why: String,
     },
     /// GitHub refused the rider at `refused`, for `why`, after merging the
@@ -75,7 +80,7 @@ pub(super) fn land(
         };
         (going, base) = (head, main.clone());
         if !whole || !still_passes(checkout, &going, &main) {
-            println!(
+            say!(
                 "merge-net: main moved beside the train at {}, so it runs again",
                 short(&main)
             );
@@ -204,7 +209,7 @@ fn merge(hub: &dyn Hub, merging: &Merging) -> Merge {
 /// asked past, as one failed read says nothing, and an unknown merge
 /// stops the whole train.
 fn settled(hub: &dyn Hub, number: u64, why: &str, last: String) -> Merge {
-    println!(
+    say!(
         "merge-net: an answer to #{number}'s merge stated no refusal, so the train asks \
          for about five minutes whether it landed; the answer: {}",
         one_line(why)
@@ -215,7 +220,7 @@ fn settled(hub: &dyn Hub, number: u64, why: &str, last: String) -> Merge {
         std::thread::sleep(SETTLE_PAUSE);
         read = merged(hub, number);
         if let Ok(Some(made)) = read {
-            println!(
+            say!(
                 "merge-net: GitHub reads #{number} merged, as {}",
                 short(&made)
             );
@@ -226,13 +231,13 @@ fn settled(hub: &dyn Hub, number: u64, why: &str, last: String) -> Merge {
         }
     }
     if let Err(error) = read {
-        println!(
+        say!(
             "merge-net: GitHub still couldn't say whether #{number} merged: {}",
             one_line(&error)
         );
         Merge::Unknown(format!("{why}, and GitHub couldn't say after: {error}"))
     } else {
-        println!("merge-net: GitHub still reads #{number} unmerged, so it leaves the train");
+        say!("merge-net: GitHub still reads #{number} unmerged, so it leaves the train");
         if last == why {
             Merge::Refused(last)
         } else {
@@ -307,12 +312,11 @@ fn through(
             }
             Merge::Unknown(why) => {
                 let why = format!("GitHub can't say whether #{} merged: {why}", merging.number);
-                println!("merge-net: {why}, so the train reverted none of its merges");
-                let mut kept: Vec<String> = made.iter().map(|(at, _)| at.head.clone()).collect();
-                kept.push(merging.head.clone());
+                say!("merge-net: {why}, so the train reverted none of its merges");
                 return Landing::Reverted {
                     reverted: Vec::new(),
-                    kept,
+                    kept: made.iter().map(|(at, _)| at.head.clone()).collect(),
+                    unsure: Some(merging.head.clone()),
                     why,
                 };
             }
@@ -396,24 +400,32 @@ fn before_any(
 /// Revert each of `made` through `hub`, the newest first, for `why`,
 /// stopping at the first revert that fails, whose merge and those under it
 /// stay on main, since reverting one under a merge left there would
-/// leave main a tree nobody wrote.
+/// leave main a tree nobody wrote. Those under it stand, untried; the
+/// one whose revert failed stands too where no revert was opened, and
+/// is `unsure` where one was and stays open, which GitHub may merge
+/// after the train stops asking.
 fn reverted(hub: &dyn Hub, made: &[(&Merging, String)], mut why: String) -> Landing {
     let mut reverted = Vec::new();
     let mut kept = Vec::new();
+    let mut unsure = None;
     for (at, (merging, _)) in made.iter().enumerate().rev() {
         match hub.revert(merging) {
             Ok(number) => reverted.push((merging.head.clone(), number)),
             Err(error) => {
-                why = format!("{why}, and reverting #{} failed: {error}", merging.number);
-                kept = made[..=at]
+                let failed = error.why();
+                why = format!("{why}, and reverting #{} failed: {failed}", merging.number);
+                let open = matches!(error, Unreverted::Open(_));
+                let standing = if open { at } else { at + 1 };
+                kept = made[..standing]
                     .iter()
                     .map(|(merging, _)| merging.head.clone())
                     .collect();
+                unsure = open.then(|| merging.head.clone());
                 break;
             }
         }
     }
-    println!(
+    say!(
         "merge-net: {why}, so the train reverted {} of its {} merges",
         reverted.len(),
         made.len()
@@ -421,6 +433,7 @@ fn reverted(hub: &dyn Hub, made: &[(&Merging, String)], mut why: String) -> Land
     Landing::Reverted {
         reverted,
         kept,
+        unsure,
         why,
     }
 }

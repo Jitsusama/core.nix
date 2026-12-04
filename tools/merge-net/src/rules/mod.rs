@@ -1,7 +1,11 @@
 //! Which changes run their VM tests before they merge: `must-run.txt`
 //! names each area, the paths that are it and the tests it runs. Beside
-//! it, which lock changes may leave the lock's area untouched (`lock`).
+//! it, which lock changes may leave the lock's area untouched (`lock`),
+//! and whether a `needs` that was asked still speaks for a change once
+//! main's lists have moved (`heard`, `agree`).
 
+pub mod agree;
+pub mod heard;
 pub mod lock;
 
 use crate::watch::Changed;
@@ -9,6 +13,14 @@ use crate::watch::Changed;
 /// The areas, as `must-run.txt` holds them, built into the program so it
 /// answers the same on any branch it was built from.
 const MUST_RUN: &str = include_str!("../../must-run.txt");
+
+/// Where the repository keeps the list, for reading main's.
+pub const LIST: &str = "tools/merge-net/must-run.txt";
+
+/// The list this program was built with, as its file held it.
+pub fn built_in() -> &'static str {
+    MUST_RUN
+}
 
 /// An area whose changes run their VM tests before merging.
 #[derive(Debug, PartialEq, Eq)]
@@ -136,6 +148,18 @@ pub fn first(
 
 /// How an area's path names a check that moved rather than a file.
 const CHECK: &str = "check:";
+
+/// How an area's path names a flake input whose lock moved alone, let
+/// through by `lock-after.txt`, rather than a file.
+const LOCK_OF: &str = "lock:";
+
+/// What a lock moving `input` alone touches the areas as: until
+/// 4 December a lock let through touched nothing, and a mycelium bump
+/// that redrew the window a person types in merged with the one VM test
+/// that says so left for the net, which failed it six runs of six.
+pub fn lock_of(input: &str) -> String {
+    format!("{LOCK_OF}{input}")
+}
 
 /// What `changed-checks` is asked to say moved from `base`. Sent to a
 /// builder, as `nix-offload there --run` sets `elsewhere`, it compares
@@ -398,6 +422,71 @@ mod tests {
         assert_eq!(needs.tests, [] as [std::string::String; 0]);
         assert_eq!(needs.there, words("nix-offload"));
         parse("a: a/* => there").expect("an area whose only test is there was refused");
+    }
+
+    #[test]
+    fn a_change_to_the_launcher_runs_the_desktops_pace_first() {
+        // On 4 December a change to the launcher's own files named no VM
+        // test, merged on a green gate, and took stepping into Programs
+        // under load from 90 ms to 225: the net said so an hour on, fifty
+        // minutes before a switch would have carried it.
+        let known = words("vm-boot-asks-in-the-theme vm-desktop-keeps-pace vm-desktop-looks");
+        // The shell's own files, what isn't a view among them; a page of
+        // each module the test steps into or lists by the hundred, and
+        // the `.js` it works its rows out in; the files that set the
+        // weights of the slices the test loads; and the test's own files
+        // and stand-ins: one for every pattern the area holds, so none
+        // can be taken off unseen.
+        for file in [
+            "modules/quickshell/Launcher.qml",
+            "modules/quickshell/launcher/Now.qml",
+            "modules/quickshell/Notifications.qml",
+            "modules/quickshell/shell.qml",
+            "modules/quickshell/launcher/ActForms.js",
+            "modules/quickshell/home.nix",
+            "modules/chrome/ChromeProgram.qml",
+            "modules/chrome/ChromeDownloads.js",
+            "modules/inkscape/InkscapeProgram.qml",
+            "modules/inkscape/Inkscape.js",
+            "modules/neovim/NeovimProgram.qml",
+            "modules/neovim/NeovimOpening.js",
+            "modules/passwords/Passwords.qml",
+            "modules/passwords/Passwords.js",
+            "modules/people/People.qml",
+            "modules/people/Person.js",
+            "modules/reader/ReaderProgram.qml",
+            "modules/reader/Reader.js",
+            "modules/slices/tiers.nix",
+            "modules/slices/nixos.nix",
+            "modules/nix-daemon/nixos.nix",
+            "tests/desktop/desktop.nix",
+            "tests/desktop/desktop_session.py",
+            "tests/desktop/desktop-keeps-pace-vm-test.py",
+            "tests/desktop/keeps_pace.py",
+            "tests/desktop/stand-ins/keyboard.py",
+            "tests/desktop/stand-ins/window-storm.py",
+        ] {
+            let needs = needs(&areas(), &words(file), Some(&known));
+            assert_eq!(needs.tests, words("vm-desktop-keeps-pace"), "{file}");
+        }
+        // What is neither a page of those modules nor its `.js`, what
+        // sorts work into the slices rather than weighs them, the test
+        // of the pace's own sums, and another desktop test's file name
+        // nothing: the run is a whole VM test alone on a machine.
+        for file in [
+            "modules/chrome/home.nix",
+            "modules/inkscape/drawings.sh",
+            "modules/neovim/init.lua",
+            "modules/passwords/Cargo.toml",
+            "modules/reader/home.nix",
+            "modules/slices/jobs-sorter/src/oom.rs",
+            "modules/nix-daemon/darwin.nix",
+            "tests/desktop/keeps-pace-test.py",
+            "tests/desktop/desktop-takes-calls-vm-test.py",
+        ] {
+            let needs = needs(&areas(), &words(file), Some(&known));
+            assert_eq!(needs, Needs::default(), "{file}");
+        }
     }
 
     #[test]

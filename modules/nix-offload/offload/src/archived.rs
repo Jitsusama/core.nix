@@ -348,7 +348,7 @@ pub fn gone(sent: &Path) {
 /// and gone when the shell ends, as `changed::checked_out`'s is, and to go
 /// into the run's folder there, ending `; `; and the archive it reads.
 pub fn unpacked(archived: Archived) -> (String, PathBuf) {
-    unpacked_under(archived, "/tmp")
+    unpacked_under(archived, crate::changed::UNDER)
 }
 
 /// [`unpacked`], its folder made under `root`.

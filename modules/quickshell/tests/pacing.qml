@@ -25,7 +25,9 @@
 // collects once nobody's been at it a while and its chunks have grown
 // (launcher/Collector.js). An opening's laps take a part said apart out
 // of the lap it's in, and its settling keeps work that ran past it
-// (launcher/Laps.js).
+// (launcher/Laps.js). An opening calm from its first frame is watched on,
+// so a stall that comes after is its longest, said with the daemon lines
+// heard in it (launcher/Felt.js).
 // Long because its cases
 // share one check's qml run, so each part split from it would need a check
 // and a run of its own.
@@ -33,6 +35,7 @@ import QtQuick
 import "ActsSaid.js" as ActsSaid
 import "ChangesPresented.js" as ChangesPresented
 import "Collector.js" as Collector
+import "Felt.js" as Felt
 import "Flash.js" as Flash
 import "Laps.js" as Laps
 import "Makings.js" as Makings
@@ -365,6 +368,92 @@ QtObject {
         threaded(failures, pace);
         stalled(failures);
         framed(failures);
+        watched(failures);
+    }
+
+    // An opening calm from its first frame said its longest stall a tenth
+    // of a second in, whatever its thread ran after: 16 of Joel's 54
+    // openings stalled 60 to 219 ms from 116 ms after the ask, seen only
+    // because their starts weren't calm (2026-12-04). The clocks here are
+    // the tick's own time, so a stall's share of each reads as its length.
+    function watched(failures) {
+        const pace = { every: 16, within: 17, calmFor: 100, watchFor: 600 };
+        const tick = (from, times, paced) => times.reduce((felt, at) => Felt.ticked(felt, at,
+            paced ?? pace, { collected: at, thread: { ran: at, waited: 0 } }), from);
+        const even = (from, to) => Array.from({ length: (to - from) / 16 + 1 },
+            (_, at) => from + 16 * at);
+        const calm = tick(Felt.begun(0), even(16, 112));
+        check(failures, "an opening calm from its first frame is usable from it",
+            Felt.told(calm).usable, 0);
+        check(failures, "and watched on", calm.done, false);
+        const late = tick(calm, [128, 144, 300].concat(even(316, 604)));
+        const told = Felt.told(late);
+        check(failures, "a stall that comes after is its longest", told.stall, 156);
+        check(failures, "said with when it began", told.stallAt, 144);
+        check(failures, "what the collector took of it", told.stallCollected, 156);
+        check(failures, "and what its thread ran of it", told.stallThread.ran, 156);
+        check(failures, "it's usable still from when it first was", told.usable, 0);
+        check(failures, "and done once its watch has passed", late.done, true);
+        check(failures, "not a tick before",
+            tick(calm, [128, 144, 300].concat(even(316, 588))).done, false);
+        const held = tick(calm, even(128, 560).concat([700]).concat(even(716, 796)));
+        check(failures, "a stall at its watch's end keeps it on", held.done, false);
+        check(failures, "until the thread is calm again", tick(held, [812]).done, true);
+        check(failures, "once done, a later stall changes nothing",
+            Felt.told(tick(late, [5000])).stall, 156);
+        const early = tick(Felt.begun(0), [16, 216].concat(even(232, 344)).concat([444])
+            .concat(even(460, 620)));
+        check(failures, "a longer stall before it was usable stays its longest",
+            JSON.stringify([Felt.told(early).stall, Felt.told(early).stallAt, early.done]),
+            JSON.stringify([200, 16, true]));
+        check(failures, "a pace with no watch is done as it's usable, as before",
+            tick(Felt.begun(0), even(16, 112), { every: 16, within: 17, calmFor: 100 }).done,
+            true);
+        check(failures, "one not yet usable isn't done, however long it's watched",
+            tick(Felt.begun(0), [16, 1500]).done, false);
+        // What Joel does once it's usable is his own: the tick his key or
+        // his closing made late isn't the opening's stall.
+        const actedAt = at => ({ collected: at, thread: { ran: at, waited: 0 }, acted: true });
+        const acted = Felt.ticked(tick(calm, [128, 144]), 300, pace, actedAt(300));
+        check(failures, "a key heard once it's usable ends the watch, its tick uncounted",
+            JSON.stringify([acted.done, Felt.told(acted).stall]), JSON.stringify([true, 16]));
+        const typedEarly = Felt.ticked(Felt.begun(0), 200, pace, actedAt(200));
+        check(failures, "one heard before it's usable is counted, as it always was",
+            JSON.stringify([typedEarly.done, Felt.told(typedEarly).stall]),
+            JSON.stringify([false, 200]));
+        // A thread late every 60 ms never calms, so the watch has an end
+        // of its own.
+        const restless = Array.from({ length: 40 }, (_, at) => 172 + 60 * at);
+        const most = Object.assign({ watchMost: 2000 }, pace);
+        check(failures, "a thread that never calms is watched no longer than its most",
+            JSON.stringify([tick(calm, restless.filter(at => at < 2000), most).done,
+                tick(calm, restless.filter(at => at < 2060), most).done]),
+            JSON.stringify([false, true]));
+        // A stall's shares are what passed in it, each on a clock of its
+        // own, and the first gap after usable has the first's to begin at.
+        const shares = at => ({ collected: at / 2, thread: { ran: at / 4, waited: at / 8 } });
+        const shared = (from, times, given) => times.reduce((felt, at) => Felt.ticked(felt, at,
+            pace, (given ?? shares)(at)), from);
+        const atOnce = Felt.told(shared(shared(Felt.begun(0, shares(0)), even(16, 112)),
+            [312]));
+        check(failures, "a stall begun as it turned usable says its own shares",
+            JSON.stringify([atOnce.stall, atOnce.stallAt, atOnce.stallCollected,
+                atOnce.stallThread.ran, atOnce.stallThread.waited]),
+            JSON.stringify([200, 112, 100, 50, 25]));
+        const unread = Felt.told(shared(shared(shared(Felt.begun(0, shares(0)), even(16, 96)),
+            [112], () => ({})), [312]));
+        check(failures, "and one whose turning tick read no clocks begins at the last read",
+            JSON.stringify([unread.stallCollected, unread.stallThread.ran]),
+            JSON.stringify([108, 54]));
+        // What Hearing.noted names of a line, its parts inside its whole.
+        const spans = [{ name: "hearing a line from agents", from: 100, to: 192 },
+            { name: "parsing a line from agents", from: 100, to: 122 },
+            { name: "comparing a line from agents", from: 122, to: 162 },
+            { name: "joining", from: 170, to: 174 }];
+        check(failures, "a stall says whose line it was hearing, by its parts",
+            Pacing.stallSpent(spans, 90, 200),
+            "comparing a line from agents 40, hearing a line from agents 26,"
+                + " parsing a line from agents 22, joining 4, 18 unnamed");
     }
 
     // What the collector took of an opening's longest stall and of all of

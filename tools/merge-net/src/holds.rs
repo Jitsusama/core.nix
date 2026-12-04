@@ -36,6 +36,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
+use std::io::Write;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -601,7 +602,13 @@ pub fn standing(folder: &Path, since: u64) -> Option<Held> {
             };
             let text = plain(hold["text"].as_str().unwrap_or_default(), 240);
             let id = plain(id, 40);
-            eprintln!("merge-net: passing by hold {id}, not about its work: {text}");
+            // Written rather than printed: the train reads its holds too,
+            // and a full disk under its log would panic eprintln with its
+            // riders aboard.
+            let _ = writeln!(
+                std::io::stderr(),
+                "merge-net: passing by hold {id}, not about its work: {text}"
+            );
         }
     }
     kept.answer = held_by(&messages);

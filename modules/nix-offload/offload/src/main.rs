@@ -514,6 +514,9 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
         Some("borrow") => return gate::borrow::borrow(&arguments[1..]),
         Some("lend") => return gate::lend::lend(&arguments[1..], &state()),
         Some("holds-lend") => return gate::lend::holds(&arguments[1..], &state()),
+        Some(changed::itself::ENDS_WITH) => {
+            return changed::itself::ends_with(&arguments[1..]);
+        }
         Some("outside") => return outside::outside(&arguments[1..]),
         Some("scoped") => return gate::fence::scoped(&arguments[1..]),
         Some("busy") => return busy::busy(&arguments[1..]),
@@ -876,7 +879,10 @@ fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
 }
 
 /// Refuses `--here` and `--here-when-idle` under `--lent-only`, which
-/// builds on a lent builder alone.
+/// builds on a lent builder alone. The two words contradict each other on
+/// any machine, so it's refused on one that builds for itself as well,
+/// though that machine's own word then has the build run here
+/// (`changed/itself.rs`).
 fn here_refused(asked: &there::Asked) -> Option<Failure> {
     (there::lent_only() && asked.builds_here())
         .then(|| ended::usage("--lent-only builds on a lent builder alone, so it takes no --here"))
@@ -1253,7 +1259,7 @@ fn program(proc_exe: &Path) -> PathBuf {
 
 /// The person's machines nearby, as listed, `--lent-only` or not.
 fn nearby_listed() -> Vec<there::Nearby> {
-    fs::read_to_string(config().join("nix-offload/nearby"))
+    gate::configured("nearby")
         .map(|text| there::nearby(&text))
         .unwrap_or_default()
 }
@@ -1407,7 +1413,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     }
     // A machine that builds for itself has said so, which a `--here` on
     // every build its tools ask would say again.
-    let asked = if changed::itself::builds_itself(&config()) {
+    let asked = if builds_itself() {
         asked.unsent_here()
     } else {
         asked
@@ -2179,8 +2185,7 @@ fn spilled_onto(
 /// says in `nix-offload/vm-builds`, else as many as its helper is told by
 /// default.
 fn vm_room() -> usize {
-    fs::read_to_string(config().join("nix-offload/vm-builds"))
-        .ok()
+    gate::configured("vm-builds")
         .and_then(|text| text.trim().parse::<usize>().ok())
         .filter(|builds| *builds > 0)
         .unwrap_or(there::VM_ROOM)
@@ -2211,7 +2216,7 @@ fn built_idle(asked: &there::Asked, journal: &Path) -> Option<i32> {
 /// The patterns of VM tests' attributes, from XDG's config folder; none
 /// where the machine names no builder for them.
 fn vm_patterns() -> Vec<String> {
-    fs::read_to_string(config().join("nix-offload/vm-tests"))
+    gate::configured("vm-tests")
         .map(|text| there::patterns(&text))
         .unwrap_or_default()
 }
@@ -2288,7 +2293,8 @@ fn say_a_warm_pass_isnt_kept(status: Option<i32>, words: &[String]) {
 }
 
 /// What `sending` runs, run here on a machine that builds for itself: its
-/// status, or none when it couldn't be started.
+/// status, or none when it couldn't be started or a signal ended its
+/// shell.
 fn ran_here(sending: &there::Sending) -> Option<i32> {
     eprintln!("nix-offload: this machine builds for itself, so the command runs here");
     changed::itself::ran(sending)
@@ -2296,10 +2302,12 @@ fn ran_here(sending: &there::Sending) -> Option<i32> {
         .ok()
 }
 
-/// `there --run`: a command run on a lent builder, in a checkout of the
+/// `there --run`: a command run on a lent builder, or here on a machine
+/// that builds for itself, in a checkout of the
 /// commit here, ending with its status (`command.rs` says why). With no
 /// builder standing it waits for one as `waiting` says, and with none it
-/// exits `NOT_TAKEN`, having run nothing, here or anywhere. A run that
+/// exits `NOT_TAKEN`, having run nothing it vouches for, here or
+/// anywhere. A run that
 /// ends 0 is kept as passed at the commit, with its words and copies
 /// (`passed.rs`), which `nix-offload passed ran COMMIT` says, unless it
 /// went as files cut to its cones (`archived.rs`) or ran a suite in a
@@ -2312,7 +2320,7 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
     let lenders = [dir.as_path(), more.as_path()];
     // A machine that builds for itself runs it here, as a lent builder's
     // shell would (`changed/itself.rs`).
-    let here = changed::itself::builds_itself(&config());
+    let here = builds_itself();
     // Before packing, which for a tree off GitHub gzips its whole cone
     // here, only to be thrown away when nothing could take it.
     if !here
@@ -2407,9 +2415,10 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
     }
     match status {
         Some(status) => ended::status(status, || {
-            format!("{} failed on a lent builder", asked.words.join(" "))
+            let place = if here { "here" } else { "on a lent builder" };
+            format!("{} failed {place}", asked.words.join(" "))
         }),
-        None if here => Err(not_run("this machine couldn't start it")),
+        None if here => Err(cut_short()),
         None => Err(not_run("no lent builder took it")),
     }
 }
@@ -2446,10 +2455,33 @@ fn none_answered(lending: bool) -> Failure {
     unsent("no builder or evaluator answered")
 }
 
+/// How a changed-checks run ends that a machine that builds for itself
+/// didn't run, its shell not started or its turns all held: as one
+/// nothing took, kept to the lent builders or not, since no builder was
+/// asked and none is to blame. Until 4 December it ended as
+/// [`none_answered`] has it: 69 under `--lent-only`, which is how
+/// merge-net's gate asks, saying no builder answered.
+fn unrun_here() -> Failure {
+    ended::backs_off(
+        taken_nowhere(),
+        "this machine builds for itself and didn't run it, as the line above says, so no \
+         builder was asked",
+    )
+}
+
 /// The table's exit for [`changed::NOT_TAKEN`], which a run nothing else
 /// took ends with, so its caller runs it here.
 fn taken_nowhere() -> Exit {
     Exit::of(changed::NOT_TAKEN).unwrap_or(Exit::TryAgain)
+}
+
+/// A run here whose shell never started, or was ended before it said how
+/// it went: some of it may have run, and none of it is vouched for.
+fn cut_short() -> Failure {
+    ended::backs_off(
+        taken_nowhere(),
+        "this machine couldn't run it to its end, so nothing it ran counts",
+    )
 }
 
 /// The table's exit for [`changed::UNBUILT`], which a run ends with that
@@ -2613,6 +2645,9 @@ fn changed_there(
     let finished = sent.for_its_system(arguments, [&dir, &more_dir], &vm_dirs(&vm_dir), vm_apart);
     forget();
     let Some(finished) = finished else {
+        if builds_itself() {
+            return Err(unrun_here());
+        }
         return Err(none_answered(there::lends(&dir) || there::lends(&more_dir)));
     };
     if let Err(code) = kept_after_a_mac(
@@ -3473,8 +3508,8 @@ impl Sent<'_> {
         vm: &[PathBuf],
         vm_apart: bool,
     ) -> Option<Finished> {
-        if changed::itself::builds_itself(&config()) {
-            return Some(self.here(arguments));
+        if builds_itself() {
+            return self.here(arguments);
         }
         self.away(arguments, lenders, vm, vm_apart)
     }
@@ -3568,8 +3603,7 @@ impl Sent<'_> {
         // and without --build it only names anyway.
         let older = &evaluating[..evaluating.len() - 1];
         // An evaluator is one of the person's machines, evaluating as them.
-        let evaluators = fs::read_to_string(config().join("nix-offload/evaluators"))
-            .ok()
+        let evaluators = gate::configured("evaluators")
             .filter(|_| !there::lent_only())
             // Held for the reason the person's machines nearby are, and
             // said, so a run that evaluates nowhere says why.
@@ -3627,16 +3661,44 @@ impl Sent<'_> {
     }
 
     /// The run here, on a machine that builds for itself, as a lent
-    /// builder's shell would have run it.
-    fn here(&self, arguments: &[String]) -> Finished {
+    /// builder's shell would have run it, or none when it couldn't be
+    /// started: nothing ran, so it ends as a run nothing took, as `--run`
+    /// does, never as checks that failed. It takes a turn at it first,
+    /// held until it ends (`changed/turns.rs`), so only so many evaluate
+    /// here at once; with none free it's nowhere too, saying where the
+    /// machine's file sends it, rather than waiting, unless it's kept to
+    /// this machine (`--lent-only`), when it waits. What changed-checks
+    /// keeps of the run joins the runs brought home from builders
+    /// (`changed/runs.rs`).
+    fn here(&self, arguments: &[String]) -> Option<Finished> {
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
-        match changed::itself::run(&self.sending(arguments)) {
-            Ok((status, printed)) => Finished::of(status, Some(printed)),
-            Err(error) => {
-                eprintln!("nix-offload: changed-checks couldn't be run here: {error}");
-                Finished::of(1, None)
-            }
+        let turn =
+            there::turns_folder().map(|turns| changed::turns::here(&turns, there::lent_only()));
+        if matches!(turn, Some(changed::turns::Turn::Full)) {
+            let elsewhere = gate::config()
+                .and_then(|config| changed::itself::elsewhere(&config))
+                .unwrap_or_else(|| "another machine that builds for itself".to_owned());
+            eprintln!(
+                "nix-offload: this machine already runs {} changed-checks runs of its own, so \
+                 this one isn't run here and doesn't wait: take it to {elsewhere}",
+                changed::turns::EACH
+            );
+            return None;
         }
+        let before = changed::runs::length_here(&state());
+        let finished = changed::itself::run(&self.sending(arguments))
+            .map(|(status, printed)| Finished::of(status, Some(printed)))
+            .map_err(|error| {
+                eprintln!("nix-offload: changed-checks couldn't be run here: {error}");
+            })
+            .ok();
+        // A shell that never started never reached changed-checks, and
+        // one a signal ended vouches for no run it left.
+        if finished.is_some() {
+            let home = state().join("nix-offload/changed-runs.jsonl");
+            changed::runs::bring_here(&state(), before, &home);
+        }
+        finished
     }
 
     /// `somewhere`, but a run that builds for a system no lent builder
@@ -5327,19 +5389,31 @@ fn today() -> u64 {
     now().saturating_sub(u64::from(into_day()))
 }
 
+/// XDG's state folder, where a run keeps what it saw pass and its
+/// journals, or [`NOWHERE`] where neither it nor the home is absolute,
+/// said once: one that isn't is wherever the run stands, a tree.
 fn state() -> PathBuf {
-    env::var_os("XDG_STATE_HOME").map_or_else(
-        || PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".local/state"),
-        PathBuf::from,
-    )
+    state_folder(env::var_os("XDG_STATE_HOME"), env::var_os("HOME")).unwrap_or_else(|| {
+        static SAID: std::sync::Once = std::sync::Once::new();
+        SAID.call_once(|| eprintln!("nix-offload: {NO_STATE}"));
+        PathBuf::from(NOWHERE)
+    })
 }
 
-/// XDG's config folder, where the machines nearby are named.
-fn config() -> PathBuf {
-    env::var_os("XDG_CONFIG_HOME").map_or_else(
-        || PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".config"),
-        PathBuf::from,
-    )
+/// What a run with no state folder is given in its place: an absolute
+/// path nothing is at, so a read finds nothing and a write fails where
+/// it's made, rather than either landing in the tree the run stands in.
+const NOWHERE: &str = "/var/empty/nix-offload-has-no-home";
+
+/// What a run with no state folder says of it, once.
+const NO_STATE: &str = "neither XDG_STATE_HOME nor HOME is an absolute path, so this run reads \
+                        and keeps nothing of its own: no pass, no journal";
+
+/// Whether this machine builds for itself, as its own file under XDG's
+/// config folder says (`changed/itself.rs`); a machine with no such
+/// folder says nothing.
+fn builds_itself() -> bool {
+    gate::config().is_some_and(|config| changed::itself::builds_itself(&config))
 }
 
 #[cfg(test)]

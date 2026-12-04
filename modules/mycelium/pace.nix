@@ -45,23 +45,34 @@ in
   options.paceShares = {
     bytesPerMinute = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
-      default = 6000000;
+      default = 20000000;
       description = ''
-        The most a node sends of the files it shares, over all its links,
-        in a minute while Joel is at the machine or in a call, so a share
-        leaves the home line to him: about a tenth of its upload, as a
-        session backup's copy is paced. Null never paces a share. A Linux
-        node takes a new pace at its next start, as a switch keeps it
-        running; a Mac's starts again as it is switched.
+        The most one node sends of the files it shares, over all its
+        links, in a minute while Joel is at the machine or in a call, so
+        a share leaves the home line to him. One node's 20 MB is about a
+        quarter of the line's upload, and each realm's node paces apart,
+        so a machine with a node in two realms may send twice this
+        between them. It was 6 MB, the pace of a session backup's copy,
+        which was too little once a node shared it between 36 links: on
+        4 December 2026, over ten minutes, a file asked of it went two
+        minutes unanswered 304 times. Null never paces a share. Nothing
+        holds this under `awayBytesPerMinute`: a Linux node given more
+        here shares faster while Joel is there than while he's away. A
+        Linux node reads its pace as it starts and a switch leaves it
+        running, so a new pace takes a restart of each realm's node; a
+        Mac's start again as it is switched.
       '';
     };
     awayBytesPerMinute = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
       default = 40000000;
       description = ''
-        The most a node sends in a minute while Joel is away, so a share
-        still never fills the line others at home use; null sends it as
-        fast as the line takes it then. A Mac, which can't tell he's away,
+        The most one node sends in a minute while Joel is away, so its
+        shares still leave some of the line to others at home; null
+        sends them as fast as the line takes them then. Each realm's
+        node paces apart here too, so a machine with a node in two
+        realms may send twice this, which at the defaults is about the
+        whole of the line's upload. A Mac, which can't tell he's away,
         shares at the rate for while he's there instead.
       '';
     };

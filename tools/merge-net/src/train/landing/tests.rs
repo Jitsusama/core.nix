@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::super::hub::Unreverted;
 use super::super::tests::{based, change, git_in, merging, root};
 use super::super::{Merging, cut};
 use super::*;
@@ -50,6 +51,8 @@ struct Fake {
     moved_after: Option<u64>,
     /// The pull request whose revert GitHub opens but won't merge.
     revert_fails: Option<u64>,
+    /// The pull request GitHub opens no revert of.
+    revert_unopened: Option<u64>,
     /// How many times more GitHub can't say what a merge's tree is.
     tree_fails: Cell<u32>,
 }
@@ -75,6 +78,7 @@ impl Fake {
             moved_before: None,
             moved_after: None,
             revert_fails: None,
+            revert_unopened: None,
             tree_fails: Cell::new(0),
         }
     }
@@ -227,16 +231,21 @@ impl Hub for Fake {
         git_in(&self.clone, &["rev-parse", &format!("{commit}^{{tree}}")])
     }
 
-    fn revert(&self, merging: &Merging) -> Result<u64, String> {
+    fn revert(&self, merging: &Merging) -> Result<u64, Unreverted> {
         let number = merging.number;
         self.asked.borrow_mut().push(format!("revert {number}"));
         if self.revert_fails == Some(number) {
-            return Err(format!(
+            return Err(Unreverted::Open(format!(
                 "GitHub's revert, pull request #{}, stays open",
                 100 + number
-            ));
+            )));
         }
-        let merge = self.merge_of(number).ok_or("no merge to revert")?;
+        if self.revert_unopened == Some(number) {
+            return Err(format!("GitHub opened no revert of #{number}: null").into());
+        }
+        let merge = self
+            .merge_of(number)
+            .ok_or_else(|| "no merge to revert".to_owned())?;
         git_in(&self.clone, &["revert", "--no-edit", "-m", "1", &merge])?;
         self.push()?;
         Ok(100 + number)
@@ -274,26 +283,65 @@ fn tree(repo: &Path, commit: &str) -> String {
     git_in(repo, &["rev-parse", &format!("{commit}^{{tree}}")]).unwrap()
 }
 
+/// What landing `riding` did, cut into a candidate on `base` in
+/// `checkout` and landed through the GitHub `hub` makes once it's cut:
+/// how it went, that GitHub, to read what it was asked, and the
+/// candidate.
+fn cut_and_landed(
+    checkout: &Path,
+    base: &str,
+    riding: &[Merging],
+    hub: impl FnOnce() -> Fake,
+) -> (Landing, Fake, String) {
+    let git = |arguments: &[&str]| git_in(checkout, arguments);
+    let done = cut(&git, base, riding).unwrap();
+    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
+    let hub = hub();
+    let landing = land(checkout, &git, &hub, base, &candidate, riding, &done.merged);
+    (landing, hub, candidate)
+}
+
+/// What landing three riders did through a GitHub that refuses the
+/// second: `one`, already proposed, and pull requests 2 and 3 proposed
+/// on `base` beside it. With how it went come that GitHub and the second
+/// rider's head.
+fn landed_past_a_refusal(
+    (place, origin, checkout): (&Path, &Path, &Path),
+    base: &str,
+    one: &str,
+) -> (Landing, Fake, String) {
+    let two = proposed(checkout, base, "two", 2);
+    let three = proposed(checkout, base, "three", 3);
+    let riding = [merging(one, 1), merging(&two, 2), merging(&three, 3)];
+    let (landing, hub, _) = cut_and_landed(checkout, base, &riding, || Fake {
+        refuses: Some(2),
+        ..Fake::of(place, origin)
+    });
+    (landing, hub, two)
+}
+
+/// Whether a landing of two riders reverted nothing, kept the first,
+/// left the second unsure, and names `pull` in why.
+fn kept_the_first_unsure_of_the_second(landed: &Landed, pull: &str) -> bool {
+    matches!(
+        &landed.landing,
+        Landing::Reverted { reverted, kept, unsure, why }
+            if reverted.is_empty()
+                && *kept == [landed.one.clone()]
+                && *unsure == Some(landed.two.clone())
+                && why.contains(pull)
+    )
+}
+
 /// Two riders, pull requests 1 and 2, cut into a candidate on main by
 /// the test's `name`, with what landing them through `hub` did.
 fn landed_by(name: &str, hub: impl FnOnce(&Path, &Path) -> Fake) -> Landed {
     let (place, origin, checkout, base) = hubbed(name);
-    let git = |arguments: &[&str]| git_in(&checkout, arguments);
     let one = proposed(&checkout, &base, "one", 1);
     let two = proposed(&checkout, &base, "two", 2);
     let riding = [merging(&one, 1), merging(&two, 2)];
-    let done = cut(&git, &base, &riding).unwrap();
-    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
-    let hub = hub(&place, &origin);
-    let landing = land(
-        &checkout,
-        &git,
-        &hub,
-        &base,
-        &candidate,
-        &riding,
-        &done.merged,
-    );
+    let (landing, hub, candidate) =
+        cut_and_landed(&checkout, &base, &riding, || hub(&place, &origin));
     let main = git_in(&origin, &["rev-parse", "main"]).unwrap();
     let landed = Landed {
         landing,
@@ -477,27 +525,9 @@ fn the_riders_merged_before_one_github_refuses_stay_landed() {
 #[test]
 fn a_rider_after_the_one_github_refuses_isnt_merged() {
     let (place, origin, checkout, base) = hubbed("github-partly-three");
-    let git = |arguments: &[&str]| git_in(&checkout, arguments);
     let one = proposed(&checkout, &base, "one", 1);
-    let two = proposed(&checkout, &base, "two", 2);
-    let three = proposed(&checkout, &base, "three", 3);
-    let riding = [merging(&one, 1), merging(&two, 2), merging(&three, 3)];
-    let done = cut(&git, &base, &riding).unwrap();
-    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
-    let hub = Fake {
-        refuses: Some(2),
-        ..Fake::of(&place, &origin)
-    };
 
-    let landing = land(
-        &checkout,
-        &git,
-        &hub,
-        &base,
-        &candidate,
-        &riding,
-        &done.merged,
-    );
+    let (landing, hub, two) = landed_past_a_refusal((&place, &origin, &checkout), &base, &one);
     let main = git_in(&origin, &["rev-parse", "main"]).unwrap();
     assert!(
         matches!(
@@ -540,25 +570,8 @@ fn a_rider_main_already_held_before_a_refusal_stays_landed() {
     .unwrap();
     git(&["fetch", "--quiet", "origin", "main"]).unwrap();
     let base = one.clone();
-    let two = proposed(&checkout, &base, "two", 2);
-    let three = proposed(&checkout, &base, "three", 3);
-    let riding = [merging(&one, 1), merging(&two, 2), merging(&three, 3)];
-    let done = cut(&git, &base, &riding).unwrap();
-    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
-    let hub = Fake {
-        refuses: Some(2),
-        ..Fake::of(&place, &origin)
-    };
 
-    let landing = land(
-        &checkout,
-        &git,
-        &hub,
-        &base,
-        &candidate,
-        &riding,
-        &done.merged,
-    );
+    let (landing, hub, two) = landed_past_a_refusal((&place, &origin, &checkout), &base, &one);
     assert!(
         matches!(
             &landing,
@@ -688,7 +701,7 @@ fn a_tree_github_cant_give_reverts_the_merges() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, why }
+            Landing::Reverted { reverted, kept, unsure: None, why }
                 if *reverted == [(landed.two.clone(), 102), (landed.one.clone(), 101)]
                     && kept.is_empty()
                     && why.contains("couldn't say what its merge")
@@ -699,8 +712,33 @@ fn a_tree_github_cant_give_reverts_the_merges() {
 }
 
 #[test]
-fn a_second_revert_github_wont_merge_keeps_just_the_merge_under_it() {
+fn a_second_revert_github_opens_none_of_keeps_just_the_merge_under_it() {
     let landed = landed_by("github-kept-under", |place, origin| Fake {
+        moved_before: Some(2),
+        revert_unopened: Some(1),
+        ..Fake::of(place, origin)
+    });
+    assert!(
+        matches!(
+            &landed.landing,
+            Landing::Reverted { reverted, kept, unsure: None, why }
+                if *reverted == [(landed.two.clone(), 102)]
+                    && *kept == [landed.one.clone()]
+                    && why.contains("no revert of #1")
+        ),
+        "the merge under a failed revert, and only it, wasn't kept: {:?}",
+        landed.landing
+    );
+}
+
+// The second review of #8079, 4 December: a revert GitHub opened and
+// wouldn't merge left its merge written as standing, which GitHub may
+// take back after the train stops asking, as it merged #6398 four
+// minutes after its 502s, so a count of the trees no gate ran charged
+// an author for one main no longer held.
+#[test]
+fn a_second_revert_left_open_leaves_just_its_merge_unsure() {
+    let landed = landed_by("github-open-under", |place, origin| Fake {
         moved_before: Some(2),
         revert_fails: Some(1),
         ..Fake::of(place, origin)
@@ -708,12 +746,13 @@ fn a_second_revert_github_wont_merge_keeps_just_the_merge_under_it() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, why }
+            Landing::Reverted { reverted, kept, unsure, why }
                 if *reverted == [(landed.two.clone(), 102)]
-                    && *kept == [landed.one.clone()]
+                    && kept.is_empty()
+                    && *unsure == Some(landed.one.clone())
                     && why.contains("#101")
         ),
-        "the merge under a failed revert, and only it, wasn't kept: {:?}",
+        "a merge whose revert stays open read as standing, or as reverted: {:?}",
         landed.landing
     );
 }
@@ -725,14 +764,8 @@ fn a_merge_github_cant_say_it_made_keeps_every_merge_and_says_so() {
         ..Fake::of(place, origin)
     });
     assert!(
-        matches!(
-            &landed.landing,
-            Landing::Reverted { reverted, kept, why }
-                if reverted.is_empty()
-                    && *kept == [landed.one.clone(), landed.two.clone()]
-                    && why.contains("#2")
-        ),
-        "a merge GitHub couldn't say it made wasn't kept and said, with those under it: {:?}",
+        kept_the_first_unsure_of_the_second(&landed, "#2"),
+        "a merge GitHub couldn't say it made wasn't said, unsure, with those under it kept: {:?}",
         landed.landing
     );
     // Each failed read asks for the merge again, which merges a pull
@@ -949,20 +982,14 @@ fn a_merge_github_made_but_answered_with_an_error_counts_as_made() {
 }
 
 #[test]
-fn a_revert_github_wont_merge_keeps_it_and_those_under_it_on_main() {
+fn a_revert_github_wont_merge_keeps_those_under_it_on_main_and_leaves_it_unsure() {
     let landed = landed_by("github-kept", |place, origin| Fake {
         moved_before: Some(2),
         revert_fails: Some(2),
         ..Fake::of(place, origin)
     });
     assert!(
-        matches!(
-            &landed.landing,
-            Landing::Reverted { reverted, kept, why }
-                if reverted.is_empty()
-                    && *kept == [landed.one.clone(), landed.two.clone()]
-                    && why.contains("#102")
-        ),
+        kept_the_first_unsure_of_the_second(&landed, "#102"),
         "a revert that failed read as made, or didn't name its pull request: {:?}",
         landed.landing
     );

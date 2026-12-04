@@ -108,9 +108,29 @@ filled them was runs that told nobody anything new.
   of the commit as a lent builder's shell makes one, and keeps the pass,
   so `merge-net ready` reads it there and the net's evaluations run there.
   What it asks of `nix-offload there` to build, it builds as `--here`
-  would. Until 4 December such a machine's gate ended 75 with no
+  would. Four gates run there at once, as a lent builder took four of
+  one machine's: with no turn, a gate that took nine minutes alone took
+  14 to 33 beside three more. A fifth isn't run and doesn't wait: it
+  ends 75 at once, saying where to take it, which is the first line of
+  the machine's file where it has one, so the load is spread rather
+  than queued. One asked `--lent-only` waits its turn instead, as the
+  merge train's candidate and `merge-net ready`'s run again are: no
+  session reads their words to take them elsewhere, and sessions' runs
+  don't wait, so the next turn let go is theirs. What changed-checks
+  keeps of each run's time joins the runs brought home from builders,
+  for the daily read. A run it starts ends with it, however it ends,
+  and takes its checkout with it.
+  Until 4 December such a machine's gate ended 75 with no
   builder lent it, and `changed-checks --here` kept no pass, so its
   changes merged only once the machine that lends had run the gate again.
+  The file is declared (`jitsusama.nix-offload.buildsItself`, which says
+  where a fifth gate goes), or made by hand where no home is built for
+  the machine (`mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/nix-offload"`,
+  then `touch` its `builds-itself`), and outranks `--lent-only`, since
+  such a machine is the builder. What
+  it runs there runs as the account that asked, so it goes only on a
+  machine whose every session is trusted with that account, never one a
+  person's things rest on.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6
@@ -136,7 +156,10 @@ filled them was runs that told nobody anything new.
   on the node. A broken node can hold off sleep, and a reboot or poweroff
   the account asks for until it is stopped, but not boot, unlocking or
   sign-in. The list is read from the change's merge base, when needs is
-  asked against main from a clean tree. The tests
+  asked against main from a clean tree. A mycelium lock still runs
+  `vm-desktop-moves-keep-their-window` first, about four minutes on one
+  machine: on 4 December a bump redrew the window a person types in, and
+  was reverted ninety minutes after it merged. The other tests
   move rather than go: the net builds them itself after the merge, about
   an hour of its round at the rate below. A second bump of the same input
   that lands before that round ends rewrites the same lock lines, so the

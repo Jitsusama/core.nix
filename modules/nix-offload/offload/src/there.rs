@@ -3324,6 +3324,13 @@ pub fn first() -> bool {
 /// as `--run` does ([`Sends::Committed`]), never a tarball of its files,
 /// nor anything the flake takes from this machine alone, and never builds
 /// here.
+///
+/// A machine that builds for itself is the one place it does run here:
+/// that machine is the builder, its file says whoever asks may run on it
+/// (`changed/itself.rs`), and a gate kept to the lent builders has
+/// nowhere else to go there. Such a gate still checks out HEAD alone,
+/// and still runs this machine's changed-checks rather than the
+/// commit's.
 pub const LENT_ONLY: (&str, &str) = ("NIX_OFFLOAD_LENT_ONLY", "1");
 
 /// Whether this run goes to the lent builders alone.

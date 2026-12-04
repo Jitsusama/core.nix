@@ -949,6 +949,7 @@ in
       cp ${../launcher/ActsSaid.js} ActsSaid.js
       cp ${../launcher/ChangesPresented.js} ChangesPresented.js
       cp ${../launcher/Collector.js} Collector.js
+      cp ${../launcher/Felt.js} Felt.js
       cp ${../launcher/Flash.js} Flash.js
       cp ${../launcher/KeysSaid.js} KeysSaid.js
       cp ${../launcher/Laps.js} Laps.js

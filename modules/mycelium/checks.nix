@@ -1309,8 +1309,9 @@ onLinux {
         && (linux both).home.sessionVariables.MYCELIUM_REALM == "home"
       );
 
-  # Every realm's node paces the files it shares, at a tenth of a home
-  # line's upload while Joel is there and 40 MB a minute while he's away,
+  # Every realm's node paces the files it shares, at 20 MB a minute, a
+  # quarter of a home line's upload, while Joel is there and 40 MB a
+  # minute while he's away,
   # told he's there by swayidle-away's mark where the account's uid names
   # its runtime folder, by rhythm's minutes and by the calls; a Mac keeps
   # no mark and no minutes, so it shares at the rate for while he's there.
@@ -1343,7 +1344,7 @@ onLinux {
         away: mark:
         builtins.toJSON (
           {
-            bytesPerMinute = 6000000;
+            bytesPerMinute = 20000000;
             afterSeconds = 600;
             inherit seen call;
           }
@@ -1369,8 +1370,8 @@ onLinux {
         "A realm's node isn't told to pace its shares, or one told to pace none still is."
         false
     else
-      # Kept in Nix because each line holds a file Nix wrote against the
-      # settings Nix expects of it, so the script is only their glue.
+      # Kept in Nix because it holds four files Nix wrote against the
+      # settings Nix expects of each, so the script is only their glue.
       pkgs.runCommandLocal "mycelium-paces-its-shares" { } ''
         same() {
           ${lib.getExe pkgs.jq} -e --argjson want "$2" '. == $want' "$1" > /dev/null \
@@ -1382,8 +1383,8 @@ onLinux {
         same ${files.mac} ${
           lib.escapeShellArg (
             builtins.toJSON {
-              bytesPerMinute = 6000000;
-              awayBytesPerMinute = 6000000;
+              bytesPerMinute = 20000000;
+              awayBytesPerMinute = 20000000;
               afterSeconds = 600;
               inherit call;
             }

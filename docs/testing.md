@@ -190,13 +190,25 @@ A change `merge-net needs` says touches something a revert would come too
 late for runs the VM tests it names, whole, first: boot, the initrd, the
 kernel, the disk and LUKS, the TPM, secure boot, the install, the stick and
 its guide, the greeter or lock, `flake.lock` or nix-offload
-(`tools/merge-net/must-run.txt`). Of those, it names only the ones whose
+(`tools/merge-net/must-run.txt`). A change to the desktop's shell, its
+launcher and notices among it, to a page of another module the test
+steps into or the `.js` beside it, or to a file that sets the slices'
+weights, runs `vm-desktop-keeps-pace` first too: a revert mends a slow
+launcher, but a person feels it at the next switch, an hour before the
+net says so. It's a test of timing, and nothing in the tool keeps other
+runs from its machine, so whoever gates the change runs it with nothing
+beside it. Of the VM tests an area names, it names only the ones whose
 derivation moved from main, since the rest would give main's result. A
 `flake.lock` change that moves only inputs `tools/merge-net/lock-after.txt`
 names, mycelium alone today, leaves the lock's area untouched, since no
 unit before sign-in waits on them; its VM tests run after on the net,
 unless it moves a machine's initrd, which still runs the boot tests first,
-or `changed-checks` can't say what it moved, which runs every VM test. A
+or `changed-checks` can't say what it moved, which runs every VM test. An
+area whose path is `lock:` and an input's name lists the few tests that
+input's lock still runs first: a mycelium lock runs
+`vm-desktop-moves-keep-their-window`, since on 4 December one redrew the
+window a person types in as a session moved, and the net said so only
+after the merge. A
 broken node can still hold off sleep, and refuse a reboot or poweroff the
 account asks for until it is stopped, but can't stop a machine booting,
 unlocking or signing in, and a revert's switch needs no reboot. The list is
@@ -207,7 +219,21 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one that doesn't sit on origin's main
 as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. When no
+passed, from nix-offload's record of what passed at each commit. It
+refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
+whose list of areas names for its files what main's does. The list is
+built into the program, so each `needs` keeps which list answered, and
+`ready` holds that list against main's: a head behind a change to the
+list merges as it stands when the newer list names nothing more for its
+files, and an answer from a build older than the list speaks for nothing
+the list added, whatever base the head sits on. The list at the head's
+base is held to main's the same way, file by file, since an area that
+arrives with a VM test of its own names a test a head from before it
+doesn't hold, and no `needs` there can name it. So a head whose files
+main's list has named more for since takes main in and is gated again,
+as does a lock change whose base holds another `lock-after.txt` than
+main's; for the rest, asking with a merge-net built from main and
+running what it names is enough. When no
 review round read the head, it says so and lets it merge on its green
 gate all the same, the round running beside it. It looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored

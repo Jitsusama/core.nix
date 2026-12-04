@@ -571,6 +571,24 @@ in
       '';
     };
 
+    buildsItself = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "[^\n]*");
+      default = null;
+      example = "another machine that builds for itself";
+      description = ''
+        Set on a machine that builds for itself, as one in the cloud nobody
+        sits at does: `nix-offload there --changed` and `there --run` then
+        run where they're asked, four gates at once, rather than on a lent
+        builder, and `--lent-only` no longer keeps them off it. What it says
+        is where a fifth gate is told to go, which the machine names since
+        no code knows which others build for themselves; empty names none.
+        Null leaves the machine one that sends its work away. What runs
+        there runs as the account that asked, so set it only where every
+        session is trusted with that account, never where a person's things
+        rest.
+      '';
+    };
+
     lendsAtMost = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
       default = null;
@@ -607,6 +625,14 @@ in
       xdg.configFile."nix-offload/gate-repos".text = lib.concatMapStrings (
         repo: "${repo}\n"
       ) cfg.gateRepos;
+    })
+    # Written from an option, as each other file nix-offload reads is, so
+    # a machine made again still says it and a reader finds who said so.
+    (lib.mkIf (cfg.buildsItself != null) {
+      home.packages = [ offload ];
+      xdg.configFile."nix-offload/builds-itself".text = lib.optionalString (
+        cfg.buildsItself != ""
+      ) "${cfg.buildsItself}\n";
     })
     (lib.mkIf (cfg.lendsAtMost != null) {
       assertions = [
