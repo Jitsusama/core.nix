@@ -87,6 +87,7 @@ mod world;
 
 use std::env;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -141,7 +142,10 @@ fn main() -> ExitCode {
         }
     };
     done.unwrap_or_else(|why| {
-        eprintln!("merge-net: {why}");
+        // Written rather than printed: where it can't be said, as on the
+        // train's log on a full disk, it still ends as failed, where a
+        // panic in eprintln ended it 101.
+        let _ = writeln!(std::io::stderr(), "merge-net: {why}");
         ExitCode::FAILURE
     })
 }

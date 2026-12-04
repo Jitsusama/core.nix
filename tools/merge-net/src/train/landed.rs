@@ -129,6 +129,40 @@ impl<'a> Fell<'a> {
     }
 }
 
+/// What the record keeps of one rider that fell, in hand rather than
+/// lent by its run: its fall is tried again after that run ended, where
+/// it left no trace the first time.
+#[derive(Clone)]
+pub(super) struct InHand {
+    mergings: Vec<Merging>,
+    merged: Option<Merged>,
+}
+
+impl Fell<'_> {
+    /// What this keeps of the rider at `head`, in hand.
+    pub(super) fn in_hand(self, head: &str) -> InHand {
+        InHand {
+            mergings: self
+                .mergings
+                .iter()
+                .filter(|merging| merging.head == head)
+                .cloned()
+                .collect(),
+            merged: self.merged,
+        }
+    }
+}
+
+impl InHand {
+    /// What the record keeps of its rider, as a fall takes it.
+    pub(super) fn fell(&self) -> Fell<'_> {
+        Fell {
+            mergings: &self.mergings,
+            merged: self.merged,
+        }
+    }
+}
+
 /// How a rider left the train without landing.
 #[derive(Clone, Copy)]
 pub(super) enum Left<'a> {

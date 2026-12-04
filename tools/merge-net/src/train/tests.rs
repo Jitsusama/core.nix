@@ -918,10 +918,72 @@ fn a_rider_with_neither_its_reason_nor_its_line_kept_stays_aboard() {
         said.contains("stays aboard"),
         "a fall that kept nothing didn't say its rider stays aboard: {said}"
     );
+    let heard = told(&root);
     assert!(
-        !folder(&root).join("told.jsonl").exists(),
-        "the asker of a rider that stays aboard was told it fell"
+        heard.len() == 1
+            && heard[0].1.contains("stays aboard")
+            && !heard[0].1.contains("has left the train"),
+        "the asker of a rider that stays aboard wasn't told so, once: {heard:?}"
     );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The round on #8084, F1, F2, F12, F15, F16, F19, F22 and F23: a rider
+// that stayed aboard rode the next run at once, a gate run each time on
+// a disk that kept none of it, and stepped off untraced once its pull
+// request read merged; that it stayed was said only in the log the same
+// disk refused.
+#[test]
+fn a_fall_that_left_no_trace_is_tried_again_and_holds_the_train_until_kept() {
+    let root = root("falls-again");
+    let mut asked = rider("a1", 10);
+    asked.tell = Some("cgfuht".to_owned());
+    board(&root, &asked).unwrap();
+    board(&root, &rider("b2", 20)).unwrap();
+    assert!(
+        !falls_again(&root),
+        "a train no rider fell from untraced was held"
+    );
+    fs::write(fell_folder(&root), "").unwrap();
+    fs::create_dir_all(folder(&root).join("landed.jsonl")).unwrap();
+    let merged = [merging("a1", 7)];
+    let knew = Fell::of(&merged).merged(Merged::Stands);
+    fall(&root, "a1", "its merge may stand on main", knew).unwrap_err();
+    // The disk still refuses both, so the train is held, twice over, and
+    // its asker hears that it stays aboard the once.
+    assert!(
+        falls_again(&root) && falls_again(&root),
+        "a train whose rider's fall left no trace started a run"
+    );
+    assert_eq!(
+        (riders(&root).len(), told(&root).len()),
+        (2, 1),
+        "the rider left untraced, or its asker was told again each try"
+    );
+    // The disk takes both again: the fall is kept as its run knew it,
+    // the rider leaves, its asker hears it fell, and the train goes on.
+    fs::remove_file(fell_folder(&root)).unwrap();
+    fs::remove_dir_all(folder(&root).join("landed.jsonl")).unwrap();
+    assert!(
+        !falls_again(&root),
+        "a train whose rider's fall was kept at last stayed held"
+    );
+    assert_eq!(
+        fell(&root, "a1").as_deref(),
+        Some("its merge may stand on main"),
+        "the fall tried again kept another reason"
+    );
+    assert_eq!(
+        fell_lines(&root),
+        vec![(json!(["a1"]), json!([7]), json!([null]), json!(["stands"]))],
+        "the fall tried again didn't keep what its run knew of it"
+    );
+    let heard = told(&root);
+    assert!(
+        riders(&root).len() == 1 && heard.len() == 2 && heard[1].1.contains("has left the train"),
+        "the rider stayed, or its asker wasn't told it left: {heard:?}"
+    );
+    assert!(!falls_again(&root), "a fall kept was tried again");
     fs::remove_dir_all(&root).unwrap();
 }
 

@@ -73,6 +73,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -286,15 +287,81 @@ fn unkept_said(head: &str, why: &str, error: &io::Error, left: bool, stays: bool
     format!("why the rider {head} fell wasn't kept, {then}: {error}; it fell as {why}")
 }
 
+/// A rider whose fall left no trace, so it stays aboard the train under
+/// `root`: its head, why it fell and what its run knew of it.
+struct Untraced {
+    root: PathBuf,
+    head: String,
+    why: String,
+    fell: landed::InHand,
+}
+
+/// The falls of this ride that left no trace, tried again before each
+/// run. They are kept in the ride itself, since the disk that refused
+/// the trace would refuse a note of it too: a ride that starts again
+/// knows none of them, and its rider rides once more.
+static UNTRACED: Mutex<Vec<Untraced>> = Mutex::new(Vec::new());
+
+/// The falls that left no trace, whatever a panic left of them.
+fn untraced() -> MutexGuard<'static, Vec<Untraced>> {
+    UNTRACED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Note whether the fall of the rider at `head` under `root`, for `why`
+/// with `fell` kept of it, `left` a trace, saying whether it is newly
+/// one that didn't: that one is kept in hand to try again, and one that
+/// did is let go.
+fn note_untraced(root: &Path, head: &str, why: &str, fell: Fell, left: bool) -> bool {
+    let mut falls = untraced();
+    let at = falls
+        .iter()
+        .position(|fall| fall.root == root && fall.head == head);
+    match (left, at) {
+        (true, Some(at)) => {
+            falls.remove(at);
+            false
+        }
+        (false, None) => {
+            falls.push(Untraced {
+                root: root.to_path_buf(),
+                head: head.to_owned(),
+                why: why.to_owned(),
+                fell: fell.in_hand(head),
+            });
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Try again each fall under `root` that left no trace, saying whether
+/// one still leaves none. The ride starts no run while one does: its
+/// rider, still aboard, would ride that run and fall from it the same
+/// way, a gate run each time on a disk that can keep none of it, and
+/// once its pull request read closed it would step off untraced.
+fn falls_again(root: &Path) -> bool {
+    let again: Vec<(String, String, landed::InHand)> = untraced()
+        .iter()
+        .filter(|fall| fall.root == root)
+        .map(|fall| (fall.head.clone(), fall.why.clone(), fall.fell.clone()))
+        .collect();
+    for (head, why, fell) in &again {
+        let _ = fall(root, head, why, fell.fell());
+    }
+    untraced().iter().any(|fall| fall.root == root)
+}
+
 /// Take the rider at `head` off the train for `why`, so `ready` runs it
 /// again alone, the record keeping what its run knew of it (`fell`). It
 /// leaves, its line is kept and its asker is told though its reason
 /// can't be written, as on a full disk: left aboard it rode the next run
 /// too, and once its pull request closed it read as stepped off, naming
 /// nobody. A reason not kept whole is taken away. Where its line can't
-/// be kept either, it stays aboard and nobody is told it fell: off the
-/// train with neither it had left no trace, and its asker, told at
-/// boarding to push nothing, had nothing to ask again by. What wasn't
+/// be kept either, it stays aboard: off the train with neither it had
+/// left no trace, and its asker, told at boarding to push nothing, had
+/// nothing to ask again by. Its asker is told so, once, in place of
+/// being told it fell, and its fall is tried again before each run
+/// (`falls_again`), which the ride waits on. What wasn't
 /// kept is said last of all, written rather than printed: a full disk
 /// under the train's log would panic `eprintln` before the rider left.
 ///
@@ -309,23 +376,28 @@ fn fall(root: &Path, head: &str, why: &str, fell: Fell) -> io::Result<()> {
         fs::create_dir_all(fell_folder(root)).and_then(|()| fs::write(&reason, format!("{why}\n")));
     // Read before leaving, which takes the rider's file.
     let rider = rider_at(root, head);
-    let unkept = match written {
+    let (left, unkept) = match written {
         Ok(()) => {
             leave(root, head, Left::Fell(fell));
-            None
+            (true, None)
         }
         Err(error) => {
             let _ = fs::remove_file(&reason);
             let stays = fs::symlink_metadata(&reason).is_ok();
             let left = leave_traced(root, head, Left::Fell(fell));
-            Some((unkept_said(head, why, &error, left, stays), left))
+            (left, Some(unkept_said(head, why, &error, left, stays)))
         }
     };
-    if let Some(rider) = rider.filter(|_| unkept.as_ref().is_none_or(|(_, left)| *left)) {
-        let word = told::fell_word(head, &rider.branch, why);
+    let newly = note_untraced(root, head, why, fell, left);
+    if let Some(rider) = rider.filter(|_| left || newly) {
+        let word = if left {
+            told::fell_word(head, &rider.branch, why)
+        } else {
+            told::stays_word(head, &rider.branch, why)
+        };
         told::tell(root, rider.tell.as_deref(), &word);
     }
-    let Some((said, _)) = unkept else {
+    let Some(said) = unkept else {
         return Ok(());
     };
     let _ = writeln!(io::stderr(), "merge-net: {said}");
@@ -745,6 +817,11 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
     loop {
+        if falls_again(&root) {
+            say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
+            std::thread::sleep(UNTAKEN_PAUSE);
+            continue;
+        }
         let waiting = riders(&root);
         if waiting.is_empty() {
             say!("merge-net: no one waits on the train");
