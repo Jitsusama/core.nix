@@ -93,24 +93,34 @@ pub(super) async fn lend<S: Store>(
         owner: None,
         zone: None,
     };
-    let answered = match shared.asks.ask(&lender, start).await {
-        Ok(Ok(Response::Started(started))) => Ok(started),
-        Ok(Ok(_)) => Err(format!("{lender} answered the lend with no start")),
-        Ok(Err(why)) => Err(why),
-        // Once sent, the lend may still be under way there, and its result
-        // still come back to the lend's folder, so it isn't told as a lend
-        // that never started.
-        Err(Unsent { why, sent: true }) => Err(format!(
-            "{why}; it went to {lender}, so the lend may still start there and its result come \
-             back"
-        )),
-        Err(unsent) => Err(unsent.why),
+    let (answered, handed) = match shared.asks.ask(&lender, start).await {
+        Ok(Ok(Response::Started(started))) => (Ok(started), false),
+        Ok(Ok(_)) => (
+            Err(format!("{lender} answered the lend with no start")),
+            false,
+        ),
+        Ok(Err(why)) => (Err(why), false),
+        // Handed to the link, the lend may have gone on to the lender and
+        // be under way there, its result still coming back to the lend's
+        // folder, so it isn't told as a lend that never started.
+        Err(Unsent { why, sent: true }) => (
+            Err(format!(
+                "{why}; it was handed to the link to {lender}, so it may have started there and \
+                 its result come back"
+            )),
+            true,
+        ),
+        Err(unsent) => (Err(unsent.why), false),
     };
     match &answered {
         Ok(started) => said!(
             "{} in {hold} borrows through {lender}'s {}",
             session.address,
             started.held
+        ),
+        Err(why) if handed => said!(
+            "{} in {hold} may be borrowing of {lender}: {why}",
+            session.address
         ),
         Err(why) => said!("{} in {hold} borrowed nothing: {why}", session.address),
     }

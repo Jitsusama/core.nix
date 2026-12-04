@@ -131,7 +131,7 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
         );
 
         // A lend handed to the link that ends before osprey answers may
-        // still be starting there, so it isn't told as one never begun.
+        // have started there, so it isn't told as one never begun.
         let mut lending = Client::connect(&worker);
         let borrowing =
             std::thread::spawn(move || lending.ask(&json!({"Lend": {"quest": QUEST, "id": ID}})));
@@ -141,8 +141,8 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
         assert!(
             lost["Err"]
                 .as_str()
-                .is_some_and(|why| why.contains("may still start there")),
-            "a lend lost once handed says it may still start: {lost}"
+                .is_some_and(|why| why.contains("so it may have started there")),
+            "a lend lost once handed says it may have started: {lost}"
         );
     })
     .await
