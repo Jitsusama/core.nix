@@ -1122,7 +1122,7 @@ impl Cuts {
 /// only by reading, since no test can kill a run between its fork and its
 /// child's `prctl`. A Mac has no such signal, and there either can outlive
 /// its run.
-fn dies_with_run(command: &mut Command) -> &mut Command {
+pub fn dies_with_run(command: &mut Command) -> &mut Command {
     #[cfg(target_os = "linux")]
     {
         use std::os::unix::process::CommandExt;

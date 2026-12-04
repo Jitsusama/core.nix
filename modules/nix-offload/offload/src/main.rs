@@ -3451,6 +3451,11 @@ impl Sent<'_> {
         let Self {
             source, scratch, ..
         } = *self;
+        // A machine that builds for itself sends nothing away
+        // (`changed/itself.rs`).
+        if changed::itself::builds_itself(&config()) {
+            return Some(self.here(arguments));
+        }
         let wanted = changed::wanted(arguments);
         let keeps = arguments.iter().any(|word| word == "--keep-base");
         // A run any of these paths gives a builder shares its keep as one
@@ -3582,6 +3587,19 @@ impl Sent<'_> {
         // Asked for and waited on, as any `there` waits, while a lender
         // runs, then the second once more, which may have stood meanwhile.
         on_builder(there::waited(dir, self.waiting)).or_else(|| on_builder(standing(more)))
+    }
+
+    /// The run here, on a machine that builds for itself, as a lent
+    /// builder's shell would have run it.
+    fn here(&self, arguments: &[String]) -> Finished {
+        eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
+        match changed::itself::run(&self.sending(arguments)) {
+            Ok((status, printed)) => Finished::of(status, Some(printed)),
+            Err(error) => {
+                eprintln!("nix-offload: changed-checks couldn't be run here: {error}");
+                Finished::of(1, None)
+            }
+        }
     }
 
     /// `somewhere`, but a run that builds for a system no lent builder

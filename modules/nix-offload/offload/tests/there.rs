@@ -4449,6 +4449,82 @@ impl Changed {
     }
 }
 
+/// sh as a machine that builds for itself runs what a builder's shell
+/// would have been sent: it keeps the command in `here-was-given` and what
+/// came on its standard input in `here-was-fed`, prints what the `says`
+/// file beside it holds, and exits as the `status` file beside it says.
+const SH: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+[ "$1" = -c ] || exit 64
+printf '%s\n' "$2" > "$here/here-was-given"
+cat > "$here/here-was-fed"
+cat "$here/says" 2>/dev/null
+exit "$(cat "$here/status")"
+"#;
+
+#[test]
+fn a_machine_that_builds_for_itself_runs_its_changed_checks_here_and_keeps_the_pass() {
+    // On 4 December a cloud machine's gate went nowhere: no builder was
+    // lent it, so the run ended 75, and changed-checks --here kept no
+    // pass for merge-net ready to read.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let given = changed.bin.join("here-was-given");
+
+    // A machine that doesn't say so runs nothing here, as before.
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "it ran here unasked");
+
+    // One that does runs what a builder's shell would have been sent.
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let (ran, sent) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(sent, None, "it was sent to a builder");
+    let ran_here = fs::read_to_string(&given).unwrap();
+    for part in [
+        format!("checkout -q -B nix-offload-changed {}", changed.head),
+        "CHANGED_CHECKS_HERE=1".to_owned(),
+        "nix run .#changed-checks -- --build --no-vm --system x86_64-linux".to_owned(),
+    ] {
+        assert!(ran_here.contains(&part), "{part} in {ran_here}");
+    }
+    assert!(
+        String::from_utf8_lossy(&ran.stdout).contains("changed  a"),
+        "what it named is passed on: {ran:?}"
+    );
+    let kept = changed.kept_at(&changed.head);
+    assert!(
+        kept.iter().any(|line| {
+            line["run"] == serde_json::json!(GATE_KEPT) && line["printed"] == "changed  a\n"
+        }),
+        "the pass is kept with what it named: {kept:?}"
+    );
+
+    // The same run again is answered from what was kept.
+    fs::remove_file(&given).unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(!given.exists(), "a run that passed ran again");
+
+    // A commit GitHub lacks goes to the shell as a bundle, and a run that
+    // fails there fails here, keeping nothing.
+    let head = changed.touching("modules/a/home.nix");
+    fs::write(changed.bin.join("status"), "1").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    let fed = fs::read(changed.bin.join("here-was-fed")).unwrap();
+    assert!(fed.starts_with(b"# v"), "no bundle came on its input");
+    assert!(
+        changed.kept_at(&head).is_empty(),
+        "a failed run was kept as passed"
+    );
+}
+
 #[test]
 fn a_changed_run_a_busy_lent_builder_turns_away_goes_to_the_other() {
     // On 8 November runs queued at one lent builder for an hour while the
