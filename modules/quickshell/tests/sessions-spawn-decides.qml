@@ -20,7 +20,8 @@ pragma ComponentBehavior: Bound
 // the first raises it. Once the config says nothing, one opens its window never
 // asked. Last, with the machine's node stood in, one whose pi the node says
 // runs here as its decider is asked is given back and passed by, never
-// begun, its give-back spent all the same. It exits 0 once that holds, and
+// begun, its give-back spent all the same and the mark it set let go. It
+// exits 0 once that holds, and
 // otherwise 1, saying what didn't.
 import qs
 import Quickshell
@@ -376,9 +377,9 @@ ShellRoot {
     // The walk passes it by, since its pi runs here, and its give-back,
     // spent as the walk takes it up, outlasts its turn no more than a
     // begun one's does (1OGSE7's round on #8055). Nor does the mark the
-    // give-back set, its pi having said it runs before it: left, the
-    // session could be reopened by nothing for five minutes once it ended
-    // (the rooms' round on #8055).
+    // give-back set, its pi having said it runs before it: left, and the
+    // session ended before anything else here moved, nothing could reopen
+    // it for five minutes (the rooms' round on #8055).
     function passing() {
         if (!root.ranWalked || Sessions.reopening !== null)
             return;
