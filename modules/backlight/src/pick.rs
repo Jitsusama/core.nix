@@ -48,7 +48,7 @@ impl Change {
 
     /// The steps it sets a panel showing `now` of `most`: never above its
     /// most, and never below one step, since none leaves the screen black,
-    /// as the shell's Screens sets it too (modules/machine's screen_acts).
+    /// as the shell's Screens sets it too (modules/machine's `screen_acts`).
     #[must_use]
     pub fn steps(self, now: u32, most: u32) -> u32 {
         let of = |share: u32| (u64::from(share) * u64::from(most)).div_ceil(100);

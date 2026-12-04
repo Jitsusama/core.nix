@@ -489,11 +489,7 @@ async fn run(
             }
             // Heard here, in the loop's turn, so a pick is written only
             // once the step before it has landed (pick.rs).
-            asked = picked(&mut picks) => {
-                let set = backlight.picked(asked.change).await;
-                // An asker gone before its answer has nothing to hear.
-                let _ = asked.answer.send(set);
-            }
+            asked = picked(&mut picks) => answer(&mut backlight, asked).await,
             lux = light(&mut readings) => {
                 backlight.heard(lux?);
                 look_for_warmth(&mut warm, &mut backlight);
@@ -535,6 +531,13 @@ async fn picked(
     }
     *picks = None;
     std::future::pending().await
+}
+
+/// Writes the brightness Joel `asked` for and answers him what came of it.
+async fn answer(backlight: &mut Backlight<'_>, asked: switch::Asked) {
+    let set = backlight.picked(asked.change).await;
+    // An asker gone before its answer has nothing to hear.
+    let _ = asked.answer.send(set);
 }
 
 /// Waits until a moment, or forever when there's none.

@@ -210,7 +210,13 @@ mod tests {
 
     #[test]
     fn only_a_bus_with_nothing_taking_picks_leaves_the_pick_to_logind() {
-        for unheld in ["ServiceUnknown", "NameHasNoOwner", "UnknownMethod"] {
+        for unheld in [
+            "ServiceUnknown",
+            "NameHasNoOwner",
+            "UnknownObject",
+            "UnknownInterface",
+            "UnknownMethod",
+        ] {
             assert!(
                 takes_no_picks(&format!("org.freedesktop.DBus.Error.{unheld}")),
                 "{unheld} says no backlight program takes picks"

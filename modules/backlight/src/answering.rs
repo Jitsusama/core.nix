@@ -768,16 +768,16 @@ mod tests {
         let panel = &kept;
         let screen = panel.screen();
         let (mut seen, mut wrote) = (80, None);
-        let write = |steps| async move {
+        let set = |steps| async move {
             panel.write(steps);
             Ok(())
         };
-        let taken = step_toward(&screen, &mut seen, &mut wrote, 0.5, write).await;
+        let taken = step_toward(&screen, &mut seen, &mut wrote, 0.5, set).await;
         assert!(
             matches!(taken, Stepped::Wrote(50)),
             "the step took {taken:?}"
         );
-        let picked = pick_toward(&screen, &mut seen, Change::To(70), write).await;
+        let picked = pick_toward(&screen, &mut seen, Change::To(70), set).await;
         assert!(matches!(picked, Ok(70)), "the pick took {picked:?}");
         assert_eq!(
             screen.brightness().unwrap(),
@@ -789,7 +789,7 @@ mod tests {
             None,
             "the daemon's own write of his pick is heard again as another"
         );
-        let picked = pick_toward(&screen, &mut seen, Change::Up(5), write).await;
+        let picked = pick_toward(&screen, &mut seen, Change::Up(5), set).await;
         assert!(
             matches!(picked, Ok(75)),
             "brighter from what the panel shows took {picked:?}"
