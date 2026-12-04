@@ -43,6 +43,12 @@ pub const READERS_DISAGREE: &str = "two readers of one thing disagree";
 pub const NOT_AT_HEAD: &str = "check not run at the head";
 /// A budget set by working it out rather than by measuring.
 pub const ARITHMETIC_BUDGET: &str = "a budget set by arithmetic, not measured";
+/// One bad part of what's read drops more than itself: a misspelt group
+/// or a fractional figure that spoils the whole ceiling. The keeper gave
+/// it on 3 December, from five cases on mycelium and the harness left
+/// unfolded that week. A missing folder failing a whole suite isn't
+/// folded here, as "fails the whole" is said of timeouts and errors too.
+pub const BAD_VALUE: &str = "a bad value drops more than itself";
 
 /// One way of saying a class: a run of steps, each a set of words, one of
 /// which must come after the step before it, as a pattern `a.*(b|c)` does.
@@ -217,6 +223,12 @@ const FOLDS: &[(&str, &[Pattern])] = &[
         UNSENT,
         &[&[&["unseen", "unheard", "fyi", "wake", "journaled, never shown"]]],
     ),
+    // Last, as its words name a consequence many causes share: a timeout
+    // or an error that fails a whole suite folds by its cause first.
+    (
+        BAD_VALUE,
+        &[&[&["drops more than itself", "spoils the whole"]]],
+    ),
 ];
 
 /// The class `plain`, a cause written plain and lower case, is folded
@@ -329,6 +341,11 @@ mod tests {
             "page budget set by arithmetic, not measured",
             ARITHMETIC_BUDGET,
         ),
+        ("a bad value drops more than itself", BAD_VALUE),
+        (
+            "a fractional memory_full spoils the whole kept_lively",
+            BAD_VALUE,
+        ),
     ];
 
     #[test]
@@ -376,6 +393,19 @@ mod tests {
         }
     }
 
+    /// A whole suite failing stays out of the bad value class, as its words
+    /// are said of timeouts and errors too: the harness's 3 December case,
+    /// a host with no /tmp failing every test at setup, is unfolded still.
+    #[test]
+    fn a_whole_suite_failing_is_no_bad_value() {
+        let said = "a host with no /tmp fails the whole suite at setup";
+        assert_eq!(
+            fold(said),
+            format!("{UNFOLDED}{said}"),
+            "a whole suite failing was folded, though timeouts and errors say it too"
+        );
+    }
+
     /// A whole word still folds beside punctuation, a word ending inside
     /// a longer one folds as before, and a narrow class comes before a
     /// broad one sharing its words.
@@ -388,6 +418,8 @@ mod tests {
             ("a fix on the error path, not its twin", TWIN),
             ("a flaky check under a busy builder", TIMING),
             ("the docs say more than the code does", WORDS_DIFFER),
+            ("a timeout spoils the whole suite", TIMING),
+            ("a torn listing spoils the whole page", ERROR_READ_EMPTY),
         ] {
             assert_eq!(fold(said), class, "{said:?} folded into the wrong class");
         }

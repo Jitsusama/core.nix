@@ -72,6 +72,38 @@ fn a_class_owned_apart_by_repository_goes_to_each_repositorys_owner() {
     );
 }
 
+/// On 3 December the keeper was asked of a bad value dropping more than
+/// itself, unfolded, on three mycelium changes and one of the harness's;
+/// folded from what each said, mycelium's go to its owner, and the
+/// harness's one is under the bar.
+#[test]
+fn a_bad_value_on_mycelium_goes_to_its_owner_not_the_keeper() {
+    let cases = [
+        ("mycelium#520", "a bad value drops more than itself"),
+        ("mycelium#561", "a bad value drops more than itself"),
+        (
+            "mycelium#571",
+            "a fractional memory_full spoils the whole kept_lively",
+        ),
+        (
+            "agentic-harness.pi#2248",
+            "a host with no /tmp fails the whole suite at setup",
+        ),
+    ]
+    .map(|(change, said)| Case {
+        said: said.to_owned(),
+        ..case(&fold(said), change, 100)
+    });
+    assert_eq!(
+        keys(&cases),
+        [(
+            "a bad value drops more than itself in mycelium".to_owned(),
+            "KP0L6A".to_owned()
+        )],
+        "a bad value on mycelium wasn't folded and asked of its owner alone"
+    );
+}
+
 /// Each change `cases` names, with the key and owner of the line naming
 /// it.
 fn named_by(cases: &[Case]) -> BTreeMap<String, (String, String)> {

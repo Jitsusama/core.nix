@@ -86,6 +86,17 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
         "it is told how to be woken to a step: {}",
         tells[0].text
     );
+    assert!(
+        tells[0].text.contains(&format!(
+            "If it waits on someone, ask them with a question, or run `quest park` with a \
+             note saying on whom or on what, which rests the quest for every session on it; \
+             if its work is done, `quest conclude` it, or `quest park` with a note if closing \
+             it is another's; if its work moved to another session, `quest session-detach` \
+             this one. {READ_BY}"
+        )),
+        "it isn't told the acts cadence reads, so it parks in words alone: {}",
+        tells[0].text
+    );
     assert_eq!(
         due(std::slice::from_ref(&s), &mut told, NOW + 1800, clock),
         Vec::<Tell>::new(),
@@ -251,7 +262,7 @@ fn a_cell_of_a_quest_that_routes_is_never_woken_or_told_of() {
 
 /// A quest its cell parked or put off rests, by its priority alone; one
 /// moving, naming none, or only ended, paused or blocked by its status,
-/// doesn't, so its cell is still woken to park saying so.
+/// doesn't, so its cell is still woken to park with a note.
 #[test]
 fn a_quest_parked_or_put_off_rests_and_one_moving_or_ended_does_not() {
     let readme = |front: &str| format!("---\nid: QEST-1\n{front}---\n# Q\n");
@@ -688,8 +699,15 @@ fn one_with_a_next_step_is_woken_itself_at_twenty_minutes_once() {
         tells[0].text,
         "8C7D8C31: this session has sat idle 0 h 20 min with a next step of its own, \
          \"Merge #12 once its gate passes\": its last turn ended at t98800. Take it up now. \
-         If it waits on someone or on its work, park saying on what; if it is another's, \
-         hand it to them by name. Answer this with re, saying which. Send it to CGFUHT, \
+         If it waits on someone, ask them with a question, or run `quest park` with a note \
+         saying on whom, which rests the quest for every session on it; if it waits on work \
+         it runs in the background, say when it ends and leave the quest moving; if it is \
+         another's, hand it to them by name. Cadence rests a session by its quest's priority \
+         or by the session's own park, which the harness makes once it is idle. A question it \
+         asked holds its wake while unanswered, and one its session listing marks detached is \
+         spared a wake, though its orchestrator still hears of either at two hours. An \
+         answer's words change none of these, so a park said only in words rests nothing. \
+         Answer this with re, saying which. Send it to CGFUHT, \
          cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. VP50PC \
          hears of it at two hours idle."
     );
