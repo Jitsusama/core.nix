@@ -576,7 +576,8 @@ onLinux {
       "A machine's links, over SSH or through a provider's program, don't each get dialled in its realm, its providers' programs aren't each asked, a via or a provider naming its program by no path or a place it could misread evaluates, Linux's node signs in with a key that may ask for a PIN or not the one its realm names, or through an agent the account's SSH config names, a Mac's node starts sessions whose commits wait on its sensor or finds the system's ssh after the account's programs or none of them, Linux's node isn't given a soft 65536 and a hard 524288 open files, or a Mac's a soft 10240 and no hard limit of its own, the home realm's node doesn't write how it would ease the machine or a further realm's does, it doesn't name each machine lent for agents it may ease onto, or names one where none is set, in a further realm's node, or by a name it could misread, it asks the harness to park sessions or makes its carries though its machine doesn't say to or doesn't where it does, on Linux or a Mac, a machine in a realm naming none runs no node, or one in none runs one."
       (
         lib.hasInfix "--realm personal node --ssh one --ssh two" linuxNode
-        && lib.hasInfix "--health-socket %t/daemons/system.sock --eases" linuxNode
+        && lib.hasInfix "--health-socket %t/daemons/system.sock --pace-shares /nix/store/" linuxNode
+        && lib.hasInfix "-mycelium-pace-shares.json --eases" linuxNode
         && !(lib.hasInfix "--eases" otherNode)
         && !(lib.hasInfix "--eases" (
           toString
@@ -678,6 +679,8 @@ onLinux {
             "${(mac links).xdg.configHome}/mycelium/serves-personal.json"
             "--health-socket"
             "${(mac links).xdg.stateHome}/daemons/system.sock"
+            "--pace-shares"
+            (lib.elemAt (unkitted macNode) (lib.length (unkitted macNode) - 2))
             "--eases"
           ]
         && (mac links).launchd.agents.mycelium.enable
@@ -1305,6 +1308,82 @@ onLinux {
         && (linux both).home.sessionVariables.PI_HOME_REALM == "home"
         && (linux both).home.sessionVariables.MYCELIUM_REALM == "home"
       );
+
+  # Every realm's node paces the files it shares, at a tenth of a home
+  # line's upload while Joel is there and 40 MB a minute while he's away,
+  # told he's there by swayidle-away's mark where the account's uid names
+  # its runtime folder, by rhythm's minutes and by the calls; a Mac keeps
+  # no mark. A machine setting no rate paces nothing. The settings are
+  # read as the node will, from the file its line names.
+  mycelium-paces-its-shares =
+    let
+      pacedAt =
+        words:
+        let
+          at = lib.lists.findFirstIndex (word: word == "--pace-shares") null words;
+        in
+        if at == null then null else lib.elemAt words (at + 1);
+      linuxPaced =
+        services: realm: pacedAt (lib.splitString " " (toString services.${realm}.Service.ExecStart));
+      numbered =
+        (account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone.jitsusama.mycelium = both;
+            users.users.someone.uid = 1000;
+          }
+        ])).systemd.user.services;
+      unpaced = (linux (both // { paceShares.bytesPerMinute = null; })).systemd.user.services;
+      seen = "/home/someone/.local/state/rhythm/seen";
+      call = [ "/etc/profiles/per-user/someone/bin/a-call-is-on" ];
+      expected =
+        mark:
+        builtins.toJSON (
+          {
+            bytesPerMinute = 6000000;
+            awayBytesPerMinute = 40000000;
+            afterSeconds = 600;
+            inherit seen call;
+          }
+          // lib.optionalAttrs (mark != null) { inherit mark; }
+        );
+      macPaced = pacedAt (mac both).launchd.agents.mycelium.config.ProgramArguments;
+      files = {
+        marked = linuxPaced numbered "mycelium";
+        unmarked = linuxPaced bothLinux "mycelium";
+        mac = macPaced;
+      };
+    in
+    if
+      lib.any (file: file == null) (lib.attrValues files)
+      || linuxPaced numbered "mycelium-other" != files.marked
+      || linuxPaced unpaced "mycelium" != null
+      || linuxPaced unpaced "mycelium-other" != null
+    then
+      holds "mycelium-paces-its-shares"
+        "A realm's node isn't told to pace its shares, or one told to pace none still is."
+        false
+    else
+      pkgs.runCommandLocal "mycelium-paces-its-shares" { } ''
+        same() {
+          ${lib.getExe pkgs.jq} -e --argjson want "$2" '. == $want' "$1" > /dev/null \
+            || { echo "$1 paces shares as $(cat "$1"), not as $2"; exit 1; }
+        }
+        same ${files.marked} ${lib.escapeShellArg (expected "/run/user/1000/someone-at-the-machine")}
+        same ${files.unmarked} ${lib.escapeShellArg (expected null)}
+        same ${files.mac} ${
+          lib.escapeShellArg (
+            builtins.toJSON {
+              bytesPerMinute = 6000000;
+              awayBytesPerMinute = 40000000;
+              afterSeconds = 600;
+              seen = "${(mac both).xdg.stateHome}/rhythm/seen";
+              inherit call;
+            }
+          )
+        }
+        touch $out
+      '';
 
   # Each realm's node serves the harness's files of its realm, as the
   # harness keeps them: the home realm's in the harness's usual folders, a
