@@ -2302,6 +2302,42 @@ pub(crate) mod tests {
         );
     }
 
+    // WCJQSG 5292dfc5 (run 3, 07:35Z Fri): a sprout naming a room by
+    // `--need machine=` was refused there for lacking the folder it was
+    // asked in, since naming a machine skipped the rule that begins such
+    // work where each machine has it. Another machine named has no more
+    // of this one's folders than one placement chose, so the rule moves
+    // it too, and only work naming this machine stays as asked.
+    #[test]
+    fn work_named_on_another_machine_begins_where_a_rule_says() {
+        let home = Path::new("/home/kestrel");
+        let disk = holding_trees();
+        let on = |machine| {
+            let asked = sprouting("tidy the rows", Some("repo/trees/trunk"), Some(machine));
+            let mut sprouted = starting(&asked, home, home, "osprey", &disk).expect("it starts");
+            let said = as_declared(&mut sprouted, &asked, home, (&[], &shared()), &disk);
+            (sprouted.start, said)
+        };
+        let (start, said) = on("tern");
+        assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
+        assert_eq!(
+            start.work.needs,
+            [Need::Machine("tern".to_owned())],
+            "still on the machine it names"
+        );
+        let said = said.expect("the move is said, for the node's log");
+        assert!(
+            said.contains("~/repo/trees rather than ~/repo/trees/trunk"),
+            "{said}"
+        );
+        let (start, said) = on("osprey");
+        assert_eq!(
+            (start.folder, said),
+            (Some(PathBuf::from("repo/trees/trunk")), None),
+            "named on this machine, it stays as asked"
+        );
+    }
+
     #[test]
     fn only_the_first_rule_naming_work_says_where_it_begins() {
         // One naming other work comes first, so the first naming this
