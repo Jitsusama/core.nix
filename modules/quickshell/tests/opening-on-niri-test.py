@@ -2394,6 +2394,8 @@ def test_a_notice_come_to_a_shut_launcher_is_laid_before_super_n_opens_it(shell:
     not home's. Laid, the card still holds home, nothing has opened, and Super+N then draws it
     from what was kept. A place is laid ahead once a start, so a notice come after it leaves a
     try that lays nothing of it: the shell says each try, so none is waited out by the clock.
+    The notices' own place is laid on its History alone by no try, which the closed launcher's
+    case holds: a start that laid it so drew a frame there with nothing come.
     """
     shell.restart()
     shell.unshared()
@@ -2418,13 +2420,15 @@ def test_a_notice_come_to_a_shut_launcher_is_laid_before_super_n_opens_it(shell:
     shell.launcher_until(lambda shown: shown["rows"] == ["Knot"])
     shell.close_launcher()
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
-    again = shell.mark()
     with shell.told("shows card Ruff"):
         shell.as_account("notify-send --expire-time=60000 'Ruff' 'come since'")
-    shell.reported(LAID_AHEAD, lambda rest: "onScreen" not in laid_ahead(rest), again)
+    # Marked once it's said to show, which the shell says in the turn it asks for a try and
+    # starts that try's half second afresh, so a try said from here on is Ruff's or later.
+    again = shell.mark()
+    shell.reported(LAID_AHEAD, lambda _: True, again)
     said = shell.said_since(again)[0]
     tries = [one[len(LAID_AHEAD) :] for one in said if one.startswith(LAID_AHEAD)]
-    relaid = [rest for rest in tries if "onScreen" in laid_ahead(rest)]
+    relaid = [rest for rest in tries if laid_ahead(rest)]
     assert not relaid, f"a place laid ahead once was laid again for a notice come since: {tries}"
     shell.as_account("qs ipc call notices putAway")
     shell.notices_gone()
@@ -2445,9 +2449,12 @@ def test_a_notice_come_to_an_open_launcher_is_laid_once_it_shuts(shell: Shell) -
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     launcher_on_niri.warmed(shell)
     shell.answer("1000*1000")
-    since = shell.mark()
+    # It stays on screen across the restart below, so it's given longer than that takes.
     with shell.told("shows card Godwit"):
-        shell.as_account("notify-send --expire-time=60000 'Godwit' 'come to an open card'")
+        shell.as_account("notify-send --expire-time=300000 'Godwit' 'come to an open card'")
+    # Marked once it's said to show, so the try waited on is Godwit's own, not one the
+    # opening owed (the case above).
+    since = shell.mark()
     shell.reported("laying ahead put off", lambda rest: rest == "", since)
     tries = [said for said in shell.said_since(since)[0] if said.startswith(LAID_AHEAD)]
     assert not tries, f"a notice's row was laid ahead under an open card: {tries}"
@@ -2458,6 +2465,7 @@ def test_a_notice_come_to_an_open_launcher_is_laid_once_it_shuts(shell: Shell) -
     started = shell.mark()
     shell.restart()
     shell.unshared()
+    launcher_on_niri.warmed(shell)
     shell.reported(LAID_AHEAD, lambda rest: laid_ahead(rest).get("onScreen") == 1, started)
     shown = shell.showing()
     assert not shown["open"], f"laying a notice there at the start opened the launcher: {shown}"
