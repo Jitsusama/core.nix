@@ -754,9 +754,8 @@ impl Store for Memory {
                 || was.body.get("state").and_then(Value::as_str) == Some("parked")
                 || held.woken_here(session))
         {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "a session another process or machine holds",
+            return Err(super::refused_as_anothers(
+                "a session another process or machine holds".to_owned(),
             ));
         }
         if let Some(kind) = held.own_refused.take() {

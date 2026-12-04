@@ -1094,10 +1094,14 @@ impl Store for Folders {
             // more: the names it said may be another's by then. The
             // node's hold of it ends with this, so the two never part.
             self.own_presences().remove(session);
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                format!("{session:?} is a session another process or machine holds"),
-            ));
+            let whose = match (&held.machine, &held.owner) {
+                (Some(machine), _) => format!("the machine {machine:?}"),
+                (None, Some(owner)) => format!("the process {}", owner.pid),
+                (None, None) => "a pi host here".to_owned(),
+            };
+            return Err(super::refused_as_anothers(format!(
+                "{session:?} is a session {whose} holds"
+            )));
         }
         // A worker says none of what the node keeps of a session out of
         // reach, since only the node judges that.

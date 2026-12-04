@@ -5014,14 +5014,21 @@ starter. A presence's own `wake` is never taken, since the presence
 proves nothing. It lets the presence go as the connection closes.
 Until then the session is read as the node wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
-a file of it reads or not. A file whose owner runs here, a parked
+a file of it reads or not. Only the node's own process knows what it
+holds, so a link that runs apart from the node, as one another
+machine dialled does, sees no hold and may still write that
+machine's presence over it. A file whose owner runs here, a parked
 one, one a pi host here woke and another machine's are each read as
 they stand. A presence refused under one ends the connection's hold
 of the session, as its close would, and the node says so: the file
 says the session is another's, so nothing is kept of it, and the
-connection's next presence is judged as a first one. A presence
-refused for any other reason, as one whose facts don't read is,
-leaves what the connection held, and what is read of it, as it was.
+connection's next presence is judged as a first one. The hold is
+judged only as a presence comes, so it lasts until the connection's
+next one; a client refused so says its presence again later, and
+opens its watch again once it is taken. A presence refused for any
+other reason, as one whose facts don't read or one the node couldn't
+write is, leaves what the connection held, and what is read of it,
+as it was.
 With no file that reads the session is read as none.
 This is for a session that runs fenced, whose harness
 keeps its mesh folder in the node's. The harness writes the same file

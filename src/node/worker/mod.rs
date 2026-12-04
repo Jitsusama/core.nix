@@ -437,14 +437,29 @@ impl<S: Store> Present<'_, S> {
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
             .filter(|other| other.lives || parked(&other.body))
-            .flat_map(|other| names(&other.session, &other.body))
-            .find(|name| {
-                holding
-                    .names
-                    .iter()
-                    .any(|said| said.eq_ignore_ascii_case(name))
+            .find_map(|other| {
+                let name = names(&other.session, &other.body)
+                    .into_iter()
+                    .find(|name| {
+                        holding
+                            .names
+                            .iter()
+                            .any(|said| said.eq_ignore_ascii_case(name))
+                    })?;
+                Some((name, ours(&other.session).then_some(other.session)))
             });
-        if let Some(name) = taken {
+        if let Some((name, its_own)) = taken {
+            if let Some(session) = its_own {
+                // The session it holds reads as another machine's, so
+                // the node no longer agrees this connection is it. The
+                // store lets go first, so no other connection's presence
+                // of it, taken once the hold ends, is let go for this.
+                if let Err(error) = self.shared.store.remove_own_presence(&session) {
+                    said!("a worker's presence of {session} couldn't be let go: {error}");
+                }
+                self.holdings.restore(self.id, None);
+                said!("a worker's hold of {session} ended: it reads as another machine's");
+            }
             return Err(format!(
                 "{name} is a session living or parked here or elsewhere, so a worker can't be it"
             ));
@@ -471,14 +486,16 @@ impl<S: Store> Present<'_, S> {
         let session = holding.session.clone();
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
-            let anothers = error.kind() == std::io::ErrorKind::PermissionDenied;
+            let anothers = crate::store::anothers(&error);
             if anothers && was.as_ref().is_some_and(|was| was.session == session) {
                 // Its file says the session is another's, so the node no
                 // longer agrees this connection is it: the hold ends as
-                // it would with the connection, the store keeping none
-                // of it, and its next presence is judged as a first one.
+                // it would with the connection, and its next presence is
+                // judged as a first one. The store let go of what it
+                // kept as it refused, so the two end together. A refusal
+                // of the same kind that isn't this verdict, as a folder
+                // the account may not write gives, ends nothing.
                 self.holdings.restore(self.id, None);
-                let _ = self.shared.store.remove_own_presence(&session);
                 said!("a worker's hold of {session} ended: {error}");
             } else {
                 // Any other refusal says nothing of whose the session
