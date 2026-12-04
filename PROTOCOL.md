@@ -950,9 +950,12 @@ again to that machine without `--write` takes the writing back. Of a
 quest given to write, the files of its record the worker holds other
 than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
-past 16 MiB is staged. One it says again under another hash while it is
-asked changed there since, so it is asked again from its start, as a
-node's is, unless that hash is the one its pieces cross under. Whether
+past 16 MiB is staged. No more than 10,000 of a quest's files wait
+their turn, and one past that is asked once the worker says it again.
+One it says again while pieces of it are staged under another hash
+changed there since, so it is asked again from its start, as a node's
+is; with none staged, the ask already out brings it as it is. Once the
+writing is taken back, none is asked or waited on any longer. Whether
 one was built
 on this machine's copy is judged by this machine's own record of the
 copy the worker last said it held, never by the version it sends, and

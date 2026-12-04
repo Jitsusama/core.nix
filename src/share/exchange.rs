@@ -1068,7 +1068,9 @@ impl Exchange {
     /// comes ([`Self::take_whole`]), as many as leave [`ASKED_AT_ONCE`]
     /// of the quest's asked at once, the rest each in its turn as one
     /// comes ([`Self::ask_of_worker`]), so every one comes on the link it
-    /// was said on. Its harness log and a deletion are never asked
+    /// was said on. A worker names what waits, so no more of a quest's
+    /// wait than [`MOST_FILES`], and one past that is asked only once the
+    /// worker says it again. Its harness log and a deletion are never asked
     /// for, and nor is a copy this end already put beside its own, nor
     /// the copy of this end's the worker last held ([`only_behind`]):
     /// those are outranked instead ([`Self::outrank`]).
@@ -1079,6 +1081,8 @@ impl Exchange {
         let quest = self.quest(id, &ledger);
         let mut wants = Vec::new();
         let mut beside = BTreeMap::new();
+        let most = usize::try_from(MOST_FILES).unwrap_or(usize::MAX);
+        let mut past = 0_usize;
         for (key, theirs) in files {
             let file = (id.to_owned(), key.clone());
             // Said again, it is judged again, so one queued under what
@@ -1125,7 +1129,20 @@ impl Exchange {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
             }
+            let queued = self.to_want.get(id).map_or(0, BTreeSet::len);
+            if queued >= most && !self.wanted.contains_key(&file) {
+                past += 1;
+                continue;
+            }
             wants.extend(self.ask_of_worker(file, theirs));
+        }
+        if past > 0 {
+            said!(
+                "{}, a worker, says {past} files of {} past the {MOST_FILES} asked of it in \
+                 turn, so those are asked once it says them again",
+                self.other,
+                crate::declared::controls_escaped(id),
+            );
         }
         wants.extend(self.ask_more(id));
         if !beside.is_empty() {
@@ -1138,8 +1155,10 @@ impl Exchange {
     /// be asked in its quest's turn ([`Self::ask_more`]), so one past the
     /// [`ASKED_AT_ONCE`] asked at once waits for a turn rather than for
     /// the worker to say it again, which it does only of one it writes
-    /// again. One already asked goes on where `theirs` is the hash its
-    /// pieces cross under. Said under any other while asked, it changed
+    /// again. One already asked goes on where nothing is staged of it
+    /// under another hash than `theirs`: the ask out brings it as it is
+    /// now, and a second would bring a second copy, refused as unasked.
+    /// Said under another hash than its pieces cross under, it changed
     /// there since, and the pieces of what it was would go astray and
     /// leave it never asked again: it is asked again from its start, in
     /// the turn it holds, what was staged of it dropped, as a node's is.
@@ -1149,8 +1168,10 @@ impl Exchange {
             self.to_want.entry(id).or_default().insert(key);
             return None;
         }
-        let crossing = |hash| self.pieces.crossing(&id, &key, hash);
-        if theirs.hash.as_deref().is_some_and(crossing) {
+        if !self
+            .pieces
+            .crossing_another(&id, &key, theirs.hash.as_deref())
+        {
             return None;
         }
         drop_staged(&self.pieces, &id, &key);
@@ -3218,6 +3239,15 @@ impl Exchange {
     /// lacks, as many as leave [`ASKED_AT_ONCE`] of them asked and not yet
     /// taken.
     fn ask_more(&mut self, id: &str) -> Vec<Say> {
+        // A worker is asked only what it was given to write: once the
+        // writing is taken back, what it would send is refused as it
+        // comes, so none of it is asked or waited on any longer.
+        if self.worker && !self.writes(id) {
+            self.to_want.remove(id);
+            self.wanted.retain(|(quest, _), _| quest != id);
+            self.unanswered.retain(|(quest, _)| quest != id);
+            return Vec::new();
+        }
         let asked = self.asked_of(id);
         let Some(queued) = self.to_want.get_mut(id) else {
             return Vec::new();
