@@ -55,7 +55,9 @@ UNHEARD = 3.0
 LOOKS = 10
 # As many sessions as a busy day of Joel's, a few changing each beat as his do (2026-11-08: his
 # openings heard Agents change 27 to 75 times in their first three seconds), and as many people
-# as his People knows, said anew each round as Slack's answers say them.
+# as his People knows, said anew each round as Slack's answers say them. The node tells the
+# shell of the sessions' changes no sooner than a second after its last telling (mycelium's
+# PROTOCOL.md), so a turn hears a few large changes of them rather than one each beat.
 SESSIONS = 300
 CHANGING = 10
 BEAT = 0.3
