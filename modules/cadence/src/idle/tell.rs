@@ -490,9 +490,18 @@ mod tests {
         );
         say("here", "busy", None, lately);
         say("named", "busy", Some("desk"), lately);
-        say("resting", "parked", Some("yonder"), lately);
+        // Those parked name a step, so only their parking keeps them out.
+        write(
+            "resting",
+            "REST01",
+            said("parked", Some("yonder"), lately, step),
+        );
         say("gone", "ended", Some("yonder"), lately);
-        say("held", "listening", Some("yonder"), lately);
+        write(
+            "held",
+            "HELD01",
+            said("listening", Some("yonder"), lately, step),
+        );
         say(
             "quiet",
             "busy",
