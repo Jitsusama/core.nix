@@ -842,6 +842,54 @@ mod tests {
         );
     }
 
+    // 2FPL2P and PUR3W9 cf621dee, Fri 4 Dec: three sessions seated on a new
+    // room read "not-shared within 30 s" while its node was only slow to
+    // say, whatever `--within` their waits were told. A wait told longer
+    // than the usual gives a linked node the whole of it.
+    #[test]
+    fn a_wait_told_longer_than_the_usual_gives_a_linked_node_the_whole_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let within = WITHIN + Duration::from_secs(180);
+        let here = holds_here(&places, QUEST, "kestrel").expect("read");
+        let mut watching = Clock {
+            at: Duration::ZERO,
+            step: Duration::from_secs(1),
+            linked: true,
+            down: Duration::ZERO..Duration::ZERO,
+            unasked: Duration::ZERO..Duration::ZERO,
+            worker: false,
+            // Skiff's node says it holds the quest four minutes in.
+            between: |at: Duration| {
+                if at == Duration::from_secs(240) {
+                    says_skiff_holds(&places, here.clone());
+                }
+            },
+        };
+        let reached = reach(&places, QUEST, ("kestrel", "skiff"), within, &mut watching)
+            .expect("waited");
+        assert!(
+            reached.held,
+            "a node slow to say is waited on past its half minute: {reached:?}"
+        );
+        assert!((reached.waited - 240.0).abs() < f64::EPSILON, "{reached:?}");
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let reached = reach(&places, QUEST, ("kestrel", "skiff"), within, &mut clock(true))
+            .expect("waited");
+        assert_eq!(reached.reason, Some(Reason::NotShared), "{reached:?}");
+        assert_eq!(
+            reached.why.as_deref(),
+            Some(
+                "skiff's node hasn't said it holds QEST-20261115-5XF89V in the 300 s waited, \
+                 its link standing 300 s of it: it may be too old to share one, too busy to \
+                 say yet, or not yet reached"
+            ),
+            "one that never says is said so at the bound, and no sooner"
+        );
+    }
+
     #[test]
     fn a_wait_shorter_than_half_a_minute_still_says_a_quest_not_taken_up() {
         let dir = tempfile::tempdir().expect("a temporary folder");
