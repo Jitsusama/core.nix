@@ -26403,7 +26403,7 @@ esac
             waiting: dir.path().join("told").join("waiting"),
             ..given_beside(&socket, None, Some(sharing))
         };
-        let parked = given.parked.clone();
+        let (parked, held) = (given.parked.clone(), given.held.clone());
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         assert_eq!(
@@ -26412,11 +26412,13 @@ esac
                 "steers": dir.path().join("told").join("steer"),
                 "waiting": dir.path().join("told").join("waiting"),
                 "parked": parked,
+                "held": held,
+                "mesh": socket.with_file_name("mesh"),
+                "state": socket.with_file_name("state"),
                 "shares": {
                     "quests": places.join("quests"),
                     "scratch": places.join("scratch"),
                     "home": places.join("home"),
-                    "state": places.join("state"),
                 },
             }}}),
             "a node says the folders it was started with, not its asker's"
@@ -26428,13 +26430,67 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let given = given_beside(&socket, None, None);
+        let told = (
+            given.steers.clone(),
+            given.parked.clone(),
+            given.held.clone(),
+        );
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
-        let keeps = &said["Ok"]["Keeps"];
-        assert!(keeps["steers"].is_string(), "{said}");
+        assert_eq!(
+            said,
+            json!({"Ok": {"Keeps": {
+                "steers": told.0,
+                "waiting": "/nowhere/waiting",
+                "parked": told.1,
+                "held": told.2,
+                "mesh": socket.with_file_name("mesh"),
+                "state": socket.with_file_name("state"),
+            }}}),
+            "a node sharing nothing says every other folder, its own among them, and names \
+             no place it shares from"
+        );
+    }
+
+    // The asker this is for runs in another folder than its node, so a
+    // folder said as the node was told it, from where the node stands,
+    // would be read as another.
+    #[tokio::test]
+    async fn a_node_says_each_folder_whole_however_it_was_told_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let given = Given {
+            parked: PathBuf::from("told").join("parked"),
+            ..given_beside(&socket, None, None)
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        let stands = std::env::current_dir().expect("the folder the node stands in");
+        assert_eq!(
+            said["Ok"]["Keeps"]["parked"],
+            json!(stands.join("told").join("parked")),
+            "a folder told from where the node stands is said from the root: {said}"
+        );
+    }
+
+    // A line holds no folder whose name isn't UTF-8, and an answer that
+    // can't be written hangs up, which reads as a node that went.
+    #[tokio::test]
+    async fn a_node_says_why_a_folder_no_line_holds_goes_unsaid() {
+        use std::os::unix::ffi::OsStringExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let given = Given {
+            parked: std::ffi::OsString::from_vec(b"/told/park\xffed".to_vec()).into(),
+            ..given_beside(&socket, None, None)
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         assert!(
-            keeps.get("shares").is_none(),
-            "a node sharing nothing names no place it shares from: {said}"
+            said["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("/told/park") && why.contains("UTF-8")),
+            "it is refused in a line naming the folder, not hung up on: {said}"
         );
     }
 

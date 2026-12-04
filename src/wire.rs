@@ -900,6 +900,36 @@ mod tests {
         );
     }
 
+    // The asker of a node's folders reads nodes older and newer than
+    // itself: one sharing nothing leaves `shares` out, and a later one
+    // may say a folder this build doesn't know.
+    #[test]
+    fn a_nodes_folders_read_with_no_shares_and_with_more_than_is_known() {
+        let bare = serde_json::json!({"Ok": {"Keeps": {
+            "steers": "/s", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": "/st",
+        }}});
+        let read: Answer =
+            serde_json::from_value(bare.clone()).expect("a node sharing nothing reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            bare,
+            "and is written again as it was said, no shares named"
+        );
+        let mut known = bare;
+        known["Ok"]["Keeps"]["shares"] =
+            serde_json::json!({"quests": "/q", "scratch": "/c", "home": "/home"});
+        let mut more = known.clone();
+        more["Ok"]["Keeps"]["later"] = serde_json::json!("/l");
+        more["Ok"]["Keeps"]["shares"]["later"] = serde_json::json!("/l");
+        let read: Answer = serde_json::from_value(more).expect("a later node's answer reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            known,
+            "what this build doesn't know is passed over, and the rest is kept"
+        );
+    }
+
     #[test]
     fn a_relay_no_key_proved_says_nothing_of_it_so_an_older_node_reads_it() {
         let start = |proven| Request::Relayed {
