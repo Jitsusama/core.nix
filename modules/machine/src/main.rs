@@ -2296,9 +2296,16 @@ fn acted(shared: &Shared, id: &Value, act: &str, said: &Value) -> Value {
         }
         "brightness" => {
             let aimed = screen_acts::aimed(&lock(&shared.reader).root, said);
-            if let Err(unlit) =
-                aimed.and_then(|(device, steps)| screen_acts::brighten(&device, steps))
-            {
+            let set = aimed.and_then(|(device, steps)| {
+                // Naming none, it's the panel, which the backlight program
+                // writes where it runs.
+                let share = said["share"].as_u64().unwrap_or_default();
+                if said["device"].as_str().is_none() && screen_acts::pick(share)? {
+                    return Ok(());
+                }
+                screen_acts::brighten(&device, steps)
+            });
+            if let Err(unlit) = set {
                 return error(id, unlit.code, &unlit.message);
             }
             read(shared, &HashSet::from(["backlight".to_owned()]), &[]);

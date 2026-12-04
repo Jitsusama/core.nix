@@ -20,7 +20,11 @@
 //! this file reads and writes what it decides.
 //!
 //! Whatever else writes the brightness, which is Joel with the keys, teaches
-//! the curve: that brightness, in this light, is the one he wants. The first
+//! the curve: that brightness, in this light, is the one he wants. His keys
+//! and the shell's Screens ask the daemon to write it, over the session's
+//! bus (switch.rs, pick.rs), so a pick waits for a step on its way rather
+//! than being written over by it; one written by anything else is heard
+//! as a pick too. The first
 //! light heard teaches it the brightness the screen already has, so starting
 //! never changes the screen. Every pick is also written to
 //! $XDG_RUNTIME_DIR/backlight-chosen, which the shell's brightness bar
@@ -98,6 +102,7 @@ mod light;
 mod monitor;
 mod night;
 mod panel;
+mod pick;
 mod screen;
 mod steer;
 mod switch;
@@ -452,7 +457,10 @@ async fn run(
         lid: Lid::default(),
     };
     // Held for as long as the daemon runs, since it holds the switch's name.
-    let (_switch_bus, mut said, mut said_night) = backlight.serve_switch().await;
+    let (_switch_bus, said) = backlight.serve_switch().await.unzip();
+    let (mut said, mut said_night, mut picks) = said.map_or((None, None, None), |said| {
+        (said.follows, said.night, Some(said.picks))
+    });
     // Heard before they're looked for, so a sensor set up between isn't
     // missed.
     let mut sensors = hear_sensors();
@@ -479,6 +487,9 @@ async fn run(
                 changed?;
                 backlight.screen_changed()?;
             }
+            // Heard here, in the loop's turn, so a pick is written only
+            // once the step before it has landed (pick.rs).
+            asked = picked(&mut picks) => answer(&mut backlight, asked).await,
             lux = light(&mut readings) => {
                 backlight.heard(lux?);
                 look_for_warmth(&mut warm, &mut backlight);
@@ -506,6 +517,27 @@ async fn run(
         }
         monitors.follow(backlight.screen.level_of(backlight.seen));
     }
+}
+
+/// Waits for the next brightness Joel picks through the bus, or forever
+/// where nobody can pick one, or once the bus can send no more.
+async fn picked(
+    picks: &mut Option<tokio::sync::mpsc::UnboundedReceiver<switch::Asked>>,
+) -> switch::Asked {
+    if let Some(heard) = picks
+        && let Some(asked) = heard.recv().await
+    {
+        return asked;
+    }
+    *picks = None;
+    std::future::pending().await
+}
+
+/// Writes the brightness Joel `asked` for and answers him what came of it.
+async fn answer(backlight: &mut Backlight<'_>, asked: switch::Asked) {
+    let set = backlight.picked(asked.change).await;
+    // An asker gone before its answer has nothing to hear.
+    let _ = asked.answer.send(set);
 }
 
 /// Waits until a moment, or forever when there's none.
