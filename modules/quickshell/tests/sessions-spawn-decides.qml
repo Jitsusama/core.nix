@@ -6,7 +6,9 @@ pragma ComponentBehavior: Bound
 // opens told why, the one it says nothing of in three seconds opens once
 // it's ended, and the one it fails on opens as before; a saved one opens
 // at once, never asked; the hosted one, handed over twice in the list, is
-// asked of its decider once. Begun moments ago, the saved one is begun
+// asked of its decider once, and the one kept out, handed over again as
+// its decider gives it back, is asked once and begun once. Begun
+// moments ago, the saved one is begun
 // by neither a row's Reopen nor a resume, and of two Reopens of one
 // within one look only the first begins it, each counted by its start
 // against one asked after them. Then, with the harness's config saying sessions start
@@ -30,6 +32,8 @@ ShellRoot {
     property real handedAt: 0
     // Each session Sessions left alone as begun moments ago, with how.
     property var leftBegun: []
+    // What handing s-stayed over again as its decider gave it back said.
+    property string handedAgain: ""
     property var opened: ({})
     // Why Sessions said each start by its quest wasn't viewed, and the
     // name it gave each, which the launcher's foot says it by.
@@ -147,6 +151,12 @@ ShellRoot {
         // ending three seconds after, so a second ask would be written by now.
         Expect.expect("one fresh handed over twice is asked of its decider once",
             lines.filter(line => line === asked("s-hosted")).length === 1, lines.join("\n"));
+        Expect.expect("one handed over again as its decider gives it back is asked once",
+            root.handedAgain === "taken"
+                && lines.filter(line => line === asked("s-stayed")).length === 1,
+            `${root.handedAgain}\n${lines.join("\n")}`);
+        Expect.expect("and is said left alone", root.leftBegun[1] === "s-stayed reopened",
+            JSON.stringify(root.leftBegun));
         Expect.expect("a saved one is never asked", !lines.some(line => line.includes("s-saved")),
             lines.join("\n"));
         // Begun by the walk, its pi not yet saying it runs, the saved one is
@@ -162,7 +172,7 @@ ShellRoot {
         Sessions.reopen({ id: "s-twice", cwd: root.folder }, () => {});
         Sessions.reopen({ id: "s-after", cwd: root.folder }, () => {});
         Expect.expect("begun moments ago, a row's Reopen and a resume are said left alone",
-            JSON.stringify(root.leftBegun.slice(1))
+            JSON.stringify(root.leftBegun.slice(2))
                 === '["s-saved reopened","s-saved resumed"]',
             JSON.stringify(root.leftBegun));
         Expect.expect("and the row's Reopen is told its window was asked for already",
@@ -178,7 +188,9 @@ ShellRoot {
         Expect.expect("of two Reopens within one look, only the first begins it",
             spawned("s-twice").length === 1, Niri.spawns.join("\n"));
         Expect.expect("and the second is left alone once the first has begun it",
-            root.leftBegun[3] === "s-twice reopened", JSON.stringify(root.leftBegun));
+            root.leftBegun[4] === "s-twice reopened", JSON.stringify(root.leftBegun));
+        Expect.expect("the one handed back is begun once, by the walk",
+            spawned("s-stayed").length === 1, Niri.spawns.join("\n"));
         Expect.expect("the config says sessions start in pi's host", Sessions.startsHosted, "");
         Sessions.start("QEST-HOSTED", root.folder, true, "Kelp Harbour");
         Sessions.start("QEST-AWAY", root.folder, false);
@@ -317,6 +329,14 @@ ShellRoot {
 
         function onLeftBegun(id, done) {
             root.leftBegun = root.leftBegun.concat([`${id} ${done}`]);
+        }
+
+        // The one kept out of a host is handed over again as its decider
+        // gives it back, before the walk has begun it.
+        function onDecidedWindow(id) {
+            if (id === "s-stayed" && root.handedAgain === "")
+                root.handedAgain = Sessions.handedOver(JSON.stringify({ sessions: [
+                    root.one("s-stayed", true)] }));
         }
 
         function onUnhosted(session, why) {

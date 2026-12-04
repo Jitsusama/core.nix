@@ -1137,6 +1137,19 @@ QtObject {
                 2000), "begins");
         expect("one another ask looks for waits for it",
             Reopening.beginAsked("s-c", { begun: {}, beginning: ["s-c"] }, 2000), "waits");
+        // The walk is let past a mark only by the decider's give-back since
+        // it, never by what its entry carries, as a restore list's could.
+        expect("the walk leaves alone one begun moments ago, whatever its entry says",
+            Reopening.walkBegins({ id: "s-a", decided: true }, { begun: begunOnes,
+                handedBack: {} }, 2000), false);
+        expect("one its decider gave back since it was begun is begun",
+            Reopening.walkBegins({ id: "s-a" }, { begun: begunOnes, handedBack: { "s-a": 1500 } },
+                2000), true);
+        expect("one begun since its give-back is left alone again",
+            Reopening.walkBegins({ id: "s-b" }, { begun: begunOnes, handedBack: { "s-b": 1500 } },
+                2100), false);
+        expect("one never begun is begun",
+            Reopening.walkBegins({ id: "s-c" }, { begun: begunOnes, handedBack: {} }, 2000), true);
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions
