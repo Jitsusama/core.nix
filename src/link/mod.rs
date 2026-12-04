@@ -543,7 +543,7 @@ async fn run_paced(
             }
         }),
         gates,
-        outbox: outbox::Outbox::new(pace),
+        outbox: outbox::Outbox::new(pace, &other.machine),
         other: other.machine.clone(),
         said: other,
         reach,
