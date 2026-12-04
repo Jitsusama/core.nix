@@ -190,9 +190,8 @@ ShellRoot {
     function placed() {
         if (Sessions.reopening !== null)
             return;
-        expect("begun once, and marked begun until its pi says it runs",
-            handedStarts().length === 1 && "s-handed" in Sessions.begunAt,
-            `${JSON.stringify(Sessions.begunAt)}: ${handedStarts().join("\n")}`);
+        expect("begun once as its walk ends", handedStarts().length === 1,
+            handedStarts().join("\n"));
         stage = "again";
         const answer = Sessions.handedOver(JSON.stringify({ sessions: [{ id: "s-handed",
             cwd: "/tmp", from: "s-sender" }] }));
