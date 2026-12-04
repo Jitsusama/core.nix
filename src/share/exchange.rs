@@ -1403,7 +1403,7 @@ impl Exchange {
         // so its ask is let go rather than held for the link.
         let hash = theirs.hash.as_deref().filter(|hash| is_hash(hash));
         let (Some(hash), Ok(body)) = (hash, STANDARD.decode(body)) else {
-            self.gate_refused(id, key, Refused::Hash);
+            self.gate_off_its_hash(id, key);
             return Vec::new();
         };
         match self.pieces.stage(id, key, hash, at, len, &body) {
@@ -1428,19 +1428,31 @@ impl Exchange {
     /// Takes a gate's file the worker sent whole; its deletion is no file,
     /// so it is let be.
     fn gate_file(&mut self, id: &str, key: &str, theirs: &State, body: Option<&str>) -> Vec<Say> {
-        let (Some(hash), Some(body)) = (theirs.hash.as_deref(), body) else {
+        let hash = theirs.hash.as_deref();
+        let unhashed = hash.is_some_and(|hash| !is_hash(hash));
+        if hash.is_none() || (body.is_none() && !unhashed) {
             self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
             return Vec::new();
+        }
+        let body = body.map(|body| STANDARD.decode(body));
+        let len = match &body {
+            Some(Ok(body)) => u64::try_from(body.len()).unwrap_or(u64::MAX),
+            _ => 0,
         };
-        let Ok(body) = STANDARD.decode(body) else {
-            self.gate_refused(id, key, Refused::Hash);
+        // What it may send is judged first, as a piece's is, so a push
+        // unasked, or of a quest not given, is said as that, once a link.
+        if let Err(why) = self.gate_admits(id, key, len) {
+            self.gate_turned(id, key, why);
+            return Vec::new();
+        }
+        // One under what isn't a hash, bodiless or not, or whose body won't
+        // decode, is no copy a node writes, so it is refused as one off its
+        // hash is.
+        let (Some(hash), Some(Ok(body))) = (hash.filter(|hash| is_hash(hash)), body) else {
+            self.gate_off_its_hash(id, key);
             return Vec::new();
         };
-        let len = u64::try_from(body.len()).unwrap_or(u64::MAX);
-        match self.gate_admits(id, key, len) {
-            Ok(_) => self.gate_whole(id, key, hash, &body),
-            Err(why) => self.gate_turned(id, key, why),
-        }
+        self.gate_whole(id, key, hash, &body);
         Vec::new()
     }
 
@@ -1461,18 +1473,9 @@ impl Exchange {
     /// outbox's copy of that hash isn't asked for again.
     fn gate_whole(&mut self, id: &str, key: &str, hash: &str, body: &[u8]) {
         let asked = (id.to_owned(), key.to_owned());
-        let said_held = self
-            .gate_wanted
-            .get(&asked)
-            .map(|crossing| crossing.hash.clone());
-        if content(body).hash != hash || said_held.as_deref().is_some_and(|held| held != hash) {
-            let outbox = gate::kind(key) == "outbox";
-            if let Some(held) = said_held.filter(|_| outbox)
-                && self.outbox_failed.len() < OUTBOX_SAID_AT_MOST
-            {
-                self.outbox_failed.insert(asked, held);
-            }
-            self.gate_refused(id, key, Refused::Hash);
+        let said_held = self.gate_wanted.get(&asked).map(|crossing| &crossing.hash);
+        if content(body).hash != hash || said_held.is_some_and(|held| held != hash) {
+            self.gate_off_its_hash(id, key);
             return;
         }
         match gate::take_from(&self.places.scratch, id, key, &self.other, body) {
@@ -1490,6 +1493,24 @@ impl Exchange {
             }
             Err(why) => self.gate_refused(id, key, why),
         }
+    }
+
+    /// Refuses the gate's file `key` of quest `id`, come off the hash its
+    /// worker said as it was asked for, whole, in a piece, or under what
+    /// isn't a hash. An outbox's copy of that hash isn't asked for again,
+    /// since asking again brings the same, and what was staged of it goes,
+    /// as nothing finishes it.
+    fn gate_off_its_hash(&mut self, id: &str, key: &str) {
+        drop_staged(&self.pieces, id, key);
+        let asked = (id.to_owned(), key.to_owned());
+        if gate::kind(key) == "outbox"
+            && self.outbox_failed.len() < OUTBOX_SAID_AT_MOST
+            && let Some(crossing) = self.gate_wanted.get(&asked)
+        {
+            let held = crossing.hash.clone();
+            self.outbox_failed.insert(asked, held);
+        }
+        self.gate_refused(id, key, Refused::Hash);
     }
 
     /// Says why the gate's file `key` of quest `id` isn't taken from the
@@ -2228,6 +2249,9 @@ impl Exchange {
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
+        self.untrue.retain(|(quest, _), _| quest != id);
+        self.told_untrue.retain(|(quest, _)| quest != id);
+        self.beside_as.retain(|(quest, _), _| quest != id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
@@ -3397,11 +3421,12 @@ impl Exchange {
             }
         }
         // A sender with no body to send, its file gone or linked, isn't
-        // doubted: only a body that misses its hash is.
+        // doubted: only a body that misses its hash is, and one said under
+        // what isn't a hash, with a body or none, which no node writes.
         let untrue = theirs
             .hash
             .as_ref()
-            .filter(|hash| body.is_some_and(|body| content(body).hash != **hash))
+            .filter(|hash| !is_hash(hash) || body.is_some_and(|body| content(body).hash != **hash))
             .cloned();
         let taken = self.take_whole(id, key, theirs, body, mode);
         // One asked for that can't be taken is still waited on, and asked
@@ -9035,6 +9060,12 @@ mod tests {
                 })
                 .expect("heron hears a piece under what isn't a hash");
             assert!(!asked(&said), "it isn't asked again: {said:?}");
+            // Its ask let go at once, it holds none of the quest's turns
+            // until the other end next speaks (round 8 F143).
+            assert!(
+                !far.waited_on().contains(&(QUEST, key.as_str())),
+                "nor waited on once its piece comes"
+            );
         }
         let said = far
             .hear(Say::Holds {
@@ -10605,5 +10636,262 @@ mod tests {
         let told = near.findings();
         assert!(told.is_empty(), "nor told again once it comes: {told:?}");
         assert_eq!(written(&beside_at), before, "nor written beside again");
+    }
+
+    /// heron, asking skiff for its sums on a quest link, and the sums' key.
+    fn sums_asked(skiff: &Machine, heron: &Machine) -> (Exchange, Exchange, String) {
+        skiff.write("attachments/SHA256SUMS", "aaaa\n");
+        share(skiff, QUEST);
+        heron.write("README.md", "---\nparent: null\n---\n");
+        let (mut near, mut far) = (skiff.exchange(heron), heron.exchange(skiff));
+        near.watch.hear_anything();
+        let (mut wants, mut held) = (Vec::new(), None);
+        for say in near.look().expect("skiff looks") {
+            if let Say::Holds { files, .. } = &say {
+                held = files
+                    .keys()
+                    .find(|key| key.ends_with("SHA256SUMS"))
+                    .cloned();
+            }
+            wants.extend(far.hear(say).expect("heron hears"));
+        }
+        let key = held.expect("skiff says it holds the sums");
+        assert!(
+            wants
+                .iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "heron asks for the sums: {wants:?}"
+        );
+        (near, far, key)
+    }
+
+    // #771 round 8 F144: an outbox piece under what isn't a hash let its
+    // ask go but kept nothing failed, so the worker's copy was asked again
+    // at each of its words, as a whole one off its hash isn't.
+    #[test]
+    fn an_outbox_piece_under_what_isnt_a_hash_is_asked_no_more() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = format!("scratch/{HANDOVER}/outbox/page.html");
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        let (first, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert!(asked(&first), "skiff asks for the page: {first:?}");
+        let piece = vec![1; usize::try_from(PIECE).expect("a size")];
+        let _ = near
+            .hear(Say::Piece {
+                quest: QUEST.to_owned(),
+                file: key.clone(),
+                state: State {
+                    hash: Some("NOT-A-HASH".to_owned()),
+                    version: Version::default(),
+                },
+                at: 0,
+                len: 3 * PIECE,
+                body: STANDARD.encode(&piece),
+                mode: None,
+            })
+            .expect("heard");
+        let (again, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert!(
+            !asked(&again),
+            "the copy it was asked under isn't asked again: {again:?}"
+        );
+        let (another, _) = heard_holding(&mut near, &["page.html"], b"another page\n");
+        assert!(asked(&another), "another copy is asked: {another:?}");
+    }
+
+    // #771 round 8 F145: a file sent bodiless under what isn't a hash, once
+    // asked for, was still waited on, though one with a body is passed over.
+    #[test]
+    fn a_bodiless_file_under_what_isnt_a_hash_is_not_waited_on() {
+        let (skiff, heron) = (Machine::new("skiff"), Machine::new("heron"));
+        let (_near, mut far, key) = sums_asked(&skiff, &heron);
+        // Nothing else asked, what can't be taken is said as the fault.
+        let said = far.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: State {
+                hash: Some("NOT-A-HASH".to_owned()),
+                version: Version::default(),
+            },
+            body: None,
+            mode: None,
+        });
+        assert!(
+            !far.waited_on().contains(&(QUEST, key.as_str())),
+            "it isn't waited on: {said:?}"
+        );
+    }
+
+    // #771 round 8 F146: a quest stopped kept its files' doubts, so shared
+    // again on the link, a file doubted before wasn't asked under its hash
+    // and its sessions weren't told of a fresh miss.
+    #[test]
+    fn a_quest_stopped_keeps_no_doubt_of_its_files() {
+        let (skiff, heron) = (Machine::new("skiff"), Machine::new("heron"));
+        let (_near, mut far, key) = sums_asked(&skiff, &heron);
+        for _ in 0..2 {
+            // Its miss is said as the fault, nothing else being asked.
+            let _ = far.hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: key.clone(),
+                state: holding(b"the sums\n"),
+                body: Some(STANDARD.encode(b"other sums\n")),
+                mode: None,
+            });
+        }
+        assert!(far.is_untrue(&(QUEST.to_owned(), key.clone()), &holding(b"the sums\n")));
+        let file = (QUEST.to_owned(), key.clone());
+        assert!(far.told_untrue.contains(&file), "its miss was told");
+        far.beside_as.insert(file, holding(b"the sums\n").hash);
+        let ledgers = heron.places.ledgers();
+        far.stop(&ledgers, QUEST, "stopped").expect("stopped");
+        let of_it = |(quest, _): &(String, String)| quest == QUEST;
+        assert!(!far.untrue.keys().any(of_it), "its doubts go");
+        assert!(!far.told_untrue.iter().any(of_it), "and what was told");
+        assert!(!far.beside_as.keys().any(of_it), "and what was put beside");
+    }
+
+    /// Whether skiff, asking tern, its worker, for an outbox page, asks for
+    /// the copy it was asked under again once tern sends `sent` of it.
+    /// Either way, the ask is let go and that copy alone kept failed, so
+    /// another copy is still asked for.
+    fn outbox_asked_again_after(sent: impl FnOnce(String) -> Say) -> bool {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = format!("scratch/{HANDOVER}/outbox/page.html");
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        let (first, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert!(asked(&first), "skiff asks for the page: {first:?}");
+        let _ = near.hear(sent(key.clone())).expect("heard");
+        let file = (QUEST.to_owned(), key.clone());
+        assert!(!near.gate_wanted.contains_key(&file), "its ask is let go");
+        assert_eq!(
+            near.outbox_failed.get(&file),
+            holding(b"a page\n").hash.as_ref(),
+            "the copy it was asked under is kept failed"
+        );
+        let (again, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        let (another, _) = heard_holding(&mut near, &["page.html"], b"another page\n");
+        assert!(asked(&another), "another copy is asked: {another:?}");
+        asked(&again)
+    }
+
+    // #776 round F11/F23: an outbox file given up mid-crossing, its next
+    // piece off, kept what was staged of it for the rest of the link, as
+    // nothing asks for it from its start again.
+    #[test]
+    fn an_outbox_crossing_given_up_keeps_nothing_staged() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = format!("scratch/{HANDOVER}/outbox/page.html");
+        let page = vec![7; usize::try_from(3 * PIECE).expect("a size")];
+        let _ = heard_holding(&mut near, &["page.html"], &page);
+        let state = holding(&page);
+        let hash = state.hash.clone().expect("a hash");
+        let piece = |at: u64, body: String| Say::Piece {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: state.clone(),
+            at,
+            len: 3 * PIECE,
+            body,
+            mode: None,
+        };
+        let first = STANDARD.encode(&page[..usize::try_from(PIECE).expect("a size")]);
+        let _ = near.hear(piece(0, first)).expect("heard");
+        assert!(
+            near.pieces.crossing(QUEST, &key, &hash),
+            "its first piece is staged"
+        );
+        let _ = near
+            .hear(piece(PIECE, "%%% not base64 %%%".to_owned()))
+            .expect("heard");
+        assert!(
+            !near.pieces.crossing(QUEST, &key, &hash),
+            "what was staged goes"
+        );
+    }
+
+    // #776 round F9/F14/F18/F21/F22: an outbox push unasked, under what
+    // isn't a hash, is said as unasked, once a link, as any unasked push
+    // is, not as off its hash once for each file.
+    #[test]
+    fn an_unasked_outbox_push_under_what_isnt_a_hash_is_said_as_unasked() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        for name in ["one.html", "two.html"] {
+            for body in [None, Some("%%% not base64 %%%".to_owned())] {
+                let _ = near.hear(Say::File {
+                    quest: QUEST.to_owned(),
+                    file: format!("scratch/{HANDOVER}/outbox/{name}"),
+                    state: State {
+                        hash: Some("NOT-A-HASH".to_owned()),
+                        version: Version::default(),
+                    },
+                    body,
+                    mode: None,
+                });
+            }
+        }
+        let unasked = Refused::Unasked.to_string();
+        assert_eq!(
+            near.outbox_said.iter().collect::<Vec<_>>(),
+            [&(String::new(), String::new(), unasked)],
+            "said once, as unasked"
+        );
+        assert!(near.outbox_failed.is_empty(), "and nothing kept failed");
+    }
+
+    // #776 round F1/F4: an outbox file whose body won't decode, whole or
+    // in a piece, keeps the copy it was asked under failed.
+    #[test]
+    fn an_outbox_body_that_wont_decode_is_asked_no_more() {
+        let whole = outbox_asked_again_after(|file| Say::File {
+            quest: QUEST.to_owned(),
+            file,
+            state: holding(b"a page\n"),
+            body: Some("%%% not base64 %%%".to_owned()),
+            mode: None,
+        });
+        assert!(!whole, "a whole one isn't asked again");
+        let piece = outbox_asked_again_after(|file| Say::Piece {
+            quest: QUEST.to_owned(),
+            file,
+            state: holding(b"a page\n"),
+            at: 0,
+            len: 3 * PIECE,
+            body: "%%% not base64 %%%".to_owned(),
+            mode: None,
+        });
+        assert!(!piece, "nor is one in pieces");
+    }
+
+    // #776 round F2: an outbox file sent bodiless under what isn't a hash
+    // let its ask go, keeping nothing failed, so it was asked again at the
+    // worker's next words.
+    #[test]
+    fn a_bodiless_outbox_file_under_what_isnt_a_hash_is_asked_no_more() {
+        let again = outbox_asked_again_after(|file| Say::File {
+            quest: QUEST.to_owned(),
+            file,
+            state: State {
+                hash: Some("NOT-A-HASH".to_owned()),
+                version: Version::default(),
+            },
+            body: None,
+            mode: None,
+        });
+        assert!(!again, "it isn't asked again");
     }
 }
