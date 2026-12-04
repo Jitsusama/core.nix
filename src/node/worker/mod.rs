@@ -471,8 +471,21 @@ impl<S: Store> Present<'_, S> {
         let session = holding.session.clone();
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
-            // What it held stays held, as its file still says.
-            self.holdings.restore(self.id, was);
+            let anothers = error.kind() == std::io::ErrorKind::PermissionDenied;
+            if anothers && was.as_ref().is_some_and(|was| was.session == session) {
+                // Its file says the session is another's, so the node no
+                // longer agrees this connection is it: the hold ends as
+                // it would with the connection, the store keeping none
+                // of it, and its next presence is judged as a first one.
+                self.holdings.restore(self.id, None);
+                let _ = self.shared.store.remove_own_presence(&session);
+                said!("a worker's hold of {session} ended: {error}");
+            } else {
+                // Any other refusal says nothing of whose the session
+                // is, and one of a session it didn't hold ends no hold:
+                // what it held stays held, as its file still says.
+                self.holdings.restore(self.id, was);
+            }
             return Err(format!("the presence of {session} isn't kept: {error}"));
         }
         if let Some(was) = was.filter(|was| was.session != session)

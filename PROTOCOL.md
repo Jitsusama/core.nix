@@ -5016,10 +5016,14 @@ Until then the session is read as the node wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. A file whose owner runs here, a parked
 one, one a pi host here woke and another machine's are each read as
-they stand, and a presence the node is refused under one is no longer
-kept, which the node says. Nor is one kept once the node writes a
-presence whose facts don't read, and with no file that reads the
-session is read as none. This is for a session that runs fenced, whose harness
+they stand. A presence refused under one ends the connection's hold
+of the session, as its close would, and the node says so: the file
+says the session is another's, so nothing is kept of it, and the
+connection's next presence is judged as a first one. A presence
+refused for any other reason, as one whose facts don't read is,
+leaves what the connection held, and what is read of it, as it was.
+With no file that reads the session is read as none.
+This is for a session that runs fenced, whose harness
 keeps its mesh folder in the node's. The harness writes the same file
 a moment before the node does, naming its own process as its fence
 numbers it, which is none the node sees. Read in between, the session

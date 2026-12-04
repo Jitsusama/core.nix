@@ -1091,13 +1091,9 @@ impl Store for Folders {
         {
             // What the node wrote before is no longer its word of the
             // session, so it never stands in once this file stands no
-            // more: the names it said may be another's by then.
-            if self.own_presences().remove(session).is_some() {
-                said!(
-                    "{session} is read by its file alone from now, which another process or \
-                     machine holds, so what was kept of it stands in no more"
-                );
-            }
+            // more: the names it said may be another's by then. The
+            // node's hold of it ends with this, so the two never part.
+            self.own_presences().remove(session);
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session another process or machine holds"),
@@ -1116,21 +1112,21 @@ impl Store for Folders {
                 "startTicks": mine.start_ticks,
             }),
         );
+        // One whose facts don't read would be read as no session, so it
+        // isn't written. That says nothing of whose the session is, so
+        // what was kept before it stands.
+        let facts = Facts::deserialize(&body).map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("the presence of {session:?} doesn't read: {error}"),
+            )
+        })?;
         let written = write_in(&presence, &file, &body);
         // Kept before the reading moves, so none made after reads the
-        // session from a file written over this one. One whose facts
-        // don't read is read as no session, so none kept before it stands
-        // in for it either.
+        // session from a file written over this one.
         if written.is_ok() {
-            let mut own = self.own_presences();
-            match Facts::deserialize(&body) {
-                Ok(facts) => {
-                    own.insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
-                }
-                Err(_) => {
-                    own.remove(session);
-                }
-            }
+            self.own_presences()
+                .insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
         }
         self.wrote(&file);
         written
