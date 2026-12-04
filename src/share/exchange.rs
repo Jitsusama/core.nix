@@ -612,6 +612,10 @@ pub struct Exchange {
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
     unanswered: BTreeSet<(String, String)>,
+    /// When the other end last answered an ask of this end's, with a file
+    /// or a piece of one: no ask gives its turn up until
+    /// [`ANSWERED_WITHIN`] after it.
+    answered: Option<Instant>,
     /// The hash each file the other end sent last said that its copy
     /// didn't hold, by quest and file ([`Self::doubt`]): asked once again
     /// from its start, and a second copy off the same hash isn't asked
@@ -781,7 +785,9 @@ const ASKED_AT_ONCE: usize = 8;
 
 /// How long a file asked of the other end may go unanswered before its
 /// turn goes to the next: an end that no longer shares the quest, or
-/// lost the file, says nothing back.
+/// lost the file, says nothing back. It runs from the later of the ask
+/// and the last answer to any ask of this end's, so an end that answers
+/// slowly, each ask behind others, keeps its turns.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 
 /// How long a file sent in pieces, hashed again as its first piece was
@@ -906,6 +912,7 @@ impl Exchange {
             to_want: BTreeMap::new(),
             ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
+            answered: None,
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
@@ -3213,7 +3220,8 @@ impl Exchange {
     }
 
     /// Gives up the turn of each file asked of the other end that went
-    /// unanswered for [`ANSWERED_WITHIN`], and asks for the next of each
+    /// unanswered for [`ANSWERED_WITHIN`], the other end answering no
+    /// other ask in that time either, and asks for the next of each
     /// quest's in its place. One given up is still waited on, and asked
     /// again only as the other end next says it holds it, as an ask
     /// unanswered always was.
@@ -3227,7 +3235,12 @@ impl Exchange {
         let gone: Vec<(String, String)> = self
             .wanted
             .iter()
-            .filter(|(_, asked)| now.duration_since(**asked) >= ANSWERED_WITHIN)
+            .filter(|(_, asked)| {
+                let since = self
+                    .answered
+                    .map_or(**asked, |answered| answered.max(**asked));
+                now.saturating_duration_since(since) >= ANSWERED_WITHIN
+            })
             .map(|(file, _)| file.clone())
             .collect();
         if !gone.is_empty() {
@@ -3437,6 +3450,7 @@ impl Exchange {
             if !asked && !lapsed {
                 return Ok(Vec::new());
             }
+            self.answered = Some(Instant::now());
             let again = self.doubt(id, key, hash.to_owned(), !asked);
             let mut next = self.ask_more(id);
             next.extend(again);
@@ -3462,7 +3476,9 @@ impl Exchange {
                 let stride = u64::try_from(body.len()).unwrap_or(u64::MAX);
                 let ahead = self.ahead_of(&file, (at, stride), lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
-                    self.wanted.insert(file, Instant::now());
+                    let now = Instant::now();
+                    self.wanted.insert(file, now);
+                    self.answered = Some(now);
                 }
                 Ok(asked_after(at, next, stride, ahead)
                     .take_while(|from| *from < len)
@@ -3518,6 +3534,9 @@ impl Exchange {
         let file = (id.to_owned(), key.to_owned());
         let asked = self.wanted.remove(&file).is_some();
         let lapsed = self.unanswered.remove(&file);
+        if asked || lapsed {
+            self.answered = Some(Instant::now());
+        }
         // Said again while its ask was on its way, it was queued again,
         // and taken now it needn't be asked a second time.
         if let Some(queued) = self.to_want.get_mut(id) {
