@@ -3,9 +3,12 @@
 //! program's, so `-v`, `--json` and `--color` there are nix's and never
 //! the kit's. Only `-h` and `--help` are still the kit's, before `--` or
 //! a word the subcommand names as its end, past which even help is the
-//! program's (docs/commands.md, A stand-in passes through).
+//! program's (docs/commands.md, A stand-in passes through). Where the
+//! words are a person's own, as a reason is, only the first of them can
+//! ask for help, so none further in is taken from what's kept.
 
 use crate::Help;
+use crate::help::AsksHelp;
 use crate::tree::{self, Cuts};
 
 /// The words split where a subcommand that hands them on is named: the
@@ -20,8 +23,8 @@ pub(crate) fn split(
     mut args: Vec<String>,
     cuts: Cuts,
 ) -> (Vec<String>, Vec<String>, bool) {
-    if let Some(ends) = &help.hands_on {
-        let helped = asks_help(&args, ends);
+    if help.hands_on.is_some() {
+        let helped = asks_help(&args, help);
         return (Vec::new(), args, helped);
     }
     if help.subs.is_empty() {
@@ -37,17 +40,23 @@ pub(crate) fn split(
         return (args, Vec::new(), false);
     };
     let theirs = args.split_off(at + 1);
-    let helped = asks_help(&theirs, handing.hands_on.as_deref().unwrap_or_default());
+    let helped = asks_help(&theirs, handing);
     (args, theirs, helped)
 }
 
-/// Whether handed words ask for help: `-h` or `--help` before `--` or any
-/// of `ends`.
-fn asks_help(words: &[String], ends: &[String]) -> bool {
-    words
-        .iter()
-        .take_while(|word| *word != "--" && !ends.contains(word))
-        .any(|word| word == "-h" || word == "--help")
+/// Whether the words `level` hands on ask for its help: `-h` or `--help`
+/// before `--` or any of its ends, or as the first of them alone where
+/// they're a person's own.
+fn asks_help(words: &[String], level: &Help) -> bool {
+    let helps = |word: &String| word == "-h" || word == "--help";
+    let ends = level.hands_on.as_deref().unwrap_or_default();
+    match level.asks_help {
+        AsksHelp::First => words.first().is_some_and(helps),
+        AsksHelp::Anywhere => words
+            .iter()
+            .take_while(|word| *word != "--" && !ends.contains(word))
+            .any(helps),
+    }
 }
 
 #[cfg(test)]
@@ -157,6 +166,44 @@ mod tests {
             });
             assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
             assert_eq!(seen, Some(words(line)), "{line} wasn't handed on whole");
+        }
+    }
+
+    #[test]
+    fn a_persons_own_words_are_kept_whole_and_only_their_first_asks_help() {
+        let keeps = Help::new("guard", "watches the disk").subcommand(
+            Help::new("add", "keeps a folder, for a reason")
+                .argument("<why>...", "the reason, kept as it's typed")
+                .keeps_words_as_typed(),
+        );
+        let ran = |line: &str| {
+            let mut seen = None;
+            let environment = Environment::of([false; 3], &[]);
+            let ending = run(&keeps, "1.0", &environment, words(line), |context| {
+                seen = Some(context.args.clone());
+                Ok(())
+            });
+            assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
+            (seen, ending.stdout)
+        };
+        for line in [
+            "add broke under -h and --help -v --json",
+            "add -- --help is what broke",
+            "add -- -h",
+        ] {
+            assert_eq!(
+                ran(line),
+                (Some(words(line)), String::new()),
+                "{line} was answered with help, or lost a word, and kept nothing"
+            );
+        }
+        for line in ["add --help", "add -h broke", "help add"] {
+            let (seen, said) = ran(line);
+            assert_eq!(seen, None, "{line} started the command");
+            assert!(
+                said.starts_with("Usage:  guard add "),
+                "{line} didn't answer add's help: {said}"
+            );
         }
     }
 

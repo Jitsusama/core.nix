@@ -10,6 +10,8 @@
 //! Long because its cases hold whole helps as text, line for line, which
 //! is the only way a layout is proven.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::failure::Exit;
@@ -53,6 +55,27 @@ pub enum Short {
     Kept,
 }
 
+/// Which of the words a subcommand hands on still ask for its help.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsksHelp {
+    /// `-h` or `--help` wherever it stands before `--` or one of the
+    /// subcommand's ends, as among a program's words.
+    Anywhere,
+    /// `-h` or `--help` as the first of them alone, one further in
+    /// being a person's own word (`Help::keeps_words_as_typed`).
+    First,
+}
+
+/// Who refuses an option a command doesn't take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refuses {
+    /// The kit, holding it to the ones it declares.
+    Kit,
+    /// The command, reading its options as the program it stands in for
+    /// does (`Help::reads_its_options`).
+    Itself,
+}
+
 /// Where a line stands when Tab wants a name its help can't spell, as
 /// the `<name>` after `eero nodes`: what a command that knows its names
 /// is asked (`Help::completes_with`).
@@ -65,6 +88,9 @@ pub struct Asked {
     pub argument: String,
     /// The names that level has taken already, in the order typed.
     pub given: Vec<String>,
+    /// How long Tab waits on the answer. One that comes later is never
+    /// heard, so a command may stop looking once it has passed.
+    pub within: Duration,
 }
 
 /// What a command answers Tab where a name goes: each name it knows
@@ -121,10 +147,15 @@ pub struct Help {
     /// given words that may be private, as a secret's name or a reason,
     /// refuses without saying it.
     pub says_words: bool,
+    /// Who refuses an option it doesn't take: the kit, but for a
+    /// stand-in for another's program (`Help::reads_its_options`).
+    pub refuses: Refuses,
     /// Where it hands every word after its name on to the program it
     /// runs, the words past which even `--help` is that program's
     /// (`handing.rs`).
     pub hands_on: Option<Vec<String>>,
+    /// Which of the words it hands on still ask for its help.
+    pub asks_help: AsksHelp,
     /// What it does typed bare: a group answers its help.
     pub bare: Bare,
     /// The heading its parent's help lists it under, in place of Commands
@@ -193,7 +224,9 @@ impl Help {
             passes: None,
             ends_done: true,
             says_words: true,
+            refuses: Refuses::Kit,
             hands_on: None,
+            asks_help: AsksHelp::Anywhere,
             bare: Bare::Acts,
             heading: None,
             usage: None,
@@ -275,9 +308,7 @@ impl Help {
     /// The same, handing every word after its name on to the program it
     /// runs, as a wrapper of nix or cargo does: the kit takes none of the
     /// shared flags there, only `-h` and `--help` before `--` or any of
-    /// `ends`, past which the words are all the program's. A subcommand
-    /// whose words are a person's own, as a reason is, hands them on to
-    /// its own reading the same way, so each is kept as typed.
+    /// `ends`, past which the words are all the program's.
     ///
     /// Given to a whole command's root, it hands on every word, its
     /// subcommands' included, so the kit answers no `--version`, reads no
@@ -288,6 +319,20 @@ impl Help {
     #[must_use]
     pub fn hands_words_on(mut self, ends: &[&str]) -> Self {
         self.hands_on = Some(ends.iter().map(|&end| end.to_owned()).collect());
+        self
+    }
+
+    /// The same, the words after its name a person's own, as a reason
+    /// is: handed on to its own reading as `hands_words_on` hands a
+    /// program's, so each is kept as typed and the kit takes no shared
+    /// flag from among them. Only `-h` or `--help` as the first of them
+    /// still asks for its help, since one further in may be a word of
+    /// the reason, which would otherwise be answered with help and never
+    /// kept. Words that open with one go after `--`.
+    #[must_use]
+    pub fn keeps_words_as_typed(mut self) -> Self {
+        self.hands_on = Some(Vec::new());
+        self.asks_help = AsksHelp::First;
         self
     }
 
@@ -367,6 +412,18 @@ impl Help {
     #[must_use]
     pub fn words_unsaid(mut self) -> Self {
         self.says_words = false;
+        self
+    }
+
+    /// The same, reading its options its own way, as a command that
+    /// stands in for another's program has to: what runs it types that
+    /// program's line, letters run together as `-pn` among them, and
+    /// waits for that program's refusal and its code. The kit refuses no
+    /// option of it or of any level under it, and still takes the ones
+    /// every command shares.
+    #[must_use]
+    pub fn reads_its_options(mut self) -> Self {
+        self.refuses = Refuses::Itself;
         self
     }
 

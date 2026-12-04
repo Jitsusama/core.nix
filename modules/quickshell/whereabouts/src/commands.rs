@@ -327,7 +327,10 @@ mod tests {
             (&["location.sock"][..], "location --help"),
             (&["location.sock", "/", "kept.json"][..], "location --help"),
             (&["location.sock", "/", "--words"][..], "location --help"),
-            (&["location.sock", "/", "--fast"][..], "location --help"),
+            (
+                &["location.sock", "/", "--fast"][..],
+                "location takes no --fast",
+            ),
             (
                 &["location.sock", "/", "--words", "--fast"][..],
                 "--words needs a value",

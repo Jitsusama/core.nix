@@ -279,3 +279,36 @@ fn now() -> i64 {
             i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use terminal_kit::{Environment, Exit};
+
+    use super::help;
+
+    // The lines its services start it with: launchd's on a Mac, which
+    // names the socket, and systemd's, handed one (home.nix). Its help
+    // declares no `serve` and no `--socket`, so the kit has to leave both
+    // to its body, or the daemon never starts.
+    #[test]
+    fn the_lines_its_services_start_it_with_reach_its_body() {
+        for line in [
+            "serve --socket /Users/someone/.local/state/daemons/system.sock",
+            "serve",
+        ] {
+            let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            let mut seen = None;
+            let environment = Environment::of([false; 3], &[]);
+            let ending = terminal_kit::run(&help(), "0", &environment, words.clone(), |context| {
+                seen = Some(context.args.clone());
+                Ok(())
+            });
+            assert_eq!(
+                (ending.exit, seen),
+                (Exit::Done, Some(words)),
+                "{line:?} didn't reach the body as typed: {}",
+                ending.stderr
+            );
+        }
+    }
+}

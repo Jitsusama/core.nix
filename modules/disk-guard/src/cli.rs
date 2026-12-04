@@ -236,12 +236,13 @@ fn keeps() -> Help {
         .subcommand(
             // Every word after `add` is the reason, a person's own, so
             // the kit takes no flag from among them: one that reads as a
-            // flag is kept as the word it was typed as.
+            // flag is kept as the word it was typed as, and only a first
+            // word of `-h` or `--help` asks for help.
             Help::new("add", "never offer what's in it, for your reason")
                 .example("disk-guard keeps ~/vms add mine", "never offer ~/vms")
                 .argument("<why>...", "your reason, kept as it's typed")
                 .exit(Exit::NotFound, "the folder isn't there")
-                .hands_words_on(&[]),
+                .keeps_words_as_typed(),
         )
         .subcommand(
             Help::new("remove", "offer what's in it again")

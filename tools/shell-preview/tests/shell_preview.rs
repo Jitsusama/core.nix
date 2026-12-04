@@ -254,7 +254,7 @@ fn an_option_it_doesnt_take_is_refused_naming_the_nearest_it_does() {
 
     assert_eq!(ran.status.code(), Some(64));
     let error = error_of(&ran);
-    assert_eq!(error["what"], "no option called --tpye", "{error}");
+    assert_eq!(error["what"], "shell-preview takes no --tpye", "{error}");
     assert_eq!(error["why"], "did you mean --type?", "{error}");
 }
 

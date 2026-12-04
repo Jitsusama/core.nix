@@ -84,7 +84,7 @@ fn a_wrong_word_is_a_usage_mistake_naming_the_nearest() {
     let cut = ran(dir.path(), &["report", "last", "week", "by", "modle"]);
     assert_eq!(cut.exit, Exit::Usage, "{}", cut.stderr);
     assert!(cut.stderr.contains("model"), "{}", cut.stderr);
-    let flag = ran(dir.path(), &["report", "--sesion", "x"]);
+    let flag = ran(dir.path(), &["budgets", "--sesion", "x"]);
     assert_eq!(flag.exit, Exit::Usage, "{}", flag.stderr);
     assert!(flag.stderr.contains("--session"), "{}", flag.stderr);
 }
@@ -207,6 +207,38 @@ fn the_sessions_are_the_week_by_session() {
         sessions.stdout, report.stdout,
         "sessions should be the report by session"
     );
+}
+
+// `--wait` is listed under `report` alone, and one reading takes it for
+// every leaf: `sessions` is the report by session, and waits as it does.
+// The kit refuses only an option no level lists, so the line still
+// starts, and where the wait has no place it's this command's reading
+// that says so, in its own words.
+#[test]
+fn wait_is_read_by_the_commands_own_reading_at_every_leaf() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let (waited, plain) = (
+        ran(dir.path(), &["sessions", "--wait", "--json"]),
+        ran(dir.path(), &["sessions", "--json"]),
+    );
+    assert_eq!(
+        (waited.exit, &waited.stdout),
+        (plain.exit, &plain.stdout),
+        "sessions --wait didn't end as sessions does: {}",
+        waited.stderr
+    );
+    for (line, reason) in [
+        (&["--wait"][..], "--wait is for a period cut one way alone"),
+        (&["budgets", "--wait"], "--wait is for reports alone"),
+    ] {
+        let refused = ran(dir.path(), line);
+        assert_eq!(refused.exit, Exit::Usage, "{line:?}: {}", refused.stderr);
+        assert!(
+            refused.stderr.contains(reason),
+            "{line:?} wasn't refused by the command's own reading: {}",
+            refused.stderr
+        );
+    }
 }
 
 // Asking a daemon that isn't running is its being unavailable, so a

@@ -320,6 +320,19 @@ are, and the corrected line to run. Only a word help lists is offered as
 nearest. It's looked for at that level first, then through the whole
 tree; with none near, the last line is the help to run.
 
+An option is the leaf's that it declares, or a level above it on the way
+down does, or its usage line spells. One that no level of the command
+declares is refused before the leaf starts, in the kit's words and never
+the command's own, with the nearest of the leaf's and of the ones every
+command takes. The kit refuses only what help can vouch is stray, since a
+command refused wrongly never starts: an option another leaf declares is
+left to the command, whose reading may take it at this leaf too. Three
+kinds of command read their options themselves: one that hands its words
+on to another program; one that stands in for another's program, which is
+typed as that program is and has to refuse as it does (the kit's
+`reads_its_options`); and one with no subcommands, after a word its help
+gives no argument for, as a daemon's `serve` shown in an example alone.
+
 The corrected line is run as it reads, so it's whole or it's a help. Whole,
 it says back everything he typed with the one word put right: an option
 before the word as much as what followed it, the form he asked for, and
@@ -432,11 +445,12 @@ declaration its help is, so the two can't differ.
   joined to its option where it's typed that way: `--color=al<Tab>`
   offers `--color=always`.
 - **A value is asked of the command**: a machine, a session, a device. It
-  answers from what it holds within a second, or offers nothing. A
-  command says it knows its names where it asks to complete
-  (`Help::completes_with`), and is asked where the line takes a name its
-  help can't spell, as the `<name>` after `eero nodes`. It gives
-  one value a line, leaving out any that holds a control character. A
+  answers from what it holds within a second, which it's told
+  (`Asked::within`), or offers nothing. A command says it knows its
+  names where it asks to complete (`Help::completes_with`), and is asked
+  where the line takes a name its help can't spell, as the `<name>`
+  after `eero nodes`. It gives one value a line, leaving out any that
+  holds a control character. A
   value may be a stranger's, as a device's name is, so it's offered
   without a character the kit draws nowhere, as one that turns a run of
   text around is, and not at all where it would begin with a dash, as
@@ -528,12 +542,14 @@ each put right in the change that makes its rule true:
 - [Only a Leaf Acts][leaf]: the commands [the waiting list][waiting]
   names under `bare`, which still act typed bare, as the launcher does,
   or answer their help there without being marked as groups;
-- [A Wrong Word][wrong]: an option. The kit refuses one beside a group
-  typed bare, and one no level takes whose value was left over as a word.
-  One a leaf doesn't take is still refused by that command's own code,
-  in its own words. And a mistyped option's last line is the help that
+- [A Wrong Word][wrong]: an option. The kit refuses one no level of the
+  command declares, but a mistyped option's last line is the help that
   lists it, where the rule gives the corrected line, so the check's
-  `wrong` point types a mistyped word and never an option;
+  `wrong` point types a mistyped word and never an option. One that
+  another leaf declares is still refused by the command's own code, in
+  its own words, until each command reads a leaf's options as its help
+  lists them. And a command whose words its help doesn't declare, as one
+  that only lists its commands, still refuses an option in its own words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
   a state's mark up themselves and so still draw it into a pipe as onto
   a terminal. The kit's own rows, notes and waits wear one on a terminal
@@ -1234,12 +1250,14 @@ It gives:
   reason may, the command reads past `--`, and the flag goes after it
   with its value, as `ask -- --why --help`. Where a subcommand's words
   are a person's own, as the reason after `disk-guard keeps FOLDER add`
-  is, it hands them on (`Help::hands_words_on`), and every word after
-  its name is kept as typed, a flag for the command going before it. A
-  command that stands in for another's program and has to take that
-  program's `-v`, as git-engine takes gitstatusd's and the clipboard
-  door's commands wl-copy's, lists it among its own options, and the kit
-  then leaves it on the line and takes `--verbose` alone;
+  is, it keeps them as typed (`Help::keeps_words_as_typed`): every word
+  after its name is kept, a flag for the command going before it, and
+  only `-h` or `--help` as the first of them asks for its help, so a
+  reason that opens with one goes after `--`. A command that stands in
+  for another's program and has to take that program's `-v`, as
+  git-engine takes gitstatusd's and the clipboard door's commands
+  wl-copy's, lists it among its own options, and the kit then leaves it
+  on the line and takes `--verbose` alone;
 - the ink decision above for each stream, the theme's colours and marks,
   and whether a line on the stream wears its mark (`Pen::marked`, and
   `Pen::lead` for the cells it takes);

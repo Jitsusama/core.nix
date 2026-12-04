@@ -339,23 +339,38 @@ mod tests {
 
     #[test]
     fn every_record_into_a_pipe_is_one_line_naming_it() {
-        let said = every(&whole(), &Pen::plain(), Room::Unbounded);
+        // Into a pipe a record wears no mark and keeps no cells for
+        // one, so each line starts at its name, its state a word.
+        let piped = Pen::plain().onto(false);
+        let said = every(&whole(), &piped, Room::Unbounded);
         let lines: Vec<&str> = said.lines().collect();
-        assert_eq!(lines[0], "system · read on laptop");
+        assert_eq!(
+            lines[0], "system · read on laptop",
+            "the first line isn't the title: {said}"
+        );
         assert!(
             lines.contains(
-                &"! machines  watch     laptop is short of memory and processor, has a filling \
+                &"machines  watch     laptop is short of memory and processor, has a filling \
                   disk, 248 GB free, runs 70 busy and 20 idle sessions"
             ),
-            "{said}"
+            "a part's line into a pipe doesn't start at its name: {said}"
         );
         assert!(
-            lines.contains(&"  network   not read  net isn't on this machine"),
-            "a part not read wears no mark and says why: {said}"
+            lines.contains(&"network   not read  net isn't on this machine"),
+            "a part not read kept a mark's cells into a pipe: {said}"
         );
         assert!(
-            lines.contains(&"! machine laptop  watch  is short of memory, runs 3 busy sessions"),
-            "each machine has its own line: {said}"
+            lines.contains(&"machine laptop  watch  is short of memory, runs 3 busy sessions"),
+            "each machine has its own line, from its first column: {said}"
+        );
+        // On a terminal the same records wear their marks.
+        let said = every(&whole(), &Pen::plain().onto(true), Room::Unbounded);
+        let lines: Vec<&str> = said.lines().collect();
+        assert!(
+            lines.contains(&"  network   not read  net isn't on this machine")
+                && lines
+                    .contains(&"! machine laptop  watch  is short of memory, runs 3 busy sessions"),
+            "a terminal's records lost their marks or their cells: {said}"
         );
         assert!(
             lines.iter().any(|line| line.starts_with("network")

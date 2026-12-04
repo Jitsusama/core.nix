@@ -224,10 +224,12 @@ fn own_help() -> Help {
     .example("wl-paste --help", "what wl-paste takes")
 }
 
-/// The help of `program`, as the kit sets it.
+/// The help of `program`, as the kit sets it. Its options are read
+/// here as wl-clipboard reads them, letters run together and one it
+/// doesn't take ending 1, since what runs it expects that program.
 fn help(program: Program) -> Help {
     let failed = "the door refused, or couldn't be reached; it says why";
-    match program {
+    let help = match program {
         Program::Copy => Help::new(
             "wl-copy",
             "copies the text given, or else stdin, through the fence's clipboard door",
@@ -260,7 +262,8 @@ fn help(program: Program) -> Help {
         .option("-v", "its version")
         .example("wl-paste -p -n", "writes the primary selection as it is")
         .exit(Exit::Failed, failed),
-    }
+    };
+    help.reads_its_options()
 }
 
 /// What a command line asks of `program`, or what's wrong with it.

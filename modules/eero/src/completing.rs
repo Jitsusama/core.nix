@@ -75,6 +75,7 @@ mod tests {
             path: words(path),
             argument: "<name>".to_owned(),
             given: words(given),
+            within: std::time::Duration::from_secs(1),
         };
         let record = || serde_json::from_str(MODEL).ok();
         let named = known(&commands::help(), &asked, record);
@@ -121,6 +122,7 @@ mod tests {
             path: vec![path.to_owned()],
             argument: "<name>".to_owned(),
             given: Vec::new(),
+            within: std::time::Duration::from_secs(1),
         };
         let unread = || panic!("the record was read for no name");
         let views = known(&commands::help(), &asked("watch"), unread);

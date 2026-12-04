@@ -3,6 +3,8 @@
 
 use super::*;
 
+/// An option a leaf doesn't take.
+mod options;
 /// What a line wears on each stream.
 mod streams;
 

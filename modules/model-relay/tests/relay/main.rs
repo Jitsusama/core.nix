@@ -3705,24 +3705,35 @@ async fn leaving_idle_held_by_a_silent_pi(origin: &Origin) -> (Relay, Vec<UnixSt
 fn flags_it_no_longer_takes_and_counts_out_of_range_are_refused_as_usage() {
     let folder = tempfile::tempdir().expect("a folder for the socket");
     let socket = folder.path().join("agents.sock");
-    for (flag, why) in [
+    // A flag it no longer takes is refused by the kit, in the kit's
+    // words, where the relay is built on a kit that refuses a leaf's
+    // option, and by the relay's own reading, in its words, on an older
+    // one, as the kit its package pins may be. Either names the flag.
+    let cases: [([&str; 2], &[&str]); 5] = [
         (
             ["--stand-down-for", "10"],
-            "no flag called --stand-down-for",
+            &[
+                "model-relay takes no --stand-down-for",
+                "no flag called --stand-down-for",
+            ],
         ),
         (
             ["--try-path-every", "30"],
-            "no flag called --try-path-every",
+            &[
+                "model-relay takes no --try-path-every",
+                "no flag called --try-path-every",
+            ],
         ),
         (
             ["--drain-within", "0"],
-            "--drain-within takes at least a second",
+            &["--drain-within takes at least a second"],
         ),
         // Past the most it takes, a machine asking for more fails the
         // relay at its start, which its module's check guards against.
-        (["--connections", "17"], "--connections takes 1 to 16"),
-        (["--connections", "0"], "--connections takes 1 to 16"),
-    ] {
+        (["--connections", "17"], &["--connections takes 1 to 16"]),
+        (["--connections", "0"], &["--connections takes 1 to 16"]),
+    ];
+    for (flag, why) in cases {
         // Taken, the relay would leave idle within a second, not as usage.
         let ran = Command::new(env!("CARGO_BIN_EXE_model-relay"))
             .arg("--socket")
@@ -3741,7 +3752,7 @@ fn flags_it_no_longer_takes_and_counts_out_of_range_are_refused_as_usage() {
         );
         // Any usage error exits so, so it's the words that say this one.
         assert!(
-            said.contains(why),
+            why.iter().any(|why| said.contains(why)),
             "{flag:?} was refused for something else: {said}"
         );
     }
