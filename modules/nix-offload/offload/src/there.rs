@@ -552,6 +552,17 @@ pub struct Ran {
 }
 
 impl Ran {
+    /// What a machine nearby ran: its sends count by what ssh says alone,
+    /// as none of them is a cloud builder's resend.
+    fn nearby(host: &str, status: i32, sent: Option<u64>) -> Self {
+        Self {
+            on: Some(host.to_owned()),
+            status,
+            sent,
+            reached: false,
+        }
+    }
+
     /// Whether ssh says it sent anything: one refused its connect or the
     /// host key says nothing. One that got through and was lost says no
     /// count, since ssh writes it only as it ends well, and a lost one
@@ -6564,12 +6575,7 @@ fn sent_nearby(
                 folder.display(),
                 machine.host
             );
-            return Ok(Ran {
-                on: Some(machine.host.clone()),
-                status: 1,
-                sent,
-                reached: false,
-            });
+            return Ok(Ran::nearby(&machine.host, 1, sent));
         }
         Some(folder) => {
             let into = unpacked();
@@ -6579,12 +6585,7 @@ fn sent_nearby(
             let status = status?;
             counted(&mut sent, &said);
             if status != 0 {
-                return Ok(Ran {
-                    on: Some(machine.host.clone()),
-                    status,
-                    sent,
-                    reached: false,
-                });
+                return Ok(Ran::nearby(&machine.host, status, sent));
             }
             copy_pinned(&folder, &machine.host, nix);
             // Built where it was unpacked, which goes once the build ends,
@@ -6619,12 +6620,7 @@ fn sent_nearby(
             machine.host,
             asked.attributes.join(" ")
         );
-        return Ok(Ran {
-            on: Some(machine.host.clone()),
-            status: UNSENT,
-            sent,
-            reached: false,
-        });
+        return Ok(Ran::nearby(&machine.host, UNSENT, sent));
     }
     let status = if asked.print {
         // What a machine nearby built comes here only signed by a key Nix
@@ -6650,12 +6646,11 @@ fn sent_nearby(
         built
     };
     counted(&mut sent, &said);
-    Ok(Ran {
-        on: Some(machine.host.clone()),
-        status: status.code().unwrap_or(UNREACHED),
+    Ok(Ran::nearby(
+        &machine.host,
+        status.code().unwrap_or(UNREACHED),
         sent,
-        reached: false,
-    })
+    ))
 }
 
 /// Runs `command` to a machine nearby, the paths it prints kept when
