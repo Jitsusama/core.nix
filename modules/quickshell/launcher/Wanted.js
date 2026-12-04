@@ -269,13 +269,18 @@ function laidAhead(card) {
 
 // What puts a laying off, for the journal, since a first Super+N that
 // still lays its rows late has no laying said before it and each cause
-// wants another fix: "" when nothing does.
+// wants another fix: "" when nothing does. A card that isn't shut is up
+// for Joel (`up`), being drawn ahead by the shell with nobody looking
+// (`drawnAhead`), or on its way down.
 function laidAheadWaits(card) {
     if (!card.warmed) {
         return "the shell is still warming";
     }
-    if (!card.shut) {
+    if (!card.shut && card.up) {
         return "the card is up";
+    }
+    if (!card.shut) {
+        return card.drawnAhead ? "the card is being drawn ahead" : "the card hasn't fallen clear";
     }
     return card.homeHeld ? "" : "home isn't held";
 }

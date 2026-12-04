@@ -2441,6 +2441,9 @@ def test_a_notice_come_to_a_shut_launcher_is_laid_before_super_n_opens_it(shell:
     shell.as_account("notify-send --expire-time=60000 'Knot' 'on screen'")
     shell.reported("shows card Knot", lambda rest: rest == "", since)
     laid = laid_since(shell, started, "onScreen", "notices")
+    # Knot's coming asked for its try in these words, which Ruff's below must not.
+    asked = shell.said_since(since)[0]
+    assert "laying ahead asked" in asked, f"Knot's coming asked for no try to lay it: {asked}"
     unmade = [place for place, rows in laid.items() if rows < 1]
     assert not unmade, f"{unmade} said laid ahead with no row made for the notice: {laid}"
     shown = shell.showing()

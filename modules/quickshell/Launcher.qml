@@ -12993,7 +12993,10 @@ Scope {
             // Clear, not `fading`, which stays set from a parting word's
             // close until the next opening, so nothing was laid after a copy.
             shut: !cardUp && parting === "" && !priming && card.opacity === 0,
-            homeHeld: homeHeld
+            homeHeld: homeHeld,
+            // Only for what a try put off says of it (Wanted.laidAheadWaits).
+            up: cardUp,
+            drawnAhead: priming
         };
         const ahead = Wanted.laidAhead(stands);
         ledDue = ahead.later;

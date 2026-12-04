@@ -1,10 +1,11 @@
 # shellcheck shell=bash
-# Sees now-pieces-have-a-way-in.sh name each of twelve pieces planted
-# with a miss and pass a thirteenth whose acts are right in shapes the pieces
+# Sees now-pieces-have-a-way-in.sh name each of fourteen pieces planted
+# with a miss and pass a fifteenth whose acts are right in shapes the pieces
 # don't write yet. The misses: a piece that shows a line with no way in
 # at all (Bare), which is the rule's first half; an act that stays, said
 # above its run past a chord's braces (Stays), under it (Under), short
-# with no value (Short), with a space before its colon (Spaced) or as
+# with no value before a comma (Short), its closing brace (Closing) or
+# its line's end (Last), with a space before its colon (Spaced) or as
 # false or something else (Either); one saying
 # no place, its run an arrow (Unsaid) or a method (Method); one whose run
 # goes into another place, named in a function's body (Elsewhere), through
@@ -117,6 +118,24 @@ Piece {
     }]
 }
 EOF
+cat > "$work/planted/Last.qml" <<'EOF'
+Piece {
+    active: true
+    readonly property bool stays: true
+    actions: [{
+        into: "notices",
+        run: shell => shell.launcher.into("notices"),
+        stays
+    }]
+}
+EOF
+cat > "$work/planted/Closing.qml" <<'EOF'
+Piece {
+    active: true
+    readonly property bool stays: true
+    actions: [{ into: "notices", run: shell => shell.launcher.into("notices"), stays }]
+}
+EOF
 cat > "$work/planted/Spaced.qml" <<'EOF'
 Piece {
     active: true
@@ -173,10 +192,11 @@ if bash "$held" "$work/planted" 2> "$work/said"; then
   exit 1
 fi
 named=$(cut -d ' ' -f 1 "$work/said" | sort -u | tr '\n' ' ')
-wrong="Bare.qml Chained.qml Either.qml Elsewhere.qml Method.qml Referred.qml Second.qml "
+wrong="Bare.qml Chained.qml Closing.qml Either.qml Elsewhere.qml Last.qml Method.qml "
+wrong+="Referred.qml Second.qml "
 wrong+="Short.qml Spaced.qml Stays.qml Under.qml Unsaid.qml "
 if [[ $named != "$wrong" ]]; then
-  echo "of the planted pieces, these failed rather than the twelve planted wrong: $named" >&2
+  echo "of the planted pieces, these failed rather than the fourteen planted wrong: $named" >&2
   cat "$work/said" >&2
   exit 1
 fi
@@ -185,9 +205,11 @@ fi
 # says of it.
 declare -A miss=(
   [Bare.qml]="with no way in"
-  [Chained.qml]="says into notices where its run goes into forYou"
+  [Chained.qml]="says into notices where its run goes into forYou ("
+  [Closing.qml]="says stays"
   [Either.qml]="says stays"
-  [Elsewhere.qml]="says into notices where its run goes into forYou"
+  [Elsewhere.qml]="says into notices where its run goes into forYou ("
+  [Last.qml]="says stays"
   [Method.qml]="says no into"
   [Referred.qml]="says stays"
   [Second.qml]="says into notices where its run goes into forYou too"

@@ -55,7 +55,7 @@ done
 for file in "$1"/[A-Z]*.qml; do
   awk -v name="$(basename "$file")" '
     BEGIN {
-      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays[ \t]*:[^,{}]*|stays[ \t]*[,}]"
+      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays[ \t]*:[^,{}]*|stays[ \t]*([,}]|$)"
       said = said "|run:[ \t]*(function[ \t]*[A-Za-z0-9_]*[ \t]*)?\\(\\)|run\\(\\)|run[ \t]*[:(]"
       said = said "|launcher\\??\\.into\\([^)]*\\)"
     }

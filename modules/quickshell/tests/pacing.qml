@@ -993,7 +993,11 @@ QtObject {
         const putOffBy = change => Wanted.laidAheadWaits(Object.assign({}, ledCard, change));
         check(failures, "a laying free to run waits on nothing", putOffBy({}), "");
         check(failures, "one put off by an open card says so",
-            putOffBy({ shut: false }), "the card is up");
+            putOffBy({ shut: false, up: true }), "the card is up");
+        check(failures, "one put off while the shell draws the card ahead says so, not that it's up",
+            putOffBy({ shut: false, drawnAhead: true }), "the card is being drawn ahead");
+        check(failures, "nor does one put off by a card on its way down",
+            putOffBy({ shut: false }), "the card hasn't fallen clear");
         check(failures, "one put off with home not held says that",
             putOffBy({ homeHeld: false }), "home isn't held");
         check(failures, "and one put off while the shell warms says that before either",
@@ -1031,6 +1035,10 @@ QtObject {
         check(failures, "asks soon after the first start the half second afresh, later ones not",
             asks.join(""), "11111110");
         check(failures, "and each is held against the first ask's time", ledAsked, 1000);
+        const askedAfter = ms => Wanted.ledAsk({ due: true, running: true, askedAt: 1000 },
+            1000 + ms).restarts;
+        check(failures, "the last ask to start it afresh comes just inside two seconds",
+            [askedAfter(1999), askedAfter(2000)].join(), "true,false");
         check(failures, "an ask with no try waited for is a first one, whenever the last was",
             JSON.stringify(Wanted.ledAsk({ due: true, running: false, askedAt: 1000 }, 9000)),
             JSON.stringify({ askedAt: 9000, restarts: true }));
