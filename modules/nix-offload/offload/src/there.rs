@@ -4624,12 +4624,18 @@ pub fn to_second(first: Option<f64>, second: &Second) -> bool {
 /// room but its slots are all taken, so the build would wait there for a
 /// slot: on 3 December 20 to 25 runs shared a first that builds 16 at
 /// once, its tasks waiting for a CPU 4% of the time, while the second
-/// stood idle. One unlent is asked for, and one standing goes while its
-/// CPUs have room; one that can't be read keeps the build on the first.
-pub fn slots_spill(second: &Second) -> bool {
+/// stood idle. One unlent is asked for, so the run that finds the first's
+/// slots taken may wait for it to stand, as one finding its CPUs full
+/// does. One standing goes while its CPUs have room and, read only then,
+/// `second_slots_full` says it has a slot free too: a second whose slots
+/// are taken would make the build wait there instead. One that can't be
+/// read keeps the build on the first.
+pub fn slots_spill(second: &Second, second_slots_full: impl FnOnce() -> bool) -> bool {
     match second {
         Second::Unlent => true,
-        Second::Stands(second) => second.is_some_and(|second| second < FULL),
+        Second::Stands(second) => {
+            second.is_some_and(|second| second < FULL) && !second_slots_full()
+        }
     }
 }
 
@@ -4647,13 +4653,19 @@ pub fn both_full(first: Option<f64>, second: &Second) -> bool {
 /// against what they saw: on 30 November the first ran past twice its
 /// cores in 104 of 107 samples, and nothing said what the runs sent
 /// there had read. Each is none when it wasn't read, as the second isn't
-/// while the first has room, or couldn't be.
+/// while the first has room, or couldn't be. A first whose CPUs had room
+/// but whose slots were all taken is marked so, since a run it sent to
+/// the second at a pressure under [`FULL`] went by its slots, not by
+/// these.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pressures {
     /// The first lent builder's.
     pub first: Option<f64>,
-    /// The second's, read only once the first is full or doesn't answer.
+    /// The second's, read only once the first is full, doesn't answer or
+    /// has every slot taken.
     pub second: Option<f64>,
+    /// Whether the first ran as many builds as it takes at once.
+    pub first_slots_full: bool,
 }
 
 impl Pressures {
@@ -6699,8 +6711,17 @@ pub fn note(
     if let Some(waited) = waited {
         line["waited"] = waited.into();
     }
-    if let Some(Pressures { first, second }) = pressures {
+    if let Some(Pressures {
+        first,
+        second,
+        first_slots_full,
+    }) = pressures
+    {
         line["pressures"] = serde_json::json!({ "first": first, "second": second });
+        // Only when set, so a line chosen by CPU alone reads as it always has.
+        if first_slots_full {
+            line["pressures"]["first_slots_full"] = true.into();
+        }
     }
     // One write of the whole line: `writeln!` on a file writes each piece
     // the line formats into on its own, and runs beside each other append
@@ -11494,20 +11515,26 @@ mod tests {
 
     #[test]
     fn a_first_with_every_slot_taken_spills_to_a_second_with_room() {
+        let unread =
+            || -> bool { panic!("the second's slots are read only when its CPUs have room") };
         assert!(
-            slots_spill(&Second::Unlent),
+            slots_spill(&Second::Unlent, unread),
             "none stands, so one is asked for"
         );
         assert!(
-            slots_spill(&Second::Stands(Some(FULL - 1.0))),
-            "one standing with CPUs to spare takes it"
+            slots_spill(&Second::Stands(Some(FULL - 1.0)), || false),
+            "one standing with CPUs and a slot to spare takes it"
         );
         assert!(
-            !slots_spill(&Second::Stands(Some(FULL))),
+            !slots_spill(&Second::Stands(Some(FULL - 1.0)), || true),
+            "one with CPUs to spare but every slot taken keeps nothing better"
+        );
+        assert!(
+            !slots_spill(&Second::Stands(Some(FULL)), unread),
             "one as full keeps nothing better"
         );
         assert!(
-            !slots_spill(&Second::Stands(None)),
+            !slots_spill(&Second::Stands(None), unread),
             "one that can't be read keeps it on the first"
         );
     }

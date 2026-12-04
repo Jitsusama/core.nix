@@ -6624,6 +6624,76 @@ fn a_build_goes_to_a_second_builder_while_the_first_is_full() {
     );
 }
 
+// On 3 December 20 to 25 runs shared a first that builds 16 at once, its
+// tasks waiting for a CPU 4% of the time, while the second stood idle. A
+// first with CPUs to spare but every slot taken sends the build to a
+// second with a slot free, and keeps it beside a second whose slots are
+// taken too, journalling that it went by slots.
+#[test]
+fn a_build_goes_to_a_second_builder_while_the_firsts_slots_are_full() {
+    let folder = tempfile::tempdir().unwrap();
+    stand_ins(folder.path(), 0);
+    let offload = folder.path().join("offload");
+    fs::create_dir(&offload).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    let more = folder.path().join("offload-more");
+    fs::create_dir(&more).unwrap();
+    fs::write(more.join("lender"), std::process::id().to_string()).unwrap();
+    fs::write(
+        more.join("store"),
+        STORE.replace("nix-offload", "nix-offload-more"),
+    )
+    .unwrap();
+    fs::write(
+        folder.path().join("pressure-nix-offload"),
+        pressure("10.00"),
+    )
+    .unwrap();
+    fs::write(
+        folder.path().join("pressure-nix-offload-more"),
+        pressure("5.00"),
+    )
+    .unwrap();
+    fs::write(folder.path().join("slots-nix-offload"), "16 16\n").unwrap();
+    let built_on = |second_slots: &str| {
+        fs::write(folder.path().join("slots-nix-offload-more"), second_slots).unwrap();
+        let _ = fs::remove_file(folder.path().join("ssh-hosts"));
+        let _ = fs::remove_file(folder.path().join("ssh-commands"));
+        let ran = there_command(folder.path(), &offload, folder.path())
+            .args(["-L", "github:o/r/abc", "checks.x.a"])
+            .env("NIX_OFFLOAD_MORE_DIR", &more)
+            .output()
+            .unwrap();
+        assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        let hosts = fs::read_to_string(folder.path().join("ssh-hosts")).unwrap();
+        let commands = fs::read_to_string(folder.path().join("ssh-commands")).unwrap();
+        let built: Vec<&str> = hosts
+            .lines()
+            .zip(commands.lines())
+            .filter(|(_, command)| command.contains("nix build"))
+            .map(|(host, _)| host)
+            .collect();
+        let journal = fs::read_to_string(folder.path().join("nix-offload/there.jsonl")).unwrap();
+        let last: serde_json::Value =
+            serde_json::from_str(journal.lines().last().unwrap()).unwrap();
+        (built.join(" "), last["pressures"].clone())
+    };
+    let (built, read) = built_on("3 16\n");
+    assert_eq!(built, "nix-offload-more", "the second has a slot free");
+    assert_eq!(
+        read,
+        serde_json::json!({ "first": 10.0, "second": 5.0, "first_slots_full": true }),
+        "a spill by slots is journalled as one"
+    );
+    let (built, read) = built_on("16 16\n");
+    assert_eq!(built, "nix-offload", "the second's slots are taken too");
+    assert_eq!(
+        read,
+        serde_json::json!({ "first": 10.0, "second": 5.0, "first_slots_full": true }),
+        "what it stayed by is journalled"
+    );
+}
+
 // A run's VM tests go where the VM builders have room, whatever the lent
 // builders' pressures said, so only what it left for a lent builder is
 // journalled with the pressures it chose that builder by.

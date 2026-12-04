@@ -1892,8 +1892,8 @@ impl Kept {
 /// The lender's folder a build goes to: `more`, the second's, while the
 /// first's builder is full or doesn't answer, as `there::to_second`
 /// decides, or runs as many builds as it takes at once, as
-/// `there::slots_spill` decides, else `first`. A build waits for the first while none stands,
-/// as it always has, but not while one stands that root doesn't vouch
+/// `there::slots_spill` decides, else `first`. A build waits for the
+/// first while none stands, as it always has, but not while one stands that root doesn't vouch
 /// for yet and the second's does: it would wait on root with the second
 /// idle. Says too whether both stand full, as `there::both_full` decides,
 /// so what's left may go to an idle VM builder instead, and the pressures
@@ -1933,6 +1933,7 @@ fn more_than(
             let read = Some(there::Pressures {
                 first: Some(waits),
                 second: there::Pressures::of_second(&second),
+                first_slots_full: false,
             });
             if there::to_second(Some(waits), &second) {
                 eprintln!(
@@ -1948,6 +1949,7 @@ fn more_than(
             let read = Some(there::Pressures {
                 first: None,
                 second: there::Pressures::of_second(&second),
+                first_slots_full: false,
             });
             if there::to_second(None, &second) {
                 eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
@@ -1962,8 +1964,13 @@ fn more_than(
             let read = Some(there::Pressures {
                 first: Some(waits),
                 second: there::Pressures::of_second(&second),
+                first_slots_full: true,
             });
-            if there::slots_spill(&second) {
+            let second_slots_full = || {
+                standing(more)
+                    .is_some_and(|store| there::full_slots(&store, scratch, "ssh").is_some())
+            };
+            if there::slots_spill(&second, second_slots_full) {
                 eprintln!(
                     "nix-offload: the lent builder runs as many builds as it takes at once, so \
                      this goes to a second"
@@ -1978,6 +1985,7 @@ fn more_than(
             Some(there::Pressures {
                 first: Some(waits),
                 second: None,
+                first_slots_full: false,
             }),
         ),
     }
