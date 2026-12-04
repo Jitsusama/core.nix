@@ -64,7 +64,11 @@ fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Me
     given.runs.declarers = vec![0, 65534];
     started(dir, 500);
     if let Some(said) = said {
-        fs::write(given.held.join("5e551011.fenced"), said).expect("its fence is said");
+        let file = given.held.join("5e551011.fenced");
+        fs::write(&file, said).expect("its fence is said");
+        // As the node writes it, whatever this run's mask.
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600))
+            .expect("its fence is the node's alone to write");
     }
     let membership = Realm {
         name: "work".to_owned(),
@@ -369,18 +373,92 @@ async fn a_hold_whose_session_has_run_strict_since_reads_as_a_strict_one() {
     for word in ["strict", "tight"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = room(dir.path(), Some("\"fence\""));
-        let mut present = client_of(&room);
-        let mut says = presence("01c3", "NEW001");
-        says["fence"] = json!(word);
-        let said = tokio::task::spawn_blocking(move || {
-            // Its connection goes with it, and its presence with that.
-            present.ask(&json!({"Presence": {"presence": says}}))
-        })
-        .await
-        .expect("the session's run");
-        assert_eq!(said, json!({"Ok": "Present"}), "it is present: {word}");
+        says_its_fence(&room, "01c3", Some(json!(word))).await;
+        reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+        // Nothing it says later loosens it (third council on #778).
+        says_its_fence(&room, "01c4", Some(json!("fence"))).await;
+        says_its_fence(&room, "01c5", None).await;
         reads_its_own_machine_alone(&room, "runs in the strict fence").await;
     }
+}
+
+/// Has a session new to `room`, in this process's hold, say `fence` of
+/// itself in the presence it sends, or say none, on a connection of its
+/// own that goes once it is present, and its presence with it.
+async fn says_its_fence(room: &Shared<Memory>, session: &'static str, fence: Option<Value>) {
+    let mut present = client_of(room);
+    let mut says = presence(session, &format!("NEW{session}"));
+    if let Some(fence) = fence {
+        says["fence"] = fence;
+    }
+    let said =
+        tokio::task::spawn_blocking(move || present.ask(&json!({"Presence": {"presence": says}})))
+            .await
+            .expect("the session's run");
+    assert_eq!(said, json!({"Ok": "Present"}), "{session} is present");
+}
+
+// The third council on #778: nothing showed a session that says the
+// fence it was started in, or none, as every session on a room says
+// with each presence, leaves its hold reading the realm.
+#[tokio::test]
+async fn a_hold_whose_session_says_no_stricter_fence_still_reads_the_realm() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let said = [
+        Some(json!("fence")),
+        Some(json!("none")),
+        Some(Value::Null),
+        None,
+    ];
+    for (fence, session) in said.into_iter().zip(["01c3", "01c4", "01c5", "01c6"]) {
+        says_its_fence(&room, session, fence.clone()).await;
+        let mut reader = client_of(&room);
+        let read = tokio::task::spawn_blocking(move || reader.ask(&json!("Sessions")))
+            .await
+            .expect("the reader's run");
+        assert!(
+            read["Ok"]["Sessions"].is_array(),
+            "its hold reads the realm after a session there says {fence:?}: {read}"
+        );
+    }
+}
+
+// The third council on #778: a connection judged before its hold's
+// session said strict went on reading the realm for as long as it
+// stayed.
+#[tokio::test]
+async fn a_connection_that_reads_already_reads_no_more_once_its_hold_says_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut wire, mut listed) = (client_of(&room), client_of(&room));
+    let (mut wire, mut listed) = tokio::task::spawn_blocking(move || {
+        let read = wire.ask(&json!("Sessions"));
+        assert!(read["Ok"]["Sessions"].is_array(), "it reads: {read}");
+        listed.ask(&json!({"id": 1, "ask": "hello"}));
+        let held = listed.ask(&json!({"id": 2, "ask": "list", "kind": "session"}));
+        assert!(held["records"].is_array(), "and lists: {held}");
+        (wire, listed)
+    })
+    .await
+    .expect("the readers' run");
+    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    tokio::task::spawn_blocking(move || {
+        let refused = wire.ask(&json!("Sessions"));
+        assert!(
+            refused["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("runs in the strict fence")),
+            "the connection that read is refused the next: {refused}"
+        );
+        let refused = listed.ask(&json!({"id": 3, "ask": "list", "kind": "session"}));
+        assert!(
+            refused["records"].is_null() && refused["error"].is_object(),
+            "and the one that listed lists no more: {refused}"
+        );
+    })
+    .await
+    .expect("the readers' run");
 }
 
 // Who asks is the process the kernel names and the hold it runs below,
@@ -448,6 +526,13 @@ async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     let open = fs::Permissions::from_mode(0o777);
     fs::set_permissions(dir.path().join("held"), open).expect("the folder is opened");
     reads_its_own_machine_alone(&room, "may be changed by another account").await;
+    // Which folder and how is the node's to know (second council).
+    let why = refused(&room, json!("Sessions")).await;
+    let folder = dir.path().to_string_lossy().into_owned();
+    assert!(
+        !why.contains(&folder),
+        "no path of the node's is told: {why}"
+    );
 }
 
 // A read of this machine's cells says how far its hold reads, so the
