@@ -5309,7 +5309,8 @@ command told that machine as `--from`, where a link of this node's
 carries it there; behind another node it isn't asked for from here,
 and the log says that too. An answer on its way once its session is
 seen on another machine is refused, as any for a session no longer
-where it asked from, never sent to the address it landed under. Its error output goes
+where it asked from, never sent to the address it landed under. Its
+error output goes
 nowhere, and the node's log names who asked, escaped, and how it went,
 never what was answered. A session on the node's own machine asks the
 person itself, so its want is left alone.
