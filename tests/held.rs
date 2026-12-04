@@ -417,9 +417,31 @@ fn a_start_whose_program_ends_at_once_says_so_to_its_starter() {
         "and its last words: {said}"
     );
 
-    // One running past the start's watch, ending by itself soon after.
-    let running = add("sleep 6");
+    // #777 round F22: the refusal names the hold, whose outcome is kept.
+    let id = said
+        .split_whitespace()
+        .find(|word| word.len() == 8 && word.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert!(id.is_some(), "it names the hold: {said}");
+
+    // #777 round F3/F8/F17: one whose program ends well at once did what
+    // it was asked, so it is started.
+    let done = add("echo done; exit 0");
+    assert!(
+        done.status.success(),
+        "one ending well is started: {}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+
+    // One running past the start's watch, killed once the test is done,
+    // as #777 round F10/F23 asks.
+    let pid = home.path().join("pid");
+    let running = add(&format!("echo $$ > '{}'; exec sleep 6", pid.display()));
     let id = String::from_utf8_lossy(&running.stdout).trim().to_owned();
+    let _running = fs::read_to_string(&pid)
+        .ok()
+        .and_then(|pid| pid.trim().parse::<i32>().ok())
+        .and_then(rustix::process::Pid::from_raw)
+        .map(Killed);
     assert!(
         running.status.success() && !id.is_empty(),
         "one still running is started: {}",
