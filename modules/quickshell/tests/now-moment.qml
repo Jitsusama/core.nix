@@ -2411,6 +2411,7 @@ ShellRoot {
         let refusedKept = null;
         let refusedSaid = null;
         let failedKept = null;
+        const footBefore = theLauncher.said;
         if (wantLook !== null) {
             theLauncher.said = [];
             agents.refuses = "answered already";
@@ -2424,6 +2425,8 @@ ShellRoot {
             failedKept = now.lookAnswers[wantLook.id]?.failed ?? null;
             now.lookAnswers = {};
             agents.refuses = "";
+            // The cases after read the foot as it stood before these.
+            theLauncher.said = footBefore;
             now.answerLook(wantLook, mergeIt);
             now.answerLook(wantLook, mergeIt);
         }
