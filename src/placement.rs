@@ -1629,9 +1629,14 @@ pub(crate) fn past_lively(lively: &Lively, room: &Room) -> Option<String> {
         .memory_available
         .filter(|&least| room.memory_available < least)
         .map(|least| {
+            // Every byte is how strictly a misshapen part reads.
+            let kept = if least == u64::MAX {
+                "every byte".to_owned()
+            } else {
+                format!("{} MiB", least >> 20)
+            };
             format!(
-                "it is kept lively, with {} MiB available at least, and has {}",
-                least >> 20,
+                "it is kept lively, with {kept} available at least, and has {}",
                 room.memory_available >> 20
             )
         })

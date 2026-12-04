@@ -2480,7 +2480,10 @@ held back by its own cap, as a capped survey of the disks, counts as
 waiting on them; where one of them says none, as a misspelt group, one
 not a name, or one not a path below that root, the machine's minute is
 read beside the rest, the stricter, and said on the node's log with
-why. Where no queue's record
+why, those not names in one line as written. A group that is gone
+while nothing runs in it reads as one that says none, since it can't
+be told from a misspelt one, so a ceiling names groups that stay, as a
+slice a unit always runs in. Where no queue's record
 is written at all, as on a room made in the cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
 from `MemAvailable` in `/proc/meminfo`, `pressure` from
@@ -2833,8 +2836,12 @@ not whole is rounded the strict way (a percent down, `memory_available`
 up), and words or a number out of range, as a percent past 100, read as
 the strictest (0
 percent, or every byte); a missing `cpu` reads as 0, and a ceiling
-that isn't an object of parts is held whole at the strictest. The log
-quotes at most 120 characters of what was declared. A node
+that isn't an object of parts is held whole at the strictest, so
+`kept_lively` is left out, or `null`, to keep none. A percent past
+100, as 100.5, reads as 0 rather than 100, which would turn its part
+off. A ceiling read strictly is one its machine is past, so where its
+node eases it, it carries work off as from any ceiling it is past. The
+log quotes at most 120 characters of what was declared. A node
 older than the field ranks it as any machine, and one older than a
 part holds the machine to the rest of its ceiling, so in a realm of
 mixed builds each part holds only for work begun on a node that reads

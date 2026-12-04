@@ -218,7 +218,7 @@ impl From<serde_json::Value> for Lively {
         };
         let percent = |key| {
             let within = |part: &u32| *part <= 100;
-            part_read(&parts, key, "a whole percent", f64::floor, within, 0)
+            part_read(&parts, key, "a whole percent", percent_under, within, 0)
         };
         Self {
             cpu: percent("cpu").unwrap_or_else(|| {
@@ -410,6 +410,17 @@ fn trees_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Tre
         .filter(|trees| trees.cut.is_absolute()))
 }
 
+/// The whole percent under `said`, the strict way to read a pressure
+/// ceiling, where it is one; past 100 none is, so it reads as the
+/// strictest rather than as 100, which would turn its part off.
+fn percent_under(said: f64) -> f64 {
+    if said > 100.0 {
+        f64::INFINITY
+    } else {
+        said.floor()
+    }
+}
+
 /// How much of what was declared a line of the node's log quotes, so a
 /// misshapen part, however long, never floods it.
 const QUOTED: usize = 120;
@@ -428,26 +439,29 @@ pub(crate) fn quoted(said: &impl std::fmt::Display) -> String {
 /// there's no list. A list in another shape is none, so its disks are
 /// read machine-wide, and a group in it that isn't a name is read as one
 /// naming none, so the machine's are read beside the rest; each is said
-/// on the node's log with why.
+/// on the node's log with why, those that aren't names in one line
+/// however many there are.
 fn groups_read(declared: Option<&serde_json::Value>) -> Vec<String> {
     match declared {
         None | Some(serde_json::Value::Null) => Vec::new(),
-        Some(serde_json::Value::Array(groups)) => groups
-            .iter()
-            .map(|group| {
-                group.as_str().map_or_else(
-                    || {
-                        said!(
-                            "a group a ceiling reads its disks from isn't a name, \
-                             so the machine's are read beside the rest: {}",
-                            quoted(group)
-                        );
-                        String::new()
-                    },
-                    str::to_owned,
-                )
-            })
-            .collect(),
+        Some(serde_json::Value::Array(groups)) => {
+            let unnamed: Vec<&serde_json::Value> =
+                groups.iter().filter(|group| !group.is_string()).collect();
+            if !unnamed.is_empty() {
+                said!(
+                    "a ceiling's io_full_from holds {} that aren't names, \
+                     so the machine's disks are read beside the rest: {}",
+                    unnamed.len(),
+                    quoted(&serde_json::Value::from(
+                        unnamed.into_iter().cloned().collect::<Vec<_>>()
+                    ))
+                );
+            }
+            groups
+                .iter()
+                .map(|group| group.as_str().unwrap_or_default().to_owned())
+                .collect()
+        }
         Some(other) => {
             said!(
                 "the groups a ceiling reads its disks from aren't a list, \
