@@ -935,8 +935,8 @@ The quest's record crosses: its README, journey, log, documents and
 attachments, never a lock, a staging file or a copy kept beside. Of its
 scratch, only the folders named cross, as `mycelium share QEST-...
 --scratch notes` names `notes`, since a scratch can hold gigabytes of
-clones and data. A folder holding more than 10,000 files or 1 GiB, or a
-file over 64 MiB, is refused when named, and so are `tmp/` and build
+clones and data. A folder holding more than 10,000 files or 4 GiB, or a
+file over 512 MiB, is refused when named, and so are `tmp/` and build
 output. Within a named folder, hidden files, links, `target/` and
 `node_modules/` stay home, and below a quest's record or scratch folder
 the node follows no link it finds as it reads or writes a file, whether
