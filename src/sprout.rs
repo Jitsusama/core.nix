@@ -2080,10 +2080,11 @@ pub(crate) mod tests {
             .map(|seed| serde_json::from_str(seed).expect("it's JSON"))
             .expect("its seed");
         assert!(
-            seed["told"]
-                .as_str()
-                .is_some_and(|said| said.contains("Within the tree you work in, work at its top")),
-            "and its seed is told it, which its harness writes its first words from: {seed}"
+            seed["told"].as_str().is_some_and(|said| {
+                said.contains("Within the tree you work in, work at its top")
+                    && told.ends_with(&format!(" {said}"))
+            }),
+            "and its seed is told all it is, which its harness writes its first words from: {seed}"
         );
     }
 
@@ -3279,6 +3280,53 @@ pub(crate) mod tests {
             ]
             .concat(),
             "one with no seed is told in its first words alone"
+        );
+    }
+
+    // A sprout begun outside the zone it asked for is told why in its seed
+    // as in its first words, and a telling too long for a seed a session
+    // reads stays in the first words alone, said on the log.
+    #[test]
+    fn a_seeded_sprout_is_told_where_it_begins_and_never_past_what_a_seed_holds() {
+        let seed_of = |start: &Start| -> serde_json::Value {
+            let seed = start
+                .command
+                .iter()
+                .find_map(|word| word.strip_prefix("QUEST_WORKFLOW_SPROUT="))
+                .expect("its seed");
+            serde_json::from_str(seed).expect("it's JSON")
+        };
+        let note = "Work in a tree of your own that has //areas/tools/wren checked out.";
+        let sprouted = start(
+            None,
+            Some(PathBuf::from("repo")),
+            &Seed::Words("tidy".to_owned()),
+            (None, Some(note)),
+            "sprout-1",
+        );
+        assert_eq!(seed_of(&sprouted.start)["told"], note, "its seed says why");
+        assert!(
+            first_text(&sprouted.start).ends_with(&format!(" {note}")),
+            "as its first words do"
+        );
+        let mut long = sprouted.start.clone();
+        let before = crate::lines::said().len();
+        let most = "w".repeat(SEED_MOST);
+        tell_too(&mut long.command, &most);
+        assert_eq!(
+            seed_of(&long)["told"],
+            note,
+            "a seed told past what a session reads stays as it was"
+        );
+        assert!(
+            first_text(&long).ends_with(&most),
+            "its first words are told"
+        );
+        assert!(
+            crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("left out of its seed")),
+            "and the log says what its seed left out"
         );
     }
 
