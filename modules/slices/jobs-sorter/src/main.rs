@@ -3187,7 +3187,8 @@ fn number<T: std::str::FromStr>(value: &str, what: &str) -> Result<T, Failure> {
 
 #[cfg(test)]
 mod settings_tests {
-    use super::settings;
+    use super::{braked_for, settings};
+    use std::path::Path;
 
     fn given(words: &str) -> Vec<String> {
         settings(words.split_whitespace().map(str::to_owned))
