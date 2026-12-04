@@ -63,37 +63,7 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
             json!({"Ok": "Carrying"}),
             "the link carries osprey's asks"
         );
-        // With the link up, so a refusal is the node's own and not a link
-        // that wasn't there: each says why, and none is handed, since the
-        // first start the link is handed below is the lend asked rightly.
-        for (refused, why, says) in [
-            (
-                json!({"quest": "QEST-20261106-AAAAAA", "id": ID}),
-                "another quest",
-                "borrows nothing for QEST-20261106-AAAAAA",
-            ),
-            (
-                json!({"quest": QEST_OF_NONE, "id": ID}),
-                "no quest's id",
-                "no lend is asked",
-            ),
-            (
-                json!({"quest": QUEST, "id": "0123abcd"}),
-                "a short id",
-                "no lend is asked",
-            ),
-            (
-                json!({"quest": QUEST, "id": ID, "machine": "kestrel"}),
-                "a machine named",
-                "not an ask of the worker socket",
-            ),
-        ] {
-            let said = Client::connect(&worker).ask(&json!({"Lend": refused}));
-            assert!(
-                said["Err"].as_str().is_some_and(|it| it.contains(says)),
-                "{why} is refused, saying {says:?}: {said}"
-            );
-        }
+        refused_with_the_link_up(&worker);
 
         let mut lending = Client::connect(&worker);
         let borrowing =
@@ -150,6 +120,41 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
     drop(present);
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+}
+
+/// Asks each lend the node refuses of its worker while the link is up,
+/// so a refusal is the node's own and not a link that wasn't there: each
+/// says why, and none is handed, since the first start the link is handed
+/// after is the lend asked rightly.
+fn refused_with_the_link_up(worker: &std::path::Path) {
+    for (refused, why, says) in [
+        (
+            json!({"quest": "QEST-20261106-AAAAAA", "id": ID}),
+            "another quest",
+            "borrows nothing for QEST-20261106-AAAAAA",
+        ),
+        (
+            json!({"quest": QEST_OF_NONE, "id": ID}),
+            "no quest's id",
+            "no lend is asked",
+        ),
+        (
+            json!({"quest": QUEST, "id": "0123abcd"}),
+            "a short id",
+            "no lend is asked",
+        ),
+        (
+            json!({"quest": QUEST, "id": ID, "machine": "kestrel"}),
+            "a machine named",
+            "not an ask of the worker socket",
+        ),
+    ] {
+        let said = Client::connect(worker).ask(&json!({"Lend": refused}));
+        assert!(
+            said["Err"].as_str().is_some_and(|it| it.contains(says)),
+            "{why} is refused, saying {says:?}: {said}"
+        );
+    }
 }
 
 #[tokio::test]

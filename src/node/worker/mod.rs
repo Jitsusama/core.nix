@@ -98,9 +98,8 @@ enum Asked {
     /// a folder within that hold's tree.
     Sprout(sprout::Sprouting),
     /// A builder borrowed of the machine this one borrows from, for the
-    /// quest the presence of the session in the hold the asking process
-    /// runs in says it works on, on a connection of its own; the kernel
-    /// names the hold, the session names its quest.
+    /// quest the asking process's session says it works on, on a
+    /// connection of its own: the kernel names its hold, its presence.
     Lend(lend::Lending),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
