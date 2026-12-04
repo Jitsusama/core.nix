@@ -738,6 +738,11 @@ mod tests {
             1,
             "a failure nobody answered went quiet while it stood"
         );
+        let asked = elsewhere(&tick(&failing_there(100_000 + REMEMBER + 600), &mut state));
+        assert!(
+            asked.is_empty(),
+            "asked again on each tick once unanswered: {asked:?}"
+        );
     }
 
     #[test]
