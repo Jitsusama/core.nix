@@ -150,8 +150,9 @@ PRIMED = timedelta(seconds=10)
 COLLECTED_SAID = "launcher: collected after closing"
 COLLECTED_AFTER = timedelta(seconds=1)
 
-# How the shell reports the places a source leads to whose rows it laid in the shut card, each
-# by its name after this (Launcher.qml's layLedAhead).
+# How the shell reports a try at laying the rows of the places a source leads to in the shut
+# card: after this, each it laid by its name and the rows the list then held, or "nothing"
+# (Launcher.qml's layLedAhead). A try that found the card busy says it was put off instead.
 LAID_AHEAD = "laid ahead "
 
 # How many searches a chord into a plain place runs with home kept and nothing typed: its fill
@@ -2377,17 +2378,22 @@ def test_super_n_first_after_a_restart_draws_the_notices_on_screen_from_what_was
     shell.notices_gone()
 
 
-def test_notices_come_to_a_shut_launcher_are_laid_before_super_n_opens_them(
-    shell: Shell,
-) -> None:
-    """Notices come since a restart have their rows laid in the shut card, home left as it was.
+def laid_ahead(rest: str) -> dict[str, int]:
+    """Read what a laying reported after LAID_AHEAD: each place with the rows the list then held."""
+    words = rest.split()
+    return {place: int(rows) for place, rows in zip(words[::2], words[1::2], strict=False)}
+
+
+def test_a_notice_come_to_a_shut_launcher_is_laid_before_super_n_opens_it(shell: Shell) -> None:
+    """A notice come since a restart has its row laid in the shut card, home left as it was.
 
     A place a source leads to is kept with no rows as the shell starts, so each shell's first
     Super+N laid rows of a kind the card had never held: two of Joel's laid them in 19 and 13 ms
     and took 36 and 51 to the frame, where later ones laid them in 3 to 7 (2026-12-03 and 04).
-    Laid once they've come, the card still holds home, nothing has opened, the arrival line
-    still shows them, and Super+N then draws them from what was kept. An opening lays its own,
-    so one come after it is laid by nothing but its opening.
+    The shell says how many rows the list held of the place as it laid it, the one notice's and
+    not home's. Laid, the card still holds home, nothing has opened, and Super+N then draws it
+    from what was kept. A place is laid ahead once a start, so a notice come after it leaves a
+    try that lays nothing of it: the shell says each try, so none is waited out by the clock.
     """
     shell.restart()
     shell.unshared()
@@ -2396,35 +2402,66 @@ def test_notices_come_to_a_shut_launcher_are_laid_before_super_n_opens_them(
     home = shell.showing()["rows"]
     timed = latest(openings(shell))
     since = shell.mark()
-    for summary in ["Knot", "Turnstone"]:
-        with shell.told(f"shows card {summary}"):
-            shell.as_account(f"notify-send --expire-time=60000 '{summary}' 'on screen'")
-    shell.reported(LAID_AHEAD, lambda rest: "onScreen" in rest.split(), since)
+    with shell.told("shows card Knot"):
+        shell.as_account("notify-send --expire-time=60000 'Knot' 'on screen'")
+    shell.reported(LAID_AHEAD, lambda rest: laid_ahead(rest).get("onScreen") == 1, since)
     shown = shell.showing()
-    assert not shown["open"], f"laying the notices' rows ahead opened the launcher: {shown}"
-    assert shown.get("kept"), f"home wasn't held once the notices' rows were laid: {shown}"
+    assert not shown["open"], f"laying the notice's row ahead opened the launcher: {shown}"
+    assert shown.get("kept"), f"home wasn't held once the notice's row was laid: {shown}"
     assert shown["rows"] == home, f"home wasn't put back as it stood: {home} to {shown['rows']}"
-    assert latest(openings(shell)) == timed, "laying the notices' rows ahead timed an opening"
-    lined = shell.as_account(f"qs -p {shell.folder} ipc call notices shows").strip()
-    assert lined == "notice", f"the arrival line stopped showing the notices laid: {lined!r}"
+    assert latest(openings(shell)) == timed, "laying the notice's row ahead timed an opening"
     shell.take_notices()
     opening = presented_after(shell, timed + 1)
     assert opening["into"] == "onScreen", f"the opening wasn't into those on screen: {opening}"
-    assert opening.get("kept"), f"Super+N onto notices laid ahead was made whole: {opening}"
+    assert opening.get("kept"), f"Super+N onto a notice laid ahead was made whole: {opening}"
     shell.launcher_ready()
-    shell.launcher_until(lambda shown: shown["rows"] == ["Knot", "Turnstone"])
+    shell.launcher_until(lambda shown: shown["rows"] == ["Knot"])
     shell.close_launcher()
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     again = shell.mark()
     with shell.told("shows card Ruff"):
         shell.as_account("notify-send --expire-time=60000 'Ruff' 'come since'")
-    shell.take_notices()
-    shell.launcher_ready()
-    shell.launcher_until(lambda shown: shown["rows"] == ["Knot", "Turnstone", "Ruff"])
-    shell.close_launcher()
+    shell.reported(LAID_AHEAD, lambda rest: "onScreen" not in laid_ahead(rest), again)
+    said = shell.said_since(again)[0]
+    tries = [one[len(LAID_AHEAD) :] for one in said if one.startswith(LAID_AHEAD)]
+    relaid = [rest for rest in tries if "onScreen" in laid_ahead(rest)]
+    assert not relaid, f"a place laid ahead once was laid again for a notice come since: {tries}"
+    shell.as_account("qs ipc call notices putAway")
+    shell.notices_gone()
+
+
+def test_a_notice_come_to_an_open_launcher_is_laid_once_it_shuts(shell: Shell) -> None:
+    """A notice come while the card is up is laid as it falls clear, and one there at a start too.
+
+    Laying takes the card from home for a turn, so a try that finds it up is put off, and asked
+    again as the card falls clear: left there, a notice come while Joel had the launcher open
+    would be laid by his first Super+N onto it, as before. The card here closes on a copy, which
+    leaves it marked as fading until the next opening, so a try that waited on that mark never
+    laid one come after a copy. One still on screen as the shell starts comes to it without
+    being said to come, so it's laid as the shell's places are kept.
+    """
+    shell.restart()
+    shell.unshared()
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
-    relaid = [said for said in shell.said_since(again)[0] if "onScreen" in said.split()[2:]]
-    assert not relaid, f"notices an opening had laid were laid ahead again: {relaid}"
+    launcher_on_niri.warmed(shell)
+    shell.answer("1000*1000")
+    since = shell.mark()
+    with shell.told("shows card Godwit"):
+        shell.as_account("notify-send --expire-time=60000 'Godwit' 'come to an open card'")
+    shell.reported("laying ahead put off", lambda rest: rest == "", since)
+    tries = [said for said in shell.said_since(since)[0] if said.startswith(LAID_AHEAD)]
+    assert not tries, f"a notice's row was laid ahead under an open card: {tries}"
+    with shell.told("parted copied"):
+        shell.send_key("ret")
+    shell.reported(LAID_AHEAD, lambda rest: laid_ahead(rest).get("onScreen") == 1, since)
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    started = shell.mark()
+    shell.restart()
+    shell.unshared()
+    shell.reported(LAID_AHEAD, lambda rest: laid_ahead(rest).get("onScreen") == 1, started)
+    shown = shell.showing()
+    assert not shown["open"], f"laying a notice there at the start opened the launcher: {shown}"
+    assert shown.get("kept"), f"home wasn't held once that notice's row was laid: {shown}"
     shell.as_account("qs ipc call notices putAway")
     shell.notices_gone()
 

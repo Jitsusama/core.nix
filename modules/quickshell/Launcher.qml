@@ -11682,9 +11682,6 @@ Scope {
             : how === "led" ? ledListing(name) : how === "kept" ? kept.matches : null;
         if (listed === null)
             return false;
-        // Its first opening lays its rows itself, so none are laid ahead.
-        if (how === "led" && listed.length > 0)
-            ledLaid[name] = true;
         // The kept steps are only the way into the place, never its rows,
         // so they're drawn under a share too.
         const steps = asNow ? [placeStep(source)] : kept.held;
@@ -12684,7 +12681,8 @@ Scope {
     // since a start took 70 to 413 ms to the frame, every later one 13 to
     // 35 (2026-11-11, read by the shell's pid). Home is held only once
     // they're kept. This is the one pass that makes rows while shut, once
-    // a start: a source changing later is caught up by the chord's fill.
+    // a start, but for the notices' laid ahead (layLedAhead): a source
+    // changing later is caught up by the chord's fill.
     // An opening meanwhile puts it off until the launcher is shut again,
     // where it carries on from the turn it reached: it stopped for good,
     // so Joel's first chord 14 s after a start made 1,328 rows and took
@@ -12929,11 +12927,10 @@ Scope {
     // shells' first Super+N onto the notices on screen laid them in 19 and
     // 13 ms, where later ones laid them in 3 to 7 (Wanted.laidAhead). So
     // its rows are laid in the shut card once a start, as soon as it lists
-    // any. Home is put back and held in the same turn, so no chord finds
-    // the card on another place, and nothing is stepped into, so the
+    // a notice. Home is put back and held in the same turn, so no chord
+    // finds the card on another place, and nothing is stepped into, so the
     // notices stay unseen, as warmLed leaves them. `ledLaid` holds which
-    // are laid since the shell started, an opening onto one counting too
-    // (intoKept), and `ledDue` whether any is still owed a try.
+    // are laid since the shell started, and `ledDue` whether a try is owed.
     readonly property var ledLaid: ({})
     property bool ledDue: true
     // What a led place lists has come (Notifications.qml's onCame), so
@@ -12941,6 +12938,15 @@ Scope {
     function ledCame() {
         ledDue = true;
         ledSoon();
+    }
+    // The notices' rows are told on a watch of their own, which may tell
+    // one after it came, so each telling asks as its coming does.
+    Connections {
+        target: root.sourcesNamed.notices ?? null
+
+        function onChanged() {
+            root.ledCame();
+        }
     }
     // Asked as the pass that keeps the places ends, as the card is drawn
     // ahead and as it falls clear too, each of which leaves it shut.
@@ -12962,16 +12968,26 @@ Scope {
             places: ledPlaces.map(name => ({ name: name, kept: !!placesKept[name],
                 laid: ledLaid[name] === true })),
             warmed: warmingDone,
-            shut: !cardUp && parting === "" && !fading && !priming,
+            // Clear, not `fading`, which stays set from a parting word's
+            // close until the next opening, so nothing was laid after a copy.
+            shut: !cardUp && parting === "" && !priming && card.opacity === 0,
             homeHeld: homeHeld
         });
         ledDue = ahead.later;
-        // One that lists nothing yet is left for the next to come.
-        const listed = ahead.lay.map(name => ({ name: name, rows: ledListing(name) ?? [] }))
-            .filter(place => place.rows.length > 0);
-        if (listed.length === 0)
+        // Each outcome is said, so a test waits on a try rather than a time.
+        if (ahead.later) {
+            Report.say("laying ahead put off");
             return;
+        }
+        // One that lists no notice yet is left for the next to come or be told.
+        const listed = ahead.lay.map(name => ({ name: name, rows: ledListing(name) ?? [] }))
+            .filter(place => Wanted.holdsNotice(place.rows));
+        if (listed.length === 0) {
+            Report.say("laid ahead nothing");
+            return;
+        }
         const began = KeyTimes.now();
+        const laid = [];
         unhold("a place's rows were being laid ahead");
         keeping = true;
         try {
@@ -12981,15 +12997,17 @@ Scope {
                 matches = place.rows;
                 current = 0;
                 ledLaid[place.name] = true;
+                // How many the list holds of it, not how many it was given.
+                laid.push({ name: place.name, rows: list.count });
             }
         } finally {
             keeping = false;
             keepHome();
         }
-        const each = listed.map(place => `${place.name}'s ${place.rows.length} rows`);
+        const each = laid.map(place => `${place.rows} rows of ${place.name}`);
         console.info(`launcher: laid ahead ${each.join(" and ")} in`
             + ` ${Math.round(KeyTimes.now() - began)} ms, home put back after them`);
-        Report.say(`laid ahead ${listed.map(place => place.name).join(" ")}`);
+        Report.say(`laid ahead ${laid.map(place => `${place.name} ${place.rows}`).join(" ")}`);
     }
 
     // Keeps a place as its chord would leave it, its rows listed whole,

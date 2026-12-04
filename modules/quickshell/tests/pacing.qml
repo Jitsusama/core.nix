@@ -963,7 +963,7 @@ QtObject {
             Object.assign({}, ledCard, change)));
         check(failures, "a shut card holding home lays each led place's rows ahead",
             laysAhead({}), JSON.stringify({ lay: ["onScreen", "notices"], later: false }));
-        check(failures, "one laid since the start, or opened, isn't laid again",
+        check(failures, "one laid since the start isn't laid again",
             laysAhead({ places: [{ name: "onScreen", kept: true, laid: true },
                 { name: "notices", kept: true, laid: false }] }),
             JSON.stringify({ lay: ["notices"], later: false }));
@@ -976,6 +976,15 @@ QtObject {
             JSON.stringify({ lay: [], later: true }));
         check(failures, "nor one home isn't held on, which laying would leave on the place",
             laysAhead({ homeHeld: false }), JSON.stringify({ lay: [], later: true }));
+        check(failures, "nor one still keeping its places, which asks again once they're kept",
+            laysAhead({ warmed: false, places: [{ name: "onScreen", kept: false, laid: false },
+                { name: "notices", kept: false, laid: false }] }),
+            JSON.stringify({ lay: [], later: true }));
+        check(failures, "a place listing a notice's row is laid for it",
+            Wanted.holdsNotice([{ name: "Knot", notice: 7 }, { name: "History" }]), true);
+        check(failures, "one listing only its History isn't, so it's laid once a notice comes",
+            Wanted.holdsNotice([{ name: "History" }]), false);
+        check(failures, "nor one listing nothing", Wanted.holdsNotice([]), false);
         check(failures, "with every place laid, a busy card owes nothing",
             laysAhead({ shut: false, places: [{ name: "onScreen", kept: true, laid: true }] }),
             JSON.stringify({ lay: [], later: false }));
