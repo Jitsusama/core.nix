@@ -1,6 +1,9 @@
 //! The record of what the train landed, and of each rider that left it
 //! without landing, a line each in `train/landed.jsonl`, which cadence
-//! reads for how long riders waited.
+//! reads for how long riders waited and whose change each landing was.
+//!
+//! A line is only ever added whole at the file's end: a room's record is
+//! carried home by a copy that takes whole lines past what it holds.
 
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -8,7 +11,7 @@ use std::path::Path;
 
 use serde_json::json;
 
-use super::{folder, riders};
+use super::{Merging, folder, riders};
 
 /// When each of `heads` boarded, in their order, or none for a rider whose
 /// file is gone or unreadable, so each slot still answers its head. Read
@@ -26,22 +29,48 @@ pub(super) fn boarded_at(root: &Path, heads: &[String]) -> Vec<Option<u64>> {
         .collect()
 }
 
-/// Keep what landed at `landed`, the heads it carried, when each boarded
-/// and how long since its run began. The run's length isn't a rider's
+/// What the record keeps of each rider of a landing, in its heads' order,
+/// each none where it can't be told, so every slot still answers its head.
+pub(super) struct Rode {
+    /// When it boarded, in seconds since the epoch.
+    boarded: Vec<Option<u64>>,
+    /// Its pull request's number.
+    pulls: Vec<Option<u64>>,
+    /// Who opened its pull request, by GitHub login.
+    authors: Vec<Option<String>>,
+}
+
+/// What the record keeps of each of `heads`, riders under `root` that the
+/// run cut as `mergings`. Read before the riders alight, which takes
+/// their files.
+pub(super) fn rode(root: &Path, mergings: &[Merging], heads: &[String]) -> Rode {
+    let cut = |head: &String| mergings.iter().find(|merging| &merging.head == head);
+    Rode {
+        boarded: boarded_at(root, heads),
+        pulls: heads
+            .iter()
+            .map(|head| cut(head).map(|merging| merging.number))
+            .collect(),
+        authors: heads
+            .iter()
+            .map(|head| cut(head).and_then(|merging| merging.author.clone()))
+            .collect(),
+    }
+}
+
+/// Keep what landed at `landed`, the heads it carried, what each `rode`
+/// as, and how long since its run began. The run's length isn't a rider's
 /// wait: one boarded behind a split waited through every run before, which
-/// only its boarding time shows.
-pub(super) fn keep_landed(
-    root: &Path,
-    landed: &str,
-    heads: &[String],
-    boarded: &[Option<u64>],
-    seconds: u64,
-) {
+/// only its boarding time shows. Its pull request and who opened it say
+/// whose change it was, which a head alone doesn't.
+pub(super) fn keep_landed(root: &Path, landed: &str, heads: &[String], rode: &Rode, seconds: u64) {
     let line = json!({
         "at": crate::state::now(),
         "landed": landed,
         "heads": heads,
-        "boarded": boarded,
+        "boarded": rode.boarded,
+        "pulls": rode.pulls,
+        "authors": rode.authors,
         "seconds": seconds,
     });
     keep(root, &line, &format!("landing at {landed}"));
