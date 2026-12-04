@@ -1,11 +1,10 @@
 //! Starting a holder in a process of its own, as `mycelium hold` does and
 //! as the node does when it is asked to start a session.
 
-use std::collections::VecDeque;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::mpsc;
 use std::time::Duration;
 
 /// How long a holder has to say it holds before it is given up on.
@@ -168,89 +167,59 @@ fn says_on_its_log(scope: Scope, by_a_node: bool) -> bool {
     scope == Scope::Apart || by_a_node
 }
 
-/// The most of its holder's own last lines on its log said of a start
-/// that ended at once, as where the holder failed before its program
-/// ran, no outcome holds them.
-const HOLDER_SAID_MOST: usize = 4;
+/// The most of a held program's last words a start that ended at once
+/// quotes to whoever started it here.
+const QUOTED_MOST: usize = 4;
 
-/// Passes each line a holder says on its standard error on to this
-/// process's own, its log, keeping the last [`HOLDER_SAID_MOST`] of them.
-fn passed_on(said: std::process::ChildStderr) -> Arc<Mutex<VecDeque<String>>> {
-    let last = Arc::new(Mutex::new(VecDeque::new()));
-    let kept = Arc::clone(&last);
-    std::thread::spawn(move || {
-        for line in io::BufReader::new(said).lines() {
-            let Ok(line) = line else { break };
-            crate::lines::tell(&line);
-            let mut kept = kept
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if kept.len() == HOLDER_SAID_MOST {
-                kept.pop_front();
-            }
-            kept.push_back(line);
-        }
-    });
-    last
-}
-
-/// What a start whose hold `id` ended within [`ENDS_AT_ONCE`] answers:
-/// how its program ended and its last words, as its holder kept them in
-/// the realm's folder of held sessions, or, where its holder ended before
-/// keeping any, how the holder ended and its own last lines on its log.
-/// One ended as asked, as `holds <id> end` asks, was started, as was one
-/// whose holder ended well keeping nothing.
+/// What a start whose hold `id` ended within [`ENDS_AT_ONCE`] answers.
+/// One ended as asked, as `holds <id> end` asks, or well, or whose holder
+/// ended well keeping nothing, was started. Any other is refused, naming
+/// the hold, whose outcome stays kept in the realm's folder of held
+/// sessions. A node's start says no more than that: its reply may go
+/// over a link, and how a held program ended, and its last words, never
+/// leave this machine ([`super::outcome`]), so the node's log alone says
+/// how it ended. One started here is told how, with its last words.
 fn ended_at_once(
     realm: &str,
     id: &str,
     status: Option<std::process::ExitStatus>,
-    last_said: Option<&Arc<Mutex<VecDeque<String>>>>,
+    by_a_node: bool,
 ) -> io::Result<String> {
-    let quoted = |lines: &mut dyn Iterator<Item = &String>| {
-        lines
-            .map(|line| format!("{line:?}"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let said = match super::outcome::read(&crate::place::held(realm), id) {
-        Ok(Some(ended)) if ended.asked => return Ok(id.to_owned()),
-        Ok(Some(ended)) if !ended.tail.is_empty() => {
-            let from = ended.tail.len().saturating_sub(HOLDER_SAID_MOST);
-            format!(
-                "it {} at once, its last words: {}",
-                ended.how(),
-                quoted(&mut ended.tail[from..].iter())
-            )
+    let (how, words) = match super::outcome::read(&crate::place::held(realm), id) {
+        Ok(Some(ended)) if ended.asked || ended.code == Some(0) => return Ok(id.to_owned()),
+        Ok(Some(ended)) => {
+            let from = ended.tail.len().saturating_sub(QUOTED_MOST);
+            let words = ended.tail[from..]
+                .iter()
+                .map(|line| format!("{line:?}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            (ended.how(), words)
         }
-        Ok(Some(ended)) => format!("it {} at once, showing nothing", ended.how()),
         // A holder that ended well keeping no outcome failed at nothing.
         Ok(None) | Err(_) if status.is_some_and(|status| status.success()) => {
             return Ok(id.to_owned());
         }
         Ok(None) | Err(_) => {
-            let how = status.map_or_else(
-                || "ended".to_owned(),
-                |status| match status.code() {
-                    Some(code) => format!("exited {code}"),
-                    None => "was killed".to_owned(),
-                },
+            let how = status.and_then(|status| status.code()).map_or_else(
+                || "its holder was killed".to_owned(),
+                |code| format!("its holder exited {code}"),
             );
-            let lines = last_said
-                .map(|last| {
-                    let last = last
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    quoted(&mut last.iter())
-                })
-                .unwrap_or_default();
-            if lines.is_empty() {
-                format!("its holder {how} at once, before its program started")
-            } else {
-                format!("its holder {how} at once, before its program started, saying: {lines}")
-            }
+            (format!("{how} before its program started"), String::new())
         }
     };
-    Err(io::Error::other(said))
+    if by_a_node {
+        said!("hold {id} {how} at once, as it was started");
+        return Err(io::Error::other(format!(
+            "hold {id} ended at once, as it was started; this machine's log says how"
+        )));
+    }
+    let words = if words.is_empty() {
+        ", showing nothing".to_owned()
+    } else {
+        format!(", its last words: {words}")
+    };
+    Err(io::Error::other(format!("hold {id} {how} at once{words}")))
 }
 impl Starter {
     /// Starts holding `command` in `folder` for `realm`, answering its id
@@ -300,12 +269,11 @@ impl Starter {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(if on_its_log {
-                Stdio::piped()
+                Stdio::inherit()
             } else {
                 Stdio::null()
             })
             .spawn()?;
-        let last_said = holder.stderr.take().map(passed_on);
         let out = holder.stdout.take();
         let (told, said) = mpsc::channel();
         std::thread::spawn(move || {
@@ -336,7 +304,7 @@ impl Starter {
             // starter as ended, not started, since the words it ended
             // with went to a window nobody had (PUR3W9 5a0dbe59).
             Ok("held") => match ends.recv_timeout(ENDS_AT_ONCE) {
-                Ok(status) => ended_at_once(realm, &id, status.ok(), last_said.as_ref()),
+                Ok(status) => ended_at_once(realm, &id, status.ok(), login),
                 Err(_) => Ok(id),
             },
             Ok("") => Err(io::Error::other("its holder ended without holding it")),
