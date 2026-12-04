@@ -712,12 +712,21 @@ def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
     (2026-11-14). A try a closing's spots landed in counts nothing of the opening's, so it's
     closed, its own spots waited for, and made again. Nor does it say home opened whole, since it
     opens no home: the line that names who opened one whole spoke of every viewer's line.
+
+    Nor does it search, which the launcher counts: emptied for the line, it searched home all the
+    same, so each source home names that had changed since it was shut made its rows for a list
+    the line hides. Joel's over swayimg made 40, of Applications, swayimg, Code and Jobs, and
+    settled 50 ms with no work named (2026-12-03, 18:32:49). Here nothing changes while it's
+    shut, so only the search shows it, said once the closed card holds home, as Joel's was.
     """
     for _ in range(REOPENINGS_TRIED):
+        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
         began = shell.mark()
         timed = latest(openings(shell))
         before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
+        searched = launcher_on_niri.searched(shell)
         opening = viewers_line_opened(shell, timed)
+        searches = launcher_on_niri.searched(shell) - searched
         after = json.loads(shell.as_account(shell.ipc("made")))["rows"]
         said, _ = shell.said_since(began)
         if not any(line.startswith(SPOTS_MADE) for line in said):
@@ -734,6 +743,7 @@ def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
     }
     assert not made, f"opening a viewer's command line, sources made rows: {made}: {opening}"
     assert opening["rows"] == 0, f"a viewer's command line made rows before its frame: {opening}"
+    assert searches == 0, f"a viewer's command line searched {searches} times: {opening}"
     whole = [
         line
         for line in shell.log.read_bytes()[began:].decode(errors="replace").splitlines()
