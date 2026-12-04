@@ -161,12 +161,11 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
         return Back::In;
     }
     let read_past = |m: &Measure| m.target.is_some() && m.past().is_some();
-    let fallen = match hold_holder(key) {
-        Some(holder) => holders_line(holder, measures).is_some_and(read_past),
-        None => {
-            let key = key.strip_prefix("hour:").unwrap_or(key);
-            measures.iter().any(|m| m.key == key && read_past(m))
-        }
+    let fallen = if let Some(holder) = hold_holder(key) {
+        holders_line(holder, measures).is_some_and(read_past)
+    } else {
+        let key = key.strip_prefix("hour:").unwrap_or(key);
+        measures.iter().any(|m| m.key == key && read_past(m))
     };
     if fallen { Back::Fallen } else { Back::Unread }
 }
