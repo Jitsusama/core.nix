@@ -10756,6 +10756,55 @@ mod tests {
         );
     }
 
+    // One that waits is held with the link alone: the store holds none
+    // of it until it is taken, so the next link's Have names none of it
+    // and the worker says it again, where one this end said it held
+    // would never come back. Said again before its sender's presence, it
+    // waits for that as the first did.
+    #[tokio::test]
+    async fn a_workers_message_waiting_as_the_link_drops_is_said_again_and_taken() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        let waits = recent(0, "SAK9FZ", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        says(&mut far_writing, &opening).await;
+        // Another session's presence after it, so it has been judged.
+        says(&mut far_writing, &[message.clone(), present("another")]).await;
+        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
+        until(&skiff, another).await;
+        assert!(skiff.message(&waits).is_none(), "one that waits is kept");
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Have { .. })).await;
+        let Some(Frame::Have { messages, .. }) = heard.last() else {
+            panic!("skiff said no Have: {heard:?}");
+        };
+        assert!(
+            !messages.contains(&waits),
+            "skiff says it holds one that only waited, so it is never said again"
+        );
+        says(&mut far_writing, &[message, present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+    }
+
     // Our round on #612 (F52): the carries told read as none where their
     // file couldn't be read, so a worker's word of a session carried to
     // it was dropped as taking that session's name, and an idle one never
