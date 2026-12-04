@@ -280,7 +280,7 @@ fn a_pushed_commit_is_checked_out_from_a_kept_mirror_and_run_by_its_own_changed_
         "fetch -q https://github.com/someone/thing +refs/heads/main:refs/heads/main abc123",
         "symbolic-ref HEAD refs/heads/main",
         "git clone -q --shared \"$HOME\"/.cache/nix-offload/changed/someone-thing.git \
-         /tmp/nix-offload-changed-$$/tree;",
+         \"${NIX_OFFLOAD_CHECKOUTS:-/tmp}\"/nix-offload-changed-$$/tree;",
         "checkout -q -B nix-offload-changed abc123",
         "CHANGED_CHECKS_HERE=1 WORK_RUNS_ELSEWHERE=1 nix run .#changed-checks -- \
          --build --system x86_64-linux",
