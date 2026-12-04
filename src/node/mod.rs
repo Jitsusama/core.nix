@@ -26443,12 +26443,19 @@ esac
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         let ledgers = places.join("state").display().to_string();
+        let state = socket.with_file_name("state").display().to_string();
+        let names_both =
+            |why: &str| why.contains("ledgers") && why.contains(&ledgers) && why.contains(&state);
         assert!(
-            said["Err"]
-                .as_str()
-                .is_some_and(|why| why.contains("ledgers") && why.contains(&ledgers)),
-            "it is refused in a line naming where the ledgers are, not answered with \
-             either folder: {said}"
+            said["Err"].as_str().is_some_and(names_both),
+            "it is refused in a line naming where the ledgers are and the state they \
+             aren't in, not answered with either folder: {said}"
+        );
+        let logged = crate::lines::said();
+        assert_eq!(
+            logged.iter().filter(|line| names_both(line)).count(),
+            1,
+            "and its log says so once, from its start: {logged:?}"
         );
     }
 
@@ -26544,29 +26551,37 @@ esac
         use std::os::unix::ffi::OsStrExt as _;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
+        // Two that can't be said, so one fixed isn't followed by the next.
         let given = Given {
             parked: dir.path().join(std::ffi::OsStr::from_bytes(b"park\xffed")),
+            waiting: PathBuf::new(),
             ..given_beside(&socket, None, None)
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
-        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         // As a line shows the byte that is no UTF-8.
-        let named = "park\u{fffd}ed";
+        let names_each = |why: &str| {
+            let parked = why.contains("parked sessions") && why.contains("park\u{fffd}ed");
+            parked && why.contains("UTF-8") && why.contains("waiting files")
+        };
+        let logged = || {
+            let said = crate::lines::said();
+            said.iter().filter(|line| names_each(line)).count()
+        };
+        // Answered anything, the node has started.
+        let _ = answers_the_line(&socket, r#"{"Nothing":{}}"#).await;
+        assert_eq!(logged(), 1, "its log says so as it starts, asked or not");
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         assert!(
-            said["Err"].as_str().is_some_and(|why| {
-                why.contains("parked sessions") && why.contains(named) && why.contains("UTF-8")
-            }),
-            "it is refused in a line naming the folder and what it holds, not hung up on: {said}"
+            said["Err"].as_str().is_some_and(names_each),
+            "it is refused in a line naming each folder and what it holds, not hung up on: \
+             {said}"
         );
         let again = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         assert_eq!(again, said, "asked again, it is refused the same");
-        let logged = crate::lines::said()
-            .iter()
-            .filter(|line| line.contains("parked sessions") && line.contains("UTF-8"))
-            .count();
         assert_eq!(
-            logged, 1,
-            "its log says so once, from its start, however often it is asked"
+            logged(),
+            1,
+            "and its log says so once, however often it is asked"
         );
     }
 
