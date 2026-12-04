@@ -65,15 +65,37 @@ pub(super) fn within_as_declared(
     zone: Option<&Path>,
     (within, launched): (Vec<String>, bool),
 ) -> Vec<String> {
-    let cut = declared.and_then(|declared| declared.trees.as_ref());
-    match (cut, zone.filter(|zone| is_a_zone(zone))) {
-        (Some(trees), Some(zone)) if launched => {
+    match cuts_for(declared, zone, launched) {
+        Some((cut, zone)) => {
             let name = crate::sprout::sprout_id();
-            let cutting = begun_in_a_tree_cut(&trees.cut, &name, zone, &[]);
+            let cutting = begun_in_a_tree_cut(cut, &name, zone, &[]);
             within.into_iter().chain(cutting).collect()
         }
-        _ => within,
+        None => within,
     }
+}
+
+/// Whether a start carrying `zone` has its tree cut, as
+/// [`within_as_declared`] cuts one, so it needs none of the folders its
+/// asker named: the cut gives it the one it works in.
+pub(super) fn cuts_a_tree(
+    declared: Option<&Declared>,
+    zone: Option<&Path>,
+    launched: bool,
+) -> bool {
+    cuts_for(declared, zone, launched).is_some()
+}
+
+/// The program `declared` cuts a tree with and the zone it cuts for, as
+/// [`within_as_declared`] has them, where it cuts one.
+fn cuts_for<'a>(
+    declared: Option<&'a Declared>,
+    zone: Option<&'a Path>,
+    launched: bool,
+) -> Option<(&'a Path, &'a Path)> {
+    let cut = declared.and_then(|declared| declared.trees.as_ref())?;
+    let zone = zone.filter(|zone| is_a_zone(zone))?;
+    launched.then_some((cut.cut.as_path(), zone))
 }
 
 /// `command`, begun in a tree called `name` that `cut` cuts for `zone`
