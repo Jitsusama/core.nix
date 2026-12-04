@@ -5944,7 +5944,10 @@ impl<S: Store> Shared<S> {
                 };
                 asking.ended(&ask);
                 let answer = secret_asks::answer(&ask.want, &line);
-                match shared.steer(&ask.address, &answer).await {
+                // The person was shown the machine it asked from, so its
+                // answer is for the session there and no other.
+                let there = Some(&ask.machine[..]);
+                match shared.steer_where(&ask.address, &answer, there).await {
                     Ok(_) => said!("the secret ask from {who} was answered"),
                     Err(error) => said!("the secret ask from {who} can't be answered: {error}"),
                 }
@@ -7710,6 +7713,18 @@ impl<S: Store> Shared<S> {
     /// so the replies carried back land where the person's launcher reads
     /// them.
     async fn steer(&self, address: &str, said: &serde_json::Value) -> Reply {
+        self.steer_where(address, said, None).await
+    }
+
+    /// Steers as [`Self::steer`] does, but where `only` names a machine,
+    /// only the session running there: one going by `address` on another
+    /// machine is refused, as what is said was meant for `only` alone.
+    async fn steer_where(
+        &self,
+        address: &str,
+        said: &serde_json::Value,
+        only: Option<&str>,
+    ) -> Reply {
         match said.get("act").and_then(serde_json::Value::as_str) {
             Some(ordered::ACT) => return self.ordered_carry(address, said).await,
             Some(ordered::ITSELF) => return self.own_carry(address, said).await,
@@ -7761,7 +7776,14 @@ impl<S: Store> Shared<S> {
         running.sort();
         running.dedup();
         let machine = match running.as_slice() {
-            [one] => one.clone(),
+            [one] => match only {
+                Some(only) if only != one => {
+                    return Err(format!(
+                        "{address} runs on {one} now, not on {only}, where it asked from"
+                    ));
+                }
+                _ => one.clone(),
+            },
             [] => {
                 return Err(sessions
                     .iter()
