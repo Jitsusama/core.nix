@@ -8273,6 +8273,73 @@ mod tests {
         assert!(shares(&skiff), "one kestrel changed since is taken up");
     }
 
+    // The council that read the kept version: a machine that changed the
+    // README before, heard the end and shares the quest no longer starts
+    // its ledger anew as it reopens it, so its README comes at its own
+    // first change, older than the version kept here, and the reopened
+    // quest was refused. What is kept names the machines that held the
+    // end, whose README under another hash is one changed since, and a
+    // quest shared again starts its README from what was kept there.
+    // Either alone lets it through.
+    #[test]
+    fn a_quest_reopened_where_its_readme_once_changed_is_taken_up() {
+        type Forgets<'a> = &'a dyn Fn(&Machine, &Machine);
+        let kept = |machine: &Machine| {
+            let shared = machine.places.state.join("shared");
+            shared.join(format!("{QUEST}.stopped"))
+        };
+        let forgets_what_it_kept = |_: &Machine, kestrel: &Machine| {
+            fs::remove_file(kept(kestrel)).expect("kestrel kept what it stopped at");
+        };
+        let forgets_who_held_the_end = |skiff: &Machine, _: &Machine| {
+            let read = fs::read(kept(skiff)).expect("skiff kept what it stopped at");
+            let mut said: serde_json::Value = serde_json::from_slice(&read).expect("read");
+            let held = said.as_object_mut().and_then(|said| said.remove("held"));
+            assert_eq!(held, Some(serde_json::json!(["kestrel"])), "who held it");
+            fs::write(kept(skiff), said.to_string()).expect("written");
+        };
+        let both_kept = |_: &Machine, _: &Machine| {};
+        let cases: [(&str, Forgets); 3] = [
+            ("both kept", &both_kept),
+            ("kestrel kept nothing", &forgets_what_it_kept),
+            (
+                "skiff kept none who held the end",
+                &forgets_who_held_the_end,
+            ),
+        ];
+        for (case, forgets) in cases {
+            let skiff = Machine::new("skiff");
+            let kestrel = Machine::new("kestrel");
+            let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
+            skiff.write("README.md", &shared_readme("active"));
+            share(&skiff, QUEST);
+            let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+            talk(&mut near, &mut far);
+            let changed = format!("{}kestrel's line\n", shared_readme("active"));
+            kestrel.write("README.md", &changed);
+            talk(&mut near, &mut far);
+            let ended = format!("{}kestrel's line\n", shared_readme("concluded"));
+            skiff.write("README.md", &ended);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            assert!(!shares(&skiff) && !shares(&kestrel), "{case}: ended");
+            forgets(&skiff, &kestrel);
+
+            let reopened = format!("{changed}reopened on kestrel\n");
+            kestrel.write("README.md", &reopened);
+            kestrel.places.offer(QUEST, &[]).expect("shared again");
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                (shares(&skiff), skiff.read("README.md")),
+                (true, Some(reopened)),
+                "{case}: skiff takes the reopened quest up"
+            );
+        }
+    }
+
     #[test]
     fn a_quest_ended_at_both_ends_and_reopened_at_one_is_taken_up_at_the_other() {
         let skiff = Machine::new("skiff");
