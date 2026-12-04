@@ -3198,8 +3198,11 @@ pub(crate) mod tests {
         use serde_json::json;
         let well = json!({"cpu": 28, "memory_available": 8_000_000_000_u64,
             "memory_full": 3, "io_full": 1});
-        let read = |said| -> Lively { serde_json::from_value(said).expect("a ceiling reads") };
-        let meant = read(well.clone());
+        let read = |said: serde_json::Value| {
+            let (lively, said) = crate::declared::ceiling_read(&said.to_string());
+            (lively.expect("kept lively"), said)
+        };
+        let (meant, _) = read(well.clone());
         // The ceiling with `part` holding nothing, so what the rest holds.
         let without = |lively: &Lively, part: &str| {
             let mut lively = lively.clone();
@@ -3259,24 +3262,28 @@ pub(crate) mod tests {
             ] {
                 let mut said = well.clone();
                 said[part] = misshapen.clone();
-                let before = crate::lines::said().len();
-                let lively = read(said);
+                let (lively, said) = read(said);
                 assert!(
-                    crate::lines::said()[before..]
-                        .iter()
-                        .any(|line| line.contains(&format!("ceiling's {part} "))),
-                    "a {part} of {misshapen} is said on the log by name"
+                    said.len() == 1 && said[0].contains(&format!("ceiling's {part} ")),
+                    "a {part} of {misshapen} is said on the log by name: {said:?}"
                 );
                 assert_eq!(
                     without(&lively, part),
                     without(&meant, part),
                     "a {part} of {misshapen} keeps the rest of the ceiling"
                 );
-                // A percent past 100 turns its part off, so it holds no
-                // less than the figure meant.
+                // A percent past 100 turns its part off, and no machine
+                // has fewer bytes than none, so either holds no less than
+                // the figure meant.
                 let most = misshapen
                     .as_f64()
-                    .filter(|most| part == "memory_available" || *most <= 100.0)
+                    .filter(|most| {
+                        if part == "memory_available" {
+                            *most >= 0.0
+                        } else {
+                            *most <= 100.0
+                        }
+                    })
                     .unwrap_or(figure);
                 for (room, available) in &rooms {
                     let ought = past_lively(&without(&meant, part), room).is_some()

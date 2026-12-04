@@ -1757,6 +1757,20 @@ mod tests {
             Some(2.2),
             "the worst of what says one where the machine says none"
         );
+        // Where no group it names reads and the machine says none either,
+        // the part holds nothing, and its line says so.
+        let before = crate::lines::said().len();
+        assert_eq!(
+            io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["gone.slice"]}"#),
+            None,
+            "no minute at all"
+        );
+        assert!(
+            crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("\"gone.slice\"") && line.contains("says none either")),
+            "said as holding nothing here, not as reading the machine's"
+        );
     }
 
     #[test]

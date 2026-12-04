@@ -1053,6 +1053,33 @@ fn trusted(entry: &Path, said: &fs::Metadata, declarers: &[u32]) -> Result<(), S
     Ok(())
 }
 
+/// The ceiling `said` reads as from a declaration of its own, and each
+/// line its read said naming that declaration, so a test reads only the
+/// lines about that ceiling, whatever others run beside it.
+#[cfg(test)]
+pub(crate) fn ceiling_read(said: &str) -> (Option<Lively>, Vec<String>) {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let file = folder.path().join("declared.json");
+    fs::write(
+        &file,
+        format!(
+            r#"{{"reach": ["internet"], "outlives": [], "costs_money": false,
+                "taints": [], "kept_lively": {said}}}"#
+        ),
+    )
+    .expect("written");
+    let before = crate::lines::said().len();
+    let declared = read(&file).expect("a ceiling spoils nothing else");
+    assert_eq!(declared.reach, ["internet"], "the rest of it stands");
+    let named = file.display().to_string();
+    let lines = crate::lines::said()[before..]
+        .iter()
+        .filter(|line| line.contains(&named))
+        .cloned()
+        .collect();
+    (declared.kept_lively, lines)
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
@@ -1845,21 +1872,88 @@ mod tests {
                 kept(28, Some(u64::MAX)),
             ),
             (r#"{"cpu": 28, "memory_available": 1.5}"#, kept(28, Some(2))),
+            (
+                r#"{"cpu": 28, "memory_available": -1}"#,
+                kept(28, Some(u64::MAX)),
+            ),
+            (
+                r#"{"cpu": 28, "memory_available": -0.5}"#,
+                kept(28, Some(u64::MAX)),
+            ),
             (r#"{"memory_available": 1024}"#, kept(0, Some(1024))),
         ] {
-            fs::write(&file, with(misshapen)).expect("written");
-            let before = crate::lines::said().len();
-            let declared = read(&file).expect("a misshapen ceiling spoils nothing else");
+            let (lively, said) = ceiling_read(misshapen);
             assert_eq!(
-                (declared.kept_lively, declared.reach),
-                (Some(read_as), vec!["internet".to_owned()]),
+                lively,
+                Some(read_as),
                 "{misshapen} holds it no less, the rest of the declaration standing"
             );
             assert!(
-                crate::lines::said().len() > before,
-                "and {misshapen} is said on the log"
+                said.len() == 1 && said[0].contains("ceiling"),
+                "and {misshapen} is said on the log, naming what declared it: {said:?}"
             );
         }
+        assert_eq!(
+            ceiling_read("null"),
+            (None, Vec::new()),
+            "a ceiling of null keeps none, without a word"
+        );
+    }
+
+    // Another machine's ceiling is its node's to say, so one heard is read
+    // without a word: the strict reading a node sends on, and one in a
+    // shape this build doesn't read.
+    #[test]
+    fn a_ceiling_heard_from_another_machine_is_read_without_a_word() {
+        let lively = |said: serde_json::Value| -> Lively {
+            serde_json::from_value(said).expect("a ceiling reads")
+        };
+        let before = crate::lines::said().len();
+        let heard =
+            lively(serde_json::json!({"cpu": "zq-heard-9", "io_full_from": ["zq-heard-9", 1]}));
+        assert_eq!(heard.cpu, 0, "held no less");
+        assert!(
+            !crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("zq-heard-9")),
+            "and said on no line here"
+        );
+        for misshapen in [
+            serde_json::json!(28),
+            serde_json::json!({"cpu": 28.5, "memory_available": "16G", "memory_full": -1,
+                "io_full": 3.5, "io_full_from": ["agents.slice", 1]}),
+        ] {
+            let strict = lively(misshapen);
+            let again = lively(serde_json::to_value(&strict).expect("it says itself"));
+            assert_eq!(again, strict, "the strict reading reads as itself");
+        }
+    }
+
+    // A part this build doesn't read holds nothing, as one older than a
+    // part does, so it is said, since a misspelt part loosens the ceiling.
+    #[test]
+    fn a_part_this_build_does_not_read_is_said() {
+        let (lively, said) = ceiling_read(r#"{"cpu": 28, "memory_ful": 3}"#);
+        assert_eq!(
+            lively.map(|lively| (lively.cpu, lively.memory_full)),
+            Some((28, None))
+        );
+        assert!(
+            said.len() == 1 && said[0].contains("memory_ful"),
+            "it is said by name: {said:?}"
+        );
+    }
+
+    // A quote is cut after it is escaped, so the most it quotes holds
+    // whatever characters the part is written in.
+    #[test]
+    fn a_quote_is_short_however_it_is_escaped() {
+        let said = quoted(&"\u{202e}".repeat(200));
+        assert!(
+            said.len() <= QUOTED + "…".len() && !said.contains('\u{202e}'),
+            "{} bytes: {said}",
+            said.len()
+        );
     }
 
     // A percent past 100 turns its part off as surely as no part does, so
@@ -1867,15 +1961,16 @@ mod tests {
     // what a misshapen part is quoted as on the log is kept short.
     #[test]
     fn a_ceiling_part_past_its_range_reads_strict_and_is_quoted_short() {
-        let lively = |said: serde_json::Value| -> Lively {
-            serde_json::from_value(said).expect("a ceiling reads")
+        let lively = |said: serde_json::Value| {
+            let (lively, said) = ceiling_read(&said.to_string());
+            (lively.expect("kept lively"), said)
         };
         for part in ["cpu", "memory_full", "io_full"] {
-            let before = crate::lines::said().len();
-            let read = lively(serde_json::json!({"cpu": 28, part: 100}));
-            assert_eq!(crate::lines::said().len(), before, "100 is a percent");
-            let read_past = lively(serde_json::json!({"cpu": 28, part: 150}));
-            let read_just_past = lively(serde_json::json!({"cpu": 28, part: 100.5}));
+            let (read, said) = lively(serde_json::json!({"cpu": 28, part: 100}));
+            assert_eq!(said, Vec::<String>::new(), "100 is a percent");
+            let (read_past, said_past) = lively(serde_json::json!({"cpu": 28, part: 150}));
+            let (read_just_past, said_just_past) =
+                lively(serde_json::json!({"cpu": 28, part: 100.5}));
             let of = |lively: &Lively| match part {
                 "cpu" => Some(lively.cpu),
                 "memory_full" => lively.memory_full,
@@ -1886,36 +1981,25 @@ mod tests {
                 (Some(100), Some(0), Some(0)),
                 "a {part} of 150 or 100.5 reads as 0, the strictest"
             );
-            assert!(crate::lines::said().len() > before, "said on the log");
+            assert!(
+                [said_past, said_just_past]
+                    .iter()
+                    .all(|said| said.len() == 1 && said[0].contains(&format!("ceiling's {part} "))),
+                "each said on the log by name"
+            );
         }
         let long = "w".repeat(10_000);
-        let before = crate::lines::said().len();
-        assert_eq!(lively(serde_json::json!({ "cpu": long })).cpu, 0);
-        let said = crate::lines::said();
+        let (read, said) = lively(serde_json::json!({ "cpu": long }));
+        assert_eq!(read.cpu, 0);
         assert!(
-            said[before..].iter().all(|line| line.len() < 400),
+            said.len() == 1 && said[0].len() < 600,
             "a long part is quoted short: {:?}",
-            said[before..].iter().map(String::len).collect::<Vec<_>>()
+            said.iter().map(String::len).collect::<Vec<_>>()
         );
-        // What a node sends on is the strict reading, which reads again as
-        // itself without a word.
-        for misshapen in [
-            serde_json::json!(28),
-            serde_json::json!({"cpu": 28.5, "memory_available": "16G", "memory_full": -1,
-                "io_full": 3.5, "io_full_from": ["agents.slice", 1]}),
-        ] {
-            let strict = lively(misshapen);
-            let before = crate::lines::said().len();
-            let again = lively(serde_json::to_value(&strict).expect("it says itself"));
-            assert_eq!(again, strict, "the strict reading reads as itself");
-            assert_eq!(crate::lines::said().len(), before, "without a word");
-        }
     }
 
     #[test]
     fn groups_to_read_disk_pressure_from_in_another_shape_read_the_machines_too() {
-        let folder = tempfile::tempdir().expect("a temporary folder");
-        let file = folder.path().join("declared.json");
         let (list, names) = ("aren't a list", "that aren't names");
         for (groups, read_as, said) in [
             (r#""agents.slice""#, &[][..], Some(list)),
@@ -1925,23 +2009,18 @@ mod tests {
                 &["agents.slice", ""][..],
                 Some(names),
             ),
+            (
+                r#"["agents.slice", ""]"#,
+                &["agents.slice", ""][..],
+                Some(names),
+            ),
             (r#"{"agents": 1}"#, &[][..], Some(list)),
             ("null", &[][..], None),
         ] {
-            let before = crate::lines::said().len();
-            fs::write(
-                &file,
-                format!(
-                    r#"{{"reach": ["internet"], "outlives": [], "costs_money": false,
-                        "taints": [], "kept_lively": {{"cpu": 28, "io_full": 1,
-                        "io_full_from": {groups}}}}}"#
-                ),
-            )
-            .expect("written");
-            let lively = read(&file)
-                .expect("it reads")
-                .kept_lively
-                .expect("still kept lively");
+            let (lively, lines) = ceiling_read(&format!(
+                r#"{{"cpu": 28, "io_full": 1, "io_full_from": {groups}}}"#
+            ));
+            let lively = lively.expect("still kept lively");
             // A group naming none is one its node reads the machine's
             // disks beside, and no list at all reads only the machine's.
             assert_eq!(
@@ -1953,30 +2032,22 @@ mod tests {
                 ),
                 "groups of {groups} read its disks with the machine's, the rest standing"
             );
-            let lines = crate::lines::said();
+            assert_eq!(
+                lines.len(),
+                usize::from(said.is_some()),
+                "groups of {groups} are said on the log as ones that {said:?}: {lines:?}"
+            );
             assert!(
-                said.is_none_or(|said| lines[before..].iter().any(|line| line.contains(said))),
-                "groups of {groups} are said on the log as ones that {said:?}"
+                said.is_none_or(|said| lines[0].contains(said)),
+                "groups of {groups} are said on the log as ones that {said:?}: {lines:?}"
             );
         }
         // However many groups aren't names, a read says them in one line.
-        fs::write(
-            &file,
-            r#"{"reach": [], "outlives": [], "costs_money": false, "taints": [],
-                "kept_lively": {"cpu": 28, "io_full_from": [{"g": "zq7"}, {"g": "zq7"}, 7]}}"#,
-        )
-        .expect("written");
-        let before = crate::lines::said().len();
-        read(&file).expect("it reads");
-        let said = crate::lines::said();
-        assert_eq!(
-            said[before..]
-                .iter()
-                .filter(|line| line.contains("zq7"))
-                .count(),
-            1,
-            "one line: {:?}",
-            &said[before..]
+        let (_, said) =
+            ceiling_read(r#"{"cpu": 28, "io_full_from": [{"g": "zq7"}, {"g": "zq7"}, 7]}"#);
+        assert!(
+            said.len() == 1 && said[0].contains("zq7"),
+            "one line: {said:?}"
         );
     }
 
@@ -2023,19 +2094,20 @@ mod tests {
                 );
             }
         }
-        let before = crate::lines::said().len();
         assert_eq!(
-            lively_of(r#"{"cpu": 28.0, "memory_available": 8e9, "io_full": 1.0}"#),
-            Lively {
-                cpu: 28,
-                memory_available: Some(8_000_000_000),
-                memory_full: None,
-                io_full: Some(1),
-                io_full_from: Vec::new(),
-            },
-            "a whole number written with a fraction reads as itself"
+            ceiling_read(r#"{"cpu": 28.0, "memory_available": 8e9, "io_full": 1.0}"#),
+            (
+                Some(Lively {
+                    cpu: 28,
+                    memory_available: Some(8_000_000_000),
+                    memory_full: None,
+                    io_full: Some(1),
+                    io_full_from: Vec::new(),
+                }),
+                Vec::new()
+            ),
+            "a whole number written with a fraction reads as itself, without a word"
         );
-        assert_eq!(crate::lines::said().len(), before, "without a word");
     }
 
     #[test]
