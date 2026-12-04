@@ -52,6 +52,13 @@ pub fn say_fenced(dir: &Path, id: &str, kind: Kind) -> io::Result<()> {
 /// `id`, the hold being said, is left, so what is said of it only
 /// tightens with its record or without; and so is one whose record
 /// can't be looked at, which may stand.
+///
+/// The folder is listed once for each fence written, which is at most
+/// twice in a hold's life: as it starts, and when a session of it first
+/// says strict, since a strict word already there is never written
+/// again (the worker socket reads it back first). Only a strict word
+/// that can't be written is tried again, and the folder listed with
+/// it, at each presence its session sends.
 fn forget_gone(dir: &Path, id: &str) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
