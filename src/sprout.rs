@@ -504,11 +504,11 @@ const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
 /// The one shape of the seed there is.
 const SEED_VERSION: u8 = 1;
 
-/// The longest link or words the seed carries, in UTF-16 units, as the
-/// harness counts a string and the most it reads. Past it the seed is
-/// left out, so the first words alone stand rather than a seed the
-/// session would drop whole.
-pub(crate) const SEED_MOST: usize = 4000;
+/// The longest link, words or joined `told` the seed carries, in UTF-16
+/// units, as the harness counts a string and the most it reads. Past it
+/// the seed is left out, its id with it, so the first words alone stand
+/// rather than a seed the session would drop whole.
+const SEED_MOST: usize = 4000;
 
 /// A sprout's seed as it goes to its session, and what it leaves out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -572,7 +572,7 @@ pub fn seeded(seed: &Seed, from: Option<&str>, id: &str) -> Seeded {
 
 /// Whether `said` runs past the most a session reads, [`SEED_MOST`],
 /// counted in UTF-16 units as the harness counts a string.
-pub(crate) fn too_long(said: &str) -> bool {
+fn too_long(said: &str) -> bool {
     said.encode_utf16().count() > SEED_MOST
 }
 
@@ -936,7 +936,7 @@ pub fn as_declared(
     }
     let was = start.folder.clone();
     let left_out = &mut sprouted.left_out.reasons;
-    sprouted.cut = prefers_as_declared(start, asking, home, (prefers, left_out), disk);
+    sprouted.cut = prefers_as_declared(start, asking, home, prefers, left_out, disk);
     let now = start
         .folder
         .clone()
@@ -1023,7 +1023,8 @@ pub fn prefers_as_declared(
     start: &mut Start,
     asking: Rather<'_>,
     home: &Path,
-    (rules, left_out): (&[PrefersIn], &mut Vec<String>),
+    rules: &[PrefersIn],
+    left_out: &mut Vec<String>,
     disk: &impl Disk,
 ) -> Option<PathBuf> {
     if start
@@ -1977,7 +1978,8 @@ pub(crate) mod tests {
                 kept_here: false,
             },
             Path::new("/home/kestrel"),
-            (rules, &mut Vec::new()),
+            rules,
+            &mut Vec::new(),
             disk,
         );
         start
