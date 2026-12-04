@@ -2,7 +2,7 @@
 //! as the node does when it is asked to start a session.
 
 use std::collections::VecDeque;
-use std::io::{self, BufRead, Write as _};
+use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
@@ -181,8 +181,7 @@ fn passed_on(said: std::process::ChildStderr) -> Arc<Mutex<VecDeque<String>>> {
     std::thread::spawn(move || {
         for line in io::BufReader::new(said).lines() {
             let Ok(line) = line else { break };
-            // A log that can't be written loses the line; it is kept here.
-            let _ = writeln!(io::stderr().lock(), "{line}");
+            crate::lines::tell(&line);
             let mut kept = kept
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -199,7 +198,8 @@ fn passed_on(said: std::process::ChildStderr) -> Arc<Mutex<VecDeque<String>>> {
 /// how its program ended and its last words, as its holder kept them in
 /// the realm's folder of held sessions, or, where its holder ended before
 /// keeping any, how the holder ended and its own last lines on its log.
-/// One ended as asked, as `holds <id> end` asks, was started.
+/// One ended as asked, as `holds <id> end` asks, was started, as was one
+/// whose holder ended well keeping nothing.
 fn ended_at_once(
     realm: &str,
     id: &str,
@@ -223,6 +223,10 @@ fn ended_at_once(
             )
         }
         Ok(Some(ended)) => format!("it {} at once, showing nothing", ended.how()),
+        // A holder that ended well keeping no outcome failed at nothing.
+        Ok(None) | Err(_) if status.is_some_and(|status| status.success()) => {
+            return Ok(id.to_owned());
+        }
         Ok(None) | Err(_) => {
             let how = status.map_or_else(
                 || "ended".to_owned(),
