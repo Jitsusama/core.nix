@@ -146,6 +146,18 @@ pub fn first(
 /// How an area's path names a check that moved rather than a file.
 const CHECK: &str = "check:";
 
+/// How an area's path names a flake input whose lock moved alone, let
+/// through by `lock-after.txt`, rather than a file.
+const LOCK_OF: &str = "lock:";
+
+/// What a lock moving `input` alone touches the areas as: until
+/// 4 December a lock let through touched nothing, and a mycelium bump
+/// that redrew the window a person types in merged with the one VM test
+/// that says so left for the net, which failed it six runs of six.
+pub fn lock_of(input: &str) -> String {
+    format!("{LOCK_OF}{input}")
+}
+
 /// What `changed-checks` is asked to say moved from `base`. Sent to a
 /// builder, as `nix-offload there --run` sets `elsewhere`, it compares
 /// there, since that machine's nix-offload sends nothing on: on 11 November

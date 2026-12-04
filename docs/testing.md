@@ -203,7 +203,12 @@ derivation moved from main, since the rest would give main's result. A
 names, mycelium alone today, leaves the lock's area untouched, since no
 unit before sign-in waits on them; its VM tests run after on the net,
 unless it moves a machine's initrd, which still runs the boot tests first,
-or `changed-checks` can't say what it moved, which runs every VM test. A
+or `changed-checks` can't say what it moved, which runs every VM test. An
+area whose path is `lock:` and an input's name lists the few tests that
+input's lock still runs first: a mycelium lock runs
+`vm-desktop-moves-keep-their-window`, since on 4 December one redrew the
+window a person types in as a session moved, and the net said so only
+after the merge. A
 broken node can still hold off sleep, and refuse a reboot or poweroff the
 account asks for until it is stopped, but can't stop a machine booting,
 unlocking or signing in, and a revert's switch needs no reboot. The list is

@@ -17,7 +17,8 @@
 //! the file's text, and `ready` asks whether main's list names anything
 //! for the change's files that the list answered from doesn't.
 
-use super::{Area, CHECK, matches, parse};
+use super::lock::LOCK;
+use super::{Area, CHECK, LOCK_OF, matches, parse};
 
 /// Whether main's list, `mains`, names for a change touching `files`
 /// nothing that `heards`, the list a `needs` answered from, doesn't: each
@@ -28,7 +29,10 @@ use super::{Area, CHECK, matches, parse};
 /// saw the area touched by another. A list that doesn't read agrees with
 /// nothing but itself. An area named by a check that moved rather than by
 /// a file is touched by what an evaluation says, which the files can't
-/// tell, so the two must hold the same such areas.
+/// tell, so the two must hold the same such areas. One named by an input
+/// whose lock moved alone is touched by what the lock holds, which the
+/// files can't tell either, so a change moving the lock needs the two to
+/// hold the same of those; no other change touches one.
 pub fn names_no_more(mains: &str, heards: &str, files: &[String]) -> bool {
     if mains == heards {
         return true;
@@ -36,7 +40,12 @@ pub fn names_no_more(mains: &str, heards: &str, files: &[String]) -> bool {
     let (Ok(mains), Ok(heards)) = (parse(mains), parse(heards)) else {
         return false;
     };
-    if by_check(&mains) != by_check(&heards) {
+    if named_by(&mains, CHECK) != named_by(&heards, CHECK) {
+        return false;
+    }
+    if files.iter().any(|file| file == LOCK)
+        && named_by(&mains, LOCK_OF) != named_by(&heards, LOCK_OF)
+    {
         return false;
     }
     files.iter().all(|file| {
@@ -62,11 +71,12 @@ fn touched<'a>(areas: &'a [Area], files: &[String]) -> Vec<&'a Area> {
         .collect()
 }
 
-/// The areas among `areas` a check that moved touches, not a file.
-fn by_check(areas: &[Area]) -> Vec<&Area> {
+/// The areas among `areas` with a path opening `how`: those a check that
+/// moved touches, or an input whose lock moved alone, not a file.
+fn named_by<'a>(areas: &'a [Area], how: &str) -> Vec<&'a Area> {
     areas
         .iter()
-        .filter(|area| area.paths.iter().any(|path| path.starts_with(CHECK)))
+        .filter(|area| area.paths.iter().any(|path| path.starts_with(how)))
         .collect()
 }
 
@@ -146,6 +156,27 @@ mod tests {
         assert!(
             !names_no_more(&mains, HEARD, &sweep),
             "a changed area named by a check was taken as not reaching the change"
+        );
+    }
+
+    #[test]
+    fn areas_named_by_an_input_must_be_the_same_for_a_change_moving_the_lock() {
+        // On 4 December a mycelium lock merged on an answer that named no
+        // VM test, and redrew the window a person types in. An answer
+        // from a list without the input's area can't have named its test.
+        let mains = format!("{HEARD}a node's lock: lock:mycelium => vm-desktop-moves-*\n");
+        assert!(
+            !names_no_more(&mains, HEARD, &files(&[LOCK])),
+            "an answer from before an input's area spoke for a change moving the lock"
+        );
+        let other = mains.replace("vm-desktop-moves-*", "vm-desktop-*");
+        assert!(
+            !names_no_more(&other, &mains, &files(&[LOCK])),
+            "an input's area given other tests wasn't asked of a change moving the lock"
+        );
+        assert!(
+            names_no_more(&mains, HEARD, &files(&["modules/pi/timers/sweep-room.sh"])),
+            "a change leaving the lock was held to an area only a lock touches"
         );
     }
 

@@ -153,7 +153,10 @@ filled them was runs that told nobody anything new.
   on the node. A broken node can hold off sleep, and a reboot or poweroff
   the account asks for until it is stopped, but not boot, unlocking or
   sign-in. The list is read from the change's merge base, when needs is
-  asked against main from a clean tree. The tests
+  asked against main from a clean tree. A mycelium lock still runs
+  `vm-desktop-moves-keep-their-window` first, about four minutes on one
+  machine: on 4 December a bump redrew the window a person types in, and
+  was reverted ninety minutes after it merged. The other tests
   move rather than go: the net builds them itself after the merge, about
   an hour of its round at the rate below. A second bump of the same input
   that lands before that round ends rewrites the same lock lines, so the
