@@ -674,11 +674,11 @@ async fn a_process_that_took_an_askers_number_reads_nothing_of_the_realm() {
 async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let why = "can't be read as this node's word alone";
+    let unread = "can't be read as this node's word alone";
     let held = dir.path().join("held");
     let open = fs::Permissions::from_mode(0o777);
     fs::set_permissions(&held, open).expect("the folder is opened");
-    reads_its_own_machine_alone(&room, why).await;
+    reads_its_own_machine_alone(&room, unread).await;
     // Which folder and how is the node's to know (second council).
     let why = refused(&room, json!("Sessions")).await;
     let folder = dir.path().to_string_lossy().into_owned();
@@ -692,12 +692,12 @@ async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("the folder is shut");
     let said = held.join("5e551011.fenced");
     fs::set_permissions(&said, fs::Permissions::from_mode(0o620)).expect("the file is opened");
-    reads_its_own_machine_alone(&room, why).await;
+    reads_its_own_machine_alone(&room, unread).await;
     let elsewhere = dir.path().join("elsewhere");
     fs::rename(&said, &elsewhere).expect("the file is moved");
     fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o600)).expect("the file is shut");
     std::os::unix::fs::symlink(&elsewhere, &said).expect("a link stands in its place");
-    reads_its_own_machine_alone(&room, why).await;
+    reads_its_own_machine_alone(&room, unread).await;
     // Put back as the node wrote it, it is the node's word again.
     fs::rename(&elsewhere, &said).expect("the file is put back");
     let mut reader = client_of(&room);
