@@ -4791,6 +4791,8 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
     // that failed. It waits, and runs on the turn one of the four lets go.
     std::thread::scope(|scope| {
         let kept = scope.spawn(|| changed.run_after(&["--lent-only"], &GATE_KEPT));
+        // Three seconds in which the kept run, turned away, would have
+        // ended: no event says a run still waits, only that none came.
         std::thread::sleep(Duration::from_secs(3));
         assert!(
             !kept.is_finished() && !given.exists(),
