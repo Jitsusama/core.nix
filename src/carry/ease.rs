@@ -3190,6 +3190,15 @@ pub(super) mod tests {
             "\"\u{2764}\\u{200d}\u{E9}; \u{1F469}\\u{200c}\u{1F4BB}\"",
             "a joiner after an emoji joins only another, and a non-joiner none"
         );
+        // The council on #791: the price of the rule above, said once. A
+        // heart of one cell inside a joined run loses its selector, and
+        // the joiner after a code joins nothing.
+        assert_eq!(
+            one_line("\u{1F469}\u{200D}\u{2764}\u{FE0F}\u{200D}\u{1F468}"),
+            "\"\u{1F469}\u{200D}\u{2764}\\u{fe0f}\\u{200d}\u{1F468}\"",
+            "an emoji of one cell inside a joined run has its selector as a code, and \
+             so the joiner after it"
+        );
     }
 
     // #646's fourth round, C: a pile of marks draws over what is around
@@ -3236,6 +3245,16 @@ pub(super) mod tests {
             r#""tern\u{d4e}; \u{d4e} x""#,
             "at the end it would join our closing quote, and before a space the space"
         );
+        // The council on #791: neither of those is on a letter of its
+        // script, so each was a code whatever followed it.
+        assert_eq!(
+            one_line(
+                "\u{D15}\u{D4E} x; \u{D15}\u{D4E}\u{201D}; \u{D15}\u{D4E}\u{915}; \u{D15}\u{D4E}"
+            ),
+            "\"\u{D15}\\u{d4e} x; \u{D15}\\u{d4e}\\u{201d}; \u{D15}\\u{d4e}\u{915}; \u{D15}\\u{d4e}\"",
+            "one a letter of its script bears would still join a space, a code, another \
+             script's letter or our closing quote after it"
+        );
         let most = "x".repeat(MOST_OF_A_REFUSAL - 2);
         assert_eq!(
             one_line(&format!("{most}\u{D15}\u{D4E}\u{D15}")),
@@ -3272,8 +3291,8 @@ pub(super) mod tests {
     #[test]
     fn what_takes_no_cell_of_its_own_is_kept_only_on_its_own_word() {
         assert_eq!(
-            one_line("\u{D4E}\u{D15}; x\u{D4E}\u{D15}; \u{201D}\u{D4E}\u{D15}"),
-            "\"\\u{d4e}\u{D15}; x\\u{d4e}\u{D15}; \\u{201d}\\u{d4e}\u{D15}\"",
+            one_line("\u{D4E}\u{D15}; x\u{D4E}\u{D15}; \u{201D}\u{D4E}\u{D15} \u{D4E}\u{D15}"),
+            "\"\\u{d4e}\u{D15}; x\\u{d4e}\u{D15}; \\u{201d}\\u{d4e}\u{D15} \\u{d4e}\u{D15}\"",
             "a dot reph after our quote, a space, a letter of ours or a code is on \
              no letter of its script"
         );
@@ -3291,6 +3310,31 @@ pub(super) mod tests {
             one_line("\u{231A}\u{FE0E}; \u{2764}\u{FE0E}"),
             "\"\u{231A}\\u{fe0e}; \u{2764}\\u{fe0e}\"",
             "the selector for a text drawing spells nothing, on either"
+        );
+    }
+
+    // The council on #791: the cells a terminal gives were asked of an
+    // emoji before its selector or tone, and of nothing else that is
+    // drawn wider than them. A tone on an emoji that takes none is a
+    // swatch of its own, two cells more; an emoji of one cell joined to
+    // another is drawn as two; and a Hangul vowel is drawn for its
+    // syllable's two cells, where a halfwidth letter has one.
+    #[test]
+    fn what_is_drawn_wider_than_its_cells_is_written_as_its_code() {
+        assert_eq!(
+            one_line("\u{1F4BB}\u{1F3FD}; \u{1F44D}\u{1F3FD}"),
+            "\"\u{1F4BB}\\u{1f3fd}; \u{1F44D}\u{1F3FD}\"",
+            "a tone stays only on an emoji that takes one"
+        );
+        assert_eq!(
+            one_line("\u{2764}\u{200D}\u{1F525}; \u{1F3F3}\u{200D}\u{26A7}"),
+            "\"\u{2764}\\u{200d}\u{1F525}; \u{1F3F3}\\u{200d}\u{26A7}\"",
+            "a joiner stays only after an emoji already two cells wide"
+        );
+        assert_eq!(
+            one_line("\u{FFA1}\u{1161}; \u{1100}\u{1161}\u{11A8}"),
+            "\"\u{FFA1}\\u{1161}; \u{1100}\u{1161}\u{11A8}\"",
+            "a letter given no cell stays only on one of its script two cells wide"
         );
     }
 
@@ -3370,8 +3414,9 @@ pub(super) mod tests {
     // The council on #779: the sweep above never puts a character after a
     // letter of its own script, the one place this quoting keeps what
     // main coded, and it asks the tables the code itself asks. Here each
-    // character follows a letter of its script, or stands before one
-    // after what is ours, and what goes rawer than main is held to the
+    // character follows a letter of its script, at the end and before
+    // what is ours, or stands before one after what is ours, and what
+    // goes rawer than main is held to the
     // marks Unicode lets an identifier hold: the rule refusal.rs keeps a
     // mark by, so this pins that rule and doesn't prove it the right one.
     #[test]
@@ -3399,6 +3444,8 @@ pub(super) mod tests {
             };
             for said in [
                 format!("{letter}{each}"),
+                format!("{letter}{each} x"),
+                format!("{letter}{each}\""),
                 format!("x {letter}{each}{letter}"),
                 format!("{each}{letter}"),
                 format!("x{each}{letter} {each}{letter}"),
