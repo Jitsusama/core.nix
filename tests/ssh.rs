@@ -38,6 +38,28 @@ fn the_acts_a_pinned_key_reaches_are_listed_a_line_each() {
 }
 
 #[test]
+fn the_acts_are_listed_with_no_realm_said() {
+    // As a node asks a build it is asked to take: by its program alone,
+    // where the node was given its realm by flag and its environment
+    // names none.
+    let listed = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["ssh", "--acts"])
+        .env_clear()
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&listed.stdout);
+
+    assert!(
+        listed.status.success(),
+        "the acts are the build's and no realm's, so it lists: {listed:?}"
+    );
+    assert!(
+        said.lines().any(|act| act == "frame Take"),
+        "the take among them, as a node taking this build looks for: {said}"
+    );
+}
+
+#[test]
 fn a_key_asking_anything_but_a_link_or_an_attach_is_refused_and_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let refused = asking(dir.path(), "sh -c id");
