@@ -2091,6 +2091,63 @@ mod tests {
         );
     }
 
+    // The node's own stands in only for a file that stands for no
+    // session. One whose owner runs here, one parked and another
+    // machine's are each read as they are, and the node's is read again
+    // once a file that stands for none is over it, as each write a
+    // harness makes is.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_stands_over_a_session_the_node_holds_is_read_as_it_is() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        folders.put_own_presence("s-w", &said).expect("kept");
+        let over = |body: &Value| {
+            fs::write(presence.join("s-w.json"), body.to_string()).expect("written over");
+            let read = folders.presences().into_iter().find(|p| p.session == "s-w");
+            read.expect("it stands")
+        };
+        // Past any machine's highest process id, so never running.
+        let gone = json!({"pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7});
+
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .expect("a child starts");
+        let pid = child.id().cast_signed();
+        let living = over(
+            &json!({"session": "s-w", "title": "a living process's", "owner": {
+                "pid": pid, "bootId": boot_id(), "startTicks": start_ticks(pid),
+            }}),
+        );
+        let _ = child.kill();
+        let _ = child.wait();
+        assert!(living.lives, "a session whose process runs has ended");
+        assert_eq!(living.body["title"], json!("a living process's"));
+
+        let parked = over(&json!({
+            "session": "s-w", "title": "a parked one's", "state": "parked", "owner": gone,
+        }));
+        assert!(!parked.lives, "a parked session lives");
+        assert_eq!(parked.body["title"], json!("a parked one's"));
+
+        let far = over(&json!({"session": "s-w", "title": "tern's", "machine": "tern"}));
+        assert_eq!(far.elsewhere.as_deref(), Some("tern"), "another machine's");
+        assert_eq!(far.body["title"], json!("tern's"));
+
+        let again = over(&json!({"session": "s-w", "title": "its harness's", "owner": gone}));
+        assert!(again.lives, "a session the node holds reads as ended");
+        assert_eq!(again.body["title"], json!("a worker's"));
+
+        // Each presence the node writes is the one that stands in next.
+        let next = json!({"session": "s-w", "title": "a worker's next"});
+        folders.put_own_presence("s-w", &next).expect("kept again");
+        let later = over(&json!({"session": "s-w", "title": "its harness's next", "owner": gone}));
+        assert!(later.lives, "a session the node holds reads as ended");
+        assert_eq!(later.body["title"], json!("a worker's next"));
+    }
+
     #[test]
     fn a_presence_is_read_again_only_once_its_file_changes_and_forgotten_once_gone() {
         let (dir, folders) = store();
