@@ -1939,7 +1939,8 @@ fn started_by(cgroup: &str) -> Option<String> {
         .lines()
         .filter_map(|line| line.split_once("::").map(|(_, path)| path))
         .flat_map(|path| path.rsplit('/'))
-        .find(|unit| unit.ends_with(".service") || unit.ends_with(".scope"))
+        // A unit's kind is case-sensitive: systemd names none `.Service`.
+        .find(|unit| matches!(unit.rsplit_once('.'), Some((_, "service" | "scope"))))
         .map(str::to_owned)
 }
 
@@ -6732,6 +6733,8 @@ pub fn note(
     if let Some(folder) = folder_of(&asked.flake) {
         let folder = fs::canonicalize(&folder).unwrap_or(folder);
         line["folder"] = folder.display().to_string().into();
+        // No cgroup file to read, as on a Mac, names no unit, so the line
+        // is written without "by" rather than with a guess.
         let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
         if let Some(unit) = started_by(&cgroup) {
             line["by"] = unit.into();
