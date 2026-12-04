@@ -66,10 +66,10 @@ pub(super) fn here<S: Store>(
         .map(|record| as_read_by(record, &held))
         .collect();
     let machines = records("machine", "name");
-    said!(
+    reads::told(format!(
         "the worker's session in {held} read this machine's cells: {} sessions",
         sessions.len()
-    );
+    ));
     let alone = reads::reader(shared, asker).err();
     Ok(Said::Cells {
         realm: shared.realm.clone(),

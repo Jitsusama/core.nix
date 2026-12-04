@@ -310,15 +310,28 @@ pub fn fenced(dir: &Path, id: &str) -> PathBuf {
 /// made anew for each start ([`new_id`]) and its holder takes the file
 /// away before its program first runs, so none says an earlier start's
 /// fence; one that can't be written whole is taken away too, so a part
-/// of it never says a fence.
+/// of it never says a fence. What is said only ever tightens: a hold
+/// said to run stricter already, as by a session that said strict
+/// before its start's fence was written, keeps the stricter. The file
+/// is its owner's alone to write whatever the node's mask, and is never
+/// written through a link.
 ///
 /// # Errors
 ///
 /// When its file can't be written, so nothing says which fence it is in.
 pub fn say_fenced(dir: &Path, id: &str, kind: crate::declared::Kind) -> io::Result<()> {
+    use rustix::fs::{Mode, OFlags};
+    use std::io::Write as _;
+    let kind = fenced_in(dir, id).map_or(kind, |said| said.max(kind));
     let said = serde_json::to_vec(&kind)?;
     let file = fenced(dir, id);
-    let written = fs::write(&file, said);
+    let flags =
+        OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let own = Mode::RUSR | Mode::WUSR;
+    let written = rustix::fs::open(&file, flags, own)
+        .and_then(|made| rustix::fs::fchmod(&made, own).map(|()| made))
+        .map_err(io::Error::from)
+        .and_then(|made| fs::File::from(made).write_all(&said));
     if written.is_err() {
         // Gone already, or never made: either way it says nothing.
         let _ = fs::remove_file(&file);

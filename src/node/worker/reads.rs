@@ -23,6 +23,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -188,17 +189,29 @@ fn nodes_alone<S>(shared: &Shared<S>, said: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Says strict of the hold the process `pid` runs in, from then on, where
-/// the presence `body` it sends says its session runs strict, or names a
-/// fence this node can't read: a session may switch its fence on after
-/// its pi began, in a hold started looser. The node's word then holds
-/// whether or not that presence is still here when a read is judged,
-/// and nothing the session says later loosens it.
-pub(super) fn latch<S: Store>(shared: &Shared<S>, pid: i32, body: &Value) {
-    let Some(says) = body.get("fence") else {
-        return;
+/// Says strict of the hold the process `asker` names runs in, from then
+/// on, where the presence `body` it sends says its session runs strict,
+/// or names a fence this node can't read, as the node's other judges
+/// take one: a session may switch its fence on after its pi began, in a
+/// hold started looser. No word, as a session from before fences were
+/// said sends none, is no claim. The node's word then holds whether or
+/// not that presence is still here when a read is judged, nothing the
+/// session says later loosens it ([`crate::hold::say_fenced`]), and a
+/// connection that reads already reads no more ([`still`]).
+pub(super) fn latch<S: Store>(shared: &Shared<S>, (pid, started): Asker, body: &Value) {
+    let loose = match body.get("fence") {
+        None | Some(Value::Null) => true,
+        Some(said) => matches!(said.as_str(), Some("none" | "fence")),
     };
-    if serde_json::from_value::<Kind>(says.clone()).is_ok_and(|kind| kind < Kind::Strict) {
+    // Heeded only where sessions run apart, so said only there.
+    if loose || !shared.starts_apart {
+        return;
+    }
+    // A process shown to have taken the number since names a hold that
+    // isn't the sender's; one whose start can't be read is still held to
+    // what was said.
+    let now = super::super::started_at(Some(pid), &shared.processes);
+    if started.is_some() && now.is_some() && now != started {
         return;
     }
     let Ok(held) = own::hold_of(&shared.held, pid, &shared.processes) else {
@@ -208,31 +221,50 @@ pub(super) fn latch<S: Store>(shared: &Shared<S>, pid: i32, body: &Value) {
     if crate::hold::fenced_in(&shared.held, &held) == Some(Kind::Strict) {
         return;
     }
-    if let Err(error) = crate::hold::say_fenced(&shared.held, &held, Kind::Strict) {
-        said!(
-            "{held}'s session says it runs strict, which couldn't be said beside its hold, so \
-             it reads the realm as one whose fence was never said: {error}"
-        );
-    }
+    told(
+        match crate::hold::say_fenced(&shared.held, &held, Kind::Strict) {
+            Ok(()) => format!(
+                "{held}'s session says it runs strict, so {held} reads its own machine's cells \
+             alone from now on"
+            ),
+            Err(error) => format!(
+                "{held}'s session says it runs strict, which couldn't be said beside its hold: \
+             {error}"
+            ),
+        },
+    );
+}
+
+/// Whether the node still says `held` runs in `kind`, as it did when a
+/// connection of its was judged: what is said only tightens, so a
+/// session there that has said strict since ends what a connection
+/// opened before it reads.
+fn still<S>(shared: &Shared<S>, held: &str, kind: Kind) -> bool {
+    crate::hold::fenced_in(&shared.held, held) == Some(kind)
 }
 
 /// The most lines [`told`] remembers having said.
 const TOLD_MOST: usize = 16;
 
-/// Says `line` on the node's log unless it is among the last few said
-/// here, so a read asked every two seconds, as a watch of the cells
-/// asks it, says which hold reads once and not at each ask.
-fn told(line: String) {
-    static SAID: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+/// How long [`told`] leaves a line unsaid once it has said it.
+const TOLD_AGAIN: Duration = Duration::from_secs(60);
+
+/// Says `line` on the node's log unless it said the same within the
+/// last minute and still remembers it, so a read asked every two
+/// seconds, as a watch of the cells asks it, says which hold reads once
+/// a minute and not at each ask.
+pub(super) fn told(line: String) {
+    static SAID: Mutex<VecDeque<(String, Instant)>> = Mutex::new(VecDeque::new());
     let mut recent = SAID.lock().unwrap_or_else(PoisonError::into_inner);
-    if recent.contains(&line) {
+    recent.retain(|(_, at)| at.elapsed() < TOLD_AGAIN);
+    if recent.iter().any(|(said, _)| *said == line) {
         return;
     }
     said!("{line}");
     if recent.len() == TOLD_MOST {
         recent.pop_front();
     }
-    recent.push_back(line);
+    recent.push_back((line, Instant::now()));
 }
 
 /// Answers the read `first` opens with, and each after it on `lines`,
@@ -265,7 +297,7 @@ pub(super) async fn keep<S: Store>(
             told(format!(
                 "the worker's session in {held} reads the realm's cells"
             ));
-            let listed = Arc::new(Listed(shared.clone()));
+            let listed = Arc::new(Listed(shared.clone(), held, kind));
             return daemon::speak(listed, hello, lines, writing).await;
         }
         First::Wire(read) => read,
@@ -305,6 +337,14 @@ pub(super) async fn keep<S: Store>(
             return;
         };
         read = match serde_json::from_str(&line) {
+            Ok(_) if !still(shared, &held, kind) => {
+                let refused = Reply::Err(format!(
+                    "{held} runs in the strict fence, as its session has said since this \
+                     connection opened, so it reads its own machine's cells alone"
+                ));
+                let _ = write(&mut writing, &refused).await;
+                return;
+            }
             Ok(read) => read,
             Err(error) => {
                 let refused = Reply::Err(format!("not a read of the realm: {error}"));
@@ -315,9 +355,18 @@ pub(super) async fn keep<S: Store>(
     }
 }
 
-/// The node as a read of the cells lists it: the kinds in [`LISTED`],
-/// each as the node holds it, and nothing steered.
-struct Listed<S>(Shared<S>);
+/// The node as a read of the cells lists it, for the hold named, in the
+/// fence it was judged in: the kinds in [`LISTED`], each as the node
+/// holds it for as long as the hold is [`still`] said to run so, and
+/// nothing steered.
+struct Listed<S>(Shared<S>, String, Kind);
+
+impl<S> Listed<S> {
+    /// Whether `kind` is one its hold reads, now.
+    fn reads(&self, kind: &str) -> bool {
+        LISTED.contains(&kind) && still(&self.0, &self.1, self.2)
+    }
+}
 
 impl<S: Store> daemon::Holds for Listed<S> {
     fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
@@ -327,14 +376,11 @@ impl<S: Store> daemon::Holds for Listed<S> {
     }
 
     fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
-        LISTED
-            .contains(&kind)
-            .then(|| self.0.records(kind))
-            .flatten()
+        self.reads(kind).then(|| self.0.records(kind)).flatten()
     }
 
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {
-        LISTED.contains(&kind).then(|| self.0.told(kind)).flatten()
+        self.reads(kind).then(|| self.0.told(kind)).flatten()
     }
 
     /// That the node answers, and nothing of its sources, which name

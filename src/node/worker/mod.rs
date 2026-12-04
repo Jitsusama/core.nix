@@ -267,6 +267,7 @@ pub(super) async fn serve<S: Store>(
                 holdings: &holdings,
                 id: holdings.open(pid),
                 pid,
+                started: client.1,
             };
             present.keep(presence, lines, writing).await;
         }
@@ -340,6 +341,8 @@ struct Present<'a, S: Store> {
     id: u64,
     /// The process the kernel names at the connection's other end.
     pid: i32,
+    /// When that process started, as read when it connected.
+    started: Option<u64>,
 }
 
 impl<S: Store> Present<'_, S> {
@@ -433,7 +436,7 @@ impl<S: Store> Present<'_, S> {
             ));
         }
         let mut body = presence;
-        reads::latch(self.shared, self.pid, &body);
+        reads::latch(self.shared, (self.pid, self.started), &body);
         if let Some(fields) = body.as_object_mut() {
             // What only the node, or a link, says of a presence. Its wake
             // names its hold, so a session's own word for it could claim
