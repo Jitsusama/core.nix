@@ -7787,6 +7787,56 @@ mod tests {
         );
     }
 
+    // A worker that already holds a quest as this machine does when it is
+    // given says nothing new of it, so what it said of it while it wasn't
+    // given counts once it is, or a wait for it would never end.
+    #[test]
+    fn what_a_worker_held_before_a_quest_was_given_counts_once_it_is() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff.write("attachments/design.md", "# The design\n");
+        skiff.places.give("tern", QUEST).expect("the quest given");
+        talk(
+            &mut skiff.exchange(&tern).for_worker(),
+            &mut tern.exchange(&skiff),
+        );
+        assert_eq!(
+            tern.read("attachments/design.md").as_deref(),
+            Some("# The design\n")
+        );
+
+        // Taken back, then its link comes up again before the gift does.
+        skiff.places.take_back("tern", QUEST).expect("taken back");
+        let held = || -> BTreeMap<String, State> {
+            let mut ledger = skiff.places.ledgers().hold(QUEST).expect("held").ledger;
+            ledger.read.remove("tern").unwrap_or_default()
+        };
+        {
+            let mut forgotten = skiff.places.ledgers().hold(QUEST).expect("held");
+            forgotten.ledger.read.clear();
+            forgotten.keep().expect("kept");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            held(),
+            BTreeMap::new(),
+            "what it says of an ungiven quest isn't taken"
+        );
+
+        skiff.places.give("tern", QUEST).expect("given again");
+        talk(&mut near, &mut far);
+        let here = super::super::reached::holds_here(&skiff.places, QUEST, "skiff")
+            .expect("what skiff holds");
+        assert_eq!(
+            super::super::reached::lacking(&here, &held()),
+            Vec::<String>::new(),
+            "once given, the worker holds all of it as skiff does"
+        );
+    }
+
     #[test]
     fn a_worker_given_a_quest_to_write_writes_its_record_home_and_nothing_else() {
         const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
