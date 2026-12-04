@@ -374,12 +374,13 @@ fn a_train_that_gives_up_makes_every_rider_fall_saying_why() {
             .filter(|merging| aboard.contains(&merging.head))
             .cloned()
             .collect();
-        let (mergings, _) = this_run(&root, &waiting, asked.clone(), &mut splitting);
-        let merged: Vec<String> = mergings
+        let turn = this_run(&root, &waiting, asked, &mut splitting);
+        let merged: Vec<String> = turn
+            .takes
             .iter()
             .map(|merging| merging.head.clone())
             .collect();
-        let run = Run::of(&mergings, &merged, 0).knowing(&asked);
+        let run = turn.run(&merged, 0);
         red(&root, candidate, log, &run, &mut splitting);
         if riders(&root).len() == 2 {
             fell_alone += 1;
@@ -646,6 +647,22 @@ fn a_rider_that_falls_after_a_landing_keeps_its_pull_request_and_who_opened_it()
         "a rider that fell after a landing didn't keep its pull request, who opened it \
          and what became of its merge, none where the run can't tell"
     );
+    // The second review of #8079: only the slot was read, so a reason
+    // naming the wrong revert, or a standing merge told it never
+    // merged, passed; the reason is where an author learns which revert
+    // to revert.
+    for (head, says) in [
+        ("a1", "a revert of #9001"),
+        ("b2", "may stand on main"),
+        ("c3", "stopped before merging it"),
+        ("f6", "may stand on main"),
+    ] {
+        let why = fell(&root, head).unwrap_or_default();
+        assert!(
+            why.contains(says),
+            "the rider {head} of a landing taken back wasn't told {says:?}: {why}"
+        );
+    }
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -828,6 +845,108 @@ fn a_reason_with_nothing_in_it_holds_no_rider_off_the_train() {
         "a reason with nothing in it held its rider off the train"
     );
     fs::remove_dir_all(&root).unwrap();
+}
+
+// The second review of #8079, 4 December: the one case of an unwritten
+// reason put a file where the folder goes, so no part of a reason was
+// ever there to take away, and taking it away could be deleted with
+// every test green. A write stopped part way leaves words that read as
+// a reason and hold the head off the train for half a sentence.
+#[cfg(unix)]
+#[test]
+fn a_reason_not_written_whole_is_taken_away_or_said_to_stay() {
+    let root = root("part-reason");
+    for (head, at) in [("a1", 10), ("b2", 20)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    fs::create_dir_all(fell_folder(&root)).unwrap();
+    // A link where the reason goes, into a folder that isn't there: it
+    // is there to take away and takes no word.
+    let linked = fell_folder(&root).join("a1");
+    std::os::unix::fs::symlink(root.join("nowhere/a1"), &linked).unwrap();
+    let said = fall(&root, "a1", "it conflicts with main", Fell::of(&[]))
+        .expect_err("a reason that took no word was said written")
+        .to_string();
+    assert!(
+        fs::symlink_metadata(&linked).is_err(),
+        "what stood where a reason couldn't be written wasn't taken away"
+    );
+    assert!(
+        said.contains("a ready of it boards again"),
+        "a fall whose part reason was taken away didn't say it boards again: {said}"
+    );
+    // A folder where the reason goes can't be taken away as a file is.
+    let stuck = fell_folder(&root).join("b2");
+    fs::create_dir_all(&stuck).unwrap();
+    let said = fall(&root, "b2", "it conflicts with main", Fell::of(&[]))
+        .expect_err("a reason written over a folder was said written")
+        .to_string();
+    assert!(
+        said.contains("couldn't be taken away") && !said.contains("boards again"),
+        "a fall whose part reason stayed said it boards again: {said}"
+    );
+    assert_eq!(
+        (riders(&root).len(), fell_lines(&root).len()),
+        (0, 2),
+        "a rider whose reason wasn't written whole stayed aboard, or kept no line"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The second review of #8079: on a disk that takes neither the reason
+// nor the record's line, the rider left with no trace, its asker told
+// at boarding to push nothing and so with nothing to ask again by.
+#[test]
+fn a_rider_with_neither_its_reason_nor_its_line_kept_stays_aboard() {
+    let root = root("no-trace");
+    let mut asked = rider("a1", 10);
+    asked.tell = Some("cgfuht".to_owned());
+    board(&root, &asked).unwrap();
+    // A file where the folder of reasons goes and a folder where the
+    // record goes, so neither can be written.
+    fs::write(fell_folder(&root), "").unwrap();
+    fs::create_dir_all(folder(&root).join("landed.jsonl")).unwrap();
+    let said = fall(&root, "a1", "it conflicts with main", Fell::of(&[]))
+        .expect_err("a fall that kept nothing was said kept")
+        .to_string();
+    assert_eq!(
+        riders(&root).len(),
+        1,
+        "a rider left the train with neither its reason nor its line kept"
+    );
+    assert!(
+        said.contains("stays aboard"),
+        "a fall that kept nothing didn't say its rider stays aboard: {said}"
+    );
+    assert!(
+        !folder(&root).join("told.jsonl").exists(),
+        "the asker of a rider that stays aboard was told it fell"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The second review of #8079: a part line was said lost, "and the rider
+// leaving starts on one of its own", by each write after it, kept or
+// not, so a failed one read as two lines that disagreed, once a rider.
+#[test]
+fn a_part_line_is_said_lost_only_by_the_line_kept_after_it() {
+    let record = Path::new("/state/train/landed.jsonl");
+    let full = io::Error::other("no space left");
+    let unkept = landed::kept_said(record, "rider a1 leaving", true, Some(&full));
+    assert!(
+        unkept.contains("wasn't kept") && !unkept.contains("starts on one of its own"),
+        "a line that wasn't kept was said to start on one of its own: {unkept}"
+    );
+    let kept = landed::kept_said(record, "rider a1 leaving", true, None);
+    assert!(
+        kept.contains("that line is lost") && kept.contains("starts on one of its own"),
+        "a line kept after a part line didn't say the part line is lost: {kept}"
+    );
+    assert_eq!(
+        landed::kept_said(record, "rider a1 leaving", false, None),
+        "",
+        "a line kept after a whole one said something"
+    );
 }
 
 // The review of #8068, 4 December: the record's doc said a line is only

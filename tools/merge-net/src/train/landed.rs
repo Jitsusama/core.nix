@@ -93,8 +93,10 @@ pub(super) enum Merged {
     /// revert it, or reverted none once GitHub couldn't say whether it
     /// merged a later rider.
     Stands,
-    /// GitHub couldn't say whether it merged it, so it may stand or may
-    /// never have been made, and the train reverted nothing.
+    /// GitHub couldn't say what became of it, so it may stand or may
+    /// not: whether it merged it, where the train then reverted
+    /// nothing, or whether it merged the train's revert of it, which it
+    /// opened and left open.
     Unknown,
 }
 
@@ -143,8 +145,8 @@ pub(super) enum Left<'a> {
 /// turn of the ride can't tell, and whether its merge was reverted,
 /// stands on main or is unknown to GitHub, none where the train never
 /// merged it: a head alone says neither whose it was nor that main holds
-/// a tree no gate ran.
-pub(super) fn keep_left(root: &Path, head: &str, boarded: &[Option<u64>], how: Left) {
+/// a tree no gate ran. Says whether the line was kept.
+pub(super) fn keep_left(root: &Path, head: &str, boarded: &[Option<u64>], how: Left) -> bool {
     let mut line = json!({
         "at": crate::state::now(),
         "boarded": boarded,
@@ -163,7 +165,7 @@ pub(super) fn keep_left(root: &Path, head: &str, boarded: &[Option<u64>], how: L
             })]);
         }
     }
-    keep(root, &line, &format!("rider {head} leaving"));
+    keep(root, &line, &format!("rider {head} leaving"))
 }
 
 /// Whether the record at `path` ends part way through a line, as a write
@@ -179,13 +181,15 @@ fn ends_short(path: &Path) -> bool {
 }
 
 /// Add `line` to the record, on a line of its own whatever the last write
-/// left, saying `what` wasn't kept where it can't be, and that a line
-/// before it was lost where the record ends part way through one: the
-/// part line is the only trace of a landing or a fall with no line. Both
-/// are said once the line is added, written rather than printed: a full
+/// left, saying whether it was kept. Where it can't be, `what` is said
+/// not kept; where it is, and the record ended part way through a line,
+/// that a line before it was lost: the part line is the only trace of a
+/// landing or a fall with no line, and it is said by the write that set
+/// it apart, once, rather than by each that failed after it. Either is
+/// said once the line is tried, written rather than printed: a full
 /// disk under the train's log, which is what stops a write short, would
 /// panic `eprintln` before the line was tried.
-fn keep(root: &Path, line: &serde_json::Value, what: &str) {
+fn keep(root: &Path, line: &serde_json::Value, what: &str) -> bool {
     let record = folder(root).join("landed.jsonl");
     let short = ends_short(&record);
     let apart = if short { "\n" } else { "" };
@@ -194,17 +198,31 @@ fn keep(root: &Path, line: &serde_json::Value, what: &str) {
         .append(true)
         .open(&record)
         .and_then(|mut file| file.write_all(format!("{apart}{line}\n").as_bytes()));
-    let mut said = std::io::stderr();
-    if short {
-        let _ = writeln!(
-            said,
+    let said = kept_said(&record, what, short, kept.as_ref().err());
+    if !said.is_empty() {
+        let _ = writeln!(std::io::stderr(), "{said}");
+    }
+    kept.is_ok()
+}
+
+/// What the train's log is told of a line tried on the record at
+/// `record`, which ended `short` of a whole line before it: that `what`
+/// wasn't kept, for `error`, or that the part line before it is lost,
+/// and nothing of a line kept after a whole one.
+pub(super) fn kept_said(
+    record: &Path,
+    what: &str,
+    short: bool,
+    error: Option<&std::io::Error>,
+) -> String {
+    match error {
+        Some(error) => format!("merge-net: the train's {what} wasn't kept: {error}"),
+        None if short => format!(
             "merge-net: the train's record {} ended part way through a line, as a write \
              stopped short leaves it, so that line is lost and the {what} starts on one of \
              its own",
             record.display()
-        );
-    }
-    if let Err(error) = kept {
-        let _ = writeln!(said, "merge-net: the train's {what} wasn't kept: {error}");
+        ),
+        None => String::new(),
     }
 }
