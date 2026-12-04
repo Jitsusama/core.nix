@@ -411,6 +411,40 @@ QtObject {
             true);
         check(failures, "one not yet usable isn't done, however long it's watched",
             tick(Felt.begun(0), [16, 1500]).done, false);
+        // What Joel does once it's usable is his own: the tick his key or
+        // his closing made late isn't the opening's stall.
+        const actedAt = at => ({ collected: at, thread: { ran: at, waited: 0 }, acted: true });
+        const acted = Felt.ticked(tick(calm, [128, 144]), 300, pace, actedAt(300));
+        check(failures, "a key heard once it's usable ends the watch, its tick uncounted",
+            JSON.stringify([acted.done, Felt.told(acted).stall]), JSON.stringify([true, 16]));
+        const typedEarly = Felt.ticked(Felt.begun(0), 200, pace, actedAt(200));
+        check(failures, "one heard before it's usable is counted, as it always was",
+            JSON.stringify([typedEarly.done, Felt.told(typedEarly).stall]),
+            JSON.stringify([false, 200]));
+        // A thread late every 60 ms never calms, so the watch has an end
+        // of its own.
+        const restless = Array.from({ length: 40 }, (_, at) => 172 + 60 * at);
+        const most = Object.assign({ watchMost: 2000 }, pace);
+        check(failures, "a thread that never calms is watched no longer than its most",
+            JSON.stringify([tick(calm, restless.filter(at => at < 2000), most).done,
+                tick(calm, restless.filter(at => at < 2060), most).done]),
+            JSON.stringify([false, true]));
+        // A stall's shares are what passed in it, each on a clock of its
+        // own, and the first gap after usable has the first's to begin at.
+        const shares = at => ({ collected: at / 2, thread: { ran: at / 4, waited: at / 8 } });
+        const shared = (from, times, given) => times.reduce((felt, at) => Felt.ticked(felt, at,
+            pace, (given ?? shares)(at)), from);
+        const atOnce = Felt.told(shared(shared(Felt.begun(0, shares(0)), even(16, 112)),
+            [312]));
+        check(failures, "a stall begun as it turned usable says its own shares",
+            JSON.stringify([atOnce.stall, atOnce.stallAt, atOnce.stallCollected,
+                atOnce.stallThread.ran, atOnce.stallThread.waited]),
+            JSON.stringify([200, 112, 100, 50, 25]));
+        const unread = Felt.told(shared(shared(shared(Felt.begun(0, shares(0)), even(16, 96)),
+            [112], () => ({})), [312]));
+        check(failures, "and one whose turning tick read no clocks begins at the last read",
+            JSON.stringify([unread.stallCollected, unread.stallThread.ran]),
+            JSON.stringify([108, 54]));
         // What Hearing.noted names of a line, its parts inside its whole.
         const spans = [{ name: "hearing a line from agents", from: 100, to: 192 },
             { name: "parsing a line from agents", from: 100, to: 122 },

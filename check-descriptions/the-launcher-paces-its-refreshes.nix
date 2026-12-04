@@ -23,5 +23,6 @@
   and its settling gives each moment once to the work begun last, keeping its share of work that
   ran past it; and an opening calm from its first frame is watched on past it, so a stall that
   comes after is its longest, said with whose daemon lines it was hearing, parsing and
-  comparing
+  comparing, until a key or a closing once it's usable, which ends the watch uncounted, or two
+  seconds on a thread that never calms
 ''

@@ -14720,8 +14720,10 @@ Scope {
     // Watched for 800 ms from its first frame however calm it began, so a
     // stall after the wake is seen (launcher/Felt.js): the latest of Joel's
     // began 533 ms after its ask. It's about forty more ticks an opening,
-    // each reading the collector's count and the thread's clocks.
-    readonly property var feltPace: ({ every: 16, within: 17, calmFor: 100, watchFor: 800 })
+    // each reading the collector's count and the thread's clocks, and two
+    // seconds at most where the thread never calms.
+    readonly property var feltPace: ({ every: 16, within: 17, calmFor: 100, watchFor: 800,
+        watchMost: 2000 })
     property var feltWatch: Felt.begun(0)
     property var feltTicks: Pacing.feltBegun(0)
     property real feltFrom: -1
@@ -14810,7 +14812,11 @@ Scope {
     }
     function feltTicked() {
         const now = KeyTimes.now();
-        feltWatch = Felt.ticked(feltWatch, now, feltPace, feltClocks());
+        // A key, a click or the closing since its first frame is Joel's
+        // own, which the watch past usable leaves out (Felt.ticked).
+        const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;
+        feltWatch = Felt.ticked(feltWatch, now, feltPace,
+            Object.assign(feltClocks(), { acted }));
         feltTicks = Felt.told(feltWatch);
         if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
             feltSaid();
