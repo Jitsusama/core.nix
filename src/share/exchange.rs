@@ -3137,6 +3137,33 @@ impl Exchange {
         }
     }
 
+    /// How a file settled as a README merge settles on this end, with the
+    /// README both copies make: merged where only their sessions and trees
+    /// differ, and otherwise put beside, as any other file written apart.
+    /// Anything else settles as it did, making none.
+    fn readme_settled(
+        &self,
+        settled: Settled,
+        quest: &Quest,
+        shared: &Shared,
+        body: Option<&[u8]>,
+    ) -> io::Result<(Settled, Option<String>)> {
+        if settled != Settled::Merge(Merge::Readme) || !self.settles() {
+            return Ok((settled, None));
+        }
+        let ours = quest.read(shared)?.unwrap_or_default();
+        let merged = readme::merged(
+            &String::from_utf8_lossy(&ours),
+            &String::from_utf8_lossy(body.unwrap_or_default()),
+            &self.machine,
+            &self.other,
+        );
+        Ok(match merged {
+            Some(merged) => (settled, Some(merged)),
+            None => (Settled::Beside, None),
+        })
+    }
+
     /// Takes a whole file as [`Self::take_file`] does, asking for nothing.
     fn take_whole(
         &mut self,
@@ -3188,25 +3215,7 @@ impl Exchange {
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
         let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
-        // A README merges only where its sessions and trees alone differ;
-        // otherwise it is put beside, as any other file written apart.
-        let mut readme_merged = None;
-        let settled = if settled == Settled::Merge(Merge::Readme) && self.settles() {
-            let ours_text = quest.read(&shared)?.unwrap_or_default();
-            readme_merged = readme::merged(
-                &String::from_utf8_lossy(&ours_text),
-                &String::from_utf8_lossy(body.unwrap_or_default()),
-                &self.machine,
-                &self.other,
-            );
-            if readme_merged.is_some() {
-                settled
-            } else {
-                Settled::Beside
-            }
-        } else {
-            settled
-        };
+        let (settled, mut readme_merged) = self.readme_settled(settled, &quest, &shared, body)?;
         let entry = match settled {
             Settled::Keep => None,
             Settled::Merge(_) | Settled::Beside if !self.settles() => None,
@@ -6408,14 +6417,21 @@ mod tests {
             readme(&[session("there", "kestrel"), session("here", "skiff")].concat()),
             "each machine's sessions stand, and the detach stays"
         );
-        assert_eq!(skiff.read("README.md"), Some(joined), "both ends hold the same");
+        assert_eq!(
+            skiff.read("README.md"),
+            Some(joined),
+            "both ends hold the same"
+        );
         let beside = |machine: &Machine| {
             fs::read_dir(machine.places.quests.join(QUEST))
                 .expect("a folder")
                 .filter_map(Result::ok)
                 .any(|entry| entry.file_name().to_string_lossy().contains(".from-"))
         };
-        assert!(!beside(&kestrel) && !beside(&skiff), "no copy is put beside");
+        assert!(
+            !beside(&kestrel) && !beside(&skiff),
+            "no copy is put beside"
+        );
     }
 
     #[test]

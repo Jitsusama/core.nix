@@ -227,13 +227,21 @@ mod tests {
 
     #[test]
     fn each_machines_new_session_is_kept() {
-        let ours = readme("2026-12-03", &[session("a", "kestrel", "active")], &[], BODY);
+        let ours = readme(
+            "2026-12-03",
+            &[session("a", "kestrel", "active")],
+            &[],
+            BODY,
+        );
         let theirs = readme("2026-12-03", &[session("b", "skiff", "active")], &[], BODY);
         assert_eq!(
             merged(&ours, &theirs, "kestrel", "skiff"),
             Some(readme(
                 "2026-12-03",
-                &[session("a", "kestrel", "active"), session("b", "skiff", "active")],
+                &[
+                    session("a", "kestrel", "active"),
+                    session("b", "skiff", "active")
+                ],
                 &[],
                 BODY
             )),
@@ -247,7 +255,10 @@ mod tests {
         let kestrels = readme("2026-12-03", &[session("b", "skiff", "active")], &[], BODY);
         let skiffs = readme(
             "2026-12-03",
-            &[session("a", "kestrel", "active"), session("b", "skiff", "active")],
+            &[
+                session("a", "kestrel", "active"),
+                session("b", "skiff", "active"),
+            ],
             &[],
             BODY,
         );
@@ -289,7 +300,10 @@ mod tests {
             merged(&ours, &theirs, "kestrel", "skiff"),
             Some(readme(
                 "2026-12-03",
-                &[session("c", "tern", "active"), session("d", "osprey", "active")],
+                &[
+                    session("c", "tern", "active"),
+                    session("d", "osprey", "active")
+                ],
                 &[],
                 BODY
             )),
@@ -326,11 +340,21 @@ mod tests {
 
     #[test]
     fn updated_takes_the_later_day() {
-        let ours = readme("2026-12-02", &[session("a", "kestrel", "active")], &[], BODY);
+        let ours = readme(
+            "2026-12-02",
+            &[session("a", "kestrel", "active")],
+            &[],
+            BODY,
+        );
         let theirs = readme("2026-12-03", &[], &[], BODY);
         assert_eq!(
             merged(&ours, &theirs, "kestrel", "skiff"),
-            Some(readme("2026-12-03", &[session("a", "kestrel", "active")], &[], BODY)),
+            Some(readme(
+                "2026-12-03",
+                &[session("a", "kestrel", "active")],
+                &[],
+                BODY
+            )),
             "the later day, and an empty list on the other end takes nothing of this end's"
         );
     }
@@ -338,7 +362,10 @@ mod tests {
     /// That `ours` merges with a copy differing only in a session, so a
     /// `None` after it is the difference's and not the merge's.
     fn merges_without_the_difference(ours: &str) {
-        let theirs = ours.replace("sessions: []", &format!("sessions:\n{}", session("b", "skiff", "active")));
+        let theirs = ours.replace(
+            "sessions: []",
+            &format!("sessions:\n{}", session("b", "skiff", "active")),
+        );
         assert!(
             merged(ours, &theirs, "kestrel", "skiff").is_some(),
             "a copy differing only in a session merges"
