@@ -187,6 +187,11 @@ QtObject {
             [Cells.joining([raised(1)], [cellB, lost], [], {}).length,
                 Cells.joining([raised(1)], [cellB, Object.assign({}, lost, { reachable: true })],
                     [], {}).length], [0, 1]);
+        // One Joel can't act on as Sessions.qml judges it, as a room's with no way in, though
+        // its machine is in reach, joins nothing either.
+        expect("a session Joel can't act on from here, its notice joins nothing",
+            [Cells.joining([raised(1)], held, [], { reachable: one => one !== raising }).length,
+                Cells.joining([raised(1)], held, [], { reachable: () => true }).length], [0, 1]);
         // Put away unread, it's still his to read, as Desktop holds it,
         // until its session withdraws it, which reads it and leaves it
         // dismissed (held.rs's close); gone by itself, it stays missed,

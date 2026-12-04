@@ -2458,8 +2458,9 @@ ShellRoot {
         expect("a room's look For You no longer lists isn't answered",
             agents.answered.length === answeredListed && !(wantLook?.id in now.lookAnswers),
             JSON.stringify([agents.answered.slice(answeredListed), now.lookAnswers]));
-        // Once the node took the first answer, none is on its way (Looks.js's awaiting), so
-        // the want's own "answered already" is the guard that holds a second.
+        // Once the node took the first answer, none is on its way (Looks.js's awaiting), and
+        // a second is still held: by the want's own "answered already", and by For You's
+        // moving the look to History, which leaves it unlisted, either alone enough.
         Sessions.wanting = roomA;
         const listedAgain = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const answeredTaken = agents.answered.length;
