@@ -3764,8 +3764,9 @@ impl Exchange {
     /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
     /// holds none and the worker never held one of it. Its journey written
-    /// apart is merged by entry, only adding its own ([`Merge::Journey`]);
-    /// anything else it wrote is put beside this end's copy, never merged
+    /// apart is merged by entry, only adding its own ([`Merge::Journey`]),
+    /// and its README by session and tree where nothing else differs
+    /// ([`Self::readme_settled`]); anything else it wrote is put beside this end's copy, never merged
     /// in or over it, unless it only appended to it
     /// ([`Self::appended_settled`]).
     fn settled(
@@ -3786,8 +3787,12 @@ impl Exchange {
             Settled::Keep
         } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
             Settled::Take
-        } else if is_journey(shared) && ours.hash.is_some() && theirs.hash.is_some() {
+        } else if ours.hash.is_none() || theirs.hash.is_none() {
+            Settled::Beside
+        } else if is_journey(shared) {
             Settled::Merge(Merge::Journey)
+        } else if shared.place == Place::Record && shared.path == "README.md" {
+            Settled::Merge(Merge::Readme)
         } else {
             Settled::Beside
         }
