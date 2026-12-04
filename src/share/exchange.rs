@@ -622,6 +622,11 @@ pub struct Exchange {
     /// or a piece of one: no ask gives its turn up until
     /// [`ANSWERED_WITHIN`] after it.
     answered: Option<Instant>,
+    /// The files a worker said again while each was asked, nothing of it
+    /// crossing under another hash ([`Self::ask_of_worker`]): one whose
+    /// ask then lapses, its answer lost or refused, is asked again in its
+    /// turn rather than left for the worker to say a third time.
+    said_again: BTreeSet<(String, String)>,
     /// The hash each file the other end sent last said that its copy
     /// didn't hold, by quest and file ([`Self::doubt`]): asked once again
     /// from its start, and a second copy off the same hash isn't asked
@@ -919,6 +924,7 @@ impl Exchange {
             ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
             answered: None,
+            said_again: BTreeSet::new(),
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
@@ -1163,7 +1169,9 @@ impl Exchange {
     /// the worker to say it again, which it does only of one it writes
     /// again. One already asked goes on where nothing is staged of it
     /// under another hash than `theirs`: the ask out brings it as it is
-    /// now, and a second would bring a second copy, refused as unasked.
+    /// now, and a second would bring a second copy, refused as unasked;
+    /// should that ask lapse it is asked again in its turn
+    /// ([`Self::ask_in_turn`]), as its answer may have been refused.
     /// Said under another hash than its pieces cross under, it changed
     /// there since, and the pieces of what it was would go astray and
     /// leave it never asked again: it is asked again from its start, in
@@ -1178,6 +1186,7 @@ impl Exchange {
             .pieces
             .crossing_another(&id, &key, theirs.hash.as_deref())
         {
+            self.said_again.insert(file);
             return None;
         }
         drop_staged(&self.pieces, &id, &key);
@@ -2556,13 +2565,11 @@ impl Exchange {
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
             Say::Piece {
                 quest, file, len, ..
-            } if self.worker && !self.worker_sends(&quest, &file, len) => {
-                Ok(self.refused_of_worker(&quest, &file))
-            }
+            } if self.worker && !self.worker_sends(&quest, &file, len) => Ok(Vec::new()),
             Say::File {
                 quest, file, body, ..
             } if self.worker && !self.worker_sends(&quest, &file, sent_len(body.as_deref())) => {
-                Ok(self.refused_of_worker(&quest, &file))
+                Ok(Vec::new())
             }
             Say::Holds { quest, files } => Ok(self.hear_holds(quest, files)),
             Say::Want { quest, file, at } => self.want(&quest, &file, at),
@@ -3321,8 +3328,17 @@ impl Exchange {
         for file in gone {
             self.wanted.remove(&file);
             self.ahead.remove(&file);
-            self.unanswered.insert(file);
+            // One a worker said again since it was asked waits its turn
+            // again, as the answer that never came was of what it was.
+            if self.said_again.contains(&file) {
+                let queued = self.to_want.entry(file.0).or_default();
+                queued.insert(file.1);
+            } else {
+                self.unanswered.insert(file);
+            }
         }
+        let wanted = &self.wanted;
+        self.said_again.retain(|file| wanted.contains_key(file));
         // A quest withheld from the other end takes no turn: what it sent
         // back would only be kept until the hold lifts, and asked again.
         // A worker's is looked at wherever anything is asked of it, queued
@@ -4120,21 +4136,6 @@ impl Exchange {
             crate::declared::controls_escaped(id),
         );
         false
-    }
-
-    /// Gives up the turn of file `key` of quest `id`, whose answer from a
-    /// worker was refused ([`Self::worker_sends`]), and asks the next in
-    /// its place: the ask is answered, so it brings nothing more, and the
-    /// file is asked again once the worker says it again, smaller perhaps.
-    /// It is waited on meanwhile as an ask unanswered is.
-    fn refused_of_worker(&mut self, id: &str, key: &str) -> Vec<Say> {
-        let file = (id.to_owned(), key.to_owned());
-        if self.wanted.remove(&file).is_none() {
-            return Vec::new();
-        }
-        self.ahead.remove(&file);
-        self.unanswered.insert(file);
-        self.ask_more(id)
     }
 
     /// Keeps in `ledger` that the other end holds file `key` of quest `id`
