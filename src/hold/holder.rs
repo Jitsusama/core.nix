@@ -2838,12 +2838,16 @@ mod tests {
         let size = WINDOW;
         // It draws itself whole whenever it's told its size changed, as pi
         // does, and floods far past what a window may fall behind by, as a
-        // build's output can while the window can't keep up.
+        // build's output can while the window can't keep up. It floods
+        // only once told the window showed its first line: flooding at
+        // once, a window slow to its first look, as under a loaded gate,
+        // fell behind before it had shown that line, and missed it.
         let script = root.path().join("floods");
         fs::write(
             &script,
             "trap 'printf \"drawn %s\\n\" whole' WINCH\n\
              echo \"$((6 * 7)) set\"\n\
+             until [ -e shown ]; do sleep 0.05; done\n\
              head -c 16000000 /dev/zero | tr '\\0' x\n\
              : > flooded\n\
              while :; do sleep 0.05; done\n",
@@ -2852,6 +2856,7 @@ mod tests {
         let mut window = Joined::join(socket(&dir, &held.id), size, None);
         window.types("sh floods\r").await;
         window.sees("42 set").await;
+        fs::write(root.path().join("shown"), "").expect("the program is told to flood");
         // The window reads nothing while the program floods, as one whose
         // terminal has stalled, so it falls behind and misses output.
         appears_within(&root.path().join("flooded"), FLOODED_WITHIN).await;
