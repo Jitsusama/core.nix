@@ -800,8 +800,9 @@ Three seams shape a link:
   is judged again, whole, as each of its presences comes and at each
   look: a worker's node can say a session ended and say it again a
   moment later, and a worker says a message once to a link. At most
-  64 wait for one link, whatever their size, the oldest let go for
-  the next. One that waits is held with the link alone and in no
+  64 wait for one link, the oldest let go for the next, and one of
+  more than 65536 bytes as it is written doesn't wait: it is let
+  go, and this node's log says so. One that waits is held with the link alone and in no
   list of what this end has, so a worker whose link drops, or whose
   home node stops, says it again over the next where it sent it in
   the minute before it was last heard; one that waited longer is

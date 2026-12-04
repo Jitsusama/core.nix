@@ -2857,9 +2857,23 @@ impl<S: Store> End<S> {
             }
             Refused::Waits(why) => {
                 // One said again as it waits is the one that waits.
-                if let Frame::Message { id, body } = frame
-                    && !self.waiting.waits(&id)
-                {
+                let Frame::Message { id, body } = frame else {
+                    return Ok(());
+                };
+                if self.waiting.waits(&id) {
+                    return Ok(());
+                }
+                // A worker says what it likes, so what this end holds
+                // for it is bounded by size as well as count: one too
+                // large is let go, as each was before any waited.
+                let size = waiting::size(&body);
+                if size > waiting::LARGEST {
+                    let why = format!(
+                        "{why}, and at {size} bytes is more than the {} that wait for one",
+                        waiting::LARGEST
+                    );
+                    said!("{}", refusal_said(&why, "so it isn't taken"));
+                } else {
                     said!("{}", refusal_said(&why, "so it waits for one"));
                     self.wait(tokio::time::Instant::now(), id, body);
                 }
