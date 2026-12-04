@@ -2215,8 +2215,11 @@ through a watch knows its own messages come back and joins what it is
 invited to, as one reading the folder does. The `pid` is a process on
 the machine whose file it is: a node's own `Send`, and a message taken
 from another realm, carry the node's, and say neither `hosted` nor
-`invite`; one a link carried from another machine carries a process
-there. So a session knows its own by `pid` only beside its `from`, and
+`invite`; one a worker's session sent through the worker socket
+carries the process the kernel names for its connection ([The Worker
+Socket](#the-worker-socket)); one a link carried from another machine
+carries a process there. So a session knows its own by `pid` only
+beside its `from`, and
 only for what it wrote itself. `invite` is the mesh target as written
 (`#harness`), not a group's name (`harness`). Every other field its
 file says, as a hold's `starts` and `ends`, a watch says as the file
@@ -5034,7 +5037,11 @@ anything as anyone. A node given `--worker-socket PATH` and
 `--worker-uid UID` takes them on a socket of its own instead, in a
 folder only the node's account or the system's may change, made 0755
 if it isn't there. It answers only a process the kernel names as of
-account UID, refusing any other with one `{"Err": ...}` line, and the
+account UID, refusing any other with one `{"Err": ...}` line, and one
+the kernel names no process for the same way: it says 0 of a client
+the node's process namespace can't see, and every such client would
+be one process to the node, which gives a watch to the process
+holding its session and finds a hold by the process below it. The
 main socket answers none of these asks. A worker socket that can't be
 put in place, as where its folder can't be made, another account may
 change it, or the socket can't be bound in it, is said on the node's
@@ -5179,7 +5186,15 @@ id's time to the millisecond, its sender is one of the presence's
 names, and it goes only to peers by address or to the presence's
 own quest, the group its `quest` field's last part names. Its intent
 is none, `fyi`, `question` or `finding`; it ends no hold and invites
-only to its own quest. A message whose id is said already is refused.
+only to its own quest. Its `pid` is the connection's process as this
+machine's kernel names it, whatever its id or its own `pid` says: a
+fenced session numbers its processes in a namespace of its own, where
+every lane's harness has the same number, and a harness takes a
+message carrying its own number as one it wrote. A message whose id
+is said already is refused. So where a session's harness keeps its
+mesh folder in the node's and writes its message there before it
+sends it, that file stands as the session wrote it, its `pid` the
+session's own number for itself, and the node writes nothing again.
 It answers `{"Ok": {"Sent": {...}}}` with the file it kept.
 
 A second connection of the same process may ask `{"Watch":
