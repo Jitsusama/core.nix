@@ -193,7 +193,9 @@ fn lock_left(files: Vec<String>, merge_base: &str, root: &Path) -> (Vec<String>,
 /// read by `base`, to the working copy, read by `working`, moves only
 /// inputs `lock-after.txt` names, since a broken one can't stop a machine
 /// booting and the net runs its VM tests after the merge; with a line
-/// saying so, or why the lock stays. The list is read from the merge base
+/// saying so, or why the lock stays. Each input that moved stands in the
+/// lock's place as `rules::lock_of` names it, so an area of must-run.txt
+/// can still name the VM tests that input's lock runs first. The list is read from the merge base
 /// alone, so a change can't widen the list it is judged by, and a base
 /// without it lets nothing through. A lock either side doesn't hold, or
 /// that doesn't read, stays.
@@ -218,18 +220,23 @@ fn lock_decided(
         }
     };
     match judged {
-        Ok(moved) => (
-            files
+        Ok(moved) => {
+            let mut left: Vec<String> = files
                 .into_iter()
                 .filter(|file| file != lock::LOCK)
-                .collect(),
-            Some(format!(
-                "({} moves only {}, which lock-after.txt lets move with its VM tests run after \
-                 the merge)",
-                lock::LOCK,
-                moved.join(" ")
-            )),
-        ),
+                .chain(moved.iter().map(|input| rules::lock_of(input)))
+                .collect();
+            left.sort();
+            (
+                left,
+                Some(format!(
+                    "({} moves only {}, which lock-after.txt lets move with its VM tests run \
+                     after the merge, but for those must-run.txt names for it)",
+                    lock::LOCK,
+                    moved.join(" ")
+                )),
+            )
+        }
         Err(why) => (
             files,
             Some(format!("({} runs its VM tests first: {why})", lock::LOCK)),
@@ -364,11 +371,46 @@ mod tests {
             side(lock_at("a", "n"), Some("mycelium\n")),
             side(lock_at("b", "n"), Some("mycelium\n")),
         );
-        assert_eq!(left, vec!["flake.nix".to_owned()]);
+        assert_eq!(
+            left,
+            vec!["flake.nix".to_owned(), rules::lock_of("mycelium")],
+            "the lock isn't replaced by the input that moved"
+        );
         assert!(
             said.as_deref()
                 .is_some_and(|said| said.contains("moves only mycelium")),
             "it doesn't say the lock was let through: {said:?}"
+        );
+    }
+
+    #[test]
+    fn a_lock_moving_only_mycelium_still_runs_the_window_test_first() {
+        // On 4 December mycelium 966b4e1c merged with every VM test left
+        // for the net, which then failed the test of a session moving
+        // into its host six runs of six: the window a person types in
+        // was redrawn. The lock was reverted an hour and a half on.
+        let (left, _) = lock_decided(
+            vec![lock::LOCK.to_owned()],
+            side(lock_at("a", "n"), Some("mycelium\n")),
+            side(lock_at("b", "n"), Some("mycelium\n")),
+        );
+        let window = "vm-desktop-moves-keep-their-window".to_owned();
+        let moved = [window.clone(), "vm-desktop-lists-apps".to_owned()];
+        let said = format!("changed {window}\nchanged vm-desktop-lists-apps\n");
+        let found = rules::first(&rules::areas(), &left, Some(&said), Some(&moved));
+        assert_eq!(
+            found.tests,
+            vec![window],
+            "a mycelium lock doesn't run the window test alone before it merges"
+        );
+        assert!(
+            !nothing_asked(
+                &[],
+                &rules::first(&rules::areas(), &left, None, None),
+                None,
+                true
+            ),
+            "a mycelium lock answered no before asking what moved"
         );
     }
 
@@ -435,7 +477,7 @@ mod tests {
         fs::write(repo.join(lock::LOCK), lock_at("b", "n")).unwrap();
         assert_eq!(
             lock_left(files, &base, &repo),
-            (Vec::new(), true),
+            (vec![rules::lock_of("mycelium")], true),
             "a lock moving only what the merge base lists was kept"
         );
         fs::remove_dir_all(&repo).unwrap();
