@@ -932,6 +932,54 @@ mod tests {
         stuck.join().expect("the link that asked");
     }
 
+    // Round judge-20261204T173654299-000004: the rule went by how old the
+    // last answer was, not by how long the ask now out had been out, so
+    // an ask a second old was taken as stale after any quiet spell, and
+    // sends at the away rate met the person's rate while a call program
+    // took its seconds to say no.
+    #[test]
+    fn an_ask_begun_after_a_quiet_spell_is_stale_only_once_it_has_been_out_too_long() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: Some(12 * RATE),
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        answer.send(false).expect("the pace holds the person asked");
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        asking.recv().expect("the first send asks");
+        // Half a minute with nothing to send, then a link asks and its
+        // answer is slow to come.
+        let slow = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(30))
+        });
+        asking.recv().expect("a link asks again");
+        // A second into that ask the last answer still holds: away, so a
+        // minute's worth at the away rate goes on the second's worth the
+        // quiet earned, and the next waits out the rest of that minute.
+        assert_eq!(
+            (pace.owed_at(12 * RATE, at(31)), pace.owed_at(1, at(31))),
+            (Duration::ZERO, at(59)),
+            "an ask a second old says nothing against the last answer"
+        );
+        // Sixteen seconds into it, it can't tell: the person is taken as
+        // there, at their rate, whose allowance begins empty.
+        assert_eq!(
+            (pace.owed_at(RATE, at(46)), pace.owed_at(1, at(46))),
+            (Duration::ZERO, at(60)),
+            "an ask out that long leaves the line the person's"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        slow.join().expect("the link that asked");
+    }
+
     // Round council-20261204T160207924-000019: a no was trusted as long as
     // a yes, so a call begun just after one met half a minute of sends at
     // the away rate.
@@ -947,6 +995,8 @@ mod tests {
         let no = r#"echo asked >> "$1"; exit 1"#;
         let mut none_on = calling(&[shell.as_str(), "-c", no, "call", record.as_str()]);
         assert!(!none_on.here_by(|| began));
+        assert!(!none_on.here_by(|| later(4)));
+        assert_eq!(counted(), 1, "a no holds four seconds on");
         assert!(!none_on.here_by(|| later(6)));
         assert_eq!(counted(), 2, "a no is asked again six seconds on");
 
@@ -958,6 +1008,32 @@ mod tests {
         assert_eq!(counted(), 1, "a call on is taken as on for half a minute");
         assert!(one_on.here_by(|| later(31)));
         assert_eq!(counted(), 2, "and asked again past it");
+    }
+
+    // Round judge-20261204T173654299-000004: the seconds to a no's next
+    // ask ran from when the ask began, so a call program that took that
+    // long to say no was run again as soon as it answered, each run
+    // holding the asking link's files.
+    #[test]
+    fn a_call_program_slow_to_say_no_is_asked_again_only_after_its_answer_has_held() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let asked = dir.path().join("asked");
+        let (shell, record) = (shell(), asked.display().to_string());
+        let counted = || fs::read_to_string(&asked).map_or(0, |text| text.lines().count());
+        let began = Instant::now();
+        let later = |seconds| began + Duration::from_secs(seconds);
+        let no = r#"echo asked >> "$1"; exit 1"#;
+        let mut none_on = calling(&[shell.as_str(), "-c", no, "call", record.as_str()]);
+
+        // A clock that reads six seconds on once the ask has begun, as
+        // one would whose call program took six seconds to answer.
+        let read = std::cell::Cell::new(false);
+        let slow = || if read.replace(true) { later(6) } else { began };
+        assert!(!none_on.here_by(slow));
+        assert!(!none_on.here_by(|| later(10)));
+        assert_eq!(counted(), 1, "its no holds four seconds after it came");
+        assert!(!none_on.here_by(|| later(11)));
+        assert_eq!(counted(), 2, "and is asked again five seconds after");
     }
 
     /// How long a test waits on what should come at once before it fails
