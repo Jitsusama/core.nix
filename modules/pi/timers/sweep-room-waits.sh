@@ -102,9 +102,9 @@ pi-sweep skips this run without room after waiting 2 s: $memory" \
 # reading can't be made is named for that reading, and a reading no
 # folder has, free memory's too, is left out of the judging, the rest
 # judged still. A folder there without a reading, one whose parent
-# isn't there either, and free memory unread, are warned of once a run;
-# a folder not there whose parent is never, nor every such folder. Each
-# case sets every slice it reads.
+# isn't there either, given alone too, an empty one, and free memory
+# unread, are warned of once a run; a folder not there whose parent is
+# never, nor every such folder. Each case sets every slice it reads.
 slice() {
   mkdir -p "$here/$1"
   printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$here/$1/memory.pressure"
@@ -192,6 +192,42 @@ judge "$said" "$?" "pi-sweep starts: \
 memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
 62% of memory free; no such path: $here/nowhere/agents" "a folder whose parent isn't there"
 heard 1 "a folder whose parent isn't there"
+said=$(over "$here/gone:$here/nowhere/apps:$here/nowhere/agents")
+judge "$said" "$?" "pi-sweep starts: \
+memory stall unread, I/O stall unread over five minutes, 62% of memory free; \
+not there: gone; no such path: $here/nowhere/apps, $here/nowhere/agents" \
+  "a folder not there beside two whose parent isn't"
+heard 1 "a folder not there beside two whose parent isn't"
+said=$(over "$here/apps::$here/apps")
+judge "$said" "$?" "pi-sweep starts: \
+memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
+62% of memory free; no such path: an empty one" "an empty folder among several"
+heard 1 "an empty folder among several"
+said=$(over "$here/nowhere/apps")
+judge "$said" "$?" "pi-sweep starts: the machine's memory pressure, I/O pressure \
+couldn't be read; no such path: $here/nowhere/apps" "the one folder given, whose parent isn't there"
+heard 1 "the one folder given, whose parent isn't there"
+# A name with no slash is the working folder's, one just under / the
+# root's, and one ending in slashes is the folder without them.
+said=$(cd "$here" && over "apps:gone//:/pi-sweep-room-gone")
+judge "$said" "$?" "pi-sweep starts: \
+memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
+62% of memory free; not there: gone, pi-sweep-room-gone" "folders named from where it runs"
+heard 0 "folders named from where it runs"
+slice agents 0.00 1.41
+said=$(over "$here/agents:$here/nowhere/apps")
+judge "$said" "$?" "$skip memory stalled 0.00% in agents, I/O stalled 1.41% in agents \
+over five minutes, 62% of memory free; no such path: $here/nowhere/apps" \
+  "a stalled slice beside a path whose parent isn't there" 1
+heard 1 "a stalled slice beside a path whose parent isn't there"
+machine 0.00 9.00 15990000 64000000
+astray="memory stall unread, I/O stall unread over five minutes, 24% of memory free; \
+no such path: $here/nowhere/apps, $here/nowhere/agents"
+said=$(over "$here/nowhere/apps:$here/nowhere/agents" 2)
+judge "$said" "$?" "pi-sweep waits for room: $astray $marks
+pi-sweep skips this run without room after waiting 2 s: $astray" \
+  "every folder's parent not there, on a machine short of memory through a wait" 1
+heard 1 "every folder's parent not there, on a machine short of memory through a wait"
 slice bare 0.00 0.00
 unfull memory bare
 unfull io bare

@@ -49,8 +49,9 @@
 # whose catch-up run comes before the slices' first units: the account
 # manager's own folder stands while the unit runs, so that is no fault,
 # and a renamed slice fails the unit's check. A folder whose parent
-# isn't there either is a wrong path, which it names in full and warns
-# of, so a gate that could never read a slice doesn't pass for a login.
+# isn't there either, or an empty one, is a wrong path, which it names
+# in full and warns of, given alone too. A wrong path whose parent
+# stands, as a prefix one folder short leaves, still reads as a login.
 # On a kernel with no stall readings it so warns every run and judges
 # free memory alone. That is
 # robustness, not a guard against the account, whose own processes can
@@ -130,7 +131,7 @@ most=$3
 apart=$4
 stamp=$5
 
-# What keeps full's answers apart, a character no folder's name holds.
+# What keeps full's answers apart, a character no folder's path holds.
 between=$'\x1f'
 
 # The kernel's five-minute average of the share of time every task waited
@@ -139,17 +140,28 @@ between=$'\x1f'
 # the folders not there whose parent is, the paths with no parent, and
 # those there whose reading can't be made, each list apart by commas,
 # all apart by $between. A cgroup's child may be named io, so only a
-# file is read by the bare name.
+# file is read by the bare name. A name with no slash is the working
+# folder's, and one just under / is the root's.
 full() {
-  local folder name file stalled worst="" from="" absent="" astray="" unread=""
+  local folder name parent file stalled worst="" from="" absent="" astray="" unread=""
   for folder in "${folders[@]}"; do
-    folder=${folder%/}
+    while [ "${#folder}" -gt 1 ] && [ "${folder%/}" != "$folder" ]; do
+      folder=${folder%/}
+    done
     name=${folder##*/}
     if [ ! -d "$folder" ]; then
-      if [ -d "${folder%/*}" ]; then
+      case $folder in
+        '') parent="" ;;
+        */*)
+          parent=${folder%/*}
+          parent=${parent:-/}
+          ;;
+        *) parent=. ;;
+      esac
+      if [ -n "$parent" ] && [ -d "$parent" ]; then
         absent="$absent${absent:+, }$name"
       else
-        astray="$astray${astray:+, }$folder"
+        astray="$astray${astray:+, }${folder:-an empty one}"
       fi
       continue
     fi
@@ -250,7 +262,12 @@ while :; do
     [ -n "$available" ] || unread="$unread available memory,"
     [ -n "$total" ] || unread="$unread memory in all,"
     if [ -n "$unread" ]; then
-      echo "pi-sweep starts: the machine's${unread%,} couldn't be read"
+      said="the machine's${unread%,} couldn't be read"
+      if [ -n "$astray" ]; then
+        said="$said; no such path: $astray"
+        warn "pi-sweep-room: a reading couldn't be made: $said"
+      fi
+      echo "pi-sweep starts: $said"
       exit 0
     fi
     free=$((available * 100 / total))

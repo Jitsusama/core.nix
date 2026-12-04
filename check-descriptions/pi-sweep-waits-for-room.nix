@@ -5,8 +5,9 @@
   those whose memory or I/O reading can't be made, and judging what it could read when
   no folder has a reading or free memory can't be read, warning once a run, marked for
   the journal only where stderr is the stream its variable names, of a folder there
-  without a reading, a path whose parent isn't there or free memory unread, never of a
-  folder not there whose parent is, even every such folder; and when either stalled past
+  without a reading, a path whose parent isn't there, given alone too, an empty one or free
+  memory unread, never of a folder not there whose parent is, even every such folder, a
+  bare name's parent being the working folder; and when either stalled past
   its mark or memory is short waits, saying why, then lets it start as soon as the stall
   clears; a wait that runs out skips the run, ending 1, only when the next quarter hour's
   would find the stamp young enough to start before the hosts, judged by the stamp as read
