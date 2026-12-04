@@ -666,15 +666,19 @@ in
     #
     # What the sessions swap stays compressed in memory, as the apps' and
     # the session's does, rather than going on to the disk. On 1 December,
-    # in three interleaved pairs of 20 minutes under agents' load, writeback
-    # off cut the sessions' swap to the disk by 60% or more in all three
-    # (from 20 to 25 GB an hour to none), while the apps and the session
-    # waited no more in all three, nothing was ended and the pool stayed
-    # under 10.4 GB of its 12.5. Off, the sessions at their ceiling can
-    # only compress what they give back, which the pool then charges them,
-    # so the ceiling is no brake but a wall: at 50% they stood still 55.1%
-    # of the time, and at 53% 2.2%. A lower ceiling with this buys stalls,
-    # not swapping, so the two are changed together.
+    # in three interleaved pairs of 20-minute blocks under agents' load, at
+    # their ceiling of then, 42%, writeback off took the sessions' own swap
+    # to the disk from 20 to 25 GB an hour to none, and the machine's from
+    # 31 to 33 to 6 to 13, while the apps and the session waited no more,
+    # nothing was ended and the pool stayed under 10.4 GB of its 12.5. Off,
+    # the sessions at their ceiling can only compress what they give back,
+    # which the pool then charges them, so the ceiling is no brake but a
+    # wall: at 50% they stood still 55.1% of the time, raised to 53% 2.2%.
+    # A lower ceiling with this buys stalls, not swapping, so the two are
+    # changed together. Their share of a full pool leaves it only as they
+    # read it back, since the shrinker writes out only what the slices with
+    # writeback swapped (above); a full pool turns their pages away, and
+    # they stall at the ceiling. A full pool at 53% is untried.
     systemd.user.slices.agents.sliceConfig = {
       MemoryLow = agents;
       MemoryMin = agentsHeld;

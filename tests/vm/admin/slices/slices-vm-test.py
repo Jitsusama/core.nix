@@ -240,7 +240,7 @@ def test_every_account_has_it_and_machines_none(account: Account, drive: str) ->
 def test_apps_keep_a_hard_share_of_memory(account: Account) -> None:
     """Apps keep a hard share of memory, agents' sessions and system services a soft one.
 
-    Apps, the desktop and the sessions keep what they swap out compressed, never on the disk.
+    Apps, the desktop and the sessions have zswap's writeback to the disk off, by their slices.
 
     Agents' sessions keep a hard floor as large as the account's own units' in agents.slice and
     jobs-sorter's three 512M hard floors on the windows Joel is at.
