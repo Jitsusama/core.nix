@@ -38,9 +38,10 @@ exec "\$@"
 EOF
 chmod +x "${work}/bin/git" "${work}/bin/systemd-run"
 
-# The wrapper as roots-git.nix makes it, root being the uid named.
+# The wrapper as roots-git.nix makes it, root being the uid named, and
+# its shebang this test's bash, as patchShebangs gives it in the build.
 made() {
-  sed -e "s|@git@|${work}/bin/git|g" -e "s|@systemdRun@|${work}/bin/systemd-run|g" \
+  sed -e "1s|.*|#!${BASH}|" -e "s|@git@|${work}/bin/git|g" -e "s|@systemdRun@|${work}/bin/systemd-run|g" \
     -e "s|@root@|$1|g" "${wrapper}" > "${work}/git-as-$1"
   chmod +x "${work}/git-as-$1"
   echo "${work}/git-as-$1"
