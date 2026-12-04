@@ -35858,6 +35858,59 @@ esac
         );
     }
 
+    // A start carrying a zone, on a room cutting it a tree, needs none of
+    // the folders its asker named: the cut gives it the tree it works in,
+    // so where the asker's folder isn't there it begins at home and the
+    // cut takes it into the tree (WCJQSG 1b1dd437). One carrying no zone,
+    // or on a room cutting none, is still refused the folder it lacks.
+    #[tokio::test]
+    async fn a_zoned_start_needs_no_folder_where_its_tree_is_cut() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, theirs) = skiff_apart(dir.path(), false);
+        declares_agent_fence(&link.declared, |_| {});
+        let cut = dir.path().join("cut");
+        let lacking = "world/trees/w-main/src";
+        let zoned = |zone: Option<&str>| Start {
+            zone: zone.map(PathBuf::from),
+            strict: true,
+            ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], Some(lacking))
+        };
+        let refused = |asked: Result<Response, String>, why: &str| match asked {
+            Err(said) => assert!(
+                start::lacks_folder(&said, "skiff", Path::new(lacking)),
+                "{why} is refused the folder it lacks: {said}"
+            ),
+            other => panic!("{why} is refused: {other:?}"),
+        };
+        refused(
+            link.relayed("tern", zoned(Some("areas/rows"))).await,
+            "on a room cutting no tree, a zoned start",
+        );
+        let mut said = crate::declared::read(&link.declared).expect("it declares");
+        said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+        fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+        match link.relayed("tern", zoned(Some("areas/rows"))).await {
+            Ok(Response::Started(started)) => assert_eq!(
+                started.folder, theirs,
+                "a zoned start begins at home, where its folder isn't"
+            ),
+            other => panic!("a zoned start on a room cutting its tree starts: {other:?}"),
+        }
+        let words = fs::read_to_string(dir.path().join("given")).expect("its words");
+        assert!(
+            words.contains(&*cut.display().to_string()) && words.contains("areas/rows"),
+            "and its tree is cut for its zone: {words}"
+        );
+        refused(
+            link.relayed("tern", zoned(None)).await,
+            "one carrying no zone",
+        );
+        refused(
+            link.relayed("tern", zoned(Some("../outside"))).await,
+            "one whose zone no tree is cut for",
+        );
+    }
+
     // Where pi fences itself no launcher runs a start, so it runs as the
     // node's own account, which holds the link key: a zoned one there
     // cuts no tree, since the cut would run outside any fence, though the
