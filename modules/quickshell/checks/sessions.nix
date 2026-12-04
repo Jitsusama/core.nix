@@ -479,6 +479,7 @@ in
       cp ${report} Report.qml
       cp ${../tests/sessions-spawn-decides.qml} shell.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Watch.js} Watch.js
       cp ${niri} Niri.qml
       cp ${options} Options.qml
       cp ${quiet} Quiet.qml
