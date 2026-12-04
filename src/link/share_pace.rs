@@ -480,15 +480,18 @@ impl Pace {
     /// on what the pace last learned of the person and asking after
     /// nobody, so it waits on nothing but the state's own lock: for a
     /// link whose ask of [`Self::owed`] never came back, whose bytes are
-    /// counted all the same. Should that ask come back after all it
-    /// counts them again, which errs toward the person.
+    /// counted all the same. While any ask after the person is out they
+    /// are taken as there, however long it has been out: the link gave
+    /// up by its own clock, begun before the ask was. Should that ask
+    /// come back after all it counts them again, which errs toward the
+    /// person.
     pub fn owed_unasked(&self, bytes: u64) -> Duration {
         self.owed_unasked_at(bytes, self.began.elapsed())
     }
 
     /// How long a send of `bytes` at `now` waits, asking after nobody.
     fn owed_unasked_at(&self, bytes: u64, now: Duration) -> Duration {
-        self.counted(bytes, now, None, true)
+        self.counted(bytes, now, None, Some(Duration::ZERO))
     }
 
     /// How long a send of `bytes` at `now`, since the pace began, waits.
@@ -521,23 +524,32 @@ impl Pace {
         } else {
             None
         };
-        self.counted(bytes, now, answer, due)
+        self.counted(bytes, now, answer, due.then_some(ANSWER_HOLDS_FOR))
     }
 
     /// Counts a send of `bytes` at `now` and says how long it waits, the
     /// person being there as `answer` says where one just came, and
-    /// otherwise as last learned. `judging` is whether an ask out too
-    /// long is looked for: by a link due to ask, or one that asks nobody.
-    fn counted(&self, bytes: u64, now: Duration, answer: Option<bool>, judging: bool) -> Duration {
+    /// otherwise as last learned. `out_for` is how long an ask may have
+    /// been out before they are taken as there: [`ANSWER_HOLDS_FOR`] to
+    /// a link due to ask, no time to one that gave up on its own ask,
+    /// and to the others no ask is ever out too long.
+    fn counted(
+        &self,
+        bytes: u64,
+        now: Duration,
+        answer: Option<bool>,
+        out_for: Option<Duration>,
+    ) -> Duration {
         let mut state = self.state();
         // The link asking has been out past any answer a probe is given,
         // so it can't tell, and the line is kept the person's until an
         // answer comes. How long that ask has been out, not how old the
         // last answer is: after a quiet spell every answer is old.
-        let unanswered = judging
-            && state
+        let unanswered = out_for.is_some_and(|most| {
+            state
                 .asking_since
-                .is_some_and(|since| now.saturating_sub(since) >= ANSWER_HOLDS_FOR);
+                .is_some_and(|since| now.saturating_sub(since) >= most)
+        });
         if let Some(here) = answer.or_else(|| unanswered.then_some(true)) {
             // What one rate owed is let go as the other begins, so the
             // person coming back waits on nothing sent while away.

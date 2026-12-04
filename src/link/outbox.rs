@@ -60,9 +60,10 @@ pub(super) const MOST_ASKED: usize = 65_536;
 
 /// How long the pace is waited on to say how long a file's bytes wait:
 /// a second past what an ask after the person may be out
-/// ([`share_pace::ANSWER_HOLDS_FOR`]), by when the pace takes the person
-/// as there and counts bytes without asking after them
-/// ([`Pace::owed_unasked`]).
+/// ([`share_pace::ANSWER_HOLDS_FOR`]), by when a link due to ask takes
+/// the person as there. A link that gives up has its bytes counted
+/// without asking after them ([`Pace::owed_unasked`]), the person taken
+/// as there while any ask is out, whenever that ask began.
 const PACE_ANSWERS_WITHIN: Duration =
     share_pace::ANSWER_HOLDS_FOR.saturating_add(Duration::from_secs(1));
 
