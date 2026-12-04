@@ -8,7 +8,7 @@
 
 mod budgets;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -228,30 +228,33 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
             });
         }
     };
+    let mut stands = BTreeSet::new();
     for breach in standing(s, state) {
-        ask(
-            state,
-            format!("alarm:{}", breach.key),
-            format!("Cadence alarm: {}.", breach.text),
-        );
+        let key = format!("alarm:{}", breach.key);
+        stands.insert(key.clone());
+        ask(state, key, format!("Cadence alarm: {}.", breach.text));
         budgets::remember(state, &breach.key, s.now);
     }
 
-    forget(s, state);
+    forget(s, state, &stands);
     out
 }
 
-/// Forgets what's older than `REMEMBER`, but a budget's alarm by
-/// [`budgets::rests`] alone: the first tick after a sleep reads the file
-/// from before it, and a level still standing would otherwise be told
-/// again on waking, after a weekend as after a night.
-fn forget(s: &Snapshot, state: &mut State) {
+/// Forgets what's older than `REMEMBER`, but an alarm that `stands` this
+/// tick not at all, and a budget's alarm by [`budgets::rests`] alone: the
+/// first tick after a sleep reads the file from before it, and a level
+/// still standing would otherwise be told again on waking, after a
+/// weekend as after a night. An alarm is asked once for as long as it
+/// stands: from 2 to 4 December another machine's update failing on one
+/// build was asked of the switcher again each two days, though its answer
+/// said why it couldn't be mended yet and nothing had moved.
+fn forget(s: &Snapshot, state: &mut State, stands: &BTreeSet<String>) {
     let keep = |at: &i64| s.now - *at < REMEMBER;
     state.seen.retain(|key, at| {
         if budgeting(key) {
             budgets::rests(s, key, *at)
         } else {
-            keep(at)
+            stands.contains(key) || keep(at)
         }
     });
     state.escalated.retain(|_, at| keep(at));
@@ -623,6 +626,54 @@ mod tests {
         assert!(
             asked.iter().all(|q| q.to == To::Switcher),
             "every one to the switcher: {asked:?}"
+        );
+    }
+
+    /// From 2 to 4 December the work Mac's update failing on one build was
+    /// asked again each two days, though nothing had moved: an alarm is
+    /// asked once while it stands, and again only once it has cleared for
+    /// longer than it's remembered and come back.
+    #[test]
+    fn an_alarm_standing_past_its_memory_isnt_asked_again() {
+        let failing = |now: i64| {
+            let mut s = calm(now);
+            s.switcher = Some("SWITCH".into());
+            s.failing_elsewhere = vec![crate::elsewhere::Failing {
+                machine: "there".into(),
+                at: 100_000 - 600,
+                error: "the update was stopped".into(),
+                panicked: None,
+            }];
+            s
+        };
+        let elsewhere = |asked: &[Question]| {
+            asked
+                .iter()
+                .filter(|q| {
+                    q.key
+                        .as_deref()
+                        .is_some_and(|k| k.starts_with("alarm:elsewhere:"))
+                })
+                .count()
+        };
+        let mut state = State::default();
+        assert_eq!(
+            elsewhere(&tick(&failing(100_000), &mut state)),
+            1,
+            "not asked"
+        );
+        let later = 100_000 + REMEMBER + 300;
+        assert_eq!(
+            elsewhere(&tick(&failing(later), &mut state)),
+            0,
+            "a failure standing past two days was asked again"
+        );
+        let cleared = later + REMEMBER + 300;
+        assert_eq!(elsewhere(&tick(&calm(cleared), &mut state)), 0, "cleared");
+        assert_eq!(
+            elsewhere(&tick(&failing(cleared + 300), &mut state)),
+            1,
+            "a failure come back after clearing past two days wasn't asked"
         );
     }
 
