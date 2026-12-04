@@ -1283,16 +1283,18 @@ impl Exchange {
         }
     }
 
-    /// Whether this end takes `file` from its worker: a gate's while this
-    /// machine's gates name it, an outbox's while the node's outbox list
-    /// does, as `named` says it read. Refused, why, or nothing where this
+    /// Whether this end takes `file` from its worker: a gate's or a
+    /// lend's while this machine's list of its act names it, an outbox's
+    /// while the node's outbox list does, as `named` says it read. Refused, why, or nothing where this
     /// end takes none of its kind from any worker.
     fn sends(&self, file: &gate::GateFile, named: Option<bool>) -> Result<(), Option<Refused>> {
         let (listed, unlisted) = if file.outbox {
             (named, Refused::Unnamed)
         } else {
             (
-                self.gates.as_ref().map(|gates| gates.lists(&self.other)),
+                self.gates
+                    .as_ref()
+                    .map(|gates| file.act.is_some_and(|act| gates.lists(act, &self.other))),
                 Refused::Unlisted,
             )
         };
@@ -8095,6 +8097,67 @@ mod tests {
                 .exists(),
             "nor anything else the worker writes"
         );
+    }
+
+    /// The id of the lend these tests' workers ask for.
+    const LENT: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+    fn lend_path(machine: &Machine, id: &str, name: &str) -> PathBuf {
+        machine
+            .places
+            .scratch
+            .join(id)
+            .join(format!("{HANDOVER}/lends/{LENT}/{name}"))
+    }
+
+    #[test]
+    fn a_lends_request_is_taken_only_from_a_worker_the_lends_list_names() {
+        for (lent, taken, why) in [
+            (
+                Some("wren\ntern\n"),
+                true,
+                "from a worker the lends' list names",
+            ),
+            (Some("wren\n"), false, "from a worker it doesn't"),
+            (None, false, "from a worker named to gate alone"),
+        ] {
+            let (skiff, tern) = given_to_tern();
+            let asked = lend_path(&tern, QUEST, "request.json");
+            fs::create_dir_all(asked.parent().expect("a lend's folder")).expect("made");
+            fs::write(&asked, "{\"size\":\"small\"}\n").expect("written");
+            fs::write(lend_path(&tern, QUEST, "result.json"), "{}\n").expect("written");
+            tern.places
+                .name_scratch(QUEST, HANDOVER)
+                .expect("its handover named");
+            let gates = gates_for(&skiff, "tern\n");
+            let gates = match lent {
+                Some(listed) => {
+                    let file = skiff.places.state.join("lends-for");
+                    fs::write(&file, listed).expect("the lends' list written");
+                    Arc::new(
+                        Gates::new(
+                            PathBuf::from("/bin/true"),
+                            skiff.places.state.join("answers-for"),
+                        )
+                        .expect("the gates")
+                        .lending(file),
+                    )
+                }
+                None => gates,
+            };
+            let mut near = skiff.exchange(&tern).for_worker().gating(Some(gates));
+            let mut far = tern.exchange(&skiff);
+            talk(&mut near, &mut far);
+            assert_eq!(
+                fs::read_to_string(lend_path(&skiff, QUEST, "request.json")).is_ok(),
+                taken,
+                "a lend's request is taken {why}"
+            );
+            assert!(
+                !lend_path(&skiff, QUEST, "result.json").exists(),
+                "a lend's result is skiff's to write, never the worker's"
+            );
+        }
     }
 
     #[test]

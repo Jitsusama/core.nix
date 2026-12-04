@@ -1109,8 +1109,9 @@ struct Node {
     #[arg(long, requires = "worker_socket")]
     worker_uid: Option<u32>,
     /// The program, by its absolute path, that answers the gates the
-    /// workers `--answers-for` names ask of this machine: the one start
-    /// a worker may ask, run as `PROGRAM answer QUEST COMMIT`.
+    /// workers `--answers-for` names ask of this machine, and the lends
+    /// those `--lends-for` names ask: the one start a worker may ask, run
+    /// as `PROGRAM answer QUEST COMMIT` or `PROGRAM lend QUEST ID WORKER`.
     #[arg(long, requires = "answers_for")]
     answers_with: Option<PathBuf>,
     /// The file naming, one to a line, the workers whose gates this
@@ -1118,6 +1119,12 @@ struct Node {
     /// them all.
     #[arg(long, requires = "answers_with")]
     answers_for: Option<PathBuf>,
+    /// The file naming, one to a line, the workers this machine lends a
+    /// builder through `--answers-with`; apart from `--answers-for`, so
+    /// gating and borrowing are each a right of their own, and read again
+    /// at every ask.
+    #[arg(long, requires = "answers_for")]
+    lends_for: Option<PathBuf>,
     /// The command run once for each secret a session on another machine
     /// asks for, as a JSON list of its words, the program first: the ask
     /// goes on its input, `--from ROOM --session ADDRESS` and the quest
@@ -2880,7 +2887,8 @@ fn demand_given(
 }
 
 /// The gates the node answers its workers, if it is given a program to
-/// answer them `with` and a list of whom `for`.
+/// answer them `with` and a list of whom `for`, lending builders to
+/// those `lends` names, if it names any.
 ///
 /// # Errors
 ///
@@ -2888,10 +2896,15 @@ fn demand_given(
 fn gates_given(
     with: Option<PathBuf>,
     listed: Option<PathBuf>,
+    lends: Option<PathBuf>,
 ) -> io::Result<Option<Arc<mycelium::gate::Gates>>> {
     with.zip(listed)
         .map(|(program, listed)| {
             mycelium::gate::Gates::new(program, listed)
+                .map(|gates| match lends {
+                    Some(lends) => gates.lending(lends),
+                    None => gates,
+                })
                 .map(Arc::new)
                 .map_err(io::Error::other)
         })
@@ -3052,7 +3065,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Read below, sealed by the declarers its runs trust.
         lend: None,
         worker: worker_given(node.worker_socket, node.worker_uid),
-        gates: gates_given(node.answers_with, node.answers_for)?,
+        gates: gates_given(node.answers_with, node.answers_for, node.lends_for)?,
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
     };

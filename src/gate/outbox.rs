@@ -51,6 +51,7 @@ pub fn sent(name: &str) -> Result<GateFile, Refused> {
             .map(str::to_owned)
             .collect(),
         name: name.to_owned(),
+        act: None,
         largest: LARGEST,
         outbox: true,
     })

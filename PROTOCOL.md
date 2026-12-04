@@ -5019,6 +5019,26 @@ over. Nothing else a worker sends is taken but its outbox. The worker
 is served `result.json`, and no other file under `gates/`, even asked
 by name, so a run's log stays on the machine that ran it.
 
+A worker may also borrow a builder of its own through the machine
+that made it, which holds the cloud's keys the worker doesn't: a
+lend. A node given `--answers-with` and `--answers-for` lends to the
+workers `--lends-for FILE` names, a list of its own read again at
+each ask, so a worker may gate without borrowing or borrow without
+gating; with no `--lends-for`, a lend is refused as `unlisted`. The
+start's command is exactly `nix-offload lend QUEST ID`, with a quest
+given to that worker and an id of forty lowercase hex digits, no
+folder and no carry. The node runs `PROGRAM lend QUEST ID WORKER`,
+`WORKER` being the name the worker's link is pinned to, never one the
+worker gives, so the program knows who borrows. The rest is as a
+gate's: two lends at once at most, one for each worker, counted apart
+from the gates; `Started` at once, held as `lend-` and the id's first
+twelve digits; its group killed as it ends, at 125 minutes at most.
+A builder the program lends outlives the run only where the program
+hands it to something of its own. The lend's files are in
+`handover/lends/ID/`: the node takes `request.json`, at most 16 KiB,
+as it takes a gate's request, and nothing else there, and serves the
+worker `result.json` and no other file under `lends/`.
+
 A worker's outbox is `handover/outbox/` in a quest's scratch: what a
 session there leaves for the machine that gave it the quest, such as
 a page or its findings. Of a worker named, one a line, in the node's
