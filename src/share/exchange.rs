@@ -10656,6 +10656,83 @@ mod tests {
         assert_eq!(told.len(), 2, "and told of once more: {told:?}");
     }
 
+    // A copy put beside is the only one of what its end wrote once that
+    // end takes this end's copy up, so a later copy written over it lost
+    // what nobody had read yet (#729 round 9 E). A later copy keeps the
+    // one name only where it begins with the earlier, and so holds all it
+    // held; any other goes beside under a name of its own.
+    #[test]
+    fn a_later_copy_beside_is_never_written_over_an_earlier_it_doesnt_hold() {
+        const PLANNED: &str = "plans/PLAN-20261204-LATERC.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write(PLANNED, "# Planned\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        let mut told = Vec::new();
+        let mut apart = |skiffs: &str, kestrels: &str| {
+            skiff.write(PLANNED, skiffs);
+            kestrel.write(PLANNED, kestrels);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+                told.extend(near.findings());
+            }
+            told.len()
+        };
+        let first = theirs_beside(PLANNED, "kestrel");
+        let second = format!("{first}.2");
+
+        assert_eq!(apart("# Skiff's first\n", "# Kestrel's first\n"), 1);
+        assert_eq!(
+            skiff.read(&first).as_deref(),
+            Some("# Kestrel's first\n"),
+            "the worker's copy is beside skiff's"
+        );
+        assert_eq!(
+            kestrel.read(PLANNED).as_deref(),
+            Some("# Skiff's first\n"),
+            "and the worker took skiff's up, so what it wrote is beside skiff's alone"
+        );
+
+        assert_eq!(apart("# Skiff's second\n", "# Kestrel's second\n"), 2);
+        assert_eq!(
+            skiff.read(&first).as_deref(),
+            Some("# Kestrel's first\n"),
+            "a later copy that doesn't hold the first leaves it as it is"
+        );
+        assert_eq!(
+            skiff.read(&second).as_deref(),
+            Some("# Kestrel's second\n"),
+            "and goes beside under a name of its own"
+        );
+        assert!(
+            kestrel.read(&second).is_none() && kestrel.read(&first).is_none(),
+            "neither name crosses back"
+        );
+
+        // One that begins with a copy beside holds all it held, so it is
+        // written over that one, and one a copy beside begins with adds
+        // nothing, so it is neither written nor told.
+        let longer = "# Kestrel's second\nand more\n";
+        assert_eq!(apart("# Skiff's third\n", longer), 3);
+        assert_eq!(
+            skiff.read(&second).as_deref(),
+            Some(longer),
+            "a copy that only adds to one beside takes its name"
+        );
+        assert_eq!(apart("# Skiff's fourth\n", "# Kestrel's first\n"), 3);
+        assert_eq!(apart("# Skiff's fifth\n", "# Kestrel's second\n"), 3);
+        assert_eq!(skiff.read(&second).as_deref(), Some(longer), "it stands");
+        let third = skiff.read(&format!("{first}.3"));
+        assert_eq!(third, None, "and no third name is taken");
+    }
+
     // A worker's copy written apart and put beside this end's is told of
     // once, even naming a place in its home, which the copy beside names
     // as this machine does: told every minute on 3 Dec (WCJQSG 506d277f),
