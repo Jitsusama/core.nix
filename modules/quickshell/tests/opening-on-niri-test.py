@@ -2587,7 +2587,7 @@ def test_openings_make_only_the_notices_rows_that_came(shell: Shell) -> None:
 SPEND_STATUS = Path(os.environ["XDG_RUNTIME_DIR"]) / "spend-watch" / "status.json"
 
 
-def spend_lit(lit: bool) -> None:
+def spend_lit(*, lit: bool) -> None:
     """Write the AI spend piece's status as the watch does, lit in Now, or take it away."""
     if not lit:
         SPEND_STATUS.unlink(missing_ok=True)
@@ -2599,24 +2599,20 @@ def spend_lit(lit: bool) -> None:
     SPEND_STATUS.write_text(json.dumps(status))
 
 
-def into_spend_from_now(shell: Shell, keys: list[str]) -> list[str]:
-    """Press keys on Now's AI spend, lit for it, and say what the shell reported till in Spend."""
-    spend_lit(True)
+@contextlib.contextmanager
+def on_ai_spend(shell: Shell) -> Iterator[None]:
+    """Light Now's AI spend and select it, the launcher open on Now, then take it away."""
+    spend_lit(lit=True)
     try:
         shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
         shell.as_account(shell.ipc("collection", "on"))
         shell.launcher_ready()
         shell.launcher_until(lambda shown: "AI spend" in shown["rows"])
         shell.down_to("AI spend")
-        since = shell.mark()
-        for key in keys:
-            shell.send_key(key)
-        shell.launcher_until(lambda shown: shown["open"] and shown["path"][-1:] == ["AI Spend"])
-        said, _ = shell.said_since(since)
+        yield
     finally:
-        spend_lit(False)
+        spend_lit(lit=False)
     shell.close_launcher()
-    return said
 
 
 def test_return_on_a_piece_steps_into_its_place_with_the_card_up(shell: Shell) -> None:
@@ -2628,18 +2624,27 @@ def test_return_on_a_piece_steps_into_its_place_with_the_card_up(shell: Shell) -
     (2026-12-02, 20:48 and 20:52). The card's closing is reported as it turns, before the act
     runs, so a step that shut it says so by the time Spend is shown.
     """
-    said = into_spend_from_now(shell, ["ret"])
+    with on_ai_spend(shell):
+        since = shell.mark()
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["open"] and shown["path"][-1:] == ["AI Spend"])
+        said, _ = shell.said_since(since)
     assert "closing" not in said, f"Return on AI spend shut the card to step into Spend: {said}"
 
 
-def test_a_pieces_step_goes_into_its_place_as_return_does(shell: Shell) -> None:
-    """Tab then Return on Now's AI spend steps into Spend too, the card still up.
+def test_tab_on_a_piece_with_one_way_in_opens_no_step(shell: Shell) -> None:
+    """Tab on Now's AI spend, whose one act goes into Spend, steps into no list of that one act.
 
-    A way into a place is a move, not a setting: a setting's step leads with an act that does it
-    and closes, so marked as one, Tab into its step then Return shut the card (#8012's round).
+    Marked as a setting, a way into a place held its own act, so Tab stepped into a list of one,
+    led by an act that closed the card (#8012's round). A row with nothing under it opens no
+    step (Joel, 2026-11-11: "if they have nothing under them, we shouldn't open a submenu for
+    them"), so the find's Tab is its next row, and Now is still all that's held.
     """
-    said = into_spend_from_now(shell, ["tab", "ret"])
-    assert "closing" not in said, f"its step shut the card to step into Spend: {said}"
+    with on_ai_spend(shell):
+        shell.send_key("tab")
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") != "AI spend")
+        held = shell.showing()["held"]
+    assert held == ["now"], f"Tab on AI spend stepped into it: {held}"
 
 
 def test_for_you_makes_only_the_rows_whose_source_changed(shell: Shell) -> None:
