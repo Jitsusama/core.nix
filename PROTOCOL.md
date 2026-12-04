@@ -1969,7 +1969,10 @@ Whether its own machine is over it judges only from what the kernel
 says, read afresh each look and kept in memory: the `some` `avg10`
 processor, memory and I/O pressure in `/proc/pressure`, and the memory
 free in `/proc/meminfo`. Over is the queue's lines judged by the node:
-processor pressure of 70 or more, or memory pressure of 10 or more.
+processor pressure of 70 or more, or memory pressure of 10 or more on
+a machine with under a fifth of its memory free. The kernel's pressure
+is machine-wide and counts a lane stalled at its own memory cap, so
+with more free it is that lane's, not the machine's.
 The queue's record, the store's facts and every presence are files or
 words a session can write, so none of them moves that verdict. A
 machine whose kernel says none of this, as a Mac's, whose files can't
