@@ -99,10 +99,6 @@ onLinux {
       script = first service.Unit.ConditionPathExists;
       git = lib.makeBinPath [ home.programs.git.package ];
       profile = "${home.home.profileDirectory}/bin";
-      # The slices it runs in, whose hard limit would kill it as its own
-      # would: a graphical machine declares them (modules/slices, which the
-      # workstation alone doesn't import), and an account could too, in
-      # home-manager's own shape, on either machine.
       # The slices whose stalls it waits out, each one a graphical machine
       # declares, so a renamed slice fails here rather than reading in the
       # journal as one nothing has started in.
@@ -112,6 +108,10 @@ onLinux {
         "agents"
       ];
       declared = lib.all (name: graphical.config.systemd.user.slices ? ${name}) yieldsTo;
+      # The slices it runs in, whose hard limit would kill it as its own
+      # would: a graphical machine declares them (modules/slices, which the
+      # workstation alone doesn't import), and an account could too, in
+      # home-manager's own shape, on either machine.
       noHardLimit =
         name:
         !((graphical.config.systemd.user.slices.${name}.sliceConfig or { }) ? MemoryMax)
@@ -259,8 +259,10 @@ onLinux {
   # quiet machine, one at each mark, one past each, the worst of several
   # slices' stalls wherever it comes, named, with those not there or
   # unreadable named, a reading no slice has, or free memory's, left out
-  # of the judging and warned of once a run, a wait run out, a
-  # stall that clears, a last sweep too long ago to wait for, none or one
+  # of the judging, a slice there without a reading, a path with no
+  # parent or free memory unread warned of once a run, marked only on
+  # the journal's own stream, but no folder not there whose parent is,
+  # a wait run out, a stall that clears, a last sweep too long ago to wait for, none or one
   # ahead of the clock, a stamp aging in the last sleep, a wait that fails
   # itself, and readings it can't make or that aren't numbers.
   pi-sweep-waits-for-room =
