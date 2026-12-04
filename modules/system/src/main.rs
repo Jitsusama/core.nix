@@ -43,6 +43,12 @@ fn help() -> Help {
         "system",
         "how the whole system stands: the machines, the mycelium, the network and the code",
     )
+    // A Mac's agent starts it with the socket, so help lists it as an
+    // option, where the commands check reads what a job may pass.
+    .option(
+        "--socket SOCKET",
+        "with serve, where the record is held ready",
+    )
     .example(
         "system status",
         "a line for each part, counting what it holds and naming what's wrong",
@@ -288,8 +294,8 @@ mod tests {
 
     // The lines its services start it with: launchd's on a Mac, which
     // names the socket, and systemd's, handed one (home.nix). Its help
-    // declares no `serve` and no `--socket`, so the kit has to leave both
-    // to its body, or the daemon never starts.
+    // declares no `serve`, and lists `--socket` without reading it, so the
+    // kit has to leave both to its body, or the daemon never starts.
     #[test]
     fn the_lines_its_services_start_it_with_reach_its_body() {
         for line in [
