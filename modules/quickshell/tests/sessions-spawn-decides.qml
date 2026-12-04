@@ -27,6 +27,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "Expect.js" as Expect
+import "Watch.js" as Watch
 
 ShellRoot {
     id: root
@@ -346,7 +347,7 @@ ShellRoot {
     // one is handed over, whose decider says it's opening it and then
     // waits to be let go (spawn-decide.sh).
     function skipping() {
-        if (root.answering === null || Sessions.reopening !== null)
+        if (root.watch === null || Sessions.reopening !== null)
             return;
         const taken = Sessions.handedOver(JSON.stringify({ sessions: [one("s-ran", true)] }));
         Expect.expect("one more fresh one is taken", taken === "taken", taken);
@@ -358,7 +359,7 @@ ShellRoot {
         decided.reload();
         if (!decided.text().includes("asked s-ran "))
             return;
-        tell({ changed: [root.ranHere()] });
+        Watch.tell(root.watch, { changed: [root.ranHere()] });
         stage = "telling";
     }
 
@@ -401,15 +402,20 @@ ShellRoot {
             presence: { session: "s-ran", addresses: ["RANHER"], terminal } };
     }
 
-    // The node's end of the shell's watch of sessions, so it can tell more.
-    property var answering: null
-    property var watchId: null
+    // The shell's watch of sessions, as it asked the node, so the node can
+    // tell it more, saying only what differs.
+    property var watch: null
 
-    // Tells the shell's watch a change, saying only what differs, as the
-    // node does.
-    function tell(change) {
-        answering.write(`${JSON.stringify(Object.assign({ id: root.watchId }, change))}\n`);
-        answering.flush();
+    // The node's answer to one ask on `socket`: a watch of sessions is
+    // kept to be told more, every watch begins with nothing, and any other
+    // ask is answered as the node says hello.
+    function answer(socket, line) {
+        const ask = JSON.parse(line);
+        const asker = { id: ask.id, socket };
+        if (ask.ask === "watch" && ask.kind === "session")
+            root.watch = asker;
+        Watch.tell(asker, ask.ask === "watch" ? { records: [] }
+            : { version: 1, domain: "node", state: "running" });
     }
 
     // A stand-in for the machine's node, over the daemon interface,
@@ -424,19 +430,7 @@ ShellRoot {
             id: asked
 
             parser: SplitParser {
-                onRead: line => {
-                    const ask = JSON.parse(line);
-                    let answer = { id: ask.id, version: 1, domain: "node", state: "running" };
-                    if (ask.ask === "watch" && ask.kind === "session") {
-                        root.answering = asked;
-                        root.watchId = ask.id;
-                        answer = { id: ask.id, records: [] };
-                    } else if (ask.ask === "watch") {
-                        answer = { id: ask.id, records: [] };
-                    }
-                    asked.write(`${JSON.stringify(answer)}\n`);
-                    asked.flush();
-                }
+                onRead: line => root.answer(asked, line)
             }
         }
     }
