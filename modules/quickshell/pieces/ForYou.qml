@@ -39,6 +39,8 @@ Piece {
         glyph: Words.glyph("on:waiting"),
         name: Words.name("on:waiting"),
         verb: Words.verb("on:waiting"),
+        // Into a place of the launcher's own, so it stays (Piece.qml's actions).
+        stays: true,
         run: shell => shell.launcher.into("forYou")
     }]
 }

@@ -62,6 +62,9 @@ Piece {
             return {
                 glyph: Theme.glyph.trend,
                 name: action.name,
+                // Into a place of the launcher's own, so it stays (Piece.qml's
+                // actions).
+                stays: true,
                 run: shell => shell.launcher.into("spend")
             };
         const session = action.kind === "pause"
