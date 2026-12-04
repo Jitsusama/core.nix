@@ -253,10 +253,12 @@ mod tests {
     }
 
     #[test]
-    fn a_peer_hears_a_workers_sessions_and_a_worker_a_peers_never_anothers() {
-        // Proves a link to a peer is told the sessions living on workers,
-        // a link to a worker those living on peers, and neither its own,
-        // this machine's own, nor another worker's.
+    fn a_peer_hears_each_workers_sessions_and_a_worker_everyone_elses() {
+        // Proves a link to a peer is told the sessions living on workers
+        // and none of another peer's, a link to a worker those living on
+        // peers and on the other workers, and neither its own nor this
+        // machine's own. On 4 December a seat on one room was refused each
+        // send to a seat on another, of which it held no presence.
         let presences = [
             lane("k1", "kestrel", &["K1K1K1"]),
             lane("w1", "wren", &["W1W1W1"]),
@@ -270,6 +272,7 @@ mod tests {
 
         let to_tern = told(&presences, "tern", false, workers, |_| false);
         let to_kestrel = told(&presences, "kestrel", true, workers, |_| false);
+        let to_osprey = told(&presences, "osprey", false, workers, |_| false);
 
         assert_eq!(
             to_tern.stubs.keys().collect::<Vec<_>>(),
@@ -278,8 +281,17 @@ mod tests {
         );
         assert_eq!(
             to_kestrel.stubs.keys().collect::<Vec<_>>(),
-            ["t1"],
-            "a worker hears the peer's alone: {to_kestrel:?}"
+            ["t1", "w1"],
+            "a worker hears the peer's and the other worker's: {to_kestrel:?}"
+        );
+        assert_eq!(
+            to_osprey.stubs.keys().collect::<Vec<_>>(),
+            ["k1", "w1"],
+            "a peer hears nothing of another peer's: {to_osprey:?}"
+        );
+        assert_eq!(
+            to_kestrel.stubs["w1"][RELAYED_FROM], "wren",
+            "and is told which machine it lives on"
         );
     }
 
@@ -494,6 +506,44 @@ mod tests {
                 .all(|why| why == &format!("{MOST} are told in all")),
             "which cap is said: {:?}",
             to_tern.unsaid
+        );
+    }
+
+    // A worker hears of other workers' sessions too, and many rooms hold
+    // more lanes than a link is told in all: what a worker was told
+    // before any of them, a peer's sessions, keeps its place ahead of
+    // theirs, whatever the ids.
+    #[test]
+    fn a_worker_is_told_a_peers_sessions_ahead_of_other_workers_at_the_cap() {
+        let presences: Vec<Presence> = (0..5)
+            .flat_map(|machine| {
+                (0..MOST_FROM).map(move |n| {
+                    lane(
+                        &format!("m{machine}s{n:03}"),
+                        &format!("kestrel{machine}"),
+                        &[&format!("M{machine}S{n:03}")],
+                    )
+                })
+            })
+            .chain((0..3).map(|n| lane(&format!("z{n}"), "osprey", &[&format!("Z{n}Z{n}Z{n}")])))
+            .collect();
+
+        let to_wren = told(
+            &presences,
+            "wren",
+            true,
+            |machine| machine.starts_with("kestrel") || machine == "wren",
+            |_| false,
+        );
+
+        assert_eq!(
+            to_wren.stubs.len(),
+            MOST,
+            "a worker is told of other workers' sessions, up to the cap"
+        );
+        assert!(
+            (0..3).all(|n| to_wren.stubs.contains_key(&format!("z{n}"))),
+            "with each of a peer's among them, though their ids sort last"
         );
     }
 

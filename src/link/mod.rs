@@ -6841,6 +6841,70 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_workers_session_reaches_another_workers_through_the_home_node() {
+        // Proves a worker linked only with the home node comes to hold a
+        // session living on another worker linked only with that node,
+        // as a presence the mesh reads that names the machine it lives
+        // on, and that what its own session then says to that address
+        // lands on the other worker, and the answer back on it. On 4
+        // December a seat on one room was refused each send to a seat on
+        // another: the home node told neither room of the other's.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel, wren) = (Memory::default(), Memory::default(), Memory::default());
+        kestrel.start_here(
+            "kest01",
+            json!({"session": "kest01", "addresses": ["K1K1K1"], "groups": []}),
+            true,
+        );
+        wren.start_here(
+            "wren01",
+            json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": []}),
+            true,
+        );
+        let _to_kestrel = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
+        let _to_wren = home_linked(&skiff, &wren, "wren", true, dir.path());
+        let of = |store: &Memory, session: &str| {
+            store
+                .presences()
+                .into_iter()
+                .find(|presence| presence.session == session)
+        };
+
+        until(&kestrel, |store| of(store, "wren01").is_some()).await;
+        until(&wren, |store| of(store, "kest01").is_some()).await;
+        let told = of(&kestrel, "wren01").expect("the other worker's session, told");
+        let asked = recent(0, "K1K1K1", 1);
+        kestrel.send_here(
+            &asked,
+            json!({"id": asked, "from": "K1K1K1", "to": ["@W1W1W1"], "text": "to a room"}),
+        );
+        until(&wren, |store| store.message(&asked).is_some()).await;
+        let answered = recent(0, "W1W1W1", 2);
+        wren.send_here(
+            &answered,
+            json!({
+                "id": answered,
+                "from": "W1W1W1",
+                "to": ["@K1K1K1"],
+                "re": asked,
+                "text": "and back",
+            }),
+        );
+        until(&kestrel, |store| store.message(&answered).is_some()).await;
+
+        assert!(
+            stubs::read_by_the_mesh(&told.body),
+            "the mesh reads the other worker's session as nobody: {}",
+            told.body
+        );
+        assert_eq!(
+            told.body[stubs::RELAYED_FROM], "wren",
+            "it says which machine the session lives on: {}",
+            told.body
+        );
+    }
+
     /// Skiff's end of a link as a home node keeps it, which tells the far
     /// end, a `worker` or not, of the sessions living through its others.
     fn home_over(
