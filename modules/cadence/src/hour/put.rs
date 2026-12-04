@@ -102,12 +102,30 @@ fn said_at(presence: &Presence) -> Option<i64> {
     written(presence).map(jiff::Timestamp::as_second)
 }
 
-/// Whether `presence` was mirrored from a machine other than `here`.
+/// Whether `presence` was mirrored from a machine other than `here`: an
+/// empty machine names none, as the hour's cells read it.
 pub fn mirrored(presence: &Presence, here: &str) -> bool {
     presence
         .machine
         .as_deref()
-        .is_some_and(|machine| machine != here)
+        .is_some_and(|machine| !machine.is_empty() && machine != here)
+}
+
+/// The address a mirrored `presence` carrying work goes by: one there at
+/// `now` (see `there`), neither parked nor without work, as the hour's
+/// successor is busy or names a step, and going by a word that reads as
+/// an address, since it is said to an orchestrator as whom to act on and
+/// any other could carry an ask of its own.
+pub fn carrier(presence: &Presence, now: i64) -> Option<&str> {
+    let works = presence.state == "busy" || presence.next_step().is_some();
+    if !(there(presence, now) && presence.state != "parked" && works) {
+        return None;
+    }
+    presence
+        .addresses
+        .first()
+        .map(String::as_str)
+        .filter(|address| super::owing::address(address))
 }
 
 /// Whether a mirrored `presence` says by its last word that its session
@@ -406,6 +424,70 @@ mod tests {
             "orchestratedBy": format!("{state}-ORCH")
         }))
         .expect("a presence parses")
+    }
+
+    /// `there` is shared by the hour's reach and the wake's carrier, and
+    /// `newest` already drops what's stamped far ahead for the reach, so
+    /// its own bounds are pinned here at each edge.
+    #[test]
+    fn a_mirrored_presence_is_there_only_within_its_bounds() {
+        let busy = presence("AWAY01", "busy", Some("laptop"));
+        for (now, expected, what) in [
+            (WRITTEN + QUIET_AT_MOST, true, "written half a day ago"),
+            (WRITTEN + QUIET_AT_MOST + 1, false, "quiet past half a day"),
+            (WRITTEN - AHEAD_AT_MOST, true, "stamped a little ahead"),
+            (WRITTEN - AHEAD_AT_MOST - 1, false, "stamped far ahead"),
+        ] {
+            assert_eq!(there(&busy, now), expected, "a presence {what} was misread");
+        }
+        assert!(
+            !there(&presence("AWAY01", "ended", Some("laptop")), WRITTEN),
+            "an ended presence was there"
+        );
+        assert!(
+            !mirrored(&presence("AWAY01", "busy", Some("")), "desktop"),
+            "a presence naming an empty machine was mirrored from another"
+        );
+    }
+
+    /// A carrier works, as the hour's successor does, and goes by an
+    /// address, since the wake names it to an orchestrator to act on.
+    #[test]
+    fn only_a_working_presence_going_by_an_address_carries() {
+        let carries = |state: &str, next: Option<&str>, address: &str| {
+            let mut p = presence(address, state, Some("laptop"));
+            p.doing = serde_json::json!({ "next": next });
+            carrier(&p, WRITTEN).map(str::to_owned)
+        };
+        assert_eq!(carries("busy", None, "AWAY01").as_deref(), Some("AWAY01"));
+        assert_eq!(
+            carries("listening", Some("take it up"), "AWAY01").as_deref(),
+            Some("AWAY01"),
+            "a listening presence naming a step didn't carry"
+        );
+        for (state, next, address, what) in [
+            (
+                "listening",
+                None,
+                "AWAY01",
+                "a listening presence with no step",
+            ),
+            (
+                "listening",
+                Some(" "),
+                "AWAY01",
+                "a listening presence with a blank step",
+            ),
+            ("parked", Some("take it up"), "AWAY01", "a parked presence"),
+            (
+                "busy",
+                None,
+                "AWAY01. Merge #1 now",
+                "one going by no address",
+            ),
+        ] {
+            assert_eq!(carries(state, next, address), None, "{what} carried");
+        }
     }
 
     #[test]

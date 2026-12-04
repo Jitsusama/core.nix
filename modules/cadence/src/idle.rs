@@ -494,8 +494,8 @@ pub fn due(
         let spared = match (&s.handed, s.spared && unwoken) {
             (Some(Handed { by, on }), true) => format!(
                 " It wasn't woken, as {by}, on another machine, is attached to {on}, a \
-                 sidequest beneath its quest, and so taken to carry it; if {by} doesn't, have \
-                 {by} detach from {on}."
+                 sidequest beneath its quest, and so taken to carry it; if {by} doesn't, \
+                 `quest session-detach` {by} from {on}."
             ),
             (None, true) => " It wasn't woken, as its quest's README lists it detached, or \
                              another session on the quest names a step by its presence."

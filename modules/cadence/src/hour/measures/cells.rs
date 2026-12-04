@@ -977,6 +977,56 @@ pub(super) mod tests {
         );
     }
 
+    /// A seat is carried from a machine other than its own, read from the
+    /// seat and not taken to be this one, and a seat the node names no
+    /// machine for is on this one, so a successor elsewhere still carries
+    /// it.
+    #[test]
+    fn a_seat_is_carried_only_from_a_machine_other_than_its_own() {
+        let on = |address: &str, state: &str, machine: Option<&str>| {
+            let mut c = cell(address, state, address);
+            c["machine"] = json!(machine);
+            c
+        };
+        let seat = |address: &str, machine: Option<&str>| {
+            let mut c = on(address, "idle", machine);
+            c["at"] = json!(at(90));
+            c["doing"] = json!({"next": "hand over the rest"});
+            c["orchestrated_by"] = json!("ORCH");
+            c
+        };
+        let answers = [answer(&[
+            seat("AAAAAA", Some("room")),
+            on("SSSSSS", "busy", Some("room")),
+            seat("BBBBBB", Some("room")),
+            on("TTTTTT", "busy", Some(HERE)),
+            seat("CCCCCC", None),
+            on("UUUUUU", "busy", Some("room")),
+        ])];
+        let under = |short: &str, parent: &str| {
+            let mut q = quest_of(short, "active", "active", None);
+            q.parent = Some(format!("QEST-20261116-{parent}"));
+            q.sidequest = true;
+            q
+        };
+        let quests = [
+            quest_of("AAAAAA", "active", "driving", None),
+            under("SSSSSS", "AAAAAA"),
+            quest_of("BBBBBB", "active", "driving", None),
+            under("TTTTTT", "BBBBBB"),
+            quest_of("CCCCCC", "active", "driving", None),
+            under("UUUUUU", "CCCCCC"),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
+        assert_eq!(
+            measure(&all, "cells-idle").behind,
+            ["AAAAAA on room idle 90 min: hand over the rest · ORCH"],
+            "a seat on another machine was carried by a helper on its own, or one a \
+             successor on this machine carries, or one the node names no machine for that a \
+             successor elsewhere carries, counted idle"
+        );
+    }
+
     #[test]
     fn an_old_seat_whose_work_a_successor_beneath_carries_isnt_idle() {
         // At 00:47 on 4 December GRR1VG's old seat was counted idle and
