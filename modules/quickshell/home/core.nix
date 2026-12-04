@@ -60,6 +60,7 @@
   "launcher/Showing.js"
   "launcher/Seen.js"
   "launcher/Pacing.js"
+  "launcher/Felt.js"
   "launcher/Thrown.js"
   "launcher/Collector.js"
   "launcher/Weighing.js"

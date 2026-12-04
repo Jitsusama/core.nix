@@ -21,5 +21,7 @@
   chunks have grown 8 MB since the room was left, saying how long after the last input; and an
   opening's laps add up each name's every lap, a part said apart taken out of the lap it's in,
   and its settling gives each moment once to the work begun last, keeping its share of work that
-  ran past it
+  ran past it; and an opening calm from its first frame is watched on past it, so a stall that
+  comes after is its longest, said with whose daemon lines it was hearing, parsing and
+  comparing
 ''

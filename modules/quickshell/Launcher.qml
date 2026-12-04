@@ -76,6 +76,7 @@ import "launcher/Parts.js" as Parts
 import "launcher/Rank.js" as Rank
 import "launcher/Shared.js" as Shared
 import "launcher/Showing.js" as Showing
+import "launcher/Felt.js" as Felt
 import "launcher/Flash.js" as Flash
 import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
@@ -14716,7 +14717,12 @@ Scope {
                 + `was presented ${took} ms from the key`);
     }
 
-    readonly property var feltPace: ({ every: 16, within: 17, calmFor: 100 })
+    // Watched for 800 ms from its first frame however calm it began, so a
+    // stall after the wake is seen (launcher/Felt.js): the latest of Joel's
+    // began 533 ms after its ask. It's about forty more ticks an opening,
+    // each reading the collector's count and the thread's clocks.
+    readonly property var feltPace: ({ every: 16, within: 17, calmFor: 100, watchFor: 800 })
+    property var feltWatch: Felt.begun(0)
     property var feltTicks: Pacing.feltBegun(0)
     property real feltFrom: -1
     property bool feltFromChord: false
@@ -14726,9 +14732,12 @@ Scope {
         const listening = spansHeard;
         if (feltTicking.running)
             feltSaid();
-        feltTicks = Pacing.feltBegun(KeyTimes.now(),
+        feltWatch = Felt.begun(KeyTimes.now(),
             Object.assign(feltClocks(), { asked: openAskedHeap }));
+        feltTicks = feltWatch.first;
         feltCollectedFrom = feltTicks.collected;
+        // Each daemon line heard from here is noted too, until it's said.
+        Hearing.listen(true);
         feltFrom = from;
         feltFromChord = fromChord;
         feltSpans = [];
@@ -14801,8 +14810,9 @@ Scope {
     }
     function feltTicked() {
         const now = KeyTimes.now();
-        feltTicks = Pacing.feltTicked(feltTicks, now, feltPace, feltClocks());
-        if (feltTicks.usable >= 0 || !cardUp || now - feltFrom > feltGiveUp)
+        feltWatch = Felt.ticked(feltWatch, now, feltPace, feltClocks());
+        feltTicks = Felt.told(feltWatch);
+        if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
             feltSaid();
     }
     readonly property int feltGiveUp: 15000
@@ -14817,9 +14827,12 @@ Scope {
         const from = feltFromChord ? "the chord" : "the ask";
         const waited = Math.round(KeyTimes.now() - feltFrom);
         const stallAt = feltTicks.stallAt;
+        // With the daemon lines heard in it, whose hearing nothing here
+        // spans (Hearing.noted).
+        const heard = Hearing.listen(false);
         const ranInto = stalled > 0
             ? `, ${Math.round(stallAt - feltFrom)} ms in: `
-                + Pacing.stallSpent(feltSpans, stallAt, stallAt + feltTicks.stall)
+                + Pacing.stallSpent(feltSpans.concat(heard), stallAt, stallAt + feltTicks.stall)
             : "";
         const collecting = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
