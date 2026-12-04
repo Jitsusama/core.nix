@@ -124,13 +124,13 @@ in
         # So a why opening with a dash, which follows, isn't an option.
         && lib.elemAt tells (lib.length tells - 2) == "--"
       );
-  # On NixOS root's git is update-to-main's own bin/git, which runs git in a
-  # scope with its memory capped, rather than git as it is, so a read of a
-  # big repository is taken back in its own group. Its VM test runs every
-  # root git through it.
+  # On NixOS root's git is update-to-main's own bin/git, roots-git.nix,
+  # rather than git as it is; update-to-main-runs-roots-git-in-a-scope says
+  # what that does, and the VM test runs every root git of an update
+  # through it.
   update-to-main-caps-roots-git =
     holds "update-to-main-caps-roots-git"
-      "A NixOS machine's update-to-main runs root's git uncapped, so its reads of a big repository press the whole machine's memory."
+      "A NixOS machine's update-to-main names a root's git other than roots-git.nix's, so its reads of a big repository aren't capped."
       (
         let
           served = builtins.fromJSON (
@@ -139,6 +139,17 @@ in
         in
         builtins.match "/nix/store/[a-z0-9]{32}-update-to-main-git/bin/git" served.tools.git != null
       );
+  # Root's git asks systemd-run for a scope capped at 4G high, 8G at most
+  # and 1G of swap, and runs git once inside it, its words, output and
+  # answer passed on; a scope not made runs git uncapped rather than
+  # answering systemd-run's 1 for it; anyone but root runs git as it is
+  # (roots-git-test.sh).
+  update-to-main-runs-roots-git-in-a-scope =
+    pkgs.runCommandLocal "update-to-main-runs-roots-git-in-a-scope" { }
+      ''
+        $BASH ${./roots-git-test.sh} ${./roots-git.sh}
+        touch $out
+      '';
   # A Mac's follower is its primary user's launchd agent, started again
   # whenever follow ends, as it does when it can't start a newer one, and
   # naming no store path, so a switch never reloads it under its own ask.

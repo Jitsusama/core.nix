@@ -21,6 +21,8 @@ runCommand "update-to-main-git"
       replaceVars ./roots-git.sh {
         git = lib.getExe git;
         systemdRun = lib.getExe' systemd "systemd-run";
+        # Only root may make a system scope; the test gives its own uid.
+        root = "0";
       }
     } $out/bin/git
     patchShebangs $out/bin/git

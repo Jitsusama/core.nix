@@ -7,10 +7,33 @@
 # machine-wide and killed a session's git. The follower runs this as its
 # person, who can't make a system scope, and so runs git as it is. It
 # passes git's own words and answers on, so it has no help of its own.
+#
+# systemd-run answers 1 itself when it can't make the scope, as when its
+# manager is slow under the very pressure this is for, and git's callers
+# read 1 as git's own answer: a descent check would take it for a rewritten
+# main. So the wrapper runs itself in the scope and marks that it got
+# there, and a scope that wasn't made runs git uncapped, as before, saying
+# so, rather than answering for it.
 set -euo pipefail
 
-if [[ ${EUID} -eq 0 ]]; then
-  exec @systemdRun@ --scope --quiet --collect \
-    -p MemoryHigh=4G -p MemoryMax=8G -p MemorySwapMax=1G -- @git@ "$@"
+if [[ ${EUID} != "@root@" ]]; then
+  exec @git@ "$@"
 fi
+
+if [[ -n ${UPDATE_TO_MAIN_GIT_IN_SCOPE:-} ]]; then
+  : > "${UPDATE_TO_MAIN_GIT_IN_SCOPE}"
+  unset UPDATE_TO_MAIN_GIT_IN_SCOPE
+  exec @git@ "$@"
+fi
+
+marks=$(mktemp -d)
+answer=0
+UPDATE_TO_MAIN_GIT_IN_SCOPE=${marks}/in-scope @systemdRun@ --scope --quiet --collect \
+  -p MemoryHigh=4G -p MemoryMax=8G -p MemorySwapMax=1G -- "$0" "$@" || answer=$?
+if [[ -e ${marks}/in-scope ]]; then
+  rm -rf "${marks}"
+  exit "${answer}"
+fi
+rm -rf "${marks}"
+echo "update-to-main: systemd-run made no scope for git (it answered ${answer}), so git runs uncapped" >&2
 exec @git@ "$@"
