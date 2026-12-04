@@ -203,8 +203,9 @@ function opensKept(shared) {
 // Why a chord into a place can't draw it as kept, and so opens it whole,
 // or "" where it can: none kept yet, home not held, the card still
 // parting, or the window under it not the one it was kept over. Three of
-// Joel's chords into Agents opened whole in 148 to 160 ms, against 13 to
-// 35 for one drawn as kept, and nothing said which (2026-12-02, 18:50).
+// Joel's openings into Agents from an ask, not a chord, opened whole in 148
+// to 160 ms, against 13 to 35 for one drawn as kept, and nothing said why
+// (2026-12-02, 18:50).
 function keptRefused(place) {
     if (!place.kept) {
         return "none was kept";

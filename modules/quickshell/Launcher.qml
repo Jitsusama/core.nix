@@ -12410,8 +12410,8 @@ Scope {
             Laps.split(openLaps, name, began, KeyTimes.now());
     }
     // The named work run from the opening's own work being done until its
-    // line is said, or null outside it: a chord opening a place whole
-    // steps into it there, and three such openings spent 109 to 128 ms
+    // line is said, or null outside it: an ask opening a place whole
+    // steps into it there, and three such into Agents spent 109 to 128 ms
     // settling for 13 to 17 working, with nothing saying in what (Joel's
     // journal, 2026-12-02, 18:50). The launcher's "opening" runs each
     // source's own opening inside it, and work still running as the ask is
