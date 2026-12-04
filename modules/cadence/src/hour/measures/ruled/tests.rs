@@ -384,6 +384,7 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
     for text in [
         "The note to Joel says whether the fixes are live.",
         "The draft for Joel says what each change does.",
+        "The note to\nJoel says whether the fixes are live.",
     ] {
         assert_eq!(
             unbacked(text),
@@ -391,10 +392,18 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
             "who a note goes to was read as who said it: {text}"
         );
     }
-    assert!(
-        unbacked("We keep to Joel's rule.").is_some(),
-        "a claim of his rule after a word of whom it goes to went uncounted"
-    );
+    for text in [
+        "We keep to Joel's rule.",
+        "We did it for Joel's wish.",
+        "We kept it shut, for Joel wants it shut.",
+        "The note to Joel says it's live, and Joel says ship it.",
+    ] {
+        assert_eq!(
+            unbacked(text).as_deref(),
+            Some(text),
+            "a claim beside a word of whom it goes to went uncounted: {text}"
+        );
+    }
 }
 
 /// A question about his rule asks whether he ruled it, and a sentence

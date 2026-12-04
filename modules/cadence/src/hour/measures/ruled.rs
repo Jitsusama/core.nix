@@ -29,8 +29,10 @@
 //! supposition, as "If Joel wants it shut, ...", claims nothing. A stop
 //! after a month's short name, as "Nov. 22", ends no sentence.
 //!
-//! A denial, as "not Joel's rule", claims nothing, and nor does a line
-//! of cadence's own card passed on: a measure's line, every line set in
+//! A denial, as "not Joel's rule", claims nothing, and nor does his name
+//! as who something goes to, as "the note to Joel says", though his
+//! possessive there still claims, as "we keep to Joel's rule". Nor does a
+//! line of cadence's own card passed on: a measure's line, every line set in
 //! deeper beneath it, as `    [0000000a] ... · T6E7X6`, or beneath the
 //! list of his misses, or what a measure says it counts, as `pains Joel
 //! said ...`, wherever the card puts it. Wherever
@@ -699,9 +701,10 @@ pub fn unbacked(text: &str) -> Option<String> {
     (0..said.len()).find_map(|at| {
         if claims(said[at]) {
             // A denial ending the line before, as "That is not" over
-            // "Joel's rule.", denies the claim the break parted from it.
-            // The two joined still hold this claim's words, so they claim
-            // nothing only where that denial reaches it.
+            // "Joel's rule.", denies the claim the break parted from it,
+            // and "The note to" over "Joel says it." makes him who the
+            // note goes to. The two joined still hold this claim's words,
+            // so they claim nothing only where that line's end reaches it.
             let over = at.checked_sub(1).and_then(joined);
             let denied = over.is_some_and(|whole| !claims(&whole));
             return (!denied && !backed(at)).then(|| said[at].to_owned());
@@ -1046,14 +1049,18 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
 
 /// Whether a claim naming him as who says or rules, as "Joel says",
 /// follows a word of [`TO_WHOM`], as "the note to Joel says whether it's
-/// live": he is who the note goes to, and the note says it. A claim by
-/// his possessive, as "we keep to Joel's rule", still claims his rule.
+/// live": he is who the note goes to, and the note says it. The word
+/// must follow another with no stop or comma between, as "note" there: a
+/// "for" set off by one opens a clause of his saying, as "I held it, for
+/// Joel wants it green", and claims it. A claim by his possessive, as "we
+/// keep to Joel's rule", still claims his rule.
 fn addressed(before: &str, phrase: &str) -> bool {
-    phrase.starts_with("joel ")
-        && before
-            .split_whitespace()
-            .next_back()
-            .is_some_and(|word| TO_WHOM.contains(&word))
+    let mut last = before.split_whitespace().rev();
+    let to_whom = last.next().is_some_and(|word| TO_WHOM.contains(&word));
+    let follows = last
+        .next()
+        .is_some_and(|word| word.ends_with(char::is_alphanumeric));
+    phrase.starts_with("joel ") && to_whom && follows
 }
 
 /// Whether the words before a claim end in a denial of it, as "not Joel's
