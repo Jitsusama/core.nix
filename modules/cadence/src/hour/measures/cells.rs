@@ -499,7 +499,8 @@ fn running(q: &Quest, all: &[Cell], now: i64) -> bool {
 /// machine for is on this one, as `idle` says it. Nor does one the node
 /// calls unreachable carry, as it says of a session on a machine it lost,
 /// whose last word would otherwise spare the seat for as long as the node
-/// lists it; agents' session.rs reads a lost machine by the same word. The wake has its own rule of the same terms over presences
+/// lists it; agents' session.rs reads a lost machine by the same word.
+/// The wake has its own rule of the same terms over presences
 /// (`put::carrier`), which bounds a word's age itself, since a presence
 /// mirrored from a machine gone quiet is never marked unreachable.
 fn succeeds(seat_on: &str, sidequest: &Quest, all: &[Cell], now: i64) -> bool {
