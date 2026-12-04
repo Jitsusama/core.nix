@@ -100,6 +100,19 @@ fn unchangeable_folder(folder: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// What a client of another account, or one the kernel won't name, is
+/// told.
+const ITS_ACCOUNT_ALONE: &str = "the worker socket answers only its worker's account";
+
+/// The process of a client the kernel `named`, by its account and its
+/// process, where the socket answers account `uid`, or why it is refused.
+pub(super) fn client(uid: u32, named: Option<(u32, Option<i32>)>) -> Result<i32, &'static str> {
+    let Some((_, pid)) = named.filter(|(its, _)| *its == uid) else {
+        return Err(ITS_ACCOUNT_ALONE);
+    };
+    pid.ok_or(ITS_ACCOUNT_ALONE)
+}
+
 /// The next client of the worker socket, with the account it answers;
 /// never, for a node with none.
 pub(in crate::node) async fn accept(
@@ -108,5 +121,31 @@ pub(in crate::node) async fn accept(
     match listening {
         Some(listening) => Ok((listening.socket.accept().await?, listening.uid)),
         None => std::future::pending().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::client;
+
+    /// A client's process, as the kernel names one the node can see.
+    const PID: i32 = 3189;
+
+    // The kernel names a peer it can't see from the node's process
+    // namespace as process 0. Two such clients would be one process to
+    // the node: either could watch what the other holds, and each one's
+    // messages would carry a process that is nobody's.
+    #[test]
+    fn a_client_the_kernel_names_no_process_for_is_refused() {
+        assert_eq!(client(1001, Some((1001, Some(PID)))), Ok(PID));
+        for another in [None, Some((1000, Some(PID)))] {
+            let refused = client(1001, another).expect_err("no client of its account");
+            assert!(refused.contains("only its worker's account"), "{refused:?}");
+        }
+        for unnamed in [Some(0), Some(-1), None] {
+            let refused = client(1001, Some((1001, unnamed)))
+                .expect_err("a client the kernel names no process for");
+            assert!(refused.contains("names no process"), "{refused:?}");
+        }
     }
 }

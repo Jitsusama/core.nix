@@ -239,16 +239,15 @@ pub(super) async fn serve<S: Store>(
     uid: u32,
     holdings: Holdings,
 ) {
-    let cred = stream.peer_cred().ok();
+    let its = stream.peer_cred().ok().map(|its| (its.uid(), its.pid()));
     let (reading, mut writing) = stream.into_split();
-    let Some(pid) = cred
-        .filter(|cred| cred.uid() == uid)
-        .and_then(|cred| cred.pid())
-    else {
-        let refused: Reply = Err("the worker socket answers only its worker's account".to_owned());
-        // A client that hung up already hears nothing either way.
-        let _ = write(&mut writing, &refused).await;
-        return;
+    let pid = match socket::client(uid, its) {
+        Ok(pid) => pid,
+        Err(why) => {
+            // A client that hung up already hears nothing either way.
+            let _ = write(&mut writing, &Reply::Err(why.to_owned())).await;
+            return;
+        }
     };
     // When it started, read before it says anything, so a process that
     // later takes its number isn't read as it ([`reads`]).
