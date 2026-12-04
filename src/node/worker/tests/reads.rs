@@ -5,7 +5,8 @@
 //! other.
 
 use std::fs;
-use std::io::BufReader;
+use std::io::{BufRead as _, BufReader};
+use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
@@ -461,6 +462,124 @@ async fn a_connection_that_reads_already_reads_no_more_once_its_hold_says_strict
     .expect("the readers' run");
 }
 
+// The fourth council on #778: a watch opened before its hold's session
+// said strict read on from the build the node shares among its watches,
+// which never asked whether the hold still read.
+#[tokio::test]
+async fn a_watch_opened_already_is_sent_no_more_of_the_realm_once_its_hold_says_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let mut watching = client_of(&room);
+    let (mut watching, held) = tokio::task::spawn_blocking(move || {
+        watching.ask(&json!({"id": 1, "ask": "hello"}));
+        let first = watching.ask(&json!({"id": 2, "ask": "watch", "kind": "session"}));
+        let held = first["records"].as_array().map_or(0, Vec::len);
+        assert!(held > 0, "the realm's sessions, watched: {first}");
+        (watching, held)
+    })
+    .await
+    .expect("the watcher's run");
+    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    // A session comes, which every watch of sessions is told.
+    room.store
+        .start_here("01d9", presence("01d9", "NEW01d9"), true);
+    room.read_sessions();
+    tokio::task::spawn_blocking(move || {
+        let mut next = String::new();
+        watching
+            .lines
+            .read_line(&mut next)
+            .expect("the watch's next line");
+        let next: Value = serde_json::from_str(&next).expect("a line of JSON");
+        assert!(
+            next["changed"].as_array().is_some_and(Vec::is_empty)
+                && next["gone"].as_array().map(Vec::len) == Some(held),
+            "it is sent that each is gone, and no session come since: {next}"
+        );
+    })
+    .await
+    .expect("the watcher's run");
+}
+
+// The fourth council on #778: nothing showed that the node's word is
+// its own alone to write whatever was there, that it is written through
+// no link, or that a number another process has taken marks no hold.
+#[tokio::test]
+async fn the_nodes_word_is_written_as_its_own_alone_and_through_no_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let file = dir.path().join("held").join("5e551011.fenced");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
+    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    let mode = fs::metadata(&file).expect("its fence is said").mode();
+    assert_eq!(mode & 0o777, 0o600, "written as the node's alone");
+    assert_eq!(fs::read_to_string(&file).expect("it reads"), "\"strict\"");
+}
+
+#[tokio::test]
+async fn a_link_in_the_place_of_the_nodes_word_is_written_through_by_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    let file = dir.path().join("held").join("5e551011.fenced");
+    let elsewhere = dir.path().join("elsewhere");
+    fs::write(&elsewhere, "\"fence\"").expect("a file elsewhere");
+    std::os::unix::fs::symlink(&elsewhere, &file).expect("a link in the fence's place");
+    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    assert_eq!(
+        fs::read_to_string(&elsewhere).expect("it reads"),
+        "\"fence\"",
+        "nothing is written through the link"
+    );
+    assert!(fs::symlink_metadata(&file).is_err(), "and the link is gone");
+}
+
+// A presence the node refuses says what it says of its fence all the
+// same (fourth council): here one that names no session.
+#[tokio::test]
+async fn a_presence_refused_still_marks_its_hold_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let mut present = client_of(&room);
+    let said = tokio::task::spawn_blocking(move || {
+        present.ask(&json!({"Presence": {"presence": {"fence": "strict"}}}))
+    })
+    .await
+    .expect("the sender's run");
+    assert!(said["Err"].is_string(), "it is refused: {said}");
+    reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+}
+
+#[tokio::test]
+async fn a_process_that_took_a_senders_number_marks_no_hold_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let mut present = client_of(&room);
+    // The node has read who connected once its task waits on a line.
+    tokio::task::yield_now().await;
+    started(dir.path(), 501);
+    let mut says = presence("01c3", "NEW01c3");
+    says["fence"] = json!("strict");
+    let said =
+        tokio::task::spawn_blocking(move || present.ask(&json!({"Presence": {"presence": says}})))
+            .await
+            .expect("the sender's run");
+    assert_eq!(said, json!({"Ok": "Present"}), "it is present");
+    let file = dir.path().join("held").join("5e551011.fenced");
+    assert_eq!(
+        fs::read_to_string(file).expect("its fence is said"),
+        "\"fence\"",
+        "another process by then, so the hold it runs in isn't the sender's"
+    );
+    let mut reader = client_of(&room);
+    let read = tokio::task::spawn_blocking(move || reader.ask(&json!("Sessions")))
+        .await
+        .expect("the reader's run");
+    assert!(
+        read["Ok"]["Sessions"].is_array(),
+        "so it still reads: {read}"
+    );
+}
+
 // Who asks is the process the kernel names and the hold it runs below,
 // never what a session says: one in no hold reads nothing, and one in a
 // strict hold reads as it though another hold beside it is fenced.
@@ -472,11 +591,10 @@ async fn the_hold_that_reads_is_the_one_the_asking_process_runs_in() {
     assert!(why.contains("runs in no hold"), "below no hold: {why}");
     let dir = tempfile::tempdir().expect("a temporary folder");
     let beside = room_below(dir.path(), Some("\"fence\""), Some(4343));
-    fs::write(
-        dir.path().join("held").join("b0b0d1ce.fenced"),
-        "\"strict\"",
-    )
-    .expect("its fence is said");
+    let said = dir.path().join("held").join("b0b0d1ce.fenced");
+    fs::write(&said, "\"strict\"").expect("its fence is said");
+    fs::set_permissions(&said, fs::Permissions::from_mode(0o600))
+        .expect("its fence is the node's alone to write");
     let why = refused(&beside, json!("Sessions")).await;
     assert!(
         why.contains("b0b0d1ce runs in the strict fence"),
