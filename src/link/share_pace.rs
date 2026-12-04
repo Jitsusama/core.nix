@@ -22,16 +22,30 @@
 //! says a call is on by exiting 0. One that won't start, answers anything
 //! else or takes past [`CALL_ANSWERS_WITHIN`] counts as a call, so a probe
 //! that can't tell keeps the line theirs. So does a mark that can't be
-//! looked at, and a record whose last line isn't a minute.
+//! looked at, and a record whose last line isn't a minute. A call on is
+//! taken as on for half a minute, and a no is asked again within
+//! seconds, so a call begun since is soon seen. And where a link asking
+//! after the person hasn't come back, as one reading a record on a disk
+//! that hangs wouldn't, the last answer holds only [`ANSWER_HOLDS_FOR`]:
+//! past it the person is taken as there until an answer comes.
 //!
 //! A send is counted as it goes and never waits on its own bytes, only on
 //! what was sent before it, so the first after a quiet second or a change
 //! of rate goes at once, a frame of at most a piece's 64 KiB.
 //!
-//! Only what carries a file's bytes waits: a [`Say::Piece`], or a
-//! [`Say::File`] with a body, by that body's length as it crosses. Every
-//! other word goes at once, and a link waiting on its pace still says its
-//! machine each keep, so the other end never takes it for gone.
+//! Only what carries a file's bytes is counted: a [`Say::Piece`], or a
+//! [`Say::File`] with a body, by that body's length as it crosses. What
+//! waits is kept in its link's outbox (`link::outbox`) and sent by the
+//! link's loop once the pace lets it go, so the link's other words, its
+//! messages, its answers and its machine each keep, go meanwhile. A
+//! share that carries no file goes at once, but for one said after a
+//! file still waiting, which keeps its place behind it.
+//!
+//! A file crosses a piece to a frame because the other end asks for it
+//! by place. An end from before pieces asks for a file with no place,
+//! and is sent it whole in one frame, whatever its size: the frame is
+//! counted, so what follows waits out its bytes, but it isn't split, so
+//! it goes as fast as the link takes it. Every end since asks by place.
 //!
 //! The allowance is the node process's, set once as it starts, since its
 //! links are tasks of that one process and the line is one line. A link
@@ -43,7 +57,7 @@ use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -55,9 +69,19 @@ use crate::share::exchange::Say;
 /// How often the pace asks whether the person is at the machine.
 pub const ASKED_EVERY: Duration = Duration::from_secs(1);
 
-/// How often the call program is asked while nothing cheaper says the
-/// person is there.
+/// How often the call program is asked while it says a call is on and
+/// nothing cheaper says the person is there.
 const CALL_ASKED_EVERY: Duration = Duration::from_secs(30);
+
+/// How often it is asked while it says no call is on: sooner, since a
+/// call begun since meets sends at the away rate until it is asked again.
+const NO_CALL_ASKED_EVERY: Duration = Duration::from_secs(5);
+
+/// How long the last answer holds while a link asking after the person
+/// hasn't come back: past the second between asks and the ten the call
+/// program is given, an ask still out can't tell, so the line is kept
+/// the person's.
+pub const ANSWER_HOLDS_FOR: Duration = Duration::from_secs(15);
 
 /// How long the call program may take before it counts as a call and is
 /// stopped.
@@ -178,6 +202,13 @@ pub struct AtTheMachine {
 
 impl Presence for AtTheMachine {
     fn here(&mut self) -> bool {
+        self.here_at(Instant::now())
+    }
+}
+
+impl AtTheMachine {
+    /// Whether the person is at the machine at `now`.
+    fn here_at(&mut self, now: Instant) -> bool {
         // A mark that can't be looked at can't say the person is away.
         if self
             .settings
@@ -191,18 +222,21 @@ impl Presence for AtTheMachine {
         if self.settings.call.is_empty() {
             return false;
         }
+        let every = if self.call_on {
+            CALL_ASKED_EVERY
+        } else {
+            NO_CALL_ASKED_EVERY
+        };
         if self
             .call_asked
-            .is_none_or(|asked| asked.elapsed() >= CALL_ASKED_EVERY)
+            .is_none_or(|asked| now.saturating_duration_since(asked) >= every)
         {
-            self.call_on = call_on(&self.settings.call);
-            self.call_asked = Some(Instant::now());
+            self.call_on = call_on(&self.settings.call, |waited| waited >= CALL_ANSWERS_WITHIN);
+            self.call_asked = Some(now);
         }
         self.call_on
     }
-}
 
-impl AtTheMachine {
     /// Whether the last minute the record names is within `after`, or the
     /// record is there and can't say.
     fn seen_lately(&self) -> bool {
@@ -235,8 +269,9 @@ impl AtTheMachine {
 }
 
 /// Whether the call program says a call is on: anything but a plain no
-/// counts as one.
-fn call_on(call: &[String]) -> bool {
+/// counts as one, as does one still running once `given_up` says it was
+/// waited on long enough, told how long that is so far.
+fn call_on(call: &[String], given_up: impl Fn(Duration) -> bool) -> bool {
     let Some((program, words)) = call.split_first() else {
         return false;
     };
@@ -264,7 +299,7 @@ fn call_on(call: &[String]) -> bool {
                 }
                 return status.code() != Some(1);
             }
-            Ok(None) if asked.elapsed() < CALL_ANSWERS_WITHIN => {
+            Ok(None) if !given_up(asked.elapsed()) => {
                 thread::sleep(CALL_LOOKED_AT_EVERY);
             }
             _ => {
@@ -378,6 +413,9 @@ pub struct Pace {
 struct State {
     allowance: Option<Allowance>,
     asked_at: Option<Duration>,
+    /// When the ask that gave the last answer began; the pace's own
+    /// beginning until one has.
+    answered_at: Duration,
     here: bool,
 }
 
@@ -395,6 +433,7 @@ impl Pace {
             state: Mutex::new(State {
                 allowance: Some(Allowance::new(rates.here, Duration::ZERO)),
                 asked_at: None,
+                answered_at: Duration::ZERO,
                 here: true,
             }),
         }
@@ -429,7 +468,7 @@ impl Pace {
             }
             due
         };
-        let here = if due {
+        let answer = if due {
             match self.presence.try_lock() {
                 Ok(mut presence) => Some(presence.here()),
                 // A link that panicked while asking left the presence as it
@@ -445,6 +484,17 @@ impl Pace {
             None
         };
         let mut state = self.state();
+        let here = match answer {
+            Some(here) => {
+                state.answered_at = now;
+                Some(here)
+            }
+            // The link asking has been out past any answer a probe is
+            // given, so it can't tell, and the line is kept the person's
+            // until an answer comes.
+            None if due && now.saturating_sub(state.answered_at) >= ANSWER_HOLDS_FOR => Some(true),
+            None => None,
+        };
         if let Some(here) = here {
             // What one rate owed is let go as the other begins, so the
             // person coming back waits on nothing sent while away.
@@ -464,18 +514,18 @@ impl Pace {
 }
 
 /// The pace this process's links send files at, once given.
-static GIVEN: OnceLock<Pace> = OnceLock::new();
+static GIVEN: OnceLock<Arc<Pace>> = OnceLock::new();
 
 /// Gives this process's links `pace`, as the node does as it starts.
 /// Whether it took: a pace is given once.
 pub fn give(pace: Pace) -> bool {
-    GIVEN.set(pace).is_ok()
+    GIVEN.set(Arc::new(pace)).is_ok()
 }
 
 /// The pace this process's links send files at, if one was given.
 #[must_use]
-pub fn given() -> Option<&'static Pace> {
-    GIVEN.get()
+pub fn given() -> Option<Arc<Pace>> {
+    GIVEN.get().cloned()
 }
 
 /// How many bytes of a file `say` carries, as they cross: its body's
@@ -495,7 +545,7 @@ pub fn carried(say: &Say) -> u64 {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::sync::Arc;
+    use std::io::{BufRead as _, BufReader, Read as _};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     use super::*;
@@ -824,7 +874,7 @@ mod tests {
             let pace = Arc::clone(&pace);
             move || said.send((pace.owed_at(RATE, at(2)), pace.owed_at(1, at(2))))
         });
-        let second = saying.recv_timeout(Duration::from_mins(1));
+        let second = saying.recv_timeout(Duration::from_secs(60));
         answer
             .send(false)
             .expect("the first link waits on its answer");
@@ -832,6 +882,150 @@ mod tests {
         // unpaced.
         assert_eq!(first.join().expect("the first link"), Duration::ZERO);
         assert_eq!(second, Ok((Duration::ZERO, at(59))));
+    }
+
+    // Round council-20261204T164050278-000001: an ask that never came
+    // back left every link on its last answer for good, away among them,
+    // though a probe that can't tell keeps the line the person's. Its
+    // first half is that round's too: a link going on the last answer
+    // was only ever shown going on the pace's first, the person there.
+    #[test]
+    fn an_answer_gone_stale_while_a_link_still_asks_takes_the_person_as_there() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: Some(12 * RATE),
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        answer.send(false).expect("the pace holds the person asked");
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        asking.recv().expect("the first send asks");
+        let stuck = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(1))
+        });
+        asking.recv().expect("a link asks again");
+        // While that link asks, another goes on the last answer: away, so
+        // a minute's worth at the away rate goes, on the second's worth it
+        // earned, and the next waits out the rest of that minute.
+        assert_eq!(
+            (pace.owed_at(12 * RATE, at(2)), pace.owed_at(1, at(2))),
+            (Duration::ZERO, at(59)),
+            "told away, links go at the away rate while one asks again"
+        );
+        // Twenty seconds on the link still asks, past any answer a call
+        // program is given: the person is taken as there, at their rate,
+        // whose allowance begins empty as the rates change.
+        assert_eq!(
+            (pace.owed_at(RATE, at(20)), pace.owed_at(1, at(20))),
+            (Duration::ZERO, at(60)),
+            "an answer that old says nothing of the person now"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        stuck.join().expect("the link that asked");
+    }
+
+    // Round council-20261204T160207924-000019: a no was trusted as long as
+    // a yes, so a call begun just after one met half a minute of sends at
+    // the away rate.
+    #[test]
+    fn a_call_program_saying_no_is_asked_again_sooner_than_one_saying_a_call_is_on() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let asked = dir.path().join("asked");
+        let (shell, record) = (shell(), asked.display().to_string());
+        let counted = || fs::read_to_string(&asked).map_or(0, |text| text.lines().count());
+        let began = Instant::now();
+        let later = |seconds| began + Duration::from_secs(seconds);
+
+        let no = r#"echo asked >> "$1"; exit 1"#;
+        let mut none_on = calling(&[shell.as_str(), "-c", no, "call", record.as_str()]);
+        assert!(!none_on.here_at(began));
+        assert!(!none_on.here_at(later(6)));
+        assert_eq!(counted(), 2, "a no is asked again six seconds on");
+
+        fs::remove_file(&asked).expect("the count begun again");
+        let yes = r#"echo asked >> "$1"; exit 0"#;
+        let mut one_on = calling(&[shell.as_str(), "-c", yes, "call", record.as_str()]);
+        assert!(one_on.here_at(began));
+        assert!(one_on.here_at(later(6)));
+        assert_eq!(counted(), 1, "a call on is taken as on for half a minute");
+        assert!(one_on.here_at(later(31)));
+        assert_eq!(counted(), 2, "and asked again past it");
+    }
+
+    /// How long a test waits on what should come at once before it fails
+    /// rather than hang.
+    const GUARD: Duration = Duration::from_secs(30);
+
+    /// A pipe made in `folder` for a call program to write to. Its name
+    /// comes with whether the program has begun, set once it writes a
+    /// line, and with all it wrote, sent once every hand that held the
+    /// pipe open has let go: a process left running holds it, so nothing
+    /// comes while one is.
+    fn pipe_in(folder: &Path) -> (String, Arc<AtomicBool>, std::sync::mpsc::Receiver<String>) {
+        let pipe = folder.join("pipe");
+        let made = Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the pipe is made");
+        let began = Arc::new(AtomicBool::new(false));
+        let (writing, written) = std::sync::mpsc::channel();
+        let (reading, wrote) = (pipe.clone(), Arc::clone(&began));
+        thread::spawn(move || {
+            let mut pipe = BufReader::new(fs::File::open(reading).expect("the pipe opens"));
+            let mut all = String::new();
+            let _ = pipe.read_line(&mut all);
+            wrote.store(true, Ordering::SeqCst);
+            let _ = pipe.read_to_string(&mut all);
+            let _ = writing.send(all);
+        });
+        (pipe.display().to_string(), began, written)
+    }
+
+    /// A call program that starts a long sleep holding the pipe named as
+    /// its first word, says it began, then does `last`.
+    fn leaving_a_sleep(pipe: &str, last: &str) -> Vec<String> {
+        let script = format!("exec 3>\"$1\"; sleep 600 >&3 3>&- & echo began >&3; {last}");
+        [shell().as_str(), "-c", script.as_str(), "call", pipe]
+            .map(str::to_owned)
+            .to_vec()
+    }
+
+    #[test]
+    fn what_a_call_program_left_running_is_stopped_once_it_answers() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (pipe, _, written) = pipe_in(dir.path());
+        let call = leaving_a_sleep(&pipe, "exit 1");
+        assert!(!call_on(&call, |_| false), "its no is still its answer");
+        assert_eq!(
+            written.recv_timeout(GUARD).as_deref(),
+            Ok("began\n"),
+            "the sleep it left still holds the pipe"
+        );
+    }
+
+    #[test]
+    fn a_call_program_that_hangs_is_stopped_with_all_it_started_and_counts_as_a_call() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (pipe, began, written) = pipe_in(dir.path());
+        let call = leaving_a_sleep(&pipe, "wait");
+        // Given up on once it has begun, whatever time that took.
+        assert!(
+            call_on(&call, |_| began.load(Ordering::SeqCst)),
+            "a program given up on counts as a call"
+        );
+        assert_eq!(
+            written.recv_timeout(GUARD).as_deref(),
+            Ok("began\n"),
+            "the sleep it started still holds the pipe"
+        );
     }
 
     #[test]

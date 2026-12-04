@@ -55,6 +55,7 @@ pub mod hands;
 mod held_once;
 mod interest;
 pub mod membership;
+mod outbox;
 mod paced;
 mod patch;
 pub mod refused;
@@ -410,16 +411,31 @@ fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> E
 /// Runs this end of a link until the other end leaves, then marks every
 /// session it carried here out of reach. With `shares`, it carries the
 /// files of the quests this machine shares too, and with `starting`, it
-/// carries starts.
-#[expect(
-    clippy::too_many_lines,
-    reason = "an end's state is built in one literal, each field beside where it comes from"
-)]
+/// carries starts. Its files go at the pace this process's links were
+/// given, if one was ([`share_pace::given`]).
 pub async fn run(
     store: impl Store,
     membership: &impl Membership,
     connection: Connection,
     shares: Option<Places>,
+    starting: Option<Starting>,
+) -> io::Result<Ending> {
+    let pace = share_pace::given();
+    run_paced(store, membership, connection, (shares, pace), starting).await
+}
+
+/// Runs this end of a link as [`run`] does, sending the files of the
+/// quests it shares at the pace given with them, or as fast as the link
+/// takes them where none is.
+#[expect(
+    clippy::too_many_lines,
+    reason = "an end's state is built in one literal, each field beside where it comes from"
+)]
+async fn run_paced(
+    store: impl Store,
+    membership: &impl Membership,
+    connection: Connection,
+    (shares, pace): (Option<Places>, Option<Arc<share_pace::Pace>>),
     starting: Option<Starting>,
 ) -> io::Result<Ending> {
     let Connection {
@@ -527,6 +543,7 @@ pub async fn run(
             }
         }),
         gates,
+        outbox: outbox::Outbox::new(pace),
         other: other.machine.clone(),
         said: other,
         reach,
@@ -588,6 +605,10 @@ pub async fn run(
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
                 }
+                share = end.outbox.next() => match share {
+                    Ok(say) => send(&mut writing, &Frame::Share(say)).await,
+                    Err(error) => Err(error),
+                },
                 gathered = changes.gathered() => match gathered {
                     Some(gathered) => end.changed_all(gathered, &mut writing).await,
                     None => break Ok(Ending::Left),
@@ -1564,6 +1585,10 @@ struct End<S> {
     /// its to say, and that the log was told of.
     refusals: Refusals,
     exchange: Option<Exchange>,
+    /// What this end has still to say of the quests it shares, each
+    /// waiting on the pace its node's links send files at; an end given
+    /// no pace keeps nothing there.
+    outbox: outbox::Outbox,
     /// This machine's own health, as its node keeps it, which a word
     /// moving has said again at once rather than with the next minute's
     /// keep.
@@ -3752,6 +3777,11 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.share(Exchange::look, writing).await?;
+        // Said only once every share before it has gone: while some still
+        // wait on the pace, a later keep says it.
+        if !self.outbox.is_empty() {
+            return Ok(());
+        }
         send(writing, &Frame::HandedOver).await
     }
 
@@ -3844,9 +3874,15 @@ impl<S: Store> End<S> {
         self.exchange = Some(exchange);
         match says {
             Ok(says) => {
+                // What the pace has wait, and what was said after it, is
+                // kept for the link's loop to send as the pace lets it,
+                // so the link's other work goes on meanwhile.
                 for say in says {
-                    self.wait_on_pace(&say, &mut keeping, writing).await?;
-                    send(writing, &Frame::Share(say)).await?;
+                    if self.outbox.keeps(&say) {
+                        self.outbox.keep(say);
+                    } else {
+                        send(writing, &Frame::Share(say)).await?;
+                    }
                 }
             }
             Err(error) => said!(
@@ -3856,42 +3892,6 @@ impl<S: Store> End<S> {
             ),
         }
         Ok(())
-    }
-
-    /// Waits as the node's pace has a file's bytes wait while the person
-    /// is at the machine, saying this machine each keep meanwhile so the
-    /// other end doesn't take the link as gone ([`share_pace`]). Nothing
-    /// waits where no pace was given or `say` carries no file.
-    async fn wait_on_pace(
-        &mut self,
-        say: &Say,
-        keeping: &mut tokio::time::Interval,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let bytes = share_pace::carried(say);
-        let Some(pace) = share_pace::given().filter(|_| bytes > 0) else {
-            return Ok(());
-        };
-        // The pace may ask the call program, which can take seconds, so it
-        // is asked apart and the link keeps meanwhile.
-        let mut asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
-        let owed = loop {
-            tokio::select! {
-                owed = &mut asking => break owed.map_err(io::Error::other)?,
-                _ = keeping.tick() => self.send_machine(writing).await?,
-            }
-        };
-        if owed.is_zero() {
-            return Ok(());
-        }
-        let waited = tokio::time::sleep(owed);
-        tokio::pin!(waited);
-        loop {
-            tokio::select! {
-                () = &mut waited => return Ok(()),
-                _ = keeping.tick() => self.send_machine(writing).await?,
-            }
-        }
     }
 
     /// Keeps what this link has sent so far in the store, for health to
@@ -13370,6 +13370,144 @@ mod tests {
         });
         let (far_reading, far_writing) = tokio::io::split(far);
         (BufReader::new(far_reading).lines(), far_writing)
+    }
+
+    /// skiff's end of a link on `store`, sharing `home`'s quests at `pace`,
+    /// run over a pipe; what is given back is the other end.
+    fn skiff_pacing(
+        store: Memory,
+        home: Places,
+        pace: share_pace::Pace,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _skiff_end = tokio::spawn(async move {
+            run_paced(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                (Some(home), Some(Arc::new(pace))),
+                None,
+            )
+            .await
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        (BufReader::new(far_reading).lines(), far_writing)
+    }
+
+    /// What tern says as its link with skiff opens.
+    fn tern_opens() -> [Frame; 2] {
+        [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ]
+    }
+
+    /// A person who says they were asked after, and answers only once the
+    /// test lets them.
+    struct AskedAfter {
+        asked: mpsc::UnboundedSender<()>,
+        answer: std::sync::mpsc::Receiver<bool>,
+    }
+
+    impl share_pace::Presence for AskedAfter {
+        fn here(&mut self) -> bool {
+            let _ = self.asked.send(());
+            // A test gone before it answers has nothing left to judge.
+            self.answer.recv().unwrap_or(true)
+        }
+    }
+
+    /// A person always at the machine.
+    struct There;
+
+    impl share_pace::Presence for There {
+        fn here(&mut self) -> bool {
+            true
+        }
+    }
+
+    // Round council-20261204T160207924-000019, and KP0L6A's review of
+    // #773: a link waited on its pace inside its one loop, so its
+    // messages and asks waited behind a file's debt, and behind a call
+    // program slow to say whether the person is there.
+    #[tokio::test]
+    async fn a_message_goes_past_a_file_whose_pace_still_asks_after_the_person() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (asked, mut asking) = mpsc::unbounded_channel();
+        let (answer, answering) = std::sync::mpsc::channel();
+        let rates = share_pace::Rates {
+            here: 6_000_000,
+            away: None,
+        };
+        let person = AskedAfter {
+            asked,
+            answer: answering,
+        };
+        let pace = share_pace::Pace::new(rates, Box::new(person));
+        let skiff = Memory::default();
+        let (mut lines, mut far_writing) =
+            skiff_pacing(skiff.clone(), top_and_child(dir.path(), None), pace);
+        says(&mut far_writing, &tern_opens()).await;
+        says(&mut far_writing, &[want_readme(CHILD)]).await;
+        tokio::time::timeout(PATIENCE, asking.recv())
+            .await
+            .expect("skiff asks after the person before the file goes");
+
+        let id = recent(0, "16V6F4", 0);
+        said(&skiff, &id, "@20KSI7");
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &id)).await;
+        assert!(
+            !heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the file waits on the person being asked after: {heard:?}"
+        );
+
+        answer.send(true).expect("skiff's pace waits on its answer");
+        heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
+    }
+
+    #[tokio::test]
+    async fn a_message_and_an_answer_go_past_a_file_waiting_out_its_pace() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // A byte a minute: the first file goes at once, as a send never
+        // waits on its own bytes, and the next waits most of an hour for
+        // the first's, which this test never sees out.
+        let rates = share_pace::Rates {
+            here: 1,
+            away: None,
+        };
+        let pace = share_pace::Pace::new(rates, Box::new(There));
+        let skiff = Memory::default();
+        let (mut lines, mut far_writing) =
+            skiff_pacing(skiff.clone(), top_and_child(dir.path(), None), pace);
+        says(&mut far_writing, &tern_opens()).await;
+        says(&mut far_writing, &[want_readme(CHILD)]).await;
+        heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
+
+        // A steer keeps its place behind the share said before it, so its
+        // answer says skiff heard the second ask first.
+        let steer = Frame::Steer {
+            ask: 7,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        says(&mut far_writing, &[want_readme(CHILD), steer]).await;
+        let answered = |frame: &Frame| matches!(frame, Frame::Started { ask: 7, .. });
+        let mut heard = heard_until(&mut lines, answered).await;
+        let id = recent(0, "16V6F4", 0);
+        said(&skiff, &id, "@20KSI7");
+        heard.extend(heard_until(&mut lines, |frame| message_of(frame, &id)).await);
+        assert!(
+            !heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the file asked again waits out the first's bytes: {heard:?}"
+        );
     }
 
     /// tern as it measures itself, ready, declaring nothing of itself.
