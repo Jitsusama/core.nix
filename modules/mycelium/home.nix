@@ -100,11 +100,10 @@ let
   # in a crate it builds on included, would otherwise move the declared file
   # and restart the node, though the node runs nothing new. Only root writes
   # that link, as under ~/.nix-profile the account could repoint it, and the
-  # switch that moves it moves the program at once. Share pacing asks it the
-  # same way.
-  callIsOn = "/etc/profiles/per-user/${config.home.username}/bin/${callIsOnPackage.meta.mainProgram}";
+  # switch that moves it moves the program at once.
   declaration = import ./declaration.nix {
-    inherit lib callIsOn;
+    inherit lib;
+    callIsOn = "/etc/profiles/per-user/${config.home.username}/bin/${callIsOnPackage.meta.mainProgram}";
   } cfg;
   # The node reads the declaration from the store, where only root writes,
   # never from the account's config folder: anything running as the account
@@ -309,9 +308,7 @@ let
     ++ lib.optionals (cfg.healthSocket != null) [
       "--health-socket"
       cfg.healthSocket
-    ]
-    # Every realm's node paces what it shares (pace.nix).
-    ++ pace.args;
+    ];
   # The harness's files a realm's node serves, and on the home realm's the
   # machine's own and the balance's latest reading (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
@@ -334,15 +331,6 @@ let
   eases = import ./eases.nix { inherit config lib mycelium; };
   agentsSocket = import ./agents-socket.nix { inherit config lib isLinux; };
   gates = import ./gates.nix { inherit config lib isLinux; };
-  pace = import ./pace.nix {
-    inherit
-      config
-      lib
-      osConfig
-      isLinux
-      callIsOn
-      ;
-  };
   # The home realm's node alone eases the machine, since a further realm's
   # sessions aren't its to move, and alone lends, since the machines it
   # lends to are the ones it made.
@@ -642,8 +630,7 @@ in
   }
   // eases.options
   // agentsSocket.options
-  // gates.options
-  // pace.options;
+  // gates.options;
 
   config = lib.mkMerge [
     { inherit (eases) warnings; }
