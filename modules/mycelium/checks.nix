@@ -8,6 +8,7 @@
   bareNixos,
   holds,
   lib,
+  onLinux,
   pkgs,
   self,
   ...
@@ -503,7 +504,20 @@ let
     lib.any (check: !check.assertion && lib.hasInfix "jitsusama.mycelium.flows" check.message)
       (linux (both // { inherit flows; })).assertions;
 in
-{
+# The Linux node's start script runs only on Linux: built for x86-64, it
+# can't run on a Mac, whose own realpath then misreads every case.
+onLinux {
+  # A Linux node starts as the build its own link names, where a take
+  # pointed it at one, counting a start on trial and pointing a second
+  # back before anything starts, as mycelium's PROTOCOL.md asks of a unit
+  # (starts-its-link.sh). The script the home realm's unit runs is held to
+  # each case in tests/starts-its-link.sh, with stand-in builds.
+  mycelium-node-starts-its-link = pkgs.runCommandLocal "mycelium-node-starts-its-link" { } ''
+    bash ${./tests/starts-its-link.sh} ${lib.head (lib.splitString " " linuxNode)}
+    touch "$out"
+  '';
+}
+// {
   # A flow is kept by both realms' nodes, one way: the sending realm's node
   # hands text into the other, and the receiving realm's takes it from the
   # first, neither naming the reverse. A machine in the sending realm alone
@@ -1375,16 +1389,6 @@ in
       done
       touch $out
     '';
-
-  # A Linux node starts as the build its own link names, where a take
-  # pointed it at one, counting a start on trial and pointing a second
-  # back before anything starts, as mycelium's PROTOCOL.md asks of a unit
-  # (starts-its-link.sh). The script the home realm's unit runs is held to
-  # each case in tests/starts-its-link.sh, with stand-in builds.
-  mycelium-node-starts-its-link = pkgs.runCommandLocal "mycelium-node-starts-its-link" { } ''
-    bash ${./tests/starts-its-link.sh} ${lib.head (lib.splitString " " linuxNode)}
-    touch "$out"
-  '';
 
   # Each Linux node's unit tells its start script the node's own state
   # folder, a further realm's its own, the build it holds, the take key
