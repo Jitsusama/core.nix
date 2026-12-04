@@ -2,6 +2,8 @@
 # has builds one could take, and gives it back once idle or at a deadline each day,
 # so none is kept overnight (offload/src/main.rs says how). It decides when;
 # the machine's helper says how, so core names no place a builder lives.
+# Long because its options, the lender's units and the room lends' answer
+# all read the same settings, and apart they'd each restate them.
 {
   config,
   lib,
@@ -568,6 +570,30 @@ in
         default, so no machine gates until it's named.
       '';
     };
+
+    lendsAtMost = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      example = 8;
+      description = ''
+        The most builders lent at once, this machine's own and those
+        `nix-offload lend` lends the workers its mycelium node names, or null
+        to lend no worker one. A lend past it is refused, never queued. The
+        helper makes each (`room NAME SECONDS KEY-FILE SIZE WORKER`), says how
+        long one has been idle (`room-idle NAME`) and gives it back
+        (`room-down NAME`), so it needs `helper`.
+      '';
+    };
+
+    lendsNamed = lib.mkOption {
+      type = lib.types.strMatching "[a-z][a-z0-9-]{0,38}-";
+      default = "nix-offload-room-";
+      example = "kestrel-room-";
+      description = ''
+        What each builder lent to a worker is named from, a time in seconds
+        after it, as the helper takes one.
+      '';
+    };
   };
 
   config = lib.mkMerge [
@@ -581,6 +607,20 @@ in
       xdg.configFile."nix-offload/gate-repos".text = lib.concatMapStrings (
         repo: "${repo}\n"
       ) cfg.gateRepos;
+    })
+    (lib.mkIf (cfg.lendsAtMost != null) {
+      assertions = [
+        {
+          assertion = cfg.helper != null;
+          message = "jitsusama.nix-offload.lendsAtMost needs jitsusama.nix-offload.helper, which makes each builder lent.";
+        }
+      ];
+      home.packages = [ offload ];
+      xdg.configFile."nix-offload/lending".text = builtins.toJSON {
+        helper = toString cfg.helper;
+        most = cfg.lendsAtMost;
+        prefix = cfg.lendsNamed;
+      };
     })
     (lib.mkIf (cfg.helper != null || names || sendsElsewhere) {
       home.packages = [ offload ];

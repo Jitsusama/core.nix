@@ -61,7 +61,17 @@ impl GateFolder {
     /// When it isn't there, or a link or anything but a folder stands
     /// on the way to it.
     pub fn open(root: &Path, quest: &str, commit: &str) -> io::Result<Self> {
-        let beneath = format!("{quest}/{GATES}/{commit}");
+        Self::open_within(root, quest, GATES, commit)
+    }
+
+    /// The folder `id` of `quest`'s `within`, its gates or its lends, under
+    /// `root`, opened as [`Self::open`] opens a gate's.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`]'s.
+    pub fn open_within(root: &Path, quest: &str, within: &str, id: &str) -> io::Result<Self> {
+        let beneath = format!("{quest}/{within}/{id}");
         let shown = root.join(&beneath);
         let root_name = CString::new(root.as_os_str().as_encoded_bytes())
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;

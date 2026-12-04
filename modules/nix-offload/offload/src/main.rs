@@ -509,6 +509,9 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
     match arguments.first().map(String::as_str) {
         Some("ask") => return gate::ask::ask(&arguments[1..]),
         Some("answer") => return gate::answer::answer(&arguments[1..], &state()),
+        Some("borrow") => return gate::borrow::borrow(&arguments[1..]),
+        Some("lend") => return gate::lend::lend(&arguments[1..], &state()),
+        Some("holds-lend") => return gate::lend::holds(&arguments[1..], &state()),
         Some("outside") => return outside::outside(&arguments[1..]),
         Some("scoped") => return gate::fence::scoped(&arguments[1..]),
         Some("busy") => return busy::busy(&arguments[1..]),

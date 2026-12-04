@@ -67,6 +67,9 @@ pub fn help() -> Help {
     .subcommand(outside())
     .subcommand(ask())
     .subcommand(answer())
+    .subcommand(borrow())
+    .subcommand(lend())
+    .subcommand(holds_lend())
     .subcommand(passed())
     .subcommand(progress())
     .subcommand(report())
@@ -244,6 +247,89 @@ fn ask() -> Help {
     .exit(Exit::TryAgain, "no result came in time")
     .exit(Exit::Config, "neither --on nor gates-on names a machine")
     .passes("the gate's own code, once the gate ran")
+}
+
+fn borrow() -> Help {
+    Help::new(
+        "borrow",
+        "borrows a builder through the machine that lends, and runs a command with it",
+    )
+    .example(
+        "nix-offload borrow --quest QEST-20261112-0TUD09 -- nix build .#a",
+        "builds on a small builder for two hours at most",
+    )
+    .example(
+        "nix-offload borrow --quest QEST-20261112-0TUD09 --size large --hours 4 -- make",
+        "runs a command with a large builder for four hours",
+    )
+    .option("--quest QUEST", "the quest whose scratch carries the ask")
+    .option(
+        "--size SIZE",
+        "small, of 8 jobs, or large, of 16; else small",
+    )
+    .option("--hours HOURS", "how long it's wanted, 1 to 12; else 2")
+    .option(
+        "--session ADDRESS",
+        "the asking session, for the lend's journal",
+    )
+    .option(
+        "--on MACHINE",
+        "the machine that lends, else nix-offload/gates-on in XDG's config",
+    )
+    .exit(Exit::Usage, "asked wrongly; it says how it's asked")
+    .exit(Exit::Config, "no machine is named to lend")
+    .exit(
+        Exit::Unavailable,
+        "mycelium couldn't share the quest or ask for the builder",
+    )
+    .exit(Exit::Refused, "the node or the lending machine refused")
+    .exit(
+        Exit::TryAgain,
+        "every builder is lent, or none came in time",
+    )
+    .exit(Exit::Bug, "it couldn't make its key or leave its request")
+    .passes("the command's own code, once it ran")
+}
+
+fn lend() -> Help {
+    Help::new(
+        "lend",
+        "lends the worker that asked a builder, leaving where it is beside the asking",
+    )
+    .argument("QUEST", "the quest that asked")
+    .argument("ID", "the lend's id, forty lowercase hex digits")
+    .argument("WORKER", "the worker's name, as its link is pinned to")
+    .example(
+        "nix-offload lend QEST-20261112-0TUD09 0123456789abcdef0123456789abcdef01234567 skiff",
+        "as mycelium starts it on the machine that lends",
+    )
+    .exit(Exit::Usage, "it wasn't given a quest, an id and a worker")
+    .exit(Exit::BadInput, "what was asked can't be lent")
+    .exit(Exit::NotFound, "no request was left there")
+    .exit(Exit::TryAgain, "as many builders are lent as may be")
+    .exit(Exit::Unavailable, "the helper or systemd couldn't lend one")
+    .exit(
+        Exit::Refused,
+        "this machine lends nothing, or its state can't be trusted",
+    )
+    .exit(
+        Exit::Config,
+        "there's no quest's scratch here to find the request in",
+    )
+}
+
+fn holds_lend() -> Help {
+    Help::new(
+        "holds-lend",
+        "holds a lent builder until it's idle or its time ends, then gives it back",
+    )
+    .argument("BUILDER", "the builder lend made")
+    .example(
+        "nix-offload holds-lend tern-room-1796300000",
+        "as lend starts it, in a unit of its own",
+    )
+    .exit(Exit::Usage, "it wasn't given a builder")
+    .exit(Exit::NotFound, "no lend of that builder is here")
 }
 
 fn answer() -> Help {
@@ -551,6 +637,8 @@ mod tests {
             "there --run --copy /nix/store/a --longest 60 --help",
             "ask --quest Q --on kestrel --help",
             "answer Q 0123 --help",
+            "borrow --quest Q --help",
+            "lend Q 0123 skiff --help",
             "passed ran --help",
             "passed ran COMMIT -h",
             "outside --git-dir G --work-tree W --help",
@@ -580,6 +668,9 @@ mod tests {
             "outside",
             "ask",
             "answer",
+            "borrow",
+            "lend",
+            "holds-lend",
             "passed",
             "progress",
             "report",

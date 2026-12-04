@@ -113,13 +113,13 @@ fn git(arguments: &[&str]) -> Result<String, String> {
 }
 
 /// The machine that gates, as `nix-offload/gates-on` names it.
-fn configured_machine() -> Option<String> {
+pub(super) fn configured_machine() -> Option<String> {
     let named = super::configured("gates-on")?;
     Some(named.trim().to_owned()).filter(|name| !name.is_empty())
 }
 
 /// What went wrong, as docs/commands.md's three parts, ending with `exit`.
-fn failed(exit: Exit, what: &str, why: &str, instead: &str) -> Failure {
+pub(super) fn failed(exit: Exit, what: &str, why: &str, instead: &str) -> Failure {
     Failure::new(exit, what).because(format!("{why}. {instead}"))
 }
 
@@ -158,7 +158,7 @@ fn left(request: &Request, gate: &Path) -> Result<(), String> {
 
 /// Why mycelium didn't do what it was asked.
 #[derive(Debug, PartialEq, Eq)]
-enum Said {
+pub(super) enum Said {
     /// The node answered no, so asking it again another way would only
     /// get round its no.
     Refused(String),
@@ -167,7 +167,7 @@ enum Said {
 }
 
 /// mycelium, run with `arguments`, what it said passed on to stderr.
-fn mycelium(arguments: &[&str]) -> Result<(), Said> {
+pub(super) fn mycelium(arguments: &[&str]) -> Result<(), Said> {
     let output = Command::new("mycelium")
         .args(arguments)
         .stdin(Stdio::null())
@@ -284,7 +284,7 @@ fn reply(said: &str) -> Option<Result<(), String>> {
 /// What `ask` tells of mycelium's `said`, as `what` failed: a refusal ends
 /// as one, since asking again won't change the node's mind, and isn't
 /// sent to check what can be reached, which didn't stop it.
-fn failed_by(said: Said, what: &str, instead: &str) -> Failure {
+pub(super) fn failed_by(said: Said, what: &str, instead: &str) -> Failure {
     match said {
         Said::Refused(why) => failed(
             Exit::Refused,
@@ -448,25 +448,54 @@ fn gated_here() -> Result<(String, Repo), Failure> {
 /// it can be, so it is found nowhere there and the strict start is
 /// refused, as any start naming a folder the machine hasn't is.
 fn answering(quest: &str, on: &str, commit: &str, gate: &Path) -> Vec<String> {
-    [
-        "start",
-        "--need",
-        &format!("machine={on}"),
-        "--folder",
-        &gate.to_string_lossy(),
-        "--",
-        "nix-offload",
-        "answer",
-        quest,
-        commit,
-    ]
-    .map(str::to_owned)
-    .into()
+    starting(on, gate, &["nix-offload", "answer", quest, commit])
+}
+
+/// What mycelium is asked to start `command` on `on` with, in `folder`,
+/// found at the same place under that machine's home, as [`answering`]
+/// says why.
+pub(super) fn starting(on: &str, folder: &Path, command: &[&str]) -> Vec<String> {
+    let mut words: Vec<String> = ["start", "--need", &format!("machine={on}"), "--folder"]
+        .map(str::to_owned)
+        .into();
+    words.push(folder.to_string_lossy().into_owned());
+    words.push("--".to_owned());
+    words.extend(command.iter().map(|word| (*word).to_owned()));
+    words
+}
+
+/// `quest` shared to `on` and waited for, where both ends' mycelium can,
+/// else shared plainly, or why not, already said.
+pub(super) fn shared(quest: &str, on: &str) -> Result<(), Failure> {
+    let sharing = "Check `mycelium machines` reaches the asked machine.";
+    if mycelium(&["share", quest, "--to", on, "--wait"]).is_err() {
+        mycelium(&["share", quest])
+            .map_err(|said| failed_by(said, "it couldn't share the quest", sharing))?;
+    }
+    Ok(())
 }
 
 /// The quest shared to `on` and `answer` started there for `commit`, in
 /// the gate's folder `gate`, or why not, already said.
 fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failure> {
+    started_in(
+        quest,
+        on,
+        gate,
+        &answering(quest, on, commit, gate),
+        "ask couldn't start the gate",
+    )
+}
+
+/// The quest shared to `on` and the start `starting` asked there, in
+/// `folder`, or why not, already said as `what` failed.
+pub(super) fn started_in(
+    quest: &str,
+    on: &str,
+    folder: &Path,
+    starting: &[String],
+    what: &str,
+) -> Result<(), Failure> {
     // Shared to the machine and waited for, where both ends' mycelium
     // can; otherwise shared, and `answer` finds the gate once it crosses.
     // Any no to the narrow share falls back to the plain one, as before:
@@ -474,28 +503,17 @@ fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failu
     // a Mac's gate rests on the plain share. Only the start's no ends ask,
     // save a no for want of the folder, which the plain share may not have
     // carried yet, so the start is asked again a while (`starts_again`).
-    let sharing = "Check `mycelium machines` reaches the gate's machine.";
-    if mycelium(&["share", quest, "--to", on, "--wait"]).is_err() {
-        mycelium(&["share", quest])
-            .map_err(|said| failed_by(said, "ask couldn't share the quest", sharing))?;
-    }
-    let answering = answering(quest, on, commit, gate);
-    let answering: Vec<&str> = answering.iter().map(String::as_str).collect();
+    shared(quest, on)?;
+    let starting: Vec<&str> = starting.iter().map(String::as_str).collect();
     let home = env::var_os("HOME").map(PathBuf::from);
     let since = Instant::now();
-    let mut said = mycelium(&answering);
-    while starts_again(&said, gate, home.as_deref(), since.elapsed()) {
-        eprintln!("nix-offload: {on} hasn't the gate's folder yet, so ask starts it again");
+    let mut said = mycelium(&starting);
+    while starts_again(&said, folder, home.as_deref(), since.elapsed()) {
+        eprintln!("nix-offload: {on} hasn't the folder yet, so it's started again");
         thread::sleep(CARRYING_EVERY);
-        said = mycelium(&answering);
+        said = mycelium(&starting);
     }
-    said.map_err(|said| {
-        failed_by(
-            said,
-            "ask couldn't start the gate",
-            "Check `mycelium machines` says it's ready.",
-        )
-    })
+    said.map_err(|said| failed_by(said, what, "Check `mycelium machines` says it's ready."))
 }
 
 #[cfg(test)]

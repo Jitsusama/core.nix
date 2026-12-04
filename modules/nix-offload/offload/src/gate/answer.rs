@@ -48,10 +48,10 @@ const KEPT: Duration = Duration::from_hours(7 * 24);
 const LARGEST_LOG: u64 = 8 << 20;
 /// What a gate exits with when the forge or git couldn't be reached:
 /// sysexits.h's unavailable service.
-const UNREACHED: u8 = 69;
+pub(super) const UNREACHED: u8 = 69;
 /// What it exits with when its own state can't be trusted: sysexits.h's
 /// permission denied.
-const UNTRUSTED: u8 = 77;
+pub(super) const UNTRUSTED: u8 = 77;
 /// The repos a gate takes, one `github:OWNER/NAME` a line, as the home
 /// module writes them under XDG's config folder.
 const GATE_REPOS: &str = "gate-repos";
@@ -74,7 +74,7 @@ pub struct Places {
 /// Makes `folder` with only its account able to enter it, when it isn't
 /// there, and refuses it when it's a link, not a folder, or another
 /// account's, so nothing planted turns a write or a removal elsewhere.
-fn owned(folder: &Path) -> Result<(), Refusal> {
+pub(super) fn owned(folder: &Path) -> Result<(), Refusal> {
     let untrusted = |why: String| (UNTRUSTED, format!("{}: {why}", folder.display()));
     match fs::DirBuilder::new().mode(0o700).create(folder) {
         Ok(()) => {}
@@ -93,7 +93,7 @@ fn owned(folder: &Path) -> Result<(), Refusal> {
 }
 
 /// Opens `path` to write, following no link.
-fn unlinked() -> fs::OpenOptions {
+pub(super) fn unlinked() -> fs::OpenOptions {
     let mut options = fs::OpenOptions::new();
     options.custom_flags(libc::O_NOFOLLOW);
     options
@@ -130,7 +130,7 @@ impl Places {
 }
 
 /// A lock held while the file stays open.
-struct Held {
+pub(super) struct Held {
     _file: fs::File,
 }
 
@@ -155,7 +155,7 @@ fn locked_now(path: &Path) -> io::Result<Option<Held>> {
 }
 
 /// The lock on `path`, waited for.
-fn locked(path: &Path) -> io::Result<Held> {
+pub(super) fn locked(path: &Path) -> io::Result<Held> {
     let file = unlinked()
         .create(true)
         .truncate(false)
@@ -211,7 +211,7 @@ fn arrived(scratches: &Path, quest: &str, commit: &str) -> Option<GateFolder> {
 }
 
 /// Why a gate couldn't be run: the code it exits with, and the sentence.
-type Refusal = (u8, String);
+pub(super) type Refusal = (u8, String);
 
 fn refused(why: impl Into<String>) -> Refusal {
     (REFUSED, why.into())
