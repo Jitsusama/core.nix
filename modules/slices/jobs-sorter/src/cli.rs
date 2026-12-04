@@ -98,6 +98,10 @@ const FLAGS: [(&str, &str); 31] = [
         "the pw-dump that hears a call, which the door keeps room for",
     ),
     (
+        "--test-call FILE",
+        "where the hourly test call names its process while it's on, as a call",
+    ),
+    (
         "--calls-elsewhere SOCKETS=MYCELIUM",
         "the mycelium nodes' sockets, and mycelium, that hear a call on another machine",
     ),

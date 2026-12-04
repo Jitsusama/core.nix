@@ -466,3 +466,28 @@ fn an_enrolment_that_can_t_be_kept_stays_where_it_is() {
         "the sweep removed an enrolment it couldn't keep"
     );
 }
+
+#[test]
+fn a_call_held_names_its_run_until_it_ends() {
+    let folder = std::env::temp_dir().join(format!("cul-held-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join(HELD_AS_A_CALL);
+    let held = Held::on(&folder);
+    let said = fs::read_to_string(&file);
+    let sweep_left = {
+        let swept = sweep(&folder, "call-under-load-", &folder.join("state"));
+        swept.is_ok() && file.exists()
+    };
+    drop(held);
+    let gone = !file.exists();
+    let new_left = folder.join(format!("{HELD_AS_A_CALL}.new")).exists();
+    fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(
+        said.ok(),
+        Some(format!("{}\n", std::process::id())),
+        "the held call didn't name its run"
+    );
+    assert!(sweep_left, "a sweep of the runtime folder took a held call");
+    assert!(gone, "a call that ended stayed held");
+    assert!(!new_left, "the held call's half-written file stayed");
+}
