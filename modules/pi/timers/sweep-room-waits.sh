@@ -101,9 +101,10 @@ pi-sweep skips this run without room after waiting 2 s: $memory" \
 # folder that isn't there is named as such, one whose memory or I/O
 # reading can't be made is named for that reading, and a reading no
 # folder has, free memory's too, is left out of the judging, the rest
-# judged still. A folder there without a reading, and free memory
-# unread, are warned of once a run; a folder not there never, nor every
-# folder not there. Each case sets every slice it reads.
+# judged still. A folder there without a reading, one whose parent
+# isn't there either, and free memory unread, are warned of once a run;
+# a folder not there whose parent is never, nor every such folder. Each
+# case sets every slice it reads.
 slice() {
   mkdir -p "$here/$1"
   printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$here/$1/memory.pressure"
@@ -176,6 +177,21 @@ judge "$said" "$?" "pi-sweep starts: \
 memory stall unread, I/O stall unread over five minutes, 62% of memory free; \
 not there: gone, lost" "no folder given there"
 heard 0 "no folder given there"
+machine 0.00 9.00 15990000 64000000
+unthere="memory stall unread, I/O stall unread over five minutes, 24% of memory free; \
+not there: gone, lost"
+said=$(over "$here/gone:$here/lost" 2)
+judge "$said" "$?" "pi-sweep waits for room: $unthere $marks
+pi-sweep skips this run without room after waiting 2 s: $unthere" \
+  "no folder given there, on a machine short of memory through a wait" 1
+heard 0 "no folder given there, on a machine short of memory through a wait"
+machine 0.00 9.00 40000000 64000000
+slice apps 0.00 0.20
+said=$(over "$here/apps:$here/nowhere/agents")
+judge "$said" "$?" "pi-sweep starts: \
+memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
+62% of memory free; no such path: $here/nowhere/agents" "a folder whose parent isn't there"
+heard 1 "a folder whose parent isn't there"
 slice bare 0.00 0.00
 unfull memory bare
 unfull io bare
@@ -305,6 +321,9 @@ heard 1 "a stalled slice on a machine whose free memory isn't a number"
 machine 0.00 9.00 40000000 64000000
 # Where stderr isn't the journal's stream, by hand or from a terminal a
 # unit started, whose variable names another, the warning carries no mark.
+slice bare 0.00 0.00
+unfull memory bare
+unfull io bare
 blind="pi-sweep-room: a reading couldn't be made: \
 memory stall unread, I/O stall unread over five minutes, 62% of memory free; \
 not there: gone; no memory reading in bare; no I/O reading in bare"
@@ -313,7 +332,8 @@ touch -d '1 minute ago' "$here/stamp"
 status=$?
 said=$(cat "$here/err")
 judge "$said" "$status" "$blind" "a warning by hand"
-JOURNAL_STREAM=1:1 "$program" "$here/gone:$here/bare" "$here/meminfo" 0 1 "$here/stamp" \
+other=$(stat -c %d:%i "$here/stamp")
+JOURNAL_STREAM=$other "$program" "$here/gone:$here/bare" "$here/meminfo" 0 1 "$here/stamp" \
   > /dev/null 2> "$here/err"
 status=$?
 said=$(cat "$here/err")
