@@ -53,7 +53,10 @@ use std::time::Duration;
 use crate::there::{self, Sending, Source};
 #[cfg(test)]
 use kept::keeps_base;
-pub use kept::{KEPT_AS, keeps_base_or_tree, reading_kept, taking_kept, whole_json};
+pub use kept::{
+    KEPT_AS, holding_kept, keeps_base_or_tree, packed, reading_kept, taking_kept,
+    taking_kept_packed, whole_json,
+};
 
 /// What `there --changed` exits with when nothing elsewhere took the run,
 /// so changed-checks runs it here: sysexits.h's temporary failure, which

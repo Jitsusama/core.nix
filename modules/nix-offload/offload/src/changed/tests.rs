@@ -40,6 +40,11 @@ fn a_builder_is_asked_for_the_file_changed_checks_keeps_a_base_in() {
 /// Runs `command` in `sh` with `home` as its home and `given` on its
 /// standard input, as the builder's shell would, ending as it ends.
 fn run_in(home: &Path, command: &str, given: &str) -> bool {
+    run_given(home, command, given.as_bytes())
+}
+
+/// [`run_in`], given bytes that may be no text, as a packed record is.
+fn run_given(home: &Path, command: &str, given: &[u8]) -> bool {
     use std::io::Write;
     let mut running = std::process::Command::new("sh")
         .args(["-c", command])
@@ -52,7 +57,7 @@ fn run_in(home: &Path, command: &str, given: &str) -> bool {
     // A command that refuses ends without reading, so its input's pipe may
     // close before it's written, as it did in a run on 12 November.
     if let Some(mut input) = running.stdin.take()
-        && let Err(error) = input.write_all(given.as_bytes())
+        && let Err(error) = input.write_all(given)
     {
         assert_eq!(
             error.kind(),
@@ -167,6 +172,52 @@ fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
         taking_kept("abc123", "x86_64-linux", "lock", 9),
         None,
         "a file changed-checks keeps no record in is taken in"
+    );
+}
+
+// On 4 December the keeper's copies of each head of main, about 4 MB to
+// each builder, were the sweeps up the home line a relay saw.
+#[test]
+fn a_kept_record_goes_up_packed_and_never_to_a_builder_holding_it() {
+    let home = tempfile::tempdir().expect("no folder for a home");
+    let record = format!(
+        "{{\"checks\":[{}]}}",
+        ["\"/nix/store/aaa-a-check.drv\""; 2000].join(",")
+    );
+    let pack = packed(record.as_bytes()).expect("gzip didn't pack a record");
+    assert!(
+        pack.len() * 10 < record.len(),
+        "a record of {} bytes packed only to {}",
+        record.len(),
+        pack.len()
+    );
+    let holding = holding_kept("abc123", "x86_64-linux", "json").expect("a plain base refused");
+    assert!(
+        !run_given(home.path(), &holding, b""),
+        "a builder holding nothing said it held the record"
+    );
+    let take = taking_kept_packed("abc123", "x86_64-linux", "json", record.len())
+        .expect("a plain base refused");
+    let half = pack.get(..pack.len() / 2).expect("a pack has a first half");
+    assert!(
+        !run_given(home.path(), &take, half),
+        "a pack cut short on its way was taken in"
+    );
+    assert!(
+        run_given(home.path(), &take, &pack),
+        "a packed record wasn't taken in"
+    );
+    let kept = home
+        .path()
+        .join(".cache/changed-checks/abc123-x86_64-linux.json");
+    assert_eq!(
+        fs::read_to_string(kept).ok().as_deref(),
+        Some(record.as_str()),
+        "the record unpacked isn't the one packed"
+    );
+    assert!(
+        run_given(home.path(), &holding, b""),
+        "a builder holding the record didn't say so, so it would be sent again"
     );
 }
 

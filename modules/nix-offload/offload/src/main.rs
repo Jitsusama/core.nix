@@ -3384,6 +3384,9 @@ impl Sent<'_> {
         let Some(read) = changed::reading_kept(base, system, record) else {
             return false;
         };
+        if self.holds_kept(to, base, system, record) {
+            return true;
+        }
         let short = base.get(..12).unwrap_or(base);
         let reading = there::Sending {
             command: read,
@@ -3404,13 +3407,13 @@ impl Sent<'_> {
             );
             return false;
         }
-        let Some(take) = changed::taking_kept(base, system, record, kept.len()) else {
+        let Some((take, sent)) = Self::kept_to_send(base, system, record, kept) else {
             return false;
         };
         let copy = self
             .scratch
             .join(format!("kept-{}-{short}.{record}", std::process::id()));
-        if let Err(error) = fs::write(&copy, kept) {
+        if let Err(error) = fs::write(&copy, sent) {
             eprintln!("nix-offload: couldn't hold {short}'s kept {record} to copy: {error}");
             return false;
         }
@@ -3434,6 +3437,46 @@ impl Sent<'_> {
         };
         let _ = fs::remove_file(&copy);
         took
+    }
+
+    /// What `kept`, a whole record read from one lent builder, goes up to
+    /// the other as: the command that takes it there, and the bytes sent.
+    /// It goes packed by gzip, about a tenth of its size, and plain only
+    /// where gzip couldn't pack it here. None as [`changed::taking_kept`]
+    /// gives none.
+    fn kept_to_send(
+        base: &str,
+        system: &str,
+        record: &str,
+        kept: String,
+    ) -> Option<(String, Vec<u8>)> {
+        match changed::packed(kept.as_bytes()) {
+            Some(packed) => Some((
+                changed::taking_kept_packed(base, system, record, kept.len())?,
+                packed,
+            )),
+            None => Some((
+                changed::taking_kept(base, system, record, kept.len())?,
+                kept.into_bytes(),
+            )),
+        }
+    }
+
+    /// Whether `to` holds `base`'s kept `record` for `system` already, as
+    /// [`changed::holding_kept`] asks it, so nothing need go up to it. One
+    /// that couldn't be asked holds nothing, and the copy is made.
+    fn holds_kept(&self, to: &there::Builder, base: &str, system: &str, record: &str) -> bool {
+        let Some(command) = changed::holding_kept(base, system, record) else {
+            return false;
+        };
+        let asking = there::Sending {
+            command,
+            bundle: None,
+        };
+        matches!(
+            there::printed_on(to, &asking, self.scratch, "ssh"),
+            Ok((ran, _)) if ran.status == 0
+        )
     }
 
     /// Where `there --changed` runs, in its order, or none when nowhere

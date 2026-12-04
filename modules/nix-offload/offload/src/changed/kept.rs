@@ -71,11 +71,70 @@ pub fn reading_kept(base: &str, system: &str, record: &str) -> Option<String> {
 /// link that dropped partway kept what had come by then. None as
 /// [`reading_kept`] gives none.
 pub fn taking_kept(base: &str, system: &str, record: &str, bytes: usize) -> Option<String> {
+    taking_through(base, system, record, bytes, "cat")
+}
+
+/// [`taking_kept`], of a record gzip packed on its way: its `bytes` are
+/// the record's own, counted once gzip has unpacked it, so one cut short
+/// on the way is refused as one sent plain is. JSON packs to about a
+/// tenth, and on 4 December the keeper's copies of each head of main,
+/// about 4 MB a builder, were the sweeps up the home line a relay saw.
+pub fn taking_kept_packed(base: &str, system: &str, record: &str, bytes: usize) -> Option<String> {
+    taking_through(base, system, record, bytes, "gzip -dc")
+}
+
+/// What a lent builder is asked to learn whether it holds `base`'s kept
+/// `record` already, ending 0 when it does, so a copy it would only
+/// refuse is never sent up to it: a keep sent again after one builder
+/// failed to take it sent every other builder the record anew. None as
+/// [`reading_kept`] gives none.
+pub fn holding_kept(base: &str, system: &str, record: &str) -> Option<String> {
+    let kept = kept_record(base, system, record)?;
+    Some(format!("test -e \"{kept}\""))
+}
+
+/// `record` packed by gzip, for [`taking_kept_packed`] to unpack, or none
+/// where gzip couldn't be run here or failed. The pack names no file or
+/// time, so a record packs the same on every run.
+pub fn packed(record: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut gzip = Command::new("gzip")
+        .args(["-c", "-n"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut input = gzip.stdin.take()?;
+    // Written beside the read, since a record is larger than a pipe holds
+    // and gzip writes its pack while still reading.
+    let written = std::thread::scope(|scope| {
+        let writing = scope.spawn(move || input.write_all(record));
+        let output = gzip.wait_with_output();
+        (writing.join(), output)
+    });
+    match written {
+        (Ok(Ok(())), Ok(output)) if output.status.success() && !output.stdout.is_empty() => {
+            Some(output.stdout)
+        }
+        _ => None,
+    }
+}
+
+/// [`taking_kept`], reading its standard input through `reader`.
+fn taking_through(
+    base: &str,
+    system: &str,
+    record: &str,
+    bytes: usize,
+    reader: &str,
+) -> Option<String> {
     let kept = kept_record(base, system, record)?;
     let folder = "${XDG_CACHE_HOME:-$HOME/.cache}/changed-checks";
     Some(format!(
         "test -e \"{kept}\" || {{ mkdir -p \"{folder}\" && \
-         t=\"{kept}.copying.$$\" && {{ cat > \"$t\" && \
+         t=\"{kept}.copying.$$\" && {{ {reader} > \"$t\" && \
          test \"$(wc -c < \"$t\")\" -eq {bytes} && sync \"$t\" && \
          mv \"$t\" \"{kept}\" || {{ rm -f \"$t\"; false; }}; }}; }}"
     ))
