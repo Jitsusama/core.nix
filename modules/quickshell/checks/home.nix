@@ -222,7 +222,8 @@
 
   # Now lists what's on by its groups, what wants Joel first, then by name
   # within each, as modules/quickshell/tests/now-groups.qml holds
-  # launcher/NowGroups.js to it.
+  # launcher/NowGroups.js to it, and to reading a piece's acts by each
+  # thing the launcher makes of one (actsRead).
   now-lists-by-group =
     let
       qt = pkgs.qt6.qtdeclarative;

@@ -988,6 +988,29 @@ QtObject {
         check(failures, "with every place laid, a busy card owes nothing",
             laysAhead({ shut: false, places: [{ name: "onScreen", kept: true, laid: true }] }),
             JSON.stringify({ lay: [], later: false }));
+        // What put a laying off is said in the journal, each cause wanting
+        // another fix, and warming first, since nothing is kept until then.
+        const putOffBy = change => Wanted.laidAheadWaits(Object.assign({}, ledCard, change));
+        check(failures, "a laying free to run waits on nothing", putOffBy({}), "");
+        check(failures, "one put off by an open card says so",
+            putOffBy({ shut: false }), "the card is up");
+        check(failures, "one put off with home not held says that",
+            putOffBy({ homeHeld: false }), "home isn't held");
+        check(failures, "and one put off while the shell warms says that before either",
+            putOffBy({ warmed: false, shut: false, homeHeld: false }),
+            "the shell is still warming");
+        // Once each place is laid, what comes or is told owes no try.
+        check(failures, "with a place still to lay, a notice come owes a try",
+            Wanted.ledAllLaid([{ laid: true }, { laid: false }]), false);
+        check(failures, "with each laid it owes none",
+            Wanted.ledAllLaid([{ laid: true }, { laid: true }]), true);
+        // A run of notices is laid within two seconds and a half of its
+        // first, not when it goes quiet: an ask after that leaves the try
+        // already waited for to run.
+        check(failures, "an ask soon after the first starts the half second afresh",
+            Wanted.ledRestarts(1000, 2999), true);
+        check(failures, "one two seconds after it leaves the try to run",
+            Wanted.ledRestarts(1000, 3000), false);
         // A share begun while an opening shows what it kept, before its fill or
         // before home is found after it, fills it in or finds home at once, so
         // the rows from before the share go as it begins, not up to half a

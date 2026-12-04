@@ -2,5 +2,6 @@
   every piece that can show in Now has a way into more, an action Return runs, a drawer
   or a place it opens, but those excused by name with a reason, and one with none fails;
   and each act of a piece that is given the shell says the place of the launcher's own it
-  goes into and never that it stays, a piece planted with each miss failing by name
+  goes into and never that it stays, a piece planted with each miss failing by name and for
+  that miss, one with no way in among them
 ''

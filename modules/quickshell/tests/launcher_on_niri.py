@@ -466,6 +466,32 @@ class Shell:
         failed = f"the shell never reported {prefix!r} as wanted:\n{self.tail()}"
         raise AssertionError(failed)
 
+    def reported_after(
+        self,
+        first: str,
+        prefix: str,
+        test: Callable[[str], object],
+        since: int,
+        timeout: timedelta = WAITING,
+    ) -> list[str]:
+        """Wait, once the shell reports `first`, for a report passing the test, and give each since.
+
+        The mark is taken before what makes the shell report `first`, and what follows it is
+        read from the log, so a report made soon after can't fall behind a mark taken only
+        once `first` was read: a held test process then waited for one already made. Given
+        are the reports from `first` to the one that passed, that one last.
+        """
+        deadline = time.monotonic() + timeout.total_seconds()
+        while time.monotonic() < deadline:
+            reports = self.said_since(since)[0]
+            after = reports[reports.index(first) + 1 :] if first in reports else []
+            for at, said in enumerate(after):
+                if said.startswith(prefix) and test(said[len(prefix) :]):
+                    return after[: at + 1]
+            time.sleep(POLL)
+        failed = f"the shell never reported {prefix!r} as wanted after {first!r}:\n{self.tail()}"
+        raise AssertionError(failed)
+
     @contextlib.contextmanager
     def told(self, what: str, timeout: timedelta = WAITING) -> Iterator[None]:
         """Wait, after what's done inside it, for the shell to report exactly this."""
