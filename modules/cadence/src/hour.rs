@@ -766,7 +766,7 @@ fn merge_to_on(state_home: &Path, card: &str, at: i64, kept: &mut Kept, now: i64
     };
     match read {
         Ok(Some(hold)) => match kept.core_held.as_mut() {
-            Some(seen) if seen.hold == hold => seen.lifted = None,
+            Some(seen) if seen.file == hold => seen.lifted = None,
             _ => kept.core_held = Some(measures::Hold::standing(hold)),
         },
         Ok(None) => {

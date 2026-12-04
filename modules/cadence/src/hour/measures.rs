@@ -1093,7 +1093,7 @@ mod tests {
             [
                 format!(
                     "core held at 48cbfcc2 by 16V6F4 since {}: held until the lock relands",
-                    hold.hold.since
+                    hold.file.since
                 ),
                 "#1 held 40 min".to_owned(),
                 "#2 held 40 min".to_owned(),

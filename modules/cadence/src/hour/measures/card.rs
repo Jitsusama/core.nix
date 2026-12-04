@@ -89,7 +89,8 @@ pub const LIFTED_FOR: i64 = 75 * 60;
 /// after.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hold {
-    pub hold: CoreHold,
+    /// The hold as its file last said it.
+    pub file: CoreHold,
     /// When the hour first found its file gone, in seconds, or none while
     /// it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -103,9 +104,9 @@ pub struct Hold {
 impl Hold {
     /// A hold standing now.
     #[must_use]
-    pub fn standing(hold: CoreHold) -> Self {
+    pub fn standing(file: CoreHold) -> Self {
         Self {
-            hold,
+            file,
             lifted: None,
             carried: false,
         }
@@ -225,7 +226,7 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec
     // A wait runs from its merge to the card, and the hold from its start
     // to its lift: the minutes the two share are the holder's.
     let (since, lift) = hold
-        .and_then(|hold| Some((hold.hold.since_at()?, hold.lifted.unwrap_or(at))))
+        .and_then(|hold| Some((hold.file.since_at()?, hold.lifted.unwrap_or(at))))
         .map_or((0.0, 0.0), |(since, lifted)| {
             (minutes(at - since), minutes(at - lifted))
         });
@@ -278,7 +279,7 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec
         .filter(|(_, share)| *share > 0.0)
         .collect();
     let holder = match hold {
-        Some(hold) if carried_held.is_some() || !most_held.is_empty() => &hold.hold,
+        Some(hold) if carried_held.is_some() || !most_held.is_empty() => &hold.file,
         _ => return measures,
     };
     most_held.sort_by(|a, b| b.1.total_cmp(&a.1));
