@@ -1066,8 +1066,9 @@ impl Exchange {
     /// says it holds other than this end's copy, whatever version it
     /// says, asked for whole: each is taken or put beside this end's as it
     /// comes ([`Self::take_whole`]), as many as leave [`ASKED_AT_ONCE`]
-    /// of the quest's asked at once, the rest asked as the worker says it
-    /// holds them again. Its harness log and a deletion are never asked
+    /// of the quest's asked at once, the rest each in its turn as one
+    /// comes ([`Self::ask_of_worker`]), so every one comes on the link it
+    /// was said on. Its harness log and a deletion are never asked
     /// for, and nor is a copy this end already put beside its own, nor
     /// the copy of this end's the worker last held ([`only_behind`]):
     /// those are outranked instead ([`Self::outrank`]).
@@ -1076,14 +1077,15 @@ impl Exchange {
             return Vec::new();
         };
         let quest = self.quest(id, &ledger);
-        let free = ASKED_AT_ONCE.saturating_sub(self.asked_of(id));
         let mut wants = Vec::new();
         let mut beside = BTreeMap::new();
         for (key, theirs) in files {
-            if wants.len() >= free {
-                break;
-            }
             let file = (id.to_owned(), key.clone());
+            // Said again, it is judged again, so one queued under what
+            // it was isn't asked where it no longer would be.
+            if let Some(queued) = self.to_want.get_mut(id) {
+                queued.remove(key);
+            }
             // Only a file that crosses is asked, so no name a worker says
             // reaches past the quest's own, nor what is beside its copy.
             let Some(shared) =
@@ -1093,7 +1095,6 @@ impl Exchange {
             };
             // One under what isn't a hash holds nothing any node writes.
             if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
-                || self.wanted.contains_key(&file)
                 || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
             {
@@ -1124,17 +1125,41 @@ impl Exchange {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
             }
-            self.wanted.insert(file, Instant::now());
-            wants.push(Say::Want {
-                quest: id.to_owned(),
-                file: key.clone(),
-                at: Some(0),
-            });
+            wants.extend(self.ask_of_worker(file, theirs));
         }
+        wants.extend(self.ask_more(id));
         if !beside.is_empty() {
             wants.extend(self.outrank(id, &beside));
         }
         wants
+    }
+
+    /// Queues `file`, which the worker says it holds under `theirs`, to
+    /// be asked in its quest's turn ([`Self::ask_more`]), so one past the
+    /// [`ASKED_AT_ONCE`] asked at once waits for a turn rather than for
+    /// the worker to say it again, which it does only of one it writes
+    /// again. One already asked goes on where `theirs` is the hash its
+    /// pieces cross under. Said under any other while asked, it changed
+    /// there since, and the pieces of what it was would go astray and
+    /// leave it never asked again: it is asked again from its start, in
+    /// the turn it holds, what was staged of it dropped, as a node's is.
+    fn ask_of_worker(&mut self, file: (String, String), theirs: &State) -> Option<Say> {
+        let (id, key) = (file.0.clone(), file.1.clone());
+        if !self.wanted.contains_key(&file) {
+            self.to_want.entry(id).or_default().insert(key);
+            return None;
+        }
+        let crossing = |hash| self.pieces.crossing(&id, &key, hash);
+        if theirs.hash.as_deref().is_some_and(crossing) {
+            return None;
+        }
+        drop_staged(&self.pieces, &id, &key);
+        self.wanted.insert(file, Instant::now());
+        Some(Say::Want {
+            quest: id,
+            file: key,
+            at: Some(0),
+        })
     }
 
     /// Whether this end's copy of `file` still stands over the worker's
@@ -3805,8 +3830,7 @@ impl Exchange {
         else {
             return Ok(Vec::new());
         };
-        // A worker's file lands as a plain one, whatever mode it says.
-        let mode = mode.filter(|_| !self.worker);
+        let mode = self.lands_at(&quest, &shared, mode)?;
         // The other end's copy has come, so this end's own record moves
         // aside before anything of it is written in its place. A deletion
         // writes nothing, and a waiting record holds nothing of the
@@ -3904,6 +3928,24 @@ impl Exchange {
             held.keep()?;
         }
         Ok(says)
+    }
+
+    /// The mode a file the other end sent at `mode` lands at. A node's
+    /// lands at the mode it says. A worker's lands as one nobody may run,
+    /// whatever mode it says and whatever stood there: read and written
+    /// as the file it lands on was, or as any new file is where there is
+    /// none, so what a worker wrote over a file this machine runs isn't
+    /// left for it to run.
+    fn lands_at(
+        &self,
+        quest: &Quest,
+        shared: &Shared,
+        mode: Option<u32>,
+    ) -> io::Result<Option<u32>> {
+        if !self.worker {
+            return Ok(mode);
+        }
+        Ok(quest.mode_of(shared)?.map(|held| held & !0o111))
     }
 
     /// Puts the other end's copy of `key` of quest `id`, `body` at `mode`,
