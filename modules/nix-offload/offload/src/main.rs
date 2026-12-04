@@ -1891,7 +1891,8 @@ impl Kept {
 
 /// The lender's folder a build goes to: `more`, the second's, while the
 /// first's builder is full or doesn't answer, as `there::to_second`
-/// decides, else `first`. A build waits for the first while none stands,
+/// decides, or runs as many builds as it takes at once, as
+/// `there::slots_spill` decides, else `first`. A build waits for the first while none stands,
 /// as it always has, but not while one stands that root doesn't vouch
 /// for yet and the second's does: it would wait on root with the second
 /// idle. Says too whether both stand full, as `there::both_full` decides,
@@ -1915,7 +1916,7 @@ fn more_than(
         return (first.to_owned(), false, unread);
     };
     let busy = |store: String| there::pressure(&store, scratch, "ssh");
-    let waits = busy(stands);
+    let waits = busy(stands.clone());
     // A second that stands but root doesn't yet vouch for is no idle
     // second to ask for: a build sent there waits on root, so it counts
     // as one standing whose load can't be read, which keeps builds here.
@@ -1950,6 +1951,23 @@ fn more_than(
             });
             if there::to_second(None, &second) {
                 eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
+                return (more.to_owned(), false, read);
+            }
+            (first.to_owned(), false, read)
+        }
+        // CPUs with room may still have every slot taken, and a build sent
+        // there waits for one (`there::slots_spill`).
+        Some(waits) if there::full_slots(&stands, scratch, "ssh").is_some() => {
+            let second = second();
+            let read = Some(there::Pressures {
+                first: Some(waits),
+                second: there::Pressures::of_second(&second),
+            });
+            if there::slots_spill(&second) {
+                eprintln!(
+                    "nix-offload: the lent builder runs as many builds as it takes at once, so \
+                     this goes to a second"
+                );
                 return (more.to_owned(), false, read);
             }
             (first.to_owned(), false, read)
