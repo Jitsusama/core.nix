@@ -2473,18 +2473,22 @@ it. Its `memory_full_minute` is the share of the last minute all work
 at once waited on memory, machine-wide, in percent (`full avg60` of
 `/proc/pressure/memory`), left out as `cpu_minute` is, and its
 `io_full_minute` the same of its disks (`full avg60` of
-`/proc/pressure/io`), left out alike; where its `kept_lively` names
-`io_full_from`, control groups as paths below `/sys/fs/cgroup`, it is
-the worst of their `io.pressure` instead, since machine-wide a task
-held back by its own cap, as a capped survey of the disks, counts as
-waiting on them; where one of them says none, as a misspelt group, one
-not a name, or one not a path below that root, the machine's minute is
-read beside the rest, the stricter, and said on the node's log with
-why, those not names in one line as written. A group that is gone
-while nothing runs in it reads as one that says none, since it can't
-be told from a misspelt one, so a ceiling names groups that stay, as a
-slice a unit always runs in. Where no queue's record
-is written at all, as on a room made in the cloud, which runs no
+`/proc/pressure/io`), left out alike; where its `kept_lively` has
+`io_full` and names `io_full_from`, control groups as paths below
+`/sys/fs/cgroup`, it is the worst of their `io.pressure` instead, since
+machine-wide a task held back by its own cap, as a capped survey of the
+disks, counts as waiting on them; where one of them says none, as a
+misspelt group, one not a name, or one not a path below that root,
+the machine's minute is read beside the rest, the stricter, and said
+on the node's log with why, those not names in one line as written;
+where the machine says none, the rest are read without it, and where
+nothing reads, the part holds nothing, which the log says. A ceiling
+with no `io_full` says nothing of its groups and reads the machine's
+minute. A group that is gone while nothing runs in it reads as one
+that says none, since it can't be told from a misspelt one, so a
+ceiling names groups that stay, as a slice a unit always runs in.
+Where no queue's record is written at all, as on a room made in the
+cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
 from `MemAvailable` in `/proc/meminfo`, `pressure` from
 `/proc/pressure`, `takes` of none, and `over` judged by the node's own
@@ -2852,8 +2856,9 @@ one older than a part holds the machine to the rest of its ceiling,
 so in a realm of mixed builds each part holds only for work begun on
 a node that reads it. A part's shape widens only once every node
 reads the wider one: a node of this build or later reading only the
-narrower reads the wider strictly, and ranks the machine past its
-ceiling, while an older node reads it as its own build did. Within a tier, the most
+narrower reads the wider part strictly, so the machine is past it as
+above, while an older node reads it as its own build did. Within a
+tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;

@@ -583,10 +583,10 @@ fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64>
         .partition(|group| !room::is_below_the_root(Path::new(group)));
     let worst = minutes.into_iter().flatten().reduce(f64::max);
     let machine = room::io_full_minute(&sources.procs);
-    let then = if worst.is_none() && machine.is_none() {
-        "and the machine says none either, so disk pressure holds nothing"
-    } else {
-        "so the machine's disks are read beside the rest"
+    let then = match (worst, machine) {
+        (None, None) => "and the machine says none either, so disk pressure holds nothing",
+        (Some(_), None) => "and the machine says none, so the rest are read without them",
+        (_, Some(_)) => "so the machine's disks are read beside the rest",
     };
     let file = sources
         .declared

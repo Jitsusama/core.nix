@@ -80,9 +80,10 @@ pub struct Room {
     pub memory_full_minute: Option<f64>,
     /// The share of the last minute in which all work at once waited on
     /// its disks, in percent: machine-wide, as the machine's own kernel
-    /// says it ([`io_full_minute`]), or the worst of the control groups
-    /// its ceiling names ([`io_full_minutes_of`]), and of the machine too
-    /// where one of them says none. Unknown as [`Room::cpu_minute`] is.
+    /// says it ([`io_full_minute`]), or, where its ceiling has a disk part,
+    /// the worst of the control groups it names ([`io_full_minutes_of`]),
+    /// and of the machine too where one of them says none. Unknown as
+    /// [`Room::cpu_minute`] is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub io_full_minute: Option<f64>,
 }

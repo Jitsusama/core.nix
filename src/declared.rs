@@ -197,6 +197,8 @@ pub struct Lively {
     /// read, and a group in it that isn't a name is read as naming none;
     /// for each group that says no minute its node reads the machine's
     /// beside the rest, so a misspelt group never turns the part off.
+    /// They're read only for a ceiling with `io_full`, the part they
+    /// matter to; one with none reads the machine's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub io_full_from: Vec<String>,
     /// Each part of it not in the shape this build reads, with how it was
@@ -274,7 +276,13 @@ impl From<serde_json::Value> for Lively {
             ("a whole count of bytes", f64::ceil, |_| true, u64::MAX),
             &mut misshapen,
         );
-        let io_full_from = groups_read(parts.get("io_full_from"), &mut misshapen);
+        // Its groups matter only to a disk part, so a ceiling with none
+        // says nothing of them.
+        let mut groups_said = Vec::new();
+        let io_full_from = groups_read(parts.get("io_full_from"), &mut groups_said);
+        if io_full.is_some() {
+            misshapen.append(&mut groups_said);
+        }
         let unknown: serde_json::Map<String, serde_json::Value> = parts
             .iter()
             .filter(|(key, _)| !PARTS.contains(&key.as_str()))
