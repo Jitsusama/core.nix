@@ -953,6 +953,41 @@ QtObject {
             Wanted.keptPlaceListed(Object.assign(under(false), { led: true })), "led");
         check(failures, "as does a place asked for by name with nothing sharing",
             Wanted.keptPlaceListed(Object.assign(under(false), { named: true })), "led");
+        // A place a source leads to has its rows laid in the shut card once a
+        // start, so its first opening lays none of a kind the card never held;
+        // one a chord finds the card busy for is asked for again once it's shut.
+        const ledCard = { places: [{ name: "onScreen", kept: true, laid: false },
+            { name: "notices", kept: true, laid: false }], warmed: true, shut: true,
+            homeHeld: true };
+        const laysAhead = change => JSON.stringify(Wanted.laidAhead(
+            Object.assign({}, ledCard, change)));
+        check(failures, "a shut card holding home lays each led place's rows ahead",
+            laysAhead({}), JSON.stringify({ lay: ["onScreen", "notices"], later: false }));
+        check(failures, "one laid since the start isn't laid again",
+            laysAhead({ places: [{ name: "onScreen", kept: true, laid: true },
+                { name: "notices", kept: true, laid: false }] }),
+            JSON.stringify({ lay: ["notices"], later: false }));
+        check(failures, "one never kept has no steps to lay its rows under",
+            laysAhead({ places: [{ name: "onScreen", kept: false, laid: false }] }),
+            JSON.stringify({ lay: [], later: false }));
+        check(failures, "an open card lays none, and is asked again once it's shut",
+            laysAhead({ shut: false }), JSON.stringify({ lay: [], later: true }));
+        check(failures, "nor one still starting", laysAhead({ warmed: false }),
+            JSON.stringify({ lay: [], later: true }));
+        check(failures, "nor one home isn't held on, which laying would leave on the place",
+            laysAhead({ homeHeld: false }), JSON.stringify({ lay: [], later: true }));
+        check(failures, "nor one still keeping its places, which asks again once they're kept",
+            laysAhead({ warmed: false, places: [{ name: "onScreen", kept: false, laid: false },
+                { name: "notices", kept: false, laid: false }] }),
+            JSON.stringify({ lay: [], later: true }));
+        check(failures, "a place listing a notice's row is laid for it",
+            Wanted.holdsNotice([{ name: "Knot", notice: 7 }, { name: "History" }]), true);
+        check(failures, "one listing only its History isn't, so it's laid once a notice comes",
+            Wanted.holdsNotice([{ name: "History" }]), false);
+        check(failures, "nor one listing nothing", Wanted.holdsNotice([]), false);
+        check(failures, "with every place laid, a busy card owes nothing",
+            laysAhead({ shut: false, places: [{ name: "onScreen", kept: true, laid: true }] }),
+            JSON.stringify({ lay: [], later: false }));
         // A share begun while an opening shows what it kept, before its fill or
         // before home is found after it, fills it in or finds home at once, so
         // the rows from before the share go as it begins, not up to half a
