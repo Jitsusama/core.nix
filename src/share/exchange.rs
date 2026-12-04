@@ -7927,32 +7927,40 @@ mod tests {
         );
     }
 
-    // What a worker says of a quest once it is given outranks what it said
-    // of it before, and what it says of a name no quest has is never kept.
+    // What a worker says of a file of a quest once it is given outranks what
+    // it said of that file before, and what it said before of the others
+    // still counts. What it says of a quest this machine doesn't share, or
+    // of a name no quest has, is never kept.
     #[test]
     fn what_a_worker_says_once_given_outranks_what_it_said_before() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         shared(&skiff, QUEST, "# Given\n");
+        skiff.write("attachments/design.md", "# The design\n");
         skiff.exchange(&tern).look().expect("skiff looks");
         let mut near = skiff.exchange(&tern).for_worker();
         let ledger = skiff.places.ledgers().read(QUEST).expect("the ledger");
-        let (key, ours) = ledger
-            .files
-            .iter()
-            .find(|(key, _)| key.ends_with("README.md"))
-            .expect("the README is shared");
-        let holds = |quest: &str, state: State| Say::Holds {
-            quest: quest.to_owned(),
-            files: BTreeMap::from([(key.clone(), state)]),
+        let key = |name: &str| -> (String, State) {
+            let (key, ours) = ledger
+                .files
+                .iter()
+                .find(|(key, _)| key.ends_with(name))
+                .expect("the file is shared");
+            (key.clone(), ours.state())
         };
-        near.hear(holds(QUEST, ours.state()))
+        let (readme, design) = (key("README.md"), key("design.md"));
+        let before = BTreeMap::from([readme.clone(), design.clone()]);
+        for quest in [QUEST, "QEST-20261204-NOTOUR", "../../escape"] {
+            near.hear(Say::Holds {
+                quest: quest.to_owned(),
+                files: before.clone(),
+            })
             .expect("heard before the give");
-        near.hear(holds("../../escape", ours.state()))
-            .expect("heard of no quest");
-        assert!(
-            !near.ungiven_holds.contains_key("../../escape"),
-            "a name no quest has is never kept"
+        }
+        assert_eq!(
+            near.ungiven_holds.keys().collect::<Vec<_>>(),
+            [QUEST],
+            "only what it holds of a quest skiff shares is kept"
         );
 
         skiff.places.give("tern", QUEST).expect("given");
@@ -7960,13 +7968,23 @@ mod tests {
             hash: Some(content(b"# Changed at tern\n").hash),
             version: Version::default(),
         };
-        near.hear(holds(QUEST, changed)).expect("heard once given");
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(readme.0.clone(), changed)]),
+        })
+        .expect("heard once given");
         near.look().expect("skiff looks");
         let read = skiff.places.ledgers().read(QUEST).expect("the ledger").read;
+        let tern_holds = |key: &str| read.get("tern").and_then(|files| files.get(key)).cloned();
         assert_eq!(
-            read.get("tern").and_then(|files| files.get(key)),
+            tern_holds(&readme.0),
             None,
             "tern changed it since, so it doesn't hold it as skiff does"
+        );
+        assert_eq!(
+            tern_holds(&design.0),
+            Some(design.1),
+            "what it said before of the design still counts"
         );
     }
 
