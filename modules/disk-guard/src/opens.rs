@@ -83,6 +83,7 @@ pub const MOST_GROUPS_EVER: usize = 1_024;
 /// Half the fanotify groups this account may hold, at most
 /// [`MOST_GROUPS_EVER`], or [`MOST_GROUPS`] where the limit can't be read.
 fn most_groups() -> usize {
+    // An unread limit is no limit known, which most_of takes as the default.
     most_of(std::fs::read_to_string("/proc/sys/fs/fanotify/max_user_groups").ok())
 }
 
