@@ -13773,14 +13773,35 @@ mod tests {
 
         // A keep comes with the file still waiting, saying skiff's machine.
         tokio::time::advance(KEEP_EVERY).await;
-        let kept = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
-        // Then the hours the file may wait go by, and the keeps in them.
-        tokio::time::advance(Duration::from_secs(2 * 60 * 60)).await;
-        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::HandedOver)).await;
+        let mut heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        // Then the file's wait goes by, and the keeps in it. This waits on
+        // what skiff says and names no time: the clock, which stands
+        // still, moves to what skiff waits on next whenever nothing else
+        // is left to do, and when the file's wait began turns on which of
+        // the ask and the steer skiff's loop took first. The guard is
+        // against a hang, kept by a thread since that clock stands still.
+        let (late, mut guard) = oneshot::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(PATIENCE);
+            let _ = late.send(());
+        });
+        let handed = |frame: &Frame| matches!(frame, Frame::HandedOver);
+        while !heard.iter().any(handed) {
+            let line = tokio::select! {
+                line = lines.next_line() => line.expect("the pipe reads"),
+                _ = &mut guard => None,
+            };
+            let Some(line) = line else {
+                panic!("skiff never said it had handed over: {heard:?}");
+            };
+            heard.push(serde_json::from_str::<Frame>(&line).expect("a frame"));
+        }
         assert!(
-            heard.iter().any(|frame| carries_of(frame, CHILD)),
-            "skiff said it had handed over with a file asked of it still waiting: \
-             {kept:?}, then {heard:?}"
+            heard
+                .iter()
+                .take_while(|frame| !handed(frame))
+                .any(|frame| carries_of(frame, CHILD)),
+            "skiff said it had handed over with a file asked of it still waiting: {heard:?}"
         );
     }
 
