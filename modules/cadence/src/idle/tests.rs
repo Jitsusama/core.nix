@@ -705,8 +705,9 @@ fn one_with_a_next_step_is_woken_itself_at_twenty_minutes_once() {
          it runs in the background, say when it ends and leave the quest moving; if it is \
          another's, hand it to them by name. Cadence rests a session by its quest's priority \
          or by the session's own park, which the harness makes once it is idle. A question it \
-         asked holds its wake while unanswered, and one its session listing marks detached is \
-         spared a wake, though its orchestrator still hears of either at two hours. An \
+         asked holds its wake while unanswered, and one its session listing marks detached, \
+         or whose quest a live session on another machine carries on a sidequest beneath \
+         it, is spared a wake, though its orchestrator still hears of each at two hours. An \
          answer's words change none of these, so a park said only in words rests nothing. \
          Answer this with re, saying which. Send it to CGFUHT, \
          cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. VP50PC \

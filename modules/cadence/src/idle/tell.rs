@@ -295,7 +295,7 @@ pub fn tell_idle(
         each,
         &departed(&read),
         &quests,
-        &elsewhere(&mesh, &presences),
+        &elsewhere(mesh, &presences),
     );
     let tells = said(&sessions, &mut told, now, paused);
     let mut failed = None;
