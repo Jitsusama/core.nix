@@ -6851,6 +6851,55 @@ mod tests {
             .collect()
     }
 
+    // Shares from a starved home node, 3 December: every minute a link
+    // logged that eight files it asked had gone unanswered for 120 s and
+    // gave their turns up, of every quest it shared, while that end was
+    // answering, only slowly, each answer behind those of other asks. An
+    // ask's wait ran from when it was asked, whatever came meanwhile. It
+    // runs from the last answer the other end gave to any ask of this
+    // end's, so an end still answering loses no turn, and one silent for
+    // the whole wait does, as before.
+    #[test]
+    fn an_ask_keeps_its_turn_while_the_other_end_still_answers() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Many\n");
+        for n in 0..20 {
+            skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        assert_eq!(asked(&wants).len(), ASKED_AT_ONCE, "a turn is asked");
+        let since = far.wanted.values().copied().max().expect("asked");
+
+        // Skiff answers one of them, late but within the wait.
+        let first = wants
+            .iter()
+            .position(|say| matches!(say, Say::Want { .. }))
+            .expect("a file asked");
+        for answer in near.hear(wants.remove(first)).expect("skiff hears") {
+            far.hear(answer).expect("kestrel hears");
+        }
+        let still = far.ask_in_turn_at(since + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&still).len(), far.unanswered.len()),
+            (0, 0),
+            "no ask gives its turn up while the other end still answers"
+        );
+
+        let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&later).len(), far.unanswered.len()),
+            (ASKED_AT_ONCE, ASKED_AT_ONCE),
+            "silent for the whole wait, each does, and the next are asked"
+        );
+    }
+
     #[test]
     fn a_quest_of_many_files_is_asked_for_a_few_at_a_time_beside_another() {
         const SMALL: &str = "QEST-20261122-WRENAA";
