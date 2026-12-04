@@ -39,6 +39,9 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         .env("XDG_DATA_HOME", home.join("d"))
         .env("XDG_CACHE_HOME", home.join("k"))
         .env_remove("INVOCATION_ID")
+        // Read before `XDG_RUNTIME_DIR`, so one set where the tests run
+        // would have a node serve outside `home`.
+        .env_remove("AGENTS_RUNTIME_DIR")
         .stdin(Stdio::null());
     command
 }

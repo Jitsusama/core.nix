@@ -928,6 +928,30 @@ mod tests {
             known,
             "what this build doesn't know is passed over, and the rest is kept"
         );
+        // Each folder named here is said by every node that answers, so
+        // an answer lacking one is no answer, never a folder read empty.
+        for folder in ["steers", "waiting", "parked", "held", "mesh", "state"] {
+            let mut lacking = known.clone();
+            lacking["Ok"]["Keeps"]
+                .as_object_mut()
+                .expect("the folders")
+                .remove(folder);
+            assert!(
+                serde_json::from_value::<Answer>(lacking).is_err(),
+                "an answer lacking its {folder} doesn't read"
+            );
+        }
+        for place in ["quests", "scratch", "home"] {
+            let mut lacking = known.clone();
+            lacking["Ok"]["Keeps"]["shares"]
+                .as_object_mut()
+                .expect("the places it shares from")
+                .remove(place);
+            assert!(
+                serde_json::from_value::<Answer>(lacking).is_err(),
+                "nor does one whose shares lack their {place}"
+            );
+        }
     }
 
     #[test]

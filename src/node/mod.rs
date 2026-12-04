@@ -26396,7 +26396,7 @@ esac
             quests: places.join("quests"),
             scratch: places.join("scratch"),
             home: places.join("home"),
-            state: places.join("state"),
+            state: socket.with_file_name("state"),
         };
         let given = Given {
             steers: dir.path().join("told").join("steer"),
@@ -26414,7 +26414,7 @@ esac
                 "parked": parked,
                 "held": held,
                 "mesh": socket.with_file_name("mesh"),
-                "state": places.join("state"),
+                "state": socket.with_file_name("state"),
                 "shares": {
                     "quests": places.join("quests"),
                     "scratch": places.join("scratch"),
@@ -26423,6 +26423,32 @@ esac
             }}}),
             "a node says the folders it was started with, not its asker's, its state the \
              one its shares keep their ledgers in"
+        );
+    }
+
+    // One folder is said as a node's state, where its asker looks for
+    // its realm, its claims and its shares' ledgers alike.
+    #[tokio::test]
+    async fn a_node_whose_shares_keep_their_ledgers_elsewhere_says_no_folder() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let given = given_beside(&socket, None, Some(sharing));
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        let ledgers = places.join("state").display().to_string();
+        assert!(
+            said["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("ledgers") && why.contains(&ledgers)),
+            "it is refused in a line naming where the ledgers are, not answered with \
+             either folder: {said}"
         );
     }
 
@@ -26524,11 +26550,23 @@ esac
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        // As a line shows the byte that is no UTF-8.
+        let named = "park\u{fffd}ed";
         assert!(
             said["Err"].as_str().is_some_and(|why| {
-                why.contains("parked sessions") && why.contains("park") && why.contains("UTF-8")
+                why.contains("parked sessions") && why.contains(named) && why.contains("UTF-8")
             }),
             "it is refused in a line naming the folder and what it holds, not hung up on: {said}"
+        );
+        let again = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert_eq!(again, said, "asked again, it is refused the same");
+        let logged = crate::lines::said()
+            .iter()
+            .filter(|line| line.contains("parked sessions") && line.contains("UTF-8"))
+            .count();
+        assert_eq!(
+            logged, 1,
+            "its log says so once, from its start, however often it is asked"
         );
     }
 

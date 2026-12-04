@@ -92,17 +92,46 @@ fn a_node_says_the_folders_its_flags_named() {
             "its {folder} is the folder its flag named, from the root: {said}"
         );
     }
-    for folder in ["parked", "held"] {
-        assert!(
-            keeps[folder]
-                .as_str()
-                .is_some_and(|said| std::path::Path::new(said).starts_with(&home)),
+    for (folder, placed) in [
+        ("parked", "s/pi/agentic-harness.pi/park-workflow/parked"),
+        ("held", "r/mycelium/work.held"),
+    ] {
+        assert_eq!(
+            keeps[folder],
+            json!(home.join(placed)),
             "its {folder} is where its own environment places it: {said}"
         );
     }
     assert_eq!(
-        keeps["shares"]["quests"],
-        json!(home.join("d/pi/agentic-harness.pi/quest-workflow/quests")),
+        keeps["shares"],
+        json!({
+            "quests": home.join("d/pi/agentic-harness.pi/quest-workflow/quests"),
+            "scratch": home.join("k/pi/agentic-harness.pi/quest-workspace"),
+            "home": home,
+        }),
         "and it shares its account's quests: {said}"
+    );
+
+    // What it says is where it keeps: its name and realm are in the
+    // state it said, and its store in the mesh it said.
+    let kept = |folder: &str, within: &str| {
+        std::path::Path::new(keeps[folder].as_str().expect("a folder said")).join(within)
+    };
+    assert_eq!(
+        fs::read_to_string(kept("state", "machine")).ok().as_deref(),
+        Some("kestrel\n"),
+        "its name is recorded in the state it said"
+    );
+    assert_eq!(
+        fs::read_to_string(kept("state", "realm"))
+            .ok()
+            .as_deref()
+            .map(str::trim),
+        Some("work"),
+        "its realm is kept in the state it said"
+    );
+    assert!(
+        kept("mesh", "messages").is_dir(),
+        "its store is opened in the mesh it said"
     );
 }
