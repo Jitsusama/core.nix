@@ -660,13 +660,23 @@ mod tests {
         for beside in &kept {
             fs::write(beside, "{}").expect("a file beside the holds");
         }
+        // A record that can't be looked at, as a link to itself can't,
+        // may stand, so its fence is left (the second round here).
+        std::os::unix::fs::symlink("loop1.json", dir.path().join("loop1.json"))
+            .expect("a record that can't be looked at");
+        say_fenced(dir.path(), "loop1", Kind::Fence).expect("it is said");
         for held in ["held1", "held2"] {
             fs::write(dir.path().join(format!("{held}.json")), "{}").expect("a hold's record");
             say_fenced(dir.path(), held, Kind::Fence).expect("it is said");
         }
         assert_eq!(
-            ["held1", "held2", "gone1"].map(|id| fenced_in(dir.path(), id)),
-            [Some(Kind::Fence), Some(Kind::Fence), None],
+            ["held1", "held2", "loop1", "gone1"].map(|id| fenced_in(dir.path(), id)),
+            [
+                Some(Kind::Fence),
+                Some(Kind::Fence),
+                Some(Kind::Fence),
+                None
+            ],
             "each hold that stands keeps its word, and the one that went has none"
         );
         assert!(
