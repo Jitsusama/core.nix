@@ -485,6 +485,50 @@ mod tests {
         );
     }
 
+    // Round judge-20261204T173654299-000004: every test waited `next`
+    // through on a pace that never owes, so nothing held it to being let
+    // go of and asked again, as the link's loop does at each other thing
+    // it hears.
+    #[tokio::test(start_paused = true)]
+    async fn what_waits_on_its_pace_is_asked_of_it_once_however_often_it_is_let_go() {
+        // A byte a minute: the first piece goes at once, and the next
+        // waits four minutes for the first's four bytes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(There)))));
+        outbox.keep(piece("a", 0, "abcd"));
+        outbox.keep(piece("a", 4, "efgh"));
+        let first = outbox.next().await.expect("the pace answers");
+        assert_eq!(first, Next::Goes(piece("a", 0, "abcd")));
+
+        // Let go of while the pace is asked, and again once it has said
+        // how long the piece waits. The guard is against a hang.
+        let guard = std::time::Instant::now() + GUARD;
+        while !matches!(outbox.first, First::Goes(_)) {
+            assert_eq!(given(&mut outbox), None, "the piece waits on its pace");
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never said how long the piece waits"
+            );
+            tokio::task::yield_now().await;
+        }
+        for _ in 0..8 {
+            assert_eq!(given(&mut outbox), None, "the piece waits out its time");
+        }
+
+        // Asked of the pace once, it owes the first piece's bytes alone;
+        // asked again each time, it would owe them over and over.
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        assert_eq!(
+            given(&mut outbox),
+            Some(Next::Goes(piece("a", 4, "efgh"))),
+            "the piece goes once the first's bytes are waited out"
+        );
+        assert!(outbox.is_empty());
+    }
+
     #[test]
     fn nothing_comes_while_nothing_waits() {
         let mut outbox = Outbox::new(Some(swift()));

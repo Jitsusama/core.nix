@@ -13712,6 +13712,76 @@ mod tests {
         );
     }
 
+    // Round judge-20261204T173654299-000004: nothing failed if a machine
+    // about to leave said it had handed over while a file asked of it
+    // still waited on the pace, nor showed that a later keep says it once
+    // the file has gone.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_machine_hands_over_only_once_a_file_waiting_on_its_pace_has_gone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // A byte a minute: the README goes at once, and asked for again it
+        // waits most of an hour for the first's bytes.
+        let rates = share_pace::Rates {
+            here: 1,
+            away: None,
+        };
+        let pace = share_pace::Pace::new(rates, Box::new(There));
+        // skiff leaves now with nothing running there, so each keep would
+        // say it has handed over.
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(false)
+        };
+        std::fs::write(
+            dir.path().join("declared.json"),
+            serde_json::to_vec(&leaving).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let home = top_and_child(dir.path(), None);
+        let starting = Some(steering(dir.path()));
+        let (mut lines, mut far_writing) =
+            skiff_pacing_with(Memory::default(), home, pace, starting);
+        let tern = Hello {
+            releases: true,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        says(
+            &mut far_writing,
+            &[Frame::Hello(tern), have, want_readme(CHILD)],
+        )
+        .await;
+        heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
+        // Asked for again, with a steer behind the ask, whose answer says
+        // skiff has heard it.
+        let steer = Frame::Steer {
+            ask: 7,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        says(&mut far_writing, &[want_readme(CHILD), steer]).await;
+        heard_until(&mut lines, |frame| {
+            matches!(frame, Frame::Started { ask: 7, .. })
+        })
+        .await;
+
+        // A keep comes with the file still waiting, saying skiff's machine.
+        tokio::time::advance(KEEP_EVERY).await;
+        let kept = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        // Then the hours the file may wait go by, and the keeps in them.
+        tokio::time::advance(Duration::from_secs(2 * 60 * 60)).await;
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::HandedOver)).await;
+        assert!(
+            heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "skiff said it had handed over with a file asked of it still waiting: \
+             {kept:?}, then {heard:?}"
+        );
+    }
+
     /// tern as it measures itself, ready, declaring nothing of itself.
     fn tern_undeclared() -> Machine {
         let mut tern = facts::measure("tern", &facts::Sources::nowhere());
