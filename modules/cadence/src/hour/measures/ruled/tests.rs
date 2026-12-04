@@ -417,8 +417,6 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
         "We kept it shut (as agreed) for Joel said so.",
         "We kept it shut \u{201c} for Joel said so.",
         "We kept it shut \" for Joel said so.",
-        "We kept it shut,\"ok\" for Joel said so.",
-        "We kept it shut;`x` for Joel said so.",
         "We kept it shut 'as agreed.' for Joel said so.",
         "We kept it shut: for Joel said so.",
         "We kept it shut / for Joel said so.",
@@ -432,6 +430,24 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
             unbacked(text).as_deref(),
             Some(text),
             "a claim beside a word of whom it goes to went uncounted: {text}"
+        );
+    }
+    // A quote glued to a mark quotes a word, read as three dots, and names
+    // nothing.
+    for (text, said) in [
+        (
+            "We kept it shut,\"ok\" for Joel said so.",
+            "We kept it shut,\"...\" for Joel said so.",
+        ),
+        (
+            "We kept it shut;`x` for Joel said so.",
+            "We kept it shut;`...` for Joel said so.",
+        ),
+    ] {
+        assert_eq!(
+            unbacked(text).as_deref(),
+            Some(said),
+            "a claim after a quote glued to a mark went uncounted: {text}"
         );
     }
     assert_eq!(
