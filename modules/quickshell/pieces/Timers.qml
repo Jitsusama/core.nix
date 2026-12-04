@@ -70,8 +70,8 @@ Piece {
         glyph: Words.glyph("verb:on:timers:show"),
         name: Words.name("verb:on:timers:show"),
         verb: Words.verb("verb:on:timers:show"),
-        // Into a place of the launcher's own, so it stays (Piece.qml's actions).
-        stays: true,
+        // The launcher's place it goes into (Piece.qml's actions).
+        into: "timers",
         run: shell => shell.launcher.into("timers")
     }]
 

@@ -2072,9 +2072,10 @@ Scope {
             return refused(Words.field.becoming?.idle ?? "");
         // As Return does it, save that what's typed, Ask's question, picks
         // nothing: one whose outcome takes a while keeps the launcher, and
-        // the rest close it first.
+        // the rest close it first, but one into a place of the launcher's
+        // own, which steps there as it stands (Piece.qml's actions).
         trials.picked(target, "", path.length - 1);
-        if (act.stays)
+        if (act.stays || act.into)
             return ran(walkedRun(() => act.run()));
         const now = act.now ? walkedRun(() => act.run()) : "";
         const shown = open;
@@ -2365,7 +2366,7 @@ Scope {
             return refused(Words.field.becoming?.idle ?? "");
         // As the catalogue's run does it, as Return would.
         trials.picked(target, "", trail.length - 1);
-        if (act.stays)
+        if (act.stays || act.into)
             return ran(walkedRun(() => act.run()));
         const now = act.now ? walkedRun(() => act.run()) : "";
         const shown = open;
@@ -9124,6 +9125,16 @@ Scope {
             open = false;
             return;
         }
+        // One into a place of the launcher's own (a piece's `into`) steps
+        // into it with the card up, as one opening a collection does below,
+        // rather than shut it to open the place whole; it's no setting, so
+        // nothing is kept as acted (Piece.qml's actions).
+        if (choice.into) {
+            learnAfterFrame(typed, choice.key);
+            trials.picked(choice, typed, held.length);
+            choice.run();
+            return;
+        }
         // One that changes something, or whose outcome takes a while, keeps
         // the launcher, its row saying how it stands now; the right arrow
         // then Return does it and closes (stepRows).
@@ -9186,8 +9197,8 @@ Scope {
         learn(row);
         // One that changes something where Joel is, as a session's Wake does,
         // keeps the launcher, the row saying how it stands now, as it would
-        // from its step in.
-        if (act.stays) {
+        // from its step in; as does one into a place of the launcher's own.
+        if (act.stays || act.into) {
             act.run();
             return;
         }

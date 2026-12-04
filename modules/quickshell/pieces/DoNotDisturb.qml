@@ -53,8 +53,8 @@ Piece {
         name: Words.name("verb:on:quiet:held"),
         verb: Words.verb("verb:on:quiet:held"),
         chord: opening.chord,
-        // Into a place of the launcher's own, so it stays (Piece.qml's actions).
-        stays: true,
+        // The launcher's place it goes into (Piece.qml's actions).
+        into: "notices",
         run: shell => shell.launcher.into("notices")
     }] : [])
 }

@@ -124,7 +124,8 @@ Provider {
     function pieceSays(fact) {
         const piece = fact.piece;
         const acts = list => (list ?? []).map(action => [action.name, action.side ?? "",
-            action.glyph ?? "", action.chord ?? [], action.stays ?? false, action.verb ?? ""]);
+            action.glyph ?? "", action.chord ?? [], action.stays ?? false, action.verb ?? "",
+            action.into ?? ""]);
         return JSON.stringify([provider.same[fact.entry.mark] ?? "", piece.title, piece.value,
             piece.valueItems ?? [], piece.counts ?? null, parted(piece), piece.heldNames ?? null,
             piece.widest ?? null, piece.context ?? "", piece.markGlyph ?? "", Marks.tone(piece),
@@ -3542,6 +3543,9 @@ Provider {
             // One that changes how things stand, such as Let It Sleep,
             // keeps the launcher, which shows it changed (Piece.qml).
             stays: action.stays ?? false,
+            // One into a place of the launcher's own steps into it with
+            // the card up, never a setting (Piece.qml).
+            into: action.into ?? "",
             // The piece's act as it is when run, since its row may be kept
             // while the act was made again saying the same.
             run: () => ((now().every ?? now().actions)[at] ?? action).run(provider.shell)
@@ -3598,6 +3602,7 @@ Provider {
             hue: Marks.tone(piece),
             plain: !holding && actions.length === 0,
             stays: !holding && actions.length > 0 && actions[0].stays,
+            into: !holding && actions.length > 0 ? actions[0].into : "",
             // Return's act leads the right arrow, then the rest, so every
             // act is there; a piece standing for things holds them instead,
             // and with no act of its own, Return steps in to them too.

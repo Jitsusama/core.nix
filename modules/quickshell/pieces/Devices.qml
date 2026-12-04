@@ -72,8 +72,8 @@ Piece {
                 glyph: Words.glyph("verb:on:device:show"),
                 name: Words.name("verb:on:device:show"),
                 verb: Words.verb("verb:on:device:show"),
-                // Into Bluetooth, so it stays (Piece.qml's actions).
-                stays: true,
+                // The launcher's place it goes into (Piece.qml's actions).
+                into: "bluetooth",
                 run: shell => piece.show(shell, "bluetooth:" + own.address)
             }]
         })));
@@ -95,8 +95,8 @@ Piece {
             glyph: Words.glyph("verb:on:device:show"),
             name: Words.name("verb:on:device:show"),
             verb: Words.verb("verb:on:device:show"),
-            // Into Bluetooth, so it stays (Piece.qml's actions).
-            stays: true,
+            // The launcher's place it goes into (Piece.qml's actions).
+            into: "bluetooth",
             run: shell => piece.show(shell, "bluetooth:adapter")
         }]);
     }

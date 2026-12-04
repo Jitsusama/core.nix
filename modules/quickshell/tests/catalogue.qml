@@ -90,6 +90,8 @@ QtObject {
             false);
         expect("nor a lock", Catalogue.opens({ verb: "lock", run: does }), false);
         expect("nor a place", Catalogue.opens({ verb: "more", run: does }), false);
+        expect("nor a piece's way into a place", Catalogue.opens({ verb: "show",
+            into: "spend", run: does }), false);
         expect("nor a row with nothing to run", Catalogue.opens({ verb: "open" }), false);
         expect("one whose Return goes opens", Catalogue.opens({ verbs: opens,
             returns: { verb: "go", run: does } }), true);
@@ -371,6 +373,12 @@ QtObject {
         expect("not for one that asks first", names(Catalogue.leading({ name: "Reboot",
             verb: "reboot", confirm: true, run: does, verbs: opens }, offers)), "Copy, Forget");
         expect("not for one holding nothing", Catalogue.leading(notice, []).length, 0);
+        // Its own act, made when none inside says it, goes where its row
+        // does: a piece's way into a place steps there with the card up.
+        const showThem = Catalogue.leading({ name: "Notices", verb: "show them",
+            into: "notices", run: does }, offers)[0];
+        expect("a way into a place leads with an act into it", [showThem.name, showThem.into],
+            ["Show them", "notices"]);
         // A setting, which Return does in place, leads its step with an act
         // that closes, so the right arrow then Return does it and closes.
         let kept = 0;
