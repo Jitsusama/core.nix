@@ -247,6 +247,73 @@ mod tests {
         );
     }
 
+    /// A person asked after who never answers until the test ends, saying
+    /// first that they were asked.
+    struct NeverAnswers {
+        asked: std::sync::mpsc::Sender<()>,
+        ended: std::sync::mpsc::Receiver<()>,
+    }
+
+    impl Presence for NeverAnswers {
+        fn here(&mut self) -> bool {
+            let _ = self.asked.send(());
+            // Held until the test lets go of its end.
+            let _ = self.ended.recv();
+            true
+        }
+    }
+
+    /// How long a test waits on what should come at once before it fails
+    /// rather than hang.
+    const GUARD: Duration = Duration::from_secs(30);
+
+    // Round judge-20261204T173654299-000004: the link whose own ask after
+    // the person never came back kept every share of its waiting for
+    // good, while its messages and its machine's facts went on, so it
+    // looked well and nothing said it wasn't.
+    #[tokio::test(start_paused = true)]
+    async fn a_share_whose_own_ask_after_the_person_never_returns_still_goes() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_test, ended) = std::sync::mpsc::channel();
+        let rates = Rates {
+            here: u64::MAX,
+            away: None,
+        };
+        let person = NeverAnswers { asked, ended };
+        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(person)))));
+        outbox.keep(piece("a", 0, "abcd"));
+        {
+            let mut next = pin!(outbox.next());
+            let mut context = Context::from_waker(Waker::noop());
+            assert!(matches!(next.as_mut().poll(&mut context), Poll::Pending));
+            asking
+                .recv_timeout(GUARD)
+                .expect("the pace asks after the person");
+            assert!(
+                matches!(next.as_mut().poll(&mut context), Poll::Pending),
+                "the share waits while the person is asked after"
+            );
+        }
+        // Past the time an ask may be out, by the link's clock, which
+        // this test moves by hand. The guard is against a hang, and is
+        // kept by a thread since that clock stands still.
+        tokio::time::advance(share_pace::ANSWER_HOLDS_FOR + Duration::from_secs(2)).await;
+        let (late, guard) = tokio::sync::oneshot::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(GUARD);
+            let _ = late.send(());
+        });
+        let sent = tokio::select! {
+            sent = outbox.next() => sent.ok(),
+            _ = guard => None,
+        };
+        assert_eq!(
+            sent,
+            Some(piece("a", 0, "abcd")),
+            "the share goes once its ask has been out too long"
+        );
+    }
+
     #[test]
     fn nothing_comes_while_nothing_waits() {
         let mut outbox = Outbox::new(Some(swift()));

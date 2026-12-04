@@ -13382,6 +13382,20 @@ mod tests {
         tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
         WriteHalf<DuplexStream>,
     ) {
+        skiff_pacing_with(store, home, pace, None)
+    }
+
+    /// skiff's end as [`skiff_pacing`] runs it, carrying starts as
+    /// `starting` says.
+    fn skiff_pacing_with(
+        store: Memory,
+        home: Places,
+        pace: share_pace::Pace,
+        starting: Option<Starting>,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let _skiff_end = tokio::spawn(async move {
@@ -13390,7 +13404,7 @@ mod tests {
                 &realm("skiff"),
                 connection(reading, writing),
                 (Some(home), Some(Arc::new(pace))),
-                None,
+                starting,
             )
             .await
         });
@@ -13507,6 +13521,153 @@ mod tests {
         assert!(
             !heard.iter().any(|frame| carries_of(frame, CHILD)),
             "the file asked again waits out the first's bytes: {heard:?}"
+        );
+    }
+
+    /// A pace whose person answers only once the test lets them, with
+    /// how the test hears they were asked after, and how it answers.
+    fn pace_asking_after() -> (
+        share_pace::Pace,
+        mpsc::UnboundedReceiver<()>,
+        std::sync::mpsc::Sender<bool>,
+    ) {
+        let (asked, asking) = mpsc::unbounded_channel();
+        let (answer, answering) = std::sync::mpsc::channel();
+        let rates = share_pace::Rates {
+            here: 6_000_000,
+            away: None,
+        };
+        let person = AskedAfter {
+            asked,
+            answer: answering,
+        };
+        (
+            share_pace::Pace::new(rates, Box::new(person)),
+            asking,
+            answer,
+        )
+    }
+
+    /// Answers every ask after the person a test still makes: a pace
+    /// asks again each second it is asked of, however long a test takes.
+    fn answers_from_now(answer: &std::sync::mpsc::Sender<bool>) {
+        for _ in 0..64 {
+            answer.send(true).expect("skiff's pace still stands");
+        }
+    }
+
+    // Round judge-20261204T173654299-000004: a paced end read every file
+    // asked of it as it was asked and kept the bodies until the pace let
+    // them go, so what it held was the other end's to choose, and what
+    // went was the file as it stood minutes before.
+    #[tokio::test]
+    async fn a_file_asked_for_behind_one_that_waits_is_read_as_it_goes() {
+        use base64::Engine as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pace, mut asking, answer) = pace_asking_after();
+        let home = top_and_child(dir.path(), None);
+        let attachments = home.quests.join(CHILD).join("attachments");
+        std::fs::create_dir_all(&attachments).expect("the quest's attachments made");
+        let notes = attachments.join("notes.md");
+        std::fs::write(&notes, "as first written\n").expect("the notes written");
+        let (mut lines, mut far_writing) = skiff_pacing(Memory::default(), home, pace);
+        says(&mut far_writing, &tern_opens()).await;
+        says(&mut far_writing, &[want_readme(CHILD)]).await;
+        tokio::time::timeout(PATIENCE, asking.recv())
+            .await
+            .expect("skiff asks after the person before the README goes");
+
+        // The notes are asked for behind it, and a steer behind them,
+        // whose answer says skiff has heard that ask.
+        let want_notes = Frame::Share(Say::Want {
+            quest: CHILD.to_owned(),
+            file: "record/attachments/notes.md".to_owned(),
+            at: Some(0),
+        });
+        let steer = Frame::Steer {
+            ask: 7,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        says(&mut far_writing, &[want_notes, steer]).await;
+        heard_until(&mut lines, |frame| {
+            matches!(frame, Frame::Started { ask: 7, .. })
+        })
+        .await;
+        std::fs::write(&notes, "as rewritten while the README waited\n")
+            .expect("the notes rewritten");
+        answers_from_now(&answer);
+
+        let of_notes = |frame: &Frame| matches!(frame, Frame::Share(Say::File { file, .. }) if file == "record/attachments/notes.md");
+        let heard = heard_until(&mut lines, of_notes).await;
+        let Some(Frame::Share(Say::File { body, .. })) = heard.last() else {
+            panic!("the notes cross: {heard:?}");
+        };
+        let rewritten = base64::engine::general_purpose::STANDARD
+            .encode("as rewritten while the README waited\n");
+        assert_eq!(
+            body.as_deref(),
+            Some(rewritten.as_str()),
+            "the notes go as they stood when they went, not when they were asked for"
+        );
+    }
+
+    // Round judge-20261204T173654299-000004: with a file waiting on its
+    // pace, what a paced end asked of the other went ahead of the shares
+    // it had said before, though an ask keeps its place behind them so a
+    // carried start finds them written.
+    #[tokio::test]
+    async fn an_ask_keeps_its_place_behind_a_file_waiting_on_its_pace() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pace, mut asking, answer) = pace_asking_after();
+        let asks = starts::Asks::default();
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let starting = Starting {
+            asking: Some(Asking::Kept(asks.clone(), there)),
+            ..steering(dir.path())
+        };
+        let home = top_and_child(dir.path(), None);
+        let (mut lines, mut far_writing) =
+            skiff_pacing_with(Memory::default(), home, pace, Some(starting));
+        // tern says it is too old to be asked to update, so that ask is
+        // answered at skiff's end, once the ask made before it was taken.
+        let tern = Hello {
+            updates: false,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        says(&mut far_writing, &[Frame::Hello(tern), have]).await;
+        says(&mut far_writing, &[want_readme(CHILD)]).await;
+        tokio::time::timeout(PATIENCE, asking.recv())
+            .await
+            .expect("skiff asks after the person before the file goes");
+
+        let steer = steer::Steer {
+            address: "20KSI7".to_owned(),
+            body: serde_json::Map::new(),
+            checked: false,
+        };
+        let mut steering = std::pin::pin!(asks.steer("tern", steer));
+        let refused = tokio::time::timeout(PATIENCE, async {
+            tokio::select! {
+                biased;
+                reply = &mut steering => panic!("tern answered no steer: {reply:?}"),
+                refused = asks.update("tern") => refused,
+            }
+        })
+        .await
+        .expect("skiff answers the update itself");
+        assert!(refused.is_err(), "tern is asked no update: {refused:?}");
+
+        answers_from_now(&answer);
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
+        assert!(
+            heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the steer went ahead of the file said before it: {heard:?}"
         );
     }
 
