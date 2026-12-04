@@ -19,6 +19,10 @@
 //! listens, beside any other relay on that port, and told to leave
 //! (SIGUSR1) it takes no new connection and ends once its last closes.
 //!
+//! Started as `ssh` by a copy up's Nix, it stands in for the real ssh,
+//! passing what goes up on at the pace every copy keeps together, as
+//! src/pace.rs says.
+//!
 //! `nix-offload ask --quest QUEST` on a machine with no way to the
 //! builders, such as a Mac, has the machine that gates run `there
 //! --changed` for its tree's commit through mycelium, which starts
@@ -185,6 +189,7 @@ mod kept;
 mod lines;
 mod machines;
 mod outside;
+mod pace;
 mod passed;
 mod progress;
 mod proof;
@@ -472,6 +477,15 @@ fn main() -> ExitCode {
     // SAFETY: nothing has started a thread yet, and no dependency starts
     // one before `main`.
     unsafe { asking::never_ask() };
+    // A copy's ssh, its words ssh's own, which the kit is given none of.
+    if pace::stands_in() {
+        return terminal_kit::main_on(
+            &help::help(),
+            env!("CARGO_PKG_VERSION"),
+            vec![OsString::from("paced-ssh")],
+            |_| pace::ssh(env::args_os().skip(1).collect()),
+        );
+    }
     // Read lossily only to see whether help is asked: a word that isn't
     // text reaches the kit whole, which refuses it as asked wrongly (64)
     // where `env::args` would panic.
