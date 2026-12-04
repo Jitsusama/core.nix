@@ -283,14 +283,25 @@ let
   # at 16:33 a fetch in agents.slice wanted 3.5 GiB and two greps in jobs
   # 7.1, each slice under its own ceiling, while 2 GiB was free and 26 in
   # swap. kswapd gave up, and every program that needed a page reclaimed
-  # one itself, the shell among them, which froze. The sessions' 42%, 26
-  # GiB, jobs' 26% and shared's 10% sum with Joel's hard floors, app.slice's
-  # 13% and session.slice's 7%, to 98% of memory, agents.slice's own hard
-  # floor inside its 42%, so a burst in any of them reclaims its own pages
+  # one itself, the shell among them, which froze. At 42% they sat at the
+  # ceiling again, so on 3 December it was raised at runtime to 53.21%, and
+  # held all day: Joel's apps waited on memory 0.052% of the time and the
+  # sessions 0.3%. The room came from the other ceilings, so they still
+  # can't sum past memory: in 34,808 five-second samples from 1 to 3
+  # December, jobs held over 17% in a fifth of them, its p90 12.0 GiB,
+  # without Joel's slices waiting more for it, and shared's p99 was 4.0
+  # GiB; jobs-sorter still lifts jobs' ceiling while memory is roomy.
+  # The sessions' 53%, jobs' 19% and shared's 7% sum with Joel's hard
+  # floors, app.slice's 13% and session.slice's 4.5 GiB, counted as
+  # 8% of 62 GiB rounded up, to at most all of memory
+  # (the-ceilings-leave-joels-floors-whole), agents.slice's own hard
+  # floor inside its 53%, so a burst in any of them reclaims its own pages
   # first.
-  agentsHigh = "42%";
+  agentsHigh = "53%";
   # Where jobs' ceiling starts, and what jobs-sorter puts back as it stops.
-  jobsHigh = "26%";
+  jobsHigh = "19%";
+  # Shared's ceiling, which other sessions' pushes and walks run under.
+  sharedHigh = "7%";
   # A percentage as an Exec line takes it: systemd reads a % there as the
   # start of a specifier, even inside quotes.
   unitPercent = lib.replaceStrings [ "%" ] [ "%%" ];
@@ -659,7 +670,7 @@ in
     };
 
     # Beside app.slice and session.slice, so it yields to both, and held to
-    # 26% of memory, 16 GiB here, so that it and the sessions can't together
+    # 19% of memory, 11.8 GiB here, so that it and the sessions can't together
     # take what Joel's slices hold (see agentsHigh). At 12 GiB on 12 November
     # work sat at its ceiling, slowed 767,888 times by 18:00, and moved slowly
     # while 29 GiB was free. The floors keep only what apps already hold: work in
@@ -708,7 +719,7 @@ in
     systemd.user.slices.shared.sliceConfig = {
       CPUWeight = 10;
       IOWeight = 10;
-      MemoryHigh = "10%";
+      MemoryHigh = sharedHigh;
     };
 
     # Each measured disk is shared by weight from the moment it appears, and
@@ -1217,7 +1228,7 @@ in
         # declared ceiling too, since one it lifted would stay up with
         # nothing to bring it down; an empty one would clear it. By hand,
         # `systemctl --user set-property --runtime jobs.slice` with
-        # MemoryHigh=44%, then 38%, 32% and 26%, does the same. Each is
+        # MemoryHigh=44%, then 38%, 32%, 26% and 19%, does the same. Each is
         # given 5 s, as the sorter's own sets are, so a stalled bus can't
         # hold its stop. The ceiling comes down from the sorter's top, 50%
         # (TOP in jobs-sorter/src/ceiling.rs), a fall of about a sixteenth
@@ -1234,6 +1245,7 @@ in
               44
               38
               32
+              26
             ];
             letGo =
               manager: slice: property:

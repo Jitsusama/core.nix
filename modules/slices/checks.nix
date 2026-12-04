@@ -395,8 +395,8 @@
         && environment.sessionVariables.SHARED_SLICE == "shared.slice"
       );
 
-  # Work in jobs swaps its own memory past 26% of it, and agents' sessions
-  # theirs past 42%, rather than pushing out what an app reaches for next,
+  # Work in jobs swaps its own memory past 19% of it, and agents' sessions
+  # theirs past 53%, rather than pushing out what an app reaches for next,
   # and both are only ever slowed there: a hard limit would end an
   # evaluation or a session that a slow one lets finish.
   work-swaps-its-own-memory =
@@ -406,13 +406,55 @@
       agents = slices.agents.sliceConfig;
     in
     holds "work-swaps-its-own-memory"
-      "jobs has no ceiling at 26% of memory or agents' sessions none at 42%, so their work pushes apps' memory out to swap, or one has a hard limit that ends work."
+      "jobs has no ceiling at 19% of memory or agents' sessions none at 53%, so their work pushes apps' memory out to swap, or one has a hard limit that ends work."
       (
-        (jobs.MemoryHigh or null) == "26%"
+        (jobs.MemoryHigh or null) == "19%"
         && !(jobs ? MemoryMax)
-        && (agents.MemoryHigh or null) == "42%"
+        && (agents.MemoryHigh or null) == "53%"
         && !(agents ? MemoryMax)
       );
+
+  # The ceilings the account's work slows past, summed with Joel's hard
+  # floors, come to no more than memory: on 12 November, with the sessions
+  # at 51%, they came to more, and with each slice under its own ceiling
+  # the machine ran out, kswapd gave up, and Joel's shell froze reclaiming.
+  # session.slice's floor is a size, so it's counted as the share it is of
+  # the 62 GiB machine the floors were measured on, rounded up.
+  the-ceilings-leave-joels-floors-whole =
+    let
+      inherit (graphical.config.systemd.user) slices;
+      percent =
+        value:
+        if lib.hasSuffix "%" value then
+          lib.toInt (lib.removeSuffix "%" value)
+        else
+          throw "a ceiling the sum reads is said as a share, not as ${value}";
+      sizeShare =
+        value:
+        let
+          measuredOnMib = 62 * 1024;
+          mib =
+            if lib.hasSuffix "M" value then
+              lib.toInt (lib.removeSuffix "M" value)
+            else if lib.hasSuffix "G" value then
+              lib.toInt (lib.removeSuffix "G" value) * 1024
+            else
+              throw "session.slice's floor is said in M or G, not as ${value}";
+        in
+        (mib * 100 + measuredOnMib - 1) / measuredOnMib;
+      ceilings = map (slice: percent slices.${slice}.sliceConfig.MemoryHigh) [
+        "agents"
+        "jobs"
+        "shared"
+      ];
+      floors = [
+        (percent slices.app.sliceConfig.MemoryMin)
+        (sizeShare slices.session.sliceConfig.MemoryMin)
+      ];
+    in
+    holds "the-ceilings-leave-joels-floors-whole"
+      "agents', jobs' and shared's ceilings with app.slice's and session.slice's hard floors come to more than memory, so every slice can sit under its own ceiling while the machine runs out and Joel's shell reclaims."
+      (lib.foldl' builtins.add 0 (ceilings ++ floors) <= 100);
 
   # The account's daemons share eight processors' time at most, declared,
   # since a quota set only at runtime is lost at the next boot, as one was

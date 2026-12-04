@@ -43,7 +43,7 @@ ABOVE_SHARE = 0.23
 # The journal's soft floor, which every machine's system.slice claims.
 JOURNAL_FLOOR = 64 * MIB
 # The share of memory past which work in jobs is slowed.
-JOBS_HIGH = 0.26
+JOBS_HIGH = 0.19
 # How much of the first CPU's running time the light quest must have, alone. It's a share
 # of the time the CPU ran rather than of the clock, since a loaded host runs a virtual
 # CPU only part of each second. It's most, not nearly all: a weight that held the quest back
@@ -282,7 +282,7 @@ def test_apps_keep_a_hard_share_of_memory(account: Account) -> None:
 def test_work_in_jobs_is_slowed_never_ended_past_a_ceiling_that_follows_room(
     jobs: Account,
 ) -> None:
-    """Work in jobs is slowed past 26% of memory, never ended, and the ceiling follows room.
+    """Work in jobs is slowed past 19% of memory, never ended, and the ceiling follows room.
 
     The ceiling rises while jobs fills it and nothing else waits, and goes back at a stop. When
     it rises and falls is jobs-sorter's own tests' (src/ceiling.rs), and that it asks the
@@ -723,9 +723,8 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
             " | awk '/^frozen 1/ { n++ } END { print n + 0 }'"
         )
     )
-    # Every one is still there, none ended for want of memory, and some still wait, frozen
-    # before they grew. One the door has just let in may be neither yet.
-    assert len(resident) == STARTS, resident
+    # None ended (their units say, as a shell awaiting its scope hasn't built), some wait frozen.
+    machine.succeed(f"systemctl -M alice@ --user is-active --quiet grows-{{0..{STARTS - 1}}}")
     assert 0 < grown < STARTS, (grown, resident)
     assert 0 < frozen <= STARTS - grown, (frozen, grown)
     assert late < LATEST_WAKE, f"the foreground woke {late} us late"

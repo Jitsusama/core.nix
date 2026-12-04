@@ -4,7 +4,7 @@
   io.weight follows its CPU weight;
   app.slice holds a hard 13% of memory and a soft 20%, session.slice a hard and a soft 4.5 GiB,
   agents.slice a soft 10% and a hard 2 GiB, every slice above them a hard 24% and a soft 38%,
-  and jobs is slowed past 26%, a ceiling the sorter raises while jobs fills it and nothing it
+  and jobs is slowed past 19%, a ceiling the sorter raises while jobs fills it and nothing it
   spares waits on memory, and that its unit, not its fall, puts back as it stops; timed work
   sits at 10000 inside idle jobs, and work in jobs can move itself there; a unit work in jobs
   starts with systemd-run, naming no slice, lands in jobs-work.slice; a scope it starts through

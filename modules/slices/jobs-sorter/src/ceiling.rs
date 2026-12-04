@@ -4,8 +4,9 @@
 //! Long because its cases, more than half of it, stay beside the
 //! ceiling's private pieces as every module in this crate keeps them.
 //!
-//! jobs.slice is held to 26% of memory (modules/slices/nixos.nix), which
-//! cut how long apps waited on memory from 0.67% of the time to 0.024%.
+//! jobs.slice is held to a ceiling (modules/slices/nixos.nix), which at
+//! 26% of memory cut how long apps waited on memory from 0.67% of the
+//! time to 0.024%.
 //! But the ceiling counts the page cache too, and at 09:00 on 25 November,
 //! just after a boot, jobs sat at it holding 2.4 GB of its own memory and
 //! 14.3 GB of cache, 5 GB of that mapped. It was slowed 122,620 times in
