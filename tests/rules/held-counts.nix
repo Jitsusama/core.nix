@@ -8,7 +8,9 @@
 # driver shows, and by 43 more that day for that check's warning reaching
 # the journal once another build is loaded and the camera starts again,
 # and for a read of a gone node given no other camera, which need the driver, systemd
-# and PipeWire together, and repeated lines lowered on 2 December to the
+# and PipeWire together, and by 8 more that day for the brightness pick
+# asked of the backlight daemon on the session's bus until it takes one,
+# which only a VM's logind and session bus show, and repeated lines lowered on 2 December to the
 # 10756 that main counted then, below the figure it was held at, then
 # set to 10762: main's 10752 at 1563b50d and 10 for the orphans probe,
 # whose forEarsOnly repeats floor.js's, since a probe can import nothing.
@@ -22,7 +24,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 45622;
+    vm-test-lines = 45630;
   };
   setOn = {
     duplicated-lines = "2026-12-02";
