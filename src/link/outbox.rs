@@ -859,14 +859,14 @@ mod tests {
         assert_eq!(given(outbox), Some(Next::Goes(update(1))));
     }
 
-    /// Waits until every ask of the pace `outbox` let go of unanswered
-    /// has ended. The guard is against a hang.
-    async fn unheard_ended(outbox: &Outbox) {
+    /// Waits until `pace`, a byte a minute, has counted the four bytes
+    /// asked of it. The guard is against a hang.
+    async fn counted_by(pace: &Pace) {
         let guard = std::time::Instant::now() + GUARD;
-        while outbox.unheard.iter().any(|ask| !ask.asking.is_finished()) {
+        while pace.owed_unasked(0) < Duration::from_secs(2 * 60) {
             assert!(
                 std::time::Instant::now() < guard,
-                "the ask of the pace never ended"
+                "the pace never counted the piece"
             );
             tokio::task::yield_now().await;
         }
@@ -886,15 +886,16 @@ mod tests {
             away: None,
         };
         let person = NeverAnswers { asked, ended };
-        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(person)))), OTHER);
+        let pace = Arc::new(Pace::new(rates, Box::new(person)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
         gone_with_an_ask(&mut outbox, &asking);
-        // The person answers that ask, and each one after it.
+        // The person answers that ask, and each one after it, and the
+        // pace counts the piece as it hears them.
         for _ in 0..8 {
             test.send(()).expect("the person is still asked after");
         }
-        unheard_ended(&outbox).await;
+        counted_by(&pace).await;
 
-        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
         outbox.keep(piece("a", 4, "efgh"));
         let guard = std::time::Instant::now() + GUARD;
         while !matches!(outbox.first, First::Goes(_)) {
@@ -958,15 +959,22 @@ mod tests {
         let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
         gone_with_an_ask(&mut outbox, &asking);
         test.send(()).expect("the person is still asked after");
-        unheard_ended(&outbox).await;
 
+        // With nothing to send the link's next thing never comes, until
+        // the failed ask ends it. The guard is against a hang.
         let mut context = Context::from_waker(Waker::noop());
-        let mut next = pin!(outbox.next());
-        let ended = next.as_mut().poll(&mut context);
-        assert!(
-            matches!(ended, Poll::Ready(Err(_))),
-            "an ask of the pace that failed ends the link: {ended:?}"
-        );
+        let guard = std::time::Instant::now() + GUARD;
+        loop {
+            let ended = pin!(outbox.next()).as_mut().poll(&mut context);
+            if matches!(ended, Poll::Ready(Err(_))) {
+                break;
+            }
+            assert!(
+                ended.is_pending() && std::time::Instant::now() < guard,
+                "an ask of the pace that failed ends the link: {ended:?}"
+            );
+            tokio::task::yield_now().await;
+        }
         assert!(
             pace.owed_unasked(0) >= Duration::from_secs(2 * 60),
             "the piece that went with the ask is counted all the same"
