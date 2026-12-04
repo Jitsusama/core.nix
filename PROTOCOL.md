@@ -851,9 +851,13 @@ Three seams shape a link:
   Its sessions' presence crosses as any machine's does. Since each
   link carries only its own machine's sessions, a node that is
   nobody's worker tells each link it keeps of the sessions living
-  through its links of the other kind, a worker's to a machine that
-  isn't one and that machine's to a worker, never a worker's to
-  another, as a stub (`link::stubs`). A stub is built field by field:
+  through its other links where either end is a worker: a worker's to
+  a machine that isn't one, and that machine's and every other
+  worker's to a worker, each as a stub (`link::stubs`). Two workers
+  seldom link each other, so what a session on one says to a session
+  on another crosses this node, which judges it as it judges any word
+  of a worker's. Never one machine's that is no worker to another such,
+  which link each other themselves. A stub is built field by field:
   `session`, the `addresses` no other session living, parked or woken
   goes by, which may be none, `relayedFrom` naming the machine it lives
   on, and `state`, `at` and `title` shown as a log line shows them, cut
@@ -867,10 +871,15 @@ Three seams shape a link:
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
   machine or 256 in all is left unsaid, said once in the node's log
-  with which cap: those the link was told already keep their place
-  first, so a new one never ends a living one at the far end. Every
-  link to a worker hears who lives on the machines that aren't, up to
-  those caps, whatever its sessions read. A session a link ends, a stub
+  with which cap. Those of machines that are no worker go first, so
+  many rooms never crowd a laptop's lanes out of what a room is told:
+  a laptop's new lane at a cap takes the place of another worker's,
+  which the far end then sees end. Among each kind, those the link
+  was told already keep their place first, so a new one of that kind
+  never ends a living one at the far end. Every link to a worker
+  hears who lives on the machines that aren't and on the other
+  workers, up to those caps, whatever its sessions read. A session a
+  link ends, a stub
   or not, has its presence file removed and is kept for a week in the
   node's claims folder as `<machine>.gone`, one JSON object written
   whole, keyed by session id: `{"<session>": {"at": MILLIS, "presence":

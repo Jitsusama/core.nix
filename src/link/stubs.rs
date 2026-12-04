@@ -1,11 +1,14 @@
 //! Stubs: how a home node, one that is nobody's worker, lets the sessions
-//! of a worker and of a machine that isn't one find each other. Each link
+//! of a worker find those of every other machine it links. Each link
 //! carries only its own machine's sessions, so a session on a laptop never
-//! heard of one on a room the node lent, and its harness refused to write
-//! to it. A home node says to each link a stub of each session living
-//! through another link of the other kind: a worker's to a peer, a peer's
-//! to a worker. Never a worker's to another worker, which link to each
-//! other themselves, and never a stub again, so a stub is one hop.
+//! heard of one on a room the node lent, nor one room's of another's, and
+//! its harness refused to write to it. A home node says to each link a
+//! stub of each session living through another link, where either end is
+//! a worker: a worker's to a peer, and a peer's and another worker's to a
+//! worker, since two rooms seldom link each other and what one says to
+//! the other crosses this node. Never a peer's to another peer, which
+//! link each other themselves, and never a stub again, so a stub is one
+//! hop.
 //!
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
@@ -57,18 +60,22 @@ pub struct Told {
 }
 
 /// What `there`, a link to a `worker` or not, is told of `presences`:
-/// a stub of each session living through a link of the other kind, as
-/// `is_worker` says of the machine it lives on, but none of `there`'s own,
-/// none out of reach, and none that is a stub already.
+/// a stub of each session living through another link, where `there` or
+/// the machine it lives on is a worker, as `is_worker` says, but none of
+/// `there`'s own, none out of reach, and none that is a stub already.
 ///
 /// An address another session standing goes by, living, parked or woken,
 /// on any machine, this one's own and `there`'s included, is left off its
 /// stub, so a stub never stands for a name another holds where it lands;
 /// one left with none is told by its id alone, which is its own. Any past
-/// [`MOST_FROM`] of its machine or [`MOST`] in all is left unsaid: those
+/// [`MOST_FROM`] of its machine or [`MOST`] in all is left unsaid. Those
+/// of machines that are no worker go first, told before or new, since a
+/// worker heard of them before it heard of any other worker's and many
+/// rooms shouldn't crowd them out: one new at a cap takes the place of
+/// another worker's, which then ends at the far end. Among each, those
 /// `told_before` says `there` was told keep their place first, so one
-/// new can't take it and end a living session at the far end, and the
-/// rest go in the order of their ids.
+/// new of the same kind can't take it and end a living session there,
+/// and the rest go in the order of their ids.
 pub fn told(
     presences: &[Presence],
     there: &str,
@@ -77,25 +84,26 @@ pub fn told(
     told_before: impl Fn(&str) -> bool,
 ) -> Told {
     let held = held_by(presences);
-    let mut sorted: Vec<(bool, &Presence)> = presences
+    let mut sorted: Vec<(bool, bool, &str, &Presence)> = presences
         .iter()
-        .map(|presence| (!told_before(&presence.session), presence))
+        .filter_map(|presence| {
+            let machine = presence.elsewhere.as_deref()?;
+            let new = !told_before(&presence.session);
+            Some((new, is_worker(machine), machine, presence))
+        })
         .collect();
-    sorted.sort_by(|(one_new, one), (other_new, other)| {
-        one_new
-            .cmp(other_new)
-            .then_with(|| one.session.cmp(&other.session))
+    sorted.sort_by(|one, other| {
+        (one.1, one.0)
+            .cmp(&(other.1, other.0))
+            .then_with(|| one.3.session.cmp(&other.3.session))
     });
     let mut told = Told::default();
     let mut from: HashMap<&str, usize> = HashMap::new();
-    for (_, presence) in sorted {
-        let Some(machine) = presence.elsewhere.as_deref() else {
-            continue;
-        };
+    for (_, of_worker, machine, presence) in sorted {
         if machine == there
             || !living(presence)
             || presence.body.get(RELAYED_FROM).is_some()
-            || is_worker(machine) == worker
+            || !(worker || of_worker)
         {
             continue;
         }
@@ -253,10 +261,12 @@ mod tests {
     }
 
     #[test]
-    fn a_peer_hears_a_workers_sessions_and_a_worker_a_peers_never_anothers() {
-        // Proves a link to a peer is told the sessions living on workers,
-        // a link to a worker those living on peers, and neither its own,
-        // this machine's own, nor another worker's.
+    fn a_peer_hears_each_workers_sessions_and_a_worker_everyone_elses() {
+        // Proves a link to a peer is told the sessions living on workers
+        // and none of another peer's, a link to a worker those living on
+        // peers and on the other workers, and neither its own nor this
+        // machine's own. On 4 December a seat on one room was refused each
+        // send to a seat on another, of which it held no presence.
         let presences = [
             lane("k1", "kestrel", &["K1K1K1"]),
             lane("w1", "wren", &["W1W1W1"]),
@@ -270,6 +280,7 @@ mod tests {
 
         let to_tern = told(&presences, "tern", false, workers, |_| false);
         let to_kestrel = told(&presences, "kestrel", true, workers, |_| false);
+        let to_osprey = told(&presences, "osprey", false, workers, |_| false);
 
         assert_eq!(
             to_tern.stubs.keys().collect::<Vec<_>>(),
@@ -278,8 +289,17 @@ mod tests {
         );
         assert_eq!(
             to_kestrel.stubs.keys().collect::<Vec<_>>(),
-            ["t1"],
-            "a worker hears the peer's alone: {to_kestrel:?}"
+            ["t1", "w1"],
+            "a worker hears the peer's and the other worker's: {to_kestrel:?}"
+        );
+        assert_eq!(
+            to_osprey.stubs.keys().collect::<Vec<_>>(),
+            ["k1", "w1"],
+            "a peer hears nothing of another peer's: {to_osprey:?}"
+        );
+        assert_eq!(
+            to_kestrel.stubs["w1"][RELAYED_FROM], "wren",
+            "and is told which machine it lives on"
         );
     }
 
@@ -495,6 +515,60 @@ mod tests {
             "which cap is said: {:?}",
             to_tern.unsaid
         );
+    }
+
+    #[test]
+    fn a_worker_is_told_a_peers_sessions_ahead_of_other_workers_at_the_cap() {
+        // A worker hears of other workers' sessions too, and many rooms
+        // hold more lanes than a link is told in all: a peer's sessions,
+        // which a worker heard of before any of theirs, keep their place
+        // ahead of them, whatever the ids and whoever was told first.
+        let presences: Vec<Presence> = (0..5)
+            .flat_map(|machine| {
+                (0..MOST_FROM).map(move |n| {
+                    lane(
+                        &format!("m{machine}s{n:03}"),
+                        &format!("kestrel{machine}"),
+                        &[&format!("M{machine}S{n:03}")],
+                    )
+                })
+            })
+            .chain((0..3).map(|n| lane(&format!("z{n}"), "osprey", &[&format!("Z{n}Z{n}Z{n}")])))
+            .collect();
+
+        let to_wren = told(
+            &presences,
+            "wren",
+            true,
+            |machine| machine.starts_with("kestrel") || machine == "wren",
+            |_| false,
+        );
+
+        assert_eq!(
+            to_wren.stubs.len(),
+            MOST,
+            "a worker is told of other workers' sessions, up to the cap"
+        );
+        assert!(
+            (0..3).all(|n| to_wren.stubs.contains_key(&format!("z{n}"))),
+            "with each of a peer's among them, though their ids sort last"
+        );
+
+        // Our round on it (F1, F10, F11, F17, F24): a link whose 256 were
+        // other workers' already left a peer's new session unsaid for as
+        // long as they lived, so a room never heard of a laptop's lane.
+        let to_wren = told(
+            &presences,
+            "wren",
+            true,
+            |machine| machine.starts_with("kestrel") || machine == "wren",
+            |session| session.starts_with('m'),
+        );
+        assert!(
+            (0..3).all(|n| to_wren.stubs.contains_key(&format!("z{n}"))),
+            "a peer's new sessions are told though other workers' filled the cap first"
+        );
+        assert_eq!(to_wren.stubs.len(), MOST, "and the cap still holds");
     }
 
     #[test]
