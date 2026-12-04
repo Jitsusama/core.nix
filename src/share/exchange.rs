@@ -11078,6 +11078,36 @@ mod tests {
             none_beside(&skiff, NOTES, "tern"),
             "with no copy of what tern holds, which skiff once did, beside it"
         );
+
+        // Our third round (F2, F13, F18, F26): tern takes skiff's next
+        // copy, which skiff never hears it holds, and writes the copy it
+        // last said it held over it. That is a change made on skiff's
+        // copy, on purpose, and is kept as any written apart is.
+        skiff.write(NOTES, "more\n");
+        near.watch.hear_anything();
+        let mut to_far = near.look().expect("skiff looks");
+        for _ in 0..20 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("tern hears"));
+            }
+            if tern.read(NOTES).as_deref() == Some("more\n") {
+                break;
+            }
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("more\n"), "tern took it");
+        tern.write(NOTES, "another\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(&theirs_beside(NOTES, "tern")).as_deref(),
+            Some("another\n"),
+            "what tern wrote on skiff's copy is kept, not said over unseen"
+        );
     }
 
     // Our second round on the fold (F1, F10, F15, F22): this end kept
