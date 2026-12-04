@@ -2631,7 +2631,11 @@ before by that name, adding `ZONE`, and prints alone the whole folder
 to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
-and the command begins where it would have. A start no launcher runs,
+and the command begins where it would have. A start whose tree is cut
+needs none of the folders its asker named, strict or not, since the
+cut gives it the one it works in: where its `folder` isn't there, it
+begins in its home, and a cut that fails leaves it there, with the
+cut's line in its error output. A start no launcher runs,
 one pi fences itself among them, cuts none. A `trees` not in this shape, or
 whose `cut` is no whole path, is left out, and the machine cuts none.
 Where true, `takes_carries` says a worker takes carried sessions, as
@@ -3022,7 +3026,9 @@ folder under home that way. It begins in its home when `folder` is
 none or names no folder there, unless `strict` is true: then a `folder`
 that machine hasn't, or can't look at, is refused, as `tern has no
 folder src/elsewhere, which the start names` (a path within tern's
-home), since the work it's for is there and home won't do. A sprout's
+home), since the work it's for is there and home won't do, unless
+that machine cuts the start a tree for its `zone` (`trees`, above). A
+sprout's
 start is strict; any asker may make one so. A strict start naming no
 machine that the machine placement chose refuses so is placed again on
 the asking node's machine alone, as a sprout's is (below). A start
