@@ -387,7 +387,8 @@ let
       mark "muted"
     else if program == "sh" && lib.hasInfix "wpctl" says then
       mark "volume"
-    else if program == "brightnessctl" then
+    # The screen's brightness keys ask the backlight program, or brightnessctl.
+    else if program == "sh" && lib.hasInfix "brightnessctl" says then
       mark "brightness"
     else if asks "music" then
       mark "playing"

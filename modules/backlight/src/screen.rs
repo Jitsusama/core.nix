@@ -84,6 +84,11 @@ impl Screen {
         number(&self.dir.join("brightness"))
     }
 
+    /// The brightest it goes, in steps.
+    pub fn most(&self) -> u32 {
+        self.max
+    }
+
     /// A brightness in steps as a share of the brightest.
     pub fn level_of(&self, steps: u32) -> f64 {
         f64::from(steps) / f64::from(self.max)

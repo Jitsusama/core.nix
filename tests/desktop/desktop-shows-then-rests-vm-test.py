@@ -205,11 +205,24 @@ def test_the_microphone_shows_when_it_mutes_then_goes(desktop: Desktop) -> None:
     desktop.reported("holds margin", lambda rest: "muted" not in rest.split(), since)
 
 
+def pick(desktop: Desktop, share: int) -> None:
+    """Pick the screen's brightness as the keys do, asking the backlight daemon through niri.
+
+    The daemon is the screen's one writer, so a pick waits for a step of the light's move on
+    its way and is never written over by it (modules/backlight/src/pick.rs), as one written
+    beside it by brightnessctl once was, which this test timed out on (cf136512128a).
+    """
+    desktop.as_account(
+        "niri msg action spawn -- busctl --user call io.jitsusama.Backlight"
+        f" /io/jitsusama/Backlight io.jitsusama.Backlight.Screen Pick s {share}%"
+    )
+
+
 def test_the_brightness_shows_when_the_keys_command_changes_it_then_goes(desktop: Desktop) -> None:
     """The brightness shows when the keys' command changes it, then goes.
 
-    niri runs the brightness keys' command inside Joel's session, which is the one logind lets
-    change a backlight, so the test has niri run it too. Twice, so the bar must say the pick
+    niri runs the brightness keys' command inside Joel's session, whose bus the backlight
+    daemon takes picks on, so the test has niri run it too. Twice, so the bar must say the pick
     just made, as the backlight daemon wrote it, not the one before.
     """
 
@@ -220,7 +233,7 @@ def test_the_brightness_shows_when_the_keys_command_changes_it_then_goes(desktop
 
     for share in [80, 30]:
         since = desktop.mark()
-        desktop.as_account(f"niri msg action spawn -- brightnessctl --class=backlight set {share}%")
+        pick(desktop, share)
         desktop.machine.wait_until_succeeds(
             f"grep -qx {share} /sys/class/backlight/stand-in/brightness"
         )
@@ -272,7 +285,7 @@ def test_the_screen_follows_the_light_and_the_bar_shows_only_for_picks(desktop: 
     room = Room(desktop)
     room.light(2)
     with desktop.told("drawn brightness"):
-        desktop.as_account("niri msg action spawn -- brightnessctl --class=backlight set 10%")
+        pick(desktop, 10)
     retry(room.learned, timeout=GOING)
     gone(desktop, "brightness")
     since = desktop.mark()
@@ -318,7 +331,7 @@ def test_the_monitor_follows_the_panels_brightness(desktop: Desktop) -> None:
 
     retry(on_monitor, timeout=GOING)
     for share in [70, 20]:
-        desktop.as_account(f"niri msg action spawn -- brightnessctl --class=backlight set {share}%")
+        pick(desktop, share)
         machine.wait_until_succeeds(f"grep -qx {share} /sys/class/backlight/stand-in/brightness")
         retry(on_monitor, timeout=GOING)
     backlight_said = desktop.as_account(

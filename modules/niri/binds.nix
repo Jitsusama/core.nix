@@ -33,6 +33,15 @@ let
   wheel = {
     cooldown-ms = "150";
   };
+  # Joel's pick of the screen's brightness, asked of the backlight program
+  # where it runs, which writes it between the steps of the light's moves so
+  # neither writes over the other (modules/backlight's pick.rs); set by
+  # brightnessctl where nothing holds its name, as on a machine without it.
+  pick =
+    change:
+    ''spawn-sh "busctl --user call io.jitsusama.Backlight /io/jitsusama/Backlight ''
+    + "io.jitsusama.Backlight.Screen Pick s ${change} 2>/dev/null "
+    + ''|| brightnessctl --class=backlight set ${change}";'';
 in
 # Programs, as in i3. The launcher lives in Quickshell, which also holds
 # ending the session, so no chord ends it by accident. Locking loses
@@ -631,14 +640,14 @@ in
     chord = "XF86MonBrightnessUp";
     does = "Brighten the screen";
     also = "brightness brighter light";
-    action = ''spawn "brightnessctl" "--class=backlight" "set" "+5%";'';
+    action = pick "+5%";
     flags = locked;
   }
   {
     chord = "XF86MonBrightnessDown";
     does = "Dim the screen";
     also = "brightness darker light";
-    action = ''spawn "brightnessctl" "--class=backlight" "set" "5%-";'';
+    action = pick "5%-";
     flags = locked;
   }
   {

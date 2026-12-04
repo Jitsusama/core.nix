@@ -7,7 +7,6 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use tokio::sync::watch;
 use zbus::Connection;
 
 use crate::beside;
@@ -15,7 +14,9 @@ use crate::dbus::{Refused, RelayProxy, relay_for, set_warmth};
 use crate::evening::local_minute;
 use crate::night::Place;
 use crate::panel::Panel;
+use crate::pick::{Change, Unpicked, pick_toward};
 use crate::screen::Screen;
+use crate::switch::Said;
 use crate::warmth::{WHITE, Warmth};
 use crate::{Backlight, PANEL_RESTS, RELAY_RESTS, ask, kept_say, night, switch, wall, write_whole};
 
@@ -51,31 +52,40 @@ impl Backlight<'_> {
     /// starting from what he last said. Gives the bus it's served on and
     /// what he says through it: whether it follows the room, and whether
     /// the night light is on.
-    pub(crate) async fn serve_switch(
-        &mut self,
-    ) -> (
-        Option<Connection>,
-        Option<watch::Receiver<bool>>,
-        Option<watch::Receiver<bool>>,
-    ) {
-        if self.warmth.is_none() {
-            return (None, None, None);
-        }
-        let follows = kept_say(&self.switch);
-        if !follows {
-            eprintln!("<6>the screen keeps its own white, as Joel said");
-        }
-        self.night.on = kept_say(&self.night.switch);
-        if !self.night.on {
-            eprintln!("<6>the night light is off, as Joel said");
-        }
-        self.warm(|warmth, now| warmth.follow_the_room(follows, now));
-        match switch::serve(follows, self.night.on).await {
-            Ok((bus, said)) => (Some(bus), Some(said.follows), Some(said.night)),
-            Err(error) => {
-                eprintln!("<4>can't take Joel's say over the screen's warmth: {error}");
-                (None, None, None)
+    pub(crate) async fn serve_switch(&mut self) -> Option<(Connection, Said)> {
+        let warms = self.warmth.is_some().then(|| {
+            let follows = kept_say(&self.switch);
+            if !follows {
+                eprintln!("<6>the screen keeps its own white, as Joel said");
             }
+            self.night.on = kept_say(&self.night.switch);
+            if !self.night.on {
+                eprintln!("<6>the night light is off, as Joel said");
+            }
+            follows
+        });
+        if let Some(follows) = warms {
+            self.warm(|warmth, now| warmth.follow_the_room(follows, now));
+        }
+        match switch::serve(warms.map(|follows| (follows, self.night.on))).await {
+            Ok(served) => Some(served),
+            Err(error) => {
+                eprintln!("<4>can't take Joel's picks and say over the screen: {error}");
+                None
+            }
+        }
+    }
+
+    /// Joel picked a brightness through the bus: it's written here, after
+    /// any step on its way has landed, and learned as any pick is.
+    pub(crate) async fn picked(&mut self, change: Change) {
+        let session = &self.session;
+        let name = &self.screen.name;
+        let set = |steps| async move { session.set_brightness("backlight", name, steps).await };
+        match pick_toward(&self.screen, &mut self.seen, change, set).await {
+            Ok(steps) => self.chose(steps),
+            Err(Unpicked::Unread(error)) => eprintln!("<4>can't read the backlight: {error}"),
+            Err(Unpicked::Unset(error)) => eprintln!("<4>can't set Joel's pick: {error}"),
         }
     }
 
@@ -738,29 +748,43 @@ mod tests {
         );
     }
 
-    // Joel's pick reaching logind while the daemon's step is on its way
-    // there, as brightnessctl's did in the desktop-shows-then-rests flake
-    // (cf136512128a): the step lands after it, so the panel shows the
-    // step, and a pick must still be heard, by the step or by the watch
-    // that wakes after it.
+    // Joel's pick asked while the daemon's step is on its way to logind, as
+    // brightnessctl's landed in the desktop-shows-then-rests flake
+    // (cf136512128a), there written over by the step unheard. Asked of the
+    // daemon, it's written once the step has landed, and the panel ends at
+    // it, with the watch that wakes after hearing nothing to take for a
+    // pick of its own.
     #[tokio::test]
-    async fn a_pick_landing_while_a_step_is_on_its_way_is_heard() {
+    async fn a_pick_asked_while_a_step_is_on_its_way_is_where_the_panel_ends() {
         let kept = Panel::at("during", 80);
         let panel = &kept;
         let screen = panel.screen();
         let (mut seen, mut wrote) = (80, None);
-        let taken = step_toward(&screen, &mut seen, &mut wrote, 0.5, |steps| async move {
-            panel.write(70);
+        let write = |steps| async move {
             panel.write(steps);
             Ok(())
-        })
-        .await;
-        let heard = pick_heard(&screen, &mut seen, wrote).unwrap();
+        };
+        let taken = step_toward(&screen, &mut seen, &mut wrote, 0.5, write).await;
         assert!(
-            matches!(taken, Stepped::Picked(70)) || heard == Some(70),
-            "Joel's pick of 70 was stepped over: the step {taken:?}, the watch heard {heard:?}, \
-             the panel reads {}",
-            screen.brightness().unwrap()
+            matches!(taken, Stepped::Wrote(50)),
+            "the step took {taken:?}"
+        );
+        let picked = pick_toward(&screen, &mut seen, Change::To(70), write).await;
+        assert!(matches!(picked, Ok(70)), "the pick took {picked:?}");
+        assert_eq!(
+            screen.brightness().unwrap(),
+            70,
+            "Joel's pick was stepped over"
+        );
+        assert_eq!(
+            pick_heard(&screen, &mut seen, wrote).unwrap(),
+            None,
+            "the daemon's own write of his pick is heard again as another"
+        );
+        let picked = pick_toward(&screen, &mut seen, Change::Up(5), write).await;
+        assert!(
+            matches!(picked, Ok(75)),
+            "brighter from what the panel shows took {picked:?}"
         );
     }
 }

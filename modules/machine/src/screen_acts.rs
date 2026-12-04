@@ -1,7 +1,8 @@
 //! What Screens asks of the screen's light, done here so the shell spawns
-//! nothing (Y2YBTS, 2026-11-10): `brightness` sets a backlight to a share
-//! of its most through logind's session, as `brightnessctl
-//! --class=backlight set N%` did, and `night-light` and `follow-the-room`
+//! nothing (Y2YBTS, 2026-11-10): `brightness` asks the backlight program to
+//! set the panel to a share of its most, as Joel's keys do, or where none
+//! runs, or another backlight is named, sets it through logind's session,
+//! as `brightnessctl --class=backlight set N%` did; and `night-light` and `follow-the-room`
 //! switch the backlight program's own properties on the session's bus
 //! (modules/backlight's switch.rs), as `busctl --user set-property` did.
 
@@ -56,6 +57,34 @@ pub fn aimed(root: &Root, said: &Value) -> Result<(String, u32), Refused> {
         light["device"].as_str().unwrap_or_default().to_owned(),
         u32::try_from(steps).unwrap_or(u32::MAX),
     ))
+}
+
+/// Where the backlight program takes Joel's picks of the panel's
+/// brightness (modules/backlight's switch.rs).
+const PICKS: &str = "io.jitsusama.Backlight.Screen";
+
+/// What the bus answers a call to a name nobody holds.
+const UNHELD: [&str; 2] = [
+    "org.freedesktop.DBus.Error.ServiceUnknown",
+    "org.freedesktop.DBus.Error.NameHasNoOwner",
+];
+
+/// Asks the backlight program to set the panel to `share` of its
+/// brightest, as Joel's keys do, so it's the screen's one writer and a step
+/// of its move on its way never writes over his pick (modules/backlight's
+/// pick.rs). False where no backlight program holds its name, as on a
+/// machine without one, for logind to set it in its place.
+pub fn pick(share: u64) -> Result<bool, Refused> {
+    let [service, path, _] = BACKLIGHT;
+    let bus = zbus::blocking::connection::Builder::session()
+        .and_then(|builder| builder.method_timeout(ASKING).build())
+        .map_err(|error| refused("refused", error.to_string()))?;
+    let change = format!("{share}%");
+    match bus.call_method(Some(service), path, Some(PICKS), "Pick", &(change,)) {
+        Ok(_) => Ok(true),
+        Err(zbus::Error::MethodError(name, _, _)) if UNHELD.contains(&name.as_str()) => Ok(false),
+        Err(error) => Err(refused("refused", error.to_string())),
+    }
 }
 
 /// Sets the backlight to its steps through logind's session, which lets
