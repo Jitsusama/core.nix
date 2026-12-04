@@ -2669,7 +2669,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::Machines(format) if drawn(format) => machines_drawn(socket, None),
         Tree::Machine(name, format) if drawn(format) => machines_drawn(socket, Some(&name)),
         Tree::Machines(_) => {
-            print_reply(socket, &Request::Machines)?;
+            print_read(socket, &Request::Machines)?;
             match builders_of(socket) {
                 Some(builders) if !builders.is_empty() => {
                     print_line(&Reply::Ok(Response::Builders(builders)))
@@ -2679,7 +2679,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         }
         Tree::ThisMachine => print_reply(socket, &Request::Machine),
         Tree::Machine(name, _) => print_line(&one_machine(
-            Client::connect(socket)?.ask(&Request::Machines)?,
+            read_reply(Client::connect(socket)?.ask(&Request::Machines)?)?,
             builders_of(socket).unwrap_or_default(),
             &name,
         )?),
@@ -2718,7 +2718,7 @@ fn drawn(format: Option<Format>) -> bool {
 fn machines_drawn(socket: &Path, name: Option<&str>) -> io::Result<()> {
     let look = look();
     let builders = builders_of(socket).unwrap_or_default();
-    let reply = Client::connect(socket)?.ask(&Request::Machines)?;
+    let reply = read_reply(Client::connect(socket)?.ask(&Request::Machines)?)?;
     let drawn = match name {
         None => match reply {
             Ok(Response::Machines(machines)) => {
@@ -3729,8 +3729,8 @@ fn kept_lines<T: serde::de::DeserializeOwned>(
 /// Reads the realm's balance from the node's machines and sessions.
 fn balance_read(socket: &Path) -> io::Result<mycelium::balance::Reading> {
     let mut client = Client::connect_within(socket, HEALTH_WITHIN)?;
-    let Response::Machines(machines) = client.ask(&Request::Machines)?.map_err(io::Error::other)?
-    else {
+    let machines = read_reply(client.ask(&Request::Machines)?)?;
+    let Response::Machines(machines) = machines.map_err(io::Error::other)? else {
         return Err(io::Error::other(
             "the node answered machines with something else",
         ));
@@ -3905,20 +3905,23 @@ fn told_this_realm(realm: &str, told: Option<&str>) -> bool {
 /// it was started before it answered them there.
 const NO_SUCH_ASK: &str = "not an ask of the worker socket";
 
-/// Prints the node's answer to `request`, a read of the realm, saying
-/// what to do where a worker socket's node is from before it answered
-/// them, rather than its words for an ask it doesn't know.
-fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
-    let reply = Client::connect(socket)?.ask(request)?;
-    if let Err(why) = &reply
-        && why.starts_with(NO_SUCH_ASK)
-    {
-        return Err(io::Error::other(format!(
+/// The node's `reply` to a read of the realm, or what to do where a
+/// worker socket's node is from before it answered them, rather than
+/// its words for an ask it doesn't know.
+fn read_reply(reply: Reply) -> io::Result<Reply> {
+    match reply {
+        Err(why) if why.starts_with(NO_SUCH_ASK) => Err(io::Error::other(format!(
             "the node here was started before it read the realm through its worker socket: \
              restart it on this build ({why})"
-        )));
+        ))),
+        reply => Ok(reply),
     }
-    print_line(&reply)
+}
+
+/// Prints the node's answer to `request`, a read of the realm, as
+/// [`read_reply`] takes it.
+fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
+    print_line(&read_reply(Client::connect(socket)?.ask(request)?)?)
 }
 
 /// Says once, for as long as this command runs, that the cells drawn are
