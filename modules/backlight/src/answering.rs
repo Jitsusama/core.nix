@@ -15,6 +15,7 @@ use crate::dbus::{Refused, RelayProxy, relay_for, set_warmth};
 use crate::evening::local_minute;
 use crate::night::Place;
 use crate::panel::Panel;
+use crate::screen::Screen;
 use crate::warmth::{WHITE, Warmth};
 use crate::{Backlight, PANEL_RESTS, RELAY_RESTS, ask, kept_say, night, switch, wall, write_whole};
 
@@ -444,12 +445,8 @@ impl Backlight<'_> {
     /// The brightness was written. Unless this daemon wrote it, Joel picked
     /// it.
     pub(crate) fn screen_changed(&mut self) -> io::Result<()> {
-        let steps = self.screen.brightness()?;
-        if steps != self.seen {
-            self.seen = steps;
-            if Some(steps) != self.wrote {
-                self.chose(steps);
-            }
+        if let Some(steps) = pick_heard(&self.screen, &mut self.seen, self.wrote)? {
+            self.chose(steps);
         }
         Ok(())
     }
@@ -599,38 +596,171 @@ impl Backlight<'_> {
         let Some(level) = self.follow.step(now) else {
             return;
         };
-        // A pick that landed since the last step, and isn't heard yet, stops
-        // the move rather than being stepped over.
-        match self.screen.brightness() {
-            Ok(steps) if steps != self.seen && Some(steps) != self.wrote => {
-                self.seen = steps;
-                self.chose(steps);
-                return;
+        let session = &self.session;
+        let name = &self.screen.name;
+        let taken = step_toward(
+            &self.screen,
+            &mut self.seen,
+            &mut self.wrote,
+            level,
+            |steps| async move { session.set_brightness("backlight", name, steps).await },
+        )
+        .await;
+        match taken {
+            Stepped::Picked(steps) => self.chose(steps),
+            Stepped::There => {}
+            Stepped::Wrote(steps) => {
+                // The move's last step is where the level settles.
+                if !self.follow.moving() {
+                    self.say_level(self.screen.level_of(steps));
+                }
             }
-            Ok(steps) => self.seen = steps,
-            Err(error) => {
+            Stepped::Unread(error) => {
                 eprintln!("<4>can't read the backlight: {error}");
                 self.follow.abandon();
-                return;
+            }
+            Stepped::Unset(error) => {
+                eprintln!("<4>can't set the backlight: {error}");
+                self.follow.abandon();
             }
         }
-        let steps = self.screen.steps_for(level);
-        if steps == self.seen {
-            return;
+    }
+}
+
+/// What a step of a move did.
+#[derive(Debug)]
+pub(crate) enum Stepped {
+    /// A pick had landed since the last step, so the move stops for it.
+    Picked(u32),
+    /// The panel was already at the step.
+    There,
+    /// The step was written.
+    Wrote(u32),
+    /// The panel couldn't be read.
+    Unread(io::Error),
+    /// logind wouldn't set the step.
+    Unset(zbus::Error),
+}
+
+/// The pick the panel shows, if it moved since it was last `seen` to a
+/// level this daemon didn't write, `seen` kept as it now reads.
+fn pick_heard(screen: &Screen, seen: &mut u32, wrote: Option<u32>) -> io::Result<Option<u32>> {
+    let steps = screen.brightness()?;
+    if steps == *seen {
+        return Ok(None);
+    }
+    *seen = steps;
+    Ok((Some(steps) != wrote).then_some(steps))
+}
+
+/// One step of a move toward `level`, written through `set`: a pick that
+/// landed since the last step, and isn't heard yet, stops the move rather
+/// than being stepped over.
+async fn step_toward<F, Set>(
+    screen: &Screen,
+    seen: &mut u32,
+    wrote: &mut Option<u32>,
+    level: f64,
+    set: Set,
+) -> Stepped
+where
+    Set: FnOnce(u32) -> F,
+    F: Future<Output = zbus::Result<()>>,
+{
+    match pick_heard(screen, seen, *wrote) {
+        Ok(Some(steps)) => return Stepped::Picked(steps),
+        Ok(None) => {}
+        Err(error) => return Stepped::Unread(error),
+    }
+    let steps = screen.steps_for(level);
+    if steps == *seen {
+        return Stepped::There;
+    }
+    *wrote = Some(steps);
+    match set(steps).await {
+        Ok(()) => Stepped::Wrote(steps),
+        Err(error) => Stepped::Unset(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    /// A panel of 100 steps at `steps`, in a folder gone when the test is.
+    struct Panel(PathBuf);
+
+    impl Panel {
+        fn at(test: &str, steps: u32) -> Self {
+            let root =
+                std::env::temp_dir().join(format!("answering-{}-{test}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            let dir = root.join("stand-in");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("type"), "raw\n").unwrap();
+            fs::write(dir.join("max_brightness"), "100\n").unwrap();
+            fs::write(dir.join("brightness"), format!("{steps}\n")).unwrap();
+            Panel(root)
         }
-        self.wrote = Some(steps);
-        if let Err(error) = self
-            .session
-            .set_brightness("backlight", &self.screen.name, steps)
-            .await
-        {
-            eprintln!("<4>can't set the backlight: {error}");
-            self.follow.abandon();
-            return;
+
+        fn screen(&self) -> Screen {
+            Screen::find(&self.0).unwrap().unwrap()
         }
-        // The move's last step is where the level settles.
-        if !self.follow.moving() {
-            self.say_level(self.screen.level_of(steps));
+
+        fn write(&self, steps: u32) {
+            fs::write(self.0.join("stand-in/brightness"), format!("{steps}\n")).unwrap();
         }
+    }
+
+    impl Drop for Panel {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_pick_before_a_step_stops_the_move() {
+        let kept = Panel::at("before", 80);
+        let panel = &kept;
+        let screen = panel.screen();
+        let (mut seen, mut wrote) = (80, None);
+        panel.write(70);
+        let taken = step_toward(&screen, &mut seen, &mut wrote, 0.5, |steps| async move {
+            panel.write(steps);
+            Ok(())
+        })
+        .await;
+        assert!(
+            matches!(taken, Stepped::Picked(70)),
+            "the move took {taken:?}"
+        );
+    }
+
+    // Joel's pick reaching logind while the daemon's step is on its way
+    // there, as brightnessctl's did in the desktop-shows-then-rests flake
+    // (cf136512128a): the step lands after it, so the panel shows the
+    // step, and a pick must still be heard, by the step or by the watch
+    // that wakes after it.
+    #[tokio::test]
+    async fn a_pick_landing_while_a_step_is_on_its_way_is_heard() {
+        let kept = Panel::at("during", 80);
+        let panel = &kept;
+        let screen = panel.screen();
+        let (mut seen, mut wrote) = (80, None);
+        let taken = step_toward(&screen, &mut seen, &mut wrote, 0.5, |steps| async move {
+            panel.write(70);
+            panel.write(steps);
+            Ok(())
+        })
+        .await;
+        let heard = pick_heard(&screen, &mut seen, wrote).unwrap();
+        assert!(
+            matches!(taken, Stepped::Picked(70)) || heard == Some(70),
+            "Joel's pick of 70 was stepped over: the step {taken:?}, the watch heard {heard:?}, \
+             the panel reads {}",
+            screen.brightness().unwrap()
+        );
     }
 }
