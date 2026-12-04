@@ -5055,10 +5055,11 @@ says its session runs strict, or names a fence the node can't read,
 has the node write `"strict"` there; one that says no fence claims
 nothing. What the file says only ever tightens, so a hold reads no
 looser from then on than any session in it has said, whether or not
-that session is still present. Its owner and what may write it are
-read from the file as it is opened to be read, never from its path
-before; and each one written first takes away any other left beside
-no record, as one written while its hold's holder went. A strict hold,
+that session is still present. As a connection is judged, its owner
+and what may write it are read from the file as it is opened to be
+read, never from its path before; and each one written first takes
+away any other left beside no record, as one written while its hold's
+holder went. A strict hold,
 which reads strangers'
 text; a hold whose fence the node never said, as one held
 since before nodes said it; and every hold where sessions run as the
