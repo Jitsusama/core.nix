@@ -199,6 +199,10 @@ mod tests {
             ),
             ("printing nothing", "#!/bin/sh\nexit 0\n"),
             ("printing no folder", "#!/bin/sh\necho /nowhere/at/all\n"),
+            (
+                "printing a folder not whole",
+                "#!/bin/sh\nmkdir -p relative && echo relative\n",
+            ),
         ] {
             let cut = began.join(named.replace(' ', "-"));
             crate::stand_in::program(&cut, cutting);
@@ -250,8 +254,10 @@ mod tests {
             .stderr(std::process::Stdio::piped())
             .spawn()
             .expect("it runs");
-        std::io::Write::write_all(&mut running.stdin.take().expect("its terminal"), b"yes\n")
-            .expect("typed");
+        // A run that ended before anything was typed has its terminal
+        // closed, which is no answer read either.
+        let _typed =
+            std::io::Write::write_all(&mut running.stdin.take().expect("its terminal"), b"yes\n");
         let out = running.wait_with_output().expect("it ends");
         assert_eq!(
             String::from_utf8_lossy(&out.stdout),
@@ -308,6 +314,9 @@ mod tests {
             "!areas",
             "areas/ro ws",
             "areas\\rows",
+            "areas/./rows",
+            "areas//rows",
+            "areas/rows/",
         ] {
             assert!(!is_a_zone(&PathBuf::from(zone)), "{zone:?} is no zone");
         }
