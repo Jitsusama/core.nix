@@ -1405,6 +1405,13 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     if let Some(refused) = here_refused(&asked) {
         return Err(refused);
     }
+    // A machine that builds for itself has said so, which a `--here` on
+    // every build its tools ask would say again.
+    let asked = if changed::itself::builds_itself(&config()) {
+        asked.unsent_here()
+    } else {
+        asked
+    };
     // Pinned before anything waits, so what's built and kept as passed is
     // the commit it was asked at, however far its branch moves meanwhile.
     let asked = asked.pinned(&scratch);
@@ -2280,6 +2287,15 @@ fn say_a_warm_pass_isnt_kept(status: Option<i32>, words: &[String]) {
     }
 }
 
+/// What `sending` runs, run here on a machine that builds for itself: its
+/// status, or none when it couldn't be started.
+fn ran_here(sending: &there::Sending) -> Option<i32> {
+    eprintln!("nix-offload: this machine builds for itself, so the command runs here");
+    changed::itself::ran(sending)
+        .map_err(|error| eprintln!("nix-offload: the command couldn't be run here: {error}"))
+        .ok()
+}
+
 /// `there --run`: a command run on a lent builder, in a checkout of the
 /// commit here, ending with its status (`command.rs` says why). With no
 /// builder standing it waits for one as `waiting` says, and with none it
@@ -2294,11 +2310,15 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
     let dir = env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from(DIR), PathBuf::from);
     let more = more_dir();
     let lenders = [dir.as_path(), more.as_path()];
+    // A machine that builds for itself runs it here, as a lent builder's
+    // shell would (`changed/itself.rs`).
+    let here = changed::itself::builds_itself(&config());
     // Before packing, which for a tree off GitHub gzips its whole cone
     // here, only to be thrown away when nothing could take it.
-    if !lenders
-        .iter()
-        .any(|lender| standing(lender).is_some() || there::lends(lender))
+    if !here
+        && !lenders
+            .iter()
+            .any(|lender| standing(lender).is_some() || there::lends(lender))
     {
         return Err(not_run("no builder is lent"));
     }
@@ -2339,11 +2359,16 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
         }
         status
     };
-    let mut status = changed::in_turn(lenders, std::process::id())
-        .iter()
-        .filter_map(|lender| standing(lender))
-        .find_map(|store| on(&store));
+    let mut status = if here {
+        ran_here(&sending)
+    } else {
+        changed::in_turn(lenders, std::process::id())
+            .iter()
+            .filter_map(|lender| standing(lender))
+            .find_map(|store| on(&store))
+    };
     if status.is_none()
+        && !here
         && let Some(lender) = lenders.into_iter().find(|lender| there::lends(lender))
     {
         eprintln!(
@@ -2384,6 +2409,7 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
         Some(status) => ended::status(status, || {
             format!("{} failed on a lent builder", asked.words.join(" "))
         }),
+        None if here => Err(not_run("this machine couldn't start it")),
         None => Err(not_run("no lent builder took it")),
     }
 }
@@ -3437,11 +3463,27 @@ impl Sent<'_> {
         took
     }
 
-    /// Where `there --changed` runs, in its order, or none when nowhere
-    /// did: a lent builder, else a warm VM builder of `vm`'s. With
-    /// `vm_apart`, VM tests go to a builder of their own, as any `there`
-    /// sends them.
+    /// Where `there --changed` runs, or none when nowhere did: here, on a
+    /// machine that builds for itself, which sends nothing away
+    /// (`changed/itself.rs`), and else away, as `away` has it.
     fn somewhere(
+        &self,
+        arguments: &[String],
+        lenders: [&Path; 2],
+        vm: &[PathBuf],
+        vm_apart: bool,
+    ) -> Option<Finished> {
+        if changed::itself::builds_itself(&config()) {
+            return Some(self.here(arguments));
+        }
+        self.away(arguments, lenders, vm, vm_apart)
+    }
+
+    /// Where `there --changed` runs away from here, in its order, or none
+    /// when nowhere did: a lent builder, else a warm VM builder of `vm`'s.
+    /// With `vm_apart`, VM tests go to a builder of their own, as any
+    /// `there` sends them.
+    fn away(
         &self,
         arguments: &[String],
         [dir, more]: [&Path; 2],
@@ -3582,6 +3624,19 @@ impl Sent<'_> {
         // Asked for and waited on, as any `there` waits, while a lender
         // runs, then the second once more, which may have stood meanwhile.
         on_builder(there::waited(dir, self.waiting)).or_else(|| on_builder(standing(more)))
+    }
+
+    /// The run here, on a machine that builds for itself, as a lent
+    /// builder's shell would have run it.
+    fn here(&self, arguments: &[String]) -> Finished {
+        eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
+        match changed::itself::run(&self.sending(arguments)) {
+            Ok((status, printed)) => Finished::of(status, Some(printed)),
+            Err(error) => {
+                eprintln!("nix-offload: changed-checks couldn't be run here: {error}");
+                Finished::of(1, None)
+            }
+        }
     }
 
     /// `somewhere`, but a run that builds for a system no lent builder

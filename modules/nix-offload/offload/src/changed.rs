@@ -724,6 +724,7 @@ pub fn building(folder: &Path, system: &str, checks: &[String]) -> Command {
     command
 }
 
+pub mod itself;
 pub mod kept;
 pub mod mac;
 pub mod pytest;
