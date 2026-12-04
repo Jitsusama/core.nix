@@ -38,6 +38,8 @@ in
       power_supplies = "/sys/class/power_supply";
       cpu_pressure = "/proc/pressure/cpu";
       tools = {
+        # Root's git, in a scope with its memory capped (roots-git.sh).
+        git = lib.getExe (pkgs.callPackage ./roots-git.nix { systemd = config.systemd.package; });
         nix = lib.getExe' config.nix.package "nix";
         nix_env = lib.getExe' config.nix.package "nix-env";
         pmset = null;

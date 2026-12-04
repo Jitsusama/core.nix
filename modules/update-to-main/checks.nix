@@ -124,6 +124,21 @@ in
         # So a why opening with a dash, which follows, isn't an option.
         && lib.elemAt tells (lib.length tells - 2) == "--"
       );
+  # On NixOS root's git is update-to-main's own bin/git, which runs git in a
+  # scope with its memory capped, rather than git as it is, so a read of a
+  # big repository is taken back in its own group. Its VM test runs every
+  # root git through it.
+  update-to-main-caps-roots-git =
+    holds "update-to-main-caps-roots-git"
+      "A NixOS machine's update-to-main runs root's git uncapped, so its reads of a big repository press the whole machine's memory."
+      (
+        let
+          served = builtins.fromJSON (
+            builtins.unsafeDiscardStringContext nixos.jitsusama.update-to-main.configFile.text
+          );
+        in
+        builtins.match "/nix/store/[a-z0-9]{32}-update-to-main-git/bin/git" served.tools.git != null
+      );
   # A Mac's follower is its primary user's launchd agent, started again
   # whenever follow ends, as it does when it can't start a newer one, and
   # naming no store path, so a switch never reloads it under its own ask.
