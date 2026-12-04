@@ -2761,9 +2761,10 @@ what it is.
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
-`{"accelerator": "gpu"}`, `{"tool": name}` or `"cloud"`, the earliest
-preference most wanted (a machine is a cloud one where it declares it
-`costs_money`, as an offer does; a machine reaches a network it
+`{"accelerator": "gpu"}`, `{"tool": name}`, `"cloud"` or `"trees"`,
+the earliest preference most wanted (a machine is a cloud one where it
+declares it `costs_money`, as an offer does, and cuts trees where it
+declares `trees`; a machine reaches a network it
 declares in `reach`, or one it probes while its probe last answered,
 and lacks one whose probe didn't; it has a tool its `kit` lists, lacks
 one its kit doesn't, and
@@ -3702,7 +3703,10 @@ for it, within the launcher that runs it, where the zone is a path of
 plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
 opening with `-`, spelled as its parts are: no `.` or `..` part, no
 doubled `/` and none ending it; any other, or a start no launcher runs, starts as
-before. A sprout
+before. The node placing a start carrying such a zone would rather a
+machine declaring `trees`, after every preference the start names and
+below its tier, so it still goes where none declares one; the start
+asked of the machine chosen doesn't carry that preference. A sprout
 carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
 passes over it, and begins the start where it would have.
