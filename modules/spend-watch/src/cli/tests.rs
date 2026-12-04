@@ -84,7 +84,7 @@ fn a_wrong_word_is_a_usage_mistake_naming_the_nearest() {
     let cut = ran(dir.path(), &["report", "last", "week", "by", "modle"]);
     assert_eq!(cut.exit, Exit::Usage, "{}", cut.stderr);
     assert!(cut.stderr.contains("model"), "{}", cut.stderr);
-    let flag = ran(dir.path(), &["report", "--sesion", "x"]);
+    let flag = ran(dir.path(), &["budgets", "--sesion", "x"]);
     assert_eq!(flag.exit, Exit::Usage, "{}", flag.stderr);
     assert!(flag.stderr.contains("--session"), "{}", flag.stderr);
 }

@@ -108,7 +108,7 @@ fn a_mistyped_flag_is_named_with_the_nearest_it_takes() {
         output.status
     );
     assert!(
-        why.contains("no option called --hepl") && why.contains("did you mean --help?"),
+        why.contains("people takes no --hepl") && why.contains("did you mean --help?"),
         "the refusal never named the nearest flag: {why}"
     );
 }

@@ -49,7 +49,7 @@ fn a_flag_near_none_of_its_own_is_refused_naming_them_all() {
     assert_eq!(out.status.code(), Some(64), "{out:?}");
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(
-        said.contains("its flags are --op, --release, --open-unit, --opened and --systemctl"),
+        said.contains("its options are --op, --release, --open-unit, --opened and --systemctl"),
         "its flags aren't named: {said}"
     );
 }

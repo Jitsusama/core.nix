@@ -66,6 +66,16 @@ pub enum AsksHelp {
     First,
 }
 
+/// Who refuses an option a command doesn't take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refuses {
+    /// The kit, holding it to the ones it declares.
+    Kit,
+    /// The command, reading its options as the program it stands in for
+    /// does (`Help::reads_its_options`).
+    Itself,
+}
+
 /// Where a line stands when Tab wants a name its help can't spell, as
 /// the `<name>` after `eero nodes`: what a command that knows its names
 /// is asked (`Help::completes_with`).
@@ -137,6 +147,9 @@ pub struct Help {
     /// given words that may be private, as a secret's name or a reason,
     /// refuses without saying it.
     pub says_words: bool,
+    /// Who refuses an option it doesn't take: the kit, but for a
+    /// stand-in for another's program (`Help::reads_its_options`).
+    pub refuses: Refuses,
     /// Where it hands every word after its name on to the program it
     /// runs, the words past which even `--help` is that program's
     /// (`handing.rs`).
@@ -211,6 +224,7 @@ impl Help {
             passes: None,
             ends_done: true,
             says_words: true,
+            refuses: Refuses::Kit,
             hands_on: None,
             asks_help: AsksHelp::Anywhere,
             bare: Bare::Acts,
@@ -398,6 +412,18 @@ impl Help {
     #[must_use]
     pub fn words_unsaid(mut self) -> Self {
         self.says_words = false;
+        self
+    }
+
+    /// The same, reading its options its own way, as a command that
+    /// stands in for another's program has to: what runs it types that
+    /// program's line, letters run together as `-pn` among them, and
+    /// waits for that program's refusal and its code. The kit refuses no
+    /// option of it or of any level under it, and still takes the ones
+    /// every command shares.
+    #[must_use]
+    pub fn reads_its_options(mut self) -> Self {
+        self.refuses = Refuses::Itself;
         self
     }
 

@@ -50,6 +50,12 @@ pub struct Walked<'a> {
     /// Whether each level above the deepest took names before the next,
     /// which an old word typed before them, as `location set`, didn't.
     named: Vec<bool>,
+    /// The words that led to the deepest level as a try-line types them
+    /// again: the command, each subcommand by its name and each name as
+    /// given, or as its argument is called where its level's words are
+    /// unsaid. A word straight after an option no level knows isn't
+    /// among them, since it's as likely that option's value as a name.
+    pub(crate) typed: Vec<String>,
     /// Where the words name a subcommand that hands every word after it
     /// on (`Help::hands_words_on`), which ends the walk there.
     pub(crate) handed: Option<usize>,
@@ -154,6 +160,49 @@ pub(crate) fn knows_flag(root: &Help, word: &str) -> bool {
         .iter()
         .flat_map(|help| help.every_option())
         .any(|entry| flag_names(&entry.name).any(|name| name == word))
+}
+
+/// The first option among `args`, before any `--`, that none of `levels`
+/// takes: none declares it, and no usage line of theirs spells it. A
+/// number below nothing, as `-5`, is a word and no option, and a known
+/// option's value is passed over as the walk passes it.
+pub(crate) fn untaken<'a>(root: &Help, levels: &[&Help], args: &'a [String]) -> Option<&'a str> {
+    let spelt = |usage: &str, flag: &str| {
+        usage
+            .split(|letter: char| !(letter.is_alphanumeric() || letter == '-'))
+            .any(|word| word == flag)
+    };
+    let takes = |flag: &str| {
+        levels.iter().any(|level| {
+            let declared = level.options.iter();
+            declared
+                .flat_map(|entry| flag_names(&entry.name))
+                .any(|name| name == flag)
+                || level
+                    .usage
+                    .as_deref()
+                    .is_some_and(|usage| spelt(usage, flag))
+        })
+    };
+    let mut value_next = false;
+    for word in args.iter().take_while(|word| *word != "--") {
+        if value_next {
+            value_next = false;
+            continue;
+        }
+        let number = word
+            .get(1..)
+            .is_some_and(|rest| rest.parse::<f64>().is_ok());
+        if !word.starts_with('-') || word.len() < 2 || number {
+            continue;
+        }
+        let flag = word.split('=').next().unwrap_or(word);
+        if !takes(flag) {
+            return Some(flag);
+        }
+        value_next = !word.contains('=') && takes_value(root, word);
+    }
+    None
 }
 
 /// The flags an option's name gives, as `-h` and `--help` from
@@ -586,6 +635,7 @@ pub(crate) fn walk_formed<'a>(
         chain: vec![root],
         words: args.to_vec(),
         named: Vec::new(),
+        typed: Vec::new(),
         handed: None,
         left: false,
         past: false,
@@ -598,6 +648,9 @@ pub(crate) fn walk_formed<'a>(
     // whether one was left unsaid, so the line can't run as it reads.
     let mut typed = vec![root.name.clone()];
     let mut masked = false;
+    // Where in `typed` a name stands that may be an unknown option's
+    // value instead.
+    let mut doubted = Vec::new();
     for (at, word) in args.iter().enumerate() {
         if value_next {
             value_next = false;
@@ -633,6 +686,9 @@ pub(crate) fn walk_formed<'a>(
             // argument is called, never by what was given for it.
             let name = here.arguments.get(filled).or(here.arguments.last());
             masked |= unsaid && name.is_some();
+            if follows_unknown(root, args, at).is_some() {
+                doubted.push(typed.len());
+            }
             typed.push(match name {
                 Some(name) if unsaid => crate::failure::shell_word(&name.name).into_owned(),
                 _ => crate::failure::shell_word(word).into_owned(),
@@ -690,6 +746,8 @@ pub(crate) fn walk_formed<'a>(
         return Err(left_over(&stray, &walked.path(), typed, unsaid));
     }
     walked.filled = filled;
+    let sure = |(at, word)| (!doubted.contains(&at)).then_some(word);
+    walked.typed = typed.into_iter().enumerate().filter_map(sure).collect();
     Ok(walked)
 }
 

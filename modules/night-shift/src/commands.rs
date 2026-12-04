@@ -152,7 +152,10 @@ mod tests {
         for (words, named) in [
             ("run repack", "night-shift run --help"),
             ("run repack --rests lots -- true", "night-shift run --help"),
-            ("run repack --what 1 -- true", "night-shift run --help"),
+            (
+                "run repack --what 1 -- true",
+                "night-shift run repack --help",
+            ),
             (
                 "run repack --hours 25:00-05:00 -- true",
                 "night-shift run --help",

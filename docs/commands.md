@@ -320,6 +320,14 @@ are, and the corrected line to run. Only a word help lists is offered as
 nearest. It's looked for at that level first, then through the whole
 tree; with none near, the last line is the help to run.
 
+An option is the leaf's that it declares, or a level above it on the way
+down does, or its usage line spells; any other is refused before the leaf
+starts, in the kit's words and never the command's own, with the nearest
+of those and of the ones every command takes. Two kinds of command read
+their options themselves: one that hands its words on to another program,
+and one that stands in for another's program, which is typed as that
+program is and has to refuse as it does (the kit's `reads_its_options`).
+
 The corrected line is run as it reads, so it's whole or it's a help. Whole,
 it says back everything he typed with the one word put right: an option
 before the word as much as what followed it, the form he asked for, and
@@ -529,12 +537,12 @@ each put right in the change that makes its rule true:
 - [Only a Leaf Acts][leaf]: the commands [the waiting list][waiting]
   names under `bare`, which still act typed bare, as the launcher does,
   or answer their help there without being marked as groups;
-- [A Wrong Word][wrong]: an option. The kit refuses one beside a group
-  typed bare, and one no level takes whose value was left over as a word.
-  One a leaf doesn't take is still refused by that command's own code,
-  in its own words. And a mistyped option's last line is the help that
-  lists it, where the rule gives the corrected line, so the check's
-  `wrong` point types a mistyped word and never an option;
+- [A Wrong Word][wrong]: an option. The kit refuses one a leaf doesn't
+  take, but a mistyped option's last line is the help that lists it,
+  where the rule gives the corrected line, so the check's `wrong` point
+  types a mistyped word and never an option. And a level that only lists
+  its commands, undeclared to the kit, still refuses an option in its own
+  words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
   a state's mark up themselves and so still draw it into a pipe as onto
   a terminal. The kit's own rows, notes and waits wear one on a terminal

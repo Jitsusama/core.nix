@@ -8,7 +8,8 @@
 //! parts, as text or as JSON, and a panic as a bug, 70. A command whose
 //! help declares subcommands of its own has its words walked down them
 //! first (tree.rs): each answers its own help, and a word none answers to
-//! is refused before the body starts. A level declared a group answers
+//! is refused before the body starts, as is an option the leaf they reach
+//! doesn't declare. A level declared a group answers
 //! its help when it's typed bare, since only what's under it acts. A
 //! command that asks yes or no hands
 //! `ask` its body instead, which answers 0 for yes and 1 for no, saying
@@ -47,7 +48,7 @@ use serde_json::{Value, json};
 pub use environment::Environment;
 pub use failure::{Exit, Failure};
 pub use flags::{Colour, Format, Shared};
-pub use help::{Asked, AsksHelp, Bare, Help, Names, Short, Tab};
+pub use help::{Asked, AsksHelp, Bare, Help, Names, Refuses, Short, Tab};
 pub use ink::{Ink, Pen};
 pub use layout::{Align, Room, Row};
 pub use wait::Wait;
@@ -310,6 +311,9 @@ pub fn run_question(
         Some(Err(failure)) => return failed(&context, environment, &failure),
         None => {}
     }
+    if let Some(failure) = stray_option(help, walked.as_ref(), &context.args) {
+        return failed(&context, environment, &failure);
+    }
     if let Some(walked) = walked {
         context.args = walked.words;
     }
@@ -318,6 +322,63 @@ pub fn run_question(
         Ok(false) => ended(&context, (Exit::Failed, None), "no", String::new()),
         Err(failure) => failed(&context, environment, &failure),
     }
+}
+
+/// What refuses an option the leaf the words reached doesn't take, before
+/// the leaf starts: one that neither it nor a level on the way down to it
+/// declares, so no command refuses its own in words of its own
+/// (docs/commands.md, A Wrong Word). Nothing is refused where the command
+/// reads the words its own way: past a subcommand that hands them on, in
+/// a command that hands on every word, at a level that only lists its
+/// commands, and in a stand-in that reads another program's options.
+fn stray_option(
+    help: &Help,
+    walked: Option<&tree::Walked<'_>>,
+    args: &[String],
+) -> Option<Failure> {
+    let lone = [help];
+    let (levels, ours, mut typed) = match walked {
+        Some(walked) => {
+            let ours = walked.handed.and_then(|at| args.get(..=at));
+            (
+                walked.chain.as_slice(),
+                ours.unwrap_or(args),
+                walked.typed.clone(),
+            )
+        }
+        None if help.hands_on.is_some() => return None,
+        None => (&lone[..], args, vec![help.name.clone()]),
+    };
+    let deepest = levels.last()?;
+    let lists = deepest.subs.is_empty() && !deepest.commands.is_empty();
+    if lists || levels.iter().any(|level| level.refuses == Refuses::Itself) {
+        return None;
+    }
+    let flag = tree::untaken(help, levels, ours)?;
+    // The leaf's own come first, then each level's above it. The shared
+    // ones are offered where one is near, and never listed: help does.
+    let own: Vec<&str> = levels
+        .iter()
+        .rev()
+        .flat_map(|level| &level.options)
+        .flat_map(|entry| tree::flag_names(&entry.name))
+        .collect();
+    let shared = help.shared_options();
+    let shared = shared
+        .iter()
+        .flat_map(|entry| tree::flag_names(&entry.name));
+    let every: Vec<&str> = own.iter().copied().chain(shared).collect();
+    let path: Vec<&str> = levels.iter().map(|level| level.name.as_str()).collect();
+    let path = path.join(" ");
+    let failure = if levels.iter().any(|level| !level.says_words) {
+        flags::unknown_unsaid("option", flag, &every)
+    } else if flags::nearest(flag, &every).is_some() {
+        flags::no_option(&path, flag, &every)
+    } else {
+        flags::no_option(&path, flag, &own)
+    };
+    typed.push("--help".to_owned());
+    Some(failure.try_this(typed.join(" ")))
 }
 
 /// A run that ends done having printed only what the kit itself answers:

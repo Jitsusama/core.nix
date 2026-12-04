@@ -488,7 +488,7 @@ fn a_flag_is_read_wherever_it_stands() {
         "a mistyped flag after the folder wasn't refused: {told:?}"
     );
     assert!(
-        String::from_utf8_lossy(&told.stderr).contains("knows no --hear"),
+        String::from_utf8_lossy(&told.stderr).contains("a-call-is-on takes no --hear"),
         "the refusal doesn't name the mistyped flag: {told:?}"
     );
     let told = world.told(&["--", world.runtimes()]);

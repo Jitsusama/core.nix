@@ -228,7 +228,7 @@ mod tests {
             ("--socket= --vocabulary w.json", "--socket needs a value"),
             (
                 "--socket c.sock --vocabulary w.json --colour",
-                "no option called --colour",
+                "clipboard-history takes no --colour",
             ),
             (
                 "--socket c.sock --vocabulary w.json --kep 5",

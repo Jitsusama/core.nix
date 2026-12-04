@@ -159,7 +159,7 @@ fn an_option_it_doesnt_take_is_refused_naming_the_nearest() {
 
     assert_eq!(ran.status.code(), Some(64), "{}", text(&ran.stderr));
     assert!(
-        text(&ran.stderr).contains("no option called --bild")
+        text(&ran.stderr).contains("changed-checks takes no --bild")
             && text(&ran.stderr).contains("did you mean --build?"),
         "it didn't name the option it meant: {}",
         text(&ran.stderr)

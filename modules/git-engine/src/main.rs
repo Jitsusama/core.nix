@@ -255,6 +255,9 @@ fn help() -> Help {
         "git-engine -s 1 -u 1",
         "serves gitstatusd's protocol on stdin, as the prompt starts it",
     )
+    // The prompt types gitstatusd's line, `-s 1 -u 1` and more, which
+    // the engine reads and mostly passes over, so its options are its own.
+    .reads_its_options()
     .option("--once DIR", "answers once for DIR, its fields as facts")
     // Declared so the kit leaves it on the line: the prompt starts the
     // engine with it, and with a value the kit's own `-v` doesn't take.
