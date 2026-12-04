@@ -5016,8 +5016,48 @@ would name sessions elsewhere. It names nothing, and one naming
 anything is refused, as is a process below no hold here. The node's log
 says which hold read them, never what they held. Asked after a
 presence, it is refused. `mycelium cells` refuses a read whose realm
-isn't the one it asked of, and says a machine named there as its cell,
-since no node's socket answers more.
+isn't the one it asked of, and, where it reads no more than these, says
+a machine named there as its cell, since no socket answers more.
+
+A room's session reads the realm through the worker socket as well,
+since it has no node socket to ask. A connection opening with
+`"Sessions"`, `"Machines"`, `"Builders"` or `{"Place": {...}}`, each
+the line the node's own socket takes, is answered as that socket
+answers it, `{"Ok": {"Sessions": [...]}}` and so on, and takes those
+four again until it hangs up. Any other line on it is answered
+`{"Err": "not a read of the realm: ..."}`, which closes it. A placement
+asked there counts nothing, and is held to the machines an agent in the
+hold's fence may run on. A connection opening with the daemon
+interface's `hello` speaks that interface for the kinds `mycelium
+cells` lists, `team`, `session`, `machine`, `receptor`, `builder`,
+`formed` and `woven`, and for `health`: any other kind is refused as
+unknown, and `steer`, `update` and `carry` are refused. Nothing asked
+so starts, ends or steers anything. Asked after a presence, each is
+refused.
+
+Who reads is judged as an end is, by the hold the kernel shows the
+connection's process below here, never by what it says. As the node
+starts a hold it writes the fence it started it in to `<id>.fenced`
+beside the hold's record, `"none"`, `"fence"` or `"strict"`, and it
+reads that back only where its sessions run as an account of their own,
+UID being another than the node's, since there no session can write
+the folder of holds. There a hold started in no fence, or in the agent
+fence, reads the realm. A strict hold, which reads strangers' text; a
+hold whose fence the node never said, as one held since before nodes
+said it; and every hold where sessions run as the node's own account
+are refused in one line saying why, `{"Err": "why"}` or the daemon
+interface's `refused`, which closes the connection, and still read
+their own machine's cells with `Cells`. The node's log says which hold
+read what, never what it held.
+
+`mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`
+and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET` names where
+no socket is named with `--socket` and no node's socket is there.
+`cells` reads this machine's first, which names the node's realm, then
+the realm's, and draws this machine's alone where the realm's is
+refused. The others name no realm in what they answer, so they are
+asked of it only where `MYCELIUM_REALM`, which the node tells every
+program it holds, names the realm asked or isn't set.
 
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender
