@@ -14,10 +14,88 @@ use std::sync::{Arc, Mutex};
 /// What a worker socket answers a hold that may not read the realm.
 const REFUSED: &str = r#"{"Err":"it reads its own machine's cells alone"}"#;
 
+/// What a worker socket's node from before it read the realm answers a
+/// read of it.
+const OLDER: &str = r#"{"Err":"not an ask of the worker socket: unknown variant `Sessions`, expected one of `Presence`, `Cells`"}"#;
+
+/// How the node behind a stand-in worker socket answers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Node {
+    /// It lets the hold that asks read the realm.
+    Whole,
+    /// It refuses it the realm, saying why beside its own machine's cells.
+    Alone,
+    /// It was started before it read the realm there, and says nothing of
+    /// how far a hold reads.
+    Older,
+    /// It says the hold reads the realm, then hangs up on its read of it.
+    Breaks,
+}
+
+/// The session of skiff's every stand-in holds, and tern's, which only a
+/// read of the realm lists.
+const HERE: &str = r#"{"key":"session:HERE01","id":"01a1","address":"HERE01","title":"Here","state":"busy","machine":"skiff","groups":[]}"#;
+const FAR: &str = r#"{"key":"session:FAR001","id":"02f9","address":"FAR001","title":"Far","state":"busy","machine":"tern","groups":[]}"#;
+
+/// What the stand-in answers `line`, or nothing where it hangs up.
+fn answer(node: Node, line: &str) -> Option<String> {
+    let skiff = r#"{"name":"skiff","state":"ready"}"#;
+    let whole = node == Node::Whole;
+    if line == r#"{"Cells":{}}"# {
+        let reach = match node {
+            Node::Whole | Node::Breaks => r#","whole":true"#,
+            Node::Alone => r#","alone":"its hold runs in the strict fence""#,
+            Node::Older => "",
+        };
+        return Some(format!(
+            r#"{{"Ok":{{"Cells":{{"realm":"work","sessions":[{HERE}],"machines":[{skiff}]{reach}}}}}}}"#
+        ));
+    }
+    if node == Node::Older {
+        return Some(OLDER.to_owned());
+    }
+    // The daemon interface, as a read of the cells speaks it: its hello,
+    // then a list of each kind, every ask with an id.
+    if line.contains(r#""ask":"#) {
+        if !whole {
+            return None;
+        }
+        let id = line
+            .split(r#""id":"#)
+            .nth(1)
+            .and_then(|rest| rest.split([',', '}']).next())
+            .unwrap_or("0");
+        let records = if line.contains(r#""kind":"session""#) {
+            format!("{HERE},{FAR}")
+        } else if line.contains(r#""kind":"machine""#) {
+            format!(r#"{skiff},{{"name":"tern","state":"ready"}}"#)
+        } else {
+            String::new()
+        };
+        return Some(if line.contains(r#""ask":"hello""#) {
+            format!(r#"{{"id":{id},"version":1,"domain":"node","state":"answering","kinds":{{}}}}"#)
+        } else {
+            format!(r#"{{"id":{id},"records":[{records}],"took":0}}"#)
+        });
+    }
+    Some(match line {
+        r#""Sessions""# if whole => r#"{"Ok":{"Sessions":[]}}"#.to_owned(),
+        r#""Machines""# if whole => r#"{"Ok":{"Machines":[]}}"#.to_owned(),
+        r#""Builders""# if whole => r#"{"Ok":{"Builders":[]}}"#.to_owned(),
+        _ => REFUSED.to_owned(),
+    })
+}
+
 /// A worker socket under `home`, answering each read of the realm as a
 /// node's own socket does where `whole`, and refusing each where not,
 /// with every line it was asked, a connection's first marked `>`.
 fn worker(home: &Path, whole: bool) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
+    worker_of(home, if whole { Node::Whole } else { Node::Alone })
+}
+
+/// A worker socket under `home` whose node answers as `node` says, with
+/// every line it was asked, a connection's first marked `>`.
+fn worker_of(home: &Path, node: Node) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -39,23 +117,8 @@ fn worker(home: &Path, whole: bool) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
                     .expect("what was asked")
                     .push(format!("{mark}{line}"));
                 mark = "";
-                let answer = match line.as_str() {
-                    r#"{"Cells":{}}"# => {
-                        r#"{"Ok":{"Cells":{"realm":"work","sessions":[],"machines":[]}}}"#
-                    }
-                    r#""Sessions""# if whole => r#"{"Ok":{"Sessions":[]}}"#,
-                    r#""Machines""# if whole => r#"{"Ok":{"Machines":[]}}"#,
-                    r#""Builders""# if whole => r#"{"Ok":{"Builders":[]}}"#,
-                    // The daemon interface's hello, refused as a read is:
-                    // once, and hung up on.
-                    hello if hello.contains(r#""ask":"hello""#) => {
-                        let _ = writeln!(
-                            writing,
-                            r#"{{"error":{{"code":"refused","message":"no"}},"id":0}}"#
-                        );
-                        break;
-                    }
-                    _ => REFUSED,
+                let Some(answer) = answer(node, &line) else {
+                    break;
                 };
                 if writeln!(writing, "{answer}").is_err() {
                     break;
@@ -70,7 +133,14 @@ fn worker(home: &Path, whole: bool) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
 /// node's socket is, told the worker socket at `worker` and that it is
 /// held in `realm`, as a node tells each program it holds.
 fn mycelium(home: &Path, worker: &Path, realm: &str, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+    told(home, worker, Some(realm), args)
+}
+
+/// `mycelium` asked `args` as [`mycelium`] asks them, told it is held in
+/// `realm`, or told no realm at all.
+fn told(home: &Path, worker: &Path, realm: Option<&str>, args: &[&str]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    command
         .args(["--realm", "work"])
         .args(args)
         .env("HOME", home)
@@ -78,10 +148,12 @@ fn mycelium(home: &Path, worker: &Path, realm: &str, args: &[&str]) -> Output {
         .env("XDG_STATE_HOME", home.join("s"))
         .env_remove("AGENTS_RUNTIME_DIR")
         .env("MYCELIUM_WORKER_SOCKET", worker)
-        .env("MYCELIUM_REALM", realm)
-        .stdin(Stdio::null())
-        .output()
-        .expect("mycelium runs")
+        .env_remove("MYCELIUM_REALM")
+        .stdin(Stdio::null());
+    if let Some(realm) = realm {
+        command.env("MYCELIUM_REALM", realm);
+    }
+    command.output().expect("mycelium runs")
 }
 
 /// What `mycelium` held in `work` did and printed, asked `args`.
@@ -137,30 +209,105 @@ fn a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket() {
         !ran.status.success() && taken(&asked).is_empty(),
         "a realm other than the one it was told is held in: {ran:?}"
     );
+    // Told no realm, nothing says the socket's node is of the one asked.
+    for args in [&["sessions"][..], &["machines"], &["balance"], &["place"]] {
+        let ran = told(home.path(), &worker, None, args);
+        assert!(
+            !ran.status.success() && taken(&asked).is_empty(),
+            "{args:?} of a realm it wasn't told it is held in: {ran:?}"
+        );
+    }
 }
 
 // A strict hold, and any the node can't say the fence of, is refused the
 // realm and still reads its own machine's cells (#719), so its cells are
-// drawn from those rather than failing.
+// drawn from those rather than failing, and the command says why.
 #[test]
 fn cells_refused_the_realm_are_read_of_this_machine_alone() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, asked) = worker(home.path(), false);
     let (ran, printed) = read(home.path(), &worker, &["cells", "-o", "json"]);
     assert!(
-        ran.status.success() && printed.is_empty(),
-        "this machine's cells, of which the stand-in holds none: {ran:?}"
+        ran.status.success() && printed.contains("HERE01") && printed.contains("skiff"),
+        "this machine's cells are drawn: {ran:?}"
     );
-    let asked = taken(&asked);
+    let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
-        asked.first().map(String::as_str) == Some(r#">{"Cells":{}}"#)
-            && asked.last().is_some_and(|last| last.contains("hello")),
-        "this machine's, whose answer names the realm, then the realm's: {asked:?}"
+        said.contains("this machine's cells alone: its hold runs in the strict fence"),
+        "and it says they are this machine's alone, and why: {said}"
+    );
+    assert_eq!(
+        taken(&asked),
+        [r#">{"Cells":{}}"#],
+        "this machine's, whose answer says how far its hold reads, and no more"
     );
     let (ran, printed) = read(home.path(), &worker, &["sessions"]);
     assert_eq!(
         printed.trim(),
         REFUSED,
         "a read refused prints why, as a node's refusal prints: {ran:?}"
+    );
+}
+
+// The realm's cells, read through a worker socket that lets its hold read
+// them: this machine's first, whose answer names the realm and says so,
+// then the realm's on a connection of its own.
+#[test]
+fn cells_of_the_realm_are_read_through_a_worker_socket_that_lets_its_hold() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), true);
+    let (ran, printed) = read(home.path(), &worker, &["cells", "-o", "json"]);
+    assert!(
+        ran.status.success()
+            && ["HERE01", "FAR001", "skiff", "tern"]
+                .iter()
+                .all(|cell| printed.contains(cell)),
+        "the realm's cells, another machine's among them: {ran:?}"
+    );
+    assert!(ran.stderr.is_empty(), "with nothing more to say: {ran:?}");
+    let asked = taken(&asked);
+    assert!(
+        asked.first().map(String::as_str) == Some(r#">{"Cells":{}}"#)
+            && asked
+                .get(1)
+                .is_some_and(|hello| hello.starts_with('>') && hello.contains("hello")),
+        "this machine's, then the realm's on its own connection: {asked:?}"
+    );
+}
+
+// A read of the realm that fails is an error, as on a node's own socket:
+// one machine's cells in its place would pass for the realm's (council on
+// #778).
+#[test]
+fn a_read_of_the_realms_cells_that_fails_is_never_this_machines_in_its_place() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, _) = worker_of(home.path(), Node::Breaks);
+    let (ran, printed) = read(home.path(), &worker, &["cells", "-o", "json"]);
+    assert!(
+        !ran.status.success() && printed.is_empty(),
+        "it fails, drawing nothing: {ran:?}"
+    );
+}
+
+// A room's node still running a build from before it read the realm
+// there answers each read as an ask it doesn't know. The command says to
+// restart it, and cells are still this machine's.
+#[test]
+fn a_node_from_before_it_read_the_realm_is_said_to_want_a_restart() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, _) = worker_of(home.path(), Node::Older);
+    for args in [&["sessions"][..], &["place"]] {
+        let (ran, printed) = read(home.path(), &worker, args);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && printed.is_empty() && said.contains("restart it"),
+            "{args:?} fails, saying what to do: {ran:?}"
+        );
+    }
+    let (ran, printed) = read(home.path(), &worker, &["cells", "-o", "json"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success() && printed.contains("HERE01") && said.contains("restart it"),
+        "its cells are this machine's, and it says why: {ran:?}"
     );
 }
