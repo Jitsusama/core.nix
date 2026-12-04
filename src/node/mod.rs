@@ -1196,13 +1196,21 @@ fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
 /// to one it didn't choose for that alone, and still goes where none
 /// cuts one. Only this node weighs that; none it asks hears it.
 fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
-    let zoned = asked.zone.as_deref().is_some_and(cut::is_a_zone);
-    if !zoned || asked.work.prefers.contains(&Need::Trees) {
+    if !rather_a_cutter(asked) {
         return std::borrow::Cow::Borrowed(&asked.work);
     }
     let mut work = asked.work.clone();
     work.prefers.push(Need::Trees);
     std::borrow::Cow::Owned(work)
+}
+
+/// Whether this node would rather `asked` went to a machine cutting
+/// trees than it prefers itself: where it carries a zone a cut may be
+/// given and doesn't prefer one already, which it weighs where it names
+/// it. Among offers to make that is weighed after the price
+/// ([`placement::to_make`]).
+fn rather_a_cutter(asked: &Start) -> bool {
+    asked.zone.as_deref().is_some_and(cut::is_a_zone) && !asked.work.prefers.contains(&Need::Trees)
 }
 
 /// `asked`, the person's start past room, as it is asked of the cloud:
@@ -12359,14 +12367,14 @@ impl<S: Store> Shared<S> {
         }
         let who = self.asker_of_a_make().await;
         let offer = self
-            .offer_to_make(&placed_as(&asked), misses, fence)
+            .offer_to_make(&asked.work, rather_a_cutter(&asked), misses, fence)
             .await?;
         self.start_made_of(asked, &offer, &who, fence).await
     }
 
     /// The cheapest offer a machine may be made of for `work`, asked in
     /// the fence `fence`, which `misses` say no machine of the realm
-    /// takes.
+    /// takes, one cutting trees where `zoned` and at no greater price.
     ///
     /// # Errors
     ///
@@ -12374,6 +12382,7 @@ impl<S: Store> Shared<S> {
     async fn offer_to_make(
         &self,
         work: &Work,
+        zoned: bool,
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
     ) -> Result<Offer, String> {
@@ -12383,7 +12392,7 @@ impl<S: Store> Shared<S> {
         offers.offers = self
             .offered_on_ground(offers.offers, fence)
             .map_err(|why| format!("nowhere: {}, and {why}", placement::said(misses)))?;
-        placement::to_make(work, &offers.offers, &self.machines())
+        placement::to_make(work, zoned, &offers.offers, &self.machines())
             .map_err(|offered| nothing_offered(misses, &offered, &offers.unanswered))
             .cloned()
     }
@@ -12559,12 +12568,12 @@ impl<S: Store> Shared<S> {
             .cloned()
             .collect();
         let machines = self.machines();
-        let judged = placed_as(&asked).into_owned();
-        if let Ok(offer) = placement::to_make(&judged, &free, &machines) {
+        let zoned = rather_a_cutter(&asked);
+        if let Ok(offer) = placement::to_make(&asked.work, zoned, &free, &machines) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;
         }
-        match placement::to_make(&judged, &offers, &machines) {
+        match placement::to_make(&asked.work, zoned, &offers, &machines) {
             Ok(costs) => Err(format!(
                 "{nowhere}; and {} from {} would, but costs {} {} an hour, so say it may cost",
                 costs.shape, costs.provider, costs.costs.hourly, costs.costs.currency

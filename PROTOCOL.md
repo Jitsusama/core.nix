@@ -3707,7 +3707,10 @@ doubled `/` and none ending it; any other, or a start no launcher runs, starts a
 before. The node placing a start carrying such a zone would rather a
 machine declaring `trees`, after every preference the start names and
 below its tier, so it still goes where none declares one; among offers
-to make, only at no greater price. It weighs what a machine declares,
+to make, only at no greater price, offers costing nothing being one
+price whatever currency each names. A start preferring `"trees"` itself
+has it weighed where it names it, above the price, as any preference.
+It weighs what a machine declares,
 so one running the start with no launcher still begins it where it
 would have. The start asked of the machine chosen doesn't carry that
 preference, and `"Place"` and `"PlaceToStart"`, which carry no zone,

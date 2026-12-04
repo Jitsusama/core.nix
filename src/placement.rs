@@ -1360,9 +1360,13 @@ fn placement(work: &Work, mut judged: Vec<Judged>, chosen: Option<usize>) -> Pla
 /// The offer to make a machine of for `work`, where no machine of the
 /// realm takes it, judged by the facts each promises: of those that would
 /// take it, the one no taint would rather not have, then that meets the
-/// most preferences, earliest most, then the cheapest an hour, then by
-/// name, so one ask answers the same as the next. Otherwise each offer
-/// with why not, named as its shape from its provider.
+/// most preferences, earliest most, then the cheapest an hour, any that
+/// costs nothing as cheap as any other, then, where the work carries a
+/// zone it would rather a tree cut for (`zoned`), one cutting trees, then
+/// by name, so one ask answers the same as the next. A tree the work
+/// prefers itself is weighed among its preferences, where it names it.
+/// Otherwise each offer with why not, named as its shape from its
+/// provider.
 ///
 /// # Errors
 ///
@@ -1373,6 +1377,7 @@ fn placement(work: &Work, mut judged: Vec<Judged>, chosen: Option<usize>) -> Pla
 /// network none of the person's own `machines` reach.
 pub fn to_make<'a>(
     work: &Work,
+    zoned: bool,
     offers: &'a [Offer],
     machines: &[Machine],
 ) -> Result<&'a Offer, Vec<Miss>> {
@@ -1387,27 +1392,23 @@ pub fn to_make<'a>(
             (judged, offer)
         })
         .collect();
-    // A machine cutting trees is rather had only at no greater price, so
-    // the preference a zoned start carries never buys a dearer machine.
-    let weighed = |one: &Judged| {
-        let (trees, others): (Vec<_>, Vec<_>) = work
-            .prefers
-            .iter()
-            .zip(&one.preferred)
-            .partition(|(need, _)| **need == Need::Trees);
-        let met = |said: Vec<(&Need, &bool)>| said.into_iter().map(|(_, met)| *met).collect();
-        (met(others), met(trees))
-    };
+    // A zone's tree is rather had only at no greater price, so it never
+    // buys a dearer machine; offers costing nothing are one price, as no
+    // rate between two currencies is known here.
     let chosen = judged
         .iter()
         .filter(|(one, _)| one.hard.is_empty())
         .min_by_key(|(one, offer)| {
-            let (others, trees): (Vec<bool>, Vec<bool>) = weighed(one);
+            let cuts = offer
+                .facts
+                .declared
+                .as_ref()
+                .is_some_and(|declared| declared.trees.is_some());
             (
                 !one.rather_not.is_empty(),
-                Reverse(others),
-                offer.costs.order(),
-                Reverse(trees),
+                Reverse(one.preferred.clone()),
+                (!offer.costs.free()).then(|| offer.costs.order()),
+                Reverse(zoned && cuts),
                 one.name.clone(),
             )
         });
@@ -4238,13 +4239,14 @@ pub(crate) mod tests {
     fn a_machine_is_made_only_for_work_that_names_a_worker() {
         let offers = [offer("open", "0.0", None, &["aquifer"])];
         let realm = [machine("skiff", "linux", 0, &["home", "internet"])];
-        let Err(misses) = to_make(&needing(Vec::new()), &offers, &realm) else {
+        let Err(misses) = to_make(&needing(Vec::new()), false, &offers, &realm) else {
             panic!("work naming nothing has no worker made for it")
         };
         assert_eq!(misses[0].because, [worker_refuses()], "saying why");
         assert!(
             to_make(
                 &needing(vec![Need::Reach("internet".to_owned())]),
+                false,
                 &offers,
                 &realm
             )
@@ -4254,6 +4256,7 @@ pub(crate) mod tests {
         assert_eq!(
             to_make(
                 &needing(vec![Need::Reach("aquifer".to_owned())]),
+                false,
                 &offers,
                 &realm
             )
@@ -4293,21 +4296,21 @@ pub(crate) mod tests {
         ];
         let mut work = needing(vec![Need::Reach("work".to_owned())]);
         assert_eq!(
-            to_make(&work, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
             Ok("small"),
             "of the two that reach what it needs, the cheaper, by amount and not by how it is written"
         );
 
         work.lasts = Some(jiff::SignedDuration::from_hours(2));
         assert_eq!(
-            to_make(&work, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
             Ok("large"),
             "not one that would end before the work does, and one living exactly as long will do"
         );
 
         work.needs.push(Need::Accelerator(AcceleratorKind::Gpu));
         work.needs.push(Need::Machine("skiff".to_owned()));
-        let Err(misses) = to_make(&work, &offers, &[]) else {
+        let Err(misses) = to_make(&work, false, &offers, &[]) else {
             panic!("no offer promises a gpu, and none is a machine already named");
         };
         assert_eq!(
@@ -4486,14 +4489,14 @@ pub(crate) mod tests {
         let offers = [offer("large", "1.16", Some(43_200), &["work"])];
         let mut work = needing(vec![Need::Cloud]);
         assert_eq!(
-            to_make(&work, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
             Ok("large"),
             "whatever a provider makes is in the cloud, and the need names it"
         );
 
         work.lasts = Some(jiff::SignedDuration::from_hours(12));
         assert_eq!(
-            to_make(&work, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
             Ok("large"),
             "one that lives exactly as long as the work will do"
         );
@@ -4656,8 +4659,9 @@ pub(crate) mod tests {
     }
 
     // #774 round 2 F18, F23 and F26: among offers to make, a machine
-    // cutting trees is rather had only at no greater price, so the
-    // preference never buys a dearer machine.
+    // cutting trees is rather had for a zone only at no greater price, so
+    // the zone never buys a dearer machine (#775 F2: its preference is no
+    // longer one of the work's).
     #[test]
     fn an_offer_cutting_trees_is_made_only_at_no_greater_price() {
         let cutting = |shape: &str, hourly: &str| {
@@ -4667,14 +4671,13 @@ pub(crate) mod tests {
             });
             one
         };
-        let mut work = needing(vec![Need::Reach("work".to_owned())]);
-        work.prefers.push(Need::Trees);
+        let work = needing(vec![Need::Reach("work".to_owned())]);
         let dearer = [
             offer("a-plain", "0.50", None, &["work"]),
             cutting("the-cutter", "3.00"),
         ];
         assert_eq!(
-            to_make(&work, &dearer, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, true, &dearer, &[]).map(|chosen| chosen.shape.as_str()),
             Ok("a-plain"),
             "never a dearer machine for its tree"
         );
@@ -4683,7 +4686,7 @@ pub(crate) mod tests {
             cutting("the-cutter", "0.50"),
         ];
         assert_eq!(
-            to_make(&work, &even, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, true, &even, &[]).map(|chosen| chosen.shape.as_str()),
             Ok("the-cutter"),
             "at the same price, the one cutting its tree"
         );
