@@ -35,7 +35,7 @@ const AGAIN: Duration = Duration::from_secs(10);
 /// unit's whole run is bounded at ten minutes (`TimeoutStartSec`), so a
 /// file left by a run killed past that, its process number since given to
 /// another, holds nothing.
-const TEST_LONGEST: Duration = Duration::from_secs(10 * 60);
+const TEST_LONGEST: Duration = Duration::from_mins(10);
 
 /// Whether a call is on, from what the thread hears.
 pub struct Calls {

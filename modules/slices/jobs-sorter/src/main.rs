@@ -2978,41 +2978,7 @@ fn returned(
 
 fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure> {
     let wrongly = |why: &str| cli::wrongly("jobs-sorter", why);
-    let mut settings = Settings {
-        under: Vec::new(),
-        homes: Vec::new(),
-        keep: Vec::new(),
-        jobs: "jobs.slice/jobs.service".into(),
-        busy_ms: 500,
-        ticks: 2,
-        every: Duration::from_millis(1000),
-        split: Vec::new(),
-        no_real_time: Vec::new(),
-        quick: Vec::new(),
-        quick_names: Vec::new(),
-        by_quest: Vec::new(),
-        quests: None,
-        tiers: None,
-        parents: None,
-        tier_order: tiers::Order::default(),
-        background: None,
-        low_weight: 10,
-        weigh: Vec::new(),
-        revive: None,
-        orchestrators: None,
-        door: None,
-        ceiling: None,
-        spare: Vec::new(),
-        calls: None,
-        test_call: None,
-        calls_elsewhere: None,
-        niri: None,
-        hosts: None,
-        conversations: None,
-        slots: None,
-        sessions: None,
-        sends: Vec::new(),
-    };
+    let mut settings = unset();
     while let Some(flag) = args.next() {
         let mut value = || {
             args.next()
@@ -3080,6 +3046,45 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
     paired(settings)
 }
 
+/// The settings before any flag is read.
+fn unset() -> Settings {
+    Settings {
+        under: Vec::new(),
+        homes: Vec::new(),
+        keep: Vec::new(),
+        jobs: "jobs.slice/jobs.service".into(),
+        busy_ms: 500,
+        ticks: 2,
+        every: Duration::from_millis(1000),
+        split: Vec::new(),
+        no_real_time: Vec::new(),
+        quick: Vec::new(),
+        quick_names: Vec::new(),
+        by_quest: Vec::new(),
+        quests: None,
+        tiers: None,
+        parents: None,
+        tier_order: tiers::Order::default(),
+        background: None,
+        low_weight: 10,
+        weigh: Vec::new(),
+        revive: None,
+        orchestrators: None,
+        door: None,
+        ceiling: None,
+        spare: Vec::new(),
+        calls: None,
+        test_call: None,
+        calls_elsewhere: None,
+        niri: None,
+        hosts: None,
+        conversations: None,
+        slots: None,
+        sessions: None,
+        sends: Vec::new(),
+    }
+}
+
 /// The settings, refused when a flag is given without the one it needs.
 fn paired(settings: Settings) -> Result<Settings, Failure> {
     let wrongly = |why: &str| cli::wrongly("jobs-sorter", why);
@@ -3106,6 +3111,13 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
     {
         return Err(wrongly(
             "--conversations ranks a host's conversations' units beside --hosts, by --slots",
+        ));
+    }
+    // The test call is heard beside the calls pw-dump hears, and alone
+    // would brake nothing, unseen.
+    if settings.test_call.is_some() && settings.calls.is_none() {
+        return Err(wrongly(
+            "--test-call is heard beside --calls' pw-dump, and none is given",
         ));
     }
     // A ceiling that nothing's wait could bring down would only ever rise.
@@ -3223,6 +3235,21 @@ mod settings_tests {
         ] {
             assert!(parsed(wrong).is_err(), "{wrong} was taken");
         }
+    }
+
+    #[test]
+    fn the_test_call_is_heard_only_beside_the_calls() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let got = parsed("--calls /bin/pw-dump --test-call /run/user/1000/test-call")
+            .expect("the test call beside the calls");
+        assert_eq!(
+            got.test_call.as_deref(),
+            Some(Path::new("/run/user/1000/test-call"))
+        );
+        assert!(
+            parsed("--test-call /run/user/1000/test-call").is_err(),
+            "the test call was taken with no calls to hear it beside"
+        );
     }
 
     #[test]
