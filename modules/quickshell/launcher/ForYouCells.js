@@ -143,8 +143,16 @@ function noticeCell(notice, held) {
 // Another program's naming a cell stays in Desktop alone, so none is
 // listed twice; one from a session gone is in no list, as all pi's were,
 // but on screen, resting or put away, and one read or gone by is in none.
+// One from a session Joel can't act on from here (`among.reachable`,
+// Sessions.qml's, as Waiting.js's reachable judges a want), as one whose
+// machine is out of reach or a room's with no way in, joins nothing, as
+// its want waits on nobody here: a press on its row goes nowhere, and it
+// joins again the moment there's a way. Given no judge, only one whose
+// machine is out of reach (PiSource.js's `reachable`) is left off.
 function joining(notices, held, wanting, among) {
     const off = among?.putOff ?? {};
+    const reachable = typeof among?.reachable === "function" ? among.reachable
+        : session => session.reachable !== false;
     const gone = notice => Boolean(notice.left) && notice.left !== "dismissed";
     return (Array.isArray(notices) ? notices : []).filter(notice => {
         if (notice === null || typeof notice !== "object" || notice.app !== "pi"
@@ -153,7 +161,7 @@ function joining(notices, held, wanting, among) {
             return false;
         }
         const cell = noticeCell(notice, held);
-        return cell !== null && noticeCell(notice, wanting) === null
+        return cell !== null && reachable(cell) && noticeCell(notice, wanting) === null
             && off[String(cell.address).toUpperCase()] !== true;
     });
 }

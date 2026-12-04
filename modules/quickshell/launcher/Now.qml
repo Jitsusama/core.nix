@@ -2743,7 +2743,8 @@ Provider {
     readonly property var cellNotices: {
         const joined = provider.source("notices") ? Cells.joining(latelyNotices,
             [].concat(Sessions.running ?? [], Sessions.parked ?? []), wantingHeard,
-            { putOff: Sessions.putOff }) : [];
+            { putOff: Sessions.putOff, reachable: Sessions.reachable
+                ? session => Sessions.reachable(session) : undefined }) : [];
         cellNoticesKept.held = Cells.alike(cellNoticesKept.held, joined);
         return cellNoticesKept.held;
     }
