@@ -233,13 +233,24 @@ impl<'a> Session<'a> {
     }
 
     /// How it stands among the others, given who has something Joel can
-    /// do now and the machine's queue.
+    /// do now and the machine's queue: needing him only where it `asks`.
     pub fn stands(self, joel_can: &JoelCan, jobs: &[Value]) -> Stands {
         standing::state(
             self.presence(),
-            asks_joel(self.presence(), joel_can),
+            self.asks(joel_can),
             in_line(jobs, self.id()).is_some(),
         )
+    }
+
+    /// Whether its want is Joel's to act on now: truly his (`asks_joel`),
+    /// and one he can act on from here (`actionable`). One he can't stands
+    /// as it would wanting nothing, since nothing he presses reaches it
+    /// (Joel, 2026-12-02 18:53: "we can't have things waiting on me that i
+    /// can't interact with"), so its row says, leads with, ranks and acts as
+    /// that, and Home's summary and the networks' counts count it so, as
+    /// the shell's For You and bell leave it out.
+    pub fn asks(self, joel_can: &JoelCan) -> bool {
+        self.actionable() && asks_joel(self.presence(), joel_can)
     }
 
     /// The kind of want it has, whoever the want is put to, such as
@@ -267,16 +278,10 @@ impl<'a> Session<'a> {
     /// so it wears his mark, counts, ranks and sorts first and is never
     /// folded away, though its acts stay a parked one's
     /// (`standing::acts`); else as it stands. One he can't act on from here
-    /// (`actionable`) stands as it would wanting nothing, since nothing he
-    /// presses reaches it (Joel, 2026-12-02 18:53: "we can't have things
-    /// waiting on me that i can't interact with"), so Home's summary, its
-    /// row and the networks' counts say what the shell's For You and bell do.
+    /// stands as it would wanting nothing (`asks`).
     pub fn stands_to_joel(self, joel_can: &JoelCan, jobs: &[Value]) -> Stands {
-        if !self.actionable() {
-            return self.stands_wanting_nothing(jobs);
-        }
         match self.stands(joel_can, jobs) {
-            Stands::Parked if asks_joel(self.presence(), joel_can) => Stands::Needs,
+            Stands::Parked if self.asks(joel_can) => Stands::Needs,
             stands => stands,
         }
     }
@@ -623,12 +628,20 @@ mod tests {
             Stands::Parked,
             "one out of reach stands as it would wanting nothing, words to join it or not"
         );
+        // Running with words to join it, so only its reach keeps it off.
         let busy = json!({"wants": {"kind": "approval"}, "busy": true});
-        let running = json!({"presence": busy, "state": "unreachable", "here": false});
+        let mut running = json!({"presence": busy, "state": "unreachable", "here": false,
+            "attach": ["mycelium", "attach", "r"]});
         assert_eq!(
             Session(&running).stands_to_joel(&can(&[]), &[]),
             Stands::Working,
             "one running out of reach stands as working"
+        );
+        running["state"] = json!("running");
+        assert_eq!(
+            Session(&running).stands_to_joel(&can(&[]), &[]),
+            Stands::Needs,
+            "the same in reach waits on Joel"
         );
     }
 

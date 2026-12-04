@@ -304,7 +304,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let address = session.address();
     let (title, folder) = session.named();
     let quest = session.quest();
-    let asks = session::asks_joel(presence, known.joel_can);
+    let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
     let note = match said("/wants/said").filter(|wants| asks && !wants.is_empty()) {
         Some(wants) => wants.to_owned(),
@@ -906,6 +906,32 @@ mod tests {
         let row = made(&record, Place::default(), &given());
         assert_eq!(row.note, "skiff, out of reach");
         assert!(row.gone, "out of reach, it does nothing");
+    }
+
+    #[test]
+    fn a_want_joel_cant_reach_is_said_counted_and_acted_on_as_wanting_nothing() {
+        let mut record = working();
+        record["presence"]["wants"] = json!({"kind": "approval", "said": "May I push?"});
+        record["here"] = json!(false);
+        record["machine"] = json!("skiff");
+        record["attach"] = json!(["mycelium", "attach", "P"]);
+        let shown = |record: &Value| {
+            let row = made(record, Place::default(), &given());
+            format!(
+                "{}:{}:{}:{}",
+                row.state,
+                row.counts_as(),
+                row.waits_on_joel,
+                row.note.contains("May I push?")
+            )
+        };
+        assert_eq!(shown(&record), "needs:needs:true:true", "one Joel can join");
+        record["state"] = json!("unreachable");
+        assert_eq!(
+            shown(&record),
+            "working:working:false:false",
+            "out of reach it says, ranks and counts as working, its ask unsaid"
+        );
     }
 
     #[test]

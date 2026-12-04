@@ -3936,12 +3936,10 @@ Singleton {
         .map(session => String(session.address)).sort().join(" ")
     // Said as each is left off and as each is no longer, back in reach or no longer asking, by
     // address, so a machine that flaps says only what moved rather than the whole list again.
-    property var unreachedSaid: []
+    property string unreachedSaid: ""
     onUnreachedChanged: {
-        const now = unreached === "" ? [] : unreached.split(" ");
-        const left = now.filter(address => !unreachedSaid.includes(address));
-        const back = unreachedSaid.filter(address => !now.includes(address));
-        unreachedSaid = now;
+        const { left, back } = Waiting.moved(unreachedSaid, unreached);
+        unreachedSaid = unreached;
         if (left.length > 0)
             console.info("sessions: left off what waits on Joel, out of his reach: "
                 + left.join(" "));
