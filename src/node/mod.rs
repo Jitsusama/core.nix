@@ -12986,6 +12986,16 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its start stopped: {error}"))?
         .map_err(|error| format!("it didn't start: {error}"))?;
+        // Said beside the hold, so what it reads on the worker socket is
+        // judged by the fence this node started it in, never by what its
+        // session says of itself ([`worker`]).
+        let started_in = fence.unwrap_or(crate::declared::Kind::None);
+        if let Err(error) = hold::say_fenced(&self.held, &held, started_in) {
+            said!(
+                "the fence {held} started in couldn't be said beside it, so it reads the realm \
+                 as a strict hold does: {error}"
+            );
+        }
         Ok(Response::Started(Started {
             folder,
             attach: start::attach_here(&self.realm, &held),
@@ -35784,6 +35794,35 @@ esac
             started.folder != theirs && !words.contains("FENCED="),
             "where sessions run as the node's account, it starts as ever: {words}"
         );
+    }
+
+    // A room's session reads the realm through the worker socket only
+    // from a hold its node started looser than strict (worker/reads.rs).
+    // Nothing the session says of itself proves that, and the book of
+    // starts names no fence for a start a person relayed, so the node
+    // says the fence it started each hold in beside the hold, where only
+    // its own account writes.
+    #[tokio::test]
+    async fn a_start_on_a_room_says_the_fence_it_started_in_beside_its_hold() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        link.held = dir.path().join("held");
+        fs::create_dir(&link.held).expect("its folder of holds");
+        // Over a link its key proved, in the agent fence the start
+        // declares; over one no key proved, strict.
+        for (proven, said) in [(true, "\"fence\""), (false, "\"strict\"")] {
+            let started = match link.relayed_over("tern", fenced.clone(), proven).await {
+                Ok(Response::Started(started)) => started,
+                other => panic!("a start on skiff starts: {other:?}"),
+            };
+            let beside = link.held.join(format!("{}.fenced", started.held));
+            assert_eq!(
+                fs::read_to_string(&beside).ok().as_deref(),
+                Some(said),
+                "the fence {} started in, as its node says it",
+                beside.display()
+            );
+        }
     }
 
     // A room declaring how to cut a tree cuts one for the zone a start

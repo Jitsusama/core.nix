@@ -5079,8 +5079,77 @@ would name sessions elsewhere. It names nothing, and one naming
 anything is refused, as is a process below no hold here. The node's log
 says which hold read them, never what they held. Asked after a
 presence, it is refused. `mycelium cells` refuses a read whose realm
-isn't the one it asked of, and says a machine named there as its cell,
-since no node's socket answers more.
+isn't the one it asked of, and, where it reads no more than these, says
+a machine named there as its cell, since no socket answers more.
+
+A room's session reads the realm through the worker socket as well,
+since it has no node socket to ask. A connection opening with
+`"Sessions"`, `"Machines"`, `"Builders"` or `{"Place": {...}}`, each
+the line the node's own socket takes, is answered as that socket
+answers it, `{"Ok": {"Sessions": [...]}}` and so on, and takes those
+four again until it hangs up. Any other line on it is answered
+`{"Err": "not a read of the realm: ..."}`, which closes it. A placement
+asked there counts nothing, is kept in no placements log, and is held
+to the machines an agent in the hold's fence may run on. A connection
+opening with the daemon interface's `hello` speaks that interface for
+the kinds `mycelium cells` lists, `team`, `session`, `machine`,
+`receptor`, `builder`, `formed` and `woven`, and for `health`, which
+says that the node answers and nothing of its sources: any other kind
+is refused as unknown, and `steer`, `update` and `carry` are refused.
+Nothing asked so starts, ends or steers anything. Asked after a
+presence, each is refused.
+
+Who reads is judged as an end is, by the hold the kernel shows the
+connection's process below here, never by what it says, and only while
+that process is the one that connected: the node reads when it started
+as the connection opens and again once all else is judged, and refuses
+one whose start differs or can't be read, since a process's number is
+taken again once it ends. As the node starts a hold it writes the fence
+it started it in to `<id>.fenced` beside the hold's record, `"none"`,
+`"fence"` or `"strict"`, and it reads that back only where it is the
+node's word alone: where its sessions run as an account of their own,
+UID being another than the node's, and the file, the folder of holds
+and each folder and link on the way to it from the root belong to the
+node's account or one trusted to declare the machine's fences and let
+no other account write, but for a folder that keeps each account to
+what it made, as `/tmp` does. There a hold started in no fence, or in
+the agent fence, reads the realm. A presence sent from a hold that
+says its session runs strict, or names a fence the node can't read,
+has the node write `"strict"` there; one that says no fence claims
+nothing. What the file says only ever tightens, so a hold reads no
+looser from then on than any session in it has said, whether or not
+that session is still present. A strict hold, which reads strangers'
+text; a hold whose fence the node never said, as one held
+since before nodes said it; and every hold where sessions run as the
+node's own account are refused in one line saying why, `{"Err": "why"}`
+or the daemon interface's `refused`, which closes the connection, and
+still read their own machine's cells with `Cells`, whose answer says
+which it is: `"whole": true` beside the cells where the hold reads the
+realm, and `"alone": "why"` where it doesn't; a node from before this
+says neither. A hold is judged once, on its connection's first line,
+and reads for as long as that connection stays and the file says what
+it said then: once a session there has said strict, whether or not its
+presence was taken, the connection's next read is refused, a kind it
+lists is unknown to it, and a watch it holds is sent each record as
+gone and no more. Every fence on a room runs as the one worker account,
+so code a strict hold gets a fenced hold's program to run reads as the
+fenced hold does. The node's log
+says which hold read and what it first asked, why one was refused, and
+that a session said strict, each at most once a minute, never what it
+held; where the fence's file isn't the node's word alone the log says
+which path and how, and the hold is told only that it isn't.
+
+`mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`
+and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET` names where
+no socket is named with `--socket` and no node's socket is there.
+`cells` reads this machine's first, which names the node's realm and
+says how far the hold reads, then the realm's where it reads it whole,
+failing where that read fails; where it doesn't, it draws this
+machine's alone and says why on its standard error. The others name no
+realm in what they answer, so they are asked of it only where
+`MYCELIUM_REALM`, which the node tells every program it holds, names
+the realm asked. Where the node was started before it answered these,
+`sessions` and `place` fail saying to restart it.
 
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender

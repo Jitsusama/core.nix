@@ -6,10 +6,11 @@
 //! kept, so a worker reaches its own quest and peers by address and
 //! steers nothing. Its starts are a lane sprouted below the hold it runs
 //! in ([`sprout`]) and a builder borrowed of the machine that made it
-//! ([`lend`]), each asked by the session the kernel's word names.
+//! ([`lend`]), each asked by the session the kernel's word names, and it
+//! reads its own machine's cells ([`cells`]), or, from a hold the node
+//! started looser than strict on a room, the realm ([`reads`]).
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -25,38 +26,6 @@ use crate::mesh;
 use crate::record::Message;
 use crate::store::Store;
 use crate::wire::{Event, Started};
-
-/// Where a node takes its worker machine's sessions, and whose.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Worker {
-    /// The socket, in a folder no account but the node's, or the
-    /// system's, may change.
-    pub socket: PathBuf,
-    /// The account whose processes it answers; no other is.
-    pub uid: u32,
-}
-
-impl Worker {
-    /// The socket each program the node holds is told to speak through:
-    /// this one, where it answers the account the node runs as, which is
-    /// the account every program the node starts runs as; none where it
-    /// answers another, since it would refuse them.
-    #[must_use]
-    pub fn told_to_starts(&self) -> Option<PathBuf> {
-        // The kernel names a connecting process by its effective account.
-        (self.uid == rustix::process::geteuid().as_raw()).then(|| self.socket.clone())
-    }
-
-    /// Whether the sessions its node starts run as this account rather
-    /// than the node's own, as a room's fence runs them (9R6RA6's image,
-    /// whose launcher runs each as `worker`), so none of them opens the
-    /// node's own socket, which only the node's account may. A machine
-    /// naming its node's own account here keeps nothing apart.
-    #[must_use]
-    pub fn keeps_starts_apart(&self) -> bool {
-        self.uid != rustix::process::geteuid().as_raw()
-    }
-}
 
 /// How far from the node's clock a message's time may be, in
 /// milliseconds: its sender stamps it as it writes it, a moment before.
@@ -141,11 +110,16 @@ enum Said {
     Started(Started),
     /// The cells of this machine: the node's realm, and its records of
     /// the sessions here and of this machine, as the daemon interface
-    /// lists them.
+    /// lists them; and whether the hold that asked reads the realm
+    /// whole ([`reads`]), or why it reads this machine `alone`.
     Cells {
         realm: String,
         sessions: Vec<Value>,
         machines: Vec<Value>,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        whole: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        alone: Option<String>,
     },
 }
 
@@ -276,10 +250,16 @@ pub(super) async fn serve<S: Store>(
         let _ = write(&mut writing, &refused).await;
         return;
     };
+    // When it started, read before it says anything, so a process that
+    // later takes its number isn't read as it ([`reads`]).
+    let client = (pid, super::started_at(Some(pid), &shared.processes));
     let mut lines = BufReader::new(reading).lines();
     let Ok(Some(line)) = lines.next_line().await else {
         return;
     };
+    if let Some(read) = reads::First::of(&line) {
+        return reads::keep(read, &shared, client, lines, writing).await;
+    }
     match serde_json::from_str::<Asked>(&line) {
         Ok(Asked::Presence { presence }) => {
             let present = Present {
@@ -287,6 +267,7 @@ pub(super) async fn serve<S: Store>(
                 holdings: &holdings,
                 id: holdings.open(pid),
                 pid,
+                started: client.1,
             };
             present.keep(presence, lines, writing).await;
         }
@@ -335,7 +316,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::Cells(named)) => {
-            let reply = cells::here(&shared, pid, &named);
+            let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::Lend(asked)) => {
@@ -360,6 +341,8 @@ struct Present<'a, S: Store> {
     id: u64,
     /// The process the kernel names at the connection's other end.
     pid: i32,
+    /// When that process started, as read when it connected.
+    started: Option<u64>,
 }
 
 impl<S: Store> Present<'_, S> {
@@ -400,6 +383,9 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Sprout(_) | Asked::Lend(_)) => {
                         Err("a sprout or a lend is asked on a connection of its own".to_owned())
                     }
+                    Err(_) if reads::First::of(&line).is_some() => {
+                        Err("a watch or a read is asked on a connection of its own".to_owned())
+                    }
                     Err(error) => Err(format!("not an ask of the worker socket: {error}")),
                 };
                 // The end is answered before it begins, since the session
@@ -427,6 +413,8 @@ impl<S: Store> Present<'_, S> {
     /// Holds `presence` as this connection's, in place of any it held,
     /// unless its session or a name it answers to is another's.
     fn be(&self, presence: Value) -> Reply {
+        // Before anything refuses it: what it says of its fence holds.
+        reads::latch(self.shared, (self.pid, self.started), &presence);
         let holding = holding_of(&presence)?;
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);
@@ -789,11 +777,13 @@ impl Watch {
 mod cells;
 mod lend;
 mod own;
+mod reads;
 mod socket;
 mod sprout;
 
 pub(super) use sprout::end_orphans;
 
+pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};
 
 #[cfg(test)]

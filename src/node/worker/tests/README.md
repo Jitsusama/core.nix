@@ -8,3 +8,9 @@ area, each a module of `tests.rs` that shares its helpers:
   over the link it dialled, answers as it started it, and refuses a lend
   for another quest, one asked wrongly, or one where it borrows from no
   machine.
+- `reads.rs`: the realm a room's session reads. A hold the node started
+  looser than strict reads every session and machine, where work would
+  go and what a read of the cells lists, each as the node's own socket
+  answers, and steers nothing; a strict hold, one whose fence the node
+  never said, and one beside its node's own account read their own
+  machine's cells alone.

@@ -31,8 +31,8 @@ use super::outcome::{self, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::{
-    GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, ending, gone, next,
-    parked, reached, socket, steers, turn, wake,
+    GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, ending, fenced, gone,
+    next, parked, reached, socket, steers, turn, wake,
 };
 use crate::node;
 use crate::record::Window;
@@ -405,6 +405,8 @@ struct Files {
     reached: PathBuf,
     /// Where an end asked for is marked just before the program is told.
     ending: PathBuf,
+    /// Where its node says, once it holds, which fence it started it in.
+    fenced: PathBuf,
 }
 
 impl Files {
@@ -420,6 +422,7 @@ impl Files {
             parked: parked(dir, id),
             reached: reached(dir, id),
             ending: ending(dir, id),
+            fenced: fenced(dir, id),
         };
         files.take_away();
         files
@@ -453,6 +456,7 @@ impl Files {
             &self.parked,
             &self.reached,
             &self.ending,
+            &self.fenced,
         ] {
             let _ = fs::remove_file(left);
         }
@@ -3246,6 +3250,9 @@ mod tests {
             steers(dir, id),
             gone(dir, id),
             reached(dir, id),
+            // The fence a node said an earlier hold as this id started in
+            // would let this one read as that one did.
+            dir.join(format!("{id}.fenced")),
         ];
         for file in &left {
             fs::write(file, "harbour-background").expect("a file written");
