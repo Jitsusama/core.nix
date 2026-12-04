@@ -367,8 +367,9 @@ impl Rates {
 pub struct Pace {
     began: Instant,
     rates: Rates,
-    /// Behind a lock of its own, so a call program taking its time holds
-    /// up only the link that asked it, and the rest go on the last answer.
+    /// Behind a lock of its own, which a link due to ask only tries: while
+    /// a call program takes its time, only the link asking it waits, and
+    /// every other goes on the last answer.
     presence: Mutex<Box<dyn Presence>>,
     state: Mutex<State>,
 }
@@ -389,12 +390,12 @@ impl Pace {
             began: Instant::now(),
             rates,
             presence: Mutex::new(presence),
+            // The person is taken as there until first told, so the line
+            // stays theirs while a call program can't yet say.
             state: Mutex::new(State {
-                allowance: rates
-                    .away
-                    .map(|per_minute| Allowance::new(per_minute, Duration::ZERO)),
+                allowance: Some(Allowance::new(rates.here, Duration::ZERO)),
                 asked_at: None,
-                here: false,
+                here: true,
             }),
         }
     }
@@ -415,9 +416,9 @@ impl Pace {
 
     /// How long a send of `bytes` at `now`, since the pace began, waits.
     fn owed_at(&self, bytes: u64, now: Duration) -> Duration {
-        // The link that finds the person due to be asked claims the asking,
-        // and asks with the state let go, so the others send meanwhile on
-        // the last answer rather than wait on a call program.
+        // The link that finds the person due to be asked asks with the
+        // state let go, so the others send meanwhile on the last answer
+        // rather than wait on a call program.
         let due = {
             let mut state = self.state();
             let due = state
@@ -428,14 +429,21 @@ impl Pace {
             }
             due
         };
-        let here = due.then(|| {
-            // A link that panicked while asking left the presence as it
-            // was, so the next asks it as it stands.
-            self.presence
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .here()
-        });
+        let here = if due {
+            match self.presence.try_lock() {
+                Ok(mut presence) => Some(presence.here()),
+                // A link that panicked while asking left the presence as it
+                // was, so this one asks it as it stands.
+                Err(std::sync::TryLockError::Poisoned(poisoned)) => {
+                    Some(poisoned.into_inner().here())
+                }
+                // Another link is still asking, so this one goes on the
+                // last answer rather than wait on it.
+                Err(std::sync::TryLockError::WouldBlock) => None,
+            }
+        } else {
+            None
+        };
         let mut state = self.state();
         if let Some(here) = here {
             // What one rate owed is let go as the other begins, so the
@@ -805,20 +813,25 @@ mod tests {
             move || pace.owed_at(1, at(0))
         });
         asking.recv().expect("the first link asks");
-        // While the first is still asking, a second goes on the answer
-        // before it, away and so unpaced. The bound is a guard against a
-        // hang, not a time judged.
+        // While the first is still asking, and past the second it would
+        // be asked again, a second link goes on the answer before it: the
+        // person there until told, so at their rate. It earned a second's
+        // 100 by then, so a minute's worth goes and the next waits out
+        // the rest of that minute. The bound is a guard against a hang,
+        // not a time judged.
         let (said, saying) = mpsc::channel();
         thread::spawn({
             let pace = Arc::clone(&pace);
-            move || said.send(pace.owed_at(1_000_000, at(0)))
+            move || said.send((pace.owed_at(RATE, at(2)), pace.owed_at(1, at(2))))
         });
         let second = saying.recv_timeout(Duration::from_mins(1));
         answer
-            .send(true)
+            .send(false)
             .expect("the first link waits on its answer");
+        // Told the person is away, with no away rate, the first goes
+        // unpaced.
         assert_eq!(first.join().expect("the first link"), Duration::ZERO);
-        assert_eq!(second, Ok(Duration::ZERO));
+        assert_eq!(second, Ok((Duration::ZERO, at(59))));
     }
 
     #[test]
