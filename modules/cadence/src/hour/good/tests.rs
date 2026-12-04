@@ -84,6 +84,7 @@ const AT_MOST: &[(&str, f64)] = &[
     (measures::rounds::KEY, measures::rounds::TARGET),
     ("rounds-past-five-fixed-nothing:#6372", 5.0),
     ("merge-to-on", 18.0),
+    (measures::HELD_BY_A_HOLD, 18.0),
     ("commit-to-merge", 20.0),
     ("apps:launcher-open", 50.0),
     ("clean:core:long-files", 0.0),

@@ -86,6 +86,11 @@ const PLACEMENT: &str = "KP0L6A";
 /// here alone so the hour and its measures read the one record.
 const SWITCHES: &str = "integration/switches.jsonl";
 
+/// Where the switches' owner writes a hold on core's switches while it
+/// stands, under the state folder, removing it when the hold lifts
+/// (16V6F4, 4 December).
+const CORE_HELD: &str = "integration/core-held.json";
+
 /// code-health's hourly read, under the state folder, named here alone so
 /// its measures and the notes on their targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
@@ -740,6 +745,93 @@ fn quarantine(core: &Path) -> Option<String> {
     quarantine::on(&git, "main")
 }
 
+/// Merge to on from the tick's `card`, drawn at `at`, a hold on core's
+/// switches under `state_home` charged to its holder (see
+/// `measures::merge_to_on`). `kept` remembers the hold from hour to hour:
+/// when it was lifted, the switch in the `switches` journal that moved
+/// core off its rev, and whether that switch has been charged to it, so
+/// it is charged once, whether it lands before the file goes or in the
+/// hour after, and a switch from before it began never is. A switch once
+/// seen stays seen, so an hour that reads the journal as empty doesn't
+/// stand the hold again; and the hold is kept while its file stands, and
+/// then until no card can hold its merges or show its switch. A file the
+/// disk won't give, or that doesn't read as a hold, leaves what was seen
+/// standing, rather than read as lifted, and says so on merge to on: the
+/// writer may be caught rewriting it, or may write it in a shape this
+/// doesn't read.
+fn merge_to_on(
+    state_home: &Path,
+    card: &str,
+    at: i64,
+    switches: &str,
+    kept: &mut Kept,
+    now: i64,
+) -> Vec<Measure> {
+    let path = state_home.join(CORE_HELD);
+    let read = match fs::read_to_string(&path) {
+        Ok(text) => measures::CoreHold::read(&text)
+            .map(Some)
+            .ok_or_else(|| "it doesn't read as a hold".to_owned()),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.to_string()),
+    };
+    let stands = !matches!(read, Ok(None));
+    let mut unread = None;
+    match read {
+        // The same hold written again, its reason changed, keeps what was
+        // charged to it.
+        Ok(Some(file)) => match kept.core_held.as_mut() {
+            Some(seen) if seen.file.same(&file) => {
+                seen.file = file;
+                seen.lifted = None;
+            }
+            _ => kept.core_held = Some(measures::Hold::standing(file)),
+        },
+        Ok(None) => {
+            if let Some(seen) = kept.core_held.as_mut() {
+                seen.lifted.get_or_insert(now);
+            }
+        }
+        Err(why) => {
+            eprintln!(
+                "cadence: the hold on core's switches at {} can't be read, so the hold last \
+                 seen stands: {why}",
+                path.display()
+            );
+            unread = Some(why);
+        }
+    }
+    // The switch that moved core off the held rev lifted it, whatever its
+    // file still says.
+    if let Some(seen) = kept.core_held.as_mut() {
+        seen.moved = seen
+            .file
+            .moved(switches)
+            .into_iter()
+            .chain(seen.moved)
+            .min();
+        if let Some(moved) = seen.moved {
+            seen.lifted = Some(seen.lifted.map_or(moved, |lifted| lifted.min(moved)));
+        }
+    }
+    let mut measured = measures::merge_to_on(card, NET_RULES, kept.core_held.as_ref(), at);
+    let shown = measures::card_median(card, "Merge to on").is_some();
+    if let Some(seen) = kept.core_held.as_mut() {
+        seen.carried |= shown && seen.carried_by(at);
+    }
+    kept.core_held = kept
+        .core_held
+        .take()
+        .filter(|seen| stands || seen.remembered_at(now));
+    if let (Some(why), Some(on)) = (unread, measured.first_mut()) {
+        on.behind.push(format!(
+            "the hold on core's switches in {CORE_HELD} can't be read ({why}), so the hold \
+             last seen, if any, stands"
+        ));
+    }
+    measured
+}
+
 /// Reads every measure from the machine: the orchestrator's misses and
 /// asks, the work system's findings on the mesh, the net's quarantine,
 /// reverts and results, the tick's card, the three mains, code health's
@@ -815,7 +907,10 @@ fn gather(
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);
-    all.extend(measures::merge_to_on(&card_text, NET_RULES));
+    let drawn = card_drawn(folder).unwrap_or(now);
+    all.extend(merge_to_on(
+        state_home, &card_text, drawn, &switches, kept, now,
+    ));
     let fetched = &mut kept.fetched;
     all.extend(measures::unlocked(&core, checkouts, now, BUMPS, fetched));
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
@@ -1024,12 +1119,17 @@ fn midnight_ms(now: i64, zone: &TimeZone) -> i64 {
 /// both read it, and neither may repeat a stopped tick's waits.
 pub fn fresh_card(folder: &Path, now: i64) -> String {
     let card = folder.join("card.txt");
-    let drawn = fs::metadata(&card)
+    let text = fs::read_to_string(&card).unwrap_or_default();
+    measures::card_if_fresh(text, card_drawn(folder), now)
+}
+
+/// When the tick last drew its card under `folder`, in seconds.
+fn card_drawn(folder: &Path) -> Option<i64> {
+    fs::metadata(folder.join("card.txt"))
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .and_then(|d| i64::try_from(d.as_secs()).ok());
-    measures::card_if_fresh(fs::read_to_string(&card).unwrap_or_default(), drawn, now)
+        .and_then(|d| i64::try_from(d.as_secs()).ok())
 }
 
 /// Each quest's folder the harness keeps on this machine.
@@ -1828,6 +1928,298 @@ mod tests {
             config_home(home, Some("/etc/xdg-t".into())),
             PathBuf::from("/etc/xdg-t"),
             "an absolute XDG_CONFIG_HOME wasn't the config folder"
+        );
+    }
+
+    const HELD_AT: i64 = 1_796_400_000;
+    const WAITING: &str = "Merge to on (target median 18): none.\n  not on yet: #1 90 min\n";
+    const SWITCHED: &str = "Merge to on (target median 18): median 40, p90 40, max 40 min (n 1).\n";
+
+    /// A scratch state folder with 16V6F4's hold on core's switches at
+    /// 48cbfcc2, begun `begun` seconds before `HELD_AT`, and the path of
+    /// its file.
+    fn held(begun: i64) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().expect("a folder for the test");
+        let file = dir.path().join(CORE_HELD);
+        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
+        let since = Timestamp::from_second(HELD_AT - begun).expect("a moment");
+        let hold = serde_json::json!({"rev": "48cbfcc2", "by": "16V6F4", "why": "w",
+            "since": since.to_string()});
+        fs::write(&file, hold.to_string()).expect("the hold");
+        (dir, file)
+    }
+
+    /// The hold `held(3600)` writes at `file` written again for `why`, its
+    /// start in Eastern time.
+    fn write_hold(file: &Path, why: &str) {
+        let since = Timestamp::from_second(HELD_AT - 3600)
+            .expect("a moment")
+            .display_with_offset(jiff::tz::offset(-5))
+            .to_string();
+        let hold = serde_json::json!({"rev": "48cbfcc2", "by": "16V6F4", "why": why,
+            "since": since});
+        fs::write(file, hold.to_string()).expect("the hold");
+    }
+
+    /// A line of the switches journal: a switch at `at` that put core at
+    /// `core`.
+    fn switch_to(at: i64, core: &str) -> String {
+        let at = Timestamp::from_second(at).expect("a moment");
+        format!(
+            "{}\n",
+            serde_json::json!({"at": at.to_string(), "revs": {"core": core}})
+        )
+    }
+
+    /// The hour reading `card`, drawn at `drawn`, and `switches` under
+    /// `state` at `now`, its kept state saved and read back as between
+    /// hours, by each measure's key, figure and owner.
+    fn an_hour(
+        state: &Path,
+        card: &str,
+        switches: &str,
+        kept: &mut Kept,
+        (drawn, now): (i64, i64),
+    ) -> Vec<(String, f64, String)> {
+        let measured = merge_to_on(state, card, drawn, switches, kept, now);
+        *kept = serde_json::from_value(serde_json::to_value(&*kept).expect("kept as json"))
+            .expect("kept read back");
+        measured
+            .into_iter()
+            .map(|m| (m.key, m.now, m.owner))
+            .collect()
+    }
+
+    /// A measure by key, figure and owner, for comparing with `an_hour`'s.
+    fn owed(key: &str, now: f64, owner: &str) -> (String, f64, String) {
+        (key.to_owned(), now, owner.to_owned())
+    }
+
+    /// A hold's file is charged to its holder while it stands, and a file
+    /// the disk won't give, or that doesn't read, isn't read as it lifting,
+    /// and merge to on says it couldn't read it.
+    #[test]
+    fn a_hold_is_charged_while_its_file_stands_or_cant_be_read() {
+        let (dir, file) = held(3600);
+        let mut kept = Kept::default();
+        let split = [
+            owed("merge-to-on", 30.0, NET_RULES),
+            owed(measures::HELD_BY_A_HOLD, 60.0, "16V6F4"),
+        ];
+        let lifted = |kept: &Kept| kept.core_held.as_ref().map(|seen| seen.lifted);
+        let at = (HELD_AT, HELD_AT);
+        assert_eq!(
+            an_hour(dir.path(), WAITING, "", &mut kept, at),
+            split,
+            "a standing hold's hour wasn't charged to its holder"
+        );
+        fs::write(&file, "{\"rev\": \"48c").expect("a hold caught mid-write");
+        let torn = merge_to_on(dir.path(), WAITING, HELD_AT, "", &mut kept, HELD_AT + 60);
+        assert!(
+            torn[0]
+                .behind
+                .last()
+                .is_some_and(|line| line.contains("can't be read")),
+            "merge to on didn't say the hold's file couldn't be read: {:?}",
+            torn[0].behind
+        );
+        assert_eq!(
+            (torn.len(), lifted(&kept)),
+            (2, Some(None)),
+            "a hold file that didn't read was taken as lifted"
+        );
+        fs::remove_file(&file).expect("the hold lifted");
+        fs::create_dir(&file).expect("a file the disk won't give");
+        assert_eq!(
+            (
+                an_hour(dir.path(), WAITING, "", &mut kept, at),
+                lifted(&kept)
+            ),
+            (split.to_vec(), Some(None)),
+            "a hold file that couldn't be read was taken as lifted"
+        );
+        fs::remove_dir(&file).expect("the hold lifted");
+        an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT + 600));
+        let past = HELD_AT + 600 + measures::LIFTED_FOR + 60;
+        assert_eq!(
+            an_hour(dir.path(), WAITING, "", &mut kept, (past, past)),
+            [owed("merge-to-on", 90.0, NET_RULES)],
+            "a hold whose file went with no switch still held past what the card can hold"
+        );
+    }
+
+    /// A switch from before a hold began, or one that kept core at the held
+    /// rev, carried nothing it held, so its median is merge to on's.
+    #[test]
+    fn a_switch_that_didnt_move_core_past_a_hold_is_merge_to_ons() {
+        let (dir, _file) = held(1200);
+        for switches in [
+            switch_to(HELD_AT - 1800, "9f00aa11"),
+            switch_to(HELD_AT - 600, "48cbfcc2aaaa"),
+        ] {
+            let mut kept = Kept::default();
+            assert_eq!(
+                an_hour(
+                    dir.path(),
+                    SWITCHED,
+                    &switches,
+                    &mut kept,
+                    (HELD_AT, HELD_AT)
+                ),
+                [owed("merge-to-on", 40.0, NET_RULES)],
+                "a switch that didn't move core off the held rev since it began was the holder's"
+            );
+            assert!(
+                kept.core_held.as_ref().is_some_and(|seen| !seen.carried),
+                "a switch that carried nothing past the hold used up its charge"
+            );
+        }
+    }
+
+    /// The switch that moves core off the held rev, before the hold's file
+    /// goes or in the hour after, is charged to the hold once: a second
+    /// run that reads it again, or a rewrite of the same hold, charges it
+    /// no more, and a later switch is merge to on's.
+    #[test]
+    fn a_switch_on_either_side_of_a_holds_lift_is_charged_to_it_once() {
+        let (dir, file) = held(3600);
+        let mut kept = Kept::default();
+        an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT));
+        fs::remove_file(&file).expect("the hold lifted");
+        assert_eq!(
+            an_hour(
+                dir.path(),
+                WAITING,
+                "",
+                &mut kept,
+                (HELD_AT + 2400, HELD_AT + 3000)
+            ),
+            [
+                owed("merge-to-on", 0.0, NET_RULES),
+                owed(measures::HELD_BY_A_HOLD, 90.0, "16V6F4")
+            ],
+            "a card drawn before the lift was noticed didn't give the holder its wait"
+        );
+        let mut switches = switch_to(HELD_AT + 3300, "9f00aa11");
+        let charged = [owed(measures::HELD_BY_A_HOLD, 40.0, "16V6F4")];
+        let at = |seconds| (HELD_AT + seconds, HELD_AT + seconds);
+        assert_eq!(
+            an_hour(dir.path(), WAITING, &switches, &mut kept, at(3600)),
+            [
+                owed("merge-to-on", 10.0, NET_RULES),
+                owed(measures::HELD_BY_A_HOLD, 80.0, "16V6F4")
+            ],
+            "a hold whose file went before its switch wasn't lifted when the file went"
+        );
+        assert_eq!(
+            an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(3600)),
+            charged,
+            "the switch the hour after the lift wasn't charged to the hold"
+        );
+        assert_eq!(
+            an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(3900)),
+            Vec::<(String, f64, String)>::new(),
+            "a second run charged the hold's switch again, to someone"
+        );
+        switches.push_str(&switch_to(HELD_AT + 6900, "cccc3333"));
+        assert_eq!(
+            an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(7200)),
+            [owed("merge-to-on", 40.0, NET_RULES)],
+            "a later switch was taken for the one that carried core past the hold"
+        );
+        an_hour(dir.path(), WAITING, &switches, &mut kept, at(9000));
+        assert!(
+            kept.core_held.is_none(),
+            "a hold was kept past what the card can hold"
+        );
+        let (dir, file) = held(3600);
+        let mut kept = Kept::default();
+        let switches = switch_to(HELD_AT - 300, "9f00aa11");
+        assert_eq!(
+            an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(0)),
+            charged,
+            "a switch before the hold's file went wasn't charged to the hold"
+        );
+        write_hold(&file, "relanding now");
+        assert_eq!(
+            an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(300)),
+            Vec::<(String, f64, String)>::new(),
+            "the same hold written again with another reason was charged its switch again"
+        );
+        let past = 300 + measures::LIFTED_FOR + 60;
+        assert_eq!(
+            an_hour(dir.path(), WAITING, &switches, &mut kept, at(past)),
+            [owed("merge-to-on", 90.0, NET_RULES)],
+            "a hold whose file stood after a switch moved core past it still held"
+        );
+        assert_eq!(
+            an_hour(dir.path(), WAITING, "", &mut kept, at(past)),
+            [owed("merge-to-on", 90.0, NET_RULES)],
+            "a journal read as empty stood again a hold whose file outlived its switch"
+        );
+    }
+
+    /// A new hold at the same rev, from a later start, isn't the one
+    /// charged before, so the switch carrying core past it is charged to it.
+    #[test]
+    fn a_new_hold_at_the_same_rev_is_charged_its_own_switch() {
+        let (dir, file) = held(3600);
+        let mut kept = Kept::default();
+        let at = |seconds| (HELD_AT + seconds, HELD_AT + seconds);
+        let mut switches = switch_to(HELD_AT - 300, "9f00aa11");
+        let charged = [owed(measures::HELD_BY_A_HOLD, 40.0, "16V6F4")];
+        an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(0));
+        switches.push_str(&switch_to(HELD_AT + 600, "48cbfcc2"));
+        let since = Timestamp::from_second(HELD_AT + 900).expect("a moment");
+        let again = serde_json::json!({"rev": "48cbfcc2", "by": "16V6F4",
+            "since": since.to_string()});
+        fs::write(&file, again.to_string()).expect("the hold again");
+        switches.push_str(&switch_to(HELD_AT + 1500, "cccc3333"));
+        assert_eq!(
+            an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(1800)),
+            charged,
+            "a new hold at the same rev was taken for the one charged before"
+        );
+    }
+
+    /// A hold that carried its switch is remembered while a card may still
+    /// show that switch, though its lift is past, so a later run doesn't
+    /// give the switch to merge to on.
+    #[test]
+    fn a_hold_is_remembered_while_a_card_may_show_its_switch() {
+        let (dir, file) = held(3600);
+        let mut kept = Kept::default();
+        an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT));
+        fs::remove_file(&file).expect("the hold lifted");
+        an_hour(
+            dir.path(),
+            WAITING,
+            "",
+            &mut kept,
+            (HELD_AT + 60, HELD_AT + 60),
+        );
+        let switches = switch_to(HELD_AT + 3960, "9f00aa11");
+        assert_eq!(
+            an_hour(
+                dir.path(),
+                SWITCHED,
+                &switches,
+                &mut kept,
+                (HELD_AT + 4380, HELD_AT + 4860)
+            ),
+            [owed(measures::HELD_BY_A_HOLD, 40.0, "16V6F4")],
+            "a switch within the card's hour of a lift wasn't charged to the hold"
+        );
+        assert_eq!(
+            an_hour(
+                dir.path(),
+                SWITCHED,
+                &switches,
+                &mut kept,
+                (HELD_AT + 7560, HELD_AT + 8460)
+            ),
+            Vec::<(String, f64, String)>::new(),
+            "a switch charged to a hold went to merge to on once its lift was past"
         );
     }
 }

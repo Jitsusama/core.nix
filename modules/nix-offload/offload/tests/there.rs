@@ -4449,6 +4449,161 @@ impl Changed {
     }
 }
 
+/// sh as a machine that builds for itself runs what a builder's shell
+/// would have been sent: it keeps the command in `here-was-given` and what
+/// came on its standard input in `here-was-fed`, what it was started with
+/// in `here-had` and the folder its checkout goes under in `here-under`,
+/// prints what the `says` file beside it holds, and exits as the `status`
+/// file beside it says, or is ended by a signal when that says `killed`.
+const SH: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+[ "$1" = -c ] || exit 64
+printf '%s\n' "$2" > "$here/here-was-given"
+env > "$here/here-had"
+ls -ld "$NIX_OFFLOAD_CHECKOUTS" > "$here/here-under" 2>/dev/null
+cat > "$here/here-was-fed"
+cat "$here/says" 2>/dev/null
+[ "$(cat "$here/status")" != killed ] || kill -KILL $$
+exit "$(cat "$here/status")"
+"#;
+
+/// A folder holding git alone, for a `PATH` with no shell on it.
+fn git_alone(folder: &Path) -> PathBuf {
+    let alone = folder.join("git-alone");
+    fs::create_dir(&alone).unwrap();
+    let git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|dir| dir.join("git"))
+        .find(|git| git.exists())
+        .expect("git on PATH");
+    std::os::unix::fs::symlink(fs::canonicalize(git).unwrap(), alone.join("git")).unwrap();
+    alone
+}
+
+#[test]
+fn a_changed_run_here_that_cant_start_ends_as_one_nothing_took() {
+    // Round -000002 of 4 December, F5: the shell not starting ended a
+    // gate 1, the code of checks that failed, where `--run` ended 75.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let path = format!(
+        "{}:{}",
+        changed.bin.display(),
+        git_alone(changed.folder.path()).display()
+    );
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[("PATH", &path)]);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("changed-checks couldn't be run here"),
+        "{ran:?}"
+    );
+    assert!(
+        changed.kept_at(&changed.head).is_empty(),
+        "a run that never started was kept"
+    );
+}
+
+#[test]
+fn a_changed_run_here_passes_on_what_isnt_text_and_waits_for_its_shell() {
+    // F9, F26 and F32: read as text, one byte that isn't UTF-8 ended the
+    // reading with the shell still going, and the gate as one that
+    // couldn't start.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), b"changed  a\n# caf\xe9\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        ran.stdout.ends_with(b"changed  a\n# caf\xe9\n"),
+        "its bytes are passed on as they came: {ran:?}"
+    );
+    let kept = changed.kept_at(&changed.head);
+    assert!(
+        kept.iter()
+            .any(|line| line["printed"] == "changed  a\n# caf\u{fffd}\n"),
+        "the pass is kept with what it named: {kept:?}"
+    );
+
+    // F13: a shell a signal ended vouches for nothing, so nothing's kept.
+    let head = changed.touching("modules/a/home.nix");
+    fs::write(changed.bin.join("status"), "killed").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    assert!(
+        changed.kept_at(&head).is_empty(),
+        "a run a signal ended was kept as passed"
+    );
+}
+
+#[test]
+fn a_machine_that_builds_for_itself_runs_its_changed_checks_here_and_keeps_the_pass() {
+    // On 4 December a cloud machine's gate went nowhere: no builder was
+    // lent it, so the run ended 75, and changed-checks --here kept no
+    // pass for merge-net ready to read.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let given = changed.bin.join("here-was-given");
+
+    // A machine that doesn't say so runs nothing here, as before.
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "it ran here unasked");
+
+    // One that does runs what a builder's shell would have been sent.
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let (ran, sent) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(sent, None, "it was sent to a builder");
+    let ran_here = fs::read_to_string(&given).unwrap();
+    for part in [
+        format!("checkout -q -B nix-offload-changed {}", changed.head),
+        "CHANGED_CHECKS_HERE=1".to_owned(),
+        "nix run .#changed-checks -- --build --no-vm --system x86_64-linux".to_owned(),
+    ] {
+        assert!(ran_here.contains(&part), "{part} in {ran_here}");
+    }
+    assert!(
+        String::from_utf8_lossy(&ran.stdout).contains("changed  a"),
+        "what it named is passed on: {ran:?}"
+    );
+    let kept = changed.kept_at(&changed.head);
+    assert!(
+        kept.iter().any(|line| {
+            line["run"] == serde_json::json!(GATE_KEPT) && line["printed"] == "changed  a\n"
+        }),
+        "the pass is kept with what it named: {kept:?}"
+    );
+
+    // The same run again is answered from what was kept.
+    fs::remove_file(&given).unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(!given.exists(), "a run that passed ran again");
+
+    // A commit GitHub lacks goes to the shell as a bundle, and a run that
+    // fails there fails here, keeping nothing.
+    let head = changed.touching("modules/a/home.nix");
+    fs::write(changed.bin.join("status"), "1").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    let fed = fs::read(changed.bin.join("here-was-fed")).unwrap();
+    assert!(fed.starts_with(b"# v"), "no bundle came on its input");
+    assert!(
+        changed.kept_at(&head).is_empty(),
+        "a failed run was kept as passed"
+    );
+}
+
 #[test]
 fn a_changed_run_a_busy_lent_builder_turns_away_goes_to_the_other() {
     // On 8 November runs queued at one lent builder for an hour while the
@@ -6813,6 +6968,35 @@ fn what_it_starts_is_marked_as_waiting_on_work_elsewhere() {
 }
 
 #[test]
+fn a_machine_that_builds_for_itself_builds_what_no_builder_took_here() {
+    // The net asks each of its builds of `there` with no `--here`, and on
+    // a machine with no builder lent it every one ended 75, built nowhere.
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("offload");
+    fs::create_dir(&offload).unwrap();
+    stand_ins(folder.path(), 255);
+    let given = folder.path().join("nix-was-given");
+
+    let ran = there(folder.path(), &offload);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "it built here unasked");
+
+    let config = folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let ran = there(folder.path(), &offload);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("no builder is lent, so this builds here"),
+        "{ran:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&given).unwrap(),
+        "build --no-link --max-silent-time 3600 -L --keep-going github:o/r/abc#checks.x.a\n"
+    );
+}
+
+#[test]
 fn with_no_builder_or_none_reached_it_builds_nothing_unless_asked_to_build_here() {
     // With no builder lent after midnight on 30 October, `there` built
     // here, beside every other build, at a load of 145.
@@ -8334,6 +8518,168 @@ fn a_run_refuses_a_tree_whose_git_folder_is_another_repositorys() {
         Some(run.head.as_str()),
         "its HEAD went"
     );
+}
+
+#[test]
+fn a_machine_that_builds_for_itself_runs_a_command_here_and_keeps_that_it_ran() {
+    // The net asks each evaluation of `there --run`, and on a machine
+    // with no builder lent it every one ended 75, having run nothing.
+    let run = RunTree::new();
+    fs::remove_file(run.offload.join("store")).unwrap();
+    executable(&run.bin.join("sh"), SH);
+    let given = run.bin.join("here-was-given");
+    let kept = || {
+        fs::read_to_string(run.folder.path().join("nix-offload/passed").join(&run.head))
+            .unwrap_or_default()
+    };
+
+    // A machine that doesn't say so runs nothing here, as before.
+    let ran = run.there(&["--run", "--", "pnpm", "test"], &[]);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "it ran here unasked");
+
+    // One that does runs what a builder's shell would have been sent, in
+    // a checkout of the commit, which GitHub lacks, from its bundle.
+    let config = run.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let ran = run.there(&["--run", "--", "pnpm", "test"], &[]);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(!run.bin.join("ssh-was-given").exists(), "it was sent");
+    let ran_here = fs::read_to_string(&given).unwrap();
+    for part in [
+        format!("checkout -q -B nix-offload-changed {}", run.head),
+        "pnpm test".to_owned(),
+    ] {
+        assert!(ran_here.contains(&part), "{part} in {ran_here}");
+    }
+    let fed = fs::read(run.bin.join("here-was-fed")).unwrap();
+    assert!(fed.starts_with(b"# v"), "no bundle came on its input");
+    assert!(
+        kept().contains(r#""ran":["pnpm","test"]"#),
+        "that it ran is kept: {}",
+        kept()
+    );
+
+    // A command that fails here fails, and nothing more is kept.
+    let before = kept();
+    fs::write(run.bin.join("status"), "3").unwrap();
+    let ran = run.there(&["--run", "--", "pnpm", "lint"], &[]);
+    assert_eq!(ran.status.code(), Some(3), "{ran:?}");
+    assert_eq!(kept(), before, "a failed run was kept");
+
+    // Nor is one a signal ended kept (F13).
+    fs::write(run.bin.join("status"), "killed").unwrap();
+    let ran = run.there(&["--run", "--", "pnpm", "audit"], &[]);
+    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    assert_eq!(kept(), before, "a run a signal ended was kept");
+}
+
+#[test]
+fn a_run_here_gets_a_builders_shell_rather_than_its_callers() {
+    // Round -000002 of 4 December. F28: a caller git ran, a hook, carries
+    // GIT_DIR, and the checkout's git would have read and written the
+    // caller's repository. F24: the checkout's folder was named for the
+    // shell's number in /tmp, which the sessions of one machine share
+    // while each counts its processes from 1.
+    let run = RunTree::new();
+    executable(&run.bin.join("sh"), SH);
+    let config = run.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let (git_dir, index) = (run.tree.join(".git"), run.tree.join(".git/index"));
+    let callers: [(&str, &Path); 3] = [
+        ("GIT_DIR", &git_dir),
+        ("GIT_WORK_TREE", &run.tree),
+        ("GIT_INDEX_FILE", &index),
+    ];
+    // A builder stands, and the machine's own word still wins (F8, F14).
+    let ran = run.there(&["--run", "--", "pnpm", "test"], &callers);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(!run.bin.join("ssh-was-given").exists(), "it was sent");
+    let had = fs::read_to_string(run.bin.join("here-had")).unwrap();
+    for (name, _) in callers {
+        assert!(
+            !had.lines()
+                .any(|line| line.starts_with(&format!("{name}="))),
+            "{name} reached the shell: {had}"
+        );
+    }
+    assert!(
+        had.lines()
+            .any(|line| line.starts_with("GIT_CONFIG_GLOBAL=")),
+        "the account's git settings stay: {had}"
+    );
+    let under = had
+        .lines()
+        .find_map(|line| line.strip_prefix("NIX_OFFLOAD_CHECKOUTS="))
+        .unwrap_or_else(|| panic!("no folder of its own for the checkout: {had}"));
+    let made = fs::read_to_string(run.bin.join("here-under")).unwrap();
+    // Its mode's bits past the account's own, where a folder it's made
+    // in may add a set-group bit: no other may read, write or enter it.
+    assert!(
+        made.starts_with("drwx") && !made[4..10].contains(['r', 'w', 'x']),
+        "its own alone: {made}"
+    );
+    assert!(!Path::new(under).exists(), "{under} outlived the run");
+    let given = fs::read_to_string(run.bin.join("here-was-given")).unwrap();
+    assert!(
+        given.contains("\"${NIX_OFFLOAD_CHECKOUTS:-/tmp}\"/nix-offload-changed-$$/tree"),
+        "the checkout goes under it: {given}"
+    );
+}
+
+#[test]
+fn a_tree_cant_say_the_machine_builds_for_itself() {
+    // F10: with a config folder that isn't absolute, the file was looked
+    // for under the tree the run stood in, which a commit can put there.
+    let run = RunTree::new();
+    fs::remove_file(run.offload.join("store")).unwrap();
+    executable(&run.bin.join("sh"), SH);
+    fs::create_dir_all(run.tree.join("conf/nix-offload")).unwrap();
+    fs::write(run.tree.join("conf/nix-offload/builds-itself"), "").unwrap();
+    run.git(&["add", "conf"]);
+    run.git(&["commit", "-q", "-m", "says so"]);
+    let ran = run.there(
+        &["--run", "--", "pnpm", "test"],
+        &[("XDG_CONFIG_HOME", Path::new("conf"))],
+    );
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        !run.bin.join("here-was-given").exists(),
+        "a file in the tree had it run here"
+    );
+}
+
+// `--lent-only` keeps a commit off a machine that holds a person's things
+// (`there::LENT_ONLY`). A machine that builds for itself is the builder,
+// so its file outranks it at each of the three places it's read (F1, F17,
+// F20 and F25); merge-net's gate asks `--lent-only --changed` and has
+// nowhere else to run on such a machine.
+#[test]
+fn a_machine_that_builds_for_itself_takes_what_is_kept_to_the_lent_builders() {
+    let run = RunTree::new();
+    fs::remove_file(run.offload.join("store")).unwrap();
+    executable(&run.bin.join("sh"), SH);
+    let config = run.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+
+    let ran = run.there(&["--lent-only", "--run", "--", "pnpm", "test"], &[]);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(run.bin.join("here-was-given").exists(), "it ran nowhere");
+
+    let built = run.there(&["--lent-only", "github:o/r/abc", "checks.x.a"], &[]);
+    assert_eq!(built.status.code(), Some(0), "{built:?}");
+    assert!(
+        String::from_utf8_lossy(&built.stderr).contains("so this builds here"),
+        "{built:?}"
+    );
+
+    // Asked `--here` as well, it's still refused: the words contradict
+    // each other whatever the machine says.
+    let here = run.there(&["--lent-only", "--here", ".", "checks.x.a"], &[]);
+    assert_eq!(here.status.code(), Some(64), "{here:?}");
 }
 
 // A gitlink a session commits names another repository's commit, and the

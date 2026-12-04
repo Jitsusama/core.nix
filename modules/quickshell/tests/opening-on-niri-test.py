@@ -1039,7 +1039,11 @@ class SystemdSocket:
         self.hearing.start()
 
     def heard(self) -> None:
-        """Take what systemd-notify says, closing the file it waits on, as systemd does."""
+        """Take what systemd-notify says, closing the file it waits on, as systemd does.
+
+        Each line of a message is told on its own, as systemd reads it: on a kernel that numbers
+        a process's handle, systemd-notify names that number on a second line under the process.
+        """
         while self.listening.is_set():
             try:
                 message, files, _, _ = socket.recv_fds(self.socket, 4096, 8)
@@ -1047,7 +1051,7 @@ class SystemdSocket:
                 continue
             for each in files:
                 os.close(each)
-            self.told.append(message.decode())
+            self.told.extend(message.decode().splitlines())
 
     def close(self) -> None:
         """Stop listening, and take the socket away."""

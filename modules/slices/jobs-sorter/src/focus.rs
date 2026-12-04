@@ -40,7 +40,10 @@
 //! sorter started again, as each switch does, takes up the windows
 //! niri says he was at within [`KEEP`] from when each last had the focus.
 //! A file at [`KEEP_OFF`] under the account's config folder turns this
-//! off, as an experiment's switch.
+//! off, as an experiment's switch. Since 4 December agents.slice keeps
+//! all its sessions' swap in memory itself (modules/slices/nixos.nix), so
+//! while zswap is on, this decides nothing beneath it: it counts only for
+//! a session in a slice that writes its swap back.
 //!
 //! A window is found by the app id the shell opened it with, which the
 //! process the shell started in it is given as `MYCELIUM_APP_ID`
@@ -88,7 +91,7 @@ pub const KEEP: Duration = Duration::from_hours(2);
 
 /// The file, under the account's config folder, whose being there turns
 /// [`KEEP`] off. A window in a slice that keeps writeback off itself, as
-/// app.slice and session.slice do, stays in memory whatever it says while
+/// app.slice, session.slice and agents.slice do, stays in memory whatever it says while
 /// zswap is on, since the kernel reads the setting up the tree; while zswap
 /// is off, every window's paged-out memory goes to the disk.
 pub const KEEP_OFF: &str = "memory/no-arm-c";
