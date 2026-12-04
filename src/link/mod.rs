@@ -11152,6 +11152,163 @@ mod tests {
         );
     }
 
+    /// A worker's lane, heard by the address SAK9FZ.
+    fn lane() -> Frame {
+        Frame::Presence {
+            session: "lane01".to_owned(),
+            body: json!({"session": "lane01", "addresses": ["SAK9FZ"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    /// What `machine`'s end says as its link opens, holding nothing.
+    fn opening(machine: &str) -> [Frame; 2] {
+        [
+            Frame::Hello(realm(machine).hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ]
+    }
+
+    /// Whether `store` holds a presence of `session`.
+    fn standing(store: &Memory, session: &str) -> bool {
+        store.presences().iter().any(|one| one.session == session)
+    }
+
+    // A worker's node on an older build reads its own fenced session as
+    // ended for a moment, says so, and says the session again. The home
+    // node carried the end out at once, so it and every machine it tells
+    // saw the session go and come back, and a sender there was told
+    // nobody ran under the address though its words were delivered: seen
+    // twice of two sends on 4 December 2026. The older nodes run on, so
+    // the home node holds a worker's end a moment for the session's
+    // return.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_end_taken_back_within_its_hold_leaves_the_session_standing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
+        let (_kestrel_end, kestrel_reading, mut kestrel_writing) =
+            home_over(skiff.clone(), false, dir.path());
+        says(&mut kestrel_writing, &opening("kestrel")).await;
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        let mut kestrel = BufReader::new(kestrel_reading).lines();
+        heard_until(&mut kestrel, |frame| presence_of(frame, "lane01")).await;
+
+        let ended = Frame::Ended {
+            session: "lane01".to_owned(),
+        };
+        says(&mut tern_writing, &[ended, present("another")]).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        assert!(
+            standing(&skiff, "lane01"),
+            "a worker's end is carried out before its session could return"
+        );
+        // What is sent it meanwhile goes to its machine, as it does in
+        // the moment before any end is known.
+        let sent = recent(0, "WCJQSG", 1);
+        said(&skiff, &sent, "@SAK9FZ");
+        let mut tern = BufReader::new(tern_reading).lines();
+        heard_until(&mut tern, |frame| message_of(frame, &sent)).await;
+
+        says(&mut tern_writing, &[lane()]).await;
+        tokio::time::advance(Duration::from_secs(30)).await;
+        says(&mut tern_writing, &[present("third")]).await;
+        let heard = heard_until(&mut kestrel, |frame| presence_of(frame, "third")).await;
+        assert!(
+            !heard
+                .iter()
+                .any(|frame| matches!(frame, Frame::Ended { session } if session == "lane01")),
+            "a peer is told the session ended: {heard:?}"
+        );
+        assert!(
+            standing(&skiff, "lane01") && skiff.gone().is_empty(),
+            "the session that returned is let go: {:?}",
+            skiff.gone()
+        );
+    }
+
+    // A session that truly ended reads as living only for the hold,
+    // counted from the first its worker said of it, so a worker saying
+    // it over and over keeps nothing standing; and its id is free for
+    // another machine's session once the end is carried out.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_end_is_carried_out_five_seconds_after_it_first_came() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+
+        let ended = || Frame::Ended {
+            session: "lane01".to_owned(),
+        };
+        let began = tokio::time::Instant::now();
+        says(&mut tern_writing, &[ended(), present("another")]).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        assert!(
+            standing(&skiff, "lane01"),
+            "a worker's end is carried out before its session could return"
+        );
+        tokio::time::advance(Duration::from_secs(3)).await;
+        says(&mut tern_writing, &[ended(), present("third")]).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        assert!(standing(&skiff, "lane01"), "it is carried out early");
+
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let took = began.elapsed();
+        assert!(
+            (Duration::from_secs(5)..Duration::from_secs(7)).contains(&took),
+            "a worker's end was carried out {took:?} after it first came"
+        );
+        assert!(
+            skiff.gone().iter().any(|one| one.session == "lane01"),
+            "the session that ended isn't kept as gone"
+        );
+
+        let (_wren_end, _wren_reading, mut wren_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut wren_writing, &opening("wren")).await;
+        says(&mut wren_writing, &[lane()]).await;
+        until(&skiff, |store| {
+            (store.presences().iter())
+                .any(|one| one.session == "lane01" && one.elsewhere.as_deref() == Some("wren"))
+        })
+        .await;
+    }
+
+    // What a link holds goes with it: a worker that goes away leaves
+    // nothing living that it said had ended.
+    #[tokio::test]
+    async fn a_workers_end_held_as_its_link_drops_is_carried_out_at_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let ended = Frame::Ended {
+            session: "lane01".to_owned(),
+        };
+        says(&mut tern_writing, &[lane(), ended, present("another")]).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        assert!(
+            standing(&skiff, "lane01"),
+            "a worker's end is carried out before its session could return"
+        );
+        drop((tern_reading, tern_writing));
+        let _ = tern_end.await;
+        assert!(
+            !standing(&skiff, "lane01") && standing(&skiff, "another"),
+            "the end a link held isn't carried out as the link ends"
+        );
+    }
+
     // Our round on #612 (F52): the carries told read as none where their
     // file couldn't be read, so a worker's word of a session carried to
     // it was dropped as taking that session's name, and an idle one never
