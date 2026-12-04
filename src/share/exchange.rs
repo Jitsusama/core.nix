@@ -7125,11 +7125,7 @@ mod tests {
 
         // skiff's names a place in its home, which its copy beside
         // names in kestrel's.
-        // It only goes on from kestrel's, and between two nodes goes beside
-        // all the same: the end that doesn't settle asks for no copy, so
-        // a longer one kept in silence would never reach it (our council
-        // of 4 December, F1).
-        let at = |machine: &Machine| format!("there\ncwd: {}/src\n", machine.places.home.display());
+        let at = |machine: &Machine| format!("cwd: {}/src\n", machine.places.home.display());
         skiff.write(plan, &at(&skiff));
         kestrel.write(plan, "there\n");
         talk(&mut near, &mut far);
@@ -7177,6 +7173,27 @@ mod tests {
             told[0].text
         );
         assert!(near.findings().is_empty(), "the other end tells nothing");
+
+        // Our council of 4 December (F1, then F14): the settler's copy
+        // only goes on from the other's. Between two nodes it stands and
+        // is said all the same, the other's beside it: the end that
+        // doesn't settle asks for no copy, so a longer one kept in
+        // silence, as a worker's appended to is, would never reach it.
+        let longer = "there\nmore\nyet\n";
+        kestrel.write(plan, longer);
+        skiff.write(plan, "there\nmore\n");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (kestrel.read(plan).as_deref(), skiff.read(plan).as_deref()),
+            (Some(longer), Some(longer)),
+            "the settler's longer copy stands and reaches the other end"
+        );
+        assert_eq!(
+            kestrel.read(&theirs_beside(plan, "skiff")).as_deref(),
+            Some("there\nmore\n"),
+            "the other's, though it only begins the settler's, is kept beside"
+        );
     }
 
     #[test]
@@ -10842,71 +10859,225 @@ mod tests {
         const NOTES: &str = "attachments/notes.md";
         let longer = "one\ntwo\nthree\n";
         // What skiff and the worker each write, and what both then hold.
+        // A README that isn't merged settles by the same rule.
         let written = [
             (longer, "one\ntwo\n", longer),
             ("one\ntwo\n", longer, longer),
             ("one\ntwo\n", "", "one\ntwo\n"),
+            ("", "one\ntwo\n", ""),
         ];
-        for worker in ["kestrel", "tern"] {
+        for (worker, path) in [("kestrel", NOTES), ("tern", NOTES), ("tern", "README.md")] {
             for (home, room, both) in written {
                 let (skiff, far_machine, mut near, mut far) =
                     lent(worker, "# A Quest\n", &journey_of(&[]));
-                skiff.write(NOTES, "one\n");
+                skiff.write(path, "one\n");
                 talk(&mut near, &mut far);
-                skiff.write(NOTES, home);
-                far_machine.write(NOTES, room);
+                skiff.write(path, home);
+                far_machine.write(path, room);
                 for _ in 0..4 {
                     talk(&mut near, &mut far);
                 }
                 assert_eq!(
                     (
-                        skiff.read(NOTES).as_deref(),
-                        far_machine.read(NOTES).as_deref()
+                        skiff.read(path).as_deref(),
+                        far_machine.read(path).as_deref()
                     ),
                     (Some(both), Some(both)),
-                    "skiff and {worker} hold one copy, {worker} having written {room:?}"
+                    "skiff and {worker} hold one {path}, {worker} having written {room:?}"
                 );
+                let emptied = home.is_empty() || room.is_empty();
                 assert_eq!(
-                    skiff.read(&theirs_beside(NOTES, worker)),
-                    room.is_empty().then(String::new),
-                    "only an emptied copy is kept beside skiff's, from {worker}"
+                    skiff.read(&theirs_beside(path, worker)).as_deref(),
+                    emptied.then_some(room),
+                    "only where either copy was emptied is {worker}'s kept beside skiff's"
                 );
                 // A worker whose name sorts first settles its own end as
                 // any node does, and keeps skiff's beside what it wrote.
                 assert!(
-                    worker == "kestrel" || none_beside(&far_machine, NOTES, "skiff"),
+                    worker == "kestrel" || none_beside(&far_machine, path, "skiff"),
                     "and none beside the worker's, having written {room:?}"
                 );
             }
         }
     }
 
-    // F3, F13: a worker's journey was merged with nothing both ends had
-    // held, so an entry this end took out after the worker's copy of it
-    // came back with the worker's next entry. Merged against the journey
-    // this end last took or merged, the worker adds only what is new.
+    // Found as the second round's tests were written: a worker holding
+    // the copy of this end's it last held, as one is whose own change
+    // came to nothing while this end wrote, was asked for it whole and
+    // had it put beside, though it holds nothing this end hasn't had. It
+    // is only behind, and takes this end's.
+    #[test]
+    fn a_worker_only_behind_this_ends_copy_has_none_put_beside() {
+        const NOTES: &str = "attachments/notes.md";
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("one\n"), "tern holds it");
+        // tern writes and takes its words back, said to a link that
+        // drops before it is heard, while skiff writes its own.
+        tern.write(NOTES, "two\n");
+        far.watch.hear_anything();
+        far.look().expect("the worker looks");
+        tern.write(NOTES, "one\n");
+        skiff.write(NOTES, "another\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+            (Some("another\n"), Some("another\n")),
+            "skiff's stands, and tern takes it"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "with no copy of what tern holds, which skiff once did, beside it"
+        );
+    }
+
+    // Our second round on the fold (F1, F10, F15, F22): this end kept
+    // which copy of a worker's it stood over for as long as the quest was
+    // shared, so a worker that took this end's copy and then wrote those
+    // bytes again, on purpose, had them said over each time. Written on
+    // this end's copy, they are a change like any other, and taken.
+    #[test]
+    fn a_copy_stood_over_and_written_again_on_this_ends_is_taken() {
+        const NOTES: &str = "attachments/notes.md";
+        let (longer, shorter) = ("one\ntwo\nthree\n", "one\ntwo\n");
+        for worker in ["kestrel", "tern"] {
+            let (skiff, far_machine, mut near, mut far) =
+                lent(worker, "# A Quest\n", &journey_of(&[]));
+            skiff.write(NOTES, "one\n");
+            talk(&mut near, &mut far);
+            skiff.write(NOTES, longer);
+            far_machine.write(NOTES, shorter);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                far_machine.read(NOTES).as_deref(),
+                Some(longer),
+                "{worker} takes skiff's copy, which stood over its own"
+            );
+
+            far_machine.write(NOTES, shorter);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                (
+                    skiff.read(NOTES).as_deref(),
+                    far_machine.read(NOTES).as_deref()
+                ),
+                (Some(shorter), Some(shorter)),
+                "what {worker} then wrote on skiff's copy is taken, the same bytes or not"
+            );
+            assert!(
+                none_beside(&skiff, NOTES, worker),
+                "with no copy beside skiff's"
+            );
+        }
+    }
+
+    // Our second round (F4, F11, F17, F25): whether a worker's journey
+    // added anything was judged by its entries alone, so one holding a
+    // line above its first entry, or ending short of a line's end, was
+    // read as adding nothing or run into the next entry, and this end's
+    // copy then said over it: the worker's text was on neither machine.
+    // A journey is merged only where nothing of it would be lost, and
+    // goes beside otherwise, as does one written apart from none here.
+    #[test]
+    fn a_workers_journey_is_merged_only_where_nothing_of_it_is_lost() {
+        let [a, b] = [entry(3, "a"), entry(3, "b")];
+        let [h, r] = [entry(4, "h"), entry(4, "r")];
+        let home = journey_of(&[&h, &a, &b]);
+        let noted = format!("# Journey\n\nA note.\n\n{r}{a}{b}");
+        let short = format!("{}- **2026-12-04**: r", journey_of(&[&a, &b]));
+        // What the worker writes, and whether it is merged.
+        let written = [
+            (journey_of(&[&r, &a, &b]), true),
+            (noted, false),
+            (short, false),
+        ];
+        for (room, merged) in &written {
+            let (skiff, tern, mut near, mut far) =
+                lent("tern", "# A Quest\n", &journey_of(&[&a, &b]));
+            skiff.write("JOURNEY.md", &home);
+            tern.write("JOURNEY.md", room);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            let both = if *merged {
+                journey_of(&[&r, &h, &a, &b])
+            } else {
+                home.clone()
+            };
+            assert_eq!(
+                skiff.read("JOURNEY.md").as_deref(),
+                Some(both.as_str()),
+                "skiff's journey, tern having written {room:?}"
+            );
+            assert_eq!(
+                skiff.read(&theirs_beside("JOURNEY.md", "tern")),
+                (!merged).then(|| room.clone()),
+                "one not merged is kept beside, whole: {room:?}"
+            );
+        }
+
+        // skiff's own journey gone, the worker's has nothing to add to.
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[&a, &b]));
+        fs::remove_file(skiff.places.quests.join(QUEST).join("JOURNEY.md"))
+            .expect("skiff's journey removed");
+        tern.write("JOURNEY.md", &journey_of(&[&r, &a, &b]));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (
+                skiff.read("JOURNEY.md"),
+                skiff.read(&theirs_beside("JOURNEY.md", "tern"))
+            ),
+            (None, Some(journey_of(&[&r, &a, &b]))),
+            "a journey taken away here isn't written again from a worker's"
+        );
+    }
+
+    // F3, F13, and the second round's F2, F8, F16, F23: a worker's
+    // journey was merged with nothing both ends had held, so an entry this
+    // end took out after the worker's copy of it came back with the
+    // worker's next entry, from the first fold on. Merged against this
+    // end's journey as the worker last held it, the worker adds only what
+    // is new, the first time and each time after.
     #[test]
     fn a_workers_journey_brings_back_no_entry_this_end_took_out() {
         let [a, b] = [entry(3, "a"), entry(3, "b")];
         let [h, r, next] = [entry(4, "h"), entry(4, "r"), entry(5, "next")];
         let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[&a, &b]));
-        skiff.write("JOURNEY.md", &journey_of(&[&h, &a, &b]));
+        // skiff takes `a` out while tern, still holding it, adds one.
+        skiff.write("JOURNEY.md", &journey_of(&[&h, &b]));
         tern.write("JOURNEY.md", &journey_of(&[&r, &a, &b]));
         for _ in 0..4 {
             talk(&mut near, &mut far);
         }
-
-        // skiff takes `a` out while tern, still holding it, adds one more.
-        skiff.write("JOURNEY.md", &journey_of(&[&r, &h, &b]));
-        tern.write("JOURNEY.md", &journey_of(&[&next, &r, &h, &a, &b]));
-        for _ in 0..4 {
-            talk(&mut near, &mut far);
-        }
-        let both = Some(journey_of(&[&next, &r, &h, &b]));
+        let both = Some(journey_of(&[&r, &h, &b]));
         assert_eq!(
             (skiff.read("JOURNEY.md"), tern.read("JOURNEY.md")),
             (both.clone(), both),
-            "the worker's new entry is added, and what skiff took out stays out"
+            "the worker's entry is added, and what skiff took out stays out"
+        );
+
+        // And `h`, which tern has held since, while tern adds one more.
+        skiff.write("JOURNEY.md", &journey_of(&[&r, &b]));
+        tern.write("JOURNEY.md", &journey_of(&[&next, &r, &h, &b]));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let both = Some(journey_of(&[&next, &r, &b]));
+        assert_eq!(
+            (skiff.read("JOURNEY.md"), tern.read("JOURNEY.md")),
+            (both.clone(), both),
+            "the next is added too, and what skiff took out since stays out"
         );
         assert!(
             none_beside(&skiff, "JOURNEY.md", "tern"),
@@ -10953,8 +11124,9 @@ mod tests {
 
     // F18 too: a README's sessions are joined each against every other,
     // so a worker's README of many thousands held the quest's ledger for
-    // as long as the worker cared to make it. One past a mebibyte, far
-    // longer than any README here, isn't merged, and goes beside.
+    // as long as the worker cared to make it. Where either copy is past
+    // 256 KiB, three times the longest README here, they aren't merged,
+    // and the worker's goes beside (the second round's F6, F13, F18).
     #[test]
     fn a_workers_readme_is_merged_only_while_it_is_short() {
         let old = session_of("old", "skiff");
@@ -10979,20 +11151,33 @@ mod tests {
             "a worker's short README is merged, with no copy: {short}"
         );
 
-        let mut sessions = vec![old];
-        sessions.extend((0..20_000).map(|n| session_of(&format!("s{n}"), "tern")));
-        let long = readme_of(&sessions);
-        assert!(long.len() > 1 << 20, "the long README is past a mebibyte");
+        let many = |machine: &str| {
+            let mut sessions = vec![old.clone()];
+            sessions.extend((0..5_000).map(|n| session_of(&format!("s{n}"), machine)));
+            readme_of(&sessions)
+        };
+        let (long, ours) = (many("tern"), many("skiff"));
+        assert!(long.len() > 1 << 18, "the long README is past the bound");
         takes(&long, 2);
+        let beside = || {
+            skiff
+                .read(&theirs_beside("README.md", "tern"))
+                .map(|readme| readme.len())
+        };
         assert_eq!(
-            skiff.read("README.md"),
-            Some(short),
-            "one past a mebibyte adds nothing to skiff's"
+            (skiff.read("README.md"), beside()),
+            (Some(short), Some(long.len())),
+            "a worker's long README adds nothing to skiff's, and is kept beside it"
         );
+
+        // And a short one against a long one of skiff's own.
+        skiff.write("README.md", &ours);
+        let room = readme_of(&[old.clone(), session_of("late", "tern")]);
+        takes(&room, 3);
         assert_eq!(
-            skiff.read(&theirs_beside("README.md", "tern")),
-            Some(long),
-            "and is kept beside it"
+            (skiff.read("README.md").map(|readme| readme.len()), beside()),
+            (Some(ours.len()), Some(room.len())),
+            "nor is a short one merged into a long README of skiff's"
         );
     }
 
