@@ -547,6 +547,39 @@ pub struct Ran {
     pub status: i32,
     /// What ssh sent the builder, as its own count says.
     pub sent: Option<u64>,
+    /// Whether ssh got through to the builder, as its log says.
+    pub reached: bool,
+}
+
+impl Ran {
+    /// What a machine nearby ran: its sends count by what ssh says alone,
+    /// as none of them is a cloud builder's resend.
+    fn nearby(host: &str, status: i32, sent: Option<u64>) -> Self {
+        Self {
+            on: Some(host.to_owned()),
+            status,
+            sent,
+            reached: false,
+        }
+    }
+
+    /// Whether ssh says it sent anything: one refused its connect or the
+    /// host key says nothing. One that got through and was lost says no
+    /// count, since ssh writes it only as it ends well, and a lost one
+    /// ends at its keepalive's timeout; it may have sent the whole copy.
+    fn left(&self) -> bool {
+        self.sent.map_or(self.reached, |sent| sent > 0)
+    }
+
+    /// A try that never reached `lent`.
+    fn unreached(lent: &Builder) -> Self {
+        Self {
+            on: Some(lent.host.clone()),
+            status: UNREACHED,
+            sent: None,
+            reached: false,
+        }
+    }
 }
 
 /// Builds what was asked on the builder `store` names (the store file's
@@ -602,6 +635,7 @@ pub fn run(
     });
     let reached = reached.and_then(|sending| {
         let cuts = Cuts::default();
+        let mut spent = false;
         let ran = loop {
             let mut tried = std::time::Instant::now();
             // Copied to each builder that stands: one stood again holds none.
@@ -614,9 +648,13 @@ pub fn run(
             refused_last = refused;
             let ran = match copied {
                 Ok(()) => {
+                    if let Some(why) = resent(&sending, scratch, spent) {
+                        break Err(Untaken::Stays(why));
+                    }
                     let bring = Bring::asked(asked, nix, signatures);
                     tried = std::time::Instant::now();
                     let ran = on_with(&lent, &sending, bring, scratch, ssh, asked.alone.wrap());
+                    spent = ran.as_ref().is_ok_and(Ran::left);
                     if !matches!(&ran, Ok(ran) if ran.status == UNREACHED) {
                         break ran.map_err(Untaken::Waits);
                     }
@@ -625,11 +663,7 @@ pub fn run(
                 Err(uncopied) => {
                     eprintln!("nix-offload: {}", uncopied.why);
                     cuts.heard(&uncopied);
-                    Ok(Ran {
-                        on: Some(lent.host.clone()),
-                        status: UNREACHED,
-                        sent: None,
-                    })
+                    Ok(Ran::unreached(&lent))
                 }
             };
             let lost = std::time::Instant::now();
@@ -1339,6 +1373,7 @@ fn stays(asked: &Asked, nix: &str, why: &str) -> Ran {
         on: None,
         status: STAYS,
         sent: None,
+        reached: false,
     }
 }
 
@@ -2666,6 +2701,7 @@ fn unsent(asked: &Asked, nix: &str, why: &str) -> Ran {
         on: None,
         status: UNSENT,
         sent: None,
+        reached: false,
     }
 }
 
@@ -2767,6 +2803,7 @@ fn here(asked: &Asked, nix: &str) -> Ran {
         on: None,
         status,
         sent: None,
+        reached: false,
     }
 }
 
@@ -2785,6 +2822,7 @@ fn here_until(asked: &Asked, nix: &str, busy: &dyn Fn() -> bool) -> Option<Ran> 
             on: None,
             status: 1,
             sent: None,
+            reached: false,
         });
     };
     let mut read = std::time::Instant::now();
@@ -2818,6 +2856,7 @@ fn here_until(asked: &Asked, nix: &str, busy: &dyn Fn() -> bool) -> Option<Ran> 
         on: None,
         status,
         sent: None,
+        reached: false,
     })
 }
 
@@ -2885,15 +2924,62 @@ fn big_folder() -> bool {
 }
 
 /// The most all of one run's folder tarballs carry up from here together,
-/// unless it's started with [`BIG_FOLDER`]: each of a run's parts, and each
-/// retry of one, packs and sends a copy of its own, so the cap on one
-/// alone let a run of many parts send it many times over. Three copies'
+/// unless it's started with [`BIG_FOLDER`]: each of a run's parts packs a
+/// copy of its own, and each retry of one sends that copy up again, so
+/// the cap on one alone let a run of many parts, or of a part sent to
+/// builder after builder, send it many times over. Three copies'
 /// worth still lets a 6 MB folder go up for five parts.
 pub const RUN_FOLDERS_AT_MOST: u64 = 3 * FOLDER_AT_MOST;
 
 /// What this run's folder tarballs have sent up so far, across the threads
 /// its parts go in.
 static FOLDERS_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Counts a folder's tarball of `size` going up into `total`, what this
+/// run's tarballs have sent, and says why it mustn't go, taking it back
+/// out of `total` then, or nothing where it may. It's added before it's
+/// judged, so two parts packing at once can't both pass beside a total
+/// neither has added to yet.
+fn tarball_counted(
+    total: &std::sync::atomic::AtomicU64,
+    size: Option<u64>,
+    big: bool,
+) -> Option<String> {
+    let adds = size.unwrap_or(0);
+    let sent = total.fetch_add(adds, std::sync::atomic::Ordering::SeqCst);
+    let why = over_the_line(size, sent, big);
+    if why.is_some() {
+        total.fetch_sub(adds, std::sync::atomic::Ordering::SeqCst);
+    }
+    why
+}
+
+/// The name in a run's scratch folder of the tarball [`packed`] counted,
+/// which [`resent`] tells from a git tree's bundle by it.
+const TARBALL: &str = "folder.tgz";
+
+/// Why `sending`'s tarball mustn't go up once more, now a send that left
+/// has `spent` the copy counted for it, or nothing where it may. `packed`
+/// counted its first send, and each builder sent it again takes it whole
+/// once more, so each such send counts against the run's
+/// [`RUN_FOLDERS_AT_MOST`] too, as a copy of its own. A try ssh says sent
+/// nothing, as a refused connect or host key is, spent nothing, so a
+/// builder restarting under a switch's takeback costs no copy, and a git
+/// tree's bundle, which `packed` never counted, isn't counted here.
+fn resent(sending: &Sending, scratch: &Path, spent: bool) -> Option<String> {
+    let tarball = mine(scratch, TARBALL);
+    let bundle = sending
+        .bundle
+        .as_deref()
+        .filter(|bundle| spent && *bundle == tarball)?;
+    let size = fs::metadata(bundle).ok().map(|file| file.len());
+    tarball_counted(&FOLDERS_SENT, size, big_folder()).map(|why| {
+        format!(
+            "its tarball isn't sent to another builder: {why}; set {}={} to send it whole",
+            BIG_FOLDER.0, BIG_FOLDER.1
+        )
+    })
+}
 
 /// Why a folder's tarball of `size` mustn't go up beside the `sent` this
 /// run's tarballs already carried, or nothing where it may. A size that
@@ -2937,7 +3023,7 @@ fn over_the_line(size: Option<u64>, sent: u64, big: bool) -> Option<String> {
 fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<Sending, Untaken> {
     fs::create_dir_all(scratch)
         .map_err(|error| Untaken::Waits(format!("{}: {error}", scratch.display())))?;
-    let tarball = mine(scratch, "folder.tgz");
+    let tarball = mine(scratch, TARBALL);
     let mut tar = Command::new("tar");
     tar.arg("-czf").arg(&tarball).arg("-C").arg(folder);
     let listing: &[&str] = if whole {
@@ -2970,11 +3056,7 @@ fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<S
         )));
     }
     let size = fs::metadata(&tarball).ok().map(|file| file.len());
-    // Counted before it's judged, so two parts packing at once can't both
-    // pass beside a total neither has added to yet.
-    let sent = FOLDERS_SENT.fetch_add(size.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
-    if let Some(why) = over_the_line(size, sent, big_folder()) {
-        FOLDERS_SENT.fetch_sub(size.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
+    if let Some(why) = tarball_counted(&FOLDERS_SENT, size, big_folder()) {
         let _ = fs::remove_file(&tarball);
         let instead = if whole {
             "give it as its git tree, `.` rather than `path:.`, to send its commits and changes, \
@@ -4068,7 +4150,8 @@ pub fn on_with(
         Bring::Folder(out) => unpacked_into(&mut command, out),
         Bring::Store(nix, signatures) => brought_from(&mut command, &lent.store, nix, signatures),
     };
-    let sent = fs::read_to_string(&said).ok().and_then(|log| sent(&log));
+    let log = fs::read_to_string(&said).unwrap_or_default();
+    let (sent, reached) = (sent(&log), reached(&log));
     let _ = fs::remove_file(&known);
     let _ = fs::remove_file(&said);
     let status = status.map_err(|error| format!("couldn't run {ssh}: {error}"))?;
@@ -4077,6 +4160,7 @@ pub fn on_with(
         // A build killed by a signal there comes back as ssh's status.
         status: status.code().unwrap_or(UNREACHED),
         sent,
+        reached,
     })
 }
 
@@ -4153,7 +4237,8 @@ fn captured_on(
             stderr: Vec::new(),
         })
     });
-    let sent = fs::read_to_string(&said).ok().and_then(|log| sent(&log));
+    let log = fs::read_to_string(&said).unwrap_or_default();
+    let (sent, reached) = (sent(&log), reached(&log));
     let _ = fs::remove_file(&known);
     let _ = fs::remove_file(&said);
     let output = output.map_err(|error| format!("couldn't run {ssh}: {error}"))?;
@@ -4161,6 +4246,7 @@ fn captured_on(
         on: Some(lent.host.clone()),
         status: output.status.code().unwrap_or(UNREACHED),
         sent,
+        reached,
     };
     Ok((ran, String::from_utf8_lossy(&output.stdout).into_owned()))
 }
@@ -4710,15 +4796,18 @@ pub fn to_second(first: Option<f64>, second: &Second) -> bool {
 /// room but its slots are all taken, so the build would wait there for a
 /// slot: on 3 December 20 to 25 runs shared a first that builds 16 at
 /// once, its tasks waiting for a CPU 4% of the time, while the second
-/// stood idle. One unlent is asked for, so the run that finds the first's
-/// slots taken may wait for it to stand, as one finding its CPUs full
-/// does. One standing goes while its CPUs have room and, read only then,
+/// stood idle. One unlent keeps the build on the first, which has CPUs to
+/// spare and frees a slot as any build there ends, while every run but a
+/// keep already asks for one ([`want`]) for the runs after: waiting for it
+/// to stand could cost a run [`WAITING`]'s `longest`, 240 s, where a
+/// lender's builder never comes.
+/// One standing goes while its CPUs have room and, read only then,
 /// `second_slot_free` says its slots have one free too: a second whose slots
 /// are taken would make the build wait there instead. One whose CPUs or
 /// slots can't be read keeps the build on the first.
 pub fn slots_spill(second: &Second, second_slot_free: impl FnOnce() -> bool) -> bool {
     match second {
-        Second::Unlent => true,
+        Second::Unlent => false,
         Second::Stands(second) => second.is_some_and(|second| second < FULL) && second_slot_free(),
     }
 }
@@ -6486,11 +6575,7 @@ fn sent_nearby(
                 folder.display(),
                 machine.host
             );
-            return Ok(Ran {
-                on: Some(machine.host.clone()),
-                status: 1,
-                sent,
-            });
+            return Ok(Ran::nearby(&machine.host, 1, sent));
         }
         Some(folder) => {
             let into = unpacked();
@@ -6500,11 +6585,7 @@ fn sent_nearby(
             let status = status?;
             counted(&mut sent, &said);
             if status != 0 {
-                return Ok(Ran {
-                    on: Some(machine.host.clone()),
-                    status,
-                    sent,
-                });
+                return Ok(Ran::nearby(&machine.host, status, sent));
             }
             copy_pinned(&folder, &machine.host, nix);
             // Built where it was unpacked, which goes once the build ends,
@@ -6539,11 +6620,7 @@ fn sent_nearby(
             machine.host,
             asked.attributes.join(" ")
         );
-        return Ok(Ran {
-            on: Some(machine.host.clone()),
-            status: UNSENT,
-            sent,
-        });
+        return Ok(Ran::nearby(&machine.host, UNSENT, sent));
     }
     let status = if asked.print {
         // What a machine nearby built comes here only signed by a key Nix
@@ -6569,11 +6646,11 @@ fn sent_nearby(
         built
     };
     counted(&mut sent, &said);
-    Ok(Ran {
-        on: Some(machine.host.clone()),
-        status: status.code().unwrap_or(UNREACHED),
+    Ok(Ran::nearby(
+        &machine.host,
+        status.code().unwrap_or(UNREACHED),
         sent,
-    })
+    ))
 }
 
 /// Runs `command` to a machine nearby, the paths it prints kept when
@@ -6960,6 +7037,12 @@ pub fn at_of(source: &Source) -> Option<passed::At> {
             passed::At::new(commit, dir.clone())
         }
     }
+}
+
+/// Whether ssh's verbose log says it got through to the builder.
+fn reached(log: &str) -> bool {
+    log.lines()
+        .any(|line| line.starts_with("Authenticated to "))
 }
 
 /// What ssh's verbose log says it sent, from its closing count:
@@ -8223,6 +8306,41 @@ mod tests {
         ] {
             assert_eq!(over_the_line(size, sent, big).is_none(), goes, "{case}");
         }
+    }
+
+    // Each tarball a run sends counts toward its total, a copy sent again
+    // as much as its first, and one refused adds nothing, so the next that
+    // fits still goes.
+    #[test]
+    fn a_runs_tarball_count_refuses_past_its_cap_and_takes_back_the_refused() {
+        let total = std::sync::atomic::AtomicU64::new(0);
+        let copy = Some(FOLDER_AT_MOST);
+        let sends = RUN_FOLDERS_AT_MOST / FOLDER_AT_MOST;
+        for send in 1..=sends {
+            assert_eq!(
+                tarball_counted(&total, copy, false),
+                None,
+                "send {send} of {sends}"
+            );
+        }
+        assert!(
+            tarball_counted(&total, copy, false).is_some(),
+            "one send past the cap"
+        );
+        assert_eq!(
+            total.load(std::sync::atomic::Ordering::SeqCst),
+            RUN_FOLDERS_AT_MOST,
+            "the refused one isn't counted"
+        );
+        assert!(
+            tarball_counted(&total, Some(1), false).is_some(),
+            "the run is at its cap"
+        );
+        assert_eq!(
+            tarball_counted(&total, Some(1), true),
+            None,
+            "asked to send it whole"
+        );
     }
 
     // The net's copies go up one at a time: one waits on the net's turn
@@ -10749,6 +10867,77 @@ mod tests {
         assert_eq!(sinces[2], sinces[1], "a loss at once is more of the last");
     }
 
+    /// How a folder's tarball fares through `run`'s tries, each a line of
+    /// `tries` its stand-in ssh ends as, and how many tries it took. The
+    /// folder holds 9 MB that gzip can't shrink: under the 10 MB a tarball
+    /// may be, and four of it past the run's 30 MB.
+    fn tarball_tried(tries: &str) -> (Ran, usize) {
+        let folder = tempfile::tempdir().unwrap();
+        let flake = folder.path().join("flake");
+        fs::create_dir(&flake).unwrap();
+        let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+        let noise: Vec<u8> = (0..9_000_000)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                state.to_le_bytes()[0]
+            })
+            .collect();
+        fs::write(flake.join("noise"), noise).unwrap();
+        fs::write(folder.path().join("tries"), tries).unwrap();
+        let ssh = folder.path().join("ssh");
+        crate::testing::executable(
+            &ssh,
+            "#!/bin/sh\nhere=$(dirname \"$0\")\n\
+             while [ $# -gt 0 ]; do [ \"$1\" = -E ] && log=$2; shift; done\n\
+             cat > /dev/null\necho x >> \"$here/count\"\n\
+             eval \"$(sed -n \"$(wc -l < \"$here/count\")p\" \"$here/tries\")\"\n",
+        );
+        let asked = asked(&words(&format!("path:{} checks.x.a", flake.display()))).unwrap();
+        FOLDERS_SENT.store(0, std::sync::atomic::Ordering::SeqCst);
+        let ran = run(
+            &asked,
+            Some("ssh-ng://far\n"),
+            &|_| Some("ssh-ng://far\n".to_owned()),
+            QUICK,
+            folder.path(),
+            [ssh.to_str().unwrap(), "false"],
+            Signatures::Unchecked,
+        );
+        let count = fs::read_to_string(folder.path().join("count")).unwrap_or_default();
+        (ran, count.lines().count())
+    }
+
+    #[test]
+    fn a_tarball_counts_again_only_once_a_send_of_it_left() {
+        // A refused connect or host key, as a switch's takeback gives,
+        // ends ssh 255 having sent nothing; a send lost after it left took
+        // the tarball whole. Only that counts once more toward the cap.
+        let left = concat!(
+            "echo 'Transferred: sent 9000000, received 9 bytes, in 1.0 seconds'",
+            " > \"$log\""
+        );
+        let unreached = "exit 255\n".repeat(3);
+        let (ran, tries) = tarball_tried(&format!("{unreached}{left}; exit 0\n"));
+        assert_eq!((ran.status, tries), (0, 4), "unreached tries cost nothing");
+        // A lost one ends at its keepalive's timeout, through ssh's
+        // cleanup_exit, before it writes any count.
+        let lost = "echo 'Authenticated to far' > \"$log\"; exit 255\n";
+        let (ran, tries) = tarball_tried(&lost.repeat(4));
+        assert_eq!(
+            (ran.status, tries),
+            (STAYS, 3),
+            "the fourth send is past the cap"
+        );
+        let (ran, tries) = tarball_tried(&format!("{lost}{unreached}{left}; exit 0\n"));
+        assert_eq!(
+            (ran.status, tries),
+            (0, 5),
+            "tries unreached after one that left cost nothing more"
+        );
+    }
+
     #[test]
     fn a_build_whose_lender_is_restarting_waits_for_it_to_lend() {
         let dir = tempfile::tempdir().unwrap();
@@ -11727,8 +11916,8 @@ mod tests {
         let unread =
             || -> bool { panic!("the second's slots are read only when its CPUs have room") };
         assert!(
-            slots_spill(&Second::Unlent, unread),
-            "none stands, so one is asked for"
+            !slots_spill(&Second::Unlent, unread),
+            "none stands, so the first keeps it while one is asked for"
         );
         assert!(
             slots_spill(&Second::Stands(Some(FULL - 1.0)), || true),
@@ -12048,5 +12237,13 @@ mod tests {
                    Transferred: sent 4321, received 98765 bytes, in 3.2 seconds\n";
         assert_eq!(sent(log), Some(4321));
         assert_eq!(sent("Authenticated to far\n"), None);
+        assert!(
+            reached("debug1: x\nAuthenticated to far ([1.2.3.4]:22) using \"publickey\".\n"),
+            "an authenticated ssh got through"
+        );
+        assert!(
+            !reached("ssh: connect to host far port 22: Connection refused\n"),
+            "a refused connect got nowhere"
+        );
     }
 }
