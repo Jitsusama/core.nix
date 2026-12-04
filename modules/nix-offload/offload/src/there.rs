@@ -1932,6 +1932,17 @@ fn in_the_nets(cgroup: &str) -> bool {
         .any(|path| path.split('/').any(|unit| THE_NETS.contains(&unit)))
 }
 
+/// The unit a process whose `/proc/self/cgroup` reads `cgroup` runs in:
+/// the innermost service or scope its path names.
+fn started_by(cgroup: &str) -> Option<String> {
+    cgroup
+        .lines()
+        .filter_map(|line| line.split_once("::").map(|(_, path)| path))
+        .flat_map(|path| path.rsplit('/'))
+        .find(|unit| unit.ends_with(".service") || unit.ends_with(".scope"))
+        .map(str::to_owned)
+}
+
 /// Whether this copy is the net's: a run sent first, or one from either
 /// of the net's units. Where there's no `/proc`, as on a Mac, only a run
 /// sent first is.
@@ -2858,6 +2869,20 @@ const UNIGNORED: &[&str] = &[
     "--exclude-standard",
 ];
 
+/// The most a folder's tarball carries up from here, unless the run is
+/// started with [`BIG_FOLDER`]: 10 MB, twice a checkout of this
+/// repository. Each goes up the home line, and on 4 December two runs of
+/// one check of a `path:.` folder sent 20 MB each within two seconds.
+pub const FOLDER_AT_MOST: u64 = 10_000_000;
+
+/// Set to send a folder's tarball past [`FOLDER_AT_MOST`], by a run that
+/// means to.
+pub const BIG_FOLDER: (&str, &str) = ("NIX_OFFLOAD_BIG_FOLDER", "1");
+
+fn big_folder() -> bool {
+    std::env::var_os(BIG_FOLDER.0).is_some_and(|value| value == BIG_FOLDER.1)
+}
+
 /// A flake that's a folder here, sent to the builder as a tarball and
 /// built there as a `path:` flake, its inputs fetched there: `whole`, the
 /// folder as `path:` reads it, but its git history, any result links and
@@ -2904,6 +2929,24 @@ fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<S
         )));
     }
     let size = fs::metadata(&tarball).map_or(0, |file| file.len());
+    if size > FOLDER_AT_MOST && !big_folder() {
+        let _ = fs::remove_file(&tarball);
+        let instead = if whole {
+            "give it as its git tree, `.` rather than `path:.`, to send its commits and changes, \
+             or "
+        } else {
+            ""
+        };
+        return Err(Untaken::Stays(format!(
+            "{} packs to {}, over the {} a folder may send up from here; {instead}set {}={} \
+             to send it whole",
+            folder.display(),
+            sized(size),
+            sized(FOLDER_AT_MOST),
+            BIG_FOLDER.0,
+            BIG_FOLDER.1
+        )));
+    }
     eprintln!(
         "nix-offload: sending {} as a tarball of {}",
         folder.display(),
@@ -6683,6 +6726,17 @@ pub fn note(
         "status": ran.status,
         "sent": ran.sent,
     });
+    // A folder's run names the folder and the unit that started it, which
+    // `path:.` names neither of: on 4 December 40 MB that two such runs sent
+    // up the home line couldn't be traced to who sent it.
+    if let Some(folder) = folder_of(&asked.flake) {
+        let folder = fs::canonicalize(&folder).unwrap_or(folder);
+        line["folder"] = folder.display().to_string().into();
+        let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+        if let Some(unit) = started_by(&cgroup) {
+            line["by"] = unit.into();
+        }
+    }
     if let Some(waited) = waited {
         line["waited"] = waited.into();
     }
@@ -7987,6 +8041,24 @@ mod tests {
         ] {
             assert!(!in_the_nets(&at(other)), "{other} was taken as the net's");
         }
+    }
+
+    // A run is journalled with the innermost unit its cgroup names, and
+    // with none where there's no cgroup to read, as on a Mac.
+    #[test]
+    fn a_run_names_the_unit_that_started_it() {
+        let at = |unit: &str| format!("0::/user.slice/user@1000.service/app.slice/{unit}\n");
+        assert_eq!(
+            started_by(&at("run-p1406149-i148059149.scope")).as_deref(),
+            Some("run-p1406149-i148059149.scope"),
+            "a command's scope"
+        );
+        assert_eq!(
+            started_by(&at("80eco2-p341.service")).as_deref(),
+            Some("80eco2-p341.service"),
+            "a transient service"
+        );
+        assert_eq!(started_by(""), None, "no cgroup read");
     }
 
     // The net's copies go up one at a time: one waits on the net's turn
