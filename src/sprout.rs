@@ -3448,8 +3448,49 @@ pub(crate) mod tests {
         );
         let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
         assert!(
-            said.len() == 1 && said[0].contains("its seed is left out, its id with it"),
+            said.len() == 1 && said[0].contains("UTF-16 units it was told"),
             "not the cell it would have left out: {said:?}"
+        );
+        assert!(
+            is_a_sprouts(&asked.start.command),
+            "and with its seed gone, it is still a sprout's own"
+        );
+    }
+
+    // A telling that fits leaves the seed, and what it left out stays said.
+    #[test]
+    fn a_seed_told_within_what_it_holds_keeps_what_it_left_out() {
+        let asked = start(
+            Some("tern"),
+            None,
+            &words("make tea"),
+            (Some("QEST-20261116-42P0R4"), Some("begin in reef")),
+            ID,
+        );
+        assert!(seed_given(&asked.start).is_some(), "the seed is kept");
+        let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
+        assert!(
+            said.len() == 1 && said[0].contains("its seed leaves out the cell"),
+            "the cell it left out: {said:?}"
+        );
+    }
+
+    // A seed its words already left out is told no more, and why it went
+    // stays said.
+    #[test]
+    fn a_seed_gone_for_its_words_keeps_why_once_told() {
+        let asked = start(
+            Some("tern"),
+            None,
+            &words(&"a".repeat(SEED_MOST + 1)),
+            (None, Some("begin in reef")),
+            ID,
+        );
+        assert_eq!(seed_given(&asked.start), None, "no seed");
+        let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
+        assert!(
+            said.len() == 1 && said[0].contains("UTF-16 units of words"),
+            "why its words left it out: {said:?}"
         );
     }
 
@@ -3491,8 +3532,12 @@ pub(crate) mod tests {
         assert!(
             said.len() == 1
                 && said[0].starts_with(&format!("sprout {ID} on tern, held as 5e55: "))
-                && said[0].contains("its seed is left out, its id with it"),
+                && said[0].contains("UTF-16 units it was told"),
             "which the node's log says, and only that: {said:?}"
+        );
+        assert!(
+            is_a_sprouts(&sprouted.start.command),
+            "and with its seed gone, it is still a sprout's own"
         );
     }
 
