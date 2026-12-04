@@ -2302,30 +2302,23 @@ mod tests {
             );
             assert_eq!(spoiled.basin.as_deref(), Some("pond"));
         }
+        // Told more than a sprout's seed holds, it is read whole, and said
+        // only of each sprout it unseeds, never on reading, since a
+        // declaration is read again each round and from other machines.
+        let long = "t".repeat(4001);
+        let rule = format!(r#"{{"folders": ["repo"], "prefers": ["cloud"], "told": "{long}"}}"#);
+        fs::write(&file, with(&format!("[{rule}]"))).expect("written");
+        let before = crate::lines::said().len();
+        let told = read(&file).expect("it reads").prefers_in[0].told.clone();
+        assert_eq!(told, Some(long), "a rule told long is read whole");
+        let said = crate::lines::said();
+        assert!(
+            !said[before..].iter().any(|line| line.contains("UTF-16")),
+            "and nothing said of its length: {said:?}"
+        );
         fs::write(&file, with(r#""repo""#)).expect("written");
         let spoiled = read(&file).expect("rules not in a list spoil only themselves");
         assert!(spoiled.prefers_in.is_empty() && spoiled.reach == ["internet"]);
-    }
-
-    // A prefers_in rule telling more than a sprout's seed holds is read,
-    // and said only of each sprout it unseeds, never on reading, since a
-    // declaration is read again each round and from other machines.
-    #[test]
-    fn a_rule_telling_past_what_a_seed_holds_is_read_without_a_word() {
-        let folder = tempfile::tempdir().expect("a temporary folder");
-        let file = folder.path().join("declared.json");
-        let rule = |told: &str| {
-            format!(
-                r#"{{"reach": ["internet"], "outlives": [], "costs_money": false,
-                    "taints": [], "prefers_in": [{{"folders": ["repo"],
-                    "prefers": ["cloud"], "told": "{told}"}}]}}"#
-            )
-        };
-        fs::write(&file, rule(&"t".repeat(4001))).expect("written");
-        let declared = read(&file).expect("it reads");
-        assert_eq!(declared.prefers_in.len(), 1, "one longer is still read");
-        let said = crate::lines::said();
-        assert!(said.is_empty(), "and nothing said: {said:?}");
     }
 
     #[test]

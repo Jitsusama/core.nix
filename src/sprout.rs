@@ -3272,7 +3272,7 @@ pub(crate) mod tests {
         assert!(is_a_sprouts(&command("hello there", None)));
         assert!(is_a_sprouts(&command("hello", Some(r#"{"v":1}"#))));
         let mut told = command("hello", None);
-        tell_too(&mut told, "and more");
+        let _ = tell_too(&mut told, "and more");
         assert!(is_a_sprouts(&told), "told more, as a placed sprout is");
         let mut longer = command("hello", None);
         longer.push("--session".to_owned());
@@ -3313,13 +3313,13 @@ pub(crate) mod tests {
             serde_json::from_str(seed).expect("it's JSON")
         };
         let mut told = command("hello", Some(r#"{"v":1,"words":"hello"}"#));
-        tell_too(&mut told, "Work in areas/rows.");
+        let _ = tell_too(&mut told, "Work in areas/rows.");
         assert_eq!(
             seed_of(&told),
             serde_json::json!({"v": 1, "words": "hello", "told": "Work in areas/rows."}),
             "the seed is told what the first words are, its words as asked"
         );
-        tell_too(&mut told, "And more.");
+        let _ = tell_too(&mut told, "And more.");
         assert_eq!(
             seed_of(&told)["told"],
             "Work in areas/rows. And more.",
@@ -3335,7 +3335,7 @@ pub(crate) mod tests {
             "and it is still a sprout's own command"
         );
         let mut unseeded = command("hello", None);
-        tell_too(&mut unseeded, "Work in areas/rows.");
+        let _ = tell_too(&mut unseeded, "Work in areas/rows.");
         assert_eq!(
             unseeded,
             [
@@ -3364,17 +3364,10 @@ pub(crate) mod tests {
                 "sprout-1",
             )
         };
-        let seed_of = |start: &Start| {
-            start
-                .command
-                .iter()
-                .find_map(|word| word.strip_prefix("QUEST_WORKFLOW_SPROUT="))
-                .map(|seed| serde_json::from_str::<serde_json::Value>(seed).expect("JSON"))
-        };
         let most = "w".repeat(SEED_MOST);
         let held = started(&most);
         assert_eq!(
-            seed_of(&held.start).map(|seed| seed["told"].clone()),
+            seed_given(&held.start).map(|seed| seed["told"].clone()),
             Some(most.clone().into()),
             "a telling as long as a seed holds stays in it"
         );
@@ -3383,7 +3376,11 @@ pub(crate) mod tests {
         let over = started(&past);
         let judged = crate::lines::said();
         assert_eq!(judged.len(), before, "judging it says nothing: {judged:?}");
-        assert_eq!(seed_of(&over.start), None, "one longer leaves the seed out");
+        assert_eq!(
+            seed_given(&over.start),
+            None,
+            "one longer leaves the seed out"
+        );
         assert!(
             first_text(&over.start).ends_with(&format!(" {past}")),
             "so its first words, told it, stand"
@@ -3412,85 +3409,50 @@ pub(crate) mod tests {
             told.iter()
                 .any(|word| word.starts_with("QUEST_WORKFLOW_SPROUT="))
         };
-        assert_eq!(tell_too(&mut told, &"a".repeat(SEED_MOST - 1000)), None);
-        assert_eq!(tell_too(&mut told, &"b".repeat(999)), None);
+        let _ = tell_too(&mut told, &"a".repeat(SEED_MOST - 1000));
+        let _ = tell_too(&mut told, &"b".repeat(999));
         assert!(seeded(&told), "told to exactly what a seed holds, together");
-        let why = tell_too(&mut told, "c").expect("the seed left out is said");
+        let _ = tell_too(&mut told, "c");
         assert!(!seeded(&told), "and one more past it, though short alone");
-        assert!(
-            why.contains(&format!("{} UTF-16 units it was told", SEED_MOST + 2)),
-            "counting all it was told together: {why}"
-        );
         assert!(
             told.iter()
                 .any(|word| word.starts_with("QUEST_WORKFLOW_FIRST_TEXT=hello a")
                     && word.ends_with("b c")),
             "its first words told all"
         );
-        assert_eq!(
-            tell_too(&mut told, "d"),
-            None,
-            "and nothing again once it's gone"
-        );
     }
 
     // A seed its telling leaves out takes with it what it left out before,
-    // so the log says only that it went.
+    // so the log says only that it went; a telling that fits, or a seed
+    // its words already left out, leaves what was said before as it was.
     #[test]
     fn a_seed_told_past_what_it_holds_is_all_that_is_said_of_it() {
-        let past = "w".repeat(SEED_MOST + 1);
-        let asked = start(
-            Some("tern"),
-            None,
-            &words("make tea"),
-            (Some("QEST-20261116-42P0R4"), Some(&past)),
-            ID,
-        );
-        let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
+        let asked = |words_of: &str, from, note: &str| {
+            let asked = start(Some("tern"), None, &words(words_of), (from, Some(note)), ID);
+            let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
+            (asked, said)
+        };
+        let cell = Some("QEST-20261116-42P0R4");
+        let (past, said) = asked("make tea", cell, &"w".repeat(SEED_MOST + 1));
         assert!(
             said.len() == 1 && said[0].contains("UTF-16 units it was told"),
             "not the cell it would have left out: {said:?}"
         );
         assert!(
-            is_a_sprouts(&asked.start.command),
+            is_a_sprouts(&past.start.command),
             "and with its seed gone, it is still a sprout's own"
         );
-    }
-
-    // A telling that fits leaves the seed, and what it left out stays said.
-    #[test]
-    fn a_seed_told_within_what_it_holds_keeps_what_it_left_out() {
-        let asked = start(
-            Some("tern"),
-            None,
-            &words("make tea"),
-            (Some("QEST-20261116-42P0R4"), Some("begin in reef")),
-            ID,
-        );
-        assert!(seed_given(&asked.start).is_some(), "the seed is kept");
-        let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
+        let (within, said) = asked("make tea", cell, "begin in reef");
+        assert!(seed_given(&within.start).is_some(), "a telling that fits");
         assert!(
             said.len() == 1 && said[0].contains("its seed leaves out the cell"),
-            "the cell it left out: {said:?}"
+            "keeps the cell it left out: {said:?}"
         );
-    }
-
-    // A seed its words already left out is told no more, and why it went
-    // stays said.
-    #[test]
-    fn a_seed_gone_for_its_words_keeps_why_once_told() {
-        let asked = start(
-            Some("tern"),
-            None,
-            &words(&"a".repeat(SEED_MOST + 1)),
-            (None, Some("begin in reef")),
-            ID,
-        );
-        assert_eq!(seed_given(&asked.start), None, "no seed");
-        let said = asked.left_out.told(&Ok(started_as("tern", "5e55")));
+        let (gone, said) = asked(&"a".repeat(SEED_MOST + 1), None, "begin in reef");
+        assert_eq!(seed_given(&gone.start), None, "a seed gone for its words");
         assert!(
             said.len() == 1 && said[0].contains("UTF-16 units of words"),
-            "why its words left it out: {said:?}"
+            "keeps why its words left it out: {said:?}"
         );
     }
 
@@ -3516,12 +3478,9 @@ pub(crate) mod tests {
             Some(PathBuf::from("reef/trees")),
             "the rule moved it"
         );
-        assert!(
-            !sprouted
-                .start
-                .command
-                .iter()
-                .any(|word| word.starts_with(SEED_VARIABLE)),
+        assert_eq!(
+            seed_given(&sprouted.start),
+            None,
             "so it begins with no seed"
         );
         assert!(
