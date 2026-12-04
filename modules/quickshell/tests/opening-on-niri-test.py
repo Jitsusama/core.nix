@@ -1045,8 +1045,9 @@ class SystemdSocket:
     def heard(self) -> None:
         """Take what systemd-notify says, closing the file it waits on, as systemd does.
 
-        Each line of a message is told on its own, as systemd reads it: on a kernel that numbers
-        a process's handle, systemd-notify names that number on a second line under the process.
+        Each line of a message is told on its own, as systemd reads it, split at its newlines
+        alone: on a kernel that numbers a process's handle, systemd-notify names that number,
+        as MAINPIDFDID, on a second line under the process's MAINPID.
         """
         while self.listening.is_set():
             try:
@@ -1055,7 +1056,7 @@ class SystemdSocket:
                 continue
             for each in files:
                 os.close(each)
-            self.told.extend(message.decode().splitlines())
+            self.told.extend(line for line in message.decode().split("\n") if line)
 
     def close(self) -> None:
         """Stop listening, and take the socket away."""
@@ -2698,10 +2699,13 @@ def test_tab_on_a_piece_with_one_way_in_opens_no_step(shell: Shell) -> None:
     Marked as a setting, a way into a place held its own act, so Tab stepped into a list of one,
     led by an act that closed the card (#8012's round). A row with nothing under it opens no
     step (Joel, 2026-11-11: "if they have nothing under them, we shouldn't open a submenu for
-    them"), so Now is still all that's held. Tab there shows nothing, so Up follows it, and
-    keys are taken in order: once Up has moved off AI spend, Tab was taken before it.
+    them"), so Now is still all that's held. AI spend is Now's last row, where a Tab that opens
+    no step has no row to go on to, so Up follows it, and keys are taken in order: once Up has
+    moved off AI spend, Tab was taken before it.
     """
     with on_ai_spend(shell):
+        rows = shell.showing()["rows"]
+        assert rows[-1:] == ["AI spend"], f"Tab would go on from AI spend to a row under it: {rows}"
         shell.send_key("tab")
         shell.send_key("up")
         shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") != "AI spend")
