@@ -72,11 +72,13 @@ impl Pieces {
         len: u64,
         body: &[u8],
     ) -> io::Result<Staged> {
+        // A hash names the staged file, so one that isn't a hash as this
+        // machine writes them stages nothing.
+        if !is_hash(hash) {
+            return Ok(Staged::Astray);
+        }
         fs::create_dir_all(&self.folder)?;
-        let path = self.folder.join(format!(
-            "{}-{hash}",
-            blake3::hash(format!("{id}/{key}").as_bytes()).to_hex()
-        ));
+        let path = self.staged_at(id, key, hash);
         let mut file = if at == 0 {
             fs::File::create(&path)?
         } else {
@@ -99,6 +101,58 @@ impl Pieces {
         fs::remove_file(&path)?;
         Ok(Staged::Whole(whole))
     }
+
+    /// Whether a crossing of file `key` of quest `id` is staged here under
+    /// `hash`, begun and not yet whole.
+    #[must_use]
+    pub fn crossing(&self, id: &str, key: &str, hash: &str) -> bool {
+        is_hash(hash) && self.staged_at(id, key, hash).is_file()
+    }
+
+    /// Drops every crossing of file `key` of quest `id` staged here, under
+    /// any hash, as one begun again from its start leaves none it was
+    /// before to be taken for the live one.
+    pub fn drop_crossings(&self, id: &str, key: &str) -> io::Result<()> {
+        let prefix = format!("{}-", Self::name_of(id, key));
+        let entries = match fs::read_dir(&self.folder) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        for entry in entries {
+            let entry = entry?;
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                match fs::remove_file(entry.path()) {
+                    Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Where the pieces of file `key` of quest `id` under `hash` are staged.
+    fn staged_at(&self, id: &str, key: &str, hash: &str) -> PathBuf {
+        self.folder
+            .join(format!("{}-{hash}", Self::name_of(id, key)))
+    }
+
+    /// What names the staged pieces of file `key` of quest `id`.
+    fn name_of(id: &str, key: &str) -> String {
+        blake3::hash(format!("{id}/{key}").as_bytes())
+            .to_hex()
+            .to_string()
+    }
+}
+
+/// Whether `hash` is one as this machine writes them: 64 lowercase hex
+/// digits, and so nothing a path could be made of, nor a name too long.
+#[must_use]
+pub fn is_hash(hash: &str) -> bool {
+    hash.len() == 64
+        && hash
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// The piece of `bytes` at `at`, and none past their end.

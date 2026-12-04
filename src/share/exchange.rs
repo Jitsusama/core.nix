@@ -28,9 +28,9 @@ use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, lasting, shared_of,
 };
-use super::pieces::{PIECE, Pieces, Staged};
-use super::settle::{Merge, Settled, State, settle, theirs_beside};
-use super::tree::{Place, Quest, Shared, content, may_name};
+use super::pieces::{PIECE, Pieces, Staged, is_hash};
+use super::settle::{Merge, Settled, State, settle};
+use super::tree::{Place, Quest, Shared, content, crosses, may_name};
 use super::version::Version;
 use super::watch::Watch;
 use super::{journey, log, readme};
@@ -536,6 +536,35 @@ impl Say {
     }
 }
 
+/// What of a file is sent as it is asked for.
+enum Body {
+    /// All of it, or `None` where it is gone.
+    Whole(Option<Vec<u8>>),
+    /// Its piece at `at` of a file `len` long, crossing in pieces.
+    Piece { piece: Vec<u8>, at: u64, len: u64 },
+}
+
+/// What of `quest`'s `shared` file is sent for an ask from `at`: a file
+/// of one piece crosses whole, as does one asked by an end older than
+/// pieces, naming none.
+fn body_at(quest: &Quest, shared: &Shared, at: Option<u64>) -> io::Result<Body> {
+    let Some(at) = at else {
+        return Ok(Body::Whole(quest.read(shared)?));
+    };
+    Ok(match quest.read_piece(shared, at)? {
+        Some((piece, len)) if at > 0 || len > PIECE => Body::Piece { piece, at, len },
+        whole => Body::Whole(whole.map(|(piece, _)| piece)),
+    })
+}
+
+/// A hash the other end said of a file whose copy didn't hold it.
+struct Doubt {
+    /// The hash it said.
+    hash: String,
+    /// Whether a second copy came off it, so it is asked no more.
+    twice: bool,
+}
+
 /// This end's part in the talk.
 pub struct Exchange {
     places: Places,
@@ -575,6 +604,26 @@ pub struct Exchange {
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
     unanswered: BTreeSet<(String, String)>,
+    /// The hash each file the other end sent last said that its copy
+    /// didn't hold, by quest and file ([`Self::doubt`]): asked once again
+    /// from its start, and a second copy off the same hash isn't asked
+    /// again, so an end that sends a stale hash isn't asked the same file
+    /// for ever. One doubted twice is still waited on, so a machine
+    /// handing over isn't let go without it.
+    untrue: BTreeMap<(String, String), Doubt>,
+    /// Each file whose sessions were told it came twice off its hash on
+    /// this link, by quest and file, so another hash of it said and missed
+    /// again isn't told again until a copy of it is taken.
+    told_untrue: BTreeSet<(String, String)>,
+    /// The hash of each copy of the other end's put beside this end's,
+    /// by quest and file, so one still beside isn't asked again though
+    /// its text, read back, names places otherwise.
+    beside_as: BTreeMap<(String, String), Option<String>>,
+    /// When each file sent in pieces was first hashed again as its first
+    /// piece was asked ([`Self::want`]), and how often since, so an end
+    /// asking it from its start again and again has it read whole at
+    /// most [`REHASHED_AT_MOST`] times a [`REHASHED_FOR`].
+    rehashed: BTreeMap<(String, String), (Instant, usize)>,
     /// What on this machine works inside an ended quest's scratch.
     users: Box<dyn Users>,
     /// What moves this machine's own copy of a quest aside before the
@@ -711,6 +760,17 @@ const ASKED_AT_ONCE: usize = 8;
 /// lost the file, says nothing back.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 
+/// How long a file sent in pieces, hashed again as its first piece was
+/// asked, is sent under that hash before an ask from its start hashes it
+/// again: each hash reads the whole file, under its quest's ledger lock.
+const REHASHED_FOR: Duration = Duration::from_secs(60);
+
+/// How often a file sent in pieces is hashed again within a
+/// [`REHASHED_FOR`]: the first ask from its start, and the one ask again
+/// a doubt makes ([`Exchange::doubt`]), so a file replaced again as it
+/// crossed crosses as it now is rather than being doubted twice.
+const REHASHED_AT_MOST: usize = 2;
+
 /// The offsets asked as a file's piece at `at` is staged up to `next`,
 /// with `ahead` of its pieces kept asked at once, each `stride` long:
 /// after its first piece, the next `ahead`; after any other, the one
@@ -822,6 +882,10 @@ impl Exchange {
             to_want: BTreeMap::new(),
             ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
+            untrue: BTreeMap::new(),
+            told_untrue: BTreeSet::new(),
+            beside_as: BTreeMap::new(),
+            rehashed: BTreeMap::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
             sweep_again: BTreeMap::new(),
@@ -986,22 +1050,29 @@ impl Exchange {
                 break;
             }
             let file = (id.to_owned(), key.clone());
-            let Some(shared) = shared_of(key).filter(worker_writes) else {
+            // Only a file that crosses is asked, so no name a worker says
+            // reaches past the quest's own, nor what is beside its copy.
+            let Some(shared) =
+                shared_of(key).filter(|shared| worker_writes(shared) && crosses(shared))
+            else {
                 continue;
             };
-            if theirs.hash.is_none()
+            // One under what isn't a hash holds nothing any node writes.
+            if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
                 || self.wanted.contains_key(&file)
+                || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
             {
                 continue;
             }
-            let beside_at = Shared {
-                place: shared.place,
-                path: theirs_beside(&shared.path, &self.other),
-            };
-            if quest
-                .content_of(&beside_at)
-                .is_ok_and(|content| Some(content.hash) == theirs.hash)
+            // A copy put beside and since taken away is asked again.
+            let there = quest
+                .content_beside(&shared, &self.other)
+                .ok()
+                .flatten()
+                .map(|content| content.hash);
+            if there.is_some()
+                && (there == theirs.hash || self.beside_as.get(&file) == Some(&theirs.hash))
             {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
@@ -1100,7 +1171,9 @@ impl Exchange {
                 continue;
             };
             let asked = (id.to_owned(), key.clone());
-            let Some(hash) = state.hash.as_deref() else {
+            // One under what isn't a hash holds nothing any node writes,
+            // so it is never asked, nor refused each time its worker says it.
+            let Some(hash) = state.hash.as_deref().filter(|hash| is_hash(hash)) else {
                 continue;
             };
             match self.gate_wanted.get(&asked) {
@@ -1326,7 +1399,10 @@ impl Exchange {
             self.gate_turned(id, key, why);
             return Vec::new();
         }
-        let (Some(hash), Ok(body)) = (theirs.hash.as_deref(), STANDARD.decode(body)) else {
+        // One under what isn't a hash is refused, as one off its hash is,
+        // so its ask is let go rather than held for the link.
+        let hash = theirs.hash.as_deref().filter(|hash| is_hash(hash));
+        let (Some(hash), Ok(body)) = (hash, STANDARD.decode(body)) else {
             self.gate_refused(id, key, Refused::Hash);
             return Vec::new();
         };
@@ -1470,18 +1546,31 @@ impl Exchange {
     #[must_use]
     pub fn waiting_on(&self) -> (usize, Vec<String>) {
         let files = self.waited_on();
-        let mut quests: BTreeMap<&str, usize> = BTreeMap::new();
-        for (quest, _) in &files {
-            *quests.entry(quest).or_default() += 1;
+        // Each quest's count, and how many of those came twice off their
+        // hash, so a handover held by an old sender says so.
+        let mut quests: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+        for (quest, file) in &files {
+            let counts = quests.entry(quest).or_default();
+            counts.0 += 1;
+            if self
+                .untrue
+                .get(&((*quest).to_owned(), (*file).to_owned()))
+                .is_some_and(|doubt| doubt.twice)
+            {
+                counts.1 += 1;
+            }
         }
         let quests = quests
             .into_iter()
-            .map(|(quest, files)| {
-                if self.refused.contains(quest) {
-                    format!("{quest} ({files}, refused here and waiting on its retry)")
-                } else {
-                    format!("{quest} ({files})")
+            .map(|(quest, (files, doubted))| {
+                let mut said = vec![files.to_string()];
+                if doubted > 0 {
+                    said.push(format!("{doubted} sent twice off its hash"));
                 }
+                if self.refused.contains(quest) {
+                    said.push("refused here and waiting on its retry".to_owned());
+                }
+                format!("{quest} ({})", said.join(", "))
             })
             .collect();
         (files.len(), quests)
@@ -1572,13 +1661,23 @@ impl Exchange {
     /// Tells the sessions on quest `id` that its file `key` was written on
     /// both machines apart, and where the other's now is.
     fn kept_beside(&mut self, id: &str, key: &str, beside: &str) {
-        // The key is the other end's, so its words are told escaped.
-        let text = crate::declared::controls_escaped(&format!(
-            "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
-             and {other}'s is beside it on {here} as {beside}: read both and keep what each says.",
-            other = self.other,
-            here = self.machine,
-        ));
+        self.tell(
+            id,
+            &format!(
+                "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
+                 and {other}'s is beside it on {here} as {beside}: read both and keep what \
+                 each says.",
+                other = self.other,
+                here = self.machine,
+            ),
+        );
+    }
+
+    /// Tells the sessions on quest `id` `text`, escaped, since what it
+    /// names may be the other end's words, or says it in the log where
+    /// their group can't be read.
+    fn tell(&mut self, id: &str, text: &str) {
+        let text = crate::declared::controls_escaped(text);
         match self.places.group(id) {
             Some(group) => self.findings.push(Draft {
                 from: format!("mycelium@{}", self.machine.replace('-', "_")),
@@ -2848,6 +2947,15 @@ impl Exchange {
             // and not yet answered keeps its turn, so it is never counted
             // twice against the quest's.
             let file = (id.to_owned(), key.clone());
+            // Said under another hash, or deleted, a doubted file is
+            // doubted no more.
+            if self
+                .untrue
+                .get(&file)
+                .is_some_and(|doubt| theirs.hash.as_ref() != Some(&doubt.hash))
+            {
+                self.untrue.remove(&file);
+            }
             let asked = self.wanted.remove(&file);
             self.unanswered.remove(&file);
             if let Some(queued) = self.to_want.get_mut(id) {
@@ -2873,6 +2981,13 @@ impl Exchange {
                 }
                 Settled::Keep => {}
                 Settled::Merge(_) | Settled::Beside if !self.settles() => {}
+                // One under what isn't a hash holds nothing any node
+                // writes, so it is passed over: never asked, nor waited on.
+                _ if theirs.hash.as_deref().is_some_and(|hash| !is_hash(hash)) => {}
+                // Doubted twice, it is still waited on, though not asked.
+                _ if self.is_untrue(&file, &theirs) => {
+                    self.unanswered.insert(file);
+                }
                 _ if theirs.hash.is_none() => {
                     // A deletion needs nothing sent: it is taken here, and
                     // from a record waiting to move aside, which isn't the
@@ -2890,10 +3005,25 @@ impl Exchange {
                     *changed = true;
                 }
                 _ => match asked {
+                    // Said again under the hash a crossing in pieces of it
+                    // is staged under, as a sender says one it hashed anew
+                    // as it sent it, what crosses is what it holds: it goes
+                    // on in its turn, and isn't begun again.
+                    Some(since)
+                        if theirs
+                            .hash
+                            .as_deref()
+                            .is_some_and(|hash| self.pieces.crossing(id, &key, hash)) =>
+                    {
+                        self.wanted.insert(file, since);
+                    }
                     // Said again while asked, it changed there since, so a
                     // crossing in pieces of what it was would go astray:
                     // asked again from its start, in the turn it holds.
+                    // What was staged of it is dropped, so only this
+                    // crossing is taken for one going on.
                     Some(_) => {
+                        drop_staged(&self.pieces, id, &key);
                         self.wanted.insert(file, Instant::now());
                         wants.push(Say::Want {
                             quest: id.to_owned(),
@@ -2936,6 +3066,9 @@ impl Exchange {
             let Some(key) = queued.pop_first() else {
                 break;
             };
+            // Asked from its start, what a lapsed crossing of it staged
+            // answers no ask, so it can't be taken for one going on.
+            drop_staged(&self.pieces, id, &key);
             self.wanted.insert((id.to_owned(), key.clone()), now);
             wants.push(Say::Want {
                 quest: id.to_owned(),
@@ -3012,7 +3145,56 @@ impl Exchange {
         if held.ledger.aside && shared.place == Place::Record {
             return Ok(Vec::new());
         }
-        let sight = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let mut body = body_at(&quest, &shared, at)?;
+        // Hashed again as it starts to cross, where a whole body read off
+        // its hash or one crossing in pieces begins, so what is sent holds
+        // what its hash says, whatever its size and time say. One in
+        // pieces is hashed so at most REHASHED_AT_MOST times a
+        // REHASHED_FOR, as each hash reads it whole, and an end may ask it
+        // from its start as often as it likes. One the look just hashed,
+        // its size or time new or too new to stand, isn't hashed twice.
+        let file = (id.to_owned(), key.to_owned());
+        let hashed = held
+            .ledger
+            .files
+            .get(key)
+            .is_some_and(|entry| entry.seen.is_none());
+        let stale = !first.is_new()
+            && match &body {
+                Body::Whole(Some(bytes)) => held
+                    .ledger
+                    .files
+                    .get(key)
+                    .is_some_and(|entry| entry.state().hash != Some(content(bytes).hash)),
+                Body::Piece { at, .. } => {
+                    *at == 0
+                        && !hashed
+                        && self.rehashed.get(&file).is_none_or(|(since, times)| {
+                            since.elapsed() >= REHASHED_FOR || *times < REHASHED_AT_MOST
+                        })
+                }
+                Body::Whole(None) => false,
+            };
+        let sight = if stale {
+            if matches!(body, Body::Piece { .. }) {
+                self.rehashed
+                    .retain(|_, (since, _)| since.elapsed() < REHASHED_FOR);
+                let (since, times) = self
+                    .rehashed
+                    .get(&file)
+                    .copied()
+                    .unwrap_or((Instant::now(), 0));
+                self.rehashed.insert(file, (since, times + 1));
+            }
+            let again = held.ledger.rescan_one(&quest, &shared, &self.machine)?;
+            // Read again after it, so the body sent is the one hashed
+            // last rather than one read before.
+            body = body_at(&quest, &shared, at)?;
+            again
+        } else {
+            first
+        };
         // A machine asking holds the quest from now, so a deletion waits
         // for it even if it drops before saying it took the file; a
         // worker's word is kept apart and brings nothing back.
@@ -3031,30 +3213,23 @@ impl Exchange {
             return Ok(Vec::new());
         };
         let mode = quest.mode_of(&shared)?;
-        let body = match at {
-            None => quest.read(&shared)?,
-            Some(at) => match quest.read_piece(&shared, at)? {
-                Some((piece, len)) if at > 0 || len > PIECE => {
-                    return Ok(vec![Say::Piece {
-                        quest: id.to_owned(),
-                        file: key.to_owned(),
-                        state: entry.state(),
-                        at,
-                        len,
-                        body: STANDARD.encode(piece),
-                        mode,
-                    }]);
-                }
-                // A file of one piece crosses whole.
-                whole => whole.map(|(piece, _)| piece),
+        Ok(vec![match body {
+            Body::Piece { piece, at, len } => Say::Piece {
+                quest: id.to_owned(),
+                file: key.to_owned(),
+                state: entry.state(),
+                at,
+                len,
+                body: STANDARD.encode(piece),
+                mode,
             },
-        };
-        Ok(vec![Say::File {
-            quest: id.to_owned(),
-            file: key.to_owned(),
-            state: entry.state(),
-            body: body.map(|bytes| STANDARD.encode(bytes)),
-            mode,
+            Body::Whole(body) => Say::File {
+                quest: id.to_owned(),
+                file: key.to_owned(),
+                state: entry.state(),
+                body: body.map(|bytes| STANDARD.encode(bytes)),
+                mode,
+            },
         }])
     }
 
@@ -3118,8 +3293,24 @@ impl Exchange {
         let Some(hash) = theirs.hash.as_deref() else {
             return Ok(Vec::new());
         };
-        if !self.places.ledgers().shares(id) {
+        let file = (id.to_owned(), key.to_owned());
+        // One doubted twice under this hash isn't asked again by a late
+        // piece of it, as it isn't by its other end's word.
+        if !self.places.ledgers().shares(id) || self.is_untrue(&file, theirs) {
             return Ok(Vec::new());
+        }
+        // One asked under a hash and sent under what isn't one is passed
+        // over as [`Self::doubt`] says, its turn going to the next.
+        if !is_hash(hash) {
+            let asked = self.wanted.remove(&file).is_some();
+            let lapsed = self.unanswered.remove(&file);
+            if !asked && !lapsed {
+                return Ok(Vec::new());
+            }
+            let again = self.doubt(id, key, hash.to_owned(), !asked);
+            let mut next = self.ask_more(id);
+            next.extend(again);
+            return Ok(next);
         }
         let body = STANDARD
             .decode(body)
@@ -3132,7 +3323,6 @@ impl Exchange {
                 // quest has one free, so late answers never leave more
                 // than ASKED_AT_ONCE asked; else it waits for its turn,
                 // asked again from its start then.
-                let file = (id.to_owned(), key.to_owned());
                 let lapsed = self.unanswered.remove(&file);
                 if lapsed && self.asked_of(id) >= ASKED_AT_ONCE {
                     let queued = self.to_want.entry(id.to_owned()).or_default();
@@ -3206,14 +3396,33 @@ impl Exchange {
                 self.to_want.remove(id);
             }
         }
+        // A sender with no body to send, its file gone or linked, isn't
+        // doubted: only a body that misses its hash is.
+        let untrue = theirs
+            .hash
+            .as_ref()
+            .filter(|hash| body.is_some_and(|body| content(body).hash != **hash))
+            .cloned();
         let taken = self.take_whole(id, key, theirs, body, mode);
         // One asked for that can't be taken is still waited on, and asked
         // again as the other end next says it holds it, as an unanswered
-        // ask is. One never asked for isn't waited on.
-        if taken.is_err() && (asked || lapsed) {
-            self.unanswered.insert(file);
+        // ask is. One never asked for isn't waited on. One whose copy
+        // doesn't hold what its hash says is doubted, as
+        // [`Self::doubt`] says.
+        let mut again = None;
+        match untrue {
+            Some(hash) if asked || lapsed => again = self.doubt(id, key, hash, !asked),
+            None if taken.is_err() && (asked || lapsed) => {
+                self.unanswered.insert(file);
+            }
+            None if taken.is_ok() => {
+                self.untrue.remove(&file);
+                self.told_untrue.remove(&file);
+            }
+            Some(_) | None => {}
         }
-        let next = self.ask_more(id);
+        let mut next = self.ask_more(id);
+        next.extend(again);
         match taken {
             Ok(mut says) => {
                 says.extend(next);
@@ -3225,6 +3434,93 @@ impl Exchange {
                 Ok(next)
             }
         }
+    }
+
+    /// Doubts file `key` of quest `id`, whose copy the other end sent
+    /// didn't hold `hash`, the hash it said, and asks it again from its
+    /// start the first time, where a sender hashes it anew, so an honest
+    /// end racing a write recovers. A second copy off the same hash isn't
+    /// asked again until the other end says another hash of it, and the
+    /// quest's sessions are told, since that end sends one so each time:
+    /// once a link until a copy of it is taken, and for a worker never,
+    /// its miss only logged. It is still waited on. One whose ask had `lapsed` takes a turn back
+    /// only where its quest has one free, as a piece does ([`Self::piece`]).
+    ///
+    /// One under what isn't a hash, which no node writes, is passed over at
+    /// once: asking again can't mend it, nor can updating the other end,
+    /// so it is asked no more under it, not waited on, and only logged.
+    fn doubt(&mut self, id: &str, key: &str, hash: String, lapsed: bool) -> Option<Say> {
+        let file = (id.to_owned(), key.to_owned());
+        if !is_hash(&hash) {
+            said!(
+                "{} of {id} came from {} under what isn't a hash, so it is asked no \
+                 more under it",
+                crate::declared::controls_escaped(key),
+                self.other,
+            );
+            self.unanswered.remove(&file);
+            self.untrue.insert(file, Doubt { hash, twice: true });
+            return None;
+        }
+        match self.untrue.get_mut(&file) {
+            Some(doubt) if doubt.hash == hash && doubt.twice => {
+                self.unanswered.insert(file);
+                None
+            }
+            Some(doubt) if doubt.hash == hash => {
+                doubt.twice = true;
+                self.unanswered.insert(file.clone());
+                // A worker names the file, so its words never reach the
+                // sessions: they are only kept in the log. Another end's
+                // are told once a link, however many hashes it says.
+                if self.worker {
+                    said!(
+                        "{} of {id} came from {}, a worker, twice not holding what its \
+                         hash says, so it is asked no more until it says another hash of it",
+                        crate::declared::controls_escaped(key),
+                        self.other,
+                    );
+                } else if self.told_untrue.insert(file) {
+                    self.tell(
+                        id,
+                        &format!(
+                            "{key} of {id} came from {other} twice not holding what its \
+                             hash says, so {here} asks it no more until {other} says another \
+                             hash of it. A node on {other} built before senders hash a file \
+                             again as it crosses sends one so, as any does for a file \
+                             replaced under its size and time more than twice in a minute: \
+                             update it, or write the file again on {other}.",
+                            other = self.other,
+                            here = self.machine,
+                        ),
+                    );
+                }
+                None
+            }
+            _ => {
+                self.untrue
+                    .insert(file.clone(), Doubt { hash, twice: false });
+                if lapsed && self.asked_of(id) >= ASKED_AT_ONCE {
+                    let queued = self.to_want.entry(id.to_owned()).or_default();
+                    queued.insert(key.to_owned());
+                    return None;
+                }
+                self.wanted.insert(file, Instant::now());
+                Some(Say::Want {
+                    quest: id.to_owned(),
+                    file: key.to_owned(),
+                    at: Some(0),
+                })
+            }
+        }
+    }
+
+    /// Whether the other end's copy of `file` under `theirs` came twice
+    /// not holding what its hash says, so it isn't asked again.
+    fn is_untrue(&self, file: &(String, String), theirs: &State) -> bool {
+        self.untrue
+            .get(file)
+            .is_some_and(|doubt| doubt.twice && theirs.hash.as_ref() == Some(&doubt.hash))
     }
 
     /// How a file settled as a README merge settles on this end, with the
@@ -3356,8 +3652,7 @@ impl Exchange {
             Settled::Beside => match body {
                 None => None,
                 Some(body) => {
-                    let theirs_at = quest.write_beside(&shared, &self.other, body, mode)?;
-                    self.kept_beside(id, key, &theirs_at.path);
+                    self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
                     let ours_entry = held.ledger.files.get(key).cloned().unwrap_or_default();
                     Some(Entry {
                         version: joined.changed_on(&self.machine),
@@ -3383,6 +3678,39 @@ impl Exchange {
             held.keep()?;
         }
         Ok(says)
+    }
+
+    /// Puts the other end's copy of `key` of quest `id`, `body` at `mode`,
+    /// beside this end's and tells of it, unless the copy already beside
+    /// holds it, so a copy is told of once.
+    fn put_beside(
+        &mut self,
+        (id, key): (&str, &str),
+        quest: &Quest,
+        shared: &Shared,
+        theirs: &State,
+        (body, mode): (&[u8], Option<u32>),
+    ) -> io::Result<()> {
+        // One beside that can't be read, as one made unreadable while its
+        // clash is settled, holds nothing known, so the copy is written
+        // over it, made readable.
+        let holds = quest
+            .holds_beside(shared, &self.other, body)
+            .unwrap_or_else(|error| {
+                said!(
+                    "reading the copy from {} beside {} of {id}: {error}, so it is written over",
+                    self.other,
+                    crate::declared::controls_escaped(key),
+                );
+                false
+            });
+        if !holds {
+            let theirs_at = quest.write_beside(shared, &self.other, body, mode)?;
+            self.kept_beside(id, key, &theirs_at.path);
+        }
+        self.beside_as
+            .insert((id.to_owned(), key.to_owned()), theirs.hash.clone());
+        Ok(())
     }
 
     /// Whether a file of quest `id` the other end sent, `shared`, holding
@@ -3644,6 +3972,17 @@ fn withheld_want(other: &str, file: &str, quest: &str) -> String {
     format!("gate: {other} asked for {file} of {quest}, which no worker is served (withheld)")
 }
 
+/// Drops what was staged of file `key` of quest `id`, as its crossing is
+/// asked again from its start, saying so in the log should it fail.
+fn drop_staged(pieces: &Pieces, id: &str, key: &str) {
+    if let Err(error) = pieces.drop_crossings(id, key) {
+        said!(
+            "dropping what was staged of {} of {id}: {error}",
+            crate::declared::controls_escaped(key),
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3652,6 +3991,7 @@ mod tests {
     };
 
     use super::super::aside::fake::Failing;
+    use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
