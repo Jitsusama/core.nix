@@ -2465,7 +2465,7 @@ mod tests {
         let forgotten = format!(
             "back in, or, its fix named or none needed, once its hold is forgotten: the first \
              hour past {} \
-             hours after it lifted, by a switch",
+             hours after it lifted, whichever came first of a switch",
             crate::hour::measures::LIFTED_FOR / 3600
         );
         // The next holder's ask, at its asking: open, never reopened, with
