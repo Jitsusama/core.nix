@@ -30,6 +30,17 @@
 # before them. The stall marks, 3.5% and 1.4%, are 70% of the
 # 5% and 2% at which an agent's heavy work stops, held over five minutes
 # as a start is judged; a quarter free is the jobs door's own room.
+# The stalls are read where they cost someone: the unit gives the slices
+# Joel's apps, his desktop and the agents run in, and the worst of them
+# is judged, not the machine's. The machine's counts the background's
+# own waits too, as its weight of 1 and its read cap hold it back: on 4
+# December the machine read 18 to 28% stalled, nearly all of it the disk
+# guard's and the jobs' slices, while the apps' slice read 0.1%, and 68
+# runs since the day before had skipped against 15 that ran. A folder
+# given that isn't there, a slice nothing has started in yet, is passed
+# over; one whose readings can't be made is as a machine's that can't.
+# A folder may be /proc/pressure or a cgroup's, whose files end in
+# .pressure.
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
 
@@ -56,9 +67,10 @@ say_help() {
   cat << 'EOF'
 pi-sweep-room  wait for room before the tree sweep
 
-  Reads the kernel's memory and I/O stalls and free
-  memory every APART seconds, and ends once the machine
-  has room. After WAIT seconds without room it skips
+  Reads the kernel's memory and I/O stalls in each of
+  PRESSURE's folders, apart by colons, and free memory
+  every APART seconds, and ends once the machine has
+  room. After WAIT seconds without room it skips
   this run when the next quarter hour's can still start
   before the hosts sweep, and else lets the sweep start. It
   ends at once when the last sweep, by its STAMP, ended
@@ -99,10 +111,23 @@ apart=$4
 stamp=$5
 
 # The kernel's five-minute average of the share of time every task waited
-# on `$1`, or nothing where it can't be read or isn't a number.
+# on `$1`, the most of any folder given, or nothing where one can't be
+# read or isn't a number, or none is there.
 full() {
-  awk '/^full/ { split($4, a, "="); if (a[2] ~ /^[0-9]+(\.[0-9]+)?$/) print a[2] }' \
-    "$pressure/$1" 2> /dev/null || true
+  local folders folder file stalled most=""
+  IFS=: read -ra folders <<< "$pressure"
+  for folder in "${folders[@]}"; do
+    [ -d "$folder" ] || continue
+    file=$folder/$1
+    [ -e "$file" ] || file=$folder/$1.pressure
+    stalled=$(awk '/^full/ { split($4, a, "="); if (a[2] ~ /^[0-9]+(\.[0-9]+)?$/) print a[2] }' \
+      "$file" 2> /dev/null || true)
+    [ -n "$stalled" ] || return 0
+    if [ -z "$most" ] || past "$stalled" "$most"; then
+      most=$stalled
+    fi
+  done
+  echo "$most"
 }
 
 # What meminfo says of `$1` in kB, or nothing as above. MemAvailable may
