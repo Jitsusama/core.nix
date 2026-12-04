@@ -671,7 +671,10 @@ in
     # (from 20 to 25 GB an hour to none), while the apps and the session
     # waited no more in all three, nothing was ended and the pool stayed
     # under 10.4 GB of its 12.5. Off, the sessions at their ceiling can
-    # only compress what they give back, which the pool then charges them.
+    # only compress what they give back, which the pool then charges them,
+    # so the ceiling is no brake but a wall: at 50% they stood still 55.1%
+    # of the time, and at 53% 2.2%. A lower ceiling with this buys stalls,
+    # not swapping, so the two are changed together.
     systemd.user.slices.agents.sliceConfig = {
       MemoryLow = agents;
       MemoryMin = agentsHeld;
