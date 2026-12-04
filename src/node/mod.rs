@@ -39053,7 +39053,7 @@ esac
     // (WCJQSG 59a7a385): of two machines alike but for their room, the one
     // declaring a cut takes it though the other has more room, while a
     // start carrying none goes where there is more room, as ever. It is a
-    // preference, last of all (round 1 F4-F6, F2, F8): one whose zone no
+    // preference, last of all (#774 round 1 F4-F6, F2, F8): one whose zone no
     // cut is given, one preferring the other machine, one where the cutter
     // is past its room, and one where none cuts, each go to the other.
     #[tokio::test]
@@ -39189,7 +39189,7 @@ esac
 
     // A zoned start past every machine's room is judged for the cloud as
     // any start is placed, rather a machine cutting trees, while the start
-    // asked there carries no such preference (round 1 F1, F7, F13).
+    // asked there carries no such preference (#774 round 1 F1, F7, F13).
     #[test]
     fn a_zoned_start_past_room_would_rather_a_cloud_machine_cutting_trees() {
         let (cloud, judged) = asked_of_the_cloud(&zoned(Some("areas/rows"), Vec::new()));
