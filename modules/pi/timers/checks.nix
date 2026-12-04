@@ -99,10 +99,6 @@ onLinux {
       script = first service.Unit.ConditionPathExists;
       git = lib.makeBinPath [ home.programs.git.package ];
       profile = "${home.home.profileDirectory}/bin";
-      # The slices it runs in, whose hard limit would kill it as its own
-      # would: a graphical machine declares them (modules/slices, which the
-      # workstation alone doesn't import), and an account could too, in
-      # home-manager's own shape, on either machine.
       # The slices whose stalls it waits out, each one a graphical machine
       # declares, so a renamed slice fails here rather than reading in the
       # journal as one nothing has started in.
@@ -112,6 +108,10 @@ onLinux {
         "agents"
       ];
       declared = lib.all (name: graphical.config.systemd.user.slices ? ${name}) yieldsTo;
+      # The slices it runs in, whose hard limit would kill it as its own
+      # would: a graphical machine declares them (modules/slices, which the
+      # workstation alone doesn't import), and an account could too, in
+      # home-manager's own shape, on either machine.
       noHardLimit =
         name:
         !((graphical.config.systemd.user.slices.${name}.sliceConfig or { }) ? MemoryMax)
