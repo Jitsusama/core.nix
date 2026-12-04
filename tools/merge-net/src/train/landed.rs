@@ -7,7 +7,11 @@
 //! takes whole lines past what it holds. A write stopped short, by a
 //! full disk or the machine going down, leaves a part line; the next
 //! line starts on one of its own, so the part reads as no line and
-//! what follows it still reads.
+//! what follows it still reads. The train and each `ready` write here,
+//! and none holds the other off between looking at the record's end and
+//! adding to it: two that find the same part line leave an empty line
+//! after it, and one that looked before another's write stopped short
+//! is joined to it as before.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -80,41 +84,84 @@ pub(super) fn keep_landed(root: &Path, landed: &str, heads: &[String], rode: &Ro
     keep(root, &line, &format!("landing at {landed}"));
 }
 
+/// What became on main of the merge of a rider that fell.
+#[derive(Clone, Copy)]
+pub(super) enum Merged {
+    /// The train reverted it.
+    Reverted,
+    /// It stands, though no gate ran that tree: the train couldn't
+    /// revert it, or reverted none once GitHub couldn't say whether it
+    /// merged a later rider.
+    Stands,
+    /// GitHub couldn't say whether it merged it, so it may stand or may
+    /// never have been made, and the train reverted nothing.
+    Unknown,
+}
+
+/// What the record keeps of a rider that fell, beside its wait: the
+/// riders its turn of the ride could cut, which name its pull request
+/// and who opened it, and what became of its merge where the train
+/// merged it.
+#[derive(Clone, Copy)]
+pub(super) struct Fell<'a> {
+    mergings: &'a [Merging],
+    merged: Option<Merged>,
+}
+
+impl<'a> Fell<'a> {
+    /// A rider of a run that could cut `mergings`, which the train never
+    /// merged onto main.
+    pub(super) const fn of(mergings: &'a [Merging]) -> Self {
+        Self {
+            mergings,
+            merged: None,
+        }
+    }
+
+    /// The same rider, its merge onto main left as `merged`.
+    pub(super) const fn merged(self, merged: Merged) -> Self {
+        Self {
+            merged: Some(merged),
+            ..self
+        }
+    }
+}
+
 /// How a rider left the train without landing.
 #[derive(Clone, Copy)]
-pub(super) enum Left {
+pub(super) enum Left<'a> {
     /// Refused, to run again alone, as `fall` takes one.
-    Fell,
+    Fell(Fell<'a>),
     /// Stepped off: its pull request a draft, moved on, closed or unread.
     Off,
 }
 
 /// Keep that the rider at `head`, which `boarded` when it was aboard, left
 /// `how`, so its wait counts though it never landed: a train that sheds
-/// riders would otherwise read better than it is. One that left a run
-/// that tried to land, which cut `cut`, keeps its pull request and who
-/// opened it as a landing does, none where the run can't tell: its
-/// merge may stand on main, and a head alone doesn't say whose it was.
-pub(super) fn keep_left(
-    root: &Path,
-    head: &str,
-    boarded: &[Option<u64>],
-    how: Left,
-    cut: Option<&[Merging]>,
-) {
-    let field = match how {
-        Left::Fell => "fell",
-        Left::Off => "off",
-    };
+/// riders would otherwise read better than it is. One that fell keeps
+/// its pull request and who opened it as a landing does, none where its
+/// turn of the ride can't tell, and whether its merge was reverted,
+/// stands on main or is unknown to GitHub, none where the train never
+/// merged it: a head alone says neither whose it was nor that main holds
+/// a tree no gate ran.
+pub(super) fn keep_left(root: &Path, head: &str, boarded: &[Option<u64>], how: Left) {
     let mut line = json!({
         "at": crate::state::now(),
         "boarded": boarded,
     });
-    line[field] = json!([head]);
-    if let Some(mergings) = cut {
-        let rode = mergings.iter().find(|merging| merging.head == head);
-        line["pulls"] = json!([rode.map(|merging| merging.number)]);
-        line["authors"] = json!([rode.and_then(|merging| merging.author.as_deref())]);
+    match how {
+        Left::Off => line["off"] = json!([head]),
+        Left::Fell(fell) => {
+            let merging = fell.mergings.iter().find(|merging| merging.head == head);
+            line["fell"] = json!([head]);
+            line["pulls"] = json!([merging.map(|merging| merging.number)]);
+            line["authors"] = json!([merging.and_then(|merging| merging.author.as_deref())]);
+            line["merged"] = json!([fell.merged.map(|merged| match merged {
+                Merged::Reverted => "reverted",
+                Merged::Stands => "stands",
+                Merged::Unknown => "unknown",
+            })]);
+        }
     }
     keep(root, &line, &format!("rider {head} leaving"));
 }
@@ -132,16 +179,32 @@ fn ends_short(path: &Path) -> bool {
 }
 
 /// Add `line` to the record, on a line of its own whatever the last write
-/// left, saying `what` wasn't kept where it can't be.
+/// left, saying `what` wasn't kept where it can't be, and that a line
+/// before it was lost where the record ends part way through one: the
+/// part line is the only trace of a landing or a fall with no line. Both
+/// are said once the line is added, written rather than printed: a full
+/// disk under the train's log, which is what stops a write short, would
+/// panic `eprintln` before the line was tried.
 fn keep(root: &Path, line: &serde_json::Value, what: &str) {
     let record = folder(root).join("landed.jsonl");
-    let apart = if ends_short(&record) { "\n" } else { "" };
+    let short = ends_short(&record);
+    let apart = if short { "\n" } else { "" };
     let kept = OpenOptions::new()
         .create(true)
         .append(true)
-        .open(record)
+        .open(&record)
         .and_then(|mut file| file.write_all(format!("{apart}{line}\n").as_bytes()));
+    let mut said = std::io::stderr();
+    if short {
+        let _ = writeln!(
+            said,
+            "merge-net: the train's record {} ended part way through a line, as a write \
+             stopped short leaves it, so that line is lost and the {what} starts on one of \
+             its own",
+            record.display()
+        );
+    }
     if let Err(error) = kept {
-        eprintln!("merge-net: the train's {what} wasn't kept: {error}");
+        let _ = writeln!(said, "merge-net: the train's {what} wasn't kept: {error}");
     }
 }

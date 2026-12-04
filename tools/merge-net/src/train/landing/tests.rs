@@ -688,7 +688,7 @@ fn a_tree_github_cant_give_reverts_the_merges() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, why }
+            Landing::Reverted { reverted, kept, unsure: None, why }
                 if *reverted == [(landed.two.clone(), 102), (landed.one.clone(), 101)]
                     && kept.is_empty()
                     && why.contains("couldn't say what its merge")
@@ -708,7 +708,7 @@ fn a_second_revert_github_wont_merge_keeps_just_the_merge_under_it() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, why }
+            Landing::Reverted { reverted, kept, unsure: None, why }
                 if *reverted == [(landed.two.clone(), 102)]
                     && *kept == [landed.one.clone()]
                     && why.contains("#101")
@@ -727,12 +727,13 @@ fn a_merge_github_cant_say_it_made_keeps_every_merge_and_says_so() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, why }
+            Landing::Reverted { reverted, kept, unsure, why }
                 if reverted.is_empty()
-                    && *kept == [landed.one.clone(), landed.two.clone()]
+                    && *kept == [landed.one.clone()]
+                    && *unsure == Some(landed.two.clone())
                     && why.contains("#2")
         ),
-        "a merge GitHub couldn't say it made wasn't kept and said, with those under it: {:?}",
+        "a merge GitHub couldn't say it made wasn't said, unsure, with those under it kept: {:?}",
         landed.landing
     );
     // Each failed read asks for the merge again, which merges a pull
@@ -958,7 +959,7 @@ fn a_revert_github_wont_merge_keeps_it_and_those_under_it_on_main() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, why }
+            Landing::Reverted { reverted, kept, unsure: None, why }
                 if reverted.is_empty()
                     && *kept == [landed.one.clone(), landed.two.clone()]
                     && why.contains("#102")
