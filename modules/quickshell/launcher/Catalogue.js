@@ -76,18 +76,17 @@ function ends(row) {
 // Whether Return over visual's selection opens it: a row Return takes
 // somewhere, as a program's or a window's, and never one that changes
 // something, as one that stays to show its new state does (Joel,
-// 2026-10-26), nor one that ends or disrupts, nor a place, which Return
-// steps into, since Return in visual never changes anything (Y2YBTS's
-// yes, 2026-11-04); and never one the key language says changes, given
-// the row's command as changesState is, so Return on one row and over a
-// selection agree.
+// 2026-10-26), nor one that ends or disrupts, nor a place or a way into
+// one (`into`), which Return steps into, since Return in visual never
+// changes anything (Y2YBTS's yes, 2026-11-04); nor one the key language
+// says changes (changesState), so Return on a row and over a selection agree.
 function opens(row, command = {}) {
     // One whose Return is an act of its own opens as that act does, unless
     // the act asks for words, which a selection has none of.
     if (row.returns) {
         return !row.returns.given && opens(row.returns, command);
     }
-    return typeof row.run === "function" && kindOf(row) === "action" && !row.stays
+    return typeof row.run === "function" && kindOf(row) === "action" && !row.stays && !row.into
         && !ends(row) && !disruptive(row) && !changesState(row, command);
 }
 
@@ -330,6 +329,7 @@ function ownAct(row, verb, copyMark) {
         glyph: said === "copy" ? copyMark ?? "" : row.glyph ?? "",
         hue: "action",
         stays: row.stays === true,
+        into: row.into ?? "",
         alone: row.alone === true,
         // Asked through the row, so a run that depends on how the row
         // stands now, a program's switch or start, is read when it's done.

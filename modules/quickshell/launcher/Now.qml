@@ -124,7 +124,8 @@ Provider {
     function pieceSays(fact) {
         const piece = fact.piece;
         const acts = list => (list ?? []).map(action => [action.name, action.side ?? "",
-            action.glyph ?? "", action.chord ?? [], action.stays ?? false, action.verb ?? ""]);
+            action.glyph ?? "", action.chord ?? [], action.stays ?? false, action.verb ?? "",
+            action.into ?? ""]);
         return JSON.stringify([provider.same[fact.entry.mark] ?? "", piece.title, piece.value,
             piece.valueItems ?? [], piece.counts ?? null, parted(piece), piece.heldNames ?? null,
             piece.widest ?? null, piece.context ?? "", piece.markGlyph ?? "", Marks.tone(piece),

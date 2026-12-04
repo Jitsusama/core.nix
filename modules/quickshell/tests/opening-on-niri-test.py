@@ -2599,6 +2599,26 @@ def spend_lit(lit: bool) -> None:
     SPEND_STATUS.write_text(json.dumps(status))
 
 
+def into_spend_from_now(shell: Shell, keys: list[str]) -> list[str]:
+    """Press keys on Now's AI spend, lit for it, and say what the shell reported till in Spend."""
+    spend_lit(True)
+    try:
+        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+        shell.as_account(shell.ipc("collection", "on"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: "AI spend" in shown["rows"])
+        shell.down_to("AI spend")
+        since = shell.mark()
+        for key in keys:
+            shell.send_key(key)
+        shell.launcher_until(lambda shown: shown["open"] and shown["path"][-1:] == ["AI Spend"])
+        said, _ = shell.said_since(since)
+    finally:
+        spend_lit(False)
+    shell.close_launcher()
+    return said
+
+
 def test_return_on_a_piece_steps_into_its_place_with_the_card_up(shell: Shell) -> None:
     """Return on Now's AI spend steps into Spend where the card stands, never shutting it.
 
@@ -2608,21 +2628,18 @@ def test_return_on_a_piece_steps_into_its_place_with_the_card_up(shell: Shell) -
     (2026-12-02, 20:48 and 20:52). The card's closing is reported as it turns, before the act
     runs, so a step that shut it says so by the time Spend is shown.
     """
-    spend_lit(True)
-    try:
-        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
-        shell.as_account(shell.ipc("collection", "on"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "AI spend" in shown["rows"])
-        shell.down_to("AI spend")
-        since = shell.mark()
-        shell.send_key("ret")
-        shell.launcher_until(lambda shown: shown["open"] and shown["held"][-1:] != ["now"])
-        said, _ = shell.said_since(since)
-        assert "closing" not in said, f"Return on AI spend shut the card to step into Spend: {said}"
-    finally:
-        spend_lit(False)
-    shell.close_launcher()
+    said = into_spend_from_now(shell, ["ret"])
+    assert "closing" not in said, f"Return on AI spend shut the card to step into Spend: {said}"
+
+
+def test_a_pieces_step_goes_into_its_place_as_return_does(shell: Shell) -> None:
+    """The right arrow then Return on Now's AI spend steps into Spend too, the card still up.
+
+    A way into a place is a move, not a setting: a setting's step leads with an act that does it
+    and closes, so marked as one the right arrow then Return shut the card (#8012's round).
+    """
+    said = into_spend_from_now(shell, ["right", "ret"])
+    assert "closing" not in said, f"its step shut the card to step into Spend: {said}"
 
 
 def test_for_you_makes_only_the_rows_whose_source_changed(shell: Shell) -> None:
