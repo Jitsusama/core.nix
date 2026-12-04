@@ -139,9 +139,9 @@ const CARRIED_FOR: i64 = CARD_HOUR + CARD_FRESH_FOR;
 pub struct Hold {
     /// The hold as its file last said it.
     pub file: CoreHold,
-    /// When it was lifted, in seconds: the switch that moved core off its
-    /// `rev`, or failing one the hour that first found its file gone; none
-    /// while it stands.
+    /// When it was lifted, in seconds: whichever came first of the switch
+    /// that moved core off its `rev` and the hour that first found its file
+    /// gone; none while it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifted: Option<i64>,
     /// When the switch that moved core off its `rev` landed, in seconds,
@@ -230,7 +230,7 @@ impl Hold {
 }
 
 /// The line of an hour whose hold file didn't read, for `why`, with no
-/// hold kept to stand for it: owned by no one and unjudged, so the card
+/// hold kept within its window to stand for it: owned by no one and unjudged, so the card
 /// says it whatever merge to on reads, and no holder's ask closes on it.
 /// It names the file and that past holders' asks wait on it, so whoever
 /// reads the card sees what holds them open.
@@ -239,8 +239,8 @@ pub fn hold_file_unread(why: &str) -> Measure {
     let why = why.replace(char::is_control, " ");
     Measure {
         says: format!(
-            "a switch hold's file, {}, unread this hour ({why}), with no hold kept to stand \
-             for it, so past holders' asks wait on it",
+            "a switch hold's file, {}, unread this hour ({why}), with no hold kept within its \
+             window to stand for it, so past holders' asks wait on it",
             crate::hour::CORE_HELD
         ),
         ..hold_unread(false)

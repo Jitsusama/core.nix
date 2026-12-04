@@ -103,18 +103,18 @@ pub(super) fn closes_by(key: &str) -> String {
 
 /// When a switch hold's ask, its fix named, closes on the hold forgotten,
 /// as its holder is told: the first hour past `LIFTED_FOR` after its lift,
-/// the switch carrying core past it or failing one the first hour that
-/// found its file gone, as `Hold::lifted` is; or the hour another's hold
+/// whichever came first of the switch carrying core past it and the first
+/// hour that found its file gone, as `Hold::lifted` is; or the hour another's hold
 /// file replaces it, which leaves its holder no line; in an hour that
 /// reads the hold's file and the hour's kept file, as one that can't keeps
 /// every holder's ask open.
 #[must_use]
 pub fn hold_forgotten_by() -> String {
     format!(
-        "once its hold is forgotten: the first hour past {} hours after it lifted, by a switch \
-         carrying core past it or, failing one, the hour that found its file gone, or the hour \
-         another's hold replaces it, in an hour that can read the hold's file and what the \
-         hour kept",
+        "once its hold is forgotten: the first hour past {} hours after it lifted, whichever \
+         came first of a switch carrying core past it and the hour that found its file gone, \
+         or the hour another's hold replaces it, in an hour that can read the hold's file and \
+         what the hour kept",
         crate::hour::measures::LIFTED_FOR / 3600
     )
 }

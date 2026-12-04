@@ -1162,7 +1162,8 @@ mod tests {
             ),
             (
                 "a switch hold's file, integration/core-held.json, unread this hour (torn \
-                 here), with no hold kept to stand for it, so past holders' asks wait on it"
+                 here), with no hold kept within its window to stand for it, so past holders' \
+                 asks wait on it"
                     .to_owned(),
                 String::new()
             ),

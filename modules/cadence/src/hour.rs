@@ -836,8 +836,8 @@ fn merge_to_on(
     // A hold remembered that charged nothing this hour still holds its
     // holder's ask open, unjudged, rather than letting it close; one
     // charged says on its own line, which the card always prints, that its
-    // file didn't read, and with no hold kept, a line owned by no one says
-    // it. An hour that couldn't read the hold it kept says so beside any
+    // file didn't read, and with no hold kept within its window, a line
+    // owned by no one says it. An hour that couldn't read the hold it kept says so beside any
     // holder's line, so no ask closes on it.
     let charged = measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD);
     let applies = kept.core_held.as_ref().filter(|hold| hold.applies(now));
