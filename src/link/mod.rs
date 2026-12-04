@@ -143,7 +143,17 @@ const LOOK_EVERY: Duration = Duration::from_secs(1);
 /// well past the moment a worker's node takes to say its session again,
 /// and short enough that a session that truly ended reads as living
 /// hardly longer. No longer without a measure showing the moment is.
+/// It is the least an end is held: one is carried out at the first
+/// look after, up to [`LOOK_EVERY`] on.
 const ENDS_AFTER: Duration = Duration::from_secs(5);
+
+/// How long this end remembers an end it held and carried out, to say
+/// how long after it the session returned ([`End::ended`]): a return
+/// past the hold is the measure that says the hold is too short.
+const RETURN_WATCHED: Duration = Duration::from_secs(10 * 60);
+
+/// How many ends carried out are remembered so at once.
+const MOST_ENDED: usize = 64;
 
 /// How many readings a pass over a worker's unkept words makes, while
 /// presence moves as each is made, before it leaves them to the next.
@@ -566,7 +576,8 @@ async fn run_paced(
         unkept: BTreeMap::new(),
         waiting: waiting::Waiting::default(),
         ending: BTreeMap::new(),
-        longest_return: Duration::ZERO,
+        longest_return: None,
+        ended: VecDeque::new(),
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         told_refused: HashSet::new(),
@@ -1561,20 +1572,28 @@ struct End<S> {
     /// look, and let go once it has waited long enough ([`waiting`]).
     waiting: waiting::Waiting,
     /// The sessions a worker said ended that this end, a home node's,
-    /// hasn't yet let go, each with when its end first came. A worker's
+    /// hasn't yet let go, each with when its end first came and whether
+    /// it has been said that it couldn't be carried out. A worker's
     /// node on an older build reads its own fenced session as ended for
     /// a moment and says it again, and an end carried out at once had
     /// every machine see the session go and come back. So each is held
-    /// [`ENDS_AFTER`], and dropped where the session's presence comes
-    /// first; it is carried out at the first look after, when a Have
-    /// comes, and as the link ends, so nothing a worker said had ended
-    /// outlives its link. Only a session held through this link is here,
-    /// so a worker can't fill it.
-    ending: BTreeMap<String, tokio::time::Instant>,
+    /// [`ENDS_AFTER`], and dropped where the session returns first
+    /// ([`Self::returned`]); it is carried out at the first look after,
+    /// when a Have comes that doesn't name its session as living, and
+    /// as the link ends, so nothing a worker said had ended outlives
+    /// its link. One that can't be carried out at a look stays here for
+    /// the next. Only a session the store keeps through this link
+    /// ([`Self::carried`]) is here, so a worker can't fill it.
+    ending: BTreeMap<String, (tokio::time::Instant, bool)>,
     /// The longest a session a worker said had ended took to return,
     /// said as it grows, so the log holds the measure the hold is sized
     /// by without a line for every return.
-    longest_return: Duration,
+    longest_return: Option<Duration>,
+    /// The sessions whose held end this end carried out within
+    /// [`RETURN_WATCHED`], the latest [`MOST_ENDED`] of them, each with
+    /// when its end first came: a presence of one says how long the
+    /// session took to return, which the hold was too short for.
+    ended: VecDeque<(String, tokio::time::Instant)>,
     /// The names each of a worker's sessions was kept without, as another
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
@@ -2077,12 +2096,15 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
+        let refused = if self.worker {
+            self.refused_of_worker(&frame).await
+        } else {
+            None
+        };
         if let Frame::Presence { session, .. } = &frame {
-            self.returned(session);
+            self.said_again(session, refused.as_ref());
         }
-        if self.worker
-            && let Some(refused) = self.refused_of_worker(&frame).await
-        {
+        if let Some(refused) = refused {
             return self.take_refused(frame, refused, writing).await;
         }
         match frame {
@@ -2093,6 +2115,15 @@ impl<S: Store> End<S> {
                 // and the rest have ended. An end that names none can't
                 // say, so all go, and the living come again.
                 let living: HashSet<String> = living.into_iter().flatten().collect();
+                // A held end of a session it names as living is taken
+                // back, as that session's presence would take it.
+                let back: Vec<String> = (self.ending.keys())
+                    .filter(|session| living.contains(*session))
+                    .cloned()
+                    .collect();
+                for session in back {
+                    self.returned(&session);
+                }
                 self.end_held(true);
                 store::let_go(&self.store, &self.other, |session| living.contains(session));
                 self.has.extend(messages);
@@ -2102,10 +2133,14 @@ impl<S: Store> End<S> {
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // Made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
-            Frame::Ended { session } if self.holds_ends() && self.routes.contains_key(&session) => {
+            Frame::Ended { session } if self.holds_ends() && self.carried.contains(&session) => {
+                // A later word of it that couldn't be kept goes as the
+                // end is held, so no look puts it inside the hold.
+                self.unkept.remove(&session);
                 // Counted from the first, so saying it again holds it
                 // no longer.
-                (self.ending.entry(session)).or_insert_with(tokio::time::Instant::now);
+                (self.ending.entry(session))
+                    .or_insert_with(|| (tokio::time::Instant::now(), false));
             }
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Share(say) => {
@@ -2564,10 +2599,24 @@ impl<S: Store> End<S> {
         Ok(taken)
     }
 
+    /// Whether `session` stands by `standing` through another machine's
+    /// link than this one: a session carried from one machine to
+    /// another does, until its end where it was is carried out, which
+    /// a home node holds a moment for a worker ([`Self::ending`]).
+    fn stands_elsewhere(&self, standing: &[store::Presence], session: &str) -> bool {
+        standing.iter().any(|presence| {
+            stands(presence)
+                && presence.session == session
+                && (presence.elsewhere.as_deref()).is_some_and(|machine| machine != self.other)
+        })
+    }
+
     /// Holds back `frame`, a worker's presence that can't be judged yet,
     /// among the unkept to judge again. An idle session says it once, so
-    /// looks put it again rather than waiting on a change.
-    fn hold_back(&mut self, frame: Frame) {
+    /// looks put it again rather than waiting on a change. One `unproven`
+    /// is put only once the carries told say this node carried its
+    /// session to the worker.
+    fn hold_back(&mut self, frame: Frame, unproven: bool) {
         let Frame::Presence {
             session,
             body,
@@ -2582,7 +2631,9 @@ impl<S: Store> End<S> {
         // over this ([`Self::names_back`]).
         self.renamed.remove(&session);
         let body = self.stamped(body, held, started_by);
-        self.unproven.insert(session.clone());
+        if unproven {
+            self.unproven.insert(session.clone());
+        }
         self.unkept.insert(session, (body, leases));
         if self.unjudged == 0 {
             self.unjudged = 1;
@@ -2872,40 +2923,110 @@ impl<S: Store> End<S> {
         self.worker && self.unstubbed.is_some()
     }
 
-    /// Drops the end held for `session`, whose presence the other end
-    /// has said since, so it stands as if no end had been said, and says
-    /// how long it took where no return on this link took longer.
+    /// Settles the end held for `session`, a presence of which the
+    /// other end has said since and `refused` refuses, if anything
+    /// does. One refused outright leaves nothing of the session but
+    /// what stood before its end was said, so it is no return, and the
+    /// end is carried out as it was before any was held. One kept, or
+    /// kept another way, held back to judge again or without a name, is
+    /// the session's return: letting its end stand would let go a
+    /// session that says its presence once.
+    fn said_again(&mut self, session: &str, refused: Option<&Refused>) {
+        if matches!(refused, Some(Refused::Dropped(_))) {
+            self.end_one(session, true);
+        } else {
+            self.returned(session);
+        }
+    }
+
+    /// Drops the end held for `session`, which the other end has said
+    /// again since, by a presence this end kept or holds to judge again
+    /// or by a Have naming it as living, so it stands as if no end had
+    /// been said, and says how long it took where no return on this
+    /// link took longer. A presence refused outright is no return
+    /// ([`Self::take`]). Where the end was carried out already, the
+    /// session went and came back for every machine told, and how long
+    /// its return took is said: the measure that the hold is too short.
     fn returned(&mut self, session: &str) {
-        let Some(came) = self.ending.remove(session) else {
+        if let Some((came, _)) = self.ending.remove(session) {
+            let took = came.elapsed();
+            if self.longest_return.is_none_or(|longest| took > longest) {
+                self.longest_return = Some(took);
+                said!(
+                    "{} said {session} ended and said it again {} ms on, the longest \
+                     it has taken a session to return over this link, so it stands",
+                    self.other,
+                    took.as_millis()
+                );
+            }
+            return;
+        }
+        let Some(at) = (self.ended.iter()).position(|(ended, _)| ended == session) else {
             return;
         };
-        let took = came.elapsed();
-        if took > self.longest_return {
-            self.longest_return = took;
+        if let Some((_, came)) = self.ended.remove(at)
+            && came.elapsed() < RETURN_WATCHED
+        {
             said!(
-                "{} said {session} ended and said it again {} ms on, the longest \
-                 it has taken a session to return over this link, so it stands",
+                "{} said {session} ended and said it again {} ms on, after its end was \
+                 carried out, so it went and came back: the {} s an end is held was too \
+                 short for it",
                 self.other,
-                took.as_millis()
+                came.elapsed().as_millis(),
+                ENDS_AFTER.as_secs()
             );
         }
     }
 
     /// Carries out each end held past [`ENDS_AFTER`], or every one where
-    /// `all`, as it would have been as it came. One that can't be is
-    /// said and let go: the next link's Have settles what this left.
+    /// `all`, as it would have been as it came. One that can't be stays
+    /// held for the next look, or where `all` is let go: the next link's
+    /// Have settles what this left.
     fn end_held(&mut self, all: bool) {
         let due: Vec<String> = (self.ending.iter())
-            .filter(|(_, came)| all || came.elapsed() >= ENDS_AFTER)
+            .filter(|(_, (came, _))| all || came.elapsed() >= ENDS_AFTER)
             .map(|(session, _)| session.clone())
             .collect();
         for session in due {
-            self.ending.remove(&session);
-            if let Err(error) = self.hear_ended(&session) {
-                said!(
-                    "couldn't let go of {session}, which {} said ended: {error}",
-                    self.other
-                );
+            self.end_one(&session, !all);
+        }
+    }
+
+    /// Carries out the end held for `session`, if one is, and remembers
+    /// it a while for its session's return ([`Self::ended`]). One that
+    /// can't be carried out is said, once where it is `kept` for the
+    /// next look to try, and else let go.
+    fn end_one(&mut self, session: &str, kept: bool) {
+        let Some((came, said)) = self.ending.get(session).copied() else {
+            return;
+        };
+        match self.hear_ended(session) {
+            Ok(()) => {
+                self.ending.remove(session);
+                (self.ended)
+                    .retain(|(ended, at)| ended != session && at.elapsed() < RETURN_WATCHED);
+                if self.ended.len() >= MOST_ENDED {
+                    self.ended.pop_front();
+                }
+                self.ended.push_back((session.to_owned(), came));
+            }
+            Err(error) => {
+                if !(kept && said) {
+                    said!(
+                        "couldn't let go of {session}, which {} said ended{}: {error}",
+                        self.other,
+                        if kept {
+                            ", so each look tries again"
+                        } else {
+                            ""
+                        }
+                    );
+                }
+                if kept {
+                    self.ending.insert(session.to_owned(), (came, true));
+                } else {
+                    self.ending.remove(session);
+                }
             }
         }
     }
@@ -2932,7 +3053,15 @@ impl<S: Store> End<S> {
                     "{}",
                     refusal_said(&why, "so it is held back until it can be judged")
                 );
-                self.hold_back(frame);
+                self.hold_back(frame, true);
+                Ok(())
+            }
+            Refused::Moving(why) => {
+                said!(
+                    "{}",
+                    refusal_said(&why, "so it is held back until that one ends")
+                );
+                self.hold_back(frame, false);
                 Ok(())
             }
             Refused::Waits(why) => {
@@ -2958,6 +3087,18 @@ impl<S: Store> End<S> {
         match self.taken_names(&reading.presences, session, body, |session| {
             self.carried_to_it(session)
         }) {
+            // Its id is taken by that very session, standing through
+            // another machine: dropped, it would never be seen, since
+            // an idle session says its presence once.
+            Ok(taken)
+                if taken.iter().any(|name| name.eq_ignore_ascii_case(session))
+                    && self.stands_elsewhere(&reading.presences, session) =>
+            {
+                Some(Refused::Moving(format!(
+                    "{} spoke for {session}, which stands through another machine",
+                    self.other
+                )))
+            }
             Ok(taken) => {
                 self.stripped.remove(session);
                 self.renamed.remove(session);
@@ -3298,6 +3439,17 @@ impl<S: Store> End<S> {
             };
             let judged = standing.is_some().then_some(taken.as_slice());
             let Some(kept) = kept_again(&session, &body, judged) else {
+                // Its own session, standing through another machine
+                // still: it waits on for that one's end.
+                if (standing.as_ref())
+                    .is_some_and(|standing| self.stands_elsewhere(&standing.presences, &session))
+                {
+                    unjudged.get_or_insert_with(|| {
+                        io::Error::other(format!("{session} stands through another machine"))
+                    });
+                    self.unkept.insert(session, (body, leases));
+                    continue;
+                }
                 said!("{}, and it isn't taken", why());
                 continue;
             };
@@ -3308,6 +3460,14 @@ impl<S: Store> End<S> {
             };
             self.keep_unkept(session, kept, leases, named);
         }
+        self.passed(unjudged);
+    }
+
+    /// Counts a pass over a worker's unkept words that left some as
+    /// they were for `unjudged`, saying so once a run and hourly after,
+    /// and sets when a look next puts them; a pass that left none
+    /// starts the count again.
+    fn passed(&mut self, unjudged: Option<io::Error>) {
         let Some(error) = unjudged else {
             self.unjudged = 0;
             return;
@@ -5043,6 +5203,11 @@ enum Refused {
     /// A presence that can't be judged yet, kept among the unkept to be
     /// judged again, and said here.
     HeldBack(String),
+    /// A presence of a session that stands through another machine's
+    /// link, as one carried between machines does until its end where
+    /// it was is carried out: kept among the unkept to be judged again,
+    /// and said here.
+    Moving(String),
     /// A message whose sender holds no presence through the worker now,
     /// kept to be judged again as one comes ([`waiting`]), and said here.
     Waits(String),

@@ -792,17 +792,31 @@ Three seams shape a link:
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says
   of any quest is taken: what it writes to one it was given stays on
-  it, as does a quest it began. Its `Ended` for a session held
-  through its link is held 5 seconds by a node that is nobody's
-  worker, counted from the first said, before it is carried out, and
-  dropped where a presence of that session comes first, which is
-  judged as any is: a worker's node can say a session ended and say
-  it again a moment later, and every machine told would see it go
-  and return. Until then the session reads as living, so its id,
-  names, leases and holds free 5 seconds late. The end is carried
-  out at the first look after, when a `Have` comes, and as the link
-  ends, so a worker that goes away leaves nothing living that it
-  said had ended. A message of its is kept only when it
+  it, as does a quest it began. Its `Ended` for a session this node
+  keeps through its link is held 5 seconds by a node that is
+  nobody's worker, counted from the first said, before it is carried
+  out, and dropped where the session returns first: a worker's node
+  can say a session ended and say it again a moment later, and every
+  machine told would see it go and return. A presence of it that is
+  kept, kept without a name or held back to judge again is its
+  return, and so is a `Have` naming it as living; a presence refused
+  outright is none, and carries the end out as it comes. Until then
+  the session reads as living, so its id, names, leases and holds
+  free 5 seconds late, and a message sent to it in that time goes to
+  its machine as before any end was known, where a session that
+  truly ended takes none of it. The end is carried out at the first
+  look after, up to a second on, when a `Have` comes that doesn't
+  name its session, and as the link ends, so a worker that goes away
+  leaves nothing living that it said had ended; one that can't be
+  carried out at a look is tried again at each look. A held end is
+  kept with the link alone: a home node stopped inside the hold
+  loses it, and the worker's next `Have` settles the session. A
+  session that returns after its end was carried out went and came
+  back, and this node's log says how long that took. While an end
+  is held its session stands, so another worker's presence of that
+  session, as one carried from the one to the other says, is held
+  back and kept once the first one's goes, rather than dropped for
+  the id it shares. A message of its is kept only when it
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
   parked here or through another link answers to that name. One whose
