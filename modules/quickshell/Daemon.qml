@@ -345,6 +345,7 @@ Scope {
     // made every reader remake its rows at every opening, though nothing
     // had changed (Capture's Recent, a place's ready rows, People's).
     function took(records, gone, changes, deep) {
+        const comparing = Hearing.listening() ? KeyTimes.now() : -1;
         const changed = [];
         const dropped = [];
         for (const record of records ?? []) {
@@ -372,6 +373,9 @@ Scope {
                 dropped.push(key);
             }
         }
+        // Up to here it compared and held; what follows is its readers'.
+        if (comparing >= 0)
+            Hearing.noted("comparing", heardAs, comparing, KeyTimes.now());
         if (changed.length === 0 && dropped.length === 0)
             return;
         revision += 1;
@@ -408,21 +412,30 @@ Scope {
     readonly property string heardAs: Hearing.nameOf(socket, command,
         Quickshell.env("XDG_RUNTIME_DIR") ?? "")
 
+    // While an opening is felt its hearing is noted too, whole and by its
+    // parsing and comparing, so a stall says whose lines the thread was in
+    // (Hearing.noted); otherwise no clock is read for that.
     function said(line) {
-        const was = Hearing.begun(KeyTimes.now(), heardAs);
+        const at = KeyTimes.now();
+        const was = Hearing.begun(at, heardAs);
         try {
             hear(line);
         } finally {
             Hearing.ended(was);
+            if (Hearing.listening())
+                Hearing.noted("hearing", heardAs, at, KeyTimes.now());
         }
     }
 
     function hear(line) {
         linesHeard += 1;
         Hearing.counted(heardAs, line.length);
+        const parsing = Hearing.listening() ? KeyTimes.now() : -1;
         let answer;
         try {
             answer = JSON.parse(line);
+            if (parsing >= 0)
+                Hearing.noted("parsing", heardAs, parsing, KeyTimes.now());
         } catch (error) {
             // Said once a connection, so a daemon speaking garbage can't
             // flood the journal, but an answer lost this way is named: by
