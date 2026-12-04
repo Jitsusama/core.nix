@@ -1,5 +1,6 @@
-//! What a link has still to say of the quests it shares, each going as
-//! the node's pace lets it.
+//! What a link has still to say that waits its turn, and the files
+//! asked of it that it has still to read, each going as the node's pace
+//! lets it.
 //!
 //! A link paces a file's bytes ([`share_pace`]), and the wait can be
 //! long: an allowance spent leaves the next piece owing seconds, and the
@@ -10,17 +11,34 @@
 //! link's loop takes the next from [`Outbox::next`] as one more thing it
 //! waits on beside the rest.
 //!
-//! Shares keep the order they were said in: one that carries no file
-//! still waits behind a file said before it, as it did when the link
-//! waited where it sent. An end given no pace keeps nothing here, and
-//! sends each share as it is said.
+//! What is kept goes in the order it was kept: a share that carries no
+//! file still waits behind a file said before it, and so does what this
+//! end asks of the other, since a carried session's start must find the
+//! shares said before it written. What may go ahead of shares is never
+//! kept. An end given no pace keeps nothing here, and sends each thing
+//! as it is said.
 //!
-//! A part of a file said again while its first saying still waits, as
-//! when the other end tires of waiting and asks again, takes that
-//! saying's place rather than a new one behind it, so what waits never
-//! grows past the parts the other end has asked for.
+//! An ask waits on no pace, though. Every link of the node runs up the
+//! one allowance, so a file's wait has no bound, and until 4 December
+//! 2026 a run, or what stops one, kept behind a file went minutes after
+//! its asker had given up on it. A file's bytes said before an ask go
+//! with it at once instead, and the pace is told of them with the next
+//! file's, so the files after wait them out. What goes early is what
+//! was read for one ask of the other end's: a piece, or a file whole
+//! for an end too old to ask by pieces.
+//!
+//! A paced end doesn't read a file as it is asked for. It keeps the ask
+//! ([`Outbox::ask`]) and reads the file only once all said before has
+//! gone ([`Next::Read`]), so it holds one file's bytes at a time,
+//! however many the other end asks for, and what goes is the file as it
+//! stands as it goes, judged then by what this end shares. Until 4
+//! December 2026 it read each as asked and kept the bodies, so how much
+//! it held was the other end's to choose, and a file went as it stood
+//! when asked for, minutes before. A file asked again while its ask or
+//! its bytes still wait is kept once, so what waits never grows past
+//! the parts the other end has asked for, nor past [`MOST_ASKED`].
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,14 +46,67 @@ use std::time::Duration;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
+use crate::link::Frame;
 use crate::link::share_pace::{self, Pace};
-use crate::share::exchange::Say;
 
-/// The shares one end of a link has still to send, the first said first.
+/// How many files asked of an end it keeps still to read. An end keeps a
+/// turn of files and of pieces asked of each quest, a few dozen asks, so
+/// only one that asks without waiting for answers comes near this, and
+/// what it asks past it is let go: an honest end asks again once its ask
+/// lapses. At under 200 bytes an ask, this many is some 10 MiB.
+pub(super) const MOST_ASKED: usize = 65_536;
+
+/// How long the pace is waited on to say how long a file's bytes wait:
+/// a second past what an ask after the person may be out
+/// ([`share_pace::ANSWER_HOLDS_FOR`]), by when the pace takes the person
+/// as there and answers the links that ask it next without waiting.
+const PACE_ANSWERS_WITHIN: Duration =
+    share_pace::ANSWER_HOLDS_FOR.saturating_add(Duration::from_secs(1));
+
+/// A file the other end asked for, as a share's want names it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(super) struct Wanted {
+    /// The quest's id.
+    pub(super) quest: String,
+    /// The file's key.
+    pub(super) file: String,
+    /// Where in it to go on from.
+    pub(super) at: Option<u64>,
+}
+
+/// What a link does next of what waits here.
+#[derive(Debug, PartialEq)]
+pub(super) enum Next {
+    /// Sends this, which the pace has let go.
+    Goes(Frame),
+    /// Reads this file and says it, all said before it having gone.
+    Read(Wanted),
+}
+
+/// What one end of a link has still to send, the first said first, and
+/// the files asked of it that it has still to read.
 pub(super) struct Outbox {
     /// The pace files' bytes go at; none keeps nothing waiting.
     pace: Option<Arc<Pace>>,
-    waiting: VecDeque<Say>,
+    /// What was said and waits to go, the first said first.
+    said: VecDeque<Frame>,
+    /// The files asked for and not yet read, the first asked first.
+    asked: VecDeque<Wanted>,
+    /// Those of `asked`, to tell one asked again.
+    unread: HashSet<Wanted>,
+    /// The file last given to be read, whose bytes may still wait in
+    /// `said`.
+    read: Option<Wanted>,
+    /// Whether an ask was let go for want of room, so it is said once.
+    overfull: bool,
+    /// Whether the pace was given up on, so it is said once.
+    unpaced: bool,
+    /// How many of `said` are asks of the other end, which a file said
+    /// before them goes with rather than hold back.
+    asks: usize,
+    /// The bytes of files that went with an ask before the pace was
+    /// told of them, which it is told with the next file's.
+    untold: u64,
     first: First,
 }
 
@@ -44,75 +115,137 @@ enum First {
     /// Not asked of it yet.
     Unasked,
     /// The pace is being asked how long it waits, away from the link's
-    /// own work, since the pace may run the call program.
-    Asking(JoinHandle<Duration>),
+    /// own work, since the pace may run the call program; it is waited
+    /// on until the time named.
+    Asking(JoinHandle<Duration>, Instant),
     /// It goes at this time.
     Goes(Instant),
 }
 
 impl Outbox {
     /// An outbox whose files' bytes go at `pace`, with nothing waiting.
-    pub(super) const fn new(pace: Option<Arc<Pace>>) -> Self {
+    pub(super) fn new(pace: Option<Arc<Pace>>) -> Self {
         Self {
             pace,
-            waiting: VecDeque::new(),
+            said: VecDeque::new(),
+            asked: VecDeque::new(),
+            unread: HashSet::new(),
+            read: None,
+            overfull: false,
+            unpaced: false,
+            asks: 0,
+            untold: 0,
             first: First::Unasked,
         }
     }
 
-    /// Whether `say` is kept here rather than sent at once: it carries a
-    /// file's bytes the pace counts, or others wait that were said before
-    /// it.
-    pub(super) fn keeps(&self, say: &Say) -> bool {
-        !self.waiting.is_empty() || self.paces(say)
+    /// Whether files' bytes go at a pace here, so a file asked for is
+    /// kept ([`Self::ask`]) rather than read at once.
+    pub(super) const fn paced(&self) -> bool {
+        self.pace.is_some()
     }
 
-    /// Whether nothing waits here.
+    /// Whether `frame` is kept here rather than sent at once: it carries
+    /// a file's bytes the pace counts, or others wait that were said
+    /// before it.
+    pub(super) fn keeps(&self, frame: &Frame) -> bool {
+        !self.said.is_empty() || (self.paced() && carried(frame) > 0)
+    }
+
+    /// Whether nothing waits here, to go or to be read.
     pub(super) fn is_empty(&self) -> bool {
-        self.waiting.is_empty()
+        self.said.is_empty() && self.asked.is_empty()
     }
 
-    /// Keeps `say` to go after all that waits, or, where it is a part of
-    /// a file already waiting, in that part's place.
-    pub(super) fn keep(&mut self, say: Say) {
-        let place = part(&say).and_then(|said| {
-            self.waiting
-                .iter()
-                .position(|waiting| part(waiting) == Some(said))
-        });
-        match place {
-            Some(place) => self.waiting[place] = say,
-            None => self.waiting.push_back(say),
+    /// Keeps `frame` to go after all that was said before it.
+    pub(super) fn keep(&mut self, frame: Frame) {
+        if asks(&frame) {
+            self.asks = self.asks.saturating_add(1);
         }
+        self.said.push_back(frame);
     }
 
-    /// The next share to send, once the pace lets it go; while none
-    /// waits, it never comes. It can be let go of and asked again, as a
-    /// loop waiting on other things does: what it learned of the first is
-    /// kept, and nothing is taken until it is given.
+    /// Keeps a file the other end asked for, to be read once all said
+    /// before has gone. One asked again while its ask or its bytes still
+    /// wait is kept once, and one past [`MOST_ASKED`] is let go.
+    pub(super) fn ask(&mut self, wanted: Wanted) {
+        let answering =
+            self.read.as_ref() == Some(&wanted) && self.said.iter().any(|frame| carried(frame) > 0);
+        if answering || self.unread.contains(&wanted) {
+            return;
+        }
+        if self.asked.len() >= MOST_ASKED {
+            if !self.overfull {
+                said!(
+                    "a link was asked for more than {MOST_ASKED} files before it could read \
+                     them, so what it is asked past that is let go until some are read; the \
+                     other end asks again for what it still wants"
+                );
+            }
+            self.overfull = true;
+            return;
+        }
+        self.unread.insert(wanted.clone());
+        self.asked.push_back(wanted);
+    }
+
+    /// What the link does next: sends what was said first, once the pace
+    /// lets it go or at once where an ask waits behind it, or, with
+    /// nothing said waiting, reads the file asked
+    /// for first; while neither waits, it never comes. It can be let go
+    /// of and asked again, as a loop waiting on other things does: what
+    /// it learned of the first is kept, and nothing is taken until it is
+    /// given.
+    ///
+    /// A pace that doesn't answer within [`PACE_ANSWERS_WITHIN`], as
+    /// where the program it asks after the person never ends, is given
+    /// up on, saying so once, and the file's bytes go without it rather
+    /// than wait for good. The pace counts them if it ever answers.
     ///
     /// # Errors
     ///
     /// When the pace failed as it was asked.
-    pub(super) async fn next(&mut self) -> io::Result<Say> {
+    pub(super) async fn next(&mut self) -> io::Result<Next> {
         loop {
-            let Some(first) = self.waiting.front() else {
-                return std::future::pending().await;
+            let Some(first) = self.said.front() else {
+                let Some(wanted) = self.asked.pop_front() else {
+                    return std::future::pending().await;
+                };
+                self.unread.remove(&wanted);
+                self.read = Some(wanted.clone());
+                return Ok(Next::Read(wanted));
             };
+            let bytes = carried(first);
+            if bytes > 0 && self.asks > 0 {
+                // A pace already asked of these bytes has counted them,
+                // or will as it answers, whoever hears it.
+                if matches!(self.first, First::Unasked) {
+                    self.untold = self.untold.saturating_add(bytes);
+                }
+                break;
+            }
             match &mut self.first {
                 First::Unasked => {
-                    let bytes = share_pace::carried(first);
                     let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
                         break;
                     };
+                    let bytes = bytes.saturating_add(std::mem::take(&mut self.untold));
                     let asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
-                    self.first = First::Asking(asking);
+                    self.first = First::Asking(asking, Instant::now() + PACE_ANSWERS_WITHIN);
                 }
-                First::Asking(asking) => {
-                    let owed = asking.await;
-                    // A handle that answered is never asked again.
+                First::Asking(asking, until) => {
+                    let owed = tokio::select! {
+                        biased;
+                        owed = asking => Some(owed),
+                        () = tokio::time::sleep_until(*until) => None,
+                    };
+                    // A handle that answered is never asked again, and one
+                    // given up on is let go.
                     self.first = First::Unasked;
-                    let owed = owed.map_err(io::Error::other)?;
+                    let owed = match owed {
+                        Some(owed) => owed.map_err(io::Error::other)?,
+                        None => self.given_up(),
+                    };
                     self.first = First::Goes(Instant::now() + owed);
                 }
                 First::Goes(at) => {
@@ -122,27 +255,43 @@ impl Outbox {
             }
         }
         self.first = First::Unasked;
-        self.waiting
+        let goes = self
+            .said
             .pop_front()
-            .ok_or_else(|| io::Error::other("a share waiting to go went missing"))
+            .ok_or_else(|| io::Error::other("what waited to go went missing"))?;
+        if asks(&goes) {
+            self.asks = self.asks.saturating_sub(1);
+        }
+        Ok(Next::Goes(goes))
     }
 
-    /// Whether `say` carries a file's bytes that a pace counts.
-    fn paces(&self, say: &Say) -> bool {
-        self.pace.is_some() && share_pace::carried(say) > 0
+    /// How long a file's bytes wait once the pace is given up on, which
+    /// is not at all, saying so the first time.
+    fn given_up(&mut self) -> Duration {
+        if !self.unpaced {
+            said!(
+                "a link's pace didn't say within {PACE_ANSWERS_WITHIN:?} how long a file's \
+                 bytes wait, so they went without it: the program it asks whether the person \
+                 is there may never have ended"
+            );
+        }
+        self.unpaced = true;
+        Duration::ZERO
     }
 }
 
-/// The part of a file `say` carries, as its quest, its file and where in
-/// the file it begins, none being the file whole; nothing for a share
-/// that carries no file.
-fn part(say: &Say) -> Option<(&str, &str, Option<u64>)> {
-    match say {
-        Say::Piece {
-            quest, file, at, ..
-        } => Some((quest, file, Some(*at))),
-        Say::File { quest, file, .. } => Some((quest, file, None)),
-        _ => None,
+/// Whether `frame` asks something of the other end, as all that is kept
+/// and is no share does: what may go ahead of shares is never kept.
+const fn asks(frame: &Frame) -> bool {
+    !matches!(frame, Frame::Share(_))
+}
+
+/// How many bytes of a file `frame` carries, as the pace counts them:
+/// none for what is no share of a file.
+fn carried(frame: &Frame) -> u64 {
+    match frame {
+        Frame::Share(say) => share_pace::carried(say),
+        _ => 0,
     }
 }
 
@@ -154,6 +303,7 @@ mod tests {
 
     use super::*;
     use crate::link::share_pace::{Presence, Rates};
+    use crate::share::exchange::Say;
     use crate::share::settle::State;
 
     /// A person always at the machine.
@@ -175,8 +325,8 @@ mod tests {
     }
 
     /// A piece of `file` from `at`, carrying `body`.
-    fn piece(file: &str, at: u64, body: &str) -> Say {
-        Say::Piece {
+    fn piece(file: &str, at: u64, body: &str) -> Frame {
+        Frame::Share(Say::Piece {
             quest: "QEST-20261204-HARBOR".to_owned(),
             file: file.to_owned(),
             state: State::default(),
@@ -184,74 +334,318 @@ mod tests {
             len: 9,
             body: body.to_owned(),
             mode: None,
+        })
+    }
+
+    /// An ask of the other end, which carries no file.
+    fn update(ask: u64) -> Frame {
+        Frame::Update { ask }
+    }
+
+    /// `file` as the other end asks for it from `at`.
+    fn wanted(file: &str, at: u64) -> Wanted {
+        Wanted {
+            quest: "QEST-20261204-HARBOR".to_owned(),
+            file: file.to_owned(),
+            at: Some(at),
         }
     }
 
-    /// An ask for `file` whole.
-    fn want(file: &str) -> Say {
-        Say::Want {
-            quest: "QEST-20261204-HARBOR".to_owned(),
-            file: file.to_owned(),
-            at: Some(0),
+    /// What `outbox` gives next, which these tests' pace never keeps.
+    fn given(outbox: &mut Outbox) -> Option<Next> {
+        let mut next = pin!(outbox.next());
+        let mut context = Context::from_waker(Waker::noop());
+        match next.as_mut().poll(&mut context) {
+            Poll::Ready(next) => Some(next.expect("the pace answers")),
+            Poll::Pending => None,
         }
     }
 
     #[test]
     fn only_a_files_bytes_under_a_pace_and_what_follows_them_are_kept() {
         let mut paced = Outbox::new(Some(swift()));
-        assert!(!paced.keeps(&want("a")), "an ask goes at once");
+        assert!(!paced.keeps(&update(1)), "an ask goes at once");
         assert!(paced.keeps(&piece("a", 0, "abcd")), "a piece waits");
         paced.keep(piece("a", 0, "abcd"));
-        assert!(paced.keeps(&want("a")), "an ask follows what waits");
+        assert!(paced.keeps(&update(1)), "an ask follows what waits");
 
         let unpaced = Outbox::new(None);
         assert!(!unpaced.keeps(&piece("a", 0, "abcd")));
         assert!(unpaced.is_empty());
+        assert!(!unpaced.paced());
     }
 
     #[tokio::test]
     async fn what_waits_goes_in_the_order_it_was_said() {
         let mut outbox = Outbox::new(Some(swift()));
-        let said = [piece("a", 0, "abcd"), want("b"), piece("a", 4, "efgh")];
-        for say in said.clone() {
-            outbox.keep(say);
+        let said = [piece("a", 0, "abcd"), update(1), piece("a", 4, "efgh")];
+        for frame in said.clone() {
+            outbox.keep(frame);
         }
         let mut sent = Vec::new();
         while !outbox.is_empty() {
             sent.push(outbox.next().await.expect("the pace answers"));
         }
-        assert_eq!(sent, said);
+        assert_eq!(sent, said.map(Next::Goes));
     }
 
     #[tokio::test]
-    async fn a_part_said_again_takes_its_first_sayings_place() {
+    async fn a_file_asked_for_is_read_once_all_said_before_it_has_gone() {
         let mut outbox = Outbox::new(Some(swift()));
-        outbox.keep(piece("a", 0, "old"));
-        outbox.keep(piece("a", 4, "efgh"));
-        outbox.keep(want("b"));
-        outbox.keep(piece("a", 0, "new"));
-        outbox.keep(want("b"));
-        let mut sent = Vec::new();
+        outbox.keep(piece("a", 0, "abcd"));
+        outbox.keep(update(1));
+        outbox.ask(wanted("b", 0));
+        outbox.ask(wanted("c", 0));
+        assert!(!outbox.is_empty());
+        let mut done = Vec::new();
         while !outbox.is_empty() {
-            sent.push(outbox.next().await.expect("the pace answers"));
+            done.push(outbox.next().await.expect("the pace answers"));
         }
         assert_eq!(
-            sent,
+            done,
             [
-                piece("a", 0, "new"),
-                piece("a", 4, "efgh"),
-                want("b"),
-                want("b")
+                Next::Goes(piece("a", 0, "abcd")),
+                Next::Goes(update(1)),
+                Next::Read(wanted("b", 0)),
+                Next::Read(wanted("c", 0)),
             ],
-            "the part goes once, as it was last said, and an ask is never folded"
+            "the files are read in the order asked, after what was said"
         );
+    }
+
+    #[tokio::test]
+    async fn a_file_asked_again_while_its_ask_or_its_bytes_wait_is_kept_once() {
+        let mut outbox = Outbox::new(Some(swift()));
+        outbox.ask(wanted("a", 0));
+        outbox.ask(wanted("a", 4));
+        outbox.ask(wanted("a", 0));
+        assert_eq!(given(&mut outbox), Some(Next::Read(wanted("a", 0))));
+
+        // Its bytes wait, as the link keeps what it read.
+        outbox.keep(piece("a", 0, "abcd"));
+        outbox.ask(wanted("a", 0));
+        let mut done = Vec::new();
+        while !outbox.is_empty() {
+            done.push(outbox.next().await.expect("the pace answers"));
+        }
+        assert_eq!(
+            done,
+            [
+                Next::Goes(piece("a", 0, "abcd")),
+                Next::Read(wanted("a", 4))
+            ],
+            "the file isn't read again for the ask its bytes answer"
+        );
+    }
+
+    #[test]
+    fn files_asked_for_past_the_most_kept_are_let_go() {
+        let mut outbox = Outbox::new(Some(swift()));
+        for at in 0..=MOST_ASKED {
+            outbox.ask(wanted("a", u64::try_from(at).expect("a count fits")));
+        }
+        let mut read = 0;
+        while let Some(next) = given(&mut outbox) {
+            assert!(matches!(next, Next::Read(_)));
+            read += 1;
+        }
+        assert_eq!(read, MOST_ASKED, "the one asked past the most is let go");
+        outbox.ask(wanted("a", 0));
+        assert_eq!(
+            given(&mut outbox),
+            Some(Next::Read(wanted("a", 0))),
+            "with room again, a file asked for is kept"
+        );
+    }
+
+    /// A person asked after who never answers until the test ends, saying
+    /// first that they were asked.
+    struct NeverAnswers {
+        asked: std::sync::mpsc::Sender<()>,
+        ended: std::sync::mpsc::Receiver<()>,
+    }
+
+    impl Presence for NeverAnswers {
+        fn here(&mut self) -> bool {
+            let _ = self.asked.send(());
+            // Held until the test lets go of its end.
+            let _ = self.ended.recv();
+            true
+        }
+    }
+
+    /// How long a test waits on what should come at once before it fails
+    /// rather than hang.
+    const GUARD: Duration = Duration::from_secs(30);
+
+    // Round judge-20261204T173654299-000004: the link whose own ask after
+    // the person never came back kept every share of its waiting for
+    // good, while its messages and its machine's facts went on, so it
+    // looked well and nothing said it wasn't.
+    #[tokio::test(start_paused = true)]
+    async fn a_share_whose_own_ask_after_the_person_never_returns_still_goes() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_test, ended) = std::sync::mpsc::channel();
+        let rates = Rates {
+            here: u64::MAX,
+            away: None,
+        };
+        let person = NeverAnswers { asked, ended };
+        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(person)))));
+        outbox.keep(piece("a", 0, "abcd"));
+        {
+            let mut next = pin!(outbox.next());
+            let mut context = Context::from_waker(Waker::noop());
+            assert!(matches!(next.as_mut().poll(&mut context), Poll::Pending));
+            asking
+                .recv_timeout(GUARD)
+                .expect("the pace asks after the person");
+            assert!(
+                matches!(next.as_mut().poll(&mut context), Poll::Pending),
+                "the share waits while the person is asked after"
+            );
+        }
+        // Past the time an ask may be out, by the link's clock, which
+        // this test moves by hand. The guard is against a hang, and is
+        // kept by a thread since that clock stands still.
+        tokio::time::advance(share_pace::ANSWER_HOLDS_FOR + Duration::from_secs(2)).await;
+        let (late, guard) = tokio::sync::oneshot::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(GUARD);
+            let _ = late.send(());
+        });
+        let sent = tokio::select! {
+            sent = outbox.next() => sent.ok(),
+            _ = guard => None,
+        };
+        assert_eq!(
+            sent,
+            Some(Next::Goes(piece("a", 0, "abcd"))),
+            "the share goes once its ask has been out too long"
+        );
+    }
+
+    // Round judge-20261204T173654299-000004: every test waited `next`
+    // through on a pace that never owes, so nothing held it to being let
+    // go of and asked again, as the link's loop does at each other thing
+    // it hears.
+    #[tokio::test(start_paused = true)]
+    async fn what_waits_on_its_pace_is_asked_of_it_once_however_often_it_is_let_go() {
+        // A byte a minute: the first piece goes at once, and the next
+        // waits four minutes for the first's four bytes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(There)))));
+        outbox.keep(piece("a", 0, "abcd"));
+        outbox.keep(piece("a", 4, "efgh"));
+        let first = outbox.next().await.expect("the pace answers");
+        assert_eq!(first, Next::Goes(piece("a", 0, "abcd")));
+
+        // Let go of while the pace is asked, and again once it has said
+        // how long the piece waits. The guard is against a hang.
+        let guard = std::time::Instant::now() + GUARD;
+        while !matches!(outbox.first, First::Goes(_)) {
+            assert_eq!(given(&mut outbox), None, "the piece waits on its pace");
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never said how long the piece waits"
+            );
+            tokio::task::yield_now().await;
+        }
+        for _ in 0..8 {
+            assert_eq!(given(&mut outbox), None, "the piece waits out its time");
+        }
+
+        // Asked of the pace once, it owes the first piece's bytes alone;
+        // asked again each time, it would owe them over and over.
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        assert_eq!(
+            given(&mut outbox),
+            Some(Next::Goes(piece("a", 4, "efgh"))),
+            "the piece goes once the first's bytes are waited out"
+        );
+        assert!(outbox.is_empty());
+    }
+
+    /// What `outbox` gives next once its pace has answered, which these
+    /// tests' paces do without the clock moving. The guard is against a
+    /// hang.
+    async fn given_once_answered(outbox: &mut Outbox) -> Next {
+        let guard = std::time::Instant::now() + GUARD;
+        loop {
+            if let Some(next) = given(outbox) {
+                return next;
+            }
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never let what waits go"
+            );
+            tokio::task::yield_now().await;
+        }
+    }
+
+    // Round council-20261204T185414317-000010: an ask kept in its place
+    // behind a file waited out that file's pace, which every link of the
+    // node runs up and nothing bounds, so a run or what stops one went
+    // minutes after its asker had given up on it.
+    #[tokio::test(start_paused = true)]
+    async fn a_file_an_ask_waits_behind_goes_with_it_and_is_counted_after() {
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(There)))));
+        let said = [
+            piece("a", 0, "abcd"),
+            piece("a", 4, "efgh"),
+            update(1),
+            piece("a", 8, "ijkl"),
+            piece("a", 12, "mnop"),
+        ];
+        for frame in said.clone() {
+            outbox.keep(frame);
+        }
+        let [first, second, ask, third, fourth] = said.map(Next::Goes);
+        assert_eq!(given_once_answered(&mut outbox).await, first);
+
+        // The clock stands still, so nothing here waits a pace out.
+        assert_eq!(
+            given(&mut outbox),
+            Some(second),
+            "a piece an ask waits behind goes without its pace"
+        );
+        assert_eq!(given(&mut outbox), Some(ask), "the ask goes in its place");
+
+        // The first piece the pace is asked of after them is told their
+        // bytes with its own, so the one after it waits all twelve out.
+        assert_eq!(given_once_answered(&mut outbox).await, third);
+        let guard = std::time::Instant::now() + GUARD;
+        while !matches!(outbox.first, First::Goes(_)) {
+            assert_eq!(given(&mut outbox), None, "the last piece waits on its pace");
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never said how long the last piece waits"
+            );
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(Duration::from_secs(11 * 60)).await;
+        assert_eq!(
+            given(&mut outbox),
+            None,
+            "the bytes that went with the ask are counted, so the piece still waits"
+        );
+        tokio::time::advance(Duration::from_secs(2 * 60)).await;
+        assert_eq!(given(&mut outbox), Some(fourth));
+        assert!(outbox.is_empty());
     }
 
     #[test]
     fn nothing_comes_while_nothing_waits() {
         let mut outbox = Outbox::new(Some(swift()));
-        let mut next = pin!(outbox.next());
-        let mut context = Context::from_waker(Waker::noop());
-        assert!(matches!(next.as_mut().poll(&mut context), Poll::Pending));
+        assert_eq!(given(&mut outbox), None);
     }
 }

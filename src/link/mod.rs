@@ -605,8 +605,9 @@ async fn run_paced(
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
                 }
-                share = end.outbox.next() => match share {
-                    Ok(say) => send(&mut writing, &Frame::Share(say)).await,
+                next = end.outbox.next() => match next {
+                    Ok(outbox::Next::Goes(frame)) => send(&mut writing, &frame).await,
+                    Ok(outbox::Next::Read(wanted)) => end.read(wanted, &mut writing).await,
                     Err(error) => Err(error),
                 },
                 gathered = changes.gathered() => match gathered {
@@ -2067,6 +2068,11 @@ impl<S: Store> End<S> {
             // Made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
             Frame::Ended { session } => self.hear_ended(&session)?,
+            // A paced end reads a file asked for in its turn, not as it
+            // is asked ([`Self::read`]).
+            Frame::Share(Say::Want { quest, file, at }) if self.outbox.paced() => {
+                self.outbox.ask(outbox::Wanted { quest, file, at });
+            }
             Frame::Share(say) => {
                 self.share(move |exchange| exchange.hear(say), writing)
                     .await?;
@@ -2437,7 +2443,7 @@ impl<S: Store> End<S> {
             let _ = ask.answer.send(Ok(Response::Running {
                 machine: self.other.clone(),
             }));
-            return send(writing, &Frame::Run { ask: id, run }).await;
+            return self.say(Frame::Run { ask: id, run }, writing).await;
         }
         if let Asked::Lend(lend, asker) = ask.asked {
             self.runs
@@ -2447,7 +2453,7 @@ impl<S: Store> End<S> {
             let _ = ask.answer.send(Ok(Response::Running {
                 machine: self.other.clone(),
             }));
-            return send(writing, &Frame::Lend { ask: id, lend }).await;
+            return self.say(Frame::Lend { ask: id, lend }, writing).await;
         }
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
@@ -2475,7 +2481,42 @@ impl<S: Store> End<S> {
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };
+        self.say(frame, writing).await
+    }
+
+    /// Says `frame` in its turn: at once, or, where a file said before it
+    /// still waits on the pace, once that has gone, as the link's loop
+    /// sends what its outbox keeps. What this end asks of the other goes
+    /// this way, since a carried session's start must find the shares
+    /// said before it written; until 4 December 2026 an ask went ahead of
+    /// a file waiting on its pace. The file goes with the ask then, not
+    /// after its pace, which is told of its bytes later
+    /// ([`outbox`]). What may go ahead of shares
+    /// ([`jumps_shares`]) is sent, not said.
+    async fn say(
+        &mut self,
+        frame: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.outbox.keeps(&frame) {
+            self.outbox.keep(frame);
+            return Ok(());
+        }
         send(writing, &frame).await
+    }
+
+    /// Reads a file the other end asked for, now that all said before it
+    /// has gone, and says it: as it stands now, and only if this end
+    /// still shares it with the other, as the exchange judges any ask.
+    async fn read(
+        &mut self,
+        wanted: outbox::Wanted,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let outbox::Wanted { quest, file, at } = wanted;
+        let want = Say::Want { quest, file, at };
+        self.share(move |exchange| exchange.hear(want), writing)
+            .await
     }
 
     /// Hands what the run or lend asked of the other machine as `ask`
@@ -2640,7 +2681,13 @@ impl<S: Store> End<S> {
             }
             RunSaid::Hands(handed) => Frame::Hands(handed),
         };
-        let sent = send(writing, &frame).await;
+        // What stops a run or a lend keeps its place behind the ask that
+        // began it, which may still wait behind a file.
+        let sent = if jumps_shares(&frame) {
+            send(writing, &frame).await
+        } else {
+            self.say(frame, writing).await
+        };
         // Told only once it went through: one that didn't, or that a stop
         // dropped still queued, lets its sender go untold.
         if sent.is_ok()
@@ -3878,11 +3925,7 @@ impl<S: Store> End<S> {
                 // kept for the link's loop to send as the pace lets it,
                 // so the link's other work goes on meanwhile.
                 for say in says {
-                    if self.outbox.keeps(&say) {
-                        self.outbox.keep(say);
-                    } else {
-                        send(writing, &Frame::Share(say)).await?;
-                    }
+                    self.say(Frame::Share(say), writing).await?;
                 }
             }
             Err(error) => said!(
@@ -13469,6 +13512,20 @@ mod tests {
         tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
         WriteHalf<DuplexStream>,
     ) {
+        skiff_pacing_with(store, home, pace, None)
+    }
+
+    /// skiff's end as [`skiff_pacing`] runs it, carrying starts as
+    /// `starting` says.
+    fn skiff_pacing_with(
+        store: Memory,
+        home: Places,
+        pace: share_pace::Pace,
+        starting: Option<Starting>,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let _skiff_end = tokio::spawn(async move {
@@ -13477,7 +13534,7 @@ mod tests {
                 &realm("skiff"),
                 connection(reading, writing),
                 (Some(home), Some(Arc::new(pace))),
-                None,
+                starting,
             )
             .await
         });
@@ -13594,6 +13651,244 @@ mod tests {
         assert!(
             !heard.iter().any(|frame| carries_of(frame, CHILD)),
             "the file asked again waits out the first's bytes: {heard:?}"
+        );
+    }
+
+    /// A pace whose person answers only once the test lets them, with
+    /// how the test hears they were asked after, and how it answers.
+    fn pace_asking_after() -> (
+        share_pace::Pace,
+        mpsc::UnboundedReceiver<()>,
+        std::sync::mpsc::Sender<bool>,
+    ) {
+        let (asked, asking) = mpsc::unbounded_channel();
+        let (answer, answering) = std::sync::mpsc::channel();
+        let rates = share_pace::Rates {
+            here: 6_000_000,
+            away: None,
+        };
+        let person = AskedAfter {
+            asked,
+            answer: answering,
+        };
+        (
+            share_pace::Pace::new(rates, Box::new(person)),
+            asking,
+            answer,
+        )
+    }
+
+    /// Answers every ask after the person a test still makes: a pace
+    /// asks again each second it is asked of, however long a test takes.
+    fn answers_from_now(answer: &std::sync::mpsc::Sender<bool>) {
+        for _ in 0..64 {
+            answer.send(true).expect("skiff's pace still stands");
+        }
+    }
+
+    // Round judge-20261204T173654299-000004: a paced end read every file
+    // asked of it as it was asked and kept the bodies until the pace let
+    // them go, so what it held was the other end's to choose, and what
+    // went was the file as it stood minutes before.
+    #[tokio::test]
+    async fn a_file_asked_for_behind_one_that_waits_is_read_as_it_goes() {
+        use base64::Engine as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pace, mut asking, answer) = pace_asking_after();
+        let home = top_and_child(dir.path(), None);
+        let attachments = home.quests.join(CHILD).join("attachments");
+        std::fs::create_dir_all(&attachments).expect("the quest's attachments made");
+        let notes = attachments.join("notes.md");
+        std::fs::write(&notes, "as first written\n").expect("the notes written");
+        let (mut lines, mut far_writing) = skiff_pacing(Memory::default(), home, pace);
+        says(&mut far_writing, &tern_opens()).await;
+        says(&mut far_writing, &[want_readme(CHILD)]).await;
+        tokio::time::timeout(PATIENCE, asking.recv())
+            .await
+            .expect("skiff asks after the person before the README goes");
+
+        // The notes are asked for behind it, and a steer behind them,
+        // whose answer says skiff has heard that ask.
+        let want_notes = Frame::Share(Say::Want {
+            quest: CHILD.to_owned(),
+            file: "record/attachments/notes.md".to_owned(),
+            at: Some(0),
+        });
+        let steer = Frame::Steer {
+            ask: 7,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        says(&mut far_writing, &[want_notes, steer]).await;
+        heard_until(&mut lines, |frame| {
+            matches!(frame, Frame::Started { ask: 7, .. })
+        })
+        .await;
+        std::fs::write(&notes, "as rewritten while the README waited\n")
+            .expect("the notes rewritten");
+        answers_from_now(&answer);
+
+        let of_notes = |frame: &Frame| matches!(frame, Frame::Share(Say::File { file, .. }) if file == "record/attachments/notes.md");
+        let heard = heard_until(&mut lines, of_notes).await;
+        let Some(Frame::Share(Say::File { body, .. })) = heard.last() else {
+            panic!("the notes cross: {heard:?}");
+        };
+        let rewritten = base64::engine::general_purpose::STANDARD
+            .encode("as rewritten while the README waited\n");
+        assert_eq!(
+            body.as_deref(),
+            Some(rewritten.as_str()),
+            "the notes go as they stood when they went, not when they were asked for"
+        );
+    }
+
+    // Round judge-20261204T173654299-000004: with a file waiting on its
+    // pace, what a paced end asked of the other went ahead of the shares
+    // it had said before, though an ask keeps its place behind them so a
+    // carried start finds them written.
+    #[tokio::test]
+    async fn an_ask_keeps_its_place_behind_a_file_waiting_on_its_pace() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pace, mut asking, answer) = pace_asking_after();
+        let asks = starts::Asks::default();
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let starting = Starting {
+            asking: Some(Asking::Kept(asks.clone(), there)),
+            ..steering(dir.path())
+        };
+        let home = top_and_child(dir.path(), None);
+        let (mut lines, mut far_writing) =
+            skiff_pacing_with(Memory::default(), home, pace, Some(starting));
+        // tern says it is too old to be asked to update, so that ask is
+        // answered at skiff's end, once the ask made before it was taken.
+        let tern = Hello {
+            updates: false,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        says(&mut far_writing, &[Frame::Hello(tern), have]).await;
+        says(&mut far_writing, &[want_readme(CHILD)]).await;
+        tokio::time::timeout(PATIENCE, asking.recv())
+            .await
+            .expect("skiff asks after the person before the file goes");
+
+        let steer = steer::Steer {
+            address: "20KSI7".to_owned(),
+            body: serde_json::Map::new(),
+            checked: false,
+        };
+        let mut steering = std::pin::pin!(asks.steer("tern", steer));
+        let refused = tokio::time::timeout(PATIENCE, async {
+            tokio::select! {
+                biased;
+                reply = &mut steering => panic!("tern answered no steer: {reply:?}"),
+                refused = asks.update("tern") => refused,
+            }
+        })
+        .await
+        .expect("skiff answers the update itself");
+        assert!(refused.is_err(), "tern is asked no update: {refused:?}");
+
+        answers_from_now(&answer);
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
+        assert!(
+            heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the steer went ahead of the file said before it: {heard:?}"
+        );
+    }
+
+    // Round judge-20261204T173654299-000004: nothing failed if a machine
+    // about to leave said it had handed over while a file asked of it
+    // still waited on the pace, nor showed that a later keep says it once
+    // the file has gone.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_machine_hands_over_only_once_a_file_waiting_on_its_pace_has_gone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // A byte a minute: the README goes at once, and asked for again it
+        // waits most of an hour for the first's bytes.
+        let rates = share_pace::Rates {
+            here: 1,
+            away: None,
+        };
+        let pace = share_pace::Pace::new(rates, Box::new(There));
+        // skiff leaves now with nothing running there, so each keep would
+        // say it has handed over.
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(false)
+        };
+        std::fs::write(
+            dir.path().join("declared.json"),
+            serde_json::to_vec(&leaving).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let home = top_and_child(dir.path(), None);
+        let starting = Some(steering(dir.path()));
+        let (mut lines, mut far_writing) =
+            skiff_pacing_with(Memory::default(), home, pace, starting);
+        let tern = Hello {
+            releases: true,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        says(
+            &mut far_writing,
+            &[Frame::Hello(tern), have, want_readme(CHILD)],
+        )
+        .await;
+        heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
+        // Asked for again, with a steer behind the ask, whose answer says
+        // skiff has heard it.
+        let steer = Frame::Steer {
+            ask: 7,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        says(&mut far_writing, &[want_readme(CHILD), steer]).await;
+        heard_until(&mut lines, |frame| {
+            matches!(frame, Frame::Started { ask: 7, .. })
+        })
+        .await;
+
+        // A keep comes with the file still waiting, saying skiff's machine.
+        tokio::time::advance(KEEP_EVERY).await;
+        let mut heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        // Then the file's wait goes by, and the keeps in it. This waits on
+        // what skiff says and names no time: the clock, which stands
+        // still, moves to what skiff waits on next whenever nothing else
+        // is left to do, and when the file's wait began turns on which of
+        // the ask and the steer skiff's loop took first. The guard is
+        // against a hang, kept by a thread since that clock stands still.
+        let (late, mut guard) = oneshot::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(PATIENCE);
+            let _ = late.send(());
+        });
+        let handed = |frame: &Frame| matches!(frame, Frame::HandedOver);
+        while !heard.iter().any(handed) {
+            let line = tokio::select! {
+                line = lines.next_line() => line.expect("the pipe reads"),
+                _ = &mut guard => None,
+            };
+            let Some(line) = line else {
+                panic!("skiff never said it had handed over: {heard:?}");
+            };
+            heard.push(serde_json::from_str::<Frame>(&line).expect("a frame"));
+        }
+        assert!(
+            heard
+                .iter()
+                .take_while(|frame| !handed(frame))
+                .any(|frame| carries_of(frame, CHILD)),
+            "skiff said it had handed over with a file asked of it still waiting: {heard:?}"
         );
     }
 

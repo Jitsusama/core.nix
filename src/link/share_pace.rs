@@ -23,11 +23,13 @@
 //! else or takes past [`CALL_ANSWERS_WITHIN`] counts as a call, so a probe
 //! that can't tell keeps the line theirs. So does a mark that can't be
 //! looked at, and a record whose last line isn't a minute. A call on is
-//! taken as on for half a minute, and a no is asked again within
-//! seconds, so a call begun since is soon seen. And where a link asking
-//! after the person hasn't come back, as one reading a record on a disk
-//! that hangs wouldn't, the last answer holds only [`ANSWER_HOLDS_FOR`]:
-//! past it the person is taken as there until an answer comes.
+//! taken as on for half a minute after the program said so, and a no is
+//! asked again seconds after it came, so a call begun since is soon seen
+//! and a program slow to answer isn't run back to back. And where a link
+//! asking after the person hasn't come back, as one reading a record on
+//! a disk that hangs wouldn't, the last answer holds only until that ask
+//! has been out [`ANSWER_HOLDS_FOR`]: past it the person is taken as
+//! there until an answer comes.
 //!
 //! A send is counted as it goes and never waits on its own bytes, only on
 //! what was sent before it, so the first after a quiet second or a change
@@ -39,13 +41,29 @@
 //! link's loop once the pace lets it go, so the link's other words, its
 //! messages, its answers and its machine each keep, go meanwhile. A
 //! share that carries no file goes at once, but for one said after a
-//! file still waiting, which keeps its place behind it.
+//! file still waiting, which keeps its place behind it, as does what
+//! this end asks of the other: a carried session's start must find the
+//! shares said before it written.
+//!
+//! A paced link reads one file's bytes at a time. Until 4 December 2026
+//! it read each file as it was asked for and kept the body until its
+//! turn, so a link asked for a thousand pieces held 64 MiB of them, and
+//! sent each as it stood when asked, however long ago. Now the outbox
+//! keeps the ask, and the file is read once all said before it has
+//! gone: as it stands then, and only if this end still shares it. Where
+//! a link's ask after the person hasn't come back [`ANSWER_HOLDS_FOR`]
+//! and a second more, the piece waiting on it goes without, so a pace
+//! that can't answer never holds a link's shares for good.
 //!
 //! A file crosses a piece to a frame because the other end asks for it
-//! by place. An end from before pieces asks for a file with no place,
-//! and is sent it whole in one frame, whatever its size: the frame is
-//! counted, so what follows waits out its bytes, but it isn't split, so
-//! it goes as fast as the link takes it. Every end since asks by place.
+//! by place. Which way is the asker's choice: an end that asks for a
+//! file with no place, as one from before pieces does, is sent it whole
+//! in one frame, whatever its size. The frame is counted, so what
+//! follows waits out its bytes, but it isn't split, so it goes as fast
+//! as the link takes it. So the pace holds against an end that asks as
+//! every end since pieces does, and the ends a node links are trusted
+//! to: they are the person's own machines, which could as well ask for
+//! every file at once.
 //!
 //! The allowance is the node process's, set once as it starts, since its
 //! links are tasks of that one process and the line is one line. A link
@@ -69,18 +87,19 @@ use crate::share::exchange::Say;
 /// How often the pace asks whether the person is at the machine.
 pub const ASKED_EVERY: Duration = Duration::from_secs(1);
 
-/// How often the call program is asked while it says a call is on and
-/// nothing cheaper says the person is there.
+/// How long after the call program said a call is on it is asked again,
+/// while nothing cheaper says the person is there.
 const CALL_ASKED_EVERY: Duration = Duration::from_secs(30);
 
-/// How often it is asked while it says no call is on: sooner, since a
-/// call begun since meets sends at the away rate until it is asked again.
+/// How long after it said no call is on it is asked again: sooner, since
+/// a call begun since meets sends at the away rate until it is. Counted
+/// from its answer, so one that takes this long to say no still leaves
+/// this long between its runs.
 const NO_CALL_ASKED_EVERY: Duration = Duration::from_secs(5);
 
-/// How long the last answer holds while a link asking after the person
-/// hasn't come back: past the second between asks and the ten the call
-/// program is given, an ask still out can't tell, so the line is kept
-/// the person's.
+/// How long an ask after the person may be out before the last answer
+/// no longer holds: past the ten seconds the call program is given, an
+/// ask still out can't tell, so the line is kept the person's.
 pub const ANSWER_HOLDS_FOR: Duration = Duration::from_secs(15);
 
 /// How long the call program may take before it counts as a call and is
@@ -180,7 +199,7 @@ impl Settings {
     pub fn presence(&self) -> AtTheMachine {
         AtTheMachine {
             settings: self.clone(),
-            call_asked: None,
+            call_answered: None,
             call_on: false,
         }
     }
@@ -196,19 +215,20 @@ pub trait Presence: Send {
 /// and the calls.
 pub struct AtTheMachine {
     settings: Settings,
-    call_asked: Option<Instant>,
+    /// When the call program last answered.
+    call_answered: Option<Instant>,
     call_on: bool,
 }
 
 impl Presence for AtTheMachine {
     fn here(&mut self) -> bool {
-        self.here_at(Instant::now())
+        self.here_by(Instant::now)
     }
 }
 
 impl AtTheMachine {
-    /// Whether the person is at the machine at `now`.
-    fn here_at(&mut self, now: Instant) -> bool {
+    /// Whether the person is at the machine, by the time `clock` reads.
+    fn here_by(&mut self, clock: impl Fn() -> Instant) -> bool {
         // A mark that can't be looked at can't say the person is away.
         if self
             .settings
@@ -227,12 +247,14 @@ impl AtTheMachine {
         } else {
             NO_CALL_ASKED_EVERY
         };
+        let now = clock();
         if self
-            .call_asked
-            .is_none_or(|asked| now.saturating_duration_since(asked) >= every)
+            .call_answered
+            .is_none_or(|answered| now.saturating_duration_since(answered) >= every)
         {
             self.call_on = call_on(&self.settings.call, |waited| waited >= CALL_ANSWERS_WITHIN);
-            self.call_asked = Some(now);
+            // Read again, since the program may have taken seconds.
+            self.call_answered = Some(clock());
         }
         self.call_on
     }
@@ -413,9 +435,8 @@ pub struct Pace {
 struct State {
     allowance: Option<Allowance>,
     asked_at: Option<Duration>,
-    /// When the ask that gave the last answer began; the pace's own
-    /// beginning until one has.
-    answered_at: Duration,
+    /// When the ask after the person now out began, while one is.
+    asking_since: Option<Duration>,
     here: bool,
 }
 
@@ -433,7 +454,7 @@ impl Pace {
             state: Mutex::new(State {
                 allowance: Some(Allowance::new(rates.here, Duration::ZERO)),
                 asked_at: None,
-                answered_at: Duration::ZERO,
+                asking_since: None,
                 here: true,
             }),
         }
@@ -470,11 +491,11 @@ impl Pace {
         };
         let answer = if due {
             match self.presence.try_lock() {
-                Ok(mut presence) => Some(presence.here()),
+                Ok(mut presence) => Some(self.ask(&mut **presence, now)),
                 // A link that panicked while asking left the presence as it
                 // was, so this one asks it as it stands.
                 Err(std::sync::TryLockError::Poisoned(poisoned)) => {
-                    Some(poisoned.into_inner().here())
+                    Some(self.ask(&mut **poisoned.into_inner(), now))
                 }
                 // Another link is still asking, so this one goes on the
                 // last answer rather than wait on it.
@@ -484,18 +505,15 @@ impl Pace {
             None
         };
         let mut state = self.state();
-        let here = match answer {
-            Some(here) => {
-                state.answered_at = now;
-                Some(here)
-            }
-            // The link asking has been out past any answer a probe is
-            // given, so it can't tell, and the line is kept the person's
-            // until an answer comes.
-            None if due && now.saturating_sub(state.answered_at) >= ANSWER_HOLDS_FOR => Some(true),
-            None => None,
-        };
-        if let Some(here) = here {
+        // The link asking has been out past any answer a probe is given,
+        // so it can't tell, and the line is kept the person's until an
+        // answer comes. How long that ask has been out, not how old the
+        // last answer is: after a quiet spell every answer is old.
+        let unanswered = due
+            && state
+                .asking_since
+                .is_some_and(|since| now.saturating_sub(since) >= ANSWER_HOLDS_FOR);
+        if let Some(here) = answer.or_else(|| unanswered.then_some(true)) {
             // What one rate owed is let go as the other begins, so the
             // person coming back waits on nothing sent while away.
             if here != state.here {
@@ -510,6 +528,17 @@ impl Pace {
             .allowance
             .as_mut()
             .map_or(Duration::ZERO, |allowance| allowance.take(bytes, now))
+    }
+
+    /// Asks `presence` whether the person is there, at `now`, keeping
+    /// when the ask began for as long as it is out. One that panics
+    /// leaves it kept, so the person is taken as there until the next
+    /// ask answers.
+    fn ask(&self, presence: &mut dyn Presence, now: Duration) -> bool {
+        self.state().asking_since = Some(now);
+        let here = presence.here();
+        self.state().asking_since = None;
+        here
     }
 }
 
@@ -931,6 +960,54 @@ mod tests {
         stuck.join().expect("the link that asked");
     }
 
+    // Round judge-20261204T173654299-000004: the rule went by how old the
+    // last answer was, not by how long the ask now out had been out, so
+    // an ask a second old was taken as stale after any quiet spell, and
+    // sends at the away rate met the person's rate while a call program
+    // took its seconds to say no.
+    #[test]
+    fn an_ask_begun_after_a_quiet_spell_is_stale_only_once_it_has_been_out_too_long() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: Some(12 * RATE),
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        answer.send(false).expect("the pace holds the person asked");
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        asking.recv().expect("the first send asks");
+        // Half a minute with nothing to send, then a link asks and its
+        // answer is slow to come.
+        let slow = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(30))
+        });
+        asking.recv().expect("a link asks again");
+        // A second into that ask the last answer still holds: away, so a
+        // minute's worth at the away rate goes on the second's worth the
+        // quiet earned, and the next waits out the rest of that minute.
+        assert_eq!(
+            (pace.owed_at(12 * RATE, at(31)), pace.owed_at(1, at(31))),
+            (Duration::ZERO, at(59)),
+            "an ask a second old says nothing against the last answer"
+        );
+        // Sixteen seconds into it, it can't tell: the person is taken as
+        // there, at their rate, whose allowance begins empty.
+        assert_eq!(
+            (pace.owed_at(RATE, at(46)), pace.owed_at(1, at(46))),
+            (Duration::ZERO, at(60)),
+            "an ask out that long leaves the line the person's"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        slow.join().expect("the link that asked");
+    }
+
     // Round council-20261204T160207924-000019: a no was trusted as long as
     // a yes, so a call begun just after one met half a minute of sends at
     // the away rate.
@@ -945,18 +1022,46 @@ mod tests {
 
         let no = r#"echo asked >> "$1"; exit 1"#;
         let mut none_on = calling(&[shell.as_str(), "-c", no, "call", record.as_str()]);
-        assert!(!none_on.here_at(began));
-        assert!(!none_on.here_at(later(6)));
+        assert!(!none_on.here_by(|| began));
+        assert!(!none_on.here_by(|| later(4)));
+        assert_eq!(counted(), 1, "a no holds four seconds on");
+        assert!(!none_on.here_by(|| later(6)));
         assert_eq!(counted(), 2, "a no is asked again six seconds on");
 
         fs::remove_file(&asked).expect("the count begun again");
         let yes = r#"echo asked >> "$1"; exit 0"#;
         let mut one_on = calling(&[shell.as_str(), "-c", yes, "call", record.as_str()]);
-        assert!(one_on.here_at(began));
-        assert!(one_on.here_at(later(6)));
+        assert!(one_on.here_by(|| began));
+        assert!(one_on.here_by(|| later(6)));
         assert_eq!(counted(), 1, "a call on is taken as on for half a minute");
-        assert!(one_on.here_at(later(31)));
+        assert!(one_on.here_by(|| later(31)));
         assert_eq!(counted(), 2, "and asked again past it");
+    }
+
+    // Round judge-20261204T173654299-000004: the seconds to a no's next
+    // ask ran from when the ask began, so a call program that took that
+    // long to say no was run again as soon as it answered, each run
+    // holding the asking link's files.
+    #[test]
+    fn a_call_program_slow_to_say_no_is_asked_again_only_after_its_answer_has_held() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let asked = dir.path().join("asked");
+        let (shell, record) = (shell(), asked.display().to_string());
+        let counted = || fs::read_to_string(&asked).map_or(0, |text| text.lines().count());
+        let began = Instant::now();
+        let later = |seconds| began + Duration::from_secs(seconds);
+        let no = r#"echo asked >> "$1"; exit 1"#;
+        let mut none_on = calling(&[shell.as_str(), "-c", no, "call", record.as_str()]);
+
+        // A clock that reads six seconds on once the ask has begun, as
+        // one would whose call program took six seconds to answer.
+        let read = std::cell::Cell::new(false);
+        let slow = || if read.replace(true) { later(6) } else { began };
+        assert!(!none_on.here_by(slow));
+        assert!(!none_on.here_by(|| later(10)));
+        assert_eq!(counted(), 1, "its no holds four seconds after it came");
+        assert!(!none_on.here_by(|| later(11)));
+        assert_eq!(counted(), 2, "and is asked again five seconds after");
     }
 
     /// How long a test waits on what should come at once before it fails
