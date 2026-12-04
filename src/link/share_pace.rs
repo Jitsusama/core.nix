@@ -52,8 +52,10 @@
 //! keeps the ask, and the file is read once all said before it has
 //! gone: as it stands then, and only if this end still shares it. Where
 //! a link's ask after the person hasn't come back [`ANSWER_HOLDS_FOR`]
-//! and a second more, the piece waiting on it goes without, so a pace
-//! that can't answer never holds a link's shares for good.
+//! and a second more, the piece waiting on it is counted without
+//! asking after them ([`Pace::owed_unasked`]) and goes as that lets
+//! it, so a pace that can't answer never holds a link's shares for
+//! good, nor lets them go uncounted.
 //!
 //! A file crosses a piece to a frame because the other end asks for it
 //! by place. Which way is the asker's choice: an end that asks for a

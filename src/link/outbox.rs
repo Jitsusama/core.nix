@@ -54,8 +54,8 @@ use crate::link::share_pace::{self, Pace};
 /// only one that asks without waiting for answers comes near this, and
 /// what it asks past it is let go: the other end asks for that again
 /// only as this one next says it holds the file, or as the link is made
-/// anew. At under 200 bytes an ask, each kept twice, this many is some
-/// 20 MiB.
+/// anew. At under 200 bytes an ask, as an honest end's are, each kept
+/// twice, this many is some 20 MiB; nothing holds an ask to that size.
 pub(super) const MOST_ASKED: usize = 65_536;
 
 /// How long the pace is waited on to say how long a file's bytes wait:
@@ -112,7 +112,18 @@ pub(super) struct Outbox {
     /// The bytes of files that went with an ask before the pace was
     /// told of them, which it is told with the next file's.
     untold: u64,
+    /// The asks of the pace still out as their file went with an ask.
+    unheard: Vec<Unheard>,
     first: First,
+}
+
+/// An ask of the pace let go of unanswered, its file gone with an ask
+/// of the other end's: it counts the bytes as it answers, and one still
+/// out at the time to give up on it never counted them.
+struct Unheard {
+    asking: JoinHandle<Duration>,
+    until: Instant,
+    bytes: u64,
 }
 
 /// Where the first of those waiting stands with the pace.
@@ -142,6 +153,7 @@ impl Outbox {
             gave_up: false,
             asks: 0,
             untold: 0,
+            unheard: Vec::new(),
             first: First::Unasked,
         }
     }
@@ -186,7 +198,7 @@ impl Outbox {
                 said!(
                     "the link to {} was asked for more than {MOST_ASKED} files before it \
                      could read them, so what it is asked past that is let go until some are \
-                     read; it asks for those again as it is next told this end holds them, \
+                     read; {0} asks for those again as it is next told this end holds them, \
                      or as the link is made anew",
                     self.other
                 );
@@ -216,6 +228,7 @@ impl Outbox {
     ///
     /// When the pace failed as it was asked.
     pub(super) async fn next(&mut self) -> io::Result<Next> {
+        self.count_unheard();
         loop {
             let Some(first) = self.said.front() else {
                 let Some(wanted) = self.asked.pop_front() else {
@@ -227,10 +240,17 @@ impl Outbox {
             };
             let bytes = carried(first);
             if bytes > 0 && self.asks > 0 {
-                // A pace already asked of these bytes has counted them,
-                // or will as it answers, whoever hears it.
-                if matches!(self.first, First::Unasked) {
-                    self.untold = self.untold.saturating_add(bytes);
+                // A pace that answered has counted these bytes, and one
+                // still asked of them counts them as it answers, whoever
+                // hears it; whether it ever does is looked at later.
+                match std::mem::replace(&mut self.first, First::Unasked) {
+                    First::Unasked => self.untold = self.untold.saturating_add(bytes),
+                    First::Asking(asking, until, bytes) => self.unheard.push(Unheard {
+                        asking,
+                        until,
+                        bytes,
+                    }),
+                    First::Goes(_) => {}
                 }
                 break;
             }
@@ -279,22 +299,50 @@ impl Outbox {
 
     /// How long `bytes` of a file wait once the pace asked of them is
     /// given up on: as long as it says of them counted unasked, on what
-    /// it last learned of the person. Said the first time. A call program
-    /// is stopped well before this, so what never answered is something
-    /// else the pace waits on, which the line doesn't guess at.
+    /// it last learned of the person.
     fn given_up(&mut self, bytes: u64) -> Duration {
+        self.say_given_up();
+        self.pace
+            .as_ref()
+            .map_or(Duration::ZERO, |pace| pace.owed_unasked(bytes))
+    }
+
+    /// Says, the first time, that the pace was given up on. What never
+    /// answered isn't guessed at: a call program is stopped well before
+    /// this, which leaves the mark and the record the pace reads, on a
+    /// mount that hangs, or a program that couldn't be started.
+    fn say_given_up(&mut self) {
         if !self.gave_up {
             said!(
                 "the link to {} wasn't told within {PACE_ANSWERS_WITHIN:?} how long a \
                  file's bytes wait, so it counted them without asking whether the person \
-                 is there: what the pace reads to learn that may be on a mount that hangs",
+                 is there",
                 self.other
             );
         }
         self.gave_up = true;
-        self.pace
-            .as_ref()
-            .map_or(Duration::ZERO, |pace| pace.owed_unasked(bytes))
+    }
+
+    /// Lets go of each ask of the pace that has answered since its file
+    /// went, and gives up on each out past its time: the pace is told of
+    /// that one's bytes with the next file's, as it never counted them.
+    fn count_unheard(&mut self) {
+        if self.unheard.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        let mut uncounted = 0_u64;
+        self.unheard.retain(|ask| {
+            let given_up = !ask.asking.is_finished() && now >= ask.until;
+            if given_up {
+                uncounted = uncounted.saturating_add(ask.bytes);
+            }
+            !ask.asking.is_finished() && !given_up
+        });
+        if uncounted > 0 {
+            self.say_given_up();
+            self.untold = self.untold.saturating_add(uncounted);
+        }
     }
 }
 
