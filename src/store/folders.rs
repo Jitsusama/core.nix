@@ -478,9 +478,7 @@ impl Folders {
                 // A file over a presence the node holds, of an owner that
                 // isn't running and is parked nowhere: the node's stands.
                 let held = own.get(&facts.session).filter(|(mine, _)| {
-                    !lives
-                        && mine.owner != facts.owner
-                        && !self.stands(facts, body, boot.as_deref())
+                    !lives && self.gives_way(mine, facts, body, boot.as_deref())
                 });
                 let (facts, body, lives) = match held {
                     Some((mine, said)) => {
@@ -616,6 +614,13 @@ impl Folders {
             || parked_now
             || woken(body, boot, boot_began())
             || self.own_lives(held, &self.ended_processes().clone(), boot)
+    }
+
+    /// Whether the file `facts` and `body` were read from gives way to
+    /// `mine`, the presence the node holds of its session: another wrote
+    /// it, and it stands for no session.
+    fn gives_way(&self, mine: &Facts, facts: &Facts, body: &Value, boot: Option<&str>) -> bool {
+        mine.owner != facts.owner && !self.stands(facts, body, boot)
     }
 
     /// Forgets each verdict on a process no presence names any more.
@@ -937,10 +942,16 @@ impl Store for Folders {
         // otherwise stand for it here as ended for good. One parked here
         // this boot still stands here, for its holder to start again, and
         // so does one its pi host here woke, for its pi to name itself.
+        // A session the node holds under a file that gives way to its own
+        // stands here as much, whatever that file says.
         let presence = self.folder("presence")?;
+        let boot = boot_id();
+        let mine = self.own_presences().get(session).cloned();
         if let Some((held, was)) = read_facts(&presence, &file)
             && held.machine.as_deref() != Some(machine)
-            && self.stands(&held, &was, boot_id().as_deref())
+            && (self.stands(&held, &was, boot.as_deref())
+                || mine
+                    .is_some_and(|(mine, _)| self.gives_way(&mine, &held, &was, boot.as_deref())))
         {
             let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
@@ -1107,24 +1118,26 @@ impl Store for Folders {
         let file = format!("{}.json", safe(session)?);
         // Let go before the file is, so what is left of it is read as it
         // stands.
-        let held = self.own_presences().remove(session).is_some();
-        let presence = self.folder("presence")?;
-        match read_in::<Facts>(&presence, &file) {
-            Some(held) if held.owner == Some(Owner::mine()) => {
-                let removed = presence.remove(&file);
-                self.wrote(&file);
-                removed
-            }
-            // Another's file stood over the one let go, and no change to
-            // it follows, so the readers are told the session is to be
-            // judged again, by the file alone.
-            _ if held => {
-                self.reading.moved();
-                self.tell_presence();
-                Ok(())
-            }
-            _ => Ok(()),
+        let let_go = self.own_presences().remove(session).is_some();
+        let left = match self.folder("presence") {
+            Ok(presence) => match read_in::<Facts>(&presence, &file) {
+                Some(held) if held.owner == Some(Owner::mine()) => {
+                    let removed = presence.remove(&file);
+                    self.wrote(&file);
+                    return removed;
+                }
+                _ => Ok(()),
+            },
+            Err(error) => Err(error),
+        };
+        // Another's file stood over the one let go, or none could be
+        // read, and no change to it follows, so the readers are told the
+        // session is to be judged again, by the file alone.
+        if let_go {
+            self.reading.moved();
+            self.tell_presence();
         }
+        left
     }
 
     fn gone(&self) -> Vec<Presence> {

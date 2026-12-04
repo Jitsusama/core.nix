@@ -5012,9 +5012,10 @@ connection's process below here, where it shows one, so the session
 is listed as held there and a node that relayed its start finds its
 starter. A presence's own `wake` is never taken, since the presence
 proves nothing. It lets the presence go as the connection closes.
-Until then the session is read as the node wrote it, whatever file
-stands over the presence, unless that file's owner runs here or is
-parked: where a session runs fenced and its harness keeps its mesh
+Until then the session is read as the node wrote it, and is no other
+machine's to take, whatever file stands over the presence, unless
+that file's owner runs here, or it is parked or another machine's:
+where a session runs fenced and its harness keeps its mesh
 folder in the node's, the harness writes the same file a moment before
 the node does, naming its own process as its fence numbers it, which
 is none the node sees, and read in between the session was ended and
