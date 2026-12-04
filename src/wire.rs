@@ -1009,6 +1009,8 @@ mod tests {
         );
     }
 
+    // A start carries the zone its work is in to the machine that
+    // begins it, and an older end, knowing none, reads it as before.
     #[test]
     fn a_start_carries_its_zone_and_one_with_none_says_nothing_of_it() {
         let said = r#"{"work":{},"command":["pi"]}"#;
