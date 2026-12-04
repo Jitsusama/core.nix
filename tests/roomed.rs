@@ -321,6 +321,29 @@ fn a_node_from_before_it_read_the_realm_is_said_to_want_a_restart() {
     );
 }
 
+// Machines and balance are reads of the realm too, so an older node's
+// answer to them says what to do as well, where it said only that the
+// ask was unknown to it (the owner's round on #778).
+#[test]
+fn machines_and_balance_of_a_node_from_before_say_to_restart_it_too() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, _) = worker_of(home.path(), Node::Older);
+    for args in [
+        &["machines"][..],
+        &["machines", "-o", "text"],
+        &["machines", "tern"],
+        &["machines", "tern", "-o", "text"],
+        &["balance"],
+    ] {
+        let (ran, printed) = read(home.path(), &worker, args);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && printed.is_empty() && said.contains("restart it"),
+            "{args:?} fails, saying what to do: {ran:?}"
+        );
+    }
+}
+
 // A machine named, to machines or to cells, is asked of the worker
 // socket as the realm's machines are (second council on #778).
 #[test]

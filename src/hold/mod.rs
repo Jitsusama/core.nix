@@ -30,6 +30,7 @@
 //! - [`end`]: ending a held session for good, as its orchestrator or the
 //!   person asks
 //! - [`start`]: starting a holder in a process of its own
+//! - [`fence`]: the fence its node says it started a hold in
 //! - [`kept_path`]: which folders of a plain run's path it keeps
 //! - [`modes`]: what the program asked of its terminal, for one joining
 //! - [`title`]: the window title the program set last, for one joining
@@ -48,6 +49,7 @@
 pub mod attach;
 pub mod end;
 pub mod environment;
+pub mod fence;
 pub mod holder;
 pub mod journal;
 pub mod kept_path;
@@ -57,6 +59,8 @@ pub mod start;
 pub mod steering;
 pub mod title;
 pub mod turn;
+
+pub use fence::{fenced_by, fenced_in, say_fenced};
 
 use std::fs;
 use std::io;
@@ -305,48 +309,6 @@ pub fn fenced(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.fenced"))
 }
 
-/// Says the hold `id` in `dir` was started in the fence `kind`, for
-/// [`fenced_in`] to read back for as long as it is held. A hold's id is
-/// made anew for each start ([`new_id`]) and its holder takes the file
-/// away before its program first runs, so none says an earlier start's
-/// fence; one that can't be written whole is taken away too, so a part
-/// of it never says a fence. What is said only ever tightens: a hold
-/// said to run stricter already, as by a session that said strict
-/// before its start's fence was written, keeps the stricter. The file
-/// is its owner's alone to write whatever the node's mask, and is never
-/// written through a link.
-///
-/// # Errors
-///
-/// When its file can't be written, so nothing says which fence it is in.
-pub fn say_fenced(dir: &Path, id: &str, kind: crate::declared::Kind) -> io::Result<()> {
-    use rustix::fs::{Mode, OFlags};
-    use std::io::Write as _;
-    let kind = fenced_in(dir, id).map_or(kind, |said| said.max(kind));
-    let said = serde_json::to_vec(&kind)?;
-    let file = fenced(dir, id);
-    let flags =
-        OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let own = Mode::RUSR | Mode::WUSR;
-    let written = rustix::fs::open(&file, flags, own)
-        .and_then(|made| rustix::fs::fchmod(&made, own).map(|()| made))
-        .map_err(io::Error::from)
-        .and_then(|made| fs::File::from(made).write_all(&said));
-    if written.is_err() {
-        // Gone already, or never made: either way it says nothing.
-        let _ = fs::remove_file(&file);
-    }
-    written
-}
-
-/// The fence the node said it started the hold `id` in `dir` in
-/// ([`say_fenced`]); none where it said none, as for one held before
-/// nodes said it, or said one this build can't read.
-#[must_use]
-pub fn fenced_in(dir: &Path, id: &str) -> Option<crate::declared::Kind> {
-    serde_json::from_str(read_small(&fenced(dir, id))?.trim()).ok()
-}
-
 /// What a held program is told the path of [`parked`] in.
 pub const PARKED_SAID: &str = "MYCELIUM_PARKED";
 
@@ -394,16 +356,30 @@ fn reached_in(reached: Option<&Path>, host: &str) -> bool {
 /// file.
 #[must_use]
 pub fn read_small(path: &Path) -> Option<String> {
-    use rustix::fs::{Mode, OFlags};
-    use std::io::Read as _;
-    // A pid and a word, or a host's name, with room to spare.
-    const SAID_MOST: u64 = 256;
-    let flags =
-        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
-    let file = fs::File::from(rustix::fs::open(path, flags, Mode::empty()).ok()?);
+    let file = open_small(path).ok()?;
     if !file.metadata().ok()?.is_file() {
         return None;
     }
+    said_small(file)
+}
+
+/// What stands at `path`, opened to be read as [`read_small`] reads.
+fn open_small(path: &Path) -> io::Result<fs::File> {
+    use rustix::fs::{Mode, OFlags};
+    let flags =
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    Ok(fs::File::from(rustix::fs::open(
+        path,
+        flags,
+        Mode::empty(),
+    )?))
+}
+
+/// The few bytes [`read_small`] takes of `file`.
+fn said_small(file: fs::File) -> Option<String> {
+    use std::io::Read as _;
+    // A pid and a word, or a host's name, with room to spare.
+    const SAID_MOST: u64 = 256;
     let mut said = String::new();
     file.take(SAID_MOST).read_to_string(&mut said).ok()?;
     Some(said)
