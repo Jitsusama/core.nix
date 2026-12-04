@@ -387,6 +387,8 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
         "The note to\nJoel says whether the fixes are live.",
         "The reply (T6E7X6) to Joel says the fixes are live.",
         "The summary in `notes.md` for Joel says what each change does.",
+        "The note to Joel said the fixes were live.",
+        "The draft for Joel has said so since Monday.",
     ] {
         assert_eq!(
             unbacked(text),
