@@ -280,6 +280,14 @@ impl Asked {
         self.here.unsent || self.here.idle
     }
 
+    /// As asked with `--here`: what no builder takes builds here, as on a
+    /// machine that builds for itself.
+    #[must_use]
+    pub fn unsent_here(mut self) -> Asked {
+        self.here.unsent = true;
+        self
+    }
+
     /// Where the flake is when what's asked is checks whose passing is all
     /// that comes of them, so one that passed there needn't be built again:
     /// a GitHub flake at a whole commit, or a git tree here that's its
@@ -1122,7 +1130,7 @@ impl Cuts {
 /// only by reading, since no test can kill a run between its fork and its
 /// child's `prctl`. A Mac has no such signal, and there either can outlive
 /// its run.
-fn dies_with_run(command: &mut Command) -> &mut Command {
+pub fn dies_with_run(command: &mut Command) -> &mut Command {
     #[cfg(target_os = "linux")]
     {
         use std::os::unix::process::CommandExt;
@@ -3316,6 +3324,13 @@ pub fn first() -> bool {
 /// as `--run` does ([`Sends::Committed`]), never a tarball of its files,
 /// nor anything the flake takes from this machine alone, and never builds
 /// here.
+///
+/// A machine that builds for itself is the one place it does run here:
+/// that machine is the builder, its file says whoever asks may run on it
+/// (`changed/itself.rs`), and a gate kept to the lent builders has
+/// nowhere else to go there. Such a gate still checks out HEAD alone,
+/// and still runs this machine's changed-checks rather than the
+/// commit's.
 pub const LENT_ONLY: (&str, &str) = ("NIX_OFFLOAD_LENT_ONLY", "1");
 
 /// Whether this run goes to the lent builders alone.

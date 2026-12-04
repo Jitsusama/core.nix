@@ -85,6 +85,12 @@ pub fn evaluating_longest() -> Duration {
 /// sends itself on, and so the far side's slices treat it as other work.
 const HERE: &str = "CHANGED_CHECKS_HERE=1 WORK_RUNS_ELSEWHERE=1";
 
+/// The folder a checkout is made under, as the shell that makes it reads
+/// it: `/tmp`, unless the shell was given another, as one run on a
+/// machine that builds for itself is (`itself::CHECKOUTS`), whose
+/// sessions share `/tmp` while each may count its processes from 1.
+pub const UNDER: &str = "\"${NIX_OFFLOAD_CHECKOUTS:-/tmp}\"";
+
 /// The changed-checks this nix-offload was built beside, by the program's
 /// store path, as `package.nix` names it, which a run kept to the lent
 /// builders runs rather than the commit's own. A fenced session writes
@@ -231,7 +237,7 @@ pub fn checked_out(source: Source) -> (String, Option<PathBuf>) {
     // which removed it as it ended: "cannot get cwd" on 8 November. Named
     // in `leaves` too, so a `--run` takes it over from the shell, whose end
     // a lost link brings while the run goes on in it.
-    let into = "/tmp/nix-offload-changed-$$";
+    let into = format!("{UNDER}/nix-offload-changed-$$");
     let unbundled = bundle.as_ref().map_or_else(String::new, |(_, tip)| {
         format!(
             "cat > {into}/there.bundle; \
@@ -724,6 +730,7 @@ pub fn building(folder: &Path, system: &str, checks: &[String]) -> Command {
     command
 }
 
+pub mod itself;
 pub mod kept;
 pub mod mac;
 pub mod pytest;

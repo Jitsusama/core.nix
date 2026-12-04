@@ -376,6 +376,36 @@ fn a_denial_of_his_rule_claims_nothing() {
     );
 }
 
+/// On 4 December "the note to Joel says whether this morning's fixes
+/// are live" was asked of its sender as a claim of his, though the note
+/// says it and he is who it goes to.
+#[test]
+fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
+    for text in [
+        "The note to Joel says whether the fixes are live.",
+        "The draft for Joel says what each change does.",
+        "The note to\nJoel says whether the fixes are live.",
+    ] {
+        assert_eq!(
+            unbacked(text),
+            None,
+            "who a note goes to was read as who said it: {text}"
+        );
+    }
+    for text in [
+        "We keep to Joel's rule.",
+        "We did it for Joel's wish.",
+        "We kept it shut, for Joel wants it shut.",
+        "The note to Joel says it's live, and Joel says ship it.",
+    ] {
+        assert_eq!(
+            unbacked(text).as_deref(),
+            Some(text),
+            "a claim beside a word of whom it goes to went uncounted: {text}"
+        );
+    }
+}
+
 /// A question about his rule asks whether he ruled it, and a sentence
 /// opening on "if" supposes it, so neither is asked of its sender; a
 /// claim beside either is still counted.

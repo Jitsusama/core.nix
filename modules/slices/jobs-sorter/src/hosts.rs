@@ -149,6 +149,8 @@ pub fn wanted(own: &Own, signs: Signs, low: u64) -> Rank {
 /// Whether a unit keeps writeback to the disk's swap at `floor`, as `own`
 /// says, but while Joel is at it and it's read to fit: one process holds
 /// every conversation a host runs, and #3070 kept windows from holding all.
+/// Under agents.slice, which keeps writeback off itself, the kernel reads
+/// the slice's setting over the unit's, so this counts only elsewhere.
 pub fn writeback(own: bool, signs: &Signs, floor: u64) -> bool {
     own && (signs.viewed == 0 || signs.current.is_none_or(|current| current > floor))
 }

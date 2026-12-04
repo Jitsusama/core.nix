@@ -106,11 +106,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796358584,
-        "narHash": "sha256-a7vsz5MAW6eXj4/XxWHHR9oIonTeCFdOcpKcfH2v/t4=",
+        "lastModified": 1796400342,
+        "narHash": "sha256-YBZ/np67OBx9oz6T7bQHTKdTRF5B/SDmJXeZ8UjOULo=",
         "owner": "Jitsusama",
         "repo": "mycelium",
-        "rev": "0c4dccf3e8fd8dc2c2c090d3e301d634d934cc61",
+        "rev": "8a97084172c72614a927d5cd2673d2fa87095db8",
         "type": "github"
       },
       "original": {

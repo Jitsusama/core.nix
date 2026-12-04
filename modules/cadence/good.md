@@ -148,6 +148,14 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 14 Nov: "ship more and faster"
 - Over costs him: a fix merged but not yet on his machine, so what hurt still hurts.
 
+## Held by a Switch Hold
+
+- Measures: `held-by-a-switch-hold`
+- Target: set where it's read: the median the tick's card names for merge to on.
+- Joel, 14 Nov: "ship more and faster"
+- Over costs him: fixes merged but kept off his machine on purpose, asked of whoever holds them
+  rather than of the train that merged them on time.
+
 ## Commit to Merge
 
 - Measures: `commit-to-merge`

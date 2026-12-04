@@ -1006,9 +1006,14 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # stand-in units and a Mac's stand-in jobs that pass an option no help
   # lists each fail it by name, a leaf under a name and a line sh hands
   # over among them, as a line that can't be parted does; sound lines beside
-  # them pass, one to a leaf that hands its words on too; and a machine
-  # whose units start neither command is refused as it evaluates, where an
-  # empty read would pass.
+  # them pass, one to a leaf that hands its words on too, with an agent
+  # switched off whose unlisted option would fail them were it read; and a
+  # machine whose units, or a Mac whose jobs, start neither command is
+  # refused in words that name what to leave out, where an empty read would
+  # pass. A level it can't reach is said as well, where neither its options
+  # nor a line that starts it would be held: a stand-in command lists, under
+  # a name, a word that answers no help, or its level's, and a level that
+  # lists itself without end, and with no name another that does.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1046,11 +1051,41 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           user.services = { };
         };
       };
+      # As much of a Mac: its daemons, and one account's agents.
+      jobs = daemons: agents: {
+        launchd = {
+          inherit daemons;
+          agents = { };
+          user.agents = { };
+        };
+        home-manager.users.someone.launchd.agents = agents;
+      };
       sound = agrees "sound-units-agree" {
         machine = units {
           keyed = "${house} --key /etc/house.key 192.0.2.3:47110";
           handed-on = "${guard} keeps /srv/vms add --not an option, but a reason";
           under-a-name = "${guard} keeps /srv/vms remove --json";
+        };
+        # The agent switched off stands among the sound lines, where being
+        # read fails the build: among the unsound it would be one more
+        # than the few the check names.
+        mac.config = jobs { } {
+          keyed = {
+            enable = true;
+            config.ProgramArguments = [
+              house
+              "--key"
+              "/etc/house.key"
+              "192.0.2.3:47110"
+            ];
+          };
+          off = {
+            enable = false;
+            config.ProgramArguments = [
+              house
+              "--off"
+            ];
+          };
         };
       };
       failed = pkgs.testers.testBuildFailure (
@@ -1060,34 +1095,25 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             unparted = "${house} \"192.0.2.3:47110";
             under-a-name = "${guard} keeps /srv/vms remove --loud";
           };
-          mac.config = {
-            launchd = {
-              daemons.waits.serviceConfig.ProgramArguments = [
-                "/bin/sh"
-                "-c"
-                "/bin/wait4path /nix/store && exec ${guard} system --loud"
-              ];
-              agents = { };
-              user.agents = { };
-            };
-            home-manager.users.someone.launchd.agents = {
-              loud = {
-                enable = true;
-                config.ProgramArguments = [
-                  house
-                  "--loud"
-                  "192.0.2.3:47110"
+          mac.config =
+            jobs
+              {
+                waits.serviceConfig.ProgramArguments = [
+                  "/bin/sh"
+                  "-c"
+                  "/bin/wait4path /nix/store && exec ${guard} system --loud"
                 ];
+              }
+              {
+                loud = {
+                  enable = true;
+                  config.ProgramArguments = [
+                    house
+                    "--loud"
+                    "192.0.2.3:47110"
+                  ];
+                };
               };
-              off = {
-                enable = false;
-                config.ProgramArguments = [
-                  house
-                  "--off"
-                ];
-              };
-            };
-          };
         }
       );
       said = [
@@ -1097,34 +1123,78 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         "its unit under-a-name.service starts disk-guard keeps NAME remove with --loud, which"
         "a Mac's daemon waits starts disk-guard system with --loud, which disk-guard system --help"
       ];
-      unread =
-        builtins.tryEval
-          (agrees "no-units-agree" {
-            machine = units { other = "/run/current-system/sw/bin/true --loud"; };
-          }).drvPath;
+      unreached = pkgs.testers.testBuildFailure (
+        self.lib.commandsAgree pkgs {
+          name = "unreached-levels-agree";
+          # A crate by each of the stand-in's names, so the check takes it
+          # as two commands.
+          src = pkgs.runCommandLocal "stand-in-source" { } ''
+            for name in stand-in stand-by; do
+              mkdir -p $out/$name/src
+              printf '[package]\nname = "%s"\n' $name > $out/$name/Cargo.toml
+              touch $out/$name/src/main.rs
+            done
+          '';
+          commands = lib.genAttrs [ "stand-in" "stand-by" ] (
+            name: pkgs.writeShellScriptBin name (builtins.readFile ./commands-agree-stand-in.sh)
+          );
+        }
+      );
+      lost = [
+        "stand-in deep x gone --help answers no help of its own"
+        "stand-by deep x gone --help answers no help of its own"
+        "stand-in deep x deep x deep x deep x deep x lists commands deeper than the check walks"
+        "stand-in far far far far far far far far far lists commands deeper than the check walks"
+      ];
+      # The lines that have each of these words in a failed build's log.
+      says = failed: words: ''
+        log=${failed}/testBuildFailure.log
+        for words in ${lib.escapeShellArgs words}; do
+          if ! grep -qF "$words" $log; then
+            echo "commands-agree failed without saying '$words'; its log:"
+            cat $log
+            exit 1
+          fi
+        done
+      '';
+      # What is given that starts neither command fails in words that name
+      # the argument to leave out.
+      unread = given: pkgs.testers.testBuildFailure (agrees "none-agree" given);
+      none =
+        whose: given:
+        "none-agree is given ${whose} that start none of its commands, so none would be held: "
+        + "leave `${given}` out where nothing starts them. A line a script inside one runs "
+        + "isn't read, so one given only such lines holds nothing either.";
+      noUnits = unread {
+        machine = units { other = "/run/current-system/sw/bin/true --loud"; };
+      };
+      # One that starts none is said beside one that starts some, as core's
+      # own machine and Mac are given.
+      noJobsBeside = unread {
+        machine = units { keyed = "${house} --key /etc/house.key 192.0.2.3:47110"; };
+        mac.config = jobs {
+          other.serviceConfig.ProgramArguments = [ "/usr/bin/true" ];
+        } { };
+      };
+      noJobs = unread {
+        mac.config = jobs {
+          other.serviceConfig.ProgramArguments = [
+            "/usr/bin/true"
+            "--loud"
+          ];
+        } { };
+      };
     in
     # Kept in Nix because it only looks for the words set just above in the
-    # failed build's log, which a file of its own would take back as
+    # failed builds' logs, which a file of its own would take back as
     # arguments.
     pkgs.runCommandLocal "commands-agree-refuses-an-unlisted-unit-option" { } ''
       test -e ${sound}
-      log=${failed}/testBuildFailure.log
-      for words in ${lib.escapeShellArgs said}; do
-        if ! grep -qF "$words" $log; then
-          echo "commands-agree failed without saying '$words'; its log:"
-          cat $log
-          exit 1
-        fi
-      done
-      if grep -qF -e "--off" $log; then
-        echo "commands-agree read a Mac's agent that is switched off; its log:"
-        cat $log
-        exit 1
-      fi
-      ${lib.optionalString unread.success ''
-        echo "commands-agree took a machine whose units start none of its commands"
-        exit 1
-      ''}
+      ${says failed said}
+      ${says unreached lost}
+      ${says noUnits [ (none "a machine's units" "machine") ]}
+      ${says noJobs [ (none "a Mac's jobs" "mac") ]}
+      ${says noJobsBeside [ (none "a Mac's jobs" "mac") ]}
       touch $out
     '';
 }
