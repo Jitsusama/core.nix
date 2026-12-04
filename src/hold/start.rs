@@ -5,15 +5,16 @@ use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long a holder has to say it holds before it is given up on.
 const HOLDS_WITHIN: Duration = Duration::from_secs(10);
 
-/// How long a held program is watched once its holder holds it, so one
-/// that ends as it starts is said ended rather than started: a room's bar
-/// refusing it, or its holder unable to enter its folder, ends it well
-/// within this, and pi, once running, never does.
+/// How soon after its holder holds it a held program's end is one that
+/// ended as it started: a room's bar refusing it, or its holder unable
+/// to enter its folder, ends it well within this, and pi, once running,
+/// never does. No start waits on it (WCJQSG afd44ca0): a start answers
+/// the moment its holder holds, and such an end is said after.
 const ENDS_AT_ONCE: Duration = Duration::from_secs(3);
 
 /// The variable a held program is told its worker socket in
@@ -167,63 +168,39 @@ fn says_on_its_log(scope: Scope, by_a_node: bool) -> bool {
     scope == Scope::Apart || by_a_node
 }
 
-/// The most of a held program's last words a start that ended at once
-/// quotes to whoever started it here.
-const QUOTED_MOST: usize = 4;
-
-/// What a start whose hold `id` ended within [`ENDS_AT_ONCE`] answers.
-/// One ended as asked, as `holds <id> end` asks, or well, or whose holder
-/// ended well keeping nothing, was started. Any other is refused, naming
-/// the hold, whose outcome stays kept in the realm's folder of held
-/// sessions. A node's start says no more than that: its reply may go
-/// over a link, and how a held program ended, and its last words, never
-/// leave this machine ([`super::outcome`]), so the node's log alone says
-/// how it ended. One started here is told how, with its last words.
-fn ended_at_once(
-    realm: &str,
+/// How the hold `id`, ended within [`ENDS_AT_ONCE`] of its start, failed,
+/// in words that follow its id, as kept in `held`, the realm's folder of
+/// held sessions. None where it didn't: one ended as asked, as `holds
+/// <id> end` asks, or well, or whose holder ended well keeping nothing,
+/// did what it was started for. Its last words stay with its outcome
+/// ([`super::outcome`]), where an attach here reads them.
+fn failed_at_once(
+    held: &Path,
     id: &str,
     status: Option<std::process::ExitStatus>,
-    by_a_node: bool,
-) -> io::Result<String> {
-    let (how, words) = match super::outcome::read(&crate::place::held(realm), id) {
-        Ok(Some(ended)) if ended.asked || ended.code == Some(0) => return Ok(id.to_owned()),
-        Ok(Some(ended)) => {
-            let from = ended.tail.len().saturating_sub(QUOTED_MOST);
-            let words = ended.tail[from..]
-                .iter()
-                .map(|line| format!("{line:?}"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            (ended.how(), words)
-        }
+) -> Option<String> {
+    match super::outcome::read(held, id) {
+        Ok(Some(ended)) if ended.asked || ended.code == Some(0) => None,
+        Ok(Some(ended)) => Some(ended.how()),
         // A holder that ended well keeping no outcome failed at nothing.
-        Ok(None) | Err(_) if status.is_some_and(|status| status.success()) => {
-            return Ok(id.to_owned());
-        }
+        Ok(None) | Err(_) if status.is_some_and(|status| status.success()) => None,
         Ok(None) | Err(_) => {
             let how = status.and_then(|status| status.code()).map_or_else(
                 || "its holder was killed".to_owned(),
                 |code| format!("its holder exited {code}"),
             );
-            (format!("{how} before its program started"), String::new())
+            Some(format!("{how} before its program started"))
         }
-    };
-    if by_a_node {
-        said!("hold {id} {how} at once, as it was started");
-        return Err(io::Error::other(format!(
-            "hold {id} ended at once, as it was started; this machine's log says how"
-        )));
     }
-    let words = if words.is_empty() {
-        ", showing nothing".to_owned()
-    } else {
-        format!(", its last words: {words}")
-    };
-    Err(io::Error::other(format!("hold {id} {how} at once{words}")))
 }
 impl Starter {
     /// Starts holding `command` in `folder` for `realm`, answering its id
-    /// once a terminal can join it. With `login`, each start of it, the
+    /// once a terminal can join it, the moment its holder holds: nothing
+    /// waits to see whether its program lives. One a node started, with
+    /// `login`, that fails within [`ENDS_AT_ONCE`] is said on the node's
+    /// log after, since the words it ended with went to a window nobody
+    /// had (PUR3W9 5a0dbe59); one started from a terminal is joined from
+    /// it, or kept for an attach to show. With `login`, each start of it, the
     /// first and every one after a park, runs through the person's login
     /// shell ([`login_shell`]), as a node's must, since the holder has only
     /// the node's environment. Each runs `within` a fence's launcher too,
@@ -290,23 +267,25 @@ impl Starter {
             // It is given up on either way; one already gone can't be killed.
             let _ = holder.kill();
         }
+        // One a node holds is watched for an end as it starts, off the
+        // answer's path.
+        let watched = (login && said.as_deref().map(str::trim) == Ok("held"))
+            .then(|| (crate::place::held(realm), id.clone(), Instant::now()));
         // The holder stays this process's child for as long as it holds,
         // so it is waited on, or every session ended would leave a zombie.
-        let (gone, ends) = mpsc::channel();
         std::thread::spawn(move || {
             let ended = holder.wait();
-            // Nobody hears it once the start has said it started.
-            let _ = gone.send(ended);
+            let Some((held, id, since)) = watched else {
+                return;
+            };
+            if since.elapsed() < ENDS_AT_ONCE
+                && let Some(how) = failed_at_once(&held, &id, ended.ok())
+            {
+                said!("hold {id} {how} at once, as it was started");
+            }
         });
         match said.as_deref().map(str::trim) {
-            // One that ends as it starts, as one whose folder its holder
-            // can't enter or whose bar refuses it does, is said to its
-            // starter as ended, not started, since the words it ended
-            // with went to a window nobody had (PUR3W9 5a0dbe59).
-            Ok("held") => match ends.recv_timeout(ENDS_AT_ONCE) {
-                Ok(status) => ended_at_once(realm, &id, status.ok(), login),
-                Err(_) => Ok(id),
-            },
+            Ok("held") => Ok(id),
             Ok("") => Err(io::Error::other("its holder ended without holding it")),
             Ok(why) => Err(io::Error::other(format!(
                 "couldn't hold {}: {why}",

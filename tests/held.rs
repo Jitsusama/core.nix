@@ -384,67 +384,49 @@ fn mycelium_in(home: &Path, args: &[&str]) -> std::process::Output {
         .expect("mycelium runs")
 }
 
-// PUR3W9 5a0dbe59: a room's bar refused a start with exit 64 before pi
-// ran, and its starter was told Started, the words going to a window
-// nobody had. One whose program ends as it starts says so to its starter,
-// with how it ended and its last words; one still running is started.
+// WCJQSG afd44ca0: since #777 every start waited three seconds on its
+// program before it answered its id, so each session started into a
+// hold, and each one moving into its host, came up three seconds late.
+// A start answers the moment its holder holds: one whose program ends
+// a second later, however it ends, has answered started by then, and
+// how it ended is kept with the hold. What #777 said to the starter of
+// one a room's bar refused (PUR3W9 5a0dbe59) is said after, on the
+// log of the node that started it.
 #[test]
-fn a_start_whose_program_ends_at_once_says_so_to_its_starter() {
+fn a_start_answers_as_its_holder_holds_and_never_waits_on_its_program() {
     let home = tempfile::tempdir().expect("a temporary home");
     let folder = home.path().to_string_lossy().into_owned();
-    let add = |program: &str| {
-        mycelium_in(
-            home.path(),
-            &[
-                "holds",
-                "add",
-                "--detached",
-                "--folder",
-                &folder,
-                "--",
-                "sh",
-                "-c",
-                program,
-            ],
-        )
-    };
-    let ended = add("echo 'refused at the bar'; exit 64");
-    let said = String::from_utf8_lossy(&ended.stderr);
-    assert!(!ended.status.success(), "it isn't said started: {said}");
-    assert!(said.contains("exited 64"), "it says how it ended: {said}");
-    assert!(
-        said.contains("refused at the bar"),
-        "and its last words: {said}"
+    let began = Instant::now();
+    let started = mycelium_in(
+        home.path(),
+        &[
+            "holds",
+            "add",
+            "--detached",
+            "--folder",
+            &folder,
+            "--",
+            "sh",
+            "-c",
+            "sleep 1; echo 'refused at the bar'; exit 64",
+        ],
     );
-
-    // #777 round F22: the refusal names the hold, whose outcome is kept.
-    let id = said
-        .split_whitespace()
-        .find(|word| word.len() == 8 && word.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    assert!(id.is_some(), "it names the hold: {said}");
-
-    // #777 round F3/F8/F17: one whose program ends well at once did what
-    // it was asked, so it is started.
-    let done = add("echo done; exit 0");
+    let id = String::from_utf8_lossy(&started.stdout).trim().to_owned();
     assert!(
-        done.status.success(),
-        "one ending well is started: {}",
-        String::from_utf8_lossy(&done.stderr)
+        started.status.success() && id.len() == 8,
+        "it answers its id before its program has ended: {}",
+        String::from_utf8_lossy(&started.stderr)
     );
-
-    // One running past the start's watch, killed once the test is done,
-    // as #777 round F10/F23 asks.
-    let pid = home.path().join("pid");
-    let running = add(&format!("echo $$ > '{}'; exec sleep 6", pid.display()));
-    let id = String::from_utf8_lossy(&running.stdout).trim().to_owned();
-    let _running = fs::read_to_string(&pid)
-        .ok()
-        .and_then(|pid| pid.trim().parse::<i32>().ok())
-        .and_then(rustix::process::Pid::from_raw)
-        .map(Killed);
-    assert!(
-        running.status.success() && !id.is_empty(),
-        "one still running is started: {}",
-        String::from_utf8_lossy(&running.stderr)
+    // How it ended is kept with the hold, where an attach reads it.
+    let kept = home.path().join("r/mycelium/harbour.held");
+    let ended = (0..100).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(100));
+        mycelium::hold::outcome::read(&kept, &id).ok().flatten()
+    });
+    let ended = ended.unwrap_or_else(|| panic!("its end is kept, {:?} on", began.elapsed()));
+    assert_eq!(
+        (ended.how().as_str(), ended.tail.last().map(String::as_str)),
+        ("exited 64", Some("refused at the bar")),
+        "how it ended, and its last words, are kept with the hold"
     );
 }
