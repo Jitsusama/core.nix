@@ -260,8 +260,8 @@ onLinux {
   # slices' stalls wherever it comes, named, with those not there or
   # unreadable named, a reading no slice has, or free memory's, left out
   # of the judging, a slice there without a reading, a path with no
-  # parent, given alone too, an empty one or free memory unread warned
-  # of once a run, marked only on
+  # parent, given alone too, one not named by an absolute path, an
+  # empty one or free memory unread warned of once a run, marked only on
   # the journal's own stream, but no folder not there whose parent is,
   # a wait run out, a stall that clears, a last sweep too long ago to wait for, none or one
   # ahead of the clock, a stamp aging in the last sleep, a wait that fails

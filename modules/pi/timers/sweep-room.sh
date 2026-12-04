@@ -48,11 +48,14 @@
 # folder not there whose parent is, even every folder, as at a login
 # whose catch-up run comes before the slices' first units: the account
 # manager's own folder stands while the unit runs, so that is no fault,
-# and a renamed slice fails the unit's check. A folder whose parent
-# isn't there either, or an empty one, is a wrong path, which it names
-# in full and warns of, given alone too. A wrong path whose parent
-# stands, as a prefix one folder short leaves, still reads as a login.
-# On a kernel with no stall readings it so warns every run and judges
+# and a renamed slice fails the unit's check. Any other folder not
+# there is a wrong path, which it names in full and warns of, given
+# alone too: one whose parent isn't there either, one named from the
+# working folder or just under the root, whose parents always stand, as
+# a list with its prefix left off or unexpanded gives, and an empty one,
+# as a stray colon or an empty list gives. A wrong path whose parent
+# stands deeper, as a prefix one folder short leaves, still reads as a
+# login. On a kernel with no stall readings it so warns every run and judges
 # free memory alone. That is
 # robustness, not a guard against the account, whose own processes can
 # open the gate more cheaply by the stamp. A folder may be
@@ -125,7 +128,9 @@ if [ "$#" -ne 5 ]; then
   exit 64
 fi
 
-IFS=: read -ra folders <<< "$1"
+# With a colon added, as read takes a last one as an end, not a field,
+# so a list ending in one, or an empty one, keeps its empty folder.
+IFS=: read -ra folders <<< "$1:"
 meminfo=$2
 most=$3
 apart=$4
@@ -140,8 +145,10 @@ between=$'\x1f'
 # the folders not there whose parent is, the paths with no parent, and
 # those there whose reading can't be made, each list apart by commas,
 # all apart by $between. A cgroup's child may be named io, so only a
-# file is read by the bare name. A name with no slash is the working
-# folder's, and one just under / is the root's.
+# file is read by the bare name, and it is read from stdin, so a name
+# holding = isn't taken for an awk variable. Only an absolute path
+# below the root has a parent that says anything, and the root, which
+# has no name, is named by its path.
 full() {
   local folder name parent file stalled worst="" from="" absent="" astray="" unread=""
   for folder in "${folders[@]}"; do
@@ -149,14 +156,11 @@ full() {
       folder=${folder%/}
     done
     name=${folder##*/}
+    name=${name:-$folder}
     if [ ! -d "$folder" ]; then
       case $folder in
-        '') parent="" ;;
-        */*)
-          parent=${folder%/*}
-          parent=${parent:-/}
-          ;;
-        *) parent=. ;;
+      /*/*) parent=${folder%/*} ;;
+      *) parent="" ;;
       esac
       if [ -n "$parent" ] && [ -d "$parent" ]; then
         absent="$absent${absent:+, }$name"
@@ -168,7 +172,7 @@ full() {
     file=$folder/$1.pressure
     [ ! -f "$folder/$1" ] || file=$folder/$1
     stalled=$(awk '/^full/ { split($4, a, "="); if (a[2] ~ /^[0-9]+(\.[0-9]+)?$/) print a[2] }' \
-      "$file" 2> /dev/null || true)
+      2> /dev/null < "$file" || true)
     if [ -z "$stalled" ]; then
       unread="$unread${unread:+, }$name"
     elif [ -z "$worst" ] || past "$stalled" "$worst"; then
