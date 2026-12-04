@@ -18,7 +18,8 @@ use crate::declared::Kind;
 /// said to run stricter already, as by a session that said strict
 /// before its start's fence was written, keeps the stricter. The file
 /// is its owner's alone to write whatever the node's mask, and is never
-/// written through a link.
+/// written through a link. Each fence said first takes away any left
+/// beside no record ([`forget_gone`]).
 ///
 /// # Errors
 ///
@@ -26,6 +27,7 @@ use crate::declared::Kind;
 pub fn say_fenced(dir: &Path, id: &str, kind: Kind) -> io::Result<()> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Write as _;
+    forget_gone(dir);
     let kind = fenced_in(dir, id).map_or(kind, |said| said.max(kind));
     let said = serde_json::to_vec(&kind)?;
     let file = fenced(dir, id);
@@ -41,6 +43,23 @@ pub fn say_fenced(dir: &Path, id: &str, kind: Kind) -> io::Result<()> {
         let _ = fs::remove_file(&file);
     }
     written
+}
+
+/// Takes away each fence said in `dir` of a hold whose record has gone.
+/// A holder takes its own files away as it goes, its record first, so a
+/// fence said of its hold just after, as by a start that answered as
+/// its program ended, would stay beside nothing for good.
+fn forget_gone(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for said in entries.filter_map(Result::ok).map(|entry| entry.path()) {
+        let left = said.extension().is_some_and(|kind| kind == "fenced")
+            && !said.with_extension("json").exists();
+        if left {
+            let _ = fs::remove_file(&said);
+        }
+    }
 }
 
 /// The fence the node said it started the hold `id` in `dir` in
