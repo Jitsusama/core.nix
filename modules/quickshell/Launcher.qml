@@ -11682,6 +11682,9 @@ Scope {
             : how === "led" ? ledListing(name) : how === "kept" ? kept.matches : null;
         if (listed === null)
             return false;
+        // Its first opening lays its rows itself, so none are laid ahead.
+        if (how === "led" && listed.length > 0)
+            ledLaid[name] = true;
         // The kept steps are only the way into the place, never its rows,
         // so they're drawn under a share too.
         const steps = asNow ? [placeStep(source)] : kept.held;
@@ -12730,6 +12733,7 @@ Scope {
         } finally {
             primeEnding = false;
         }
+        ledSoon();
     }
 
     // An opening while priming ends it, since the card is then drawn
@@ -12840,6 +12844,7 @@ Scope {
         }
         keepHome();
         warmingDone = true;
+        ledSoon();
         // Not after a parting word, whose fade would carry the card's
         // rise and fall past primeEnding's guard, and which was drawn as it
         // opened anyway.
@@ -12917,6 +12922,74 @@ Scope {
         } finally {
             keeping = false;
         }
+    }
+
+    // A place a source leads to is kept with no rows (warmLed), so its
+    // first opening laid rows of a kind the card had never held: two
+    // shells' first Super+N onto the notices on screen laid them in 19 and
+    // 13 ms, where later ones laid them in 3 to 7 (Wanted.laidAhead). So
+    // its rows are laid in the shut card once a start, as soon as it lists
+    // any. Home is put back and held in the same turn, so no chord finds
+    // the card on another place, and nothing is stepped into, so the
+    // notices stay unseen, as warmLed leaves them. `ledLaid` holds which
+    // are laid since the shell started, an opening onto one counting too
+    // (intoKept), and `ledDue` whether any is still owed a try.
+    readonly property var ledLaid: ({})
+    property bool ledDue: true
+    // What a led place lists has come (Notifications.qml's onCame), so
+    // it's laid once the shell has had a moment with it.
+    function ledCame() {
+        ledDue = true;
+        ledSoon();
+    }
+    // Asked as the pass that keeps the places ends, as the card is drawn
+    // ahead and as it falls clear too, each of which leaves it shut.
+    function ledSoon() {
+        if (ledDue)
+            ledAhead.restart();
+    }
+    // Half a second on, so what came is drawn first and the notices'
+    // daemon has said its rows, and a second one in that time waits its
+    // half second from there.
+    Timer {
+        id: ledAhead
+
+        interval: 500
+        onTriggered: root.layLedAhead()
+    }
+    function layLedAhead() {
+        const ahead = Wanted.laidAhead({
+            places: ledPlaces.map(name => ({ name: name, kept: !!placesKept[name],
+                laid: ledLaid[name] === true })),
+            warmed: warmingDone,
+            shut: !cardUp && parting === "" && !fading && !priming,
+            homeHeld: homeHeld
+        });
+        ledDue = ahead.later;
+        // One that lists nothing yet is left for the next to come.
+        const listed = ahead.lay.map(name => ({ name: name, rows: ledListing(name) ?? [] }))
+            .filter(place => place.rows.length > 0);
+        if (listed.length === 0)
+            return;
+        const began = KeyTimes.now();
+        unhold("a place's rows were being laid ahead");
+        keeping = true;
+        try {
+            for (const place of listed) {
+                held = placesKept[place.name].held;
+                homeDepth = placesKept[place.name].depth;
+                matches = place.rows;
+                current = 0;
+                ledLaid[place.name] = true;
+            }
+        } finally {
+            keeping = false;
+            keepHome();
+        }
+        const each = listed.map(place => `${place.name}'s ${place.rows.length} rows`);
+        console.info(`launcher: laid ahead ${each.join(" and ")} in`
+            + ` ${Math.round(KeyTimes.now() - began)} ms, home put back after them`);
+        Report.say(`laid ahead ${listed.map(place => place.name).join(" ")}`);
     }
 
     // Keeps a place as its chord would leave it, its rows listed whole,
@@ -15310,6 +15383,7 @@ Scope {
                 if (opacity === 0 && !root.primeEnding) {
                     Qt.callLater(root.keepHome);
                     root.collectDue = true;
+                    root.ledSoon();
                 }
             }
 

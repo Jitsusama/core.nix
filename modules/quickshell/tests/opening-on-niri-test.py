@@ -150,6 +150,10 @@ PRIMED = timedelta(seconds=10)
 COLLECTED_SAID = "launcher: collected after closing"
 COLLECTED_AFTER = timedelta(seconds=1)
 
+# How the shell reports the places a source leads to whose rows it laid in the shut card, each
+# by its name after this (Launcher.qml's layLedAhead).
+LAID_AHEAD = "laid ahead "
+
 # How many searches a chord into a plain place runs with home kept and nothing typed: its fill
 # opens the place whole, which searches it once (Launcher.qml's intoWhole), and what its sources
 # say after is shown again in place (reshow), which the launcher doesn't count as a search.
@@ -2368,6 +2372,58 @@ def test_super_n_first_after_a_restart_draws_the_notices_on_screen_from_what_was
     shell.launcher_ready()
     shell.launcher_until(lambda shown: shown["rows"] == ["Dunlin", "Sanderling"])
     shell.close_launcher()
+    shell.as_account("qs ipc call notices putAway")
+    shell.notices_gone()
+
+
+def test_notices_come_to_a_shut_launcher_are_laid_before_super_n_opens_them(
+    shell: Shell,
+) -> None:
+    """Notices come since a restart have their rows laid in the shut card, home left as it was.
+
+    A place a source leads to is kept with no rows as the shell starts, so each shell's first
+    Super+N laid rows of a kind the card had never held: two of Joel's laid them in 19 and 13 ms
+    and took 36 and 51 to the frame, where later ones laid them in 3 to 7 (2026-12-03 and 04).
+    Laid once they've come, the card still holds home, nothing has opened, the arrival line
+    still shows them, and Super+N then draws them from what was kept. An opening lays its own,
+    so one come after it is laid by nothing but its opening.
+    """
+    shell.restart()
+    shell.unshared()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    launcher_on_niri.warmed(shell)
+    home = shell.showing()["rows"]
+    timed = latest(openings(shell))
+    since = shell.mark()
+    for summary in ["Knot", "Turnstone"]:
+        with shell.told(f"shows card {summary}"):
+            shell.as_account(f"notify-send --expire-time=60000 '{summary}' 'on screen'")
+    shell.reported(LAID_AHEAD, lambda rest: "onScreen" in rest.split(), since)
+    shown = shell.showing()
+    assert not shown["open"], f"laying the notices' rows ahead opened the launcher: {shown}"
+    assert shown.get("kept"), f"home wasn't held once the notices' rows were laid: {shown}"
+    assert shown["rows"] == home, f"home wasn't put back as it stood: {home} to {shown['rows']}"
+    assert latest(openings(shell)) == timed, "laying the notices' rows ahead timed an opening"
+    lined = shell.as_account(f"qs -p {shell.folder} ipc call notices shows").strip()
+    assert lined == "notice", f"the arrival line stopped showing the notices laid: {lined!r}"
+    shell.take_notices()
+    opening = presented_after(shell, timed + 1)
+    assert opening["into"] == "onScreen", f"the opening wasn't into those on screen: {opening}"
+    assert opening.get("kept"), f"Super+N onto notices laid ahead was made whole: {opening}"
+    shell.launcher_ready()
+    shell.launcher_until(lambda shown: shown["rows"] == ["Knot", "Turnstone"])
+    shell.close_launcher()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    again = shell.mark()
+    with shell.told("shows card Ruff"):
+        shell.as_account("notify-send --expire-time=60000 'Ruff' 'come since'")
+    shell.take_notices()
+    shell.launcher_ready()
+    shell.launcher_until(lambda shown: shown["rows"] == ["Knot", "Turnstone", "Ruff"])
+    shell.close_launcher()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    relaid = [said for said in shell.said_since(again)[0] if "onScreen" in said.split()[2:]]
+    assert not relaid, f"notices an opening had laid were laid ahead again: {relaid}"
     shell.as_account("qs ipc call notices putAway")
     shell.notices_gone()
 
