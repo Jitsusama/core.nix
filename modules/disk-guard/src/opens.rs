@@ -80,8 +80,8 @@ pub const MOST_GROUPS: usize = 64;
 /// for (`serve.rs`), so a higher limit isn't taken up.
 pub const MOST_GROUPS_EVER: usize = 1_024;
 
-/// Half the fanotify groups this account may hold, or [`MOST_GROUPS`] where
-/// the limit can't be read.
+/// Half the fanotify groups this account may hold, at most
+/// [`MOST_GROUPS_EVER`], or [`MOST_GROUPS`] where the limit can't be read.
 fn most_groups() -> usize {
     most_of(std::fs::read_to_string("/proc/sys/fs/fanotify/max_user_groups").ok())
 }
@@ -291,8 +291,9 @@ impl Watch {
     }
 
     /// The most groups this watch makes: half of the fanotify groups the
-    /// account may hold, read as it's asked, so a limit raised while the
-    /// guard runs counts from the next group it needs.
+    /// account may hold, at most [`MOST_GROUPS_EVER`], read as it's asked,
+    /// so a limit raised while the guard runs counts, up to that, from the
+    /// next group it needs.
     pub fn most() -> usize {
         most_groups()
     }
@@ -537,6 +538,11 @@ mod tests {
             super::most_of(Some("2048\n".to_owned())),
             1_024,
             "core's own limit wasn't halved"
+        );
+        assert_eq!(
+            super::most_of(Some("128\n".to_owned())),
+            64,
+            "a limit under the most wasn't halved"
         );
         assert_eq!(
             super::most_of(None),
