@@ -282,6 +282,27 @@ impl Ledger {
         }
     }
 
+    /// Looks at one file of `quest` as [`Self::scan_one`] does, but hashes
+    /// it whatever its size and time say: a file replaced by one of its
+    /// size under the time it had, as a tar extracts one, is otherwise
+    /// entered under the hash it had for ever. A size and time found as
+    /// they were are no news.
+    pub fn rescan_one(
+        &mut self,
+        quest: &Quest,
+        shared: &Shared,
+        machine: &str,
+    ) -> io::Result<Sight> {
+        let key = key_of(shared);
+        let kept = self.files.get_mut(&key).and_then(|entry| entry.seen.take());
+        let sight = self.scan_one(quest, shared, machine)?;
+        let seen = self.files.get(&key).and_then(|entry| entry.seen);
+        Ok(match sight {
+            Sight::Settled if seen == kept => Sight::Same,
+            sight => sight,
+        })
+    }
+
     /// Enters file `key`, seen on disk as `now`, hashing it only if it may
     /// have changed. A size and time that stand are entered beside its
     /// hash, so a file read once isn't read again until they change.

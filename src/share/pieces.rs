@@ -72,11 +72,13 @@ impl Pieces {
         len: u64,
         body: &[u8],
     ) -> io::Result<Staged> {
+        // A hash names the staged file, so one that isn't a hash as this
+        // machine writes them stages nothing.
+        if !is_hash(hash) {
+            return Ok(Staged::Astray);
+        }
         fs::create_dir_all(&self.folder)?;
-        let path = self.folder.join(format!(
-            "{}-{hash}",
-            blake3::hash(format!("{id}/{key}").as_bytes()).to_hex()
-        ));
+        let path = self.staged_at(id, key, hash);
         let mut file = if at == 0 {
             fs::File::create(&path)?
         } else {
@@ -99,6 +101,58 @@ impl Pieces {
         fs::remove_file(&path)?;
         Ok(Staged::Whole(whole))
     }
+
+    /// Whether a crossing of file `key` of quest `id` is staged here under
+    /// `hash`, begun and not yet whole.
+    #[must_use]
+    pub fn crossing(&self, id: &str, key: &str, hash: &str) -> bool {
+        is_hash(hash) && self.staged_at(id, key, hash).is_file()
+    }
+
+    /// Drops every crossing of file `key` of quest `id` staged here, under
+    /// any hash, as one begun again from its start leaves none it was
+    /// before to be taken for the live one.
+    pub fn drop_crossings(&self, id: &str, key: &str) -> io::Result<()> {
+        let prefix = format!("{}-", Self::name_of(id, key));
+        let entries = match fs::read_dir(&self.folder) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        for entry in entries {
+            let entry = entry?;
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                match fs::remove_file(entry.path()) {
+                    Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Where the pieces of file `key` of quest `id` under `hash` are staged.
+    fn staged_at(&self, id: &str, key: &str, hash: &str) -> PathBuf {
+        self.folder
+            .join(format!("{}-{hash}", Self::name_of(id, key)))
+    }
+
+    /// What names the staged pieces of file `key` of quest `id`.
+    fn name_of(id: &str, key: &str) -> String {
+        blake3::hash(format!("{id}/{key}").as_bytes())
+            .to_hex()
+            .to_string()
+    }
+}
+
+/// Whether `hash` is one as this machine writes them: 64 lowercase hex
+/// digits, and so nothing a path could be made of, nor a name too long.
+#[must_use]
+pub fn is_hash(hash: &str) -> bool {
+    hash.len() == 64
+        && hash
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// The piece of `bytes` at `at`, and none past their end.
@@ -117,6 +171,8 @@ mod tests {
 
     const QUEST: &str = "QEST-20261013-4UHC5Q";
     const KEY: &str = "scratch/bench/run.bin";
+    // A hash as this machine writes them, 64 lowercase hex digits.
+    const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     #[test]
     fn pieces_staged_in_turn_make_the_file_whole() {
@@ -128,7 +184,7 @@ mod tests {
         let mut at = 0;
         let whole = loop {
             match pieces
-                .stage(QUEST, KEY, "abc", at, len, piece_of(&bytes, at))
+                .stage(QUEST, KEY, HASH, at, len, piece_of(&bytes, at))
                 .expect("staged")
             {
                 Staged::More(next) => at = next,
@@ -164,7 +220,7 @@ mod tests {
             let start = usize::try_from(at).expect("an offset");
             let body = &bytes[start..(start + old).min(bytes.len())];
             match pieces
-                .stage(QUEST, KEY, "abc", at, len, body)
+                .stage(QUEST, KEY, HASH, at, len, body)
                 .expect("staged")
             {
                 Staged::More(next) => at = next,
@@ -187,17 +243,17 @@ mod tests {
         let piece = vec![1; usize::try_from(PIECE).expect("a size")];
         assert_eq!(
             pieces
-                .stage(QUEST, KEY, "abc", PIECE, 3 * PIECE, &piece)
+                .stage(QUEST, KEY, HASH, PIECE, 3 * PIECE, &piece)
                 .expect("staged"),
             Staged::Astray,
             "nothing begun, so a later piece has nothing to follow"
         );
         pieces
-            .stage(QUEST, KEY, "abc", 0, 3 * PIECE, &piece)
+            .stage(QUEST, KEY, HASH, 0, 3 * PIECE, &piece)
             .expect("staged");
         assert_eq!(
             pieces
-                .stage(QUEST, KEY, "abc", 2 * PIECE, 3 * PIECE, &piece)
+                .stage(QUEST, KEY, HASH, 2 * PIECE, 3 * PIECE, &piece)
                 .expect("staged"),
             Staged::Astray,
             "a piece skipping one is passed over"
@@ -206,6 +262,35 @@ mod tests {
         assert!(
             !dir.path().join("pieces/kestrel").exists(),
             "a link's start clears what an earlier one left"
+        );
+    }
+
+    // A hash the other end says names the staged file, so one that isn't
+    // a hash, as one making a path or one too long for a file's name, is
+    // passed over before it names one.
+    #[test]
+    fn a_piece_under_what_isnt_a_hash_is_passed_over() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pieces = Pieces::from(dir.path(), "kestrel");
+        let piece = vec![1; usize::try_from(PIECE).expect("a size")];
+        let (long, longer) = ("a".repeat(65), "a".repeat(300));
+        // As long as a hash, but not lowercase hex.
+        let (upper, unhex) = ("A".repeat(64), "g".repeat(64));
+        let climbing = format!("/../{}", "a".repeat(60));
+        let cases = ["/../../escaped", "", "ABC", &long, &longer];
+        for hash in cases
+            .into_iter()
+            .chain([upper.as_str(), unhex.as_str(), climbing.as_str()])
+        {
+            let staged = pieces.stage(QUEST, KEY, hash, 0, 3 * PIECE, &piece);
+            assert!(
+                matches!(staged, Ok(Staged::Astray)),
+                "{hash:?} isn't a hash: {staged:?}"
+            );
+        }
+        assert!(
+            !dir.path().join("pieces/kestrel").exists(),
+            "and nothing is staged"
         );
     }
 }

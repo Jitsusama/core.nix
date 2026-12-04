@@ -28,9 +28,9 @@ use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, lasting, shared_of,
 };
-use super::pieces::{PIECE, Pieces, Staged};
-use super::settle::{Merge, Settled, State, settle, theirs_beside};
-use super::tree::{Place, Quest, Shared, content, may_name};
+use super::pieces::{PIECE, Pieces, Staged, is_hash};
+use super::settle::{Merge, Settled, State, settle};
+use super::tree::{Place, Quest, Shared, content, crosses, may_name};
 use super::version::Version;
 use super::watch::Watch;
 use super::{journey, log, readme};
@@ -536,6 +536,35 @@ impl Say {
     }
 }
 
+/// What of a file is sent as it is asked for.
+enum Body {
+    /// All of it, or `None` where it is gone.
+    Whole(Option<Vec<u8>>),
+    /// Its piece at `at` of a file `len` long, crossing in pieces.
+    Piece { piece: Vec<u8>, at: u64, len: u64 },
+}
+
+/// What of `quest`'s `shared` file is sent for an ask from `at`: a file
+/// of one piece crosses whole, as does one asked by an end older than
+/// pieces, naming none.
+fn body_at(quest: &Quest, shared: &Shared, at: Option<u64>) -> io::Result<Body> {
+    let Some(at) = at else {
+        return Ok(Body::Whole(quest.read(shared)?));
+    };
+    Ok(match quest.read_piece(shared, at)? {
+        Some((piece, len)) if at > 0 || len > PIECE => Body::Piece { piece, at, len },
+        whole => Body::Whole(whole.map(|(piece, _)| piece)),
+    })
+}
+
+/// A hash the other end said of a file whose copy didn't hold it.
+struct Doubt {
+    /// The hash it said.
+    hash: String,
+    /// Whether a second copy came off it, so it is asked no more.
+    twice: bool,
+}
+
 /// This end's part in the talk.
 pub struct Exchange {
     places: Places,
@@ -575,6 +604,26 @@ pub struct Exchange {
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
     unanswered: BTreeSet<(String, String)>,
+    /// The hash each file the other end sent last said that its copy
+    /// didn't hold, by quest and file ([`Self::doubt`]): asked once again
+    /// from its start, and a second copy off the same hash isn't asked
+    /// again, so an end that sends a stale hash isn't asked the same file
+    /// for ever. One doubted twice is still waited on, so a machine
+    /// handing over isn't let go without it.
+    untrue: BTreeMap<(String, String), Doubt>,
+    /// Each file whose sessions were told it came twice off its hash on
+    /// this link, by quest and file, so another hash of it said and missed
+    /// again isn't told again until a copy of it is taken.
+    told_untrue: BTreeSet<(String, String)>,
+    /// The hash of each copy of the other end's put beside this end's,
+    /// by quest and file, so one still beside isn't asked again though
+    /// its text, read back, names places otherwise.
+    beside_as: BTreeMap<(String, String), Option<String>>,
+    /// When each file sent in pieces was first hashed again as its first
+    /// piece was asked ([`Self::want`]), and how often since, so an end
+    /// asking it from its start again and again has it read whole at
+    /// most [`REHASHED_AT_MOST`] times a [`REHASHED_FOR`].
+    rehashed: BTreeMap<(String, String), (Instant, usize)>,
     /// What on this machine works inside an ended quest's scratch.
     users: Box<dyn Users>,
     /// What moves this machine's own copy of a quest aside before the
@@ -711,6 +760,17 @@ const ASKED_AT_ONCE: usize = 8;
 /// lost the file, says nothing back.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 
+/// How long a file sent in pieces, hashed again as its first piece was
+/// asked, is sent under that hash before an ask from its start hashes it
+/// again: each hash reads the whole file, under its quest's ledger lock.
+const REHASHED_FOR: Duration = Duration::from_secs(60);
+
+/// How often a file sent in pieces is hashed again within a
+/// [`REHASHED_FOR`]: the first ask from its start, and the one ask again
+/// a doubt makes ([`Exchange::doubt`]), so a file replaced again as it
+/// crossed crosses as it now is rather than being doubted twice.
+const REHASHED_AT_MOST: usize = 2;
+
 /// The offsets asked as a file's piece at `at` is staged up to `next`,
 /// with `ahead` of its pieces kept asked at once, each `stride` long:
 /// after its first piece, the next `ahead`; after any other, the one
@@ -822,6 +882,10 @@ impl Exchange {
             to_want: BTreeMap::new(),
             ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
+            untrue: BTreeMap::new(),
+            told_untrue: BTreeSet::new(),
+            beside_as: BTreeMap::new(),
+            rehashed: BTreeMap::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
             sweep_again: BTreeMap::new(),
@@ -986,22 +1050,29 @@ impl Exchange {
                 break;
             }
             let file = (id.to_owned(), key.clone());
-            let Some(shared) = shared_of(key).filter(worker_writes) else {
+            // Only a file that crosses is asked, so no name a worker says
+            // reaches past the quest's own, nor what is beside its copy.
+            let Some(shared) =
+                shared_of(key).filter(|shared| worker_writes(shared) && crosses(shared))
+            else {
                 continue;
             };
-            if theirs.hash.is_none()
+            // One under what isn't a hash holds nothing any node writes.
+            if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
                 || self.wanted.contains_key(&file)
+                || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
             {
                 continue;
             }
-            let beside_at = Shared {
-                place: shared.place,
-                path: theirs_beside(&shared.path, &self.other),
-            };
-            if quest
-                .content_of(&beside_at)
-                .is_ok_and(|content| Some(content.hash) == theirs.hash)
+            // A copy put beside and since taken away is asked again.
+            let there = quest
+                .content_beside(&shared, &self.other)
+                .ok()
+                .flatten()
+                .map(|content| content.hash);
+            if there.is_some()
+                && (there == theirs.hash || self.beside_as.get(&file) == Some(&theirs.hash))
             {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
@@ -1100,7 +1171,9 @@ impl Exchange {
                 continue;
             };
             let asked = (id.to_owned(), key.clone());
-            let Some(hash) = state.hash.as_deref() else {
+            // One under what isn't a hash holds nothing any node writes,
+            // so it is never asked, nor refused each time its worker says it.
+            let Some(hash) = state.hash.as_deref().filter(|hash| is_hash(hash)) else {
                 continue;
             };
             match self.gate_wanted.get(&asked) {
@@ -1326,7 +1399,10 @@ impl Exchange {
             self.gate_turned(id, key, why);
             return Vec::new();
         }
-        let (Some(hash), Ok(body)) = (theirs.hash.as_deref(), STANDARD.decode(body)) else {
+        // One under what isn't a hash is refused, as one off its hash is,
+        // so its ask is let go rather than held for the link.
+        let hash = theirs.hash.as_deref().filter(|hash| is_hash(hash));
+        let (Some(hash), Ok(body)) = (hash, STANDARD.decode(body)) else {
             self.gate_refused(id, key, Refused::Hash);
             return Vec::new();
         };
@@ -1470,18 +1546,31 @@ impl Exchange {
     #[must_use]
     pub fn waiting_on(&self) -> (usize, Vec<String>) {
         let files = self.waited_on();
-        let mut quests: BTreeMap<&str, usize> = BTreeMap::new();
-        for (quest, _) in &files {
-            *quests.entry(quest).or_default() += 1;
+        // Each quest's count, and how many of those came twice off their
+        // hash, so a handover held by an old sender says so.
+        let mut quests: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+        for (quest, file) in &files {
+            let counts = quests.entry(quest).or_default();
+            counts.0 += 1;
+            if self
+                .untrue
+                .get(&((*quest).to_owned(), (*file).to_owned()))
+                .is_some_and(|doubt| doubt.twice)
+            {
+                counts.1 += 1;
+            }
         }
         let quests = quests
             .into_iter()
-            .map(|(quest, files)| {
-                if self.refused.contains(quest) {
-                    format!("{quest} ({files}, refused here and waiting on its retry)")
-                } else {
-                    format!("{quest} ({files})")
+            .map(|(quest, (files, doubted))| {
+                let mut said = vec![files.to_string()];
+                if doubted > 0 {
+                    said.push(format!("{doubted} sent twice off its hash"));
                 }
+                if self.refused.contains(quest) {
+                    said.push("refused here and waiting on its retry".to_owned());
+                }
+                format!("{quest} ({})", said.join(", "))
             })
             .collect();
         (files.len(), quests)
@@ -1572,13 +1661,23 @@ impl Exchange {
     /// Tells the sessions on quest `id` that its file `key` was written on
     /// both machines apart, and where the other's now is.
     fn kept_beside(&mut self, id: &str, key: &str, beside: &str) {
-        // The key is the other end's, so its words are told escaped.
-        let text = crate::declared::controls_escaped(&format!(
-            "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
-             and {other}'s is beside it on {here} as {beside}: read both and keep what each says.",
-            other = self.other,
-            here = self.machine,
-        ));
+        self.tell(
+            id,
+            &format!(
+                "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
+                 and {other}'s is beside it on {here} as {beside}: read both and keep what \
+                 each says.",
+                other = self.other,
+                here = self.machine,
+            ),
+        );
+    }
+
+    /// Tells the sessions on quest `id` `text`, escaped, since what it
+    /// names may be the other end's words, or says it in the log where
+    /// their group can't be read.
+    fn tell(&mut self, id: &str, text: &str) {
+        let text = crate::declared::controls_escaped(text);
         match self.places.group(id) {
             Some(group) => self.findings.push(Draft {
                 from: format!("mycelium@{}", self.machine.replace('-', "_")),
@@ -2848,6 +2947,15 @@ impl Exchange {
             // and not yet answered keeps its turn, so it is never counted
             // twice against the quest's.
             let file = (id.to_owned(), key.clone());
+            // Said under another hash, or deleted, a doubted file is
+            // doubted no more.
+            if self
+                .untrue
+                .get(&file)
+                .is_some_and(|doubt| theirs.hash.as_ref() != Some(&doubt.hash))
+            {
+                self.untrue.remove(&file);
+            }
             let asked = self.wanted.remove(&file);
             self.unanswered.remove(&file);
             if let Some(queued) = self.to_want.get_mut(id) {
@@ -2873,6 +2981,13 @@ impl Exchange {
                 }
                 Settled::Keep => {}
                 Settled::Merge(_) | Settled::Beside if !self.settles() => {}
+                // One under what isn't a hash holds nothing any node
+                // writes, so it is passed over: never asked, nor waited on.
+                _ if theirs.hash.as_deref().is_some_and(|hash| !is_hash(hash)) => {}
+                // Doubted twice, it is still waited on, though not asked.
+                _ if self.is_untrue(&file, &theirs) => {
+                    self.unanswered.insert(file);
+                }
                 _ if theirs.hash.is_none() => {
                     // A deletion needs nothing sent: it is taken here, and
                     // from a record waiting to move aside, which isn't the
@@ -2890,10 +3005,25 @@ impl Exchange {
                     *changed = true;
                 }
                 _ => match asked {
+                    // Said again under the hash a crossing in pieces of it
+                    // is staged under, as a sender says one it hashed anew
+                    // as it sent it, what crosses is what it holds: it goes
+                    // on in its turn, and isn't begun again.
+                    Some(since)
+                        if theirs
+                            .hash
+                            .as_deref()
+                            .is_some_and(|hash| self.pieces.crossing(id, &key, hash)) =>
+                    {
+                        self.wanted.insert(file, since);
+                    }
                     // Said again while asked, it changed there since, so a
                     // crossing in pieces of what it was would go astray:
                     // asked again from its start, in the turn it holds.
+                    // What was staged of it is dropped, so only this
+                    // crossing is taken for one going on.
                     Some(_) => {
+                        drop_staged(&self.pieces, id, &key);
                         self.wanted.insert(file, Instant::now());
                         wants.push(Say::Want {
                             quest: id.to_owned(),
@@ -2936,6 +3066,9 @@ impl Exchange {
             let Some(key) = queued.pop_first() else {
                 break;
             };
+            // Asked from its start, what a lapsed crossing of it staged
+            // answers no ask, so it can't be taken for one going on.
+            drop_staged(&self.pieces, id, &key);
             self.wanted.insert((id.to_owned(), key.clone()), now);
             wants.push(Say::Want {
                 quest: id.to_owned(),
@@ -3012,7 +3145,56 @@ impl Exchange {
         if held.ledger.aside && shared.place == Place::Record {
             return Ok(Vec::new());
         }
-        let sight = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let mut body = body_at(&quest, &shared, at)?;
+        // Hashed again as it starts to cross, where a whole body read off
+        // its hash or one crossing in pieces begins, so what is sent holds
+        // what its hash says, whatever its size and time say. One in
+        // pieces is hashed so at most REHASHED_AT_MOST times a
+        // REHASHED_FOR, as each hash reads it whole, and an end may ask it
+        // from its start as often as it likes. One the look just hashed,
+        // its size or time new or too new to stand, isn't hashed twice.
+        let file = (id.to_owned(), key.to_owned());
+        let hashed = held
+            .ledger
+            .files
+            .get(key)
+            .is_some_and(|entry| entry.seen.is_none());
+        let stale = !first.is_new()
+            && match &body {
+                Body::Whole(Some(bytes)) => held
+                    .ledger
+                    .files
+                    .get(key)
+                    .is_some_and(|entry| entry.state().hash != Some(content(bytes).hash)),
+                Body::Piece { at, .. } => {
+                    *at == 0
+                        && !hashed
+                        && self.rehashed.get(&file).is_none_or(|(since, times)| {
+                            since.elapsed() >= REHASHED_FOR || *times < REHASHED_AT_MOST
+                        })
+                }
+                Body::Whole(None) => false,
+            };
+        let sight = if stale {
+            if matches!(body, Body::Piece { .. }) {
+                self.rehashed
+                    .retain(|_, (since, _)| since.elapsed() < REHASHED_FOR);
+                let (since, times) = self
+                    .rehashed
+                    .get(&file)
+                    .copied()
+                    .unwrap_or((Instant::now(), 0));
+                self.rehashed.insert(file, (since, times + 1));
+            }
+            let again = held.ledger.rescan_one(&quest, &shared, &self.machine)?;
+            // Read again after it, so the body sent is the one hashed
+            // last rather than one read before.
+            body = body_at(&quest, &shared, at)?;
+            again
+        } else {
+            first
+        };
         // A machine asking holds the quest from now, so a deletion waits
         // for it even if it drops before saying it took the file; a
         // worker's word is kept apart and brings nothing back.
@@ -3031,30 +3213,23 @@ impl Exchange {
             return Ok(Vec::new());
         };
         let mode = quest.mode_of(&shared)?;
-        let body = match at {
-            None => quest.read(&shared)?,
-            Some(at) => match quest.read_piece(&shared, at)? {
-                Some((piece, len)) if at > 0 || len > PIECE => {
-                    return Ok(vec![Say::Piece {
-                        quest: id.to_owned(),
-                        file: key.to_owned(),
-                        state: entry.state(),
-                        at,
-                        len,
-                        body: STANDARD.encode(piece),
-                        mode,
-                    }]);
-                }
-                // A file of one piece crosses whole.
-                whole => whole.map(|(piece, _)| piece),
+        Ok(vec![match body {
+            Body::Piece { piece, at, len } => Say::Piece {
+                quest: id.to_owned(),
+                file: key.to_owned(),
+                state: entry.state(),
+                at,
+                len,
+                body: STANDARD.encode(piece),
+                mode,
             },
-        };
-        Ok(vec![Say::File {
-            quest: id.to_owned(),
-            file: key.to_owned(),
-            state: entry.state(),
-            body: body.map(|bytes| STANDARD.encode(bytes)),
-            mode,
+            Body::Whole(body) => Say::File {
+                quest: id.to_owned(),
+                file: key.to_owned(),
+                state: entry.state(),
+                body: body.map(|bytes| STANDARD.encode(bytes)),
+                mode,
+            },
         }])
     }
 
@@ -3118,8 +3293,24 @@ impl Exchange {
         let Some(hash) = theirs.hash.as_deref() else {
             return Ok(Vec::new());
         };
-        if !self.places.ledgers().shares(id) {
+        let file = (id.to_owned(), key.to_owned());
+        // One doubted twice under this hash isn't asked again by a late
+        // piece of it, as it isn't by its other end's word.
+        if !self.places.ledgers().shares(id) || self.is_untrue(&file, theirs) {
             return Ok(Vec::new());
+        }
+        // One asked under a hash and sent under what isn't one is passed
+        // over as [`Self::doubt`] says, its turn going to the next.
+        if !is_hash(hash) {
+            let asked = self.wanted.remove(&file).is_some();
+            let lapsed = self.unanswered.remove(&file);
+            if !asked && !lapsed {
+                return Ok(Vec::new());
+            }
+            let again = self.doubt(id, key, hash.to_owned(), !asked);
+            let mut next = self.ask_more(id);
+            next.extend(again);
+            return Ok(next);
         }
         let body = STANDARD
             .decode(body)
@@ -3132,7 +3323,6 @@ impl Exchange {
                 // quest has one free, so late answers never leave more
                 // than ASKED_AT_ONCE asked; else it waits for its turn,
                 // asked again from its start then.
-                let file = (id.to_owned(), key.to_owned());
                 let lapsed = self.unanswered.remove(&file);
                 if lapsed && self.asked_of(id) >= ASKED_AT_ONCE {
                     let queued = self.to_want.entry(id.to_owned()).or_default();
@@ -3206,14 +3396,33 @@ impl Exchange {
                 self.to_want.remove(id);
             }
         }
+        // A sender with no body to send, its file gone or linked, isn't
+        // doubted: only a body that misses its hash is.
+        let untrue = theirs
+            .hash
+            .as_ref()
+            .filter(|hash| body.is_some_and(|body| content(body).hash != **hash))
+            .cloned();
         let taken = self.take_whole(id, key, theirs, body, mode);
         // One asked for that can't be taken is still waited on, and asked
         // again as the other end next says it holds it, as an unanswered
-        // ask is. One never asked for isn't waited on.
-        if taken.is_err() && (asked || lapsed) {
-            self.unanswered.insert(file);
+        // ask is. One never asked for isn't waited on. One whose copy
+        // doesn't hold what its hash says is doubted, as
+        // [`Self::doubt`] says.
+        let mut again = None;
+        match untrue {
+            Some(hash) if asked || lapsed => again = self.doubt(id, key, hash, !asked),
+            None if taken.is_err() && (asked || lapsed) => {
+                self.unanswered.insert(file);
+            }
+            None if taken.is_ok() => {
+                self.untrue.remove(&file);
+                self.told_untrue.remove(&file);
+            }
+            Some(_) | None => {}
         }
-        let next = self.ask_more(id);
+        let mut next = self.ask_more(id);
+        next.extend(again);
         match taken {
             Ok(mut says) => {
                 says.extend(next);
@@ -3225,6 +3434,93 @@ impl Exchange {
                 Ok(next)
             }
         }
+    }
+
+    /// Doubts file `key` of quest `id`, whose copy the other end sent
+    /// didn't hold `hash`, the hash it said, and asks it again from its
+    /// start the first time, where a sender hashes it anew, so an honest
+    /// end racing a write recovers. A second copy off the same hash isn't
+    /// asked again until the other end says another hash of it, and the
+    /// quest's sessions are told, since that end sends one so each time:
+    /// once a link until a copy of it is taken, and for a worker never,
+    /// its miss only logged. It is still waited on. One whose ask had `lapsed` takes a turn back
+    /// only where its quest has one free, as a piece does ([`Self::piece`]).
+    ///
+    /// One under what isn't a hash, which no node writes, is passed over at
+    /// once: asking again can't mend it, nor can updating the other end,
+    /// so it is asked no more under it, not waited on, and only logged.
+    fn doubt(&mut self, id: &str, key: &str, hash: String, lapsed: bool) -> Option<Say> {
+        let file = (id.to_owned(), key.to_owned());
+        if !is_hash(&hash) {
+            said!(
+                "{} of {id} came from {} under what isn't a hash, so it is asked no \
+                 more under it",
+                crate::declared::controls_escaped(key),
+                self.other,
+            );
+            self.unanswered.remove(&file);
+            self.untrue.insert(file, Doubt { hash, twice: true });
+            return None;
+        }
+        match self.untrue.get_mut(&file) {
+            Some(doubt) if doubt.hash == hash && doubt.twice => {
+                self.unanswered.insert(file);
+                None
+            }
+            Some(doubt) if doubt.hash == hash => {
+                doubt.twice = true;
+                self.unanswered.insert(file.clone());
+                // A worker names the file, so its words never reach the
+                // sessions: they are only kept in the log. Another end's
+                // are told once a link, however many hashes it says.
+                if self.worker {
+                    said!(
+                        "{} of {id} came from {}, a worker, twice not holding what its \
+                         hash says, so it is asked no more until it says another hash of it",
+                        crate::declared::controls_escaped(key),
+                        self.other,
+                    );
+                } else if self.told_untrue.insert(file) {
+                    self.tell(
+                        id,
+                        &format!(
+                            "{key} of {id} came from {other} twice not holding what its \
+                             hash says, so {here} asks it no more until {other} says another \
+                             hash of it. A node on {other} built before senders hash a file \
+                             again as it crosses sends one so, as any does for a file \
+                             replaced under its size and time more than twice in a minute: \
+                             update it, or write the file again on {other}.",
+                            other = self.other,
+                            here = self.machine,
+                        ),
+                    );
+                }
+                None
+            }
+            _ => {
+                self.untrue
+                    .insert(file.clone(), Doubt { hash, twice: false });
+                if lapsed && self.asked_of(id) >= ASKED_AT_ONCE {
+                    let queued = self.to_want.entry(id.to_owned()).or_default();
+                    queued.insert(key.to_owned());
+                    return None;
+                }
+                self.wanted.insert(file, Instant::now());
+                Some(Say::Want {
+                    quest: id.to_owned(),
+                    file: key.to_owned(),
+                    at: Some(0),
+                })
+            }
+        }
+    }
+
+    /// Whether the other end's copy of `file` under `theirs` came twice
+    /// not holding what its hash says, so it isn't asked again.
+    fn is_untrue(&self, file: &(String, String), theirs: &State) -> bool {
+        self.untrue
+            .get(file)
+            .is_some_and(|doubt| doubt.twice && theirs.hash.as_ref() == Some(&doubt.hash))
     }
 
     /// How a file settled as a README merge settles on this end, with the
@@ -3356,8 +3652,7 @@ impl Exchange {
             Settled::Beside => match body {
                 None => None,
                 Some(body) => {
-                    let theirs_at = quest.write_beside(&shared, &self.other, body, mode)?;
-                    self.kept_beside(id, key, &theirs_at.path);
+                    self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
                     let ours_entry = held.ledger.files.get(key).cloned().unwrap_or_default();
                     Some(Entry {
                         version: joined.changed_on(&self.machine),
@@ -3383,6 +3678,39 @@ impl Exchange {
             held.keep()?;
         }
         Ok(says)
+    }
+
+    /// Puts the other end's copy of `key` of quest `id`, `body` at `mode`,
+    /// beside this end's and tells of it, unless the copy already beside
+    /// holds it, so a copy is told of once.
+    fn put_beside(
+        &mut self,
+        (id, key): (&str, &str),
+        quest: &Quest,
+        shared: &Shared,
+        theirs: &State,
+        (body, mode): (&[u8], Option<u32>),
+    ) -> io::Result<()> {
+        // One beside that can't be read, as one made unreadable while its
+        // clash is settled, holds nothing known, so the copy is written
+        // over it, made readable.
+        let holds = quest
+            .holds_beside(shared, &self.other, body)
+            .unwrap_or_else(|error| {
+                said!(
+                    "reading the copy from {} beside {} of {id}: {error}, so it is written over",
+                    self.other,
+                    crate::declared::controls_escaped(key),
+                );
+                false
+            });
+        if !holds {
+            let theirs_at = quest.write_beside(shared, &self.other, body, mode)?;
+            self.kept_beside(id, key, &theirs_at.path);
+        }
+        self.beside_as
+            .insert((id.to_owned(), key.to_owned()), theirs.hash.clone());
+        Ok(())
     }
 
     /// Whether a file of quest `id` the other end sent, `shared`, holding
@@ -3644,6 +3972,17 @@ fn withheld_want(other: &str, file: &str, quest: &str) -> String {
     format!("gate: {other} asked for {file} of {quest}, which no worker is served (withheld)")
 }
 
+/// Drops what was staged of file `key` of quest `id`, as its crossing is
+/// asked again from its start, saying so in the log should it fail.
+fn drop_staged(pieces: &Pieces, id: &str, key: &str) {
+    if let Err(error) = pieces.drop_crossings(id, key) {
+        said!(
+            "dropping what was staged of {} of {id}: {error}",
+            crate::declared::controls_escaped(key),
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3652,6 +3991,7 @@ mod tests {
     };
 
     use super::super::aside::fake::Failing;
+    use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
@@ -6343,6 +6683,123 @@ mod tests {
         );
     }
 
+    /// The first piece of `big` skiff sends kestrel as `near` looks and
+    /// `far` asks for what it says.
+    fn first_piece(near: &mut Exchange, far: &mut Exchange, big: &str) -> Say {
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        wants
+            .into_iter()
+            .flat_map(|want| near.hear(want).expect("skiff answers"))
+            .find(|say| matches!(say, Say::Piece { file, at: 0, .. } if file.ends_with(big)))
+            .expect("skiff sends its first piece")
+    }
+
+    /// A file crossing in pieces and said again under the hash its pieces
+    /// already carry, as a sender says one it hashed anew as it sent it,
+    /// isn't asked again from its start: what crosses is already what it
+    /// holds, and an ask again would spend a sender's rehash a doubt needs.
+    #[test]
+    fn a_crossing_said_again_under_its_own_hash_goes_on() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let big = "attachments/big.md";
+        skiff.write(
+            big,
+            &"x".repeat(usize::try_from(3 * PIECE).expect("a size")),
+        );
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        let first = first_piece(&mut near, &mut far, big);
+        let Say::Piece {
+            file: key, state, ..
+        } = first.clone()
+        else {
+            unreachable!("a piece was found");
+        };
+        let next = far.hear(first).expect("kestrel stages it");
+
+        let file = (QUEST.to_owned(), key.clone());
+        let since = far.wanted.get(&file).copied();
+        let holds = |state: &State| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.clone(), state.clone())]),
+        };
+        let restarted = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, at: Some(0), .. } if *file == key))
+        };
+        let again = far
+            .hear(holds(&state))
+            .expect("kestrel hears it said again");
+        assert!(
+            !restarted(&again),
+            "not asked again from its start: {again:?}"
+        );
+        assert_eq!(far.waiting(), 1, "still waited on, in the turn it holds");
+        assert_eq!(
+            far.wanted.get(&file).copied(),
+            since,
+            "asked when it was, so a crossing whose pieces stop still lapses"
+        );
+        carry(next, &mut far, &mut near);
+        assert_eq!(
+            kestrel.read(big).map(|body| body.len()),
+            usize::try_from(3 * PIECE).ok(),
+            "and it crosses whole"
+        );
+
+        // Crossing again, said under another hash, it is asked from its
+        // start; said back under the hash it crossed under, it is asked
+        // from its start once more, since what was staged of it is gone.
+        skiff.write(
+            big,
+            &"y".repeat(usize::try_from(3 * PIECE).expect("a size")),
+        );
+        let first = first_piece(&mut near, &mut far, big);
+        let Say::Piece { state: changed, .. } = first.clone() else {
+            unreachable!("a piece was found");
+        };
+        far.hear(first).expect("kestrel stages it");
+        let elsewhere = State {
+            hash: Some(content(b"elsewhere\n").hash),
+            version: changed.version.clone(),
+        };
+        let moved = far
+            .hear(holds(&elsewhere))
+            .expect("kestrel hears another hash");
+        assert!(restarted(&moved), "asked from its start: {moved:?}");
+        let back = far
+            .hear(holds(&changed))
+            .expect("kestrel hears the first again");
+        assert!(restarted(&back), "and from its start again: {back:?}");
+
+        // A crossing whose ask lapsed leaves what it staged; asked anew
+        // under another hash, then said back under the lapsed one, it is
+        // asked from its start, as what was staged answers no live ask.
+        skiff.write(
+            big,
+            &"z".repeat(usize::try_from(3 * PIECE).expect("a size")),
+        );
+        let first = first_piece(&mut near, &mut far, big);
+        let Say::Piece { state: lapsing, .. } = first.clone() else {
+            unreachable!("a piece was found");
+        };
+        far.hear(first).expect("kestrel stages it");
+        let _ = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        let anew = far
+            .hear(holds(&elsewhere))
+            .expect("kestrel hears another hash");
+        assert!(restarted(&anew), "asked anew from its start: {anew:?}");
+        let lapsed = far
+            .hear(holds(&lapsing))
+            .expect("kestrel hears the lapsed one again");
+        assert!(restarted(&lapsed), "and from its start again: {lapsed:?}");
+    }
+
     /// A quest the other end stops naming is asked of no longer: it
     /// answers no ask of a quest it doesn't share, so each would lapse.
     #[test]
@@ -8529,6 +8986,123 @@ mod tests {
         );
     }
 
+    // A piece of a file asked for under a hash, sent under what isn't one,
+    // holds nothing any node writes, so asking again can't mend it and
+    // updating the other end can't either: it is passed over, asked no
+    // more under it, not waited on and told to no session, and a file
+    // said under what isn't a hash is never asked (round 7 F129-F132).
+    #[test]
+    fn a_piece_under_what_isnt_a_hash_is_passed_over_on_a_quest_link() {
+        let skiff = Machine::new("skiff");
+        let heron = Machine::new("heron");
+        skiff.write("attachments/SHA256SUMS", "aaaa\n");
+        share(&skiff, QUEST);
+        heron.write("README.md", "---\nparent: null\n---\n");
+        let (mut near, mut far) = (skiff.exchange(&heron), heron.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        let mut held = None;
+        for say in near.look().expect("skiff looks") {
+            if let Say::Holds { files, .. } = &say {
+                held = files
+                    .keys()
+                    .find(|key| key.ends_with("SHA256SUMS"))
+                    .cloned();
+            }
+            wants.extend(far.hear(say).expect("heron hears"));
+        }
+        let key = held.expect("skiff says it holds the sums");
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        assert!(asked(&wants), "heron asks for the sums: {wants:?}");
+        let unhashed = State {
+            hash: Some("NOT-A-HASH".to_owned()),
+            version: Version::default(),
+        };
+        let piece = vec![1; usize::try_from(PIECE).expect("a size")];
+        for _ in 0..2 {
+            let said = far
+                .hear(Say::Piece {
+                    quest: QUEST.to_owned(),
+                    file: key.clone(),
+                    state: unhashed.clone(),
+                    at: 0,
+                    len: 3 * PIECE,
+                    body: STANDARD.encode(&piece),
+                    mode: None,
+                })
+                .expect("heron hears a piece under what isn't a hash");
+            assert!(!asked(&said), "it isn't asked again: {said:?}");
+        }
+        let said = far
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), unhashed)]),
+            })
+            .expect("heron hears it said under what isn't a hash");
+        assert!(!asked(&said), "nor asked under it: {said:?}");
+        assert!(
+            !far.waited_on().contains(&(QUEST, key.as_str())),
+            "nor waited on"
+        );
+        let told = far.findings();
+        assert!(told.is_empty(), "nor told: {told:?}");
+    }
+
+    // A gate's piece under what isn't a hash is refused, as one off its
+    // hash is, so its ask is let go and asked again at the worker's next
+    // word, rather than held unanswered for the rest of the link; and a
+    // gate's file said under what isn't a hash is never asked, so it isn't
+    // asked and refused again at each word (round 7 F128, F142).
+    #[test]
+    fn a_gate_s_piece_under_what_isnt_a_hash_is_refused() {
+        let (skiff, tern) = given_to_tern();
+        let mut near = skiff
+            .exchange(&tern)
+            .for_worker()
+            .gating(Some(gates_for(&skiff, "tern\n")));
+        let key = format!("scratch/{HANDOVER}/gates/{GATED}/gate.bundle");
+        let unhashed = State {
+            hash: Some("NOT-A-HASH".to_owned()),
+            version: Version::default(),
+        };
+        let holds = |state: &State| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.clone(), state.clone())]),
+        };
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        let hashed = holding(b"the bundle\n");
+        let first = near.hear(holds(&hashed)).expect("heard");
+        assert!(asked(&first), "skiff asks for the bundle: {first:?}");
+        let piece = vec![1; usize::try_from(PIECE).expect("a size")];
+        let _ = near
+            .hear(Say::Piece {
+                quest: QUEST.to_owned(),
+                file: key.clone(),
+                state: unhashed.clone(),
+                at: 0,
+                len: 3 * PIECE,
+                body: STANDARD.encode(&piece),
+                mode: None,
+            })
+            .expect("heard");
+        let again = near.hear(holds(&hashed)).expect("heard");
+        assert!(
+            asked(&again),
+            "its ask let go, it is asked again: {again:?}"
+        );
+        // Said under what isn't a hash, it is never asked, however often.
+        for _ in 0..2 {
+            let unasked = near.hear(holds(&unhashed)).expect("heard");
+            assert!(!asked(&unasked), "nor asked under it: {unasked:?}");
+        }
+    }
+
     #[test]
     fn a_gate_s_log_is_withheld_from_a_worker_and_its_result_reaches_it() {
         let (skiff, tern) = given_to_tern();
@@ -9107,5 +9681,929 @@ mod tests {
             "a page\n",
             "and what it pointed at is left be"
         );
+    }
+
+    /// Sets the time `machine`'s file of the quest at `path` was last
+    /// modified to `when`, as a tar extracting it keeps the time it had.
+    fn modified_at(machine: &Machine, path: &str, when: std::time::SystemTime) {
+        fs::File::options()
+            .write(true)
+            .open(machine.places.quests.join(QUEST).join(path))
+            .and_then(|file| file.set_modified(when))
+            .expect("its time set");
+    }
+
+    // A file replaced by one of its size under the time it had, as a tar
+    // extracts a handover's sums, is hashed again as it is sent, so what
+    // crosses holds what its hash says (K205V7, 3 Dec: 4,159 lines of
+    // SHA256SUMS not holding what its hash said, asked again each time).
+    #[test]
+    fn a_file_replaced_under_its_size_and_time_crosses_as_it_now_is() {
+        let skiff = Machine::new("skiff");
+        let heron = Machine::new("heron");
+        let sums = "attachments/SHA256SUMS";
+        let then = std::time::SystemTime::now() - Duration::from_secs(3600);
+        skiff.write(sums, "aaaa\n");
+        modified_at(&skiff, sums, then);
+        // One long enough to cross in pieces is hashed again as its first
+        // piece is asked.
+        let long = "attachments/handover.tar";
+        let body = |byte: &str| byte.repeat(usize::try_from(PIECE).expect("small") * 2);
+        skiff.write(long, &body("a"));
+        modified_at(&skiff, long, then);
+        share(&skiff, QUEST);
+        let mut before = skiff.exchange(&heron);
+        before.watch.hear_anything();
+        before
+            .look()
+            .expect("skiff looks, its size and time entered");
+
+        skiff.write(sums, "bbbb\n");
+        modified_at(&skiff, sums, then);
+        skiff.write(long, &body("b"));
+        modified_at(&skiff, long, then);
+        // Linked anew, skiff says all it holds again.
+        let (mut near, mut far) = (skiff.exchange(&heron), heron.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            heron.read(sums).as_deref(),
+            Some("bbbb\n"),
+            "what skiff holds now crosses, under the hash it holds"
+        );
+        assert_eq!(
+            heron.read(long),
+            Some(body("b")),
+            "and so does one in pieces"
+        );
+        // What its ledger keeps is the hash it sent, so a link after says
+        // that one too.
+        let mut after = skiff.exchange(&heron);
+        after.watch.hear_anything();
+        let held = after
+            .look()
+            .expect("skiff looks again")
+            .into_iter()
+            .find_map(|say| match say {
+                Say::Holds { files, .. } => files
+                    .into_iter()
+                    .find(|(key, _)| key.ends_with(sums))
+                    .and_then(|(_, state)| state.hash),
+                _ => None,
+            });
+        assert_eq!(
+            held,
+            Some(content(b"bbbb\n").hash),
+            "skiff's ledger keeps the hash it sent"
+        );
+    }
+
+    // A file from an end whose copy doesn't hold what its hash says is
+    // asked once again from its start, where a sender hashes it again;
+    // a second off the same hash is asked again only once that end says
+    // another hash of it, and the quest's sessions are told, so an end
+    // built before it hashed again as it sends is never asked the same
+    // file round after round.
+    #[test]
+    fn a_file_off_its_hash_is_asked_again_only_for_another_hash() {
+        let skiff = Machine::new("skiff");
+        let heron = Machine::new("heron");
+        skiff.write("attachments/SHA256SUMS", "aaaa\n");
+        share(&skiff, QUEST);
+        heron.write("README.md", "---\nparent: null\n---\n");
+        let (mut near, mut far) = (skiff.exchange(&heron), heron.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        let mut held = None;
+        for say in near.look().expect("skiff looks") {
+            if let Say::Holds { files, .. } = &say {
+                held = files
+                    .iter()
+                    .find(|(key, _)| key.ends_with("SHA256SUMS"))
+                    .map(|(key, state)| (key.clone(), state.clone()));
+            }
+            wants.extend(far.hear(say).expect("heron hears"));
+        }
+        let (key, said) = held.expect("skiff says it holds the sums");
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        assert!(asked(&wants), "heron asks for the sums: {wants:?}");
+        let waited = |far: &Exchange| far.waited_on().contains(&(QUEST, key.as_str()));
+
+        let off = || Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: said.clone(),
+            body: Some(STANDARD.encode("bbbb\n")),
+            mode: None,
+        };
+        let first = far.hear(off()).expect("heron hears a copy off its hash");
+        assert!(
+            first
+                .iter()
+                .any(|say| matches!(say, Say::Want { file, at: Some(0), .. } if *file == key)),
+            "it is asked once again, from its start: {first:?}"
+        );
+        let second = far
+            .hear(off())
+            .expect_err("a second off the same hash isn't taken, nor asked");
+        assert!(
+            second
+                .to_string()
+                .contains("doesn't hold what its hash says"),
+            "refused as off its hash: {second}"
+        );
+        assert!(waited(&far), "yet it is still waited on");
+        let holds = |state: &State| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.clone(), state.clone())]),
+        };
+        let again = far.hear(holds(&said)).expect("heron hears it again");
+        assert!(!asked(&again), "and isn't asked again: {again:?}");
+        assert!(waited(&far), "though still waited on");
+        let told = far.findings();
+        assert!(
+            told.len() == 1 && told[0].text.contains("not holding what its hash says"),
+            "its sessions are told once: {told:?}"
+        );
+        let other = State {
+            hash: Some(content(b"bbbb\n").hash),
+            version: said.version.clone().changed_on("skiff"),
+        };
+        let anew = far.hear(holds(&other)).expect("heron hears another hash");
+        assert!(asked(&anew), "another hash is asked: {anew:?}");
+        another_hash_off_it_too_isnt_told_again(&mut far, &key, &other);
+
+        // Asked from its start, skiff's copy as it is crosses. The doubt
+        // ended as another hash was said (a good take ending one is
+        // a_good_take_ends_a_doubt's), so one off it is asked again.
+        for want in first {
+            for say in near.hear(want).expect("skiff answers") {
+                far.hear(say).expect("heron takes it");
+            }
+        }
+        assert_eq!(
+            heron.read("attachments/SHA256SUMS").as_deref(),
+            Some("aaaa\n"),
+            "what skiff holds"
+        );
+        let reasked = far
+            .hear(holds(&other))
+            .expect("heron hears another hash again");
+        assert!(asked(&reasked), "another hash is asked again: {reasked:?}");
+        let later = far.hear(off()).expect("heron hears one off its hash again");
+        assert!(asked(&later), "one off it is asked once again: {later:?}");
+        // Taking skiff's record moved heron's own aside, README and all, and
+        // the sessions to tell are found by a README.
+        heron.write("README.md", "---\nparent: null\n---\n");
+        a_bodyless_copy_isnt_doubted_and_a_twice_doubted_one_is_waited_on(&mut far, &key, &said);
+        an_unasked_copy_off_its_hash_isnt_doubted(
+            &mut far,
+            &key.replace("SHA256SUMS", "notes.md"),
+            &said.version,
+        );
+    }
+
+    /// Shows a copy of `key` off `other`, another hash said of it after
+    /// its sessions were told of one off the first, is asked once again
+    /// and then no more, and its sessions aren't told again: an end
+    /// saying hash after hash of a file off each tells them once a link.
+    fn another_hash_off_it_too_isnt_told_again(far: &mut Exchange, key: &str, other: &State) {
+        let off_other = || Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: other.clone(),
+            body: Some(STANDARD.encode("cccc\n")),
+            mode: None,
+        };
+        let once = far
+            .hear(off_other())
+            .expect("heron hears one off that hash");
+        assert!(
+            once.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if file == key)),
+            "asked once again: {once:?}"
+        );
+        far.hear(off_other())
+            .expect_err("a second off that hash isn't taken");
+        let told = far.findings();
+        assert!(told.is_empty(), "nor told again: {told:?}");
+    }
+
+    /// Shows a copy of `key`, asked of the other end again from its start
+    /// under `said`, isn't doubted when it comes with no body, as from an
+    /// end whose file is gone or linked; that two off `said` after it are
+    /// told of once; that a third is still waited on; and that once it is
+    /// said gone, the hash doubted is asked when said again.
+    fn a_bodyless_copy_isnt_doubted_and_a_twice_doubted_one_is_waited_on(
+        far: &mut Exchange,
+        key: &str,
+        said: &State,
+    ) {
+        let copy = |body: Option<&str>| Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: said.clone(),
+            body: body.map(|body| STANDARD.encode(body)),
+            mode: None,
+        };
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        let bodyless = far.hear(copy(None)).unwrap_or_default();
+        assert!(
+            !asked(&bodyless),
+            "one with no body isn't asked: {bodyless:?}"
+        );
+        assert!(far.waited_on().contains(&(QUEST, key)), "yet is waited on");
+        assert!(far.findings().is_empty(), "nor doubted");
+        // Each count is of what was told since the last.
+        for (nth, told) in [("second", 1), ("third", 0)] {
+            let off = far.hear(copy(Some("bbbb\n"))).unwrap_or_default();
+            assert!(!asked(&off), "a {nth} off its hash isn't asked: {off:?}");
+            assert!(
+                far.waited_on().contains(&(QUEST, key)),
+                "a {nth} is still waited on"
+            );
+            let found = far.findings();
+            assert_eq!(found.len(), told, "told of once, by the second: {found:?}");
+        }
+        let twice = |far: &Exchange| {
+            far.waiting_on()
+                .1
+                .iter()
+                .any(|line| line.starts_with(QUEST) && line.contains("1 sent twice off its hash"))
+        };
+        assert!(twice(far), "the wait says so: {:?}", far.waiting_on());
+        // Said gone, it is doubted no more, so said again under the hash
+        // doubted, it is asked.
+        let holds = |state: State| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.to_owned(), state)]),
+        };
+        let gone = said.version.clone().changed_on("skiff");
+        far.hear(holds(State {
+            hash: None,
+            version: gone.clone(),
+        }))
+        .expect("heron hears it gone");
+        assert!(!twice(far), "and no longer: {:?}", far.waiting_on());
+        let back = far
+            .hear(holds(State {
+                hash: said.hash.clone(),
+                version: gone.changed_on("skiff"),
+            }))
+            .expect("heron hears it back");
+        assert!(
+            asked(&back),
+            "back under the hash doubted, it is asked: {back:?}"
+        );
+    }
+
+    /// Shows a copy off its hash of `unasked`, a file `far` never asked
+    /// for, isn't doubted: it is asked as usual once its end says it holds
+    /// it.
+    fn an_unasked_copy_off_its_hash_isnt_doubted(
+        far: &mut Exchange,
+        unasked: &str,
+        version: &Version,
+    ) {
+        let theirs = State {
+            hash: Some(content(b"notes\n").hash),
+            version: version.clone(),
+        };
+        let pushed = far
+            .hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: unasked.to_owned(),
+                state: theirs.clone(),
+                body: Some(STANDARD.encode("other\n")),
+                mode: None,
+            })
+            .expect_err("an unasked copy off its hash isn't taken, nor asked");
+        assert!(
+            pushed
+                .to_string()
+                .contains("doesn't hold what its hash says"),
+            "refused as off its hash: {pushed}"
+        );
+        let wants_it = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == unasked))
+        };
+        let said_it = far
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(unasked.to_owned(), theirs)]),
+            })
+            .expect("heron hears it is held");
+        assert!(wants_it(&said_it), "it is asked once held: {said_it:?}");
+    }
+
+    // A doubted file taken whole as its hash says is doubted no more, so
+    // a copy off that same hash later, once it is asked again, is asked
+    // once again from its start as a first is, not refused as a second.
+    #[test]
+    fn a_good_take_ends_a_doubt() {
+        let skiff = Machine::new("skiff");
+        let heron = Machine::new("heron");
+        let sums = "attachments/SHA256SUMS";
+        skiff.write(sums, "aaaa\n");
+        share(&skiff, QUEST);
+        heron.write("README.md", "---\nparent: null\n---\n");
+        let (mut near, mut far) = (skiff.exchange(&heron), heron.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut held = None;
+        for say in near.look().expect("skiff looks") {
+            if let Say::Holds { files, .. } = &say {
+                held = held.or_else(|| {
+                    files
+                        .iter()
+                        .find(|(key, _)| key.ends_with("SHA256SUMS"))
+                        .map(|(key, state)| (key.clone(), state.clone()))
+                });
+            }
+            far.hear(say).expect("heron hears");
+        }
+        let (key, said) = held.expect("skiff says it holds the sums");
+        let off = |state: &State| Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: state.clone(),
+            body: Some(STANDARD.encode("bbbb\n")),
+            mode: None,
+        };
+        let anew = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, at: Some(0), .. } if *file == key))
+        };
+        let first = far
+            .hear(off(&said))
+            .expect("heron hears a copy off its hash");
+        assert!(anew(&first), "asked once again: {first:?}");
+        for want in first {
+            for say in near.hear(want).expect("skiff answers") {
+                far.hear(say).expect("heron takes it");
+            }
+        }
+        assert_eq!(heron.read(sums).as_deref(), Some("aaaa\n"), "taken whole");
+
+        // Changed on both ends, skiff's copy under the same hash is asked.
+        heron.write(sums, "zzzz\n");
+        far.watch.hear_anything();
+        far.look().expect("heron looks");
+        let clash = State {
+            hash: said.hash.clone(),
+            version: said.version.clone().changed_on("skiff"),
+        };
+        let mut asks = far
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), clash.clone())]),
+            })
+            .expect("heron hears skiff changed it");
+        asks.extend(far.ask_more(QUEST));
+        assert!(
+            asks.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "it is asked: {asks:?}"
+        );
+        let later = far
+            .hear(off(&clash))
+            .expect("one off its hash after a good take is no second");
+        assert!(anew(&later), "asked once again: {later:?}");
+        assert!(far.findings().is_empty(), "and nobody told: a first doubt");
+    }
+
+    // A file in pieces replaced under its size and time is hashed anew
+    // when asked from its start, and again for one more such ask, as a
+    // doubt makes, so it crosses as it now is; a third within the minute
+    // isn't hashed again, so an end asking again and again costs no more.
+    #[test]
+    fn a_file_in_pieces_is_hashed_again_at_most_twice_a_minute() {
+        let skiff = Machine::new("skiff");
+        let heron = Machine::new("heron");
+        let long = "attachments/handover.tar";
+        let then = std::time::SystemTime::now() - Duration::from_secs(3600);
+        let body = |byte: &str| byte.repeat(usize::try_from(PIECE).expect("small") * 2);
+        skiff.write(long, &body("a"));
+        modified_at(&skiff, long, then);
+        share(&skiff, QUEST);
+        let mut near = skiff.exchange(&heron);
+        near.watch.hear_anything();
+        let key = near
+            .look()
+            .expect("skiff looks, its size and time entered")
+            .into_iter()
+            .find_map(|say| match say {
+                Say::Holds { files, .. } => files.into_keys().find(|key| key.contains("handover")),
+                _ => None,
+            })
+            .expect("skiff says it holds the tarball");
+        let mut hashes = Vec::new();
+        for byte in ["b", "c", "d"] {
+            skiff.write(long, &body(byte));
+            modified_at(&skiff, long, then);
+            let sent = near
+                .hear(Say::Want {
+                    quest: QUEST.to_owned(),
+                    file: key.clone(),
+                    at: Some(0),
+                })
+                .expect("skiff answers");
+            hashes.push(sent.into_iter().find_map(|say| match say {
+                Say::Piece { state, .. } => state.hash,
+                _ => None,
+            }));
+        }
+        let hash = |byte: &str| Some(content(body(byte).as_bytes()).hash);
+        assert_eq!(hashes[0], hash("b"), "the first ask hashes it anew");
+        assert_eq!(hashes[1], hash("c"), "and so does a doubt's one ask again");
+        assert_eq!(
+            hashes[2],
+            hash("c"),
+            "but a third within the minute isn't hashed again"
+        );
+    }
+
+    // A copy off its hash whose ask had lapsed, its quest's turns all
+    // taken by the next asked in its place, waits for a turn of its own,
+    // and is asked once again from its start once one is free.
+    #[test]
+    fn a_lapsed_file_off_its_hash_waits_for_a_turn_to_be_asked_again() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Many\n");
+        for n in 0..20 {
+            skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut held = BTreeMap::new();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            if let Say::Holds { files, .. } = &say {
+                held.extend(files.clone());
+            }
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        let lapsed = asked(&wants)[0].1.to_owned();
+        let again = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(
+            asked(&again).len(),
+            ASKED_AT_ONCE,
+            "the next take every turn"
+        );
+        let late = far
+            .hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: lapsed.clone(),
+                state: held[&lapsed].clone(),
+                body: Some(STANDARD.encode("off\n")),
+                mode: None,
+            })
+            .unwrap_or_default();
+        let asks_it = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, at: Some(0), .. } if *file == lapsed))
+        };
+        assert!(!asks_it(&late), "not asked with no turn free: {late:?}");
+        assert!(
+            far.waited_on().contains(&(QUEST, lapsed.as_str())),
+            "yet waited on"
+        );
+        let mut freed = Vec::new();
+        let first = again.into_iter().next().expect("one asked");
+        for say in near.hear(first).expect("skiff answers") {
+            freed.extend(far.hear(say).expect("kestrel takes it"));
+        }
+        assert!(asks_it(&freed), "asked in the turn a take frees: {freed:?}");
+    }
+
+    // A worker's word of a file is asked only where the file crosses and
+    // its hash is one, so no name it says reaches past the quest to be
+    // read beside it (round 7 F137), and none holding nothing is asked.
+    #[test]
+    fn a_workers_file_is_asked_only_where_it_crosses_under_a_hash() {
+        const PLANNED: &str = "plans/PLAN-20261204-CROSSS.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write(PLANNED, "# Planned\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let key = ledger
+            .files
+            .keys()
+            .find(|key| key.ends_with(PLANNED))
+            .cloned()
+            .expect("kestrel holds the plan");
+        let climbing = key.replace(PLANNED, "plans/../../elsewhere.md");
+        let cases = [
+            (climbing, holding(b"# Elsewhere\n")),
+            (
+                key,
+                State {
+                    hash: Some("NOT-A-HASH".to_owned()),
+                    version: Version::default(),
+                },
+            ),
+        ];
+        for (key, state) in cases {
+            let wants = near
+                .hear(Say::Holds {
+                    quest: QUEST.to_owned(),
+                    files: BTreeMap::from([(key.clone(), state)]),
+                })
+                .expect("skiff hears what kestrel holds");
+            assert!(
+                !wants
+                    .iter()
+                    .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+                "{key} isn't asked: {wants:?}"
+            );
+        }
+    }
+
+    // A worker's copy off its hash is asked once again from its start, as
+    // any end's is, but a second off it is never told the quest's
+    // sessions: the worker names the file, so its words would reach them.
+    #[test]
+    fn a_workers_copy_off_its_hash_is_asked_once_and_never_told() {
+        const PLANNED: &str = "plans/PLAN-20261204-OFFHSH.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write(PLANNED, "# Planned\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        kestrel.write(PLANNED, "# Planned on kestrel\n");
+        far.look().expect("kestrel looks");
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let (key, state) = ledger
+            .files
+            .iter()
+            .find(|(key, _)| key.ends_with(PLANNED))
+            .map(|(key, entry)| (key.clone(), entry.state()))
+            .expect("kestrel holds the plan");
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), state.clone())]),
+            })
+            .expect("skiff hears it holds the plan");
+        assert!(asked(&wants), "skiff asks for it: {wants:?}");
+        let off = || Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: state.clone(),
+            body: Some(STANDARD.encode("# Not what its hash says\n")),
+            mode: None,
+        };
+        let first = near.hear(off()).expect("skiff hears one off its hash");
+        assert!(asked(&first), "asked once again from its start: {first:?}");
+        let _ = near.hear(off());
+        let told = near.findings();
+        assert!(told.is_empty(), "and the sessions are never told: {told:?}");
+        let again = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), state.clone())]),
+            })
+            .expect("skiff hears it holds the plan again");
+        assert!(!asked(&again), "nor asked again under that hash: {again:?}");
+        let piece = vec![1; usize::try_from(PIECE).expect("a size")];
+        let late = near
+            .hear(Say::Piece {
+                quest: QUEST.to_owned(),
+                file: key.clone(),
+                state: state.clone(),
+                at: 0,
+                len: 3 * PIECE,
+                body: STANDARD.encode(&piece),
+                mode: None,
+            })
+            .expect("skiff hears a late piece under that hash");
+        assert!(!asked(&late), "nor by a late piece of it: {late:?}");
+    }
+
+    // A copy beside made unreadable, as one may be while its clash is
+    // settled, is written over readable as it comes again, so it isn't
+    // asked, written and told again on every link.
+    #[test]
+    fn an_unreadable_copy_beside_is_written_over_readable() {
+        use std::os::unix::fs::PermissionsExt;
+        const PLANNED: &str = "plans/PLAN-20261204-UNREAD.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write(PLANNED, "# Planned\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        skiff.write(PLANNED, "# Planned on skiff\n");
+        // As long as the copy coming after it, so the one beside is read.
+        kestrel.write(PLANNED, "# Planned on kestrel first\n");
+        let mut told = Vec::new();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings());
+        }
+        assert_eq!(told.len(), 1, "the copy beside is told of: {told:?}");
+        let beside = skiff
+            .places
+            .quests
+            .join(QUEST)
+            .join(theirs_beside(PLANNED, "kestrel"));
+        fs::set_permissions(&beside, fs::Permissions::from_mode(0o200)).expect("unreadable");
+        // Root reads past a mode, so only another account sees it unreadable.
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        assert!(fs::read(&beside).is_err(), "the copy beside is unreadable");
+        skiff.write(PLANNED, "# Planned on skiff again\n");
+        kestrel.write(PLANNED, "# Planned on kestrel again\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings());
+        }
+        let mode = fs::metadata(&beside)
+            .expect("still beside")
+            .permissions()
+            .mode();
+        assert!(mode & 0o400 != 0, "written over readable: {mode:o}");
+        assert_eq!(
+            skiff.read(&theirs_beside(PLANNED, "kestrel")).as_deref(),
+            Some("# Planned on kestrel again\n"),
+            "the worker's new copy beside"
+        );
+        assert_eq!(told.len(), 2, "and told of once more: {told:?}");
+    }
+
+    // A worker's copy written apart and put beside this end's is told of
+    // once, even naming a place in its home, which the copy beside names
+    // as this machine does: told every minute on 3 Dec (WCJQSG 506d277f),
+    // as it was compared untranslated and so asked and put beside again.
+    #[test]
+    fn a_workers_copy_put_beside_naming_its_home_is_told_once() {
+        const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let above = skiff.places.quests.join("QEST-20261007-WCJQSG");
+        fs::create_dir_all(&above).expect("made");
+        fs::write(above.join("README.md"), "---\nparent: null\n---\n").expect("written");
+        shared(
+            &skiff,
+            QUEST,
+            "---\nid: QEST-20261013-4UHC5Q\nparent: QEST-20261007-WCJQSG\n---\n",
+        );
+        skiff.write(PLANNED, "# Planned\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert!(near.findings().is_empty(), "nothing written apart yet");
+
+        let at = |machine: &Machine| format!("cwd: {}/src\n", machine.places.home.display());
+        skiff.write(PLANNED, "# Planned on skiff\n");
+        kestrel.write(PLANNED, &at(&kestrel));
+        let mut told = Vec::new();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings());
+        }
+        assert_eq!(
+            skiff.read(&theirs_beside(PLANNED, "kestrel")),
+            Some(at(&skiff)),
+            "the worker's copy is beside skiff's, naming skiff's home"
+        );
+        assert_eq!(told.len(), 1, "and told of once: {told:?}");
+
+        // Written apart again, the new copy is put beside and told anew.
+        skiff.write(PLANNED, "# Planned on skiff again\n");
+        kestrel.write(PLANNED, &format!("again {}", at(&kestrel)));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings());
+        }
+        assert_eq!(
+            skiff.read(&theirs_beside(PLANNED, "kestrel")),
+            Some(format!("again {}", at(&skiff))),
+            "the worker's new copy is beside skiff's"
+        );
+        assert_eq!(told.len(), 2, "and told of too: {told:?}");
+
+        // One naming skiff's home as it stands, which reads back marked
+        // otherwise, isn't asked again while it is beside, nor told again
+        // on the next link.
+        skiff.write(PLANNED, "# Planned on skiff a third time\n");
+        kestrel.write(PLANNED, &at(&skiff));
+        kestrel.exchange(&skiff).look().expect("kestrel looks");
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let said: BTreeMap<String, State> = ledger
+            .files
+            .iter()
+            .filter(|(key, _)| key.ends_with(PLANNED))
+            .map(|(key, entry)| (key.clone(), entry.state()))
+            .collect();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings());
+        }
+        assert_eq!(
+            skiff.read(&theirs_beside(PLANNED, "kestrel")),
+            Some(at(&skiff)),
+            "the copy naming skiff's home is beside"
+        );
+        assert_eq!(told.len(), 3, "and told of once: {told:?}");
+        a_copy_beside_is_asked_again_only_once_taken_away(
+            (&skiff, &kestrel),
+            &mut near,
+            PLANNED,
+            &said,
+        );
+    }
+
+    // A worker's copy naming both its own home and this machine's crosses
+    // with only its own marked, so marked again here it doesn't hash as it
+    // crossed and a new link asks for it; coming again, it is known beside
+    // by its marks named as this machine names them, neither written
+    // beside again nor told again (round 7 F134).
+    #[test]
+    fn a_workers_copy_naming_both_homes_is_told_once_across_links() {
+        const PLANNED: &str = "plans/PLAN-20261204-BOTHHM.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write(PLANNED, "# Planned\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        let at = |machine: &Machine| format!("cwd: {}/src\n", machine.places.home.display());
+        skiff.write(PLANNED, "# Planned on skiff\n");
+        let written = format!("{}{}", at(&kestrel), at(&skiff));
+        kestrel.write(PLANNED, &written);
+        kestrel.exchange(&skiff).look().expect("kestrel looks");
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let (file, state) = ledger
+            .files
+            .iter()
+            .find(|(key, _)| key.ends_with(PLANNED))
+            .map(|(key, entry)| (key.clone(), entry.state()))
+            .expect("kestrel said its copy");
+        let mut told = Vec::new();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings());
+        }
+        let beside = skiff
+            .places
+            .quests
+            .join(QUEST)
+            .join(theirs_beside(PLANNED, "kestrel"));
+        assert_eq!(
+            fs::read_to_string(&beside).ok(),
+            Some(format!("{}{}", at(&skiff), at(&skiff))),
+            "the worker's copy is beside skiff's, naming skiff's home twice"
+        );
+        assert_eq!(told.len(), 1, "and told of once: {told:?}");
+        let before = fs::metadata(&beside)
+            .map(|meta| std::os::unix::fs::MetadataExt::ino(&meta))
+            .ok();
+
+        // Skiff's own written again since, so the copy coming is settled
+        // apart once more.
+        skiff.write(PLANNED, "# Planned on skiff again\n");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(file.clone(), state.clone())]),
+            })
+            .expect("skiff hears it said on a new link");
+        assert!(
+            wants
+                .iter()
+                .any(|say| matches!(say, Say::Want { file: asked, .. } if *asked == file)),
+            "a new link asks for it: {wants:?}"
+        );
+        let crossed = super::super::disk::portable(written.as_bytes(), &kestrel.places.home);
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file,
+            state,
+            body: Some(STANDARD.encode(&crossed)),
+            mode: None,
+        })
+        .expect("skiff hears the copy");
+        let told = near.findings();
+        assert!(told.is_empty(), "not told again once it comes: {told:?}");
+        let after = fs::metadata(&beside)
+            .map(|meta| std::os::unix::fs::MetadataExt::ino(&meta))
+            .ok();
+        assert_eq!(after, before, "nor written beside again");
+    }
+
+    /// Shows the copy of `planned` `kestrel` said in `said`, put beside
+    /// `skiff`'s over `near`, isn't asked again while it is beside nor told again on a new
+    /// link, and is asked again once it is taken away; and that, put back,
+    /// the copy coming on another link isn't written beside nor told again.
+    fn a_copy_beside_is_asked_again_only_once_taken_away(
+        (skiff, kestrel): (&Machine, &Machine),
+        near: &mut Exchange,
+        planned: &str,
+        said: &BTreeMap<String, State>,
+    ) {
+        assert_eq!(said.len(), 1, "kestrel said its copy: {said:?}");
+        let holds = || Say::Holds {
+            quest: QUEST.to_owned(),
+            files: said.clone(),
+        };
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if said.contains_key(file)))
+        };
+        let wants = near.hear(holds()).expect("skiff hears it said again");
+        assert!(!asked(&wants), "not asked while beside: {wants:?}");
+
+        let (mut near, mut far) = (
+            skiff.exchange(kestrel).for_worker(),
+            kestrel.exchange(skiff),
+        );
+        let mut told = Vec::new();
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings());
+        }
+        assert!(told.is_empty(), "linked anew, not told again: {told:?}");
+
+        let beside_at = skiff
+            .places
+            .quests
+            .join(QUEST)
+            .join(theirs_beside(planned, "kestrel"));
+        let beside = fs::read(&beside_at).expect("beside");
+        fs::remove_file(&beside_at).expect("the copy beside taken away");
+        let wants = near.hear(holds()).expect("skiff hears it said again");
+        assert!(asked(&wants), "asked again once taken away: {wants:?}");
+
+        // Put back, skiff's own written again since kestrel took it, and
+        // the same copy asked for and coming again on a link that never put
+        // it beside, it is known by what the one beside holds: neither
+        // written beside again nor told again.
+        fs::write(&beside_at, &beside).expect("the copy beside put back");
+        skiff.write(planned, "# Planned on skiff a fourth time\n");
+        // Its inode as well as its time, since a copy written beside is
+        // staged and renamed over it, which a coarse clock may not show.
+        let written = |at: &Path| {
+            fs::metadata(at)
+                .and_then(|meta| Ok((std::os::unix::fs::MetadataExt::ino(&meta), meta.modified()?)))
+                .ok()
+        };
+        let before = written(&beside_at);
+        let mut near = skiff.exchange(kestrel).for_worker();
+        let wants = near.hear(holds()).expect("skiff hears it said anew");
+        assert!(asked(&wants), "a new link asks for it: {wants:?}");
+        let (file, state) = said.iter().next().expect("said");
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: file.clone(),
+            state: state.clone(),
+            body: Some(STANDARD.encode(&beside)),
+            mode: None,
+        })
+        .expect("skiff hears the copy");
+        let told = near.findings();
+        assert!(told.is_empty(), "nor told again once it comes: {told:?}");
+        assert_eq!(written(&beside_at), before, "nor written beside again");
     }
 }
