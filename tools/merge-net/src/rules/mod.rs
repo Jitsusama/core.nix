@@ -2,6 +2,7 @@
 //! names each area, the paths that are it and the tests it runs. Beside
 //! it, which lock changes may leave the lock's area untouched (`lock`).
 
+pub mod agree;
 pub mod lock;
 
 use crate::watch::Changed;
@@ -9,6 +10,14 @@ use crate::watch::Changed;
 /// The areas, as `must-run.txt` holds them, built into the program so it
 /// answers the same on any branch it was built from.
 const MUST_RUN: &str = include_str!("../../must-run.txt");
+
+/// Where the repository keeps the list, for reading main's.
+pub const LIST: &str = "tools/merge-net/must-run.txt";
+
+/// The list this program was built with, as its file held it.
+pub fn built_in() -> &'static str {
+    MUST_RUN
+}
 
 /// An area whose changes run their VM tests before merging.
 #[derive(Debug, PartialEq, Eq)]

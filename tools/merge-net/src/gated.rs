@@ -23,10 +23,12 @@
 //! its earlier pass had named, so that run is read for it too.
 //!
 //! Each `needs` keeps a line in `needs.jsonl` under the net's state folder,
-//! `{at, head, seconds, asked}`: when, the head, how long it took, and
+//! `{at, head, seconds, asked, list}`: when, the head, how long it took,
 //! whether it read a gate's run (`gate`), an earlier commit's (`earlier`),
 //! asked changed-checks (`changed`) or asked nothing (`none`), so the card
-//! can say what `needs` costs.
+//! can say what `needs` costs, and the list of areas its program was
+//! built with, as git names it, so `ready` knows what the answer knew
+//! (`heard.rs`).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -124,13 +126,15 @@ impl Asked {
     }
 }
 
-/// The line kept for a `needs` on `head` at `at` that took `seconds`.
-pub fn line(at: u64, head: &str, seconds: u64, asked: Asked) -> String {
+/// The line kept for a `needs` on `head` at `at` that took `seconds`,
+/// answered from `list`.
+pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, list: Option<&str>) -> String {
     let said = serde_json::json!({
         "at": at,
         "head": head,
         "seconds": seconds,
         "asked": asked.said(),
+        "list": list,
     });
     format!("{said}\n")
 }
@@ -140,7 +144,8 @@ pub fn line(at: u64, head: &str, seconds: u64, asked: Asked) -> String {
 pub fn keep(head: &str, began: u64, asked: Asked) {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
-    let kept = line(now, head, now.saturating_sub(began), asked);
+    let list = crate::heard::answered_from();
+    let kept = line(now, head, now.saturating_sub(began), asked, list.as_deref());
     if let Err(error) = keep_in(&root, &kept) {
         eprintln!(
             "merge-net: this needs wasn't kept in {}: {error}",
@@ -150,25 +155,29 @@ pub fn keep(head: &str, began: u64, asked: Asked) {
 }
 
 /// Whether `needs` was asked at any of `commits`, by the lines kept in
-/// `needs.jsonl`'s text `kept`. On 15 November #4653 merged with its gate
-/// passed but `needs` never asked, though it moved the laptop's initrd,
-/// which needs would have answered with the boot and hibernation tests.
-pub fn asked_at(kept: &str, commits: &[&str]) -> bool {
+/// `needs.jsonl`'s text `kept`, and its answer still `speaks` for the
+/// change, given the head it was asked at and the list its line names.
+/// On 15 November #4653 merged with its gate passed but `needs` never
+/// asked, though it moved the laptop's initrd, which needs would have
+/// answered with the boot and hibernation tests.
+pub fn asked_at(kept: &str, commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> bool {
     kept.lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .any(|line| {
             line["head"]
                 .as_str()
-                .is_some_and(|head| commits.contains(&head))
+                .is_some_and(|head| commits.contains(&head) && speaks(head, line["list"].as_str()))
         })
 }
 
-/// Whether `needs` was asked at any of `commits` on this machine.
-pub fn asked(commits: &[&str]) -> bool {
+/// Whether `needs` was asked at any of `commits` on this machine, with
+/// an answer that still `speaks` for the change.
+pub fn asked(commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> bool {
     let root = crate::state::State::from_env().root;
     asked_at(
         &fs::read_to_string(root.join("needs.jsonl")).unwrap_or_default(),
         commits,
+        speaks,
     )
 }
 
@@ -282,36 +291,54 @@ mod tests {
     #[test]
     fn only_a_needs_asked_at_one_of_the_commits_counts() {
         let kept = [
-            line(10, "h1", 3, Asked::Gate),
+            line(10, "h1", 3, Asked::Gate, None),
             "not a line\n".to_owned(),
-            line(20, "h2", 0, Asked::Nothing),
+            line(20, "h2", 0, Asked::Nothing, Some("old")),
+            line(30, "h2", 0, Asked::Nothing, Some("new")),
         ]
         .concat();
+        let any = |_: &str, _: Option<&str>| true;
         assert!(
-            asked_at(&kept, &["h9", "h2"]),
+            asked_at(&kept, &["h9", "h2"], &any),
             "a needs asked at the change's earlier commit wasn't seen"
         );
         assert!(
-            !asked_at(&kept, &["h3"]),
+            !asked_at(&kept, &["h3"], &any),
             "a change needs was never asked of was taken as asked"
         );
         assert!(
-            !asked_at("", &["h1"]),
+            !asked_at("", &["h1"], &any),
             "no needs was kept, yet one was seen"
+        );
+        // Each line is held by the list it names: asked again with a
+        // newer build, the later line speaks where the first doesn't.
+        let named = |list: &'static str| move |_: &str, named: Option<&str>| named == Some(list);
+        assert!(
+            asked_at(&kept, &["h2"], &named("new")),
+            "a needs asked again from a newer list wasn't heard"
+        );
+        assert!(
+            !asked_at(&kept, &["h2"], &named("newest")),
+            "a needs was heard though no line of it speaks"
+        );
+        assert!(
+            !asked_at(&kept, &["h1"], &|_, named| named.is_some()),
+            "a line naming no list was read as naming one"
         );
     }
 
     #[test]
     fn each_needs_is_kept_with_how_long_it_took() {
         let root = std::env::temp_dir().join(format!("merge-net-needs-{}", std::process::id()));
-        keep_in(&root, &line(10, "h1", 3, Asked::Gate)).expect("the first wasn't kept");
-        keep_in(&root, &line(20, "h2", 480, Asked::Changed)).expect("the second wasn't kept");
+        keep_in(&root, &line(10, "h1", 3, Asked::Gate, Some("abc")))
+            .expect("the first wasn't kept");
+        keep_in(&root, &line(20, "h2", 480, Asked::Changed, None)).expect("the second wasn't kept");
         let kept = fs::read_to_string(root.join("needs.jsonl")).expect("nothing was kept");
         fs::remove_dir_all(&root).expect("the folder wasn't cleared");
         assert_eq!(
             kept,
-            "{\"asked\":\"gate\",\"at\":10,\"head\":\"h1\",\"seconds\":3}\n\
-             {\"asked\":\"changed\",\"at\":20,\"head\":\"h2\",\"seconds\":480}\n",
+            "{\"asked\":\"gate\",\"at\":10,\"head\":\"h1\",\"list\":\"abc\",\"seconds\":3}\n\
+             {\"asked\":\"changed\",\"at\":20,\"head\":\"h2\",\"list\":null,\"seconds\":480}\n",
             "a needs wasn't kept a line after the last"
         );
     }

@@ -214,7 +214,17 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one that doesn't sit on origin's main
 as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. When no
+passed, from nix-offload's record of what passed at each commit. It
+refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
+whose list of areas names for its files what main's does. The list is
+built into the program, so each `needs` keeps which list answered, and
+`ready` holds that list against main's: a head behind a change to the
+list merges as it stands when the newer list names nothing more for its
+files, and an answer from a build older than the list speaks for nothing
+the list added, whatever base the head sits on. Asking again with a
+merge-net built from main, and running what it names, is enough; only a
+lock change whose base holds another `lock-after.txt` than main's takes
+main in first. When no
 review round read the head, it says so and lets it merge on its green
 gate all the same, the round running beside it. It looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
