@@ -146,8 +146,8 @@ function untold(state, saying, shown, showing) {
 // else alone. Said alone, a Go To's why the card said as it was drawn
 // left the foot at the fill for any word told in between (#8006's round).
 function besides(state, saying, showing, tells) {
-    const said = showing && saying === state.said ? state.tells : [];
-    return tells.reduce((all, one) => waiting(all, one), said);
+    const stood = showing && saying === state.said ? state.tells : [];
+    return tells.reduce((all, one) => waiting(all, one), stood);
 }
 
 // What waits for the next opening once a kept card is shut before it filled
