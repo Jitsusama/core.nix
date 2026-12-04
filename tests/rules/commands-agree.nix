@@ -39,12 +39,12 @@
   # has as it's set are read, and of those only the ones that start a
   # command given here, so a change to any other unit leaves the check as
   # built. With none, no unit is read; one whose units start none of the
-  # commands is refused, since nothing of it would be held.
+  # commands fails the check, since nothing of it would be held.
   machine ? null,
   # An evaluated nix-darwin machine, whose launchd jobs start the commands:
   # its daemons, its agents and each Home Manager account's agents. Their
   # lines are held as a unit's are, to the help of the commands as built
-  # here, and one that starts none of the commands is refused as well.
+  # here, and one that starts none of the commands fails the check as well.
   mac ? null,
   name ? "commands-agree",
 }:
@@ -101,21 +101,15 @@ let
       );
     in
     program != null && commands ? ${baseNameOf (builtins.head program)};
-  # What a machine's lines start of the commands, by what runs each line;
-  # one that starts none of them isn't read at all, whatever was meant.
-  held =
-    whose: read:
-    let
-      kept = lib.filterAttrs (_: kept: kept != [ ]) (lib.mapAttrs (_: lib.filter ours) read);
-    in
-    if kept == { } then
-      throw "${name} is given ${whose} that start none of its commands, so none would be held."
-    else
-      kept;
+  # What a machine's lines start of the commands, by what runs each line.
+  held = read: lib.filterAttrs (_: kept: kept != [ ]) (lib.mapAttrs (_: lib.filter ours) read);
   named = name: lines: lib.mapAttrs' (unit: said: lib.nameValuePair (name unit) (lines said));
-  starts =
-    lib.optionalAttrs (machine != null) (
-      held "a machine's units" (
+  # Each machine given, with the argument it's given as.
+  reads =
+    lib.optional (machine != null) {
+      given = "machine";
+      whose = "a machine's units";
+      starts = held (
         let
           inherit (machine.config.systemd) services user;
           service = whose: named (unit: "${whose} unit ${unit}.service");
@@ -126,10 +120,12 @@ let
           who: account:
           service "${who}'s" (service: lines (service.Service or { })) account.systemd.user.services
         ) (machine.config.home-manager.users or { })
-      )
-    )
-    // lib.optionalAttrs (mac != null) (
-      held "a Mac's jobs" (
+      );
+    }
+    ++ lib.optional (mac != null) {
+      given = "mac";
+      whose = "a Mac's jobs";
+      starts = held (
         let
           inherit (mac.config.launchd) daemons agents user;
           job = what: named (job: "a Mac's ${what} ${job}") (job: spoken job.serviceConfig);
@@ -143,14 +139,31 @@ let
             lib.filterAttrs (_: agent: agent.enable) (account.launchd.agents or { })
           )
         ) (mac.config.home-manager.users or { })
-      )
-    );
+      );
+    };
+  starts = lib.mergeAttrsList (map (read: read.starts) reads);
+  # One that starts none of the commands isn't read at all, whatever was
+  # meant, so the check fails saying so before it reads anything.
+  unread = map (
+    read:
+    "${name} is given ${read.whose} that start none of its commands, so none would be held: "
+    + "leave `${read.given}` out where nothing starts them. A line a script inside one runs "
+    + "isn't read, so one given only such lines holds nothing either."
+  ) (lib.filter (read: read.starts == { }) reads);
 in
-runCommandLocal name { } ''
-  ${lib.getExe python3} ${./commands-agree.py} ${src} \
-    ${writeText "runs.json" (builtins.toJSON runs)} \
-    ${writeText "waiting.json" (builtins.toJSON waiting)} \
-    ${writeText "views.json" (builtins.toJSON views)} \
-    ${writeText "starts.json" (builtins.toJSON starts)}
-  touch $out
-''
+runCommandLocal name { } (
+  if unread != [ ] then
+    ''
+      printf '%s\n' ${lib.escapeShellArgs unread}
+      exit 1
+    ''
+  else
+    ''
+      ${lib.getExe python3} ${./commands-agree.py} ${src} \
+        ${writeText "runs.json" (builtins.toJSON runs)} \
+        ${writeText "waiting.json" (builtins.toJSON waiting)} \
+        ${writeText "views.json" (builtins.toJSON views)} \
+        ${writeText "starts.json" (builtins.toJSON starts)}
+      touch $out
+    ''
+)
