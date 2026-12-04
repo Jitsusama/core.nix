@@ -288,8 +288,9 @@ fn known(address: &str, wants: &Value) -> String {
 /// it offers no answers, else the want's id as the session knows it,
 /// `<kind>@<since>`, its answers with the one it recommends first and the
 /// rest in its order, each `{ value, label, description, recommended }`,
-/// and whether it takes Joel's own words.
-fn answers(wants: &Value) -> Value {
+/// and whether it takes Joel's own words. A session elsewhere with them is
+/// one Joel can answer from here (`Session::actionable`).
+pub(crate) fn answers(wants: &Value) -> Value {
     let ask = &wants["ask"];
     let (Some(given), Some(since)) = (ask["choices"].as_array(), clock::ms_of(&wants["since"]))
     else {

@@ -902,7 +902,7 @@ mod tests {
             made(&record, Place::default(), &given()).note,
             "on skiff \u{b7} mends the reef"
         );
-        record["reachable"] = json!(false);
+        record["state"] = json!("unreachable");
         let row = made(&record, Place::default(), &given());
         assert_eq!(row.note, "skiff, out of reach");
         assert!(row.gone, "out of reach, it does nothing");

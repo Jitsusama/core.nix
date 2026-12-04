@@ -2444,7 +2444,7 @@ ShellRoot {
             failedKept);
         const wantAnswers = agents.answered.slice(answeredFrom)
             .map(one => [one.address, one.want, one.fields.want, one.fields.value]);
-        expect("a room's look answers its own want once, a refusal keeping nothing",
+        expect("a room's look answers its own want once, a refusal of its first keeping nothing",
             wantLook !== null && refusedKept === null && JSON.stringify(wantAnswers)
                 === JSON.stringify([["ROOMA1", "approval@2026-11-08T13:00:00.000Z",
                     "approval@2026-11-08T13:00:00.000Z", "yes"]]),
