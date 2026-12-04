@@ -474,6 +474,19 @@ pub struct LetGo {
 /// A quest's README, as a ledger names its files.
 const README: &str = "record/README.md";
 
+/// What is kept of a quest as this machine stops sharing it
+/// ([`Ledgers::stop`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stopped {
+    /// The state its README stood at.
+    #[serde(flatten)]
+    pub readme: State,
+    /// The machines that had said they held the README so: one of them
+    /// holding another since changed it after the end.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub held: BTreeSet<String>,
+}
+
 /// Where this machine keeps its ledgers, one a shared quest.
 #[derive(Debug, Clone)]
 pub struct Ledgers {
@@ -740,17 +753,16 @@ impl Ledgers {
     }
 
     /// Stops sharing `quest`, leaving its files as they are, and keeps
-    /// the state its README stood at ([`Self::stopped_at`]) beside where
-    /// its ledger was, a line a quest once shared.
+    /// what its README stood at ([`Self::stopped_at`]) beside where its
+    /// ledger was, a line a quest once shared. What can't be kept is
+    /// said, and the quest stops being shared all the same.
     pub fn stop(&self, quest: &str) -> io::Result<()> {
         let held = self.hold(quest)?;
-        let readme = held.ledger.files.get(README);
-        if let Some(readme) = readme.filter(|readme| readme.hash.is_some()) {
-            let stopped = self.folder.join(format!("{quest}.stopped"));
-            let staged = stopped.with_extension("stopped.mycelium.tmp");
-            let text = serde_json::to_vec(&readme.state()).map_err(io::Error::other)?;
-            fs::write(&staged, text)?;
-            fs::rename(staged, stopped)?;
+        if let Err(error) = self.keep_stopped(quest, &held.ledger) {
+            said!(
+                "what {quest}'s README stood at as it stopped being shared isn't kept, so an \
+                 older copy of it may bring it back: {error}"
+            );
         }
         // Kept from here on only while it is shared, so a node up for
         // weeks holds no ledger of every quest it ever shared.
@@ -761,16 +773,60 @@ impl Ledgers {
         }
     }
 
-    /// The state `quest`'s README stood at as this machine last stopped
+    /// Keeps what `ledger` holds of `quest`'s README as sharing stops
+    /// ([`Stopped`]), written aside and renamed so none reads half of it.
+    /// A quest with no README keeps nothing, and nothing kept before.
+    fn keep_stopped(&self, quest: &str, ledger: &Ledger) -> io::Result<()> {
+        let stopped = self.folder.join(format!("{quest}.stopped"));
+        let readme = ledger.files.get(README);
+        let Some(readme) = readme.filter(|readme| readme.hash.is_some()) else {
+            return match fs::remove_file(stopped) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            };
+        };
+        let holds = |files: &BTreeMap<String, State>| {
+            let theirs = files.get(README);
+            theirs.is_some_and(|theirs| theirs.hash == readme.hash)
+        };
+        let held = ledger.theirs.iter().filter(|(_, files)| holds(files));
+        let kept = Stopped {
+            readme: readme.state(),
+            held: held.map(|(machine, _)| machine.clone()).collect(),
+        };
+        let staged = stopped.with_extension("stopped.mycelium.tmp");
+        fs::write(
+            &staged,
+            serde_json::to_vec(&kept).map_err(io::Error::other)?,
+        )?;
+        fs::rename(staged, stopped)
+    }
+
+    /// What `quest`'s README stood at as this machine last stopped
     /// sharing it, if it has since that was kept: what a copy of an ended
     /// quest another machine still names live is held against, so one
-    /// with no change this machine's lacked brings nothing back. Read
-    /// only for a quest shared here no longer; one shared again and
-    /// stopped again is kept anew.
+    /// with no change this machine's lacked brings nothing back, and
+    /// what a quest shared from here again starts its README from. One
+    /// kept that can't be read is said, and counts as none. Read only
+    /// for a quest shared here no longer; one shared again and stopped
+    /// again is kept anew.
     #[must_use]
-    pub fn stopped_at(&self, quest: &str) -> Option<State> {
-        let text = fs::read(self.folder.join(format!("{quest}.stopped"))).ok()?;
-        serde_json::from_slice(&text).ok()
+    pub fn stopped_at(&self, quest: &str) -> Option<Stopped> {
+        let kept = self.folder.join(format!("{quest}.stopped"));
+        let read = fs::read(&kept)
+            .map_err(|error| (error.kind() != io::ErrorKind::NotFound).then_some(error))
+            .and_then(|text| serde_json::from_slice(&text).map_err(|error| Some(error.into())));
+        match read {
+            Ok(stopped) => Some(stopped),
+            Err(None) => None,
+            Err(Some(error)) => {
+                said!(
+                    "what {quest}'s README stood at as it stopped being shared can't be read, \
+                     so it is judged as if none were kept: {error}"
+                );
+                None
+            }
+        }
     }
 
     /// Holds `quest`'s ledger for changing, a new one if it has none,

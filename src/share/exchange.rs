@@ -261,6 +261,21 @@ impl Places {
             let mut held = ledgers.hold(quest)?;
             waits(quest, &held.ledger)?;
             held.ledger.above = false;
+            // One shared again after it stopped here starts its README
+            // from what it stood at then, so a change made since is newer
+            // than the end at every machine that kept it, where a ledger
+            // begun at nothing would have it older.
+            if !held.ledger.files.contains_key(README)
+                && let Some(stopped) = ledgers.stopped_at(quest)
+            {
+                let State { hash, version } = stopped.readme;
+                let readme = Entry {
+                    hash,
+                    version,
+                    seen: None,
+                };
+                held.ledger.files.insert(README.to_owned(), readme);
+            }
             held.keep()?;
         }
         let handover = (self.scratch.join(quest).join(HANDOVER).is_dir()
@@ -1839,8 +1854,11 @@ impl Exchange {
     /// that ended here, as a laptop away while a quest ends does; or one
     /// another machine once changed that holds no change the README this
     /// machine stopped sharing lacked ([`Ledgers::stopped_at`]), as that
-    /// laptop holds where it wrote to the quest before it left. What it
-    /// lacks, it says.
+    /// laptop holds where it wrote to the quest before it left. A machine
+    /// that held the end is held to no such version: its ledger began
+    /// anew as it shared the quest again, so a README of another hash
+    /// than the one that ended is one it changed since. What it lacks,
+    /// it says.
     fn brings_back(&self, id: &str, files: &BTreeMap<String, State>) -> Result<(), &'static str> {
         let Some(theirs) = self.theirs.as_ref() else {
             return Err("has said nothing yet of what it shares");
@@ -1857,14 +1875,18 @@ impl Exchange {
         if !readme.version.is_unchanged() && readme.version.of(&self.machine) == readme.version {
             return Err("holds only a README this machine wrote, none newer than its end");
         }
-        let stopped = self.places.ledgers().stopped_at(id);
-        if stopped.is_some_and(|stopped| {
-            let standing = readme.version.against(&stopped.version);
-            matches!(standing, Standing::Older | Standing::Same)
-        }) {
-            return Err("holds a README with no change the one that ended here lacks");
+        let Some(stopped) = self.places.ledgers().stopped_at(id) else {
+            return Ok(());
+        };
+        if stopped.held.contains(&self.other) && readme.hash != stopped.readme.hash {
+            return Ok(());
         }
-        Ok(())
+        match readme.version.against(&stopped.readme.version) {
+            Standing::Older | Standing::Same => {
+                Err("holds a README with no change the one that ended here lacks")
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Whether quest `id` has ended at the other end as far as this end
