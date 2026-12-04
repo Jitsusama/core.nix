@@ -2490,7 +2490,7 @@ impl<S: Store> End<S> {
     /// this way, since a carried session's start must find the shares
     /// said before it written; until 4 December 2026 an ask went ahead of
     /// a file waiting on its pace. The file goes with the ask then, not
-    /// after its pace, which is told of its bytes later
+    /// after its pace, which is asked of its bytes as it goes
     /// ([`outbox`]). What may go ahead of shares
     /// ([`jumps_shares`]) is sent, not said.
     async fn say(

@@ -26,8 +26,9 @@
 //! one allowance, so a file's wait has no bound, and until 4 December
 //! 2026 a run, or what stops one, kept behind a file went minutes after
 //! its asker had given up on it. A file's bytes said before an ask go
-//! with it at once instead, and the pace is told of them with the next
-//! file's, so the files after wait them out. What goes early is what
+//! with it at once instead, and the pace is asked of them as they go,
+//! so the files after wait them out, whichever link sends them. What
+//! goes early is what
 //! was read for one ask of the other end's: a piece, or a file whole
 //! for an end too old to ask by pieces.
 //!
@@ -114,10 +115,10 @@ pub(super) struct Outbox {
     /// How many of `said` are asks of the other end, which a file said
     /// before them goes with rather than hold back.
     asks: usize,
-    /// The bytes of files that went with an ask before the pace was
-    /// told of them, which it is told with the next file's.
-    untold: u64,
     /// The asks of the pace still out as their file went with an ask.
+    /// One is kept for each file gone so, until it answers or its time
+    /// passes, and of those asked together only the one asking after
+    /// the person is ever out long: few, however many files go.
     unheard: Vec<Unheard>,
     first: First,
 }
@@ -157,7 +158,6 @@ impl Outbox {
             overfull: false,
             gave_up: false,
             asks: 0,
-            untold: 0,
             unheard: Vec::new(),
             first: First::Unasked,
         }
@@ -246,16 +246,22 @@ impl Outbox {
             let bytes = carried(first);
             if bytes > 0 && self.asks > 0 {
                 // A pace that answered has counted these bytes, and one
-                // still asked of them counts them as it answers, whoever
-                // hears it; whether it ever does is looked at later.
-                match std::mem::replace(&mut self.first, First::Unasked) {
-                    First::Unasked => self.untold = self.untold.saturating_add(bytes),
-                    First::Asking(asking, until, bytes) => self.unheard.push(Unheard {
+                // asked of them counts them as it answers, whoever hears
+                // it; whether it ever does is looked at later. One not
+                // yet asked is asked now, rather than have them counted
+                // without asking after the person: a link that sent only
+                // such files would never learn the person had come back.
+                let asked = match std::mem::replace(&mut self.first, First::Unasked) {
+                    First::Unasked => self.pace.clone().map(|pace| asked_of(pace, bytes)),
+                    First::Asking(asking, until, bytes) => Some((asking, until, bytes)),
+                    First::Goes(_) => None,
+                };
+                if let Some((asking, until, bytes)) = asked {
+                    self.unheard.push(Unheard {
                         asking,
                         until,
                         bytes,
-                    }),
-                    First::Goes(_) => {}
+                    });
                 }
                 break;
             }
@@ -264,9 +270,7 @@ impl Outbox {
                     let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
                         break;
                     };
-                    let bytes = bytes.saturating_add(std::mem::take(&mut self.untold));
-                    let asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
-                    let until = Instant::now() + PACE_ANSWERS_WITHIN;
+                    let (asking, until, bytes) = asked_of(pace, bytes);
                     self.first = First::Asking(asking, until, bytes);
                 }
                 First::Asking(asking, until, bytes) => {
@@ -318,12 +322,7 @@ impl Outbox {
     /// mount that hangs, or a program that couldn't be started.
     fn say_given_up(&mut self) {
         if !self.gave_up {
-            said!(
-                "the link to {} wasn't told within {PACE_ANSWERS_WITHIN:?} how long a \
-                 file's bytes wait, so it counted them without asking whether the person \
-                 is there",
-                self.other
-            );
+            say_given_up(&self.other);
         }
         self.gave_up = true;
     }
@@ -357,6 +356,56 @@ impl Outbox {
         }
         Ok(())
     }
+}
+
+impl Drop for Outbox {
+    /// Leaves the asks of the pace still out, their files gone, to a
+    /// task that outlives the link, since each still owes its file's
+    /// count: one that never answers by its time, or fails, has its
+    /// bytes counted without asking after the person, as the link would
+    /// have. Outside a runtime, as where the process ends, they are let
+    /// go.
+    fn drop(&mut self) {
+        let unheard = std::mem::take(&mut self.unheard);
+        let (Some(pace), false) = (self.pace.clone(), unheard.is_empty()) else {
+            return;
+        };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let other = std::mem::take(&mut self.other);
+        let mut gave_up = self.gave_up;
+        runtime.spawn(async move {
+            for ask in unheard {
+                match tokio::time::timeout_at(ask.until, ask.asking).await {
+                    Ok(Ok(_)) => continue,
+                    Ok(Err(_)) => {}
+                    Err(_) => {
+                        if !gave_up {
+                            say_given_up(&other);
+                        }
+                        gave_up = true;
+                    }
+                }
+                let _: Duration = pace.owed_unasked(ask.bytes);
+            }
+        });
+    }
+}
+
+/// Asks `pace`, away from the link's own work, how long `bytes` of a
+/// file wait: the ask, the time it is waited on until, and the bytes.
+fn asked_of(pace: Arc<Pace>, bytes: u64) -> (JoinHandle<Duration>, Instant, u64) {
+    let asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
+    (asking, Instant::now() + PACE_ANSWERS_WITHIN, bytes)
+}
+
+/// Says that the pace of the link to `other` was given up on.
+fn say_given_up(other: &str) {
+    said!(
+        "the link to {other} wasn't told within {PACE_ANSWERS_WITHIN:?} how long a file's \
+         bytes wait, so it counted them without asking whether the person is there"
+    );
 }
 
 /// Whether `frame` asks something of the other end, as all that is kept
