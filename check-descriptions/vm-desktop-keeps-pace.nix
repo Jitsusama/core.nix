@@ -1,7 +1,7 @@
 ''
   the builder says the machine's memory lies under the policy asked of QEMU, node 0
-  preferred, read first and again as each load starts, so no turn is timed on a machine
-  that lost it; and
+  preferred, read as each load starts, so no turn is timed on a machine that lost it, on a
+  builder that has a node 0 to give its builds, without which the machine never starts; and
   the launcher draws its keys, arrowed or typed, nearly as soon while every core is busy in
   jobs.slice and build.slice as with that load frozen: half the keys, less the VM's software
   swap and each one's wait for its frame to begin, and nineteen in twenty of the middle turn,

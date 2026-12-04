@@ -942,19 +942,21 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
           # shell starts on 4 December, 34 of 136 first openings under load took over 100 ms,
           # in fifteen of the runs, where the rest took about 30, with no wait for a
           # processor and nothing the guest counted stolen. In two of those runs the builder
-          # counted 350 and 450 thousand NUMA hinting faults on the VM's own threads, and
-          # every opening over 50 ms fell among 38 thousand or more of their minor faults.
-          # With the memory under a policy of its own, the same counts read 3 and 4 thousand,
-          # at most 1,127 minor faults around an opening, and none of 32 such openings in
-          # four runs took over 39 ms, beside the same load. So it's given one: node 0
+          # counted 350 and 450 thousand NUMA hinting faults on the VM's own threads, 2 and
+          # 290 thousand pages moved, and the memory ending on node 1 or split between the
+          # two; every opening over 50 ms fell among 38 thousand or more of their minor
+          # faults. With the memory under a policy of its own and nothing else changed, the
+          # same counts read 3 and 4 thousand, 474 and 7 pages, all of it on node 0, at most
+          # 1,127 minor faults around an opening, and none of 32 such openings in four runs
+          # took over 39 ms, beside the same load. So it's given one: node 0
           # preferred rather than bound, so a full node 0 slows a run rather than failing it.
           # Asked for a node the builder lacks, QEMU won't start, and the run fails in half a
           # minute with the driver's connection reset, before any subtest speaks, so a
           # builder that keeps node 0 from its builds can't run this area. QEMU uses the
           # memory backend named last, so this one follows nixpkgs' own, which then holds
           # nothing, and is shared as that is for the virtiofsd beside it. Only here, since
-          # no other area judges a time; the area's first subtest, and each load as it
-          # starts, fails unless the builder says the memory lies under this policy.
+          # no other area judges a time; each load the area starts fails first unless the
+          # builder says the memory lies under this policy.
           (lib.mkIf (area == "keeps-pace") (
             lib.mkAfter [
               "-object memory-backend-memfd,id=${placedMemory},size=${toString config.virtualisation.memorySize}M,share=on,host-nodes=0,policy=preferred"

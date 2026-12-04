@@ -8,8 +8,8 @@ those under load are held against the others, so the builder's own load slows bo
 each test says how much of its time the guest counted stolen in each turn, which a last test
 proves it can count, and how long a fixed loop took as each turn ended, so a run that fails
 shows whether the builder took the time or ran slow. Neither shows what a builder
-moving the guest's memory costs it, so a first test, and each load as it starts, fails unless
-the builder says the machine's lies under the policy asked for. That text a program types at once is
+balancing memory between its nodes costs the guest, so each load starts only once the builder
+says the machine's memory lies under the policy asked for it. That text a program types at once is
 searched once, and a Return among it acts on what it found, is proven on a nested niri, in
 modules/quickshell/tests/launcher-on-niri-test.py. Long because its keys, steps and openings
 are each timed against the same loaded desktop, and a split would boot it again.
@@ -32,6 +32,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
+import keeps_pace
 import pytest
 from desktop_session import (
     chrome_download_gone,
@@ -42,19 +43,7 @@ from desktop_session import (
     neovims_quit,
     retry,
 )
-from keeps_pace import (
-    LOOPED,
-    PROCESSORS,
-    Gauge,
-    Ledger,
-    balancing,
-    holdable,
-    looped,
-    memory_of,
-    misplaced,
-    started_by,
-    stretched_bar,
-)
+from keeps_pace import LOOPED, PROCESSORS, Gauge, Ledger, looped, stretched_bar
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -248,9 +237,16 @@ def keyboard(desktop: Desktop) -> Iterator[None]:
 
 @pytest.fixture
 def loaded(desktop: Desktop) -> Iterator[None]:
-    """Load every core in jobs.slice and in build.slice, as agents and builds do, until done."""
-    placed(desktop)
+    """Load every core in jobs.slice and in build.slice, as agents and builds do, until done.
+
+    First the builder must say the machine's memory lies under the policy asked for it, since
+    without it the timed turns ran long at random on a builder of two nodes (keeps_pace.py).
+    """
     machine = desktop.machine
+    assert machine.pid, "the VM has no process whose memory to read"
+    said, wrong = keeps_pace.placement(Path("/proc"), machine.pid)
+    print(said)
+    assert not wrong, wrong
     # The share the builder splits between the VM's processors is read as at most their count.
     processors = int(machine.succeed("nproc --all").strip())
     assert processors == PROCESSORS, f"the VM has {processors} processors, not {PROCESSORS}"
@@ -772,26 +768,6 @@ def slowed_drawers(drawn: dict[bool, dict[str, list[Drawn]]]) -> list[str]:
     return slowed
 
 
-def placed(desktop: Desktop) -> None:
-    """Fail unless the builder says the machine's memory lies under the policy asked for it.
-
-    Without it the timed turns ran long at random on a builder of two nodes (keeps_pace.py).
-    Asked as each load starts too, so a subtest run by name fails as this, not as a slow key.
-    """
-    started = desktop.machine.pid
-    assert started, "the VM has no process whose memory to read"
-    mapped = memory_of(Path("/proc"), started)
-    turned = f"its kernel.numa_balancing {balancing(Path('/proc'))}"
-    print(f"the builder's policy for the machine's memory, its pages by node: {mapped}, {turned}")
-    wrong = misplaced(mapped)
-    assert not wrong, wrong
-
-
-def test_the_builder_keeps_the_machines_memory_under_its_policy(desktop: Desktop) -> None:
-    """The builder says the machine's memory is under the policy asked for, on node 0 first."""
-    placed(desktop)
-
-
 @pytest.fixture
 def pages_filled(desktop: Desktop) -> Iterator[None]:
     """Give Chrome its sites, its tab and a download, and a Neovim two files, as Joel's have."""
@@ -1156,26 +1132,10 @@ def test_the_launcher_draws_each_key_soon_while_every_core_is_busy(desktop: Desk
     timing.said_and_held()
 
 
-def vm_threads(started: int) -> dict[int, bool]:
-    """Give every thread of the process that started the VM and of those it started.
-
-    They're QEMU's and the virtiofsd's beside it, which run the VM's work too. Each says whether
-    the kernel lets it be held to processors, so one it refuses is passed over rather than
-    failing the hold or leaving the threads after it unheld, and the held subtest names it.
-    """
-    threads: dict[int, bool] = {}
-    for pid in started_by(Path("/proc"), started):
-        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
-            for thread in Path(f"/proc/{pid}/task").iterdir():
-                # One gone as this read is none to hold.
-                with contextlib.suppress(FileNotFoundError, ProcessLookupError):
-                    threads[int(thread.name)] = holdable((thread / "stat").read_text())
-    return threads
-
-
 def holdable_threads(started: int) -> list[int]:
     """Give the VM's threads the kernel lets be held to processors."""
-    return [thread for thread, held in vm_threads(started).items() if held]
+    threads = keeps_pace.threads_of(Path("/proc"), started)
+    return [thread for thread, held in threads.items() if held]
 
 
 def hold_vm(started: int, processors: Sequence[int]) -> None:
@@ -1236,7 +1196,7 @@ def test_the_guest_counts_what_a_builder_holding_it_back_takes(desktop: Desktop)
         # Said with the builder's processors, so little stolen tells a hold that never took,
         # or one that changed nothing, from a count blind to one.
         held: dict[str, int] = {}
-        threads = vm_threads(started)
+        threads = keeps_pace.threads_of(Path("/proc"), started)
         for thread in (thread for thread, holds in threads.items() if holds):
             with contextlib.suppress(ProcessLookupError):
                 on = ",".join(map(str, sorted(os.sched_getaffinity(thread))))

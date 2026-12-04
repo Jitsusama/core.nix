@@ -197,8 +197,12 @@ weights, runs `vm-desktop-keeps-pace` first too: a revert mends a slow
 launcher, but a person feels it at the next switch, an hour before the
 net says so. It's a test of timing, and nothing in the tool keeps other
 runs from its machine, so whoever gates the change runs it with nothing
-beside it. Of the VM tests an area names, it names only the ones whose
-derivation moved from main, since the rest would give main's result. A
+beside it. Its machine asks its builder to keep its memory on NUMA node 0
+first (`tests/desktop/desktop.nix` says why), so a builder that keeps node
+0 from its builds can't start it: the run ends in half a minute with the
+driver's connection reset and no subtest run. Of the VM tests an area
+names, it names only the ones whose derivation moved from main, since the
+rest would give main's result. A
 `flake.lock` change that moves only inputs `tools/merge-net/lock-after.txt`
 names, mycelium alone today, leaves the lock's area untouched, since no
 unit before sign-in waits on them; its VM tests run after on the net,

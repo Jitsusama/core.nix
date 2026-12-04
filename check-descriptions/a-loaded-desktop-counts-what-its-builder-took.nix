@@ -22,6 +22,9 @@
   read from a stand-in /proc, and its memory is read from each that maps it, none where the
   builder prints no numa_maps; memory under node 0 preferred, in either of the kernel's
   wordings, is faulted for nothing, and any other policy, a misplaced mapping beside a
-  placed one and no memory found are each faulted; and the builder's balancing reads as its
-  kernel words it, or as unreadable
+  placed one and no memory found are each faulted; the builder's balancing reads as its
+  kernel words it, or as unreadable; a VM's threads each say whether the kernel holds them
+  and their minor faults are summed; what a placement says names the memory, the balancing
+  and those faults, and comes with the verdict; and a process whose name is no text, or that
+  ends as it's read, fails no read
 ''

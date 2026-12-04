@@ -8,7 +8,7 @@ on the net shows whether the builder took the time or the shell spent it.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 from keeps_pace import (
@@ -26,14 +26,14 @@ from keeps_pace import (
     holdable,
     looped,
     memory_of,
+    minor_faults,
     misplaced,
+    placement,
     started_by,
     stretched_bar,
+    threads_of,
     ticks,
 )
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 # A turn's busy ticks, and a builder that ran the guest half of them under load.
 BUSY = 1000
@@ -110,6 +110,12 @@ SERVERS_OWN = 64
 QEMU = 67
 STRANGER = 71
 ENDED = 80
+# A second thread of QEMU, a process whose name is no text, the flags of a thread the kernel
+# lets be held, and the minor faults each planted thread has taken.
+QEMUS_WORKER = 68
+NAMELESS = 90
+HOLDABLE = 4194560
+FAULTED = 250
 # The keys bar as the VM test sets it, SLOWER_MOST times the frozen key and MIDDLE_MORE ms, and
 # b508ac2e's keys: frozen 24 ms, and 102 under load against an unstretched bar of 98.
 KEYS_SLOWER = 2
@@ -374,7 +380,7 @@ def test_a_guests_memory_says_its_policy_and_its_pages() -> None:
 
 
 def test_memory_given_no_policy_reads_as_unplaced() -> None:
-    """Without the policy the same memory reads as the default, its pages summed over nodes."""
+    """Without the policy the same memory reads as the default, its pages kept by node."""
     mapped = guest_memory(UNPLACED_MAPS)
     assert mapped == [Mapped(UNPLACED, UNPLACED_PAGES)], f"unplaced memory read as {mapped}"
 
@@ -398,10 +404,16 @@ def test_a_policy_with_a_flag_is_read_whole() -> None:
 
 
 def planted(proc: Path, pid: int, name: str, parent: int) -> Path:
-    """Plant a process in a stand-in /proc, with its stat line and its name, and give its folder."""
+    """Plant a process in a stand-in /proc, and give its folder.
+
+    It has its stat line and its name, and one thread, its own, whose stat line is the same.
+    Each has taken FAULTED minor faults, the eighth field after the name.
+    """
     folder = proc / str(pid)
-    folder.mkdir()
-    (folder / "stat").write_text(f"{pid} ({name}) S {parent} {pid} {pid} 0 -1 4194560 0 0")
+    (folder / "task" / str(pid)).mkdir(parents=True)
+    stat = f"{pid} ({name}) S {parent} {pid} {pid} 0 -1 {HOLDABLE} {FAULTED} 0"
+    (folder / "stat").write_text(stat)
+    (folder / "task" / str(pid) / "stat").write_text(stat)
     (folder / "comm").write_text(f"{name}\n")
     return folder
 
@@ -459,7 +471,7 @@ def test_each_wording_of_the_policy_asked_for_passes() -> None:
 
 
 def test_any_other_policy_is_faulted() -> None:
-    """Another node, a policy balancing may move, the starter's own and no word all fail."""
+    """Another node, a policy balancing may move, a starter's interleaving and no word fail."""
     for worded in ("prefer:1", "bind=balancing:0", "interleave:0-1", ""):
         wrong = misplaced({"qemu": [Mapped(worded, PLACED_PAGES)]})
         assert wrong, f"memory under {worded!r} wasn't faulted"
@@ -502,3 +514,67 @@ def test_a_builder_that_says_nothing_of_balancing_reads_as_unreadable(proc: Path
     """A kernel with no such setting, or a /proc that hides it, is said as that, not as off."""
     said = balancing(proc)
     assert said == "unreadable", f"a builder saying nothing of balancing read as {said!r}"
+
+
+def test_a_vms_threads_say_whether_the_kernel_holds_them(proc: Path) -> None:
+    """Each thread of the VM's processes is found, one the kernel won't hold said as that."""
+    worker = proc / str(QEMU) / "task" / str(QEMUS_WORKER)
+    worker.mkdir()
+    (worker / "stat").write_text(REFUSED)
+    threads = threads_of(proc, STARTER)
+    assert threads == {
+        STARTER: True,
+        SERVER: True,
+        SERVERS_OWN: True,
+        QEMU: True,
+        QEMUS_WORKER: False,
+    }, f"the VM's threads read {threads}"
+
+
+def test_a_vms_minor_faults_are_summed_over_its_threads(proc: Path) -> None:
+    """The four threads of the VM's processes are counted, and the stranger's isn't."""
+    faults = minor_faults(proc, STARTER)
+    assert faults == FAULTED * 4, f"the VM's threads' minor faults read {faults}"
+
+
+def test_a_placement_says_the_memory_the_balancing_and_the_faults(proc: Path) -> None:
+    """What's said names each process's memory, the builder's setting and the faults so far."""
+    said, wrong = placement(proc, STARTER)
+    assert wrong is None, f"a placed VM was faulted: {wrong}"
+    assert f"'qemu-system-x86 ({QEMU})': [{Mapped(PREFERRED, PLACED_PAGES)!r}]" in said, said
+    assert "kernel.numa_balancing unreadable" in said, said
+    assert said.endswith(f"minor faults so far {FAULTED * 4}"), said
+
+
+def test_a_placement_faults_a_vm_given_no_policy(proc: Path) -> None:
+    """The verdict comes with what's said, so the VM test only prints one and asserts the other."""
+    said, wrong = placement(proc, STRANGER)
+    assert wrong, f"a VM under no policy wasn't faulted, saying {said}"
+    assert f"({STRANGER})" in wrong, f"the VM under no policy wasn't named: {wrong}"
+
+
+def test_a_name_that_is_no_text_fails_no_read(proc: Path) -> None:
+    """A shared builder's /proc holds every process, and a name of any bytes is read past."""
+    stat = f"{NAMELESS} (".encode() + b"\xff\xfe) S 1 0 0 0 -1 0 0 0"
+    (proc / str(NAMELESS)).mkdir()
+    (proc / str(NAMELESS) / "stat").write_bytes(stat)
+    found = sorted(started_by(proc, STARTER))
+    assert found == [STARTER, SERVER, SERVERS_OWN, QEMU], f"the starter's processes read {found}"
+
+
+def test_a_process_ending_as_its_read_is_passed_over(
+    proc: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The kernel answers no such process for one that ended mid-read, which fails nothing."""
+    read = Path.read_text
+
+    def ended(path: Path, *, errors: str | None = None) -> str:
+        if f"/{SERVER}/" in str(path):
+            raise ProcessLookupError
+        return read(path, errors=errors)
+
+    monkeypatch.setattr(Path, "read_text", ended)
+    mapped = memory_of(proc, STARTER)
+    assert list(mapped) == [f"qemu-system-x86 ({QEMU})"], f"the VM's memory read as {mapped}"
+    threads = sorted(threads_of(proc, STARTER))
+    assert threads == [STARTER, QEMU], f"the VM's threads read {threads}"

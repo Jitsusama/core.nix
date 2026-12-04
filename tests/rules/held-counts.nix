@@ -19,10 +19,7 @@
 # which only systemd's start condition and the link's queues show
 # together, and by 29 more that day for mycelium's watch telling a change
 # once a second, which the reopen, burst and keeps-up tests wait out, as
-# only a VM's node and shell show it, and by 20 more that day for
-# keeps-pace reading from its builder that its machine's memory lies
-# under a policy, which only a running VM's QEMU shows, its reading of
-# the builder's words proven apart from any VM, and repeated lines lowered on 2
+# only a VM's node and shell show it, and repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
 # orphans probe, whose forEarsOnly repeats floor.js's, since a probe can
@@ -40,7 +37,7 @@
   held = {
     duplicated-lines = 10770;
     suppressions = 564;
-    vm-test-lines = 45719;
+    vm-test-lines = 45699;
   };
   setOn = {
     duplicated-lines = "2026-12-04";
