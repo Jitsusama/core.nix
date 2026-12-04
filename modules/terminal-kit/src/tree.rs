@@ -434,8 +434,12 @@ fn leads_unsaid(from: &Help, words: &[String]) -> bool {
 /// `read` holds each level and count of words left already read. One
 /// that reached a marked level ended the reading at once, so one read
 /// again can only answer no; without it a line of many such words would
-/// be read once for every way through them, which doubles with each.
+/// be read once for every way through them, which doubles with each. It
+/// knows a level by where it is held, so two levels alike but built apart
+/// are each read, which costs a read and changes no answer.
 fn reaches_unsaid(level: &Help, words: &[&str], read: &mut HashSet<(*const Help, usize)>) -> bool {
+    #[cfg(test)]
+    READS.with(|reads| reads.set(reads.get() + 1));
     let Some((word, rest)) = words.split_first() else {
         return false;
     };
@@ -468,6 +472,13 @@ fn reaches_unsaid(level: &Help, words: &[&str], read: &mut HashSet<(*const Help,
     unplaced
         .into_iter()
         .any(|sub| !sub.says_words || reaches_unsaid(sub, rest, read))
+}
+
+// How many times this thread has asked `reaches_unsaid`, so a test
+// counts a line's reads rather than timing them.
+#[cfg(test)]
+thread_local! {
+    static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Whether a level, or one under it, hands its words on to a program.
@@ -1349,6 +1360,24 @@ mod tests {
                 "{line}'s refusal said back a word a marked level may hold: {said}"
             );
         }
+        // A word cut short to several is read from each, not the first
+        // declared alone: here the marked level comes after the plain one.
+        let plain_first = Help::new("asks", "asks for secrets")
+            .command("status", "how it stands")
+            .subcommand(Help::new("status", "how it stands").unlisted())
+            .subcommand(Help::new("verify", "checks every vault"))
+            .subcommand(
+                Help::new("vault", "one vault's")
+                    .subcommand(Help::new("show", "shows one").argument("<item>", "the item"))
+                    .words_unsaid(),
+            );
+        let failure =
+            walk(&plain_first, &words("statsu v show Hidden")).expect_err("no such command");
+        let said = format!("{failure:?}");
+        assert!(
+            !said.contains("Hidden"),
+            "a word cut short to a plain level and a marked one after it said back: {said}"
+        );
         // Words after it that lead nowhere marked are still said back.
         let failure = walk(&help, &words("statsu list Open")).expect_err("no such command");
         assert_eq!(
@@ -1359,29 +1388,36 @@ mod tests {
     }
 
     #[test]
-    fn a_long_line_of_mistyped_words_is_read_in_its_time() {
+    fn a_long_line_of_mistyped_words_is_read_once_a_level() {
         // Each `ac` is near the one level under where it was typed, and
-        // may be passed over too, so reading every way through forty of
-        // them would take about 2^40 reads; only the way that takes each
-        // reaches the marked level at the bottom.
-        let (said, heard) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let mut level = Help::new("ab", "the deepest").words_unsaid();
-            for _ in 1..40 {
+        // may be passed over too, so reading every way through twenty of
+        // them would take about 2^20 reads. Read once for each level and
+        // count of words left, it takes at most two reads of each of 21
+        // levels by 21 counts, and one to begin. A line that reaches no
+        // marked level is read every way, whatever order the ways are
+        // tried in, so it's counted as well as one that reaches one.
+        for marked in [true, false] {
+            let mut level = Help::new("ab", "the deepest");
+            if marked {
+                level = level.words_unsaid();
+            }
+            for _ in 1..20 {
                 level = Help::new("ab", "one level").subcommand(level);
             }
             let root = Help::new("deep", "levels in levels").subcommand(level);
-            let line = vec!["ac"; 40].join(" ");
-            said.send(leads_unsaid(&root, &words(&line)))
-                .expect("the test waits for the answer");
-        });
-        let reached = heard
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .expect("forty mistyped words weren't read in 5 seconds");
-        assert!(
-            reached,
-            "forty mistyped words didn't reach the marked level they're near"
-        );
+            let line = vec!["ac"; 20].join(" ");
+            READS.with(|reads| reads.set(0));
+            let reached = leads_unsaid(&root, &words(&line));
+            let reads = READS.with(std::cell::Cell::get);
+            assert_eq!(
+                reached, marked,
+                "twenty mistyped words read the marked level they're near wrong"
+            );
+            assert!(
+                reads <= 2 * 21 * 21 + 1,
+                "twenty mistyped words took {reads} reads, marked: {marked}"
+            );
+        }
     }
 
     fn fleet() -> Help {
