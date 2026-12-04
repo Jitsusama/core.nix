@@ -2097,7 +2097,7 @@ impl<S: Store> End<S> {
                 self.end_held(true);
                 store::let_go(&self.store, &self.other, |session| living.contains(session));
                 self.has.extend(messages);
-                self.catch_up_asked(writing).await?;
+                self.catch_up(writing).await?;
             }
             Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
@@ -4213,13 +4213,17 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Sends every message within reach the other end lacks, and this
-    /// machine's living sessions, once each unkept presence is put again,
-    /// as a watch that missed a session ending here tells no presence
-    /// change, only a rescan or the next keep.
+    /// Sends every message within reach the other end lacks, and what the
+    /// last link held back that it can use now, and this machine's living
+    /// sessions, once each unkept presence is put again, as a watch that
+    /// missed a session ending here tells no presence change, only a
+    /// rescan or the next keep. What the other end can't use is held back
+    /// as ever, so a link opening again after a drop holds back again, as
+    /// its Have is answered, what the last held back, until the first
+    /// presences there, or a later minute's catch-up, judge it.
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         self.put_unkept().await;
-        let ids = self.store.message_ids(self.reach);
+        let ids = self.reached_or_held();
         self.send_messages(ids, writing, true).await?;
         self.hearing.caught_up.get_or_insert_with(now);
         self.send_presence(writing).await
@@ -4271,17 +4275,13 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Sends every message within reach the other end didn't say it holds
-    /// and can use, then catches up. What it can't use is held back as
-    /// ever, so a link opening again after a drop holds back again what
-    /// the last held back, until the first presences there judge it.
-    async fn catch_up_asked(
-        &mut self,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
+    /// The messages a catch-up judges: those within reach, and those the
+    /// last link held back from before it, however long ago they were
+    /// sent, and nothing else older. What is held back waits on where
+    /// its peers live, which moves with no word from the other end, as
+    /// when a machine has been out of reach long enough to count no more.
+    fn reached_or_held(&self) -> Vec<String> {
         let mut ids = self.store.message_ids(self.reach);
-        // What the last link held back is judged again with the rest,
-        // however long ago it was sent, and nothing else older is sent.
         let within: HashSet<&String> = ids.iter().collect();
         let kept: Vec<String> = self
             .held_back
@@ -4291,8 +4291,7 @@ impl<S: Store> End<S> {
             .cloned()
             .collect();
         ids.extend(kept);
-        self.send_messages(ids, writing, true).await?;
-        self.catch_up(writing).await
+        ids
     }
 
     /// Sends the messages held back from the other end that it can use
