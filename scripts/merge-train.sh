@@ -16,7 +16,9 @@
 # its first parent. A head main or the train already holds, or one that
 # doesn't merge cleanly onto those before it, is left off, saying why.
 # MERGE_TRAIN_TRAILER, where set, ends each merge's words, such as the
-# Co-Authored-By line naming the model that makes the train.
+# Co-Authored-By line naming the model that makes the train. Each merge
+# is signed where the checkout signs its commits (commit.gpgsign), as
+# every other commit made there is.
 # Each merge is dated when the train is made, never before main's tip,
 # so main's date moves on with each train past every landing before it,
 # for whatever tells a landing by it, as core's agents daemon does; a
@@ -89,6 +91,13 @@ make_train() {
   # every commit an agent writes names the model that wrote it (2
   # December 2026); none where none is named.
   [[ -z ${MERGE_TRAIN_TRAILER:-} ]] || trailer=(-m "${MERGE_TRAIN_TRAILER}")
+  # Signed where the checkout signs its commits: commit-tree reads no
+  # commit.gpgsign of its own, so until 4 December 2026 a train's merges
+  # went unsigned onto a main whose every other commit was signed.
+  local signing
+  local -a signs=()
+  signing=$(git config --type=bool --default=false commit.gpgsign)
+  [[ ${signing} != true ]] || signs=(-S)
   main=$(git rev-parse origin/main)
   tip=${main}
   # Dated now, or as main's tip where its clock is ahead, so main's date
@@ -115,7 +124,7 @@ make_train() {
     fi
     tip=$(git log -1 --format=%s "${sha}" |
       GIT_AUTHOR_DATE="${stamp} +0000" GIT_COMMITTER_DATE="${stamp} +0000" \
-        git commit-tree "${tree}" -p "${tip}" -p "${sha}" \
+        git commit-tree "${signs[@]}" "${tree}" -p "${tip}" -p "${sha}" \
         -m "Merge ${sha:0:12} on the merge train" -F - "${trailer[@]}")
     riding+=("${sha:0:12}")
     made+=("${tip}")
