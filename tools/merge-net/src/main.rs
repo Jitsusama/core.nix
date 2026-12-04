@@ -142,9 +142,7 @@ fn main() -> ExitCode {
         }
     };
     done.unwrap_or_else(|why| {
-        // Written rather than printed: where it can't be said, as on the
-        // train's log on a full disk, it still ends as failed, where a
-        // panic in eprintln ended it 101.
+        // Written: printed to a full log it panicked, ending 101, not failed.
         let _ = writeln!(std::io::stderr(), "merge-net: {why}");
         ExitCode::FAILURE
     })
