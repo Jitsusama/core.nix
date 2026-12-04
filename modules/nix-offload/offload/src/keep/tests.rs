@@ -122,6 +122,22 @@ fn a_full_keeper_gives_the_least_lately_touched_records_place_to_a_new_commit() 
 }
 
 #[test]
+fn a_full_keeper_refusing_a_new_commit_gives_up_no_record_for_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let keep = |commit: &str, line: String| Asked::Keep(At::new(commit, None).unwrap(), vec![line]);
+    answer_holding(folder.path(), &keep(COMMIT, "{}".to_owned()), 1).unwrap();
+    let past = usize::try_from(RECORD_AT_MOST).unwrap() + 1;
+    assert!(
+        answer_holding(folder.path(), &keep(OTHER, "x".repeat(past)), 1).is_err(),
+        "a record past its bound was kept"
+    );
+    assert!(
+        folder.path().join(COMMIT).exists(),
+        "a keep it refused still gave up a record"
+    );
+}
+
+#[test]
 fn a_slow_asker_is_cut_off_within_the_whole_time_not_each_read() {
     let (mut keeper, mut asker) = UnixStream::pair().unwrap();
     let dripping = thread::spawn(move || {

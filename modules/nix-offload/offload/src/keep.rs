@@ -47,7 +47,8 @@ const LINE_AT_MOST: usize = 64 * 1024;
 const RECORD_AT_MOST: u64 = 16 * 1024 * 1024;
 
 /// The most commits it keeps a record for, so an asker looping over
-/// commits can't fill the disk a record at a time. It was 20,000 until 4
+/// commits can't grow the folder without end; a byte bound would hold the
+/// disk better than this count does. It was 20,000 until 4
 /// December, below the 30 days' worth that ageing leaves, about 1,000 a
 /// day: at 03:11 it filled, and every gate that passed after kept nothing
 /// until 454 records were forgotten by hand. Ageing is the usual bound
@@ -148,11 +149,12 @@ fn answer_holding(folder: &Path, asked: &Asked, most: usize) -> Result<(), Strin
                 .fold(String::new(), |text, line| text + line + "\n");
             let had = fs::metadata(&file).map_or(0, |kept| kept.len());
             let holds = || fs::read_dir(folder).map_or(0, Iterator::count);
-            if !file.exists() && holds() >= most {
-                make_room(folder)?;
-            }
+            // Checked before room is made, so a refused keep costs no record.
             if had + text.len() as u64 > RECORD_AT_MOST {
                 return Err(format!("{} would pass {RECORD_AT_MOST} bytes", at.short()));
+            }
+            if !file.exists() && holds() >= most {
+                make_room(folder)?;
             }
             fs::OpenOptions::new()
                 .create(true)
@@ -178,7 +180,12 @@ fn make_room(folder: &Path) -> Result<(), String> {
         })
         .min();
     match oldest {
-        Some((_, path)) => fs::remove_file(path).map_err(|error| error.to_string()),
+        Some((_, path)) => {
+            // Said in the keeper's journal, so an asker clearing live
+            // passes is seen.
+            eprintln!("made room by removing {}", path.display());
+            fs::remove_file(path).map_err(|error| error.to_string())
+        }
         None => Err("the keeper is full of what it doesn't keep".to_owned()),
     }
 }
