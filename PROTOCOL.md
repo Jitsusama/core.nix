@@ -2477,12 +2477,22 @@ it. Its `memory_full_minute` is the share of the last minute all work
 at once waited on memory, machine-wide, in percent (`full avg60` of
 `/proc/pressure/memory`), left out as `cpu_minute` is, and its
 `io_full_minute` the same of its disks (`full avg60` of
-`/proc/pressure/io`), left out alike; where its `kept_lively` names
-`io_full_from`, control groups as paths below `/sys/fs/cgroup`, it is
-the worst of their `io.pressure` instead, left out where none says
-one, since machine-wide a task held back by its own cap, as a capped
-survey of the disks, counts as waiting on them. Where no queue's record
-is written at all, as on a room made in the cloud, which runs no
+`/proc/pressure/io`), left out alike; where its `kept_lively` has
+`io_full` and names `io_full_from`, control groups as paths below
+`/sys/fs/cgroup`, it is the worst of their `io.pressure` instead, since
+machine-wide a task held back by its own cap, as a capped survey of the
+disks, counts as waiting on them; where one of them says none, as a
+misspelt group, one not a name, or one not a path below that root,
+the machine's minute is read beside the rest, the stricter, and said
+on the node's log with why, those not names in one line as written;
+where the machine says none, the rest are read without it, and where
+nothing reads, the part holds nothing, which the log says. A ceiling
+with no `io_full` says nothing of its groups and reads the machine's
+minute. A group that is gone while nothing runs in it reads as one
+that says none, since it can't be told from a misspelt one, so a
+ceiling names groups that stay, as a slice a unit always runs in.
+Where no queue's record is written at all, as on a room made in the
+cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
 from `MemAvailable` in `/proc/meminfo`, `pressure` from
 `/proc/pressure`, `takes` of none, and `over` judged by the node's own
@@ -2827,12 +2837,32 @@ unheard. It refuses no work, so where nothing else takes a start it
 still does, and a start placed on it heard is past room, as the cloud's
 paragraph below says, so the person's start goes to a cloud machine
 with room before it. Work tolerating `kept-lively` ranks it as any
-machine. A ceiling in another shape spoils only itself, and a node
-older than the field ranks it as any machine. A `memory_full` or
-`io_full` not a whole percent spoils only itself, holding the machine
-to the rest of its ceiling; so does a node placing work that is older
-than the part, so in a realm of mixed builds each part holds only for
-work begun on a node that reads it. Within a tier, the most
+machine. Each part of a ceiling is read on its own, and one in
+another shape is read as strictly as it can bear, said on the node's
+log, never loosening the ceiling or spoiling another part: a number
+not whole is rounded the strict way (a percent down, `memory_available`
+up), and words or a number out of range, as a percent past 100, read as
+the strictest (0
+percent, or every byte); a missing `cpu` reads as 0, and a ceiling
+that isn't an object of parts is held whole at the strictest, so
+`kept_lively` is left out, or `null`, to keep none. A percent past
+100, as 100.5, reads as 0 rather than 100, which would turn its part
+off. A ceiling held whole is one its machine is always past, and a
+part read strictly is past once its pressure is above it (above 0
+percent, or for `memory_available` always), so where its node eases
+it, it carries work off as from any ceiling it is past. A part name
+this build doesn't read holds nothing and is said on the log. Each
+line names the file that declared the ceiling; a ceiling heard from
+another machine is read without a word, as its own node says it. The
+log quotes at most 120 characters of what was declared, after
+escaping. A node older than the field ranks it as any machine, and
+one older than a part holds the machine to the rest of its ceiling,
+so in a realm of mixed builds each part holds only for work begun on
+a node that reads it. A part's shape widens only once every node
+reads the wider one: a node of this build or later reading only the
+narrower reads the wider part strictly, so the machine is past it as
+above, while an older node reads it as its own build did. Within a
+tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;

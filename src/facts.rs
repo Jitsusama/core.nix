@@ -553,14 +553,66 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
 /// The share of the last minute in which its disks held all its work at
 /// once, read from the groups its ceiling names where it names any, since
 /// machine-wide a task held back by a cap of its own counts, and from the
-/// machine's otherwise.
+/// machine's otherwise. Where a group it names says no minute, the
+/// machine's is read beside the rest, said on the node's log as one
+/// saying none or one that isn't a path below the root of control groups,
+/// so a misspelt group holds the machine to the stricter minute rather
+/// than turning its disk ceiling off; where the machine says none either,
+/// the line says the part holds nothing. One that wasn't a name, read as
+/// naming none, was said as written where the ceiling was read, so it
+/// isn't said again here, though where the part holds nothing that is
+/// said. Each line names the file that declared the ceiling, and none is
+/// said of a ceiling with no disk part, to which its groups don't matter.
 fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64> {
-    match declared.and_then(|declared| declared.kept_lively.as_ref()) {
-        Some(lively) if !lively.io_full_from.is_empty() => {
-            room::io_full_minute_of(&sources.cgroups, &lively.io_full_from)
-        }
-        _ => room::io_full_minute(&sources.procs),
+    let groups = declared
+        .and_then(|declared| declared.kept_lively.as_ref())
+        .filter(|lively| lively.io_full.is_some())
+        .map_or(&[][..], |lively| &lively.io_full_from[..]);
+    if groups.is_empty() {
+        return room::io_full_minute(&sources.procs);
     }
+    let minutes = room::io_full_minutes_of(&sources.cgroups, groups);
+    if minutes.iter().all(Option::is_some) {
+        return minutes.into_iter().flatten().reduce(f64::max);
+    }
+    let (outside, unread): (Vec<&String>, Vec<&String>) = groups
+        .iter()
+        .zip(&minutes)
+        .filter_map(|(group, minute)| minute.is_none().then_some(group))
+        .filter(|group| !group.is_empty())
+        .partition(|group| !room::is_below_the_root(Path::new(group)));
+    let worst = minutes.into_iter().flatten().reduce(f64::max);
+    let machine = room::io_full_minute(&sources.procs);
+    let then = match (worst, machine) {
+        (None, None) => "and the machine says none either, so disk pressure holds nothing",
+        (Some(_), None) => "and the machine says none, so the rest are read without them",
+        (_, Some(_)) => "so the machine's disks are read beside the rest",
+    };
+    let file = sources
+        .declared
+        .as_deref()
+        .map_or_else(String::new, |file| file.display().to_string());
+    if !outside.is_empty() {
+        said!(
+            "{file}: {}, of the groups a ceiling reads its disks from, aren't paths \
+             below the root of control groups, {then}",
+            declared::quoted(&format!("{outside:?}"))
+        );
+    }
+    if !unread.is_empty() {
+        said!(
+            "{file}: {}, of the groups a ceiling reads its disks from, say no \
+             minute, {then}",
+            declared::quoted(&format!("{unread:?}"))
+        );
+    }
+    if outside.is_empty() && unread.is_empty() && worst.is_none() && machine.is_none() {
+        said!(
+            "{file}: none of the groups a ceiling reads its disks from is a name, \
+             {then}"
+        );
+    }
+    worst.into_iter().chain(machine).reduce(f64::max)
 }
 
 /// Measures this machine, named `name`, reading the rest from `sources`.
@@ -1619,10 +1671,16 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_ceiling_naming_groups_reads_its_disks_from_them_not_the_machine() {
-        let home = tempfile::tempdir().expect("a temporary folder");
-        let queue = home.path().join("queue.json");
+    /// A disk pressure line saying `at` over its minute.
+    fn io_full_at(at: f64) -> String {
+        format!("full avg10=0.00 avg60={at:.2} avg300=0.00 total=1\n")
+    }
+
+    /// Where a machine in `home` keeps its queue and declares itself, its
+    /// disks stalling 8.5 percent of the minute and its `agents.slice`
+    /// group's 2.2.
+    fn disks_stalling(home: &Path) -> Sources {
+        let queue = home.join("queue.json");
         let kept = serde_json::json!({
             "v": 1,
             "at": "2026-11-26T07:30:00.000Z",
@@ -1634,50 +1692,181 @@ mod tests {
             "jobs": []
         });
         std::fs::write(&queue, kept.to_string()).expect("the queue keeps its record");
-        let full = |at: f64| format!("full avg10=0.00 avg60={at:.2} avg300=0.00 total=1\n");
-        let procs = home.path().join("proc");
+        let procs = home.join("proc");
         std::fs::create_dir_all(procs.join("pressure")).expect("its pressure");
-        std::fs::write(procs.join("pressure").join("io"), full(8.5)).expect("written");
-        let cgroups = home.path().join("cgroup");
+        std::fs::write(procs.join("pressure").join("io"), io_full_at(8.5)).expect("written");
+        let cgroups = home.join("cgroup");
         std::fs::create_dir_all(cgroups.join("agents.slice")).expect("its group");
-        std::fs::write(cgroups.join("agents.slice").join("io.pressure"), full(2.2))
-            .expect("written");
-        let declared = home.path().join("declared.json");
-        let sources = Sources {
+        std::fs::write(
+            cgroups.join("agents.slice").join("io.pressure"),
+            io_full_at(2.2),
+        )
+        .expect("written");
+        Sources {
             queue: Some(queue),
-            declared: Some(declared.clone()),
+            declared: Some(home.join("declared.json")),
             procs,
             cgroups,
             ..Sources::nowhere()
-        };
-        let io_with = |lively: &str| {
-            std::fs::write(
-                &declared,
-                format!(
-                    r#"{{"reach": [], "outlives": [], "costs_money": false,
-                        "taints": [], "kept_lively": {lively}}}"#
-                ),
-            )
-            .expect("declared");
-            measure("skiff", &sources)
-                .room
-                .expect("its queue says its room")
-                .io_full_minute
-        };
+        }
+    }
+
+    #[test]
+    fn a_ceiling_naming_groups_reads_its_disks_from_them_not_the_machine() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let sources = disks_stalling(home.path());
+        let declared = home.path().join("declared.json");
+        let io_with = |lively: &str| io_full_declaring(&sources, lively);
+        let before = crate::lines::said().len();
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice"]}"#),
             Some(2.2),
             "the group it names, not the machine its capped survey stalls"
+        );
+        assert!(
+            !crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("of the groups a ceiling reads")),
+            "and a group that reads is said on no line"
         );
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1}"#),
             Some(8.5),
             "and the machine's where it names none"
         );
+        std::fs::create_dir_all(sources.cgroups.join("hot.slice")).expect("its group");
+        let hot = sources.cgroups.join("hot.slice").join("io.pressure");
+        std::fs::write(hot, io_full_at(9.6)).expect("written");
+        // Each group it can't read leaves the machine's minute read beside
+        // the rest, the worst of them standing, said on the log with why.
+        let (none, rooted) = ("say no minute", "below the root of control groups");
+        for (groups, minute, said) in [
+            (r#"["gone.slice"]"#, 8.5, none),
+            (r#"["agents.slice", "gone.slice"]"#, 8.5, none),
+            (r#"["hot.slice", "gone.slice"]"#, 9.6, none),
+            (r#"["agents.slice", "/agents.slice"]"#, 8.5, rooted),
+            (r#"["agents.slice", "../agents.slice"]"#, 8.5, rooted),
+            (r#"["agents.slice", 1]"#, 8.5, "that aren't names"),
+        ] {
+            let before = crate::lines::said().len();
+            assert_eq!(
+                io_with(&format!(
+                    r#"{{"cpu": 28, "io_full": 1, "io_full_from": {groups}}}"#
+                )),
+                Some(minute),
+                "{groups} reads the worst of the machine's and the rest"
+            );
+            let said_now = crate::lines::said();
+            let lines: Vec<&String> = said_now[before..]
+                .iter()
+                .filter(|line| line.contains(said))
+                .collect();
+            assert!(
+                lines.len() == 1 && lines[0].contains(&declared.display().to_string()),
+                "{groups} is said once on the log as one that {said}, naming its file: {lines:?}"
+            );
+            assert!(
+                !crate::lines::said()[before..]
+                    .iter()
+                    .any(|line| line.contains(r#"[""]"#)),
+                "{groups} is said as written, never as a group naming none"
+            );
+        }
+    }
+
+    /// The disk minute `sources`' machine reads, its ceiling declared as
+    /// `lively`.
+    fn io_full_declaring(sources: &Sources, lively: &str) -> Option<f64> {
+        std::fs::write(
+            sources.declared.as_ref().expect("it declares"),
+            format!(
+                r#"{{"reach": [], "outlives": [], "costs_money": false,
+                    "taints": [], "kept_lively": {lively}}}"#
+            ),
+        )
+        .expect("declared");
+        measure("skiff", sources)
+            .room
+            .expect("its queue says its room")
+            .io_full_minute
+    }
+
+    // Where the machine says no disk minute, a disk ceiling whose groups
+    // say none either holds nothing, and its line says so; one with no
+    // disk part says nothing of its groups, which matter to no part.
+    #[test]
+    fn a_disk_ceiling_with_no_minute_to_read_says_it_holds_nothing() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let sources = disks_stalling(home.path());
+        let io_with = |lively: &str| io_full_declaring(&sources, lively);
+        let file = sources
+            .declared
+            .as_deref()
+            .expect("declared")
+            .display()
+            .to_string();
+        // With no disk part its groups aren't read: the minute is the machine's.
+        assert_eq!(
+            io_with(r#"{"cpu": 28, "io_full_from": ["agents.slice"]}"#),
+            Some(8.5),
+            "the machine's minute, its groups mattering to no part"
+        );
+        std::fs::remove_file(sources.procs.join("pressure").join("io")).expect("removed");
+        let before = crate::lines::said().len();
+        assert_eq!(
+            io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice", "gone.slice"]}"#),
+            Some(2.2),
+            "the worst of what says one where the machine says none"
+        );
+        let said = crate::lines::said();
+        assert!(
+            said[before..]
+                .iter()
+                .any(|line| line.contains("\"gone.slice\"")
+                    && !line.contains("machine's disks are read beside")),
+            "a misspelt group isn't said to read the machine's when it says none"
+        );
+        // Where no group it names reads and the machine says none either,
+        // the part holds nothing, and its line says so once, naming its file.
+        let before = crate::lines::said().len();
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["gone.slice"]}"#),
             None,
-            "a group saying none says no minute, never the machine's"
+            "no minute at all"
+        );
+        let said = crate::lines::said();
+        let nothing: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains("\"gone.slice\"") && line.contains("says none either"))
+            .collect();
+        assert!(
+            nothing.len() == 1 && nothing[0].starts_with(&format!("{file}: ")),
+            "said once as holding nothing, naming its file: {nothing:?}"
+        );
+        // As is one whose groups aren't names at all.
+        let before = crate::lines::said().len();
+        assert_eq!(
+            io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": [1, ""]}"#),
+            None,
+            "no minute from groups that aren't names"
+        );
+        let said = crate::lines::said();
+        let nothing: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains("is a name") && line.contains("holds nothing"))
+            .collect();
+        assert!(
+            nothing.len() == 1 && nothing[0].starts_with(&format!("{file}: ")),
+            "said once as holding nothing, naming its file: {nothing:?}"
+        );
+        // A ceiling with no disk part says nothing of the groups it names.
+        let before = crate::lines::said().len();
+        io_with(r#"{"cpu": 28, "io_full_from": ["gone.slice"]}"#);
+        assert!(
+            !crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("gone.slice")),
+            "its groups matter to no part"
         );
     }
 
