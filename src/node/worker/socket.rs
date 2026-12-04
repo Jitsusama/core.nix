@@ -104,13 +104,22 @@ fn unchangeable_folder(folder: &Path) -> io::Result<()> {
 /// told.
 const ITS_ACCOUNT_ALONE: &str = "the worker socket answers only its worker's account";
 
+/// What a client the kernel names no process for is told.
+const NO_PROCESS: &str =
+    "the kernel names no process for this client, so the worker socket can't tell whose it is";
+
 /// The process of a client the kernel `named`, by its account and its
-/// process, where the socket answers account `uid`, or why it is refused.
+/// process, where the socket answers account `uid`, or why it is refused:
+/// one it won't name or of another account, or one it names no process
+/// for. It says 0 of a peer the node's process namespace can't see, and
+/// every such peer would be one process here: a watch is given to the
+/// process that holds its session, a hold is found by the process below
+/// it, and a message is stamped with it.
 pub(super) fn client(uid: u32, named: Option<(u32, Option<i32>)>) -> Result<i32, &'static str> {
     let Some((_, pid)) = named.filter(|(its, _)| *its == uid) else {
         return Err(ITS_ACCOUNT_ALONE);
     };
-    pid.ok_or(ITS_ACCOUNT_ALONE)
+    pid.filter(|pid| *pid > 0).ok_or(NO_PROCESS)
 }
 
 /// The next client of the worker socket, with the account it answers;

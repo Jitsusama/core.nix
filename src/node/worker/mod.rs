@@ -232,7 +232,7 @@ impl Holdings {
 
 /// Serves one client of the worker socket: a presence and what it sends,
 /// or a watch, as its first line asks. A client of any account but
-/// `uid`'s, or one the kernel won't name, is refused.
+/// `uid`'s, or one the kernel won't name a process for, is refused.
 pub(super) async fn serve<S: Store>(
     stream: UnixStream,
     shared: Shared<S>,
