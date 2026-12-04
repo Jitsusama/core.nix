@@ -540,6 +540,7 @@ mod tests {
                 memory_full: None,
                 io_full: None,
                 io_full_from: Vec::new(),
+                misshapen: Vec::new(),
             });
             one
         };
@@ -588,6 +589,7 @@ mod tests {
                 memory_full: None,
                 io_full: None,
                 io_full_from: Vec::new(),
+                misshapen: Vec::new(),
             });
             one
         };

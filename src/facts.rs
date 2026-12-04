@@ -557,7 +557,8 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
 /// machine's is read beside the rest, said on the node's log as one
 /// saying none or one that isn't a path below the root of control groups,
 /// so a misspelt group holds the machine to the stricter minute rather
-/// than turning its disk ceiling off. One that wasn't a name, read as
+/// than turning its disk ceiling off; where the machine says none either,
+/// the line says the part holds nothing. One that wasn't a name, read as
 /// naming none, was said as written where the ceiling was read, so it
 /// isn't said again here.
 fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64> {
@@ -578,24 +579,26 @@ fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64>
         .filter(|group| !group.is_empty())
         .partition(|group| !room::is_below_the_root(Path::new(group)));
     let worst = minutes.into_iter().flatten().reduce(f64::max);
+    let machine = room::io_full_minute(&sources.procs);
+    let then = if worst.is_none() && machine.is_none() {
+        "and the machine says none either, so disk pressure holds nothing"
+    } else {
+        "so the machine's disks are read beside the rest"
+    };
     if !outside.is_empty() {
         said!(
             "{}, of the groups a ceiling reads its disks from, aren't paths below \
-             the root of control groups, so the machine's disks are read beside the rest",
+             the root of control groups, {then}",
             declared::quoted(&format!("{outside:?}"))
         );
     }
     if !unread.is_empty() {
         said!(
-            "{}, of the groups a ceiling reads its disks from, say no minute, \
-             so the machine's disks are read beside the rest",
+            "{}, of the groups a ceiling reads its disks from, say no minute, {then}",
             declared::quoted(&format!("{unread:?}"))
         );
     }
-    worst
-        .into_iter()
-        .chain(room::io_full_minute(&sources.procs))
-        .reduce(f64::max)
+    worst.into_iter().chain(machine).reduce(f64::max)
 }
 
 /// Measures this machine, named `name`, reading the rest from `sources`.
@@ -1654,10 +1657,16 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_ceiling_naming_groups_reads_its_disks_from_them_not_the_machine() {
-        let home = tempfile::tempdir().expect("a temporary folder");
-        let queue = home.path().join("queue.json");
+    /// A disk pressure line saying `at` over its minute.
+    fn io_full_at(at: f64) -> String {
+        format!("full avg10=0.00 avg60={at:.2} avg300=0.00 total=1\n")
+    }
+
+    /// Where a machine in `home` keeps its queue and declares itself, its
+    /// disks stalling 8.5 percent of the minute and its `agents.slice`
+    /// group's 2.2.
+    fn disks_stalling(home: &Path) -> Sources {
+        let queue = home.join("queue.json");
         let kept = serde_json::json!({
             "v": 1,
             "at": "2026-11-26T07:30:00.000Z",
@@ -1669,22 +1678,30 @@ mod tests {
             "jobs": []
         });
         std::fs::write(&queue, kept.to_string()).expect("the queue keeps its record");
-        let full = |at: f64| format!("full avg10=0.00 avg60={at:.2} avg300=0.00 total=1\n");
-        let procs = home.path().join("proc");
+        let procs = home.join("proc");
         std::fs::create_dir_all(procs.join("pressure")).expect("its pressure");
-        std::fs::write(procs.join("pressure").join("io"), full(8.5)).expect("written");
-        let cgroups = home.path().join("cgroup");
+        std::fs::write(procs.join("pressure").join("io"), io_full_at(8.5)).expect("written");
+        let cgroups = home.join("cgroup");
         std::fs::create_dir_all(cgroups.join("agents.slice")).expect("its group");
-        std::fs::write(cgroups.join("agents.slice").join("io.pressure"), full(2.2))
-            .expect("written");
-        let declared = home.path().join("declared.json");
-        let sources = Sources {
+        std::fs::write(
+            cgroups.join("agents.slice").join("io.pressure"),
+            io_full_at(2.2),
+        )
+        .expect("written");
+        Sources {
             queue: Some(queue),
-            declared: Some(declared.clone()),
+            declared: Some(home.join("declared.json")),
             procs,
             cgroups,
             ..Sources::nowhere()
-        };
+        }
+    }
+
+    #[test]
+    fn a_ceiling_naming_groups_reads_its_disks_from_them_not_the_machine() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let sources = disks_stalling(home.path());
+        let declared = home.path().join("declared.json");
         let io_with = |lively: &str| {
             std::fs::write(
                 &declared,
@@ -1718,7 +1735,7 @@ mod tests {
         );
         std::fs::create_dir_all(sources.cgroups.join("hot.slice")).expect("its group");
         let hot = sources.cgroups.join("hot.slice").join("io.pressure");
-        std::fs::write(hot, full(9.6)).expect("written");
+        std::fs::write(hot, io_full_at(9.6)).expect("written");
         // Each group it can't read leaves the machine's minute read beside
         // the rest, the worst of them standing, said on the log with why.
         let (none, rooted) = ("say no minute", "below the root of control groups");

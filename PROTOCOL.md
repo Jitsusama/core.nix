@@ -2839,13 +2839,20 @@ percent, or every byte); a missing `cpu` reads as 0, and a ceiling
 that isn't an object of parts is held whole at the strictest, so
 `kept_lively` is left out, or `null`, to keep none. A percent past
 100, as 100.5, reads as 0 rather than 100, which would turn its part
-off. A ceiling read strictly is one its machine is past, so where its
-node eases it, it carries work off as from any ceiling it is past. The
-log quotes at most 120 characters of what was declared. A node
-older than the field ranks it as any machine, and one older than a
-part holds the machine to the rest of its ceiling, so in a realm of
-mixed builds each part holds only for work begun on a node that reads
-it. Within a tier, the most
+off. A ceiling held whole is one its machine is always past, and a
+part read strictly is past once its pressure is above it (above 0
+percent, or for `memory_available` always), so where its node eases
+it, it carries work off as from any ceiling it is past. A part name
+this build doesn't read holds nothing and is said on the log. Each
+line names the file that declared the ceiling; a ceiling heard from
+another machine is read without a word, as its own node says it. The
+log quotes at most 120 characters of what was declared, after
+escaping. A node older than the field ranks it as any machine, and
+one older than a part holds the machine to the rest of its ceiling,
+so in a realm of mixed builds each part holds only for work begun on
+a node that reads it. A part's shape widens only once every node
+reads the wider one: a node reading only the narrower reads the wider
+strictly, and ranks the machine past its ceiling. Within a tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;

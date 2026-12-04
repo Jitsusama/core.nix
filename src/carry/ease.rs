@@ -1835,6 +1835,7 @@ pub(super) mod tests {
                 memory_full: None,
                 io_full: None,
                 io_full_from: Vec::new(),
+                misshapen: Vec::new(),
             },
         );
         let realm = [skiff, machine("tern", 4.6)];
@@ -1871,6 +1872,7 @@ pub(super) mod tests {
                 memory_full: None,
                 io_full: None,
                 io_full_from: Vec::new(),
+                misshapen: Vec::new(),
             },
         );
         let within = [machine("skiff", 86.0), roomy];

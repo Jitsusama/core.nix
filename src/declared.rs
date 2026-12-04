@@ -161,7 +161,7 @@ pub struct Trees {
 /// a number not whole is rounded the strict way, and anything else, as a
 /// number out of range or words, is read as strictly as that part can
 /// be. A ceiling that isn't a map of its parts is held whole that way.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Eq, Serialize, Deserialize)]
 #[serde(from = "serde_json::Value")]
 pub struct Lively {
     /// The processor pressure it stays at or under, in percent of the
@@ -199,43 +199,99 @@ pub struct Lively {
     /// beside the rest, so a misspelt group never turns the part off.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub io_full_from: Vec<String>,
+    /// Each part of it not in the shape this build reads, with how it was
+    /// read, for what declared it to say ([`read`]): a ceiling heard from
+    /// another machine is that machine's node's to say, so it is read
+    /// here without a word. Never sent on.
+    #[serde(skip)]
+    pub misshapen: Vec<String>,
 }
+
+/// The same ceiling however it was written, so one read strictly is the
+/// one it says it is.
+impl PartialEq for Lively {
+    fn eq(&self, other: &Self) -> bool {
+        (
+            self.cpu,
+            self.memory_available,
+            self.memory_full,
+            self.io_full,
+            &self.io_full_from,
+        ) == (
+            other.cpu,
+            other.memory_available,
+            other.memory_full,
+            other.io_full,
+            &other.io_full_from,
+        )
+    }
+}
+
+/// The parts of a ceiling this build reads; any other holds nothing.
+const PARTS: [&str; 5] = [
+    "cpu",
+    "memory_available",
+    "memory_full",
+    "io_full",
+    "io_full_from",
+];
 
 impl From<serde_json::Value> for Lively {
     fn from(declared: serde_json::Value) -> Self {
+        let mut misshapen = Vec::new();
         let serde_json::Value::Object(parts) = declared else {
-            said!(
+            misshapen.push(format!(
                 "a ceiling isn't a map of its parts, so it's held as strictly as it can be: {}",
                 quoted(&declared)
-            );
+            ));
             return Self {
                 cpu: 0,
                 memory_available: Some(u64::MAX),
                 memory_full: Some(0),
                 io_full: Some(0),
                 io_full_from: Vec::new(),
+                misshapen,
             };
         };
-        let percent = |key| {
+        let percent = |key, misshapen: &mut Vec<String>| {
             let within = |part: &u32| *part <= 100;
-            part_read(&parts, key, "a whole percent", percent_under, within, 0)
-        };
-        Self {
-            cpu: percent("cpu").unwrap_or_else(|| {
-                said!("a ceiling names no cpu, so it's read as 0, the strictest");
-                0
-            }),
-            memory_available: part_read(
+            part_read(
                 &parts,
-                "memory_available",
-                "a whole count of bytes",
-                f64::ceil,
-                |_| true,
-                u64::MAX,
-            ),
-            memory_full: percent("memory_full"),
-            io_full: percent("io_full"),
-            io_full_from: groups_read(parts.get("io_full_from")),
+                key,
+                ("a whole percent", percent_under, within, 0),
+                misshapen,
+            )
+        };
+        let cpu = percent("cpu", &mut misshapen).unwrap_or_else(|| {
+            misshapen.push("a ceiling names no cpu, so it's read as 0, the strictest".to_owned());
+            0
+        });
+        let memory_full = percent("memory_full", &mut misshapen);
+        let io_full = percent("io_full", &mut misshapen);
+        let memory_available = part_read(
+            &parts,
+            "memory_available",
+            ("a whole count of bytes", f64::ceil, |_| true, u64::MAX),
+            &mut misshapen,
+        );
+        let io_full_from = groups_read(parts.get("io_full_from"), &mut misshapen);
+        for (key, said) in parts
+            .iter()
+            .filter(|(key, _)| !PARTS.contains(&key.as_str()))
+        {
+            misshapen.push(format!(
+                "a ceiling's {} isn't a part this build reads, so it holds nothing: {}",
+                quoted(key),
+                quoted(said)
+            ));
+        }
+        Self {
+            cpu,
+            memory_available,
+            memory_full,
+            io_full,
+            io_full_from,
+            misshapen,
         }
     }
 }
@@ -362,9 +418,13 @@ fn fence_or_none<'de, D: serde::Deserializer<'de>>(
         .and_then(|fence| serde_json::from_value(fence).ok()))
 }
 
+/// How [`part_read`] reads a part: what it is, how a number is rounded
+/// the strict way, what is within range, and the strictest reading.
+type PartShape<'a, T> = (&'a str, fn(f64) -> f64, fn(&T) -> bool, T);
+
 /// The part `key` of a ceiling's `parts`, none where it isn't declared.
-/// One that isn't `what` this build reads is read the strict way, said on
-/// the node's log with why: a number `rounded` to a whole one where that
+/// One that isn't `what` this build reads is read the strict way, kept in
+/// `misshapen` with why: a number `rounded` to a whole one where that
 /// is in range and `within`, as 28.5 percent to 28, and `strictest`
 /// otherwise, as for a negative number, words, or a percent past 100,
 /// which would turn its part off. A whole number written with a
@@ -372,10 +432,8 @@ fn fence_or_none<'de, D: serde::Deserializer<'de>>(
 fn part_read<T>(
     parts: &serde_json::Map<String, serde_json::Value>,
     key: &str,
-    what: &str,
-    rounded: fn(f64) -> f64,
-    within: fn(&T) -> bool,
-    strictest: T,
+    (what, rounded, within, strictest): PartShape<'_, T>,
+    misshapen: &mut Vec<String>,
 ) -> Option<T>
 where
     T: serde::de::DeserializeOwned + std::str::FromStr + std::fmt::Display,
@@ -394,10 +452,10 @@ where
         return read;
     }
     let read = read.unwrap_or(strictest);
-    said!(
+    misshapen.push(format!(
         "a ceiling's {key} isn't {what}, so it's read as {read}, the stricter: {}",
         quoted(said)
-    );
+    ));
     Some(read)
 }
 
@@ -425,10 +483,11 @@ fn percent_under(said: f64) -> f64 {
 /// misshapen part, however long, never floods it.
 const QUOTED: usize = 120;
 
-/// `said` as the node's log quotes it: whole where it's short, its first
-/// [`QUOTED`] characters otherwise, marked as cut.
+/// `said` as the node's log quotes it, its controls escaped
+/// ([`controls_escaped`]): whole where that's short, its first [`QUOTED`]
+/// characters otherwise, marked as cut.
 pub(crate) fn quoted(said: &impl std::fmt::Display) -> String {
-    let whole = said.to_string();
+    let whole = controls_escaped(&said.to_string());
     if whole.chars().count() <= QUOTED {
         return whole;
     }
@@ -438,24 +497,26 @@ pub(crate) fn quoted(said: &impl std::fmt::Display) -> String {
 /// The groups a ceiling reads its disks from as declared, none where
 /// there's no list. A list in another shape is none, so its disks are
 /// read machine-wide, and a group in it that isn't a name is read as one
-/// naming none, so the machine's are read beside the rest; each is said
-/// on the node's log with why, those that aren't names in one line
-/// however many there are.
-fn groups_read(declared: Option<&serde_json::Value>) -> Vec<String> {
+/// naming none, so the machine's are read beside the rest, as an empty
+/// name is; each is kept in `misshapen` with why, those that aren't names
+/// in one line however many there are.
+fn groups_read(declared: Option<&serde_json::Value>, misshapen: &mut Vec<String>) -> Vec<String> {
     match declared {
         None | Some(serde_json::Value::Null) => Vec::new(),
         Some(serde_json::Value::Array(groups)) => {
-            let unnamed: Vec<&serde_json::Value> =
-                groups.iter().filter(|group| !group.is_string()).collect();
+            let unnamed: Vec<&serde_json::Value> = groups
+                .iter()
+                .filter(|group| group.as_str().is_none_or(str::is_empty))
+                .collect();
             if !unnamed.is_empty() {
-                said!(
+                misshapen.push(format!(
                     "a ceiling's io_full_from holds {} that aren't names, \
                      so the machine's disks are read beside the rest: {}",
                     unnamed.len(),
                     quoted(&serde_json::Value::from(
                         unnamed.into_iter().cloned().collect::<Vec<_>>()
                     ))
-                );
+                ));
             }
             groups
                 .iter()
@@ -463,11 +524,11 @@ fn groups_read(declared: Option<&serde_json::Value>) -> Vec<String> {
                 .collect()
         }
         Some(other) => {
-            said!(
+            misshapen.push(format!(
                 "the groups a ceiling reads its disks from aren't a list, \
                  so its disks are read machine-wide: {}",
                 quoted(other)
-            );
+            ));
             Vec::new()
         }
     }
@@ -676,7 +737,8 @@ pub enum Effect {
 
 /// What the configuration at `file` declares, or nothing known where it
 /// declares nothing. A file in a shape this build doesn't read is told
-/// of, since its configuration meant to say something.
+/// of, since its configuration meant to say something, as is each part
+/// of its ceiling that isn't ([`Lively::misshapen`]), naming the file.
 #[must_use]
 pub fn read(file: &Path) -> Option<Declared> {
     let text = match fs::read(file) {
@@ -687,11 +749,19 @@ pub fn read(file: &Path) -> Option<Declared> {
             return None;
         }
     };
-    serde_json::from_slice(&text)
+    let declared: Declared = serde_json::from_slice(&text)
         .inspect_err(|error| {
             said!("what {} declares isn't read: {error}", file.display());
         })
-        .ok()
+        .ok()?;
+    for line in declared
+        .kept_lively
+        .iter()
+        .flat_map(|lively| &lively.misshapen)
+    {
+        said!("{}: {line}", file.display());
+    }
+    Some(declared)
 }
 
 /// Where Nix keeps what it builds, which only Nix writes.
@@ -1838,6 +1908,7 @@ mod tests {
                     memory_full,
                     io_full,
                     io_full_from: io_full_from.iter().map(ToString::to_string).collect(),
+                    misshapen: Vec::new(),
                 }),
                 "{said} reads as declared"
             );
@@ -1849,13 +1920,6 @@ mod tests {
         }
         // A misshapen part reads the strict way and is said on the log,
         // never spoiling the rest of the ceiling or the declaration.
-        let kept = |cpu, memory_available| Lively {
-            cpu,
-            memory_available,
-            memory_full: None,
-            io_full: None,
-            io_full_from: Vec::new(),
-        };
         let strictest = Lively {
             memory_full: Some(0),
             io_full: Some(0),
@@ -1898,6 +1962,18 @@ mod tests {
             (None, Vec::new()),
             "a ceiling of null keeps none, without a word"
         );
+    }
+
+    /// A ceiling of `cpu` and the memory it keeps available alone.
+    fn kept(cpu: u32, memory_available: Option<u64>) -> Lively {
+        Lively {
+            cpu,
+            memory_available,
+            memory_full: None,
+            io_full: None,
+            io_full_from: Vec::new(),
+            misshapen: Vec::new(),
+        }
     }
 
     // Another machine's ceiling is its node's to say, so one heard is read
@@ -2103,6 +2179,7 @@ mod tests {
                     memory_full: None,
                     io_full: Some(1),
                     io_full_from: Vec::new(),
+                    misshapen: Vec::new(),
                 }),
                 Vec::new()
             ),

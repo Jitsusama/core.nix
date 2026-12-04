@@ -2759,6 +2759,7 @@ pub(crate) mod tests {
             memory_full: None,
             io_full: None,
             io_full_from: Vec::new(),
+            misshapen: Vec::new(),
         });
         machine
     }
@@ -3179,6 +3180,7 @@ pub(crate) mod tests {
                 memory_full: None,
                 io_full: None,
                 io_full_from: Vec::new(),
+                misshapen: Vec::new(),
             },
             &room,
         )
