@@ -40,7 +40,8 @@ const ROUTES: &str = "/proc/net/route";
 const CARDS: &str = "/sys/class/net";
 /// A card's count of bytes sent, in its folder.
 const SENT: &str = "statistics/tx_bytes";
-/// The longest an agent's send waits on its turn: a wait past it goes
+/// The longest an agent's send waits on its turn, unless the relay is
+/// told otherwise: a wait past it goes
 /// anyway, so a line full for long holds no turn for minutes, and at the
 /// agents' rate of 2 December about a minute's worth of their sends is
 /// the most it holds back. It's well inside the prompt cache's hour, so a
@@ -153,8 +154,8 @@ impl Line {
     }
 
     /// Takes a reading of `rate` bits a second, and says when it turns
-    /// the line full or gives it room again.
-    fn read(&self, rate: u64, over: &mut u32, under: &mut u32) {
+    /// the line full or gives it room again, handing back what it said.
+    fn read(&self, rate: u64, over: &mut u32, under: &mut u32) -> Option<String> {
         let full = *self.full.borrow();
         if rate >= FULL_AT {
             *over += 1;
@@ -166,13 +167,14 @@ impl Line {
         if !full && *over >= READINGS_TO_TURN && !self.leaving.load(Ordering::SeqCst) {
             *held(&self.next) = Instant::now();
             self.full.send_replace(true);
-            eprintln!(
+            return Some(said(format!(
                 "model-relay: the line is full, {} Mbit/s going up, so agents' sends are held to \
                  {} Mbit/s while it is",
                 megabits(rate),
                 megabits(HELD_TO)
-            );
-        } else if full && *under >= READINGS_TO_TURN {
+            )));
+        }
+        if full && *under >= READINGS_TO_TURN {
             self.full.send_replace(false);
             // Those it lets go are counted as it does, before they wake, so
             // what they waited is said with this spell, not the next.
@@ -182,15 +184,22 @@ impl Line {
                 .map(|(_, since)| millis(now.duration_since(since)))
                 .sum();
             self.held_ms.fetch_add(waited, Ordering::Relaxed);
-            eprintln!(
+            return Some(said(format!(
                 "model-relay: the line has room again, {} Mbit/s going up; {} of agents' sends \
                  were held, {:.1} s in all",
                 megabits(rate),
                 self.held.swap(0, Ordering::Relaxed),
                 Duration::from_millis(self.held_ms.swap(0, Ordering::Relaxed)).as_secs_f64()
-            );
+            )));
         }
+        None
     }
+}
+
+/// Says `line` on the journal, handing it back for a test to read.
+fn said(line: String) -> String {
+    eprintln!("{line}");
+    line
 }
 
 /// Reads `line` every `every` for as long as anything holds it, so agents'
@@ -260,9 +269,20 @@ impl Drop for Waits<'_> {
         // it, gives its share of the ceiling back, so a send booked after
         // this doesn't wait on bytes that never go. Those booked already
         // keep their turns, which only come sooner by the line having room.
+        // What it gives back stops at its own turn: a send booked after it
+        // and cut to the most a send waits may have moved the next turn
+        // back past what this one took, but never before this one's, so
+        // none booked later is let go sooner than this one would have gone.
+        // Nor does it ever move the next turn on: one booked behind it and
+        // given up first may have left it sooner than this one's turn.
         if now < self.turn {
             let mut next = held(&self.line.next);
-            *next = next.checked_sub(self.takes).unwrap_or(now).max(now);
+            let floor = self.turn.min(*next);
+            *next = next
+                .checked_sub(self.takes)
+                .unwrap_or(floor)
+                .max(floor)
+                .max(now);
         }
     }
 }
@@ -332,6 +352,9 @@ mod tests {
     /// How often a test lets what it spawned run, at most, before taking
     /// it as waiting: each turn a waiter gets moves it one await on.
     const TURNS: usize = 10;
+    /// How long a send waits before the line has room, so what it waited
+    /// is said as a tenth of a second or more.
+    const WAITED_A_WHILE: Duration = Duration::from_millis(150);
 
     /// A line read full, its count never read, as the watch isn't started.
     fn full_line() -> Arc<Line> {
@@ -346,12 +369,14 @@ mod tests {
         line
     }
 
-    /// Reads `line` as having room again.
-    fn read_with_room(line: &Line) {
+    /// Reads `line` as having room again, handing back what it said last.
+    fn read_with_room(line: &Line) -> Option<String> {
         let (mut over, mut under) = (0, 0);
+        let mut said = None;
         for _ in 0..READINGS_TO_TURN {
-            line.read(0, &mut over, &mut under);
+            said = line.read(0, &mut over, &mut under).or(said);
         }
+        said
     }
 
     /// Lets what was spawned run until `done` or `TURNS` pass.
@@ -390,6 +415,67 @@ mod tests {
             next < began + Duration::from_secs(2),
             "a send given up on kept its turn: the next was {:?} on, not a second",
             next.duration_since(began)
+        );
+    }
+
+    /// A send given up on gives back no more than its own turn, though a
+    /// send booked behind it was cut to the most a send waits and moved the
+    /// next turn back past what it took, so none booked later goes before
+    /// it would have.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_send_given_up_on_gives_back_no_more_than_its_turn() {
+        let line = full_line();
+        line.yields(A_SECONDS_WORTH).await;
+        let big = Arc::clone(&line);
+        let given_up = tokio::spawn(async move { big.yields(20 * A_SECONDS_WORTH).await });
+        let_run(|| held(&line.waiting).len() == 1).await;
+        let booked = *held(&line.next);
+        let its_turn = booked
+            .checked_sub(Duration::from_secs(20))
+            .unwrap_or(booked);
+        let cut = Arc::clone(&line);
+        let behind = tokio::spawn(async move { cut.yields(A_SECONDS_WORTH).await });
+        let_run(|| held(&line.waiting).len() == 2).await;
+
+        given_up.abort();
+        let_run(|| held(&line.waiting).len() == 1).await;
+        let next = *held(&line.next);
+        behind.abort();
+
+        assert!(
+            next >= its_turn,
+            "a send given up on gave back more than it took, so the next turn went {:?} before \
+             its own",
+            its_turn.duration_since(next)
+        );
+    }
+
+    /// A send given up on never moves the next turn on, though the larger
+    /// one booked before it was given up first, so the line isn't held for
+    /// bytes that never go.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_send_given_up_on_never_moves_the_next_turn_on() {
+        let line = full_line();
+        line.yields(A_SECONDS_WORTH).await;
+        let larger = Arc::clone(&line);
+        let first = tokio::spawn(async move { larger.yields(3 * A_SECONDS_WORTH).await });
+        let_run(|| held(&line.waiting).len() == 1).await;
+        let smaller = Arc::clone(&line);
+        let second = tokio::spawn(async move { smaller.yields(A_SECONDS_WORTH).await });
+        let_run(|| held(&line.waiting).len() == 2).await;
+
+        first.abort();
+        let_run(|| held(&line.waiting).len() == 1).await;
+        let before = *held(&line.next);
+        second.abort();
+        let_run(|| held(&line.waiting).is_empty()).await;
+
+        let next = *held(&line.next);
+        assert!(
+            next <= before,
+            "a send given up on moved the next turn {:?} on, holding the line for bytes that \
+             never go",
+            next.saturating_duration_since(before)
         );
     }
 
@@ -435,24 +521,24 @@ mod tests {
         let waiting = Arc::clone(&line);
         let waiter = tokio::spawn(async move { waiting.yields(A_SECONDS_WORTH).await });
         let_run(|| held(&line.waiting).len() == 1).await;
+        // Waited a while, so a wait counted shows as more than none.
+        tokio::time::sleep(WAITED_A_WHILE).await;
 
-        read_with_room(&line);
-        let counted_as_it_had_room = held(&line.waiting).is_empty();
+        let said = read_with_room(&line).unwrap_or_default();
         let_run(|| waiter.is_finished()).await;
 
-        assert!(
-            counted_as_it_had_room,
-            "a send let go wasn't counted as the line had room, so its wait lands in the next \
-             spell"
-        );
         assert!(
             waiter.is_finished(),
             "a send wasn't let go as the line had room"
         );
+        assert!(
+            said.contains("; 1 of agents' sends were held,") && !said.contains(" 0.0 s in all"),
+            "the spell that ended didn't count the send it let go, or what it waited: {said:?}"
+        );
         assert_eq!(
-            line.held.load(Ordering::Relaxed),
+            line.held_ms.load(Ordering::Relaxed),
             0,
-            "the spell's held sends weren't said as it ended"
+            "what the send let go waited was counted again once it woke, for the next spell"
         );
     }
 }

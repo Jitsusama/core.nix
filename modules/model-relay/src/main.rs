@@ -41,15 +41,15 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use model_relay::{
-    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin,
-    PING_EVERY, Plain, Relay, Roots, SentCount, Stay,
+    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, HELD_AT_MOST, IDLE_EXIT,
+    Origin, PING_EVERY, Plain, Relay, Roots, SentCount, Stay,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 17] = [
+const FLAGS: [&str; 18] = [
     "--origin",
     "--socket",
     "--connections",
@@ -67,6 +67,7 @@ const FLAGS: [&str; 17] = [
     "--told-coding",
     "--ping-every",
     "--line",
+    "--hold-at-most",
 ];
 
 /// Where `--hand-over` sits in `FLAGS`.
@@ -85,6 +86,8 @@ const TOLD_CODING: usize = 14;
 const PING_EVERY_FLAG: usize = 15;
 /// Where `--line` sits in `FLAGS`.
 const LINE: usize = 16;
+/// Where `--hold-at-most` sits in `FLAGS`.
+const HOLD_AT_MOST: usize = 17;
 
 /// The name systemd gives the lend's socket (`FileDescriptorName`).
 const LEND: &str = "lend";
@@ -135,7 +138,7 @@ const LOOKUPS_GIVEN: Duration = Duration::from_millis(500);
 
 /// What it says of itself, set as help and read by the check.
 fn help() -> Help {
-    Help::new(
+    let connecting = Help::new(
         "model-relay",
         "carries pi's model requests to their origin over a few shared connections",
     )
@@ -220,16 +223,27 @@ fn help() -> Help {
              if not told",
             PING_EVERY.as_secs()
         ),
+    );
+    pacing(connecting).exit(
+        Exit::Failed,
+        "it couldn't listen or hear its stop, its roots couldn't be read, or a hand-over \
+         wasn't started by its absolute path",
     )
-    .option(
+}
+
+/// What its help says of pacing requests nobody waits on, a part of `help`.
+fn pacing(help: Help) -> Help {
+    help.option(
         "--line card|FILE",
         "while the machine sends near the line's limit, by the default route's card or the \
          count of bytes FILE holds, pace requests nobody waits on; never if not told",
     )
-    .exit(
-        Exit::Failed,
-        "it couldn't listen or hear its stop, its roots couldn't be read, or a hand-over \
-         wasn't started by its absolute path",
+    .option(
+        "--hold-at-most SECONDS",
+        &format!(
+            "while it paces them, hold none of those requests longer than this, {} if not told",
+            HELD_AT_MOST.as_secs()
+        ),
     )
 }
 
@@ -1194,15 +1208,33 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         .transpose()?;
     let relay = Relay::new(origin, connections, roots, clocks)
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
-    let relay = match given[LINE].as_deref() {
-        None => relay,
-        Some("card") => relay.yielding_to(SentCount::Card),
-        Some(count) => relay.yielding_to(SentCount::Count(count.into())),
-    };
+    let relay = yielding(relay, &given)?;
     relay
         .plain()
         .start(told_plain.unwrap_or(set_plain), told_plain.is_some());
     answer(relay, &given)
+}
+
+/// `relay`, yielding to the line where `given` names one, holding no
+/// request past what it names.
+fn yielding(relay: Relay, given: &[Option<String>]) -> Result<Relay, Failure> {
+    let held_at_most = seconds(
+        given[HOLD_AT_MOST].as_deref(),
+        "--hold-at-most",
+        HELD_AT_MOST,
+    )?;
+    // None would never hold a request at all, which is no line to yield to.
+    if held_at_most.is_zero() {
+        return Err(Failure::new(
+            Exit::Usage,
+            "--hold-at-most takes at least a second",
+        ));
+    }
+    Ok(match given[LINE].as_deref() {
+        None => relay,
+        Some("card") => relay.yielding_to(SentCount::Card, held_at_most),
+        Some(count) => relay.yielding_to(SentCount::Count(count.into()), held_at_most),
+    })
 }
 
 /// Answers the sockets `given` names, or those systemd or a relay handing
