@@ -23,11 +23,13 @@
 //! else or takes past [`CALL_ANSWERS_WITHIN`] counts as a call, so a probe
 //! that can't tell keeps the line theirs. So does a mark that can't be
 //! looked at, and a record whose last line isn't a minute. A call on is
-//! taken as on for half a minute, and a no is asked again within
-//! seconds, so a call begun since is soon seen. And where a link asking
-//! after the person hasn't come back, as one reading a record on a disk
-//! that hangs wouldn't, the last answer holds only [`ANSWER_HOLDS_FOR`]:
-//! past it the person is taken as there until an answer comes.
+//! taken as on for half a minute after the program said so, and a no is
+//! asked again seconds after it came, so a call begun since is soon seen
+//! and a program slow to answer isn't run back to back. And where a link
+//! asking after the person hasn't come back, as one reading a record on
+//! a disk that hangs wouldn't, the last answer holds only until that ask
+//! has been out [`ANSWER_HOLDS_FOR`]: past it the person is taken as
+//! there until an answer comes.
 //!
 //! A send is counted as it goes and never waits on its own bytes, only on
 //! what was sent before it, so the first after a quiet second or a change
@@ -69,18 +71,19 @@ use crate::share::exchange::Say;
 /// How often the pace asks whether the person is at the machine.
 pub const ASKED_EVERY: Duration = Duration::from_secs(1);
 
-/// How often the call program is asked while it says a call is on and
-/// nothing cheaper says the person is there.
+/// How long after the call program said a call is on it is asked again,
+/// while nothing cheaper says the person is there.
 const CALL_ASKED_EVERY: Duration = Duration::from_secs(30);
 
-/// How often it is asked while it says no call is on: sooner, since a
-/// call begun since meets sends at the away rate until it is asked again.
+/// How long after it said no call is on it is asked again: sooner, since
+/// a call begun since meets sends at the away rate until it is. Counted
+/// from its answer, so one that takes this long to say no still leaves
+/// this long between its runs.
 const NO_CALL_ASKED_EVERY: Duration = Duration::from_secs(5);
 
-/// How long the last answer holds while a link asking after the person
-/// hasn't come back: past the second between asks and the ten the call
-/// program is given, an ask still out can't tell, so the line is kept
-/// the person's.
+/// How long an ask after the person may be out before the last answer
+/// no longer holds: past the ten seconds the call program is given, an
+/// ask still out can't tell, so the line is kept the person's.
 pub const ANSWER_HOLDS_FOR: Duration = Duration::from_secs(15);
 
 /// How long the call program may take before it counts as a call and is
@@ -180,7 +183,7 @@ impl Settings {
     pub fn presence(&self) -> AtTheMachine {
         AtTheMachine {
             settings: self.clone(),
-            call_asked: None,
+            call_answered: None,
             call_on: false,
         }
     }
@@ -196,7 +199,8 @@ pub trait Presence: Send {
 /// and the calls.
 pub struct AtTheMachine {
     settings: Settings,
-    call_asked: Option<Instant>,
+    /// When the call program last answered.
+    call_answered: Option<Instant>,
     call_on: bool,
 }
 
@@ -229,11 +233,12 @@ impl AtTheMachine {
         };
         let now = clock();
         if self
-            .call_asked
-            .is_none_or(|asked| now.saturating_duration_since(asked) >= every)
+            .call_answered
+            .is_none_or(|answered| now.saturating_duration_since(answered) >= every)
         {
             self.call_on = call_on(&self.settings.call, |waited| waited >= CALL_ANSWERS_WITHIN);
-            self.call_asked = Some(now);
+            // Read again, since the program may have taken seconds.
+            self.call_answered = Some(clock());
         }
         self.call_on
     }
@@ -414,9 +419,8 @@ pub struct Pace {
 struct State {
     allowance: Option<Allowance>,
     asked_at: Option<Duration>,
-    /// When the ask that gave the last answer began; the pace's own
-    /// beginning until one has.
-    answered_at: Duration,
+    /// When the ask after the person now out began, while one is.
+    asking_since: Option<Duration>,
     here: bool,
 }
 
@@ -434,7 +438,7 @@ impl Pace {
             state: Mutex::new(State {
                 allowance: Some(Allowance::new(rates.here, Duration::ZERO)),
                 asked_at: None,
-                answered_at: Duration::ZERO,
+                asking_since: None,
                 here: true,
             }),
         }
@@ -471,11 +475,11 @@ impl Pace {
         };
         let answer = if due {
             match self.presence.try_lock() {
-                Ok(mut presence) => Some(presence.here()),
+                Ok(mut presence) => Some(self.ask(&mut **presence, now)),
                 // A link that panicked while asking left the presence as it
                 // was, so this one asks it as it stands.
                 Err(std::sync::TryLockError::Poisoned(poisoned)) => {
-                    Some(poisoned.into_inner().here())
+                    Some(self.ask(&mut **poisoned.into_inner(), now))
                 }
                 // Another link is still asking, so this one goes on the
                 // last answer rather than wait on it.
@@ -485,18 +489,15 @@ impl Pace {
             None
         };
         let mut state = self.state();
-        let here = match answer {
-            Some(here) => {
-                state.answered_at = now;
-                Some(here)
-            }
-            // The link asking has been out past any answer a probe is
-            // given, so it can't tell, and the line is kept the person's
-            // until an answer comes.
-            None if due && now.saturating_sub(state.answered_at) >= ANSWER_HOLDS_FOR => Some(true),
-            None => None,
-        };
-        if let Some(here) = here {
+        // The link asking has been out past any answer a probe is given,
+        // so it can't tell, and the line is kept the person's until an
+        // answer comes. How long that ask has been out, not how old the
+        // last answer is: after a quiet spell every answer is old.
+        let stale = due
+            && state
+                .asking_since
+                .is_some_and(|since| now.saturating_sub(since) >= ANSWER_HOLDS_FOR);
+        if let Some(here) = answer.or_else(|| stale.then_some(true)) {
             // What one rate owed is let go as the other begins, so the
             // person coming back waits on nothing sent while away.
             if here != state.here {
@@ -511,6 +512,17 @@ impl Pace {
             .allowance
             .as_mut()
             .map_or(Duration::ZERO, |allowance| allowance.take(bytes, now))
+    }
+
+    /// Asks `presence` whether the person is there, at `now`, keeping
+    /// when the ask began for as long as it is out. One that panics
+    /// leaves it kept, so the person is taken as there until the next
+    /// ask answers.
+    fn ask(&self, presence: &mut dyn Presence, now: Duration) -> bool {
+        self.state().asking_since = Some(now);
+        let here = presence.here();
+        self.state().asking_since = None;
+        here
     }
 }
 
