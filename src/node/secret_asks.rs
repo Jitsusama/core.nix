@@ -13,15 +13,34 @@
 //! session lowers first ends the command's process group with SIGTERM,
 //! which takes the ask back, and SIGKILL follows what doesn't end.
 //!
+//! Long because its tests, more than half of it, run a real command and
+//! a node's own asks through each way an ask is run, moved and ended.
+//!
 //! Only a session on another machine is asked for, since a session here
 //! asks the person itself, and only one whose machine is in reach, since
-//! its answer couldn't be carried to it otherwise. A run goes on while its
-//! session is out of reach or parked, since its want is lowered only by
-//! the session's own word: a presence saying it no longer stands, or the
-//! session's end. Each want is run once for the node's life, however
-//! often its presence is said again: a want is named by when it began, so
-//! a session asking again asks with a new one. That record grows by one
-//! key a want and empties when the node starts again.
+//! its answer couldn't be carried to it otherwise. Nor is one this node
+//! holds only as a stub another node relayed: a stub says nothing of
+//! what its session wants, so the node whose link carries the session's
+//! own presence is the one to ask. A run goes on while its session is
+//! out of reach or parked where it asked from, since its want is lowered
+//! only by the session's own word: a presence saying it no longer
+//! stands, or the session's end. Each want is run once for the node's
+//! life under each address and machine its session asks from, however
+//! often its presence is said again: a want is named by when it began,
+//! so a session asking again asks with a new one. That record grows by
+//! one key a want and empties when the node starts again.
+//!
+//! A session is known by its id, which it keeps where it is carried,
+//! whatever address it lands under, and a node holds one presence of a
+//! session, so it sees it on one machine at a time. A run whose
+//! session's presence is on another machine has been left, and is taken
+//! back as a lowered one is ([`Asked::left_for`]), though no link reach
+//! the machine it asked from to say the session went, as when that room
+//! was let go: its answer goes only where it was asked from, so the
+//! want is asked for from where its session is now, and the person is
+//! left with one ask for it, not two. While the machine it left is only
+//! out of reach, the node still holds its presence there, so nothing of
+//! this is seen until that goes.
 
 use std::collections::{HashMap, HashSet};
 use std::process::Stdio;
@@ -37,6 +56,11 @@ use crate::record::{Session, State};
 
 /// The kind of want a secret ask is, as the harness says it.
 pub(super) const KIND: &str = "secret-ask";
+
+/// The field of a presence naming the machine its session lives on,
+/// which only a stub a home node relayed holds (PROTOCOL.md's stubs,
+/// `link::stubs`, which keeps its own copy of the name).
+const RELAYED_FROM: &str = "relayedFrom";
 
 /// The most an ask, or the line answering it, may hold: the command
 /// refuses a longer ask, and its answer carries its output cut to less.
@@ -86,8 +110,13 @@ pub(super) struct Asked {
     /// The addresses, in capitals, of the sessions whose presence now
     /// says every want they hold: running in reach, or ended unparked.
     pub heard: HashSet<String>,
-    /// The addresses, in capitals, of every session said at all.
+    /// The addresses, in capitals, of every session said at all by its
+    /// own machine.
     pub present: HashSet<String>,
+    /// Where the one presence held of each session is, by its id where
+    /// it says one, whatever it says of its state: this machine among
+    /// them.
+    pub on: HashMap<String, Seen>,
     /// The machines a link reaches now, which the caller says. A link
     /// carries no session of another machine once it has ended, so one
     /// of these no longer saying a session at all says it ended.
@@ -101,19 +130,67 @@ impl Asked {
         self.heard.contains(address)
             || (!self.present.contains(address) && self.linked.contains(machine))
     }
+
+    /// Where the session `session` is now, if not on `machine`, as one
+    /// carried from there is.
+    fn left_for(&self, session: &str, machine: &str) -> Option<&Seen> {
+        self.on.get(session).filter(|on| on.machine != machine)
+    }
+}
+
+/// Where a session's presence is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Seen {
+    /// The machine it lives on: for a stub, the one its `relayedFrom`
+    /// names, never the node that relayed it.
+    pub machine: String,
+    /// Whether it is known here only by a stub another node relayed, so
+    /// this node asks for nothing it wants.
+    pub relayed: bool,
+}
+
+/// The machine a stub another node relayed says its session lives on,
+/// read as a link reads one, by the field; none for a presence that is
+/// its machine's own.
+fn relayed_from(session: &Session) -> Option<&Value> {
+    session.presence.get(RELAYED_FROM)
 }
 
 /// What `sessions` on machines other than `here` say of secret asks: a
 /// standing want of [`KIND`] with its ask, from a session running in
-/// reach. A word that could be read as one of the command's own flags
-/// is never passed to it: an ask from a room or address so named is
-/// left, and a quest so named isn't said.
+/// reach whose presence is its machine's own, not a stub another node
+/// relayed, which says nothing of what its session wants. A word that
+/// could be read as one of the command's own flags is never passed to
+/// it: an ask from a room or address so named is left, and a quest so
+/// named isn't said.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked::default();
     for session in sessions {
-        said.present.insert(session.address.to_ascii_uppercase());
+        // A stub tells only where its session runs, and one naming no
+        // machine not even that.
+        let relayed = relayed_from(session);
+        let lives_on = match relayed {
+            None => {
+                said.present.insert(session.address.to_ascii_uppercase());
+                Some(&session.machine[..])
+            }
+            // A session living here, or on the node that relays it, is
+            // no stub, so such a name places it no more than none does.
+            Some(machine) => {
+                let named = machine.as_str().filter(|named| !named.is_empty());
+                named.filter(|named| *named != session.machine && *named != here)
+            }
+        };
+        if let Some(machine) = lives_on.filter(|_| !session.id.is_empty()) {
+            let on = Seen {
+                machine: machine.to_owned(),
+                relayed: relayed.is_some(),
+            };
+            said.on.insert(session.id.clone(), on);
+        }
     }
-    for session in sessions.iter().filter(|session| session.machine != here) {
+    let own = |session: &&Session| session.machine != here && relayed_from(session).is_none();
+    for session in sessions.iter().filter(own) {
         let running = matches!(session.state, State::Busy | State::Idle);
         let parked = session.presence["state"].as_str() == Some("parked");
         if running || (session.state == State::Ended && !parked) {
@@ -170,12 +247,40 @@ pub(super) fn unasked(why: &str) -> String {
     json!({"state": "unasked", "why": why}).to_string()
 }
 
+/// An ask run, or running.
+struct Ran {
+    /// Its session's id.
+    session: String,
+    /// Its session's address, in capitals, as sessions are heard by.
+    address: String,
+    /// The machine it was asked from.
+    machine: String,
+    /// What stops it while it runs.
+    stop: Option<oneshot::Sender<()>>,
+    /// Where its session was, where it was stopped for its session
+    /// being on another machine.
+    moved: Option<Seen>,
+}
+
+impl Ran {
+    /// The run of `ask`, stopped by `stop` while it runs.
+    fn of(ask: &Ask, stop: Option<oneshot::Sender<()>>) -> Self {
+        Self {
+            session: ask.session.clone(),
+            address: ask.address.to_ascii_uppercase(),
+            machine: ask.machine.clone(),
+            stop,
+            moved: None,
+        }
+    }
+}
+
 /// The command run for each secret ask, and the asks it runs or ran.
 pub(super) struct Asking {
     /// Its words, the program first, before what names each ask.
     command: Vec<String>,
-    /// Each ask run, by its key, with what stops it while it runs.
-    kept: Mutex<HashMap<String, Option<oneshot::Sender<()>>>>,
+    /// Each ask run, by its key.
+    kept: Mutex<HashMap<String, Ran>>,
 }
 
 impl Asking {
@@ -188,20 +293,18 @@ impl Asking {
     }
 
     /// The asks in `asked` not run before, each with what tells it to
-    /// stop, and the asks still running that a session heard now no
-    /// longer holds told to stop.
+    /// stop, and the asks still running that no longer stand where they
+    /// were asked from told to stop: one a session heard now no longer
+    /// holds, and one whose session is on another machine now.
     pub(super) fn moved(&self, asked: &Asked) -> Vec<(Ask, oneshot::Receiver<()>)> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let standing: HashSet<String> = asked.asks.iter().map(Ask::key).collect();
-        for (key, stop) in kept.iter_mut() {
-            let mut words = key.split(' ');
-            let (address, machine) = (
-                words.next().unwrap_or_default(),
-                words.next().unwrap_or_default(),
-            );
-            if asked.says(address, machine)
-                && !standing.contains(key)
-                && let Some(stop) = stop.take()
+        // Only those still running are judged.
+        let running = kept.iter_mut().filter(|(_, ran)| ran.stop.is_some());
+        for (_, ran) in running.filter(|(key, _)| !standing.contains(*key)) {
+            ran.moved = asked.left_for(&ran.session, &ran.machine).cloned();
+            if (ran.moved.is_some() || asked.says(&ran.address, &ran.machine))
+                && let Some(stop) = ran.stop.take()
             {
                 // A run already ending has let go of what it heard.
                 let _ = stop.send(());
@@ -216,7 +319,7 @@ impl Asking {
         new.into_iter()
             .map(|ask| {
                 let (stop, stopped) = oneshot::channel();
-                kept.insert(ask.key(), Some(stop));
+                kept.insert(ask.key(), Ran::of(&ask, Some(stop)));
                 (ask, stopped)
             })
             .collect()
@@ -226,7 +329,16 @@ impl Asking {
     /// again nor stopped.
     pub(super) fn ended(&self, ask: &Ask) {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.insert(ask.key(), None);
+        let ran = kept.entry(ask.key()).or_insert_with(|| Ran::of(ask, None));
+        ran.stop = None;
+    }
+
+    /// Where the session of `ask` was, where `ask` was told to stop for
+    /// its session being on another machine than it asked from; none
+    /// for one stopped as lowered.
+    pub(super) fn moved_to(&self, ask: &Ask) -> Option<Seen> {
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.get(&ask.key()).and_then(|ran| ran.moved.clone())
     }
 
     /// The words run for `ask`: the command's own, then the room, the
