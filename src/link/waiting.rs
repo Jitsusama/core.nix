@@ -17,7 +17,9 @@
 //! at most [`MOST`] for one link, the oldest let go for the next,
 //! whoever sent it. How large each is is bounded too, at [`LARGEST`],
 //! since a frame has no bound of its own: one larger is let go as it
-//! was before any waited.
+//! was before any waited, and so is one whose body doesn't name its
+//! id, which is refused as it is taken anyway, so the body's bound is
+//! the id's too ([`Waiting::wait`]).
 //!
 //! What waits is held with the link alone. The store holds none of it
 //! until it is taken, so this end's next link says it has none of it,
@@ -42,19 +44,44 @@ pub(super) const WAITS_FOR: Duration = Duration::from_secs(120);
 /// How many of one worker's messages wait at once.
 pub(super) const MOST: usize = 64;
 
-/// How large a message may be and still wait, in bytes as it is
-/// written: the largest of some six thousand a worker's store held on
-/// 4 December 2026 was 24 KB. With [`MOST`], what waits for one link
-/// is 4 MiB at most.
+/// How large a message's body may be and still wait, in bytes as this
+/// node would write it: the largest of some six thousand a worker's
+/// store held on 4 December 2026 was 24 KB. With [`MOST`], what waits
+/// for one link is 4 MiB at most as written. Each is held as it was
+/// read, which takes more than its bytes written, several times more
+/// for a body of many small parts.
 pub(super) const LARGEST: usize = 64 * 1024;
 
-/// How many bytes `body` is as it is written, counted without writing
-/// it anywhere, since one too large is the one not to copy.
-pub(super) fn size(body: &Value) -> usize {
+/// Why a message may not wait.
+pub(super) enum Unfit {
+    /// Its body names no id, or another than its own.
+    Unnamed,
+    /// Its body is more than [`LARGEST`] bytes as written.
+    TooLarge,
+}
+
+impl std::fmt::Display for Unfit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unnamed => f.write_str("isn't the id its body names"),
+            Self::TooLarge => write!(f, "is more than the {LARGEST} bytes one that waits may be"),
+        }
+    }
+}
+
+/// Whether `body` is at most [`LARGEST`] bytes as it is written,
+/// counted without writing it anywhere, since one too large is the one
+/// not to copy, and no further than a write past the bound, since a
+/// body of any size may come. One that can't be written is none to
+/// keep.
+fn fits(body: &Value) -> bool {
     struct Count(usize);
     impl std::io::Write for Count {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
             self.0 = self.0.saturating_add(bytes.len());
+            if self.0 > LARGEST {
+                return Err(std::io::Error::other("more than may wait"));
+            }
             Ok(bytes.len())
         }
 
@@ -62,9 +89,7 @@ pub(super) fn size(body: &Value) -> usize {
             Ok(())
         }
     }
-    let mut count = Count(0);
-    // One that can't be written is none to keep.
-    serde_json::to_writer(&mut count, body).map_or(usize::MAX, |()| count.0)
+    serde_json::to_writer(Count(0), body).is_ok()
 }
 
 /// A message waiting: when it came, its id and what it says.
@@ -87,9 +112,34 @@ impl Waiting {
         self.held.iter().any(|(_, held, _)| held == id)
     }
 
+    /// Holds the message `id` saying `body`, which came at `came`, where
+    /// it may wait: its body names it and is no larger than
+    /// [`LARGEST`], which bounds the id with it. Neither is copied until
+    /// both are known to fit. Where [`MOST`] wait, the oldest is let go
+    /// for it, and its id returned to be said.
+    pub(super) fn wait(
+        &mut self,
+        came: Instant,
+        id: &str,
+        body: &Value,
+    ) -> Result<Option<String>, Unfit> {
+        if self.waits(id) {
+            return Ok(None);
+        }
+        if body.get("id").and_then(Value::as_str) != Some(id) {
+            return Err(Unfit::Unnamed);
+        }
+        if !fits(body) {
+            return Err(Unfit::TooLarge);
+        }
+        Ok(self.hold(came, id.to_owned(), body.clone()))
+    }
+
     /// Holds the message `id`, which came at `came`, unless it waits
-    /// already. Where [`MOST`] wait, the oldest is let go for it, and its
-    /// id returned to be said.
+    /// already: one [`Self::let_go`] gave to be judged, held again as it
+    /// was, so it is measured once, as it first waits ([`Self::wait`]).
+    /// Where [`MOST`] wait, the oldest is let go for it, and its id
+    /// returned to be said.
     pub(super) fn hold(&mut self, came: Instant, id: String, body: Value) -> Option<String> {
         if self.waits(&id) {
             return None;

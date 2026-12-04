@@ -2312,7 +2312,7 @@ impl<S: Store> End<S> {
             self.tell_refused(id, from, presences);
             return Some(Untaken::Dropped(why));
         }
-        (!its_own).then(|| Untaken::Waits(self.without_presence(id, from)))
+        (!its_own).then_some(Untaken::Waits)
     }
 
     /// Whether a session the worker holds a presence for now answers to
@@ -2363,11 +2363,18 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Holds a worker's message `id`, which came at `came`, until its
-    /// sender holds a presence through it, and says the oldest let go for
-    /// it where too many wait.
-    fn wait(&mut self, came: tokio::time::Instant, id: String, body: Value) {
-        if let Some(let_go) = self.waiting.hold(came, id, body) {
+    /// Holds again a worker's message `id`, which came at `came` and
+    /// was judged again, until its sender holds a presence through it,
+    /// and says the oldest let go for it where too many wait.
+    fn wait_on(&mut self, came: tokio::time::Instant, id: String, body: Value) {
+        let let_go = self.waiting.hold(came, id, body);
+        self.let_go_said(let_go);
+    }
+
+    /// Says `let_go`, the oldest of a worker's messages that waited, let
+    /// go for one more where too many wait.
+    fn let_go_said(&self, let_go: Option<String>) {
+        if let Some(let_go) = let_go {
             said!(
                 "{}",
                 refusal_said(
@@ -2446,7 +2453,7 @@ impl<S: Store> End<S> {
             }
             let unnamed = from.is_some_and(|from| !named.contains(&from.to_ascii_lowercase()));
             if unnamed {
-                self.wait(came, id, body);
+                self.wait_on(came, id, body);
                 continue;
             }
             match self.message_refused(&id, &body, &reading.presences) {
@@ -2459,7 +2466,7 @@ impl<S: Store> End<S> {
                     );
                     self.take_message(&id, body, writing).await?;
                 }
-                Some(Untaken::Waits(_)) => self.wait(came, id, body),
+                Some(Untaken::Waits) => self.wait_on(came, id, body),
                 Some(Untaken::Dropped(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
@@ -2855,7 +2862,7 @@ impl<S: Store> End<S> {
                 self.hold_back(frame);
                 Ok(())
             }
-            Refused::Waits(why) => {
+            Refused::Waits => {
                 // One said again as it waits is the one that waits.
                 let Frame::Message { id, body } = frame else {
                     return Ok(());
@@ -2863,19 +2870,25 @@ impl<S: Store> End<S> {
                 if self.waiting.waits(&id) {
                     return Ok(());
                 }
+                let from = (body.get("from").and_then(Value::as_str)).unwrap_or("no session");
                 // A worker says what it likes, so what this end holds
-                // for it is bounded by size as well as count: one too
-                // large is let go, as each was before any waited.
-                let size = waiting::size(&body);
-                if size > waiting::LARGEST {
-                    let why = format!(
-                        "{why}, and at {size} bytes is more than the {} that wait for one",
-                        waiting::LARGEST
-                    );
-                    said!("{}", refusal_said(&why, "so it isn't taken"));
-                } else {
-                    said!("{}", refusal_said(&why, "so it waits for one"));
-                    self.wait(tokio::time::Instant::now(), id, body);
+                // for it is bounded by size as well as count: one that
+                // may not wait is let go, as each was before any
+                // waited, and said by no more of it than is shown of
+                // any word another end says.
+                match (self.waiting).wait(tokio::time::Instant::now(), &id, &body) {
+                    Ok(let_go) => {
+                        let why = self.without_presence(&id, from);
+                        said!("{}", refusal_said(&why, "so it waits for one"));
+                        self.let_go_said(let_go);
+                    }
+                    Err(unfit) => {
+                        let why = self.without_presence(&cut(&id), &cut(from));
+                        said!(
+                            "{}",
+                            refusal_said(&format!("{why}, and {unfit}"), "so it isn't taken")
+                        );
+                    }
                 }
                 Ok(())
             }
@@ -4978,7 +4991,7 @@ enum Refused {
     HeldBack(String),
     /// A message whose sender holds no presence through the worker now,
     /// kept to be judged again as one comes ([`waiting`]), and said here.
-    Waits(String),
+    Waits,
     /// A presence taken as this one, without the names it shares with a
     /// session living elsewhere, and said here.
     Renamed(Box<Frame>, String),
@@ -4991,14 +5004,14 @@ enum Untaken {
     Dropped(String),
     /// Its sender holds no presence through the worker now, so it waits
     /// for one ([`waiting`]).
-    Waits(String),
+    Waits,
 }
 
 impl From<Untaken> for Refused {
     fn from(untaken: Untaken) -> Self {
         match untaken {
             Untaken::Dropped(why) => Self::Dropped(why),
-            Untaken::Waits(why) => Self::Waits(why),
+            Untaken::Waits => Self::Waits,
         }
     }
 }
