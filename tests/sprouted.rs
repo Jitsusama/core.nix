@@ -39,6 +39,11 @@ fn sprout_asking(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> (bool
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
+        // Run from a session a node holds, as on a room, the tests' own
+        // shell is told a worker socket, and a sprout asked of a node
+        // that isn't there would go to it: the node the tests run under
+        // would be asked to start a session.
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .output()
         .expect("mycelium runs");
     (

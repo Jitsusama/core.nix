@@ -42,6 +42,10 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         // Read before `XDG_RUNTIME_DIR`, so one set where the tests run
         // would have a node serve outside `home`.
         .env_remove("AGENTS_RUNTIME_DIR")
+        // No worker socket of the session running the tests, as one on a
+        // room is told: what is read before the node here stands would
+        // be read from the node the tests run under.
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .stdin(Stdio::null());
     command
 }
