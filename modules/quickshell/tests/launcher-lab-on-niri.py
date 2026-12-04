@@ -179,9 +179,12 @@ def said_of(
     """Say a place's openings: presented, split at the shell's swap, and the longest stall.
 
     The longest stall is the longest the shell's thread held a key back, from the ask until
-    the opening was usable, so a fill that moves its work after its frame shows here, where
-    its presented time doesn't. Those left out, as still unusable when the lab asked, are
-    the slowest, so how many is said beside it, lest a side losing more look the faster.
+    the opening's watch ended: 800 ms from its first frame with the thread calm, or the first
+    key or the closing once it was usable (launcher/Felt.js). So a fill that moves its work
+    after its frame shows here, where its presented time doesn't, and a figure from before
+    the watch, which ended as the opening was usable, isn't one to hold against these. Those
+    left out, as still unusable when the lab asked, are the slowest, so how many is said
+    beside it, lest a side losing more look the faster.
     """
     niri = [whole - shell for whole, shell in zip(presented, took, strict=True)]
     # Of how many, as one not usable in time says none and would leave the rest's median.

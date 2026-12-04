@@ -7,6 +7,8 @@
   while one not asked is replaced whole, a kind with none is known to hold none once answered, a
   whole answer after a gap lets go what went in it, one whole only of some keys lets go only those
   that went, a handler of a told change reads when its line was heard while one of a watch's
-  whole answer, or one it put off, reads none, and a connection the shell lets go with an ask in
-  flight is said let go, as information rather than a warning
+  whole answer, or one it put off, reads none, a line heard while the launcher listens is noted
+  by its daemon, its parsing and comparing inside its hearing, and one heard otherwise isn't, and
+  a connection the shell lets go with an ask in flight is said let go, as information rather than
+  a warning
 ''

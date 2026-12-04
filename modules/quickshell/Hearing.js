@@ -81,6 +81,39 @@ function putOff(kept) {
     return kept.tell;
 }
 
+// What hearing each line took of the shell's thread while an opening is
+// felt, as spans `{ name, from, to }` on KeyTimes' clock, so the opening's
+// longest stall says whose lines it was hearing (launcher/Pacing.js's
+// stallSpent). In 16 of Joel's 54 openings from 3 to 4 Dec 2026 the
+// thread ran 60 to 219 ms the journal couldn't name, 116 ms or more after
+// the ask, and nothing timed a line: parsed and compared in Qt's engine, a
+// megabyte of them costs about 35 and 75 ms. Noted only while the launcher
+// listens, so a line heard otherwise reads no clock for it, and no more
+// than `NOTED_MOST` an opening, so a daemon that floods can't grow it.
+const noting = { on: false, spans: [] };
+const NOTED_MOST = 512;
+
+function listening() {
+    return noting.on;
+}
+
+// Listens from now, or no longer, giving the spans noted until now.
+function listen(on) {
+    const spans = noting.spans;
+    noting.on = on === true;
+    noting.spans = [];
+    return spans;
+}
+
+// `what` of a line from the daemon `by` ran from `from` to `to`: its
+// "hearing" whole, and inside it its "parsing" and its "comparing" with
+// what's held (Daemon.qml's said, hear and took).
+function noted(what, by, from, to) {
+    if (noting.on && noting.spans.length < NOTED_MOST) {
+        noting.spans.push({ name: `${what} a line from ${by}`, from, to });
+    }
+}
+
 // How many lines the shell read from each daemon, over every connection
 // it holds to it, and how long they were, by the daemon's name, since the
 // launcher's census last said so. Every line is parsed whole into strings,
