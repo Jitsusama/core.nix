@@ -211,15 +211,25 @@ function seenRunning(begun, running, listed) {
 
 // `begun` without those whose pi said it ended since it was begun, among
 // `ending` as Sessions.qml lists the sessions here that closed this boot
-// (each `{ presence, changed }`, in milliseconds), since a pi that ends
-// as it starts, as with a model it can't find, never says it runs, and
-// its mark would keep its session from being begun again for begunFor
-// (1OGSE7's round on #8040). One that closed before it was begun keeps
-// its mark. The same object when none has.
+// (each `{ presence }`), since a pi that ends as it starts, as with a
+// model it can't find, never says it runs, and its mark would keep its
+// session from being begun again for begunFor (1OGSE7's round on #8040).
+// The node keeps one record for each session, so a closing is the begun
+// pi's only when the process its presence names started after the mark
+// (its owner's startedAt, in milliseconds): a stale presence closing, or
+// its record touched, after a session is begun past it says nothing of
+// the new pi (1OGSE7's round on #8043). One whose presence names no
+// start keeps its mark. The same object when none has.
 function seenEnded(begun, ending) {
     const ids = Object.keys(begun ?? {});
     return without(begun, ids.filter(id => ending.some(entry =>
-        entry.presence?.session === id && entry.changed >= begun[id])));
+        entry.presence?.session === id && startedSince(entry.presence, begun[id]))));
+}
+
+// Whether the process `presence` names started at `at` or after.
+function startedSince(presence, at) {
+    const started = presence?.owner?.startedAt;
+    return Number.isInteger(started) && started >= at;
 }
 
 // `begun` without `gone`, or `begun` itself when `gone` is empty, so
