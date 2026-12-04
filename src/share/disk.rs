@@ -44,6 +44,64 @@ const LOCK_RETRY: Duration = Duration::from_millis(25);
 /// as the harness takes it.
 const LOCK_STALE: Duration = Duration::from_secs(30);
 
+/// How many copies from one machine stand beside one file, each under a
+/// name of its own. One more is written over the last of them.
+pub const BESIDE_AT_MOST: usize = 16;
+
+/// How much of a copy beside is read at once to tell it from another.
+const TOLD_APART_BY: usize = 64 << 10;
+
+/// Where a copy from another machine is beside a shared file, and how it
+/// came to be there.
+#[derive(Debug)]
+pub struct Beside {
+    /// The copy, named as a file of the quest.
+    pub at: Shared,
+    /// How it was put there.
+    pub put: Put,
+}
+
+/// How a copy was put beside a shared file ([`Quest::put_beside`]).
+#[derive(Debug)]
+pub enum Put {
+    /// A copy already beside holds all of it, so nothing was written.
+    Held,
+    /// Written over a copy it begins with, so nothing that one held went.
+    Over,
+    /// Written over a copy that couldn't be read, for this.
+    Unread(io::Error),
+    /// Written under a name no copy stood at.
+    Anew,
+    /// Written over the last copy, each name holding another.
+    Last,
+}
+
+impl Put {
+    /// Whether a copy lands as this rather than as `other`, found at an
+    /// earlier name: over one it only adds to before one unread, either
+    /// before a new name, and over the last only where none of those is.
+    fn before(&self, other: &Self) -> bool {
+        let rank = |put: &Self| match put {
+            Self::Held => 0,
+            Self::Over => 1,
+            Self::Unread(_) => 2,
+            Self::Anew => 3,
+            Self::Last => 4,
+        };
+        rank(self) < rank(other) || matches!((self, other), (Self::Last, Self::Last))
+    }
+}
+
+/// How a copy beside stands against one coming to be put beside it.
+enum Stands {
+    /// It holds all the coming one does: the same, or beginning with it.
+    Holds,
+    /// The coming one begins with it, and so holds all it does.
+    Begins,
+    /// Each holds what the other doesn't.
+    Apart,
+}
+
 impl Quest {
     /// Where shared file `shared` is, so long as nothing on the way there
     /// from the quest's own folder is a link: neither the file nor a folder
@@ -165,83 +223,119 @@ impl Quest {
         }
     }
 
-    /// What `machine`'s copy put beside `shared` ([`Self::write_beside`])
-    /// holds as it crossed, its text marked again as `shared`'s own is,
-    /// or `None` if none is there. Its own name says nothing of how it
-    /// was written, so it is read as the file it was put beside.
-    pub fn content_beside(&self, shared: &Shared, machine: &str) -> io::Result<Option<Content>> {
-        let at = Shared {
-            place: shared.place,
-            path: theirs_beside(&shared.path, machine),
-        };
-        let Some(path) = self.unlinked(&at)? else {
-            return Ok(None);
-        };
-        match fs::read(path) {
-            Ok(bytes) if translates(shared) => Ok(Some(content(&portable(&bytes, &self.home)))),
-            Ok(bytes) => Ok(Some(content(&bytes))),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        }
+    /// What each of `machine`'s copies put beside `shared`
+    /// ([`Self::put_beside`]) holds as it crossed, by its name, its text
+    /// marked again as `shared`'s own is. Its own name says nothing of
+    /// how it was written, so it is read as the file it was put beside.
+    /// One that can't be read, or is reached through a link, is left out.
+    pub fn copies_beside(&self, shared: &Shared, machine: &str) -> Vec<(String, Content)> {
+        names_beside(&shared.path, machine)
+            .filter_map(|path| {
+                let at = Shared {
+                    place: shared.place,
+                    path,
+                };
+                let bytes = fs::read(self.unlinked(&at).ok()??).ok()?;
+                let held = if translates(shared) {
+                    content(&portable(&bytes, &self.home))
+                } else {
+                    content(&bytes)
+                };
+                Some((at.path, held))
+            })
+            .collect()
     }
 
-    /// Whether the copy from `machine` beside `shared` holds `body` as it
-    /// would be written there, its places named as this machine names
-    /// them: compared as written, since marking it again for a hash isn't
+    /// Puts what crossed from `machine` for a shared file beside this
+    /// end's own, answering where and how. A copy from an earlier clash
+    /// is the only one of what it holds once its end took this end's up,
+    /// so it is written over only by one that begins with it, and so
+    /// holds all it did, or where it can't be read; any other copy goes
+    /// under the next of [`names_beside`] no copy stands at, and over the
+    /// last where one stands at each. One a copy beside already holds,
+    /// being the same or beginning it, isn't written at all.
+    ///
+    /// Its places are written as this machine names them, as the file's
+    /// own would be, and it is told from the copies beside as written:
+    /// a copy's name ends in the machine's, so it can't say by itself
+    /// that its text names places, and marking it again for a hash isn't
     /// always the way back to what crossed.
-    pub fn holds_beside(&self, shared: &Shared, machine: &str, body: &[u8]) -> io::Result<bool> {
-        let at = Shared {
-            place: shared.place,
-            path: theirs_beside(&shared.path, machine),
-        };
-        let Some(path) = self.unlinked(&at)? else {
-            return Ok(false);
-        };
-        let written = translates(shared).then(|| local(body, &self.home));
-        let body = written.as_deref().unwrap_or(body);
-        // Told apart by length first, so a large copy that differs isn't
-        // read beside the body already held.
-        let read = fs::metadata(&path).and_then(|held| {
-            if u64::try_from(body.len()).is_ok_and(|len| len == held.len()) {
-                fs::read(&path).map(Some)
-            } else {
-                Ok(None)
-            }
-        });
-        match read {
-            Ok(bytes) => Ok(bytes.is_some_and(|bytes| bytes == body)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-            Err(error) => Err(error),
-        }
-    }
-
-    /// Writes what crossed from `machine` for a shared file beside this
-    /// end's own, under [`theirs_beside`]'s name, over any copy an earlier
-    /// clash left there, answering where. Its places are written as this
-    /// machine names them, as the file's own would be: the copy's name
-    /// ends in the machine's, so it can't say by itself that its text
-    /// names places.
-    pub fn write_beside(
+    pub fn put_beside(
         &self,
         shared: &Shared,
         machine: &str,
         body: &[u8],
         mode: Option<u32>,
-    ) -> io::Result<Shared> {
-        let at = Shared {
-            place: shared.place,
-            path: theirs_beside(&shared.path, machine),
-        };
-        // Its owner may always read it, so it is never asked, written and
-        // told again for being unreadable.
-        let mode = mode.or(self.mode_of(&at)?).map(|mode| mode | 0o600);
-        if translates(shared) {
-            self.write(&at, Some(&local(body, &self.home)), mode)?;
-        } else {
-            self.write(&at, Some(body), mode)?;
+    ) -> io::Result<Beside> {
+        let written = translates(shared).then(|| local(body, &self.home));
+        let body = written.as_deref().unwrap_or(body);
+        let mut to: Option<Beside> = None;
+        for path in names_beside(&shared.path, machine) {
+            let at = Shared {
+                place: shared.place,
+                path,
+            };
+            let put = match self.unlinked(&at)? {
+                // Nothing is read or written through a link.
+                None => Put::Last,
+                Some(path) => match stands_against(&path, body) {
+                    Ok(Some(Stands::Holds)) => Put::Held,
+                    Ok(Some(Stands::Begins)) => Put::Over,
+                    Ok(Some(Stands::Apart)) => Put::Last,
+                    Ok(None) => Put::Anew,
+                    Err(error) => Put::Unread(error),
+                },
+            };
+            if to.as_ref().is_none_or(|found| put.before(&found.put)) {
+                to = Some(Beside { at, put });
+            }
         }
-        Ok(at)
+        let Some(beside) = to else {
+            return Err(io::Error::other("no name for a copy beside"));
+        };
+        if !matches!(beside.put, Put::Held) {
+            // Its owner may always read it, so it is never asked, written
+            // and told again for being unreadable.
+            let mode = mode.or(self.mode_of(&beside.at)?).map(|mode| mode | 0o600);
+            self.write(&beside.at, Some(body), mode)?;
+        }
+        Ok(beside)
     }
+}
+
+/// The names `machine`'s copies beside the file at `path` go under, in
+/// turn: [`theirs_beside`]'s, then that with `.2`, `.3` and so on after
+/// it, [`BESIDE_AT_MOST`] in all. None of them crosses back.
+fn names_beside(path: &str, machine: &str) -> impl Iterator<Item = String> {
+    let first = theirs_beside(path, machine);
+    (1..=BESIDE_AT_MOST).map(move |nth| match nth {
+        1 => first.clone(),
+        nth => format!("{first}.{nth}"),
+    })
+}
+
+/// How the copy beside at `path` stands against `body`, coming to be put
+/// beside as it would be written, or nothing where none is there. They
+/// are told apart a piece at a time, so a large copy that differs isn't
+/// read whole beside the body already held.
+fn stands_against(path: &Path, body: &[u8]) -> io::Result<Option<Stands>> {
+    let mut file = match fs::File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let held = file.metadata()?.len();
+    let both = usize::try_from(held).map_or(body.len(), |held| held.min(body.len()));
+    let mut piece = vec![0; both.min(TOLD_APART_BY)];
+    for part in body[..both].chunks(TOLD_APART_BY) {
+        let piece = &mut piece[..part.len()];
+        file.read_exact(piece)?;
+        if piece != part {
+            return Ok(Some(Stands::Apart));
+        }
+    }
+    let holds = u64::try_from(body.len()).is_ok_and(|len| len <= held);
+    Ok(Some(if holds { Stands::Holds } else { Stands::Begins }))
 }
 
 /// Whether a file's text names places, and so crosses with its home
@@ -489,17 +583,21 @@ mod tests {
     fn a_copy_beside_names_places_as_this_machine_does() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let quest = Quest::new(dir.path().join("record"), PathBuf::from("/Users/jsama"));
-        let at = quest
-            .write_beside(
-                &record("README.md"),
-                "skiff",
-                b"cwd: \x01home\x01/src\n",
-                None,
-            )
-            .expect("written beside");
+        let put = |body: &[u8]| {
+            quest
+                .put_beside(&record("README.md"), "skiff", body, None)
+                .expect("put beside")
+        };
+        let beside = put(b"cwd: \x01home\x01/src\n");
         assert_eq!(
-            at.path, "README.md.from-skiff",
+            beside.at.path, "README.md.from-skiff",
             "named for where it came from"
+        );
+        assert!(matches!(beside.put, Put::Anew), "{beside:?}");
+        let again = put(b"cwd: \x01home\x01/src\n");
+        assert!(
+            matches!(again.put, Put::Held) && again.at.path == beside.at.path,
+            "told from the one beside as written, so it is held: {again:?}"
         );
         assert_eq!(
             fs::read_to_string(quest.record.join("README.md.from-skiff")).expect("read"),
@@ -508,7 +606,7 @@ mod tests {
         );
         let mark = b"\x01home\x01";
         quest
-            .write_beside(&record("attachments/a.md"), "skiff", mark, None)
+            .put_beside(&record("attachments/a.md"), "skiff", mark, None)
             .expect("an attachment written beside");
         assert_eq!(
             fs::read(quest.record.join("attachments/a.md.from-skiff")).expect("read"),

@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use super::aside::{Filesystem, Mover, aside};
 use super::clones::{Clone, Cloning};
+use super::disk::{BESIDE_AT_MOST, Put};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, lasting, shared_of,
@@ -623,10 +624,11 @@ pub struct Exchange {
     /// this link, by quest and file, so another hash of it said and missed
     /// again isn't told again until a copy of it is taken.
     told_untrue: BTreeSet<(String, String)>,
-    /// The hash of each copy of the other end's put beside this end's,
-    /// by quest and file, so one still beside isn't asked again though
-    /// its text, read back, names places otherwise.
-    beside_as: BTreeMap<(String, String), Option<String>>,
+    /// The hash of the last copy of the other end's put beside this
+    /// end's, and the name it is beside under, by quest and file, so one
+    /// still beside isn't asked again though its text, read back, names
+    /// places otherwise.
+    beside_as: BTreeMap<(String, String), (Option<String>, String)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, and of this end's copy that stands over it, by quest and
     /// file: said again as it is, as by a worker that settles the two
@@ -1105,13 +1107,12 @@ impl Exchange {
                 continue;
             }
             // A copy put beside and since taken away is asked again.
-            let there = quest
-                .content_beside(&shared, &self.other)
-                .ok()
-                .flatten()
-                .map(|content| content.hash);
-            let beside_it = there.is_some()
-                && (there == theirs.hash || self.beside_as.get(&file) == Some(&theirs.hash));
+            let there = quest.copies_beside(&shared, &self.other);
+            let put = self.beside_as.get(&file);
+            let beside_it = there.iter().any(|(name, held)| {
+                Some(&held.hash) == theirs.hash.as_ref()
+                    || put.is_some_and(|(hash, at)| *hash == theirs.hash && at == name)
+            });
             // So is one this end's copy already stands over.
             if beside_it || self.stands_yet(&file, theirs, &ledger) {
                 beside.insert(key.clone(), theirs.version.clone());
@@ -3884,8 +3885,9 @@ impl Exchange {
     }
 
     /// Puts the other end's copy of `key` of quest `id`, `body` at `mode`,
-    /// beside this end's and tells of it, unless the copy already beside
-    /// holds it, so a copy is told of once.
+    /// beside this end's and tells of it, unless a copy already beside
+    /// holds it, so a copy is told of once. A copy from an earlier clash
+    /// stays as it is unless this one begins with it ([`Quest::put_beside`]).
     fn put_beside(
         &mut self,
         (id, key): (&str, &str),
@@ -3894,25 +3896,32 @@ impl Exchange {
         theirs: &State,
         (body, mode): (&[u8], Option<u32>),
     ) -> io::Result<()> {
-        // One beside that can't be read, as one made unreadable while its
-        // clash is settled, holds nothing known, so the copy is written
-        // over it, made readable.
-        let holds = quest
-            .holds_beside(shared, &self.other, body)
-            .unwrap_or_else(|error| {
-                said!(
-                    "reading the copy from {} beside {} of {id}: {error}, so it is written over",
-                    self.other,
-                    crate::declared::controls_escaped(key),
-                );
-                false
-            });
-        if !holds {
-            let theirs_at = quest.write_beside(shared, &self.other, body, mode)?;
-            self.kept_beside(id, key, &theirs_at.path);
+        let beside = quest.put_beside(shared, &self.other, body, mode)?;
+        match &beside.put {
+            Put::Held | Put::Over | Put::Anew => {}
+            // One beside that can't be read, as one made unreadable while
+            // its clash is settled, holds nothing known, so the copy is
+            // written over it, made readable.
+            Put::Unread(error) => said!(
+                "reading the copy from {} beside {} of {id}: {error}, so it is written over",
+                self.other,
+                crate::declared::controls_escaped(key),
+            ),
+            Put::Last => said!(
+                "{BESIDE_AT_MOST} copies from {} stand beside {} of {id}, so the last of them, \
+                 {}, is written over",
+                self.other,
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(&beside.at.path),
+            ),
         }
-        self.beside_as
-            .insert((id.to_owned(), key.to_owned()), theirs.hash.clone());
+        if !matches!(beside.put, Put::Held) {
+            self.kept_beside(id, key, &beside.at.path);
+        }
+        self.beside_as.insert(
+            (id.to_owned(), key.to_owned()),
+            (theirs.hash.clone(), beside.at.path),
+        );
         Ok(())
     }
 
@@ -7337,9 +7346,16 @@ mod tests {
             "the settler's longer copy stands and reaches the other end"
         );
         assert_eq!(
-            kestrel.read(&theirs_beside(plan, "skiff")).as_deref(),
+            kestrel
+                .read(&format!("{}.2", theirs_beside(plan, "skiff")))
+                .as_deref(),
             Some("there\nmore\n"),
             "the other's, though it only begins the settler's, is kept beside"
+        );
+        assert_eq!(
+            kestrel.read(&theirs_beside(plan, "skiff")),
+            Some(at(&kestrel)),
+            "under a name of its own, the earlier copy beside left as it is"
         );
     }
 
@@ -10656,6 +10672,83 @@ mod tests {
         assert_eq!(told.len(), 2, "and told of once more: {told:?}");
     }
 
+    // A copy put beside is the only one of what its end wrote once that
+    // end takes this end's copy up, so a later copy written over it lost
+    // what nobody had read yet (#729 round 9 E). A later copy keeps the
+    // one name only where it begins with the earlier, and so holds all it
+    // held; any other goes beside under a name of its own.
+    #[test]
+    fn a_later_copy_beside_is_never_written_over_an_earlier_it_doesnt_hold() {
+        const PLANNED: &str = "plans/PLAN-20261204-LATERC.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write(PLANNED, "# Planned\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        let mut told = Vec::new();
+        let mut apart = |skiffs: &str, kestrels: &str| {
+            skiff.write(PLANNED, skiffs);
+            kestrel.write(PLANNED, kestrels);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+                told.extend(near.findings());
+            }
+            told.len()
+        };
+        let first = theirs_beside(PLANNED, "kestrel");
+        let second = format!("{first}.2");
+
+        assert_eq!(apart("# Skiff's first\n", "# Kestrel's first\n"), 1);
+        assert_eq!(
+            skiff.read(&first).as_deref(),
+            Some("# Kestrel's first\n"),
+            "the worker's copy is beside skiff's"
+        );
+        assert_eq!(
+            kestrel.read(PLANNED).as_deref(),
+            Some("# Skiff's first\n"),
+            "and the worker took skiff's up, so what it wrote is beside skiff's alone"
+        );
+
+        assert_eq!(apart("# Skiff's second\n", "# Kestrel's second\n"), 2);
+        assert_eq!(
+            skiff.read(&first).as_deref(),
+            Some("# Kestrel's first\n"),
+            "a later copy that doesn't hold the first leaves it as it is"
+        );
+        assert_eq!(
+            skiff.read(&second).as_deref(),
+            Some("# Kestrel's second\n"),
+            "and goes beside under a name of its own"
+        );
+        assert!(
+            kestrel.read(&second).is_none() && kestrel.read(&first).is_none(),
+            "neither name crosses back"
+        );
+
+        // One that begins with a copy beside holds all it held, so it is
+        // written over that one, and one a copy beside begins with adds
+        // nothing, so it is neither written nor told.
+        let longer = "# Kestrel's second\nand more\n";
+        assert_eq!(apart("# Skiff's third\n", longer), 3);
+        assert_eq!(
+            skiff.read(&second).as_deref(),
+            Some(longer),
+            "a copy that only adds to one beside takes its name"
+        );
+        assert_eq!(apart("# Skiff's fourth\n", "# Kestrel's first\n"), 3);
+        assert_eq!(apart("# Skiff's fifth\n", "# Kestrel's second\n"), 3);
+        assert_eq!(skiff.read(&second).as_deref(), Some(longer), "it stands");
+        let third = skiff.read(&format!("{first}.3"));
+        assert_eq!(third, None, "and no third name is taken");
+    }
+
     // A worker's copy written apart and put beside this end's is told of
     // once, even naming a place in its home, which the copy beside names
     // as this machine does: told every minute on 3 Dec (WCJQSG 506d277f),
@@ -10698,7 +10791,12 @@ mod tests {
         );
         assert_eq!(told.len(), 1, "and told of once: {told:?}");
 
-        // Written apart again, the new copy is put beside and told anew.
+        // Written apart again, the new copy is put beside and told anew,
+        // under a name of its own, the first one holding what it doesn't.
+        let (second, third) = (
+            format!("{}.2", theirs_beside(PLANNED, "kestrel")),
+            format!("{}.3", theirs_beside(PLANNED, "kestrel")),
+        );
         skiff.write(PLANNED, "# Planned on skiff again\n");
         kestrel.write(PLANNED, &format!("again {}", at(&kestrel)));
         for _ in 0..4 {
@@ -10706,7 +10804,7 @@ mod tests {
             told.extend(near.findings());
         }
         assert_eq!(
-            skiff.read(&theirs_beside(PLANNED, "kestrel")),
+            skiff.read(&second),
             Some(format!("again {}", at(&skiff))),
             "the worker's new copy is beside skiff's"
         );
@@ -10716,7 +10814,7 @@ mod tests {
         // otherwise, isn't asked again while it is beside, nor told again
         // on the next link.
         skiff.write(PLANNED, "# Planned on skiff a third time\n");
-        kestrel.write(PLANNED, &at(&skiff));
+        kestrel.write(PLANNED, &format!("third {}", at(&skiff)));
         kestrel.exchange(&skiff).look().expect("kestrel looks");
         let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
         let said: BTreeMap<String, State> = ledger
@@ -10730,15 +10828,15 @@ mod tests {
             told.extend(near.findings());
         }
         assert_eq!(
-            skiff.read(&theirs_beside(PLANNED, "kestrel")),
-            Some(at(&skiff)),
+            skiff.read(&third),
+            Some(format!("third {}", at(&skiff))),
             "the copy naming skiff's home is beside"
         );
         assert_eq!(told.len(), 3, "and told of once: {told:?}");
         a_copy_beside_is_asked_again_only_once_taken_away(
             (&skiff, &kestrel),
             &mut near,
-            PLANNED,
+            (PLANNED, &third),
             &said,
         );
     }
@@ -11336,13 +11434,10 @@ mod tests {
         let (long, ours) = (many("tern"), many("skiff"));
         assert!(long.len() > 1 << 18, "the long README is past the bound");
         takes(&long, 2);
-        let beside = || {
-            skiff
-                .read(&theirs_beside("README.md", "tern"))
-                .map(|readme| readme.len())
-        };
+        let first = theirs_beside("README.md", "tern");
+        let beside = |name: &str| skiff.read(name).map(|readme| readme.len());
         assert_eq!(
-            (skiff.read("README.md"), beside()),
+            (skiff.read("README.md"), beside(&first)),
             (Some(short), Some(long.len())),
             "a worker's long README adds nothing to skiff's, and is kept beside it"
         );
@@ -11351,10 +11446,11 @@ mod tests {
         skiff.write("README.md", &ours);
         let room = readme_of(&[old.clone(), session_of("late", "tern")]);
         takes(&room, 3);
+        let second = format!("{first}.2");
         assert_eq!(
-            (skiff.read("README.md").map(|readme| readme.len()), beside()),
-            (Some(ours.len()), Some(room.len())),
-            "nor is a short one merged into a long README of skiff's"
+            (beside("README.md"), beside(&second), beside(&first)),
+            (Some(ours.len()), Some(room.len()), Some(long.len())),
+            "nor is a short one merged into a long README of skiff's: it goes beside too"
         );
     }
 
@@ -11443,13 +11539,13 @@ mod tests {
     }
 
     /// Shows the copy of `planned` `kestrel` said in `said`, put beside
-    /// `skiff`'s over `near`, isn't asked again while it is beside nor told again on a new
+    /// `skiff`'s as `beside` over `near`, isn't asked again while it is beside nor told again on a new
     /// link, and is asked again once it is taken away; and that, put back,
     /// the copy coming on another link isn't written beside nor told again.
     fn a_copy_beside_is_asked_again_only_once_taken_away(
         (skiff, kestrel): (&Machine, &Machine),
         near: &mut Exchange,
-        planned: &str,
+        (planned, beside): (&str, &str),
         said: &BTreeMap<String, State>,
     ) {
         assert_eq!(said.len(), 1, "kestrel said its copy: {said:?}");
@@ -11475,11 +11571,7 @@ mod tests {
         }
         assert!(told.is_empty(), "linked anew, not told again: {told:?}");
 
-        let beside_at = skiff
-            .places
-            .quests
-            .join(QUEST)
-            .join(theirs_beside(planned, "kestrel"));
+        let beside_at = skiff.places.quests.join(QUEST).join(beside);
         let beside = fs::read(&beside_at).expect("beside");
         fs::remove_file(&beside_at).expect("the copy beside taken away");
         let wants = near.hear(holds()).expect("skiff hears it said again");
@@ -11625,7 +11717,8 @@ mod tests {
         assert!(far.is_untrue(&(QUEST.to_owned(), key.clone()), &holding(b"the sums\n")));
         let file = (QUEST.to_owned(), key.clone());
         assert!(far.told_untrue.contains(&file), "its miss was told");
-        far.beside_as.insert(file, holding(b"the sums\n").hash);
+        let beside = (holding(b"the sums\n").hash, String::new());
+        far.beside_as.insert(file, beside);
         let ledgers = heron.places.ledgers();
         far.stop(&ledgers, QUEST, "stopped").expect("stopped");
         let of_it = |(quest, _): &(String, String)| quest == QUEST;
