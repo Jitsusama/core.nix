@@ -3212,6 +3212,13 @@ pub(super) mod tests {
             "\"\u{9B0}\u{9BC}\u{9C1}\u{981}\\u{200d}\\u{9cd}\u{9AF}\"",
             "a joiner before a fourth mark spells nothing kept, so both are codes"
         );
+        // The council on #779, its second round: a joiner kept between
+        // marks starts no new count.
+        assert_eq!(
+            one_line("\u{915}\u{94D}\u{200D}\u{94D}\u{200D}\u{94D}\u{200D}\u{94D}"),
+            "\"\u{915}\u{94D}\u{200D}\u{94D}\u{200D}\u{94D}\\u{200d}\\u{94d}\"",
+            "marks either side of a kept joiner count as one pile"
+        );
     }
 
     // #646 F26 and look C: a letter Unicode joins to what follows it, as
@@ -3220,19 +3227,19 @@ pub(super) mod tests {
     #[test]
     fn what_joins_what_follows_it_never_ends_what_is_kept() {
         assert_eq!(
-            one_line("\u{D4E}\u{D15}"),
-            "\"\u{D4E}\u{D15}\"",
-            "a dot reph before a letter of its own script is kept"
+            one_line("\u{D15}\u{D3E}\u{D4E}\u{D2F}"),
+            "\"\u{D15}\u{D3E}\u{D4E}\u{D2F}\"",
+            "a dot reph between letters of its own script is kept"
         );
         assert_eq!(
             one_line("tern\u{D4E}; \u{D4E} x"),
             r#""tern\u{d4e}; \u{d4e} x""#,
             "at the end it would join our closing quote, and before a space the space"
         );
-        let most = "x".repeat(MOST_OF_A_REFUSAL - 1);
+        let most = "x".repeat(MOST_OF_A_REFUSAL - 2);
         assert_eq!(
-            one_line(&format!("{most}\u{D4E}\u{D15}")),
-            format!("\"{most}\"..."),
+            one_line(&format!("{most}\u{D15}\u{D4E}\u{D15}")),
+            format!("\"{most}\u{D15}\"..."),
             "cut from the letter it joins, it goes too"
         );
         let most = "x".repeat(MOST_OF_A_REFUSAL - 3);
@@ -3251,9 +3258,39 @@ pub(super) mod tests {
         // went as a code, so it stood raw against our backslash.
         assert_eq!(
             one_line("\u{D15}\u{D4D}\u{200D}\u{D4E}; \u{D15}\u{D4D}\u{200D}\u{D4E}\u{D15}"),
-            "\"\u{D15}\u{D4D}\\u{200d}\\u{d4e}; \u{D15}\u{D4D}\\u{200d}\u{D4E}\u{D15}\"",
+            "\"\u{D15}\u{D4D}\\u{200d}\\u{d4e}; \u{D15}\u{D4D}\\u{200d}\\u{d4e}\u{D15}\"",
             "a joiner before a letter that itself joins on is written as its code, \
-             whether that letter is kept or not"
+             and so is that letter, on a code"
+        );
+    }
+
+    // The council on #779, its second round: a letter that joins what
+    // follows it is given no cell, so kept straight after our opening
+    // quote, a space or a code it was drawn in that one's cell; and an
+    // emoji of one cell was widened onto our closing quote by a tone, as
+    // by a selector.
+    #[test]
+    fn what_takes_no_cell_of_its_own_is_kept_only_on_its_own_word() {
+        assert_eq!(
+            one_line("\u{D4E}\u{D15}; x\u{D4E}\u{D15}; \u{201D}\u{D4E}\u{D15}"),
+            "\"\\u{d4e}\u{D15}; x\\u{d4e}\u{D15}; \\u{201d}\\u{d4e}\u{D15}\"",
+            "a dot reph after our quote, a space, a letter of ours or a code is on \
+             no letter of its script"
+        );
+        assert_eq!(
+            one_line("\u{915}\u{D4E}\u{D15}"),
+            "\"\u{915}\\u{d4e}\u{D15}\"",
+            "nor is one after another script's letter"
+        );
+        assert_eq!(
+            one_line("\u{261D}\u{1F3FD}; \u{1F469}\u{1F3FD}"),
+            "\"\u{261D}\\u{1f3fd}; \u{1F469}\u{1F3FD}\"",
+            "a tone stays only on an emoji already two cells wide"
+        );
+        assert_eq!(
+            one_line("\u{231A}\u{FE0E}; \u{2764}\u{FE0E}"),
+            "\"\u{231A}\\u{fe0e}; \u{2764}\\u{fe0e}\"",
+            "the selector for a text drawing spells nothing, on either"
         );
     }
 
@@ -3273,10 +3310,20 @@ pub(super) mod tests {
                 <= unicode_segmentation::UNICODE_VERSION,
             "the toolchain reads Unicode {:?} and unicode-segmentation {:?}: a letter \
              new since then that joins what follows it would be kept raw before our \
-             closing quote, so move the crate, or have refusal.rs code what it \
-             doesn't know",
+             closing quote, so the toolchain waits for a release of the crate that \
+             reads as much",
             char::UNICODE_VERSION,
             unicode_segmentation::UNICODE_VERSION
+        );
+        // Nor can tables that don't know a letter say it takes no cell.
+        assert!(
+            char::UNICODE_VERSION <= unicode_width::UNICODE_VERSION,
+            "the toolchain reads Unicode {:?} and unicode-width {:?}: a letter new \
+             since then that a terminal gives no cell would be kept raw after what \
+             is ours, so the toolchain waits for a release of the crate that reads \
+             as much",
+            char::UNICODE_VERSION,
+            unicode_width::UNICODE_VERSION
         );
         for each in (0..=0x0010_FFFF).filter_map(char::from_u32) {
             for said in [
@@ -3323,9 +3370,10 @@ pub(super) mod tests {
     // The council on #779: the sweep above never puts a character after a
     // letter of its own script, the one place this quoting keeps what
     // main coded, and it asks the tables the code itself asks. Here each
-    // character follows a letter of its script, and what is rawer than
-    // main is judged by tables the code's joining isn't asked of: which
-    // marks Unicode lets an identifier hold, and a terminal's cells.
+    // character follows a letter of its script, or stands before one
+    // after what is ours, and what goes rawer than main is held to the
+    // marks Unicode lets an identifier hold: the rule refusal.rs keeps a
+    // mark by, so this pins that rule and doesn't prove it the right one.
     #[test]
     fn only_a_scripts_own_spelling_marks_go_rawer_than_main_quoted_them() {
         use unicode_normalization::char::is_combining_mark;
@@ -3337,7 +3385,6 @@ pub(super) mod tests {
         for each in every() {
             let script = each.script();
             if each.is_alphabetic()
-                && each.identifier_allowed()
                 && !is_combining_mark(each)
                 && unicode_width::UnicodeWidthChar::width(each).is_some_and(|cells| cells > 0)
                 && !matches!(script, Script::Common | Script::Inherited | Script::Unknown)
@@ -3353,6 +3400,8 @@ pub(super) mod tests {
             for said in [
                 format!("{letter}{each}"),
                 format!("x {letter}{each}{letter}"),
+                format!("{each}{letter}"),
+                format!("x{each}{letter} {each}{letter}"),
             ] {
                 let ours = one_line(&said);
                 let joined = ours.graphemes(true).find(|drawn| {
