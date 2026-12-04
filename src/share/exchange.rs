@@ -6877,15 +6877,29 @@ mod tests {
     // ask's wait ran from when it was asked, whatever came meanwhile. It
     // runs from the last answer the other end gave to any ask of this
     // end's, so an end still answering loses no turn, and one silent for
-    // the whole wait does, as before.
+    // the whole wait does, as before. An ask made since the last answer
+    // waits its own time through, and a piece is an answer as a file is,
+    // late and with every turn taken or not.
     #[test]
     fn an_ask_keeps_its_turn_while_the_other_end_still_answers() {
+        const SMALL: &str = "QEST-20261122-WRENAA";
+        const LARGE: &str = "record/attachments/0-large.bin";
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         skiff.write("README.md", "# Many\n");
         for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        let large = vec![b'l'; usize::try_from(2 * PIECE).expect("two pieces fit")];
+        fs::write(
+            skiff
+                .places
+                .quests
+                .join(QUEST)
+                .join("attachments/0-large.bin"),
+            large,
+        )
+        .expect("a large file written");
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -6911,11 +6925,49 @@ mod tests {
             "no ask gives its turn up while the other end still answers"
         );
 
-        let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        // Another quest is asked for a while after that answer came.
+        std::thread::sleep(Duration::from_millis(5));
+        let after = Instant::now();
+        let small = skiff.places.quests.join(SMALL);
+        fs::create_dir_all(&small).expect("made");
+        fs::write(small.join("README.md"), "# Small\n").expect("written");
+        share(&skiff, SMALL);
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        let newest = (SMALL.to_owned(), README.to_owned());
+        assert!(far.wanted.contains_key(&newest), "the small quest is asked");
+        let later = far.ask_in_turn_at(after + ANSWERED_WITHIN);
         assert_eq!(
             (asked(&later).len(), far.unanswered.len()),
             (ASKED_AT_ONCE, ASKED_AT_ONCE),
-            "silent for the whole wait, each does, and the next are asked"
+            "silent for the whole wait, each asked before gives its turn up"
+        );
+        assert!(
+            far.wanted.contains_key(&newest),
+            "but not one asked since, whose own wait isn't through"
+        );
+
+        // The large file's first piece comes late, its turn gone and every
+        // turn taken: it waits for one, and counts as an answer still.
+        assert!(
+            far.unanswered
+                .contains(&(QUEST.to_owned(), LARGE.to_owned()))
+        );
+        let since = far.wanted.values().copied().max().expect("asked");
+        let piece = Say::Want {
+            quest: QUEST.to_owned(),
+            file: LARGE.to_owned(),
+            at: Some(0),
+        };
+        for answer in near.hear(piece).expect("skiff hears") {
+            far.hear(answer).expect("kestrel hears");
+        }
+        let still = far.ask_in_turn_at(since + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&still).len(), far.unanswered.len()),
+            (0, ASKED_AT_ONCE - 1),
+            "a late piece keeps the turns of the rest as a file does"
         );
     }
 
