@@ -2931,23 +2931,54 @@ fn big_folder() -> bool {
 /// worth still lets a 6 MB folder go up for five parts.
 pub const RUN_FOLDERS_AT_MOST: u64 = 3 * FOLDER_AT_MOST;
 
+/// The most a run's tarballs carry up again, to builders after the first
+/// that took them, apart from [`RUN_FOLDERS_AT_MOST`]: counted in the
+/// same total, a resend near the run's cap refused it and kept on this
+/// machine a build that a run of five 6 MB parts had room for. As much
+/// again lets each of those five parts go up once more.
+pub const RESENDS_AT_MOST: u64 = RUN_FOLDERS_AT_MOST;
+
+/// What a run's tarballs may carry up together, and what they are in its
+/// words.
+#[derive(Clone, Copy)]
+struct Allowance {
+    at_most: u64,
+    of: &'static str,
+}
+
+/// The allowance of a run's first sends.
+const FIRST_SENDS: Allowance = Allowance {
+    at_most: RUN_FOLDERS_AT_MOST,
+    of: "a run's folders",
+};
+
+/// The allowance of a run's resends.
+const RESENDS: Allowance = Allowance {
+    at_most: RESENDS_AT_MOST,
+    of: "a run's resends",
+};
+
 /// What this run's folder tarballs have sent up so far, across the threads
 /// its parts go in.
 static FOLDERS_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// What this run's folder tarballs have sent up again, to [`RESENDS`].
+static FOLDERS_RESENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Counts a folder's tarball of `size` going up into `total`, what this
-/// run's tarballs have sent, and says why it mustn't go, taking it back
-/// out of `total` then, or nothing where it may. It's added before it's
-/// judged, so two parts packing at once can't both pass beside a total
-/// neither has added to yet.
+/// run's tarballs have sent of `allowance`, and says why it mustn't go,
+/// taking it back out of `total` then, or nothing where it may. It's added
+/// before it's judged, so two parts packing at once can't both pass beside
+/// a total neither has added to yet.
 fn tarball_counted(
     total: &std::sync::atomic::AtomicU64,
+    allowance: Allowance,
     size: Option<u64>,
     big: bool,
 ) -> Option<String> {
     let adds = size.unwrap_or(0);
     let sent = total.fetch_add(adds, std::sync::atomic::Ordering::SeqCst);
-    let why = over_the_line(size, sent, big);
+    let why = over_the_line(size, sent, allowance, big);
     if why.is_some() {
         total.fetch_sub(adds, std::sync::atomic::Ordering::SeqCst);
     }
@@ -2962,7 +2993,7 @@ const TARBALL: &str = "folder.tgz";
 /// has `spent` the copy counted for it, or nothing where it may. `packed`
 /// counted its first send, and each builder sent it again takes it whole
 /// once more, so each such send counts against the run's
-/// [`RUN_FOLDERS_AT_MOST`] too, as a copy of its own. A try ssh says sent
+/// [`RESENDS_AT_MOST`], as a copy of its own. A try ssh says sent
 /// nothing, as a refused connect or host key is, spent nothing, so a
 /// builder restarting under a switch's takeback costs no copy, and a git
 /// tree's bundle, which `packed` never counted, isn't counted here.
@@ -2973,7 +3004,7 @@ fn resent(sending: &Sending, scratch: &Path, spent: bool) -> Option<String> {
         .as_deref()
         .filter(|bundle| spent && *bundle == tarball)?;
     let size = fs::metadata(bundle).ok().map(|file| file.len());
-    tarball_counted(&FOLDERS_SENT, size, big_folder()).map(|why| {
+    tarball_counted(&FOLDERS_RESENT, RESENDS, size, big_folder()).map(|why| {
         format!(
             "its tarball isn't sent to another builder: {why}; set {}={} to send it whole",
             BIG_FOLDER.0, BIG_FOLDER.1
@@ -2982,10 +3013,10 @@ fn resent(sending: &Sending, scratch: &Path, spent: bool) -> Option<String> {
 }
 
 /// Why a folder's tarball of `size` mustn't go up beside the `sent` this
-/// run's tarballs already carried, or nothing where it may. A size that
-/// couldn't be read is refused rather than taken as nothing, which would
-/// send a tarball of any size.
-fn over_the_line(size: Option<u64>, sent: u64, big: bool) -> Option<String> {
+/// run's tarballs already carried of `allowance`, or nothing where it may.
+/// A size that couldn't be read is refused rather than taken as nothing,
+/// which would send a tarball of any size.
+fn over_the_line(size: Option<u64>, sent: u64, allowance: Allowance, big: bool) -> Option<String> {
     let Some(size) = size else {
         return Some("its tarball's size couldn't be read".to_owned());
     };
@@ -2997,12 +3028,13 @@ fn over_the_line(size: Option<u64>, sent: u64, big: bool) -> Option<String> {
             sized(size),
             sized(FOLDER_AT_MOST)
         ))
-    } else if sent.saturating_add(size) > RUN_FOLDERS_AT_MOST {
+    } else if sent.saturating_add(size) > allowance.at_most {
         Some(format!(
-            "it packs to {}, past the {} a run's folders may send up from here \
-             beside the {} this run's already did",
+            "it packs to {}, past the {} {} may send up from here beside the {} \
+             this run's already did",
             sized(size),
-            sized(RUN_FOLDERS_AT_MOST),
+            sized(allowance.at_most),
+            allowance.of,
             sized(sent)
         ))
     } else {
@@ -3056,7 +3088,7 @@ fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<S
         )));
     }
     let size = fs::metadata(&tarball).ok().map(|file| file.len());
-    if let Some(why) = tarball_counted(&FOLDERS_SENT, size, big_folder()) {
+    if let Some(why) = tarball_counted(&FOLDERS_SENT, FIRST_SENDS, size, big_folder()) {
         let _ = fs::remove_file(&tarball);
         let instead = if whole {
             "give it as its git tree, `.` rather than `path:.`, to send its commits and changes, \
@@ -8304,7 +8336,11 @@ mod tests {
             (Some(1), run, false, false, "one past a run's cap"),
             (Some(1), run, true, true, "one past a run's cap, asked for"),
         ] {
-            assert_eq!(over_the_line(size, sent, big).is_none(), goes, "{case}");
+            assert_eq!(
+                over_the_line(size, sent, FIRST_SENDS, big).is_none(),
+                goes,
+                "{case}"
+            );
         }
     }
 
@@ -8318,13 +8354,13 @@ mod tests {
         let sends = RUN_FOLDERS_AT_MOST / FOLDER_AT_MOST;
         for send in 1..=sends {
             assert_eq!(
-                tarball_counted(&total, copy, false),
+                tarball_counted(&total, FIRST_SENDS, copy, false),
                 None,
                 "send {send} of {sends}"
             );
         }
         assert!(
-            tarball_counted(&total, copy, false).is_some(),
+            tarball_counted(&total, FIRST_SENDS, copy, false).is_some(),
             "one send past the cap"
         );
         assert_eq!(
@@ -8333,11 +8369,11 @@ mod tests {
             "the refused one isn't counted"
         );
         assert!(
-            tarball_counted(&total, Some(1), false).is_some(),
+            tarball_counted(&total, FIRST_SENDS, Some(1), false).is_some(),
             "the run is at its cap"
         );
         assert_eq!(
-            tarball_counted(&total, Some(1), true),
+            tarball_counted(&total, FIRST_SENDS, Some(1), true),
             None,
             "asked to send it whole"
         );
@@ -10868,10 +10904,11 @@ mod tests {
     }
 
     /// How a folder's tarball fares through `run`'s tries, each a line of
-    /// `tries` its stand-in ssh ends as, and how many tries it took. The
-    /// folder holds 9 MB that gzip can't shrink: under the 10 MB a tarball
-    /// may be, and four of it past the run's 30 MB.
-    fn tarball_tried(tries: &str) -> (Ran, usize) {
+    /// `tries` its stand-in ssh ends as, beside the `already` its other
+    /// parts sent first, and how many tries it took. The folder holds 9 MB
+    /// that gzip can't shrink: under the 10 MB a tarball may be, and four
+    /// of it past a run's 30 MB, of first sends or of resends.
+    fn tarball_tried(tries: &str, already: u64) -> (Ran, usize) {
         let folder = tempfile::tempdir().unwrap();
         let flake = folder.path().join("flake");
         fs::create_dir(&flake).unwrap();
@@ -10895,7 +10932,8 @@ mod tests {
              eval \"$(sed -n \"$(wc -l < \"$here/count\")p\" \"$here/tries\")\"\n",
         );
         let asked = asked(&words(&format!("path:{} checks.x.a", flake.display()))).unwrap();
-        FOLDERS_SENT.store(0, std::sync::atomic::Ordering::SeqCst);
+        FOLDERS_SENT.store(already, std::sync::atomic::Ordering::SeqCst);
+        FOLDERS_RESENT.store(0, std::sync::atomic::Ordering::SeqCst);
         let ran = run(
             &asked,
             Some("ssh-ng://far\n"),
@@ -10919,23 +10957,37 @@ mod tests {
             " > \"$log\""
         );
         let unreached = "exit 255\n".repeat(3);
-        let (ran, tries) = tarball_tried(&format!("{unreached}{left}; exit 0\n"));
+        let (ran, tries) = tarball_tried(&format!("{unreached}{left}; exit 0\n"), 0);
         assert_eq!((ran.status, tries), (0, 4), "unreached tries cost nothing");
         // A lost one ends at its keepalive's timeout, through ssh's
         // cleanup_exit, before it writes any count.
         let lost = "echo 'Authenticated to far' > \"$log\"; exit 255\n";
-        let (ran, tries) = tarball_tried(&lost.repeat(4));
+        let (ran, tries) = tarball_tried(&lost.repeat(5), 0);
         assert_eq!(
             (ran.status, tries),
-            (STAYS, 3),
-            "the fourth send is past the cap"
+            (STAYS, 4),
+            "the fourth resend is past the resends' cap"
         );
-        let (ran, tries) = tarball_tried(&format!("{lost}{unreached}{left}; exit 0\n"));
+        let (ran, tries) = tarball_tried(&format!("{lost}{unreached}{left}; exit 0\n"), 0);
         assert_eq!(
             (ran.status, tries),
             (0, 5),
             "tries unreached after one that left cost nothing more"
         );
+    }
+
+    #[test]
+    fn a_resend_goes_when_the_runs_first_sends_are_at_their_cap() {
+        // A run of five 6 MB parts sends 30 MB first, all its cap; one
+        // lost send of its last part once ended the run on this machine.
+        let left = concat!(
+            "echo 'Transferred: sent 9000000, received 9 bytes, in 1.0 seconds'",
+            " > \"$log\""
+        );
+        let lost = "echo 'Authenticated to far' > \"$log\"; exit 255\n";
+        let already = RUN_FOLDERS_AT_MOST - 9_100_000;
+        let (ran, tries) = tarball_tried(&format!("{lost}{left}; exit 0\n"), already);
+        assert_eq!((ran.status, tries), (0, 2));
     }
 
     #[test]
