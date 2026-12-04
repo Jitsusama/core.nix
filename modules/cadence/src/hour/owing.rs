@@ -2312,8 +2312,11 @@ mod tests {
         };
         let mut standing = Vec::new();
         asked(&mut standing, std::slice::from_ref(&held), 1000);
-        assert!(
-            asked(&mut standing, std::slice::from_ref(&held), 1000 + DAY),
+        asked(&mut standing, std::slice::from_ref(&held), 1000 + DAY);
+        // Closed, its measure still red would reopen it at once, counted.
+        assert_eq!(
+            (standing[0].open, standing[0].reopened),
+            (true, 0),
             "a hold still charged to its holder closed their ask"
         );
         let mut lifted = Vec::new();
