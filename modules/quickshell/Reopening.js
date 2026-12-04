@@ -213,6 +213,20 @@ function beginAsked(id, held, now) {
     return (held.beginning ?? []).includes(id) ? "waits" : "begins";
 }
 
+// Whether Reopen Them All's walk begins `one` at `now`, as Sessions.qml
+// holds what's begun in `held`: `begun`, ids to when each was begun, and
+// `handedBack`, ids to when the spawn decider gave each back to open in a
+// window, its mark set as the decider was asked. One begun moments ago
+// is left alone, but for one handed back since it was begun, which only
+// the decider's own give-back says: nothing the entry carries, which a
+// restore list could, lets one past its mark, and a begin since the
+// give-back holds it again (1OGSE7's rounds on #8043 and #8051).
+function walkBegins(one, held, now) {
+    const back = held.handedBack?.[one.id];
+    const begun = held.begun?.[one.id];
+    return (typeof back === "number" && back >= begun) || !begunLately(held.begun, one.id, now);
+}
+
 // `begun` without those whose pi now says it runs here among `running`,
 // since from then its presence keeps it from being begun again, and once
 // it ends it may be. Says it runs as a walk reads it (Places.foundHere,
@@ -243,9 +257,14 @@ function seenEnded(begun, ending) {
         entry.presence?.session === id && startedSince(entry.presence, begun[id]))));
 }
 
-// Whether the process `presence` names started at `at` or after.
+// Whether the pi `presence` names started at `at` or after: one held in
+// pi's host by when its host opened the conversation, since its owner is
+// the host, which started long before; any other by its own process's
+// start. A hosted presence that names no opening falls back to its owner,
+// so it keeps its mark.
 function startedSince(presence, at) {
-    const started = presence?.owner?.startedAt;
+    const opened = presence?.hosted?.openedAt;
+    const started = Number.isInteger(opened) ? opened : presence?.owner?.startedAt;
     return Number.isInteger(started) && started >= at;
 }
 

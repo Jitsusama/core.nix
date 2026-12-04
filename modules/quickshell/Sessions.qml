@@ -490,21 +490,15 @@ Singleton {
     function markBegun(id) {
         root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
     }
-    // Taken back from one marked as its decider was asked once the decider
-    // gives it back, so the walk can begin it.
-    function unmarkBegun(id) {
-        root.begunAt = Reopening.without(root.begunAt, [id]);
-    }
-    // Whether `id` was begun moments ago and hasn't said it runs, said
-    // `done` to it when so, as Reopen Them All's walk asks before it
-    // begins one. Told as leftBegun too, which the cases hear.
+    // Each fresh one its spawn decider gave back to open in a window, by
+    // id, to when, which lets the walk past the mark the ask set
+    // (Reopening.walkBegins), and that alone. Told as decidedWindow too,
+    // which the cases hear.
+    property var handedBack: ({})
+    signal decidedWindow(string id)
+    // Each one left alone as begun moments ago, its pi not yet saying it
+    // runs, with what it wasn't (leftAlone), which the cases hear.
     signal leftBegun(string id, string done)
-    function begunLately(id, done) {
-        if (!Reopening.begunLately(root.begunAt, id, Date.now()))
-            return false;
-        root.leftAlone(id, done);
-        return true;
-    }
     // Those a row's Reopen or a resume is beginning, whose folder is being
     // looked for (beginOnce), until the look is told.
     property var beginning: []
@@ -2052,11 +2046,11 @@ Singleton {
                 console.info(`sessions: ${one.id} opens in a window, since its decider `
                     + (way === "stayed" ? `kept it out of a host: "${why}"`
                         : way === "late" ? "said nothing in time" : "failed"));
-                // Its mark is taken back as its decider gives it back, so
-                // the walk begins it as any other; asked for again before
-                // the walk gets to it, whichever asked first begins it, and
-                // the other leaves it alone.
-                root.unmarkBegun(one.id);
+                // Its mark stays as its decider gives it back, so a second
+                // hand-over before the walk begins it leaves it alone, and
+                // only the walk is let past it.
+                root.handedBack = Object.assign({}, root.handedBack, { [one.id]: Date.now() });
+                root.decidedWindow(one.id);
                 root.reopenAll([Object.assign({}, one, stayed)], gone);
             }
 
@@ -2129,7 +2123,9 @@ Singleton {
             reopenNext();
             return;
         }
-        if (root.begunLately(next.one.id, "reopened")) {
+        if (!Reopening.walkBegins(next.one, { begun: root.begunAt, handedBack: root.handedBack },
+            Date.now())) {
+            root.leftAlone(next.one.id, "reopened");
             reopenNext();
             return;
         }
