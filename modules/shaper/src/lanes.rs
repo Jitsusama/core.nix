@@ -432,14 +432,30 @@ impl Lanes {
             }
             self.dropped = (straight.dropped, inside.dropped);
         }
+        let (beside, within) = (
+            straight.waiting(self.lately(self.pressed_at.0)),
+            inside.waiting(self.lately(self.pressed_at.1)),
+        );
         // The nodes' floor comes off first, never past half the rate nor
-        // into what Joel needs on his two lanes; the three lanes share
-        // what it leaves.
+        // into what Joel needs on his two lanes, nor into the model
+        // relay's least lane past his part in the VPN, as the room past
+        // agents' quarter must hold it; the three lanes share what it
+        // leaves. Taken before the relay's, on 4 December from 02:38 the
+        // nodes' relinks held their whole floor while the relay's calls
+        // went from a 2.1 s median to 5.5 to 7.9, since the VPN's own CAKE
+        // is held to its split and can't borrow what the nodes leave.
         let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
+        let relay_past = (seen.relay_lane - need(seen.joel_vpn)).max(0.0);
+        let past_agents = if beside || within {
+            1.0 - AGENTS_FLOOR
+        } else {
+            1.0
+        };
         let nodes = seen
             .nodes
             .min(seen.rate / 2.0)
             .min(seen.rate - joel_needs)
+            .min(seen.rate - (joel_needs + relay_past) / past_agents)
             .max(0.0);
         let rate = seen.rate - nodes;
         if rate <= 0.0 {
@@ -449,10 +465,6 @@ impl Lanes {
             self.due = 0.0;
             return Split::default();
         }
-        let (beside, within) = (
-            straight.waiting(self.lately(self.pressed_at.0)),
-            inside.waiting(self.lately(self.pressed_at.1)),
-        );
         // Waiting agents' quarter of the rate past the nodes leaves Joel
         // what he'd have with no nodes: all he needs up to three quarters
         // of the whole rate. With no nodes it is the whole quarter. Taken
@@ -3631,6 +3643,47 @@ mod tests {
             "Joel got {} straight and {} inside of 5,800 and 2,200",
             both.joel,
             both.vpn
+        );
+    }
+
+    // On 4 December from 02:38 the nodes' relinks pressed their CAKE
+    // beside agents waiting on both lanes, with Joel asleep, and the
+    // relay's calls slowed from a 2.1 s median to 5.5 to 7.9. The relay's
+    // pressed lane of 5,000 now comes before the nodes' floor: the VPN
+    // gets it, and the nodes the 2,800 left past Joel's least, agents'
+    // quarter and the relay. Taken first, the nodes' 4,500 left the VPN
+    // about 4,500. A quiet relay leaves the nodes their whole floor.
+    #[test]
+    fn a_pressed_relay_comes_before_the_nodes_floor() {
+        let split = |relay_lane: f64| {
+            let relinking = Seen {
+                rate: 10_800.0,
+                nodes: 4_500.0,
+                relay_lane,
+                ..seen((0.0, 0.0), (waiting(4), waiting(30)))
+            };
+            Lanes::default().split(&relinking, 1.0)
+        };
+        let pressed = split(5_000.0);
+        assert!(
+            adds_up(pressed, 10_800.0 - pressed.nodes),
+            "the classes don't add up to the rate past the nodes: {pressed:?}"
+        );
+        assert!(
+            pressed.vpn >= 5_000.0 - 1.0,
+            "a relay pressed for 5,000 beside relinking nodes was given {:.0}: {pressed:?}",
+            pressed.vpn
+        );
+        assert!(
+            near(pressed.nodes, 2_800.0),
+            "the nodes kept {} beside a pressed relay, not 2,800",
+            pressed.nodes
+        );
+        let quiet = split(1_500.0);
+        assert!(
+            near(quiet.nodes, 4_500.0),
+            "a quiet relay took the nodes' floor down to {}",
+            quiet.nodes
         );
     }
 
