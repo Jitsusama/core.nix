@@ -1209,6 +1209,7 @@ mod tests {
             "let's say it fucking broke",
             "the shit hit the fan",
             "you scared the shit out of me",
+            "you broke the shit out of the build",
             "let's see how it scared the shit out of me",
             "this is a pain in the ass",
             "you can be a pain in the ass",
