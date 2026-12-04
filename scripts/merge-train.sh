@@ -106,15 +106,31 @@ merge_of() {
       -m "Merge ${sha:0:12} on the merge train" -F - "${trailer[@]}" ||
     code=$?
   ((code == 0)) || {
+    local see=""
+    [[ ${how} != sign ]] ||
+      see=" See that a commit made in this checkout is signed, as its commit.gpgsign asks."
     echo "merge-train: git couldn't ${how} the merge of ${sha:0:12} (exit" \
-      "${code}), so no train is pushed. Where this checkout's commit.gpgsign" \
-      "has commits signed, see that one made here is." >&2
+      "${code}), so no train is pushed.${see}" >&2
+    exit 1
+  }
+}
+
+# Whether this checkout signs its commits, as its commit.gpgsign says
+# and git reads it: `true` or `false`. One git can't read as either ends
+# the train, since it can't tell whether its merges are to be signed.
+signs() {
+  git config --type=bool --default=false commit.gpgsign || {
+    echo "merge-train: this checkout's commit.gpgsign is neither a yes nor a" \
+      "no, so the train can't tell whether to sign its merges: set it to" \
+      "true or false." >&2
     exit 1
   }
 }
 
 # Whether commit `$1` is signed, as its header says: `signed` where it
-# is, and nothing where it isn't.
+# is, and nothing where it isn't. Whose signature it is, and whether it
+# holds, isn't judged: the train says what its checkout did, and a
+# reader of main checks a signature against the keys they trust.
 signed() {
   local written
   written=$(git cat-file commit "$1")
@@ -122,18 +138,25 @@ signed() {
   [[ ${written%%$'\n\n'*} != *$'\ngpgsig '* ]] || echo signed
 }
 
-# How many of the merges from `main` to the train's `tip` are signed, as
-# make and land say it, so a train from a checkout that signs nothing
-# doesn't read as a signed one does.
-signed_of() {
+# How many of the merges from `main` to the train's `tip` are signed,
+# then how many there are.
+signed_among() {
   local merge all=0 count=0 merges is
-  merges=$(git rev-list --first-parent "$1..$2")
+  merges=$(git rev-list --first-parent "$1..$2") || exit 1
   while read -r merge; do
     [[ -n ${merge} ]] || continue
     all=$((all + 1))
     is=$(signed "${merge}")
     [[ -z ${is} ]] || count=$((count + 1))
   done <<< "${merges}"
+  echo "${count} ${all}"
+}
+
+# `count` of a train's `all` merges signed, as make and land say it, so
+# a train from a checkout that signs nothing doesn't read as a signed
+# one does.
+signed_of() {
+  local count=$1 all=$2
   case ${count} in
     "${all}") echo "each of its ${all} merges signed" ;;
     0) echo "none of its ${all} merges signed" ;;
@@ -153,12 +176,7 @@ make_train() {
   # commit.gpgsign of its own, so until 4 December 2026 a train's merges
   # went unsigned onto a main whose every other commit was signed.
   local signing
-  signing=$(git config --type=bool --default=false commit.gpgsign) || {
-    echo "merge-train: this checkout's commit.gpgsign is neither a yes nor a" \
-      "no, so the train can't tell whether to sign its merges: set it to" \
-      "true or false." >&2
-    exit 1
-  }
+  signing=$(signs)
   main=$(git rev-parse origin/main)
   tip=${main}
   # Dated now, or as main's tip where its clock is ahead, so main's date
@@ -217,8 +235,9 @@ make_train() {
     git push -q origin "${tip}:refs/heads/train/${tip:0:12}"
     echo "${tip}" >> "${trains_made}"
   fi
-  local signed_as
-  signed_as=$(signed_of "${main}" "${tip}")
+  local among signed_as
+  among=$(signed_among "${main}" "${tip}")
+  signed_as=$(signed_of "${among%% *}" "${among##* }")
   echo "merge-train: the train is ${tip:0:12} on main ${main:0:12}, riding" \
     "${riding[*]}; ${#off[@]} left off, ${signed_as}." \
     "It's pushed as train/${tip:0:12}: build the checks there, then land it."
@@ -274,8 +293,8 @@ pushed() {
 # so a train pushed before the checkout signed isn't landed unsigned by
 # one that now does. Whose signature it is isn't judged: the train is
 # one this checkout pushed. It says `same` where it is, and nothing
-# where it isn't, so it is read rather than run as a condition, which
-# would turn `set -e` off within it.
+# where it isn't or where git can't read it, so a train in doubt is
+# made anew.
 same_train() {
   local signing=$1 at=$2 main=$3 main_date=$4 i ours authored committed now
   local dated listed rider theirs_tree our_tree theirs_words our_words stamps is
@@ -311,11 +330,29 @@ same_train() {
 }
 
 land_train() {
-  local tip
+  local tip signing
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
+  signing=$(signs)
   git fetch -q origin main
-  local signed_as
-  signed_as=$(signed_of origin/main "${tip}")
+  # Landed already, as where the word that it had never reached who
+  # landed it: nothing is left to judge or to count.
+  if git merge-base --is-ancestor "${tip}" origin/main; then
+    echo "merge-train: main already holds ${tip:0:12}, so there's nothing" \
+      "to land."
+    return
+  fi
+  local among signed_as
+  among=$(signed_among origin/main "${tip}")
+  signed_as=$(signed_of "${among%% *}" "${among##* }")
+  # A checkout that signs lands only a train whose every merge is: until
+  # 4 December 2026 making the train again passed an unsigned one over,
+  # but landing still took it, saying so only once main had moved.
+  if [[ ${signing} == true && ${among%% *} != "${among##* }" ]]; then
+    echo "merge-train: this checkout signs its commits, and train" \
+      "${tip:0:12} has ${signed_as}, so it doesn't land: make the train" \
+      "again, which signs it." >&2
+    exit 1
+  fi
   git show origin/main:scripts/merge-gate.sh | bash -s -- "${tip}"
   if ! git push -q origin "${tip}:refs/heads/main"; then
     echo "merge-train: main moved while the gate judged ${tip:0:12}, so it" \
