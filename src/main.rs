@@ -1159,6 +1159,13 @@ fn words_of(said: &str) -> Result<Words, String> {
     Ok(words)
 }
 
+/// Readies this process to run `node`: it may hold as many open files as
+/// its limit lets it, and its links send files at the pace it names.
+fn process_readied(node: &Node) -> io::Result<()> {
+    raise_open_files();
+    pace_shares(node.pace_shares.as_deref())
+}
+
 /// Has every link of this node send quests' files at the pace `file`
 /// says, and says so; with no file, as fast as each link takes them.
 fn pace_shares(file: Option<&Path>) -> io::Result<()> {
@@ -3022,8 +3029,7 @@ fn feeds_to(given: &[String]) -> io::Result<Option<mycelium::lend::lender::feeds
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     started_with_what_its_unit_said(&node)?;
-    raise_open_files();
-    pace_shares(node.pace_shares.as_deref())?;
+    process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state);
     let (socket, former) = node_sockets(&realm, named);
