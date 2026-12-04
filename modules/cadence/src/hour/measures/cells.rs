@@ -987,6 +987,7 @@ pub(super) mod tests {
         };
         let mut parked = on("QQQQQQ", "idle", "room");
         parked["presence"]["state"] = json!("parked");
+        parked["doing"] = json!({"next": "take it up"});
         let mut own = seat("EEEEEE");
         own["id"] = json!("e");
         let answers = [answer(&[
