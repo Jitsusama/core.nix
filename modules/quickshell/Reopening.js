@@ -198,13 +198,17 @@ function begunLately(begun, id, now) {
 
 // `begun` without those whose pi now says it runs here among `running`,
 // since from then its presence keeps it from being begun again, and once
-// it ends it may be. The same object when none has, so nothing bound to it
-// is made again. Built key by key, as Qt's engine has no Object.fromEntries.
-function seenRunning(begun, running) {
-    const seen = new Set(running.filter(session => session.here)
-        .map(session => session.presence?.session));
+// it ends it may be. Says it runs as a walk reads it (Places.foundHere,
+// over `listed`): a stale hosted presence, which is why it was begun, is
+// still in `running` until the new pi's replaces it, and taking it for
+// that pi let a hand-over between begin a second (1OGSE7's round on
+// #8040). The same object when none has, so nothing bound to it is made
+// again. Built key by key, as Qt's engine has no Object.fromEntries.
+function seenRunning(begun, running, listed) {
     const ids = Object.keys(begun ?? {});
-    if (!ids.some(id => seen.has(id))) {
+    const seen = new Set(ids.filter(id =>
+        Places.foundHere(id, running, [], listed).as === "running"));
+    if (seen.size === 0) {
         return begun;
     }
     const left = {};

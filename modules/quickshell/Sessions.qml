@@ -880,7 +880,8 @@ Singleton {
     // them (placeBehind). One moved onto pi's host has its viewer opened
     // where it was (viewKept).
     onRunningChanged: {
-        root.begunAt = Reopening.seenRunning(root.begunAt, root.running);
+        root.begunAt = Reopening.seenRunning(root.begunAt, root.running,
+            owner => Places.hostSays(owner, root.hostList(owner)));
         arranging.restart();
         root.placeOpened();
         root.viewKept();

@@ -1082,9 +1082,20 @@ QtObject {
         const seenHere = [{ here: true, presence: { session: "s-a" } },
             { here: false, presence: { session: "s-b" } }];
         expect("one begun goes once its pi says it runs here, one elsewhere stays",
-            Reopening.seenRunning(begunOnes, seenHere), { "s-b": 2000 });
+            Reopening.seenRunning(begunOnes, seenHere, () => "running"), { "s-b": 2000 });
         expect("with none of them seen, the marks are the same object",
-            Reopening.seenRunning(begunOnes, seenHere.slice(1)) === begunOnes, true);
+            Reopening.seenRunning(begunOnes, seenHere.slice(1), () => "running") === begunOnes,
+            true);
+        // One begun since its hosted presence is stale, its host's list not
+        // naming it, keeps its mark while that presence stays, as it's the
+        // presence it was begun past, not its new pi's; once the list names
+        // it, it runs.
+        const staleHosted = [{ here: true, presence: { session: "s-a", hosted: true,
+            owner: { host: 4242, start: 7 } } }];
+        expect("a stale hosted presence doesn't end the mark of one begun past it",
+            Reopening.seenRunning(begunOnes, staleHosted, () => "gone") === begunOnes, true);
+        expect("its host listing it does",
+            Reopening.seenRunning(begunOnes, staleHosted, () => "running"), { "s-b": 2000 });
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions
