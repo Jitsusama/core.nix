@@ -121,7 +121,7 @@ pub(super) fn owner_in(
     let looked = since.min(MOST_OWNER_MERGES);
     // Each merge read evaluates its check twice or more, so a slow ride
     // shows where it is.
-    println!(
+    say!(
         "merge-net: the train looks for the owner of {check} among the newest {looked} \
          of the {since} merges since main last passed"
     );

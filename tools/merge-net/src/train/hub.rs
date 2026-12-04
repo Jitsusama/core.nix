@@ -42,9 +42,38 @@ pub trait Hub {
     ///
     /// # Errors
     ///
-    /// Why the revert didn't land, naming its pull request if one was
+    /// Why the revert didn't land, and whether its pull request was
     /// opened and left open.
-    fn revert(&self, merging: &Merging) -> Result<u64, String>;
+    fn revert(&self, merging: &Merging) -> Result<u64, Unreverted>;
+}
+
+/// Why a revert didn't land.
+#[derive(Debug)]
+pub(super) enum Unreverted {
+    /// No pull request reverting the merge was opened, for this reason,
+    /// so the merge stands.
+    Unopened(String),
+    /// One was opened and stays open, as these words say naming it.
+    /// GitHub may merge it yet, as it did #6398 four minutes after
+    /// answering each merge of it with a 502, so the merge may stand or
+    /// may be reverted.
+    Open(String),
+}
+
+impl Unreverted {
+    /// Why the revert didn't land.
+    pub(super) fn why(&self) -> &str {
+        match self {
+            Self::Unopened(why) | Self::Open(why) => why,
+        }
+    }
+}
+
+impl From<String> for Unreverted {
+    /// A call that failed before a revert was read opened.
+    fn from(why: String) -> Self {
+        Self::Unopened(why)
+    }
 }
 
 /// GitHub, for the repository `slug`, through `gh` and its own login.
@@ -89,7 +118,7 @@ impl Hub for GitHub {
         })
     }
 
-    fn revert(&self, merging: &Merging) -> Result<u64, String> {
+    fn revert(&self, merging: &Merging) -> Result<u64, Unreverted> {
         let number = merging.number;
         let node = gh(&[
             "api",
@@ -116,7 +145,7 @@ impl Hub for GitHub {
             opened["headRefName"].as_str(),
             opened["title"].as_str(),
         ) else {
-            return Err(format!("GitHub opened no revert of #{number}: {opened}"));
+            return Err(format!("GitHub opened no revert of #{number}: {opened}").into());
         };
         let owner = self.slug.split('/').next().unwrap_or_default();
         let worded = subject(reverting, owner, branch);
@@ -138,9 +167,9 @@ impl Hub for GitHub {
                 Ok(_) => return Ok(reverting),
                 Err(_) if landed() => return Ok(reverting),
                 Err(error) if tried >= REVERT_TRIES => {
-                    return Err(format!(
+                    return Err(Unreverted::Open(format!(
                         "GitHub's revert, pull request #{reverting}, stays open: {error}"
-                    ));
+                    )));
                 }
                 // GitHub works out whether a pull request just opened can
                 // merge a moment after it opens, refusing it until then.

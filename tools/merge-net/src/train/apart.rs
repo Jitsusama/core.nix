@@ -102,7 +102,7 @@ pub(super) fn find(
     };
     let wanted: Vec<&str> = checks.iter().map(String::as_str).collect();
     let red = riders.red;
-    println!(
+    say!(
         "merge-net: the train builds {} for each of the candidate {}'s {} riders apart",
         checks.join(", "),
         short(red.candidate),
@@ -208,7 +208,7 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
         .map(|(name, _)| name.as_str())
         .collect();
     if !left_out.is_empty() {
-        println!(
+        say!(
             "merge-net: building riders apart leaves out {}, which no check is named by",
             left_out.join(", ")
         );

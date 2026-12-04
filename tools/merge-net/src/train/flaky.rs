@@ -589,7 +589,7 @@ pub(super) fn excuses(
     let judged = match judged {
         Ok(judged) => judged,
         Err(declined) => {
-            println!(
+            say!(
                 "merge-net: the candidate {shown}'s red wasn't judged check by check: {}, \
                  so it's its riders'",
                 declined.said()
@@ -606,24 +606,25 @@ pub(super) fn excuses(
         // Only a red that lands is told: one that splits is its riders'.
         let owner = |check: &str, failed: &[String]| {
             owner_in(root, url, red, check, failed)
-                .inspect_err(|unowned| println!("merge-net: {}", unowned.said(check)))
+                .inspect_err(|unowned| say!("merge-net: {}", unowned.said(check)))
                 .ok()
         };
         tell(root, red, &judged, &owner);
         super::excused::keep(root, red, &judged);
         for check in flakes.count(&judged) {
-            println!(
+            say!(
                 "merge-net: flake {check} at {} on {}: red, then passed when built again",
-                red.candidate, red.base
+                red.candidate,
+                red.base
             );
         }
-        println!(
+        say!(
             "merge-net: the candidate {shown} failed only checks that aren't its riders': \
              {said}, so it lands"
         );
         true
     } else {
-        println!("merge-net: the candidate {shown} failed changed-checks: {said}");
+        say!("merge-net: the candidate {shown} failed changed-checks: {said}");
         false
     }
 }
@@ -680,7 +681,7 @@ fn tell(
             "at": now(),
         });
         if let Err(why) = state.find(&finding) {
-            println!("merge-net: the finding for {check} wasn't written: {why}");
+            say!("merge-net: the finding for {check} wasn't written: {why}");
         }
     }
 }

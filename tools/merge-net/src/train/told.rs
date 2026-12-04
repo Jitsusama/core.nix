@@ -107,6 +107,19 @@ pub(super) fn fell_word(head: &str, branch: &str, why: &str) -> String {
     )
 }
 
+/// What a rider at `head` from `branch` is told when it fell, `why`, and
+/// the train could keep no trace of it: the one place that is said where
+/// its asker reads it, since the disk that refused the trace refuses the
+/// train's log its words too.
+pub(super) fn stays_word(head: &str, branch: &str, why: &str) -> String {
+    format!(
+        "merge-net's train let {branch} at {} fall and could keep no trace of it, as on \
+         a full disk under its state, so it stays aboard and the train starts no run \
+         until one is kept, when you are told it left: {why}.",
+        short(head)
+    )
+}
+
 /// Tell `to` `text` on the mesh, keeping it in the train's record under
 /// `root`, in a unit of its own.
 pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
