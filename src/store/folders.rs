@@ -2010,6 +2010,35 @@ mod tests {
         assert_eq!(left.body["title"], json!("its harness's"));
     }
 
+    // The node lets go of a session whose file another wrote last, as a
+    // harness does a moment before each of the node's writes: the file
+    // stays, so no change to it follows, and the session ends for every
+    // reader of the store all the same.
+    #[tokio::test]
+    async fn a_session_let_go_under_a_file_written_over_it_is_told_at_once() {
+        let (dir, store) = store();
+        let presence = dir.path().join("mesh/presence");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        store.put_own_presence("s-w", &said).expect("kept");
+        let over = json!({"session": "s-w", "title": "its harness's", "owner": {
+            // Past any machine's highest process id, so never running.
+            "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
+        }});
+        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+        // Watched only from here, so the write over it is no change told.
+        let mut changes = store.changes().expect("the store tells its changes");
+        let lives = || store.presences().iter().any(|one| one.lives);
+        assert!(lives(), "a session the node holds reads as ended");
+
+        store.remove_own_presence("s-w").expect("let go");
+        assert!(!lives(), "a session let go lives on in a reading kept");
+        assert_eq!(
+            changes.changes.try_recv(),
+            Ok(Change::Presence),
+            "its end is told to the store's reader at once"
+        );
+    }
+
     #[test]
     fn a_presence_is_read_again_only_once_its_file_changes_and_forgotten_once_gone() {
         let (dir, folders) = store();
