@@ -21,8 +21,11 @@ use super::{Area, CHECK, matches, parse};
 
 /// Whether main's list, `mains`, names for a change touching `files`
 /// nothing that `heards`, the list a `needs` answered from, doesn't: each
-/// area main's list has the files touch is one the other has them touch
-/// too, running the same tests. A list that doesn't read agrees with
+/// area main's list has a file touch is one the other has that same file
+/// touch, running the same tests. It is asked file by file, since `needs`
+/// sets some files aside, a source file changed only in its comments
+/// among them, so one file in an area says nothing of whether the answer
+/// saw the area touched by another. A list that doesn't read agrees with
 /// nothing but itself. An area named by a check that moved rather than by
 /// a file is touched by what an evaluation says, which the files can't
 /// tell, so the two must hold the same such areas.
@@ -36,10 +39,13 @@ pub fn names_no_more(mains: &str, heards: &str, files: &[String]) -> bool {
     if by_check(&mains) != by_check(&heards) {
         return false;
     }
-    let heard = touched(&heards, files);
-    touched(&mains, files).iter().all(|area| {
-        heard.iter().any(|known| {
-            known.name == area.name && known.tests == area.tests && known.there == area.there
+    files.iter().all(|file| {
+        let file = std::slice::from_ref(file);
+        let heard = touched(&heards, file);
+        touched(&mains, file).iter().all(|area| {
+            heard.iter().any(|known| {
+                known.name == area.name && known.tests == area.tests && known.there == area.there
+            })
         })
     })
 }
@@ -109,6 +115,19 @@ mod tests {
         assert!(
             !names_no_more(&wider, HEARD, &files(&["modules/disk/layout.nix"])),
             "an area widened onto the change's file wasn't asked of it"
+        );
+    }
+
+    #[test]
+    fn an_area_widened_onto_one_file_isnt_vouched_for_by_another() {
+        // `needs` sets some files aside, a source file whose change is
+        // only comments among them, so a file in the area's old paths
+        // says nothing of whether the answer saw the area touched.
+        let wider = HEARD.replace("modules/boot/*", "modules/boot/* modules/disk/*");
+        let both = files(&["modules/boot/loader.nix", "modules/disk/layout.nix"]);
+        assert!(
+            !names_no_more(&wider, HEARD, &both),
+            "a file in the area's old paths vouched for one the area was widened onto"
         );
     }
 

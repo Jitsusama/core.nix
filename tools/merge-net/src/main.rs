@@ -399,11 +399,12 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
     }
     eprintln!(
         "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
-         change, by a merge-net whose list names for its files what main's does now \
-         (must-run.txt; for a lock change, lock-after.txt at its base as main holds it), so \
-         no one has heard which VM tests run before it merges; run a merge-net built from \
-         main's needs there, taking main in first for a lock change, run what it names, and \
-         merge again",
+         change, with an answer that speaks for main's list as it is now (must-run.txt, as \
+         the merge-net asked was built with it and as the head's base holds it; for a lock \
+         change, lock-after.txt at its base), so no one has heard which VM tests run before \
+         it merges; run merge-net needs there, run what it names, and merge again; if needs \
+         was already asked there, main's list has named more for its files since, and \
+         asking again answers the same, so take main in first, push, and gate it again",
         short(commit)
     );
     ExitCode::FAILURE

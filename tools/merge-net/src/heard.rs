@@ -6,7 +6,11 @@
 //! Each `needs` line names the list its program was built with, as git
 //! names the file's text, so the answer is held against the list it came
 //! from rather than against the one the head's base holds
-//! (`rules::agree`). A line from a build before lines named one is held
+//! (`rules::agree`). The base's list is held to main's as well, for what
+//! it says of the tests the head holds: an area that arrives with a VM
+//! test of its own names a test a head from before it can't run, and a
+//! `needs` there, whatever list it was built with, names only tests that
+//! moved between the head and its base. A line from a build before lines named one is held
 //! as it was then: by whether the head's base holds main's newest change
 //! to the rules.
 
@@ -30,7 +34,8 @@ pub enum List {
 /// Whether a `needs` that answered from `list` speaks for a change
 /// touching `files`, with main's list `mains`, or nothing when it can't
 /// be read. An unnamed list speaks when `base_holds`, the old rule. A
-/// named one speaks when main's names nothing more for the files, and,
+/// named one speaks when main's names nothing more for the files than it
+/// does, nor than `based`, the list at the head's merge base, does, and,
 /// for a change moving the lock, when `lock_same`: the list of inputs a
 /// lock may move alone is at its merge base as main holds it.
 pub fn speaks(
@@ -38,12 +43,14 @@ pub fn speaks(
     files: &[String],
     list: &List,
     base_holds: impl FnOnce() -> bool,
+    based: impl FnOnce() -> Option<String>,
     lock_same: impl FnOnce() -> bool,
 ) -> bool {
     match (list, mains) {
         (List::Unnamed, _) => base_holds(),
         (List::Text(heard), Some(mains)) => {
             agree::names_no_more(mains, heard, files)
+                && based().is_some_and(|base| agree::names_no_more(mains, &base, files))
                 && (!files.iter().any(|file| file == lock::LOCK) || lock_same())
         }
         (List::Unread, _) | (List::Text(_), None) => false,
@@ -114,6 +121,7 @@ impl<'a> Judge<'a> {
             self.files,
             &list,
             || self.rules.is_empty() || holds(&self.rules, head),
+            || based(head, self.main),
             || lock_same(head, self.main),
         )
     }
@@ -125,6 +133,13 @@ fn holds(older: &str, newer: &str) -> bool {
         .args(["merge-base", "--is-ancestor", older, newer])
         .status()
         .is_ok_and(|status| status.success())
+}
+
+/// The list at the merge base of `head` and `main`, or nothing when git
+/// can't say.
+fn based(head: &str, main: &str) -> Option<String> {
+    let base = crate::git(&["merge-base", head, main]).ok()?;
+    crate::git(&["cat-file", "blob", &format!("{base}:{}", rules::LIST)]).ok()
 }
 
 /// Whether `lock-after.txt` at the merge base of `head` and `main`, where
@@ -178,6 +193,15 @@ mod tests {
         panic!("asked what this list's answer doesn't turn on")
     }
 
+    fn no_base() -> Option<String> {
+        panic!("asked for the base's list, which this answer doesn't turn on")
+    }
+
+    fn base(list: &str) -> impl FnOnce() -> Option<String> {
+        let list = list.to_owned();
+        move || Some(list)
+    }
+
     #[test]
     fn an_answer_from_an_older_list_speaks_where_mains_names_no_more() {
         // 4 December: #8098 touched a sweep script, #8095 then added the
@@ -185,19 +209,40 @@ mod tests {
         let heard = List::Text(HEARD.to_owned());
         let sweep = files(&["modules/pi/timers/sweep-room.sh"]);
         assert!(
-            speaks(Some(MAINS), &sweep, &heard, never, never),
+            speaks(Some(MAINS), &sweep, &heard, never, base(HEARD), never),
             "a change the new area doesn't name had to be asked again"
         );
         let shell = files(&["modules/quickshell/Launcher.qml"]);
         assert!(
-            !speaks(Some(MAINS), &shell, &heard, never, never),
+            !speaks(Some(MAINS), &shell, &heard, never, no_base, never),
             "a build without the shell's area spoke for a shell change"
         );
         // The same build asked on a base that holds main's list answers
         // from the list it was built with all the same.
         assert!(
-            !speaks(Some(MAINS), &shell, &heard, || true, never),
+            !speaks(Some(MAINS), &shell, &heard, || true, no_base, never),
             "a stale build spoke because its head's base held the new list"
+        );
+    }
+
+    #[test]
+    fn an_answer_from_mains_list_doesnt_speak_where_the_base_lacks_the_area() {
+        // An area that lands with a VM test of its own: a head from
+        // before it holds no such test, so a `needs` there names none,
+        // though the build asked holds main's list.
+        let heard = List::Text(MAINS.to_owned());
+        let shell = files(&["modules/quickshell/Launcher.qml"]);
+        assert!(
+            !speaks(Some(MAINS), &shell, &heard, never, base(HEARD), never),
+            "a head from before the shell's area merged on a needs that couldn't name its test"
+        );
+        assert!(
+            speaks(Some(MAINS), &shell, &heard, never, base(MAINS), never),
+            "a head whose base holds the shell's area had to be asked again"
+        );
+        assert!(
+            !speaks(Some(MAINS), &shell, &heard, never, || None, never),
+            "a base whose list git can't read was taken as holding main's"
         );
     }
 
@@ -206,11 +251,11 @@ mod tests {
         let heard = List::Text(MAINS.to_owned());
         let lock = files(&[lock::LOCK]);
         assert!(
-            speaks(Some(MAINS), &lock, &heard, never, || true),
+            speaks(Some(MAINS), &lock, &heard, never, base(MAINS), || true),
             "a lock judged by the list main holds had to be asked again"
         );
         assert!(
-            !speaks(Some(MAINS), &lock, &heard, never, || false),
+            !speaks(Some(MAINS), &lock, &heard, never, base(MAINS), || false),
             "a lock judged by another list of inputs than main's spoke"
         );
     }
@@ -218,12 +263,20 @@ mod tests {
     #[test]
     fn a_line_naming_no_list_is_held_by_its_base_as_before() {
         let sweep = files(&["modules/pi/timers/sweep-room.sh"]);
-        assert!(speaks(Some(MAINS), &sweep, &List::Unnamed, || true, never));
+        assert!(speaks(
+            Some(MAINS),
+            &sweep,
+            &List::Unnamed,
+            || true,
+            no_base,
+            never
+        ));
         assert!(!speaks(
             Some(MAINS),
             &sweep,
             &List::Unnamed,
             || false,
+            no_base,
             never
         ));
     }
@@ -232,11 +285,18 @@ mod tests {
     fn a_list_that_cant_be_read_speaks_for_nothing() {
         let sweep = files(&["modules/pi/timers/sweep-room.sh"]);
         assert!(
-            !speaks(Some(MAINS), &sweep, &List::Unread, never, never),
+            !speaks(Some(MAINS), &sweep, &List::Unread, never, no_base, never),
             "a list git doesn't hold was taken as knowing main's"
         );
         assert!(
-            !speaks(None, &sweep, &List::Text(MAINS.to_owned()), never, never),
+            !speaks(
+                None,
+                &sweep,
+                &List::Text(MAINS.to_owned()),
+                never,
+                no_base,
+                never
+            ),
             "an answer spoke though main's list couldn't be read"
         );
     }

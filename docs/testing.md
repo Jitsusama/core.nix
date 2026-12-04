@@ -221,10 +221,14 @@ built into the program, so each `needs` keeps which list answered, and
 `ready` holds that list against main's: a head behind a change to the
 list merges as it stands when the newer list names nothing more for its
 files, and an answer from a build older than the list speaks for nothing
-the list added, whatever base the head sits on. Asking again with a
-merge-net built from main, and running what it names, is enough; only a
-lock change whose base holds another `lock-after.txt` than main's takes
-main in first. When no
+the list added, whatever base the head sits on. The list at the head's
+base is held to main's the same way, file by file, since an area that
+arrives with a VM test of its own names a test a head from before it
+doesn't hold, and no `needs` there can name it. So a head whose files
+main's list has named more for since takes main in and is gated again,
+as does a lock change whose base holds another `lock-after.txt` than
+main's; for the rest, asking with a merge-net built from main and
+running what it names is enough. When no
 review round read the head, it says so and lets it merge on its green
 gate all the same, the round running beside it. It looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
