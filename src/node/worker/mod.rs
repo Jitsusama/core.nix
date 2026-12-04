@@ -6,7 +6,7 @@
 //! kept, so a worker reaches its own quest and peers by address and
 //! steers nothing. Its starts are a lane sprouted below the hold it runs
 //! in ([`sprout`]) and a builder borrowed of the machine that made it
-//! ([`lend`]), each judged by the kernel's word for who asks.
+//! ([`lend`]), each asked by the session the kernel's word names.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -98,8 +98,9 @@ enum Asked {
     /// a folder within that hold's tree.
     Sprout(sprout::Sprouting),
     /// A builder borrowed of the machine this one borrows from, for the
-    /// quest of the session in the hold the asking process runs in, as
-    /// the kernel names it, on a connection of its own.
+    /// quest the presence of the session in the hold the asking process
+    /// runs in says it works on, on a connection of its own; the kernel
+    /// names the hold, the session names its quest.
     Lend(lend::Lending),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only

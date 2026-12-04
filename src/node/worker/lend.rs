@@ -5,16 +5,19 @@
 //! machine dialled, and answers as it does.
 //!
 //! The machine asked is the one the node's own command line names it
-//! borrows from (`--lends-from`), never one the ask names. Who asks is
-//! the kernel's word, as for a sprout: the session the node lists in the
-//! hold the asking process runs in, which lends only for its own quest.
-//! The maker judges again whether it lends this worker a builder for
-//! that quest at all, so this side refuses early and grants nothing.
+//! borrows from (`--lends-from`), never one the ask names. Which session
+//! asks is the kernel's word, as for a sprout: the one the node lists in
+//! the hold the asking process runs in. Its quest is that session's own
+//! word, as its presence says, so a session may borrow for any quest it
+//! says it works on. The maker judges again whether it lends this worker
+//! a builder for that quest at all, from what it gave the worker, so this
+//! side refuses early and grants nothing.
 
 use serde::Deserialize;
 
 use super::super::Shared;
 use super::{own, sprout};
+use crate::link::starts::Unsent;
 use crate::placement::{Need, Work};
 use crate::store::Store;
 use crate::wire::{Response, Start, Started};
@@ -94,6 +97,13 @@ pub(super) async fn lend<S: Store>(
         Ok(Ok(Response::Started(started))) => Ok(started),
         Ok(Ok(_)) => Err(format!("{lender} answered the lend with no start")),
         Ok(Err(why)) => Err(why),
+        // Once sent, the lend may still be under way there, and its result
+        // still come back to the lend's folder, so it isn't told as a lend
+        // that never started.
+        Err(Unsent { why, sent: true }) => Err(format!(
+            "{why}; it went to {lender}, so the lend may still start there and its result come \
+             back"
+        )),
         Err(unsent) => Err(unsent.why),
     };
     match &answered {

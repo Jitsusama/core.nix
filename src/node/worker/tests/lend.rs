@@ -54,21 +54,6 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
     let _ = listed_as(socket.clone(), "01b2", |one| one.held.is_some()).await;
     let link = socket.clone();
     tokio::task::spawn_blocking(move || {
-        for (refused, why) in [
-            (
-                json!({"quest": "QEST-20261106-AAAAAA", "id": ID}),
-                "another quest",
-            ),
-            (json!({"quest": QEST_OF_NONE, "id": ID}), "no quest's id"),
-            (json!({"quest": QUEST, "id": "0123abcd"}), "a short id"),
-            (
-                json!({"quest": QUEST, "id": ID, "machine": "kestrel"}),
-                "a machine named",
-            ),
-        ] {
-            let said = Client::connect(&worker).ask(&json!({"Lend": refused}));
-            assert!(said["Err"].is_string(), "{why} is refused: {said}");
-        }
         // A read past this fails, so an ask never handed fails the test
         // rather than holding it.
         let mut carrying = Client::connect(&link).patient(Duration::from_secs(30));
@@ -78,6 +63,37 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
             json!({"Ok": "Carrying"}),
             "the link carries osprey's asks"
         );
+        // With the link up, so a refusal is the node's own and not a link
+        // that wasn't there: each says why, and none is handed, since the
+        // first start the link is handed below is the lend asked rightly.
+        for (refused, why, says) in [
+            (
+                json!({"quest": "QEST-20261106-AAAAAA", "id": ID}),
+                "another quest",
+                "borrows nothing for QEST-20261106-AAAAAA",
+            ),
+            (
+                json!({"quest": QEST_OF_NONE, "id": ID}),
+                "no quest's id",
+                "no lend is asked",
+            ),
+            (
+                json!({"quest": QUEST, "id": "0123abcd"}),
+                "a short id",
+                "no lend is asked",
+            ),
+            (
+                json!({"quest": QUEST, "id": ID, "machine": "kestrel"}),
+                "a machine named",
+                "not an ask of the worker socket",
+            ),
+        ] {
+            let said = Client::connect(&worker).ask(&json!({"Lend": refused}));
+            assert!(
+                said["Err"].as_str().is_some_and(|it| it.contains(says)),
+                "{why} is refused, saying {says:?}: {said}"
+            );
+        }
 
         let mut lending = Client::connect(&worker);
         let borrowing =
@@ -112,6 +128,21 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
             refused,
             json!({"Err": "osprey: busy"}),
             "osprey's refusal reaches the worker in its own words"
+        );
+
+        // A lend handed to the link that ends before osprey answers may
+        // still be starting there, so it isn't told as one never begun.
+        let mut lending = Client::connect(&worker);
+        let borrowing =
+            std::thread::spawn(move || lending.ask(&json!({"Lend": {"quest": QUEST, "id": ID}})));
+        let _handed = carrying.next();
+        drop(carrying);
+        let lost = borrowing.join().expect("the worker's ask");
+        assert!(
+            lost["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("may still start there")),
+            "a lend lost once handed says it may still start: {lost}"
         );
     })
     .await
