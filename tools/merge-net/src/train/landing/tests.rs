@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::super::hub::Unreverted;
 use super::super::tests::{based, change, git_in, merging, root};
 use super::super::{Merging, cut};
 use super::*;
@@ -50,6 +51,8 @@ struct Fake {
     moved_after: Option<u64>,
     /// The pull request whose revert GitHub opens but won't merge.
     revert_fails: Option<u64>,
+    /// The pull request GitHub opens no revert of.
+    revert_unopened: Option<u64>,
     /// How many times more GitHub can't say what a merge's tree is.
     tree_fails: Cell<u32>,
 }
@@ -75,6 +78,7 @@ impl Fake {
             moved_before: None,
             moved_after: None,
             revert_fails: None,
+            revert_unopened: None,
             tree_fails: Cell::new(0),
         }
     }
@@ -227,16 +231,21 @@ impl Hub for Fake {
         git_in(&self.clone, &["rev-parse", &format!("{commit}^{{tree}}")])
     }
 
-    fn revert(&self, merging: &Merging) -> Result<u64, String> {
+    fn revert(&self, merging: &Merging) -> Result<u64, Unreverted> {
         let number = merging.number;
         self.asked.borrow_mut().push(format!("revert {number}"));
         if self.revert_fails == Some(number) {
-            return Err(format!(
+            return Err(Unreverted::Open(format!(
                 "GitHub's revert, pull request #{}, stays open",
                 100 + number
-            ));
+            )));
         }
-        let merge = self.merge_of(number).ok_or("no merge to revert")?;
+        if self.revert_unopened == Some(number) {
+            return Err(format!("GitHub opened no revert of #{number}: null").into());
+        }
+        let merge = self
+            .merge_of(number)
+            .ok_or_else(|| "no merge to revert".to_owned())?;
         git_in(&self.clone, &["revert", "--no-edit", "-m", "1", &merge])?;
         self.push()?;
         Ok(100 + number)
@@ -699,10 +708,10 @@ fn a_tree_github_cant_give_reverts_the_merges() {
 }
 
 #[test]
-fn a_second_revert_github_wont_merge_keeps_just_the_merge_under_it() {
+fn a_second_revert_github_opens_none_of_keeps_just_the_merge_under_it() {
     let landed = landed_by("github-kept-under", |place, origin| Fake {
         moved_before: Some(2),
-        revert_fails: Some(1),
+        revert_unopened: Some(1),
         ..Fake::of(place, origin)
     });
     assert!(
@@ -711,9 +720,35 @@ fn a_second_revert_github_wont_merge_keeps_just_the_merge_under_it() {
             Landing::Reverted { reverted, kept, unsure: None, why }
                 if *reverted == [(landed.two.clone(), 102)]
                     && *kept == [landed.one.clone()]
-                    && why.contains("#101")
+                    && why.contains("no revert of #1")
         ),
         "the merge under a failed revert, and only it, wasn't kept: {:?}",
+        landed.landing
+    );
+}
+
+// The second review of #8079, 4 December: a revert GitHub opened and
+// wouldn't merge left its merge written as standing, which GitHub may
+// take back after the train stops asking, as it merged #6398 four
+// minutes after its 502s, so a count of the trees no gate ran charged
+// an author for one main no longer held.
+#[test]
+fn a_second_revert_left_open_leaves_just_its_merge_unsure() {
+    let landed = landed_by("github-open-under", |place, origin| Fake {
+        moved_before: Some(2),
+        revert_fails: Some(1),
+        ..Fake::of(place, origin)
+    });
+    assert!(
+        matches!(
+            &landed.landing,
+            Landing::Reverted { reverted, kept, unsure, why }
+                if *reverted == [(landed.two.clone(), 102)]
+                    && kept.is_empty()
+                    && *unsure == Some(landed.one.clone())
+                    && why.contains("#101")
+        ),
+        "a merge whose revert stays open read as standing, or as reverted: {:?}",
         landed.landing
     );
 }
@@ -950,7 +985,7 @@ fn a_merge_github_made_but_answered_with_an_error_counts_as_made() {
 }
 
 #[test]
-fn a_revert_github_wont_merge_keeps_it_and_those_under_it_on_main() {
+fn a_revert_github_wont_merge_keeps_those_under_it_on_main_and_leaves_it_unsure() {
     let landed = landed_by("github-kept", |place, origin| Fake {
         moved_before: Some(2),
         revert_fails: Some(2),
@@ -959,9 +994,10 @@ fn a_revert_github_wont_merge_keeps_it_and_those_under_it_on_main() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, unsure: None, why }
+            Landing::Reverted { reverted, kept, unsure, why }
                 if reverted.is_empty()
-                    && *kept == [landed.one.clone(), landed.two.clone()]
+                    && *kept == [landed.one.clone()]
+                    && *unsure == Some(landed.two.clone())
                     && why.contains("#102")
         ),
         "a revert that failed read as made, or didn't name its pull request: {:?}",

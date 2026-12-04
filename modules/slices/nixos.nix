@@ -680,11 +680,16 @@ in
     # writeback swapped (above); a full pool turns their pages away, and
     # they stall at the ceiling. A full pool at 53% is untried: from 2 to 4
     # December the whole pool's 99th percentile was 6.25 GiB of its 12.5
-    # and its most 7.22, in 43,261 five-second samples. Their share has no
-    # ceiling of its own (MemoryZSwapMax), since with one the kernel flushes
-    # the slice's statistics, across its hundreds of scopes, before every
-    # page it stores (obj_cgroup_may_zswap), in reclaim, where the sessions
-    # race the apps for memory.
+    # and its most 7.22, in 43,261 five-second samples, with their writeback
+    # off throughout. Nothing stops one session filling the pool, and the
+    # apps and the session, whose pages can't leave it either, would then
+    # find no room to swap and wait on reclaim. Still the sessions' share
+    # has no ceiling of its own (MemoryZSwapMax): with one, before each page swapped from beneath it
+    # is stored, the kernel flushes the slice's statistics from every scope
+    # under it with updates pending, under the lock all such flushes share
+    # (obj_cgroup_may_zswap and __mem_cgroup_flush_stats, read in Linux
+    # 7.3.6's mm/memcontrol.c), in reclaim, where the sessions race the
+    # apps for memory (session-memory-is-protected).
     systemd.user.slices.agents.sliceConfig = {
       MemoryLow = agents;
       MemoryMin = agentsHeld;

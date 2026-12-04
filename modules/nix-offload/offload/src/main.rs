@@ -514,6 +514,9 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
         Some("borrow") => return gate::borrow::borrow(&arguments[1..]),
         Some("lend") => return gate::lend::lend(&arguments[1..], &state()),
         Some("holds-lend") => return gate::lend::holds(&arguments[1..], &state()),
+        Some(changed::itself::ENDS_WITH) => {
+            return changed::itself::ends_with(&arguments[1..]);
+        }
         Some("outside") => return outside::outside(&arguments[1..]),
         Some("scoped") => return gate::fence::scoped(&arguments[1..]),
         Some("busy") => return busy::busy(&arguments[1..]),
@@ -2451,6 +2454,20 @@ fn none_answered(lending: bool) -> Failure {
     unsent("no builder or evaluator answered")
 }
 
+/// How a changed-checks run ends that a machine that builds for itself
+/// didn't run, its shell not started or its turns all held: as one
+/// nothing took, kept to the lent builders or not, since no builder was
+/// asked and none is to blame. Until 4 December it ended as
+/// [`none_answered`] has it: 69 under `--lent-only`, which is how
+/// merge-net's gate asks, saying no builder answered.
+fn unrun_here() -> Failure {
+    ended::backs_off(
+        taken_nowhere(),
+        "this machine builds for itself and didn't run it, as the line above says, so no \
+         builder was asked",
+    )
+}
+
 /// The table's exit for [`changed::NOT_TAKEN`], which a run nothing else
 /// took ends with, so its caller runs it here.
 fn taken_nowhere() -> Exit {
@@ -2618,6 +2635,9 @@ fn changed_there(
     let finished = sent.for_its_system(arguments, [&dir, &more_dir], &vm_dirs(&vm_dir), vm_apart);
     forget();
     let Some(finished) = finished else {
+        if changed::itself::builds_itself(&config()) {
+            return Err(unrun_here());
+        }
         return Err(none_answered(there::lends(&dir) || there::lends(&more_dir)));
     };
     if let Err(code) = kept_after_a_mac(
@@ -3634,15 +3654,40 @@ impl Sent<'_> {
     /// The run here, on a machine that builds for itself, as a lent
     /// builder's shell would have run it, or none when it couldn't be
     /// started: nothing ran, so it ends as a run nothing took, as `--run`
-    /// does, never as checks that failed.
+    /// does, never as checks that failed. It takes a turn at it first,
+    /// held until it ends (`changed/turns.rs`), so only so many evaluate
+    /// here at once; with none free it's nowhere too, saying where the
+    /// machine's file sends it, rather than waiting, unless it's kept to
+    /// this machine (`--lent-only`), when it waits. What changed-checks
+    /// keeps of the run joins the runs brought home from builders
+    /// (`changed/runs.rs`).
     fn here(&self, arguments: &[String]) -> Option<Finished> {
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
-        changed::itself::run(&self.sending(arguments))
+        let turn =
+            there::turns_folder().map(|turns| changed::turns::here(&turns, there::lent_only()));
+        if matches!(turn, Some(changed::turns::Turn::Full)) {
+            let elsewhere = changed::itself::elsewhere(&config())
+                .unwrap_or_else(|| "another machine that builds for itself".to_owned());
+            eprintln!(
+                "nix-offload: this machine already runs {} changed-checks runs of its own, so \
+                 this one isn't run here and doesn't wait: take it to {elsewhere}",
+                changed::turns::EACH
+            );
+            return None;
+        }
+        let before = changed::runs::length_here(&state());
+        let finished = changed::itself::run(&self.sending(arguments))
             .map(|(status, printed)| Finished::of(status, Some(printed)))
             .map_err(|error| {
                 eprintln!("nix-offload: changed-checks couldn't be run here: {error}");
             })
-            .ok()
+            .ok();
+        // A shell that never started never reached changed-checks.
+        if finished.is_some() {
+            let home = state().join("nix-offload/changed-runs.jsonl");
+            changed::runs::bring_here(&state(), before, &home);
+        }
+        finished
     }
 
     /// `somewhere`, but a run that builds for a system no lent builder

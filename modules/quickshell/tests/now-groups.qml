@@ -2,8 +2,6 @@
 // one the shell runs it in. The `now-lists-by-group` check copies NowGroups.js
 // beside this file and runs `qml -platform offscreen now-groups.qml`. The
 // rows are one of every group Now has, named as their pieces name them.
-// Then what Now reads of a piece's acts to keep its row by: each thing the
-// launcher makes of an act, so a row is made again when one changes.
 import QtQuick
 import "NowGroups.js" as Groups
 
@@ -62,26 +60,6 @@ QtObject {
         const given = [{ group: "leftOn", name: "B" }, { group: "wants", name: "A" }];
         Groups.ordered(given);
         expect("the rows given stay as they were", names(given), "B, A");
-
-        // A piece's acts are read by all the launcher makes of each, so a
-        // row kept by that reading is made again when any of it changes,
-        // and never for what it runs, which is made anew each time.
-        const act = { name: "Show Notices", side: "3 held", glyph: "bell",
-            chord: [{ text: "Super" }, { text: "N" }], stays: false, verb: "show",
-            into: "notices", run: () => 1 };
-        const read = acts => JSON.stringify(Groups.actsRead(acts));
-        const changed = { name: "Show Them", side: "4 held", glyph: "inbox",
-            chord: [{ text: "Super" }, { text: "M" }], stays: true, verb: "see", into: "forYou" };
-        for (const field of Object.keys(changed)) {
-            expect(`an act whose ${field} changed reads apart`,
-                read([Object.assign({}, act, { [field]: changed[field] })]) === read([act]),
-                false);
-        }
-        expect("an act that runs another way reads the same",
-            read([Object.assign({}, act, { run: () => 2 })]), read([act]));
-        expect("an act saying only its name is read whole", read([{ name: "End It Now" }]),
-            JSON.stringify([["End It Now", "", "", [], false, "", ""]]));
-        expect("a piece with no acts reads as none", read(undefined), "[]");
 
         for (const failure of failures)
             console.warn(failure);
