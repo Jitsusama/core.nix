@@ -6,5 +6,5 @@
   the walk then begins, one begun moments ago is begun again by neither a row's Reopen, which
   says its window was asked for, nor a resume, of two Reopens within one look only the first
   begins it, and one given back as the node says its pi runs here is passed by, its give-back
-  spent all the same
+  spent all the same and the mark it set let go
 ''

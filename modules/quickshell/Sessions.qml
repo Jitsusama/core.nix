@@ -2133,6 +2133,9 @@ Singleton {
         }
         if (found.as === "running") {
             console.info(`sessions: ${next.one.id} not reopened, since it runs here`);
+            // The mark its give-back handed the walk goes with it, as the
+            // walk began nothing under it (Reopening.passedBy).
+            root.begunAt = Reopening.passedBy(turnHeld, next.one.id);
             reopenNext();
             return;
         }

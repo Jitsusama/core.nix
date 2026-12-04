@@ -1191,6 +1191,17 @@ QtObject {
         expect("an older decider settling after a newer one leaves the newer give-back",
             Reopening.handingBack({ begun: { "s-a": 1800 }, handedBack: { "s-a": 1800 } },
                 "s-a", 1000, 2500), { begun: { "s-a": 1800 }, handedBack: { "s-a": 1800 } });
+        // The walk passing one by, its pi running here, lets go only the
+        // mark its give-back handed it: one a begin since set is opening
+        // that session, and one never given back is another ask's.
+        expect("a pass-by lets go the mark its give-back handed the walk",
+            Reopening.passedBy({ begun: { "s-a": 2500, "s-b": 2000 },
+                handedBack: { "s-a": 2500 } }, "s-a"), { "s-b": 2000 });
+        expect("and leaves one a begin since set",
+            Reopening.passedBy({ begun: { "s-a": 1800 }, handedBack: { "s-a": 900 } }, "s-a"),
+            { "s-a": 1800 });
+        expect("and one never given back, the same object",
+            Reopening.passedBy({ begun: begunOnes, handedBack: {} }, "s-a") === begunOnes, true);
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions
