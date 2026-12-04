@@ -2344,8 +2344,10 @@ impl<S: Store> End<S> {
 
     /// Says which of a worker's messages still wait as its link ends, so
     /// what is read of the link tells one that waited and was taken from
-    /// one that wasn't: the store holds none of them, so the worker says
-    /// each again over its next link.
+    /// one that wasn't. The store holds none of them, so the worker's
+    /// next link says again each within its reach, a minute before this
+    /// one was last heard ([`reach_start`]); one that waited longer is
+    /// lost, and named here.
     fn leave_waiting(&mut self) {
         let ids: Vec<String> = (self.waiting.take().into_iter())
             .map(|(_, id, _)| id)
@@ -2353,7 +2355,7 @@ impl<S: Store> End<S> {
         if !ids.is_empty() {
             said!(
                 "the link with {} ended with {} of its messages waiting for a presence, \
-                 to be said again over its next: {}",
+                 which its next says again where it sent them in its last minute: {}",
                 self.other,
                 ids.len(),
                 ids.join(", ")
@@ -2389,9 +2391,14 @@ impl<S: Store> End<S> {
     /// It runs at each of the worker's presences and at each look, on
     /// the thread every link shares, and nearly every one judged still
     /// waits. So one whose name no presence answers to is judged by that
-    /// alone, which reads nothing, and only one a presence names is
-    /// judged whole, by what a message just said is
-    /// ([`Self::message_refused`]), which reads the store.
+    /// alone, against the names gathered once a reading, which reads
+    /// nothing, and only one a presence names is judged whole, by what
+    /// a message just said is ([`Self::message_refused`]), which reads
+    /// the store.
+    ///
+    /// Each stays among those waiting until it is judged, so a link cut
+    /// short as one is taken still names the rest as it ends
+    /// ([`Self::leave_waiting`]).
     async fn take_waiting(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -2404,9 +2411,9 @@ impl<S: Store> End<S> {
         let Ok(mut reading) = self.reading().await else {
             return Ok(());
         };
+        let mut named = self.named(&reading.presences);
         let now = tokio::time::Instant::now();
-        let mut held = VecDeque::from(self.waiting.take());
-        while let Some((came, id, body)) = held.pop_front() {
+        for id in self.waiting.ids() {
             // Taking one waits on this machine and on the worker, and
             // presence may move as it does: each is judged by a reading
             // made since presence last moved, as a message just said is.
@@ -2414,40 +2421,45 @@ impl<S: Store> End<S> {
             if now_moved != moved {
                 moved = now_moved;
                 let Ok(again) = self.reading().await else {
-                    self.wait(came, id, body);
-                    self.wait_on(held);
                     return Ok(());
                 };
+                named = self.named(&again.presences);
                 reading = again;
             }
-            let from = body.get("from").and_then(Value::as_str);
-            let judged = match from {
-                Some(from) if self.speaks_as(from, &reading.presences) == (false, false) => {
-                    Some(Untaken::Waits(self.without_presence(&id, from)))
-                }
-                _ => self.message_refused(&id, &body, &reading.presences),
+            let Some((came, id, body)) = self.waiting.let_go(&id) else {
+                continue;
             };
-            match judged {
+            let from = body.get("from").and_then(Value::as_str);
+            // Its time is up whoever stands now, so the bound holds
+            // though a presence comes before the look that would let
+            // it go.
+            if !waiting::waits_on(came, now) {
+                let why = self.without_presence(&id, from.unwrap_or("no session"));
+                said!(
+                    "{}",
+                    refusal_said(
+                        &format!("{why} within {} s of it", waiting::WAITS_FOR.as_secs()),
+                        "so it isn't taken"
+                    )
+                );
+                continue;
+            }
+            let unnamed = from.is_some_and(|from| !named.contains(&from.to_ascii_lowercase()));
+            if unnamed {
+                self.wait(came, id, body);
+                continue;
+            }
+            match self.message_refused(&id, &body, &reading.presences) {
                 None => {
                     said!(
                         "{} said {id}, which waited {} ms for its sender's presence, \
-                         and it is taken",
+                         which stands now",
                         self.other,
                         now.saturating_duration_since(came).as_millis()
                     );
-                    if let Err(error) = self.take_message(&id, body, writing).await {
-                        // The rest still wait, to be named as the link ends.
-                        self.wait_on(held);
-                        return Err(error);
-                    }
+                    self.take_message(&id, body, writing).await?;
                 }
-                Some(Untaken::Waits(_)) if waiting::waits_on(came, now) => {
-                    self.wait(came, id, body);
-                }
-                Some(Untaken::Waits(why)) => said!(
-                    "{}",
-                    refusal_said(&format!("{why}, so a worker can't"), "so it isn't taken")
-                ),
+                Some(Untaken::Waits(_)) => self.wait(came, id, body),
                 Some(Untaken::Dropped(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
@@ -2456,12 +2468,20 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Holds again each of `held`, messages that waited and weren't
-    /// judged this time.
-    fn wait_on(&mut self, held: VecDeque<waiting::Waits>) {
-        for (came, id, body) in held {
-            self.wait(came, id, body);
-        }
+    /// Every name a session standing by `presences` answers to, the
+    /// worker's own and those elsewhere alike, in lower case: a message
+    /// signed with none of them has no presence to be judged by, so it
+    /// waits on. Gathered once a reading, so judging what waits costs a
+    /// lookup each rather than every presence's names each.
+    fn named(&self, presences: &[store::Presence]) -> HashSet<String> {
+        presences
+            .iter()
+            .filter(|presence| {
+                presence.elsewhere.as_deref() == Some(self.other.as_str()) || stands(presence)
+            })
+            .flat_map(|presence| names(&presence.session, &presence.body))
+            .map(|name| name.to_ascii_lowercase())
+            .collect()
     }
 
     /// The names a worker's presence of `session`, saying `body`, shares

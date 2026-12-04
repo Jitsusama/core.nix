@@ -803,7 +803,9 @@ Three seams shape a link:
   64 wait for one link, whatever their size, the oldest let go for
   the next. One that waits is held with the link alone and in no
   list of what this end has, so a worker whose link drops, or whose
-  home node stops, says it again over the next. When one is
+  home node stops, says it again over the next where it sent it in
+  the minute before it was last heard; one that waited longer is
+  lost, and named in this node's log as the link ends. When one is
   refused for a name another session answers to, each session there
   kept without it is told,
   once for each such name while the link stands: a finding from

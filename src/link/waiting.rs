@@ -20,7 +20,9 @@
 //!
 //! What waits is held with the link alone. The store holds none of it
 //! until it is taken, so this end's next link says it has none of it,
-//! and the worker says it again.
+//! and the worker says it again where it is within a link's reach, a
+//! minute before the worker was last heard. One that waited longer as
+//! its link dropped is lost, and the link names it as it ends.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -28,11 +30,12 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::time::Instant;
 
-/// How long a message waits for its sender's presence: as long as a
-/// busy worker's node has taken to say a session again, which was
-/// minutes on 4 December 2026, since a late word costs less than a lost
-/// one, and short enough that what waits is still what its sender
-/// meant.
+/// How long a message waits for its sender's presence. How long a
+/// worker's node takes to say a session again wasn't measured where
+/// this waits; a busy one took minutes to say things on 4 December
+/// 2026, and a late word costs less than a lost one, so it is minutes
+/// rather than seconds, and short enough that what waits is still what
+/// its sender meant.
 pub(super) const WAITS_FOR: Duration = Duration::from_secs(120);
 
 /// How many of one worker's messages wait at once.
@@ -76,7 +79,19 @@ impl Waiting {
         let_go
     }
 
-    /// Every message that waits, oldest first, to be judged again: none
+    /// The id of each message that waits, oldest first.
+    pub(super) fn ids(&self) -> Vec<String> {
+        self.held.iter().map(|(_, id, _)| id.clone()).collect()
+    }
+
+    /// The message `id`, which waits no more, to be judged again; none
+    /// where it doesn't wait.
+    pub(super) fn let_go(&mut self, id: &str) -> Option<Waits> {
+        let at = self.held.iter().position(|(_, held, _)| held == id)?;
+        self.held.remove(at)
+    }
+
+    /// Every message that waits, oldest first, as the link ends: none
     /// waits once they are taken.
     pub(super) fn take(&mut self) -> Vec<Waits> {
         std::mem::take(&mut self.held).into()
