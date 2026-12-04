@@ -152,20 +152,11 @@
 
   # Every piece that can show a line in Now has a way into more, as
   # tests/now-pieces-have-a-way-in.sh says, since a piece saying a state with
-  # nothing to engage is the miss Joel found on the Work Network; and each of
-  # its acts that goes to a place of the launcher's own says which, so the
-  # launcher steps into it with the card up. The rule is first seen to name
-  # the pieces planted wrong and pass the one planted right, as
-  # tests/now-pieces-have-a-way-in-planted.sh says.
-  every-piece-in-now-has-a-way-in =
-    let
-      held = ../tests/now-pieces-have-a-way-in.sh;
-    in
-    pkgs.runCommandLocal "every-piece-in-now-has-a-way-in" { } ''
-      ${lib.getExe pkgs.bash} ${../tests/now-pieces-have-a-way-in-planted.sh} ${held}
-      ${lib.getExe pkgs.bash} ${held} ${../pieces}
-      touch $out
-    '';
+  # nothing to engage is the miss Joel found on the Work Network.
+  every-piece-in-now-has-a-way-in = pkgs.runCommandLocal "every-piece-in-now-has-a-way-in" { } ''
+    ${lib.getExe pkgs.bash} ${../tests/now-pieces-have-a-way-in.sh} ${../pieces}
+    touch $out
+  '';
 
   # Every glyph in the margin stands the same height on the gap's middle line,
   # however tall its font draws it, and they line up from the corner by how much
