@@ -2148,6 +2148,46 @@ mod tests {
         assert_eq!(later.body["title"], json!("a worker's next"));
     }
 
+    // Judged by the file alone, a session the node holds was any other
+    // machine's to take while its harness's file stood over it: that
+    // machine's presence was written, and stood, so the node's next was
+    // refused as another machine's session.
+    #[test]
+    fn a_session_the_node_holds_is_no_other_machines_under_a_file_written_over_it() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        folders.put_own_presence("s-w", &said).expect("kept");
+        let over = json!({"session": "s-w", "title": "its harness's", "owner": {
+            // Past any machine's highest process id, so never running.
+            "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
+        }});
+        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+
+        let far = json!({"session": "s-w", "title": "tern's"});
+        let taken = folders.put_presence("s-w", "tern", &far);
+        assert_eq!(
+            taken.map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "another machine took a session the node holds"
+        );
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-w");
+        let read = found().expect("it still stands");
+        assert_eq!(read.elsewhere, None, "it is this machine's still");
+        assert_eq!(read.body["title"], json!("a worker's"));
+        folders
+            .put_own_presence("s-w", &said)
+            .expect("the node's next");
+
+        // Once the node lets it go, what is left is ended, and any
+        // machine's to take.
+        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+        folders.remove_own_presence("s-w").expect("let go");
+        folders.put_presence("s-w", "tern", &far).expect("taken");
+        let read = found().expect("it stands");
+        assert_eq!(read.elsewhere.as_deref(), Some("tern"));
+    }
+
     #[test]
     fn a_presence_is_read_again_only_once_its_file_changes_and_forgotten_once_gone() {
         let (dir, folders) = store();
