@@ -26,7 +26,7 @@ use super::settle::State;
 use super::version::Standing;
 use crate::client::Client;
 use crate::facts::Readiness;
-use crate::wire::{Request, Response};
+use crate::wire::{Reply, Request, Response};
 
 /// How long a wait gives a link to reach the machine before saying none
 /// does: a link looks once a second, so a few seconds is ample.
@@ -55,8 +55,15 @@ pub enum Reason {
     Refused,
     /// No link reaches the machine.
     NoLink,
+    /// This machine's own node didn't answer, so whether a link reaches
+    /// the machine isn't known.
+    NoNode,
     /// The machine's node hasn't said it shares the quest.
     NotShared,
+    /// This machine stopped sharing the quest, which hasn't ended.
+    Stopped,
+    /// The quest ended, and this machine shares it no longer.
+    Ended,
     /// The machine shares it, but lacks some of its files at this end's
     /// versions.
     Behind,
@@ -213,7 +220,12 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// reach `to`, saying so within [`SAYS_WITHIN`] when no link reaches it,
 /// or within [`HOLDS_SAID_WITHIN`] when it doesn't say it took the quest
 /// up, unless `within` is longer than [`WITHIN`], which is then waited
-/// whole. The READMEs of the quests above it
+/// whole. A look this machine's node doesn't answer says nothing of the
+/// link, so the time round it counts toward neither and starts neither
+/// over: a node silent for [`HOLDS_SAID_WITHIN`] is said as that, never
+/// as no link. A quest this machine shares no longer is said at once,
+/// as ended where it did, as stopped where it didn't. The READMEs of
+/// the quests above it
 /// are waited for only while the link serves them to `to`, so a worker,
 /// served the quest alone, holds it once it holds the quest's own files.
 pub fn reach(
@@ -232,13 +244,7 @@ pub fn reach(
         .scratch
         .into_iter()
         .collect();
-    // When a link last didn't reach `to`, and when the link standing now
-    // first did, so a node whose link drops and comes back is given its
-    // whole time again. No link is known before the first look, so the
-    // no-link clock counts from where the bound does, however long the
-    // files took to read.
-    let mut unlinked_since = Some(Duration::ZERO);
-    let mut linked_since = None;
+    let mut seen = Seen::unlooked();
     loop {
         let waited = watching.waited();
         let above = !watching.withholds_above(to);
@@ -260,35 +266,21 @@ pub fn reach(
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
         }
-        // A look this machine's node couldn't answer neither ends a link
-        // standing, as a busy node fails one now and then, nor shows one.
-        match watching.linked(to) {
-            Some(true) => {
-                unlinked_since = None;
-                linked_since.get_or_insert(waited);
-            }
-            Some(false) => {
-                linked_since = None;
-                unlinked_since.get_or_insert(waited);
-            }
-            None if linked_since.is_none() => {
-                unlinked_since.get_or_insert(waited);
-            }
-            None => {}
+        // Stopped since the wait began, as a quest that ended is: nothing
+        // more of it crosses, so no longer wait would find it held.
+        if let Some((reason, why)) = unshared(places, quest, machine) {
+            return Ok(reached(Some(reason), Some(why)));
         }
-        let past = |since: Option<Duration>, bound: Duration| {
-            since.is_some_and(|since| waited.saturating_sub(since) >= bound.min(within))
-        };
-        if past(unlinked_since, SAYS_WITHIN) {
-            let why = format!("no link reaches {to} from {machine}, so {quest} can't reach it");
-            return Ok(reached(Some(Reason::NoLink), Some(why)));
+        seen.look(watching.linked(to), waited);
+        if let Some((reason, why)) = seen.unreached((machine, to), quest, within) {
+            return Ok(reached(Some(reason), Some(why)));
         }
         // A node that has never said it holds the quest, through a link
         // standing half a minute or by the bound, a short one included and
         // its link down then or not, hasn't taken it up, whatever it lacks.
         // A bound told longer than the usual is waited whole.
         if theirs.is_none() {
-            let standing = linked_since.map(|since| waited.saturating_sub(since));
+            let standing = seen.linked;
             let soon = within <= WITHIN;
             if soon && standing.is_some_and(|standing| standing >= HOLDS_SAID_WITHIN) {
                 let why = format!(
@@ -297,6 +289,14 @@ pub fn reach(
                     HOLDS_SAID_WITHIN.as_secs()
                 );
                 return Ok(reached(Some(Reason::NotShared), Some(why)));
+            }
+            // At the bound with no link ever shown and this machine's
+            // node silent, nothing is known of the link, down or not.
+            if let Some(why) = seen.silence(machine, to)
+                && waited >= within
+                && standing.is_none()
+            {
+                return Ok(reached(Some(Reason::NoNode), Some(why)));
             }
             if waited >= within {
                 let link = standing.map_or_else(
@@ -330,6 +330,125 @@ pub fn reach(
     }
 }
 
+/// What a wait has seen, look by look, of the link to the machine it
+/// waits on: for how long each thing has been so. Only the time between
+/// two looks answered alike counts, so the time round a look this
+/// machine's node didn't answer counts toward nothing and starts
+/// nothing over.
+struct Seen {
+    /// How far into the wait the last look was, and what it answered:
+    /// before the first, no link at the wait's start.
+    last: (Duration, Option<bool>),
+    /// How long no link has reached the machine, from the wait's start
+    /// or the link's drop.
+    unlinked: Duration,
+    /// How long the link standing now has, so a node whose link drops
+    /// and comes back is given its whole time again.
+    linked: Option<Duration>,
+    /// How long this machine's own node hasn't answered a look, kept
+    /// apart: its silence is no word of the link.
+    silent: Option<Duration>,
+}
+
+impl Seen {
+    /// Before the first look. No link is known then, so the time
+    /// without one counts from where the bound does, however long the
+    /// files took to read.
+    fn unlooked() -> Self {
+        Self {
+            last: (Duration::ZERO, Some(false)),
+            unlinked: Duration::ZERO,
+            linked: None,
+            silent: None,
+        }
+    }
+
+    /// Takes a look's `answer`, made `waited` into the wait. One this
+    /// machine's node couldn't answer neither ends a link standing, as a
+    /// busy node fails one now and then, nor shows one, nor counts as
+    /// time with or without one; nor does it forget the time counted
+    /// before it, or a node failing a look every few seconds would have
+    /// no machine ever said as out of reach.
+    fn look(&mut self, answer: Option<bool>, waited: Duration) {
+        let (at, last) = self.last;
+        let more = if last == answer {
+            waited.saturating_sub(at)
+        } else {
+            Duration::ZERO
+        };
+        match answer {
+            Some(true) => {
+                self.unlinked = Duration::ZERO;
+                self.linked = Some(self.linked.map_or(Duration::ZERO, |stood| stood + more));
+            }
+            Some(false) => {
+                self.linked = None;
+                self.unlinked += more;
+            }
+            None => {}
+        }
+        self.silent = match answer {
+            Some(_) => None,
+            None => Some(self.silent.map_or(Duration::ZERO, |silent| silent + more)),
+        };
+        self.last = (waited, answer);
+    }
+
+    /// What is said of `machine`'s node where it didn't answer the last
+    /// look of a wait on `to`.
+    fn silence(&self, machine: &str, to: &str) -> Option<String> {
+        let silent = self.silent?;
+        let long = match silent.as_secs() {
+            0 => "didn't answer the last look".to_owned(),
+            secs => format!("hasn't answered in {secs} s"),
+        };
+        Some(format!(
+            "{machine}'s node {long}, so whether a link reaches {to} isn't known"
+        ))
+    }
+
+    /// Why `quest` can't reach `to` from `machine` as things stand in
+    /// a wait of `within`, if it can't: this machine's
+    /// node silent for [`HOLDS_SAID_WITHIN`], or no link for
+    /// [`SAYS_WITHIN`], each to the wait's own bound where that is
+    /// shorter.
+    fn unreached(
+        &self,
+        (machine, to): (&str, &str),
+        quest: &str,
+        within: Duration,
+    ) -> Option<(Reason, String)> {
+        let silent = self.silent.unwrap_or_default();
+        if let Some(why) = self.silence(machine, to)
+            && silent >= HOLDS_SAID_WITHIN.min(within)
+        {
+            return Some((Reason::NoNode, why));
+        }
+        // Said only at a look the node answered, as time without a link
+        // is only counted at one.
+        let unlinked = self.last.1 == Some(false) && self.unlinked >= SAYS_WITHIN.min(within);
+        unlinked.then(|| {
+            let why = format!("no link reaches {to} from {machine}, so {quest} can't reach it");
+            (Reason::NoLink, why)
+        })
+    }
+}
+
+/// Why `quest` no longer crosses from `machine`, where it is shared no
+/// longer: it ended, or its sharing was stopped.
+fn unshared(places: &Places, quest: &str, machine: &str) -> Option<(Reason, String)> {
+    if places.ledgers().shares(quest) {
+        return None;
+    }
+    Some(if places.ended(quest) {
+        let why = format!("{quest} ended, and {machine} shares it no longer");
+        (Reason::Ended, why)
+    } else {
+        let why = format!("{machine} stopped sharing {quest}, so nothing more of it crosses");
+        (Reason::Stopped, why)
+    })
+}
+
 /// [`Watching`] through this machine's node: a link reaches a machine the
 /// node holds as ready.
 pub struct Node {
@@ -351,10 +470,23 @@ impl Node {
 /// How long a wait lets pass between looks.
 const LOOK_EVERY: Duration = Duration::from_millis(250);
 
+/// How long a look waits on this machine's node to answer it. A node
+/// that takes the look and says nothing would otherwise hold the wait
+/// past every bound; one this slow is as good as silent to a wait.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
+
+impl Node {
+    /// The machines this machine's node knows, as it answers within
+    /// [`ANSWERS_WITHIN`], or why it didn't.
+    fn machines(&self) -> io::Result<Reply> {
+        Client::connect_within(&self.socket, ANSWERS_WITHIN)
+            .and_then(|mut client| client.ask(&Request::Machines))
+    }
+}
+
 impl Watching for Node {
     fn linked(&mut self, machine: &str) -> Option<bool> {
-        let answer =
-            Client::connect(&self.socket).and_then(|mut client| client.ask(&Request::Machines));
+        let answer = self.machines();
         match answer {
             Ok(Ok(Response::Machines(machines))) => Some(
                 machines
@@ -367,8 +499,7 @@ impl Watching for Node {
     }
 
     fn withholds_above(&mut self, machine: &str) -> bool {
-        let answer =
-            Client::connect(&self.socket).and_then(|mut client| client.ask(&Request::Machines));
+        let answer = self.machines();
         // As the link judges it: unknown, or a worker, is withheld.
         !matches!(answer, Ok(Ok(Response::Machines(machines)))
             if machines.iter().skip(1).any(|one| one.name == machine
