@@ -434,6 +434,14 @@ const WRITES: &[u8] = b"write\n";
 /// machine asks of it.
 const WORKER_LARGEST: u64 = 16 << 20;
 
+/// The longest either copy of a README may be, in bytes, for a worker's
+/// to be merged with this machine's: each session and tree of one copy
+/// is looked for among the other's, so a README of many thousands would
+/// hold the quest's ledger for as long as a worker cared to make it. No
+/// README here comes near it; one past it goes beside, as a file written
+/// apart does.
+const WORKER_README_MERGED: usize = 1 << 20;
+
 /// The quest a README's front matter names as its parent, if any.
 fn parent(readme: &str) -> Option<String> {
     let front = readme.strip_prefix("---\n")?.split("\n---").next()?;
@@ -619,6 +627,12 @@ pub struct Exchange {
     /// by quest and file, so one still beside isn't asked again though
     /// its text, read back, names places otherwise.
     beside_as: BTreeMap<(String, String), Option<String>>,
+    /// The hash of each copy of a worker's that added nothing to this
+    /// end's, which stands over it, by quest and file: said again as it
+    /// is, as by a worker that settles the two apart too and changes its
+    /// own once more, it is outranked rather than asked for and read
+    /// again, where otherwise each end would say its own newer for ever.
+    stands_over: BTreeMap<(String, String), Option<String>>,
     /// When each file sent in pieces was first hashed again as its first
     /// piece was asked ([`Self::want`]), and how often since, so an end
     /// asking it from its start again and again has it read whole at
@@ -885,6 +899,7 @@ impl Exchange {
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
+            stands_over: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
@@ -1071,9 +1086,10 @@ impl Exchange {
                 .ok()
                 .flatten()
                 .map(|content| content.hash);
-            if there.is_some()
-                && (there == theirs.hash || self.beside_as.get(&file) == Some(&theirs.hash))
-            {
+            let beside_it = there.is_some()
+                && (there == theirs.hash || self.beside_as.get(&file) == Some(&theirs.hash));
+            // So is one this end's copy already stands over.
+            if beside_it || self.stands_over.get(&file) == Some(&theirs.hash) {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
             }
@@ -2252,6 +2268,7 @@ impl Exchange {
         self.untrue.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
+        self.stands_over.retain(|(quest, _), _| quest != id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
@@ -3548,33 +3565,61 @@ impl Exchange {
             .is_some_and(|doubt| doubt.twice && theirs.hash.as_ref() == Some(&doubt.hash))
     }
 
-    /// How a file settled as a README merge settles on this end, with the
-    /// README both copies make: merged where only their sessions and trees
-    /// differ, and otherwise put beside, as any other file written apart.
-    /// Anything else settles as it did, making none.
-    fn readme_settled(
+    /// How a whole file of `quest` that `settled` so against the other
+    /// end's, `body`, settles once both copies are read, on the end that
+    /// settles the two. One settled as a merge is merged: a journey
+    /// against `base`, the last version both ends had, and a README where
+    /// only its sessions and trees differ, going beside otherwise, as any
+    /// other file written apart.
+    ///
+    /// A worker's merge only adds: its journey takes no entry of this
+    /// end's out ([`journey::added`]), and its README is merged only where
+    /// neither copy is past [`WORKER_README_MERGED`]. One that adds
+    /// nothing leaves this end's copy standing ([`Whole::Stands`]), and
+    /// one that would make a file larger than a worker may send goes
+    /// beside, so no worker grows a file here past [`WORKER_LARGEST`] an
+    /// entry at a time. A worker's file that would go beside is read for
+    /// an append first ([`appended`]). Anything else settles as it did.
+    fn read_settled(
         &self,
         settled: Settled,
-        quest: &Quest,
-        shared: &Shared,
+        (quest, shared): (&Quest, &Shared),
         body: Option<&[u8]>,
-    ) -> io::Result<(Settled, Option<String>)> {
-        if settled != Settled::Merge(Merge::Readme) || !self.settles() {
-            return Ok((appended_settled(settled, quest, shared, body)?, None));
-        }
+        base: Option<&str>,
+    ) -> io::Result<Whole> {
+        let merge = match settled {
+            Settled::Merge(merge) if self.settles() => merge,
+            Settled::Beside if self.worker => return Ok(appended(quest, shared, body)),
+            _ => return Ok(Whole::As(settled)),
+        };
         let ours = quest.read(shared)?.unwrap_or_default();
-        let merged = readme::merged(
-            &String::from_utf8_lossy(&ours),
-            &String::from_utf8_lossy(body.unwrap_or_default()),
-            &self.machine,
-            &self.other,
-        );
-        Ok(match merged {
-            Some(merged) => (settled, Some(merged)),
-            None => (
-                appended_settled(Settled::Beside, quest, shared, body)?,
-                None,
-            ),
+        let ours = String::from_utf8_lossy(&ours);
+        let theirs = String::from_utf8_lossy(body.unwrap_or_default());
+        let merged = match merge {
+            Merge::Journey if self.worker => journey::added(base, &ours, &theirs),
+            Merge::Journey => journey::merged(base, &ours, &theirs),
+            Merge::Log => log::merged(&ours, &theirs),
+            Merge::Readme => {
+                let short = !self.worker || ours.len().max(theirs.len()) <= WORKER_README_MERGED;
+                let merged = short
+                    .then(|| readme::merged(&ours, &theirs, &self.machine, &self.other))
+                    .flatten();
+                match merged {
+                    Some(merged) => merged,
+                    None if self.worker => return Ok(appended(quest, shared, body)),
+                    None => return Ok(Whole::As(Settled::Beside)),
+                }
+            }
+        };
+        let len = u64::try_from(merged.len()).unwrap_or(u64::MAX);
+        Ok(if !self.worker {
+            Whole::Merged(merge, merged)
+        } else if merged == ours {
+            Whole::Stands
+        } else if len > WORKER_LARGEST {
+            Whole::As(Settled::Beside)
+        } else {
+            Whole::Merged(merge, merged)
         })
     }
 
@@ -3629,11 +3674,13 @@ impl Exchange {
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
         let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
-        let (settled, mut readme_merged) = self.readme_settled(settled, &quest, &shared, body)?;
-        let entry = match settled {
-            Settled::Keep => None,
-            Settled::Merge(_) | Settled::Beside if !self.settles() => None,
-            Settled::Take => {
+        let base = held.ledger.journey.as_deref();
+        let whole = self.read_settled(settled, (&quest, &shared), body, base)?;
+        let stands = matches!(whole, Whole::Stands);
+        let entry = match whole {
+            Whole::As(Settled::Keep) => None,
+            Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
+            Whole::As(Settled::Take) => {
                 let written = quest.write(&shared, body, mode)?;
                 if is_journey(&shared) {
                     held.ledger.journey =
@@ -3647,48 +3694,41 @@ impl Exchange {
                     seen: written.and_then(|written| lasting(written, clock())),
                 })
             }
-            Settled::Merge(merge) => {
-                let ours_text = quest.read(&shared)?.unwrap_or_default();
-                let ours_text = String::from_utf8_lossy(&ours_text);
-                // A worker's is merged with no base, so it only adds
-                // entries and never takes one of this end's out.
-                let base = held.ledger.journey.as_deref().filter(|_| !self.worker);
-                let merged = merged_text(merge, (&ours_text, body), base, readme_merged.take())
-                    .map_err(|error| io::Error::other(format!("{key} of {id}: {error}")))?;
-                // A worker's that adds nothing is no change here: its
-                // entries in another order would be merged back and forth,
-                // each end keeping its own order and changing it once more.
-                if self.worker && merged == ours_text {
-                    None
-                } else {
-                    // Both ends' entries are kept, and so is this end's mode.
-                    let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
-                    if merge == Merge::Journey {
-                        held.ledger.journey = Some(merged.clone());
-                    }
-                    Some(Entry {
-                        hash: Some(content(merged.as_bytes()).hash),
-                        version: joined.changed_on(&self.machine),
-                        seen: written.and_then(|written| lasting(written, clock())),
-                    })
+            Whole::Merged(merge, merged) => {
+                // Both ends' entries are kept, and so is this end's mode.
+                let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
+                let hash = Some(content(merged.as_bytes()).hash);
+                if merge == Merge::Journey {
+                    held.ledger.journey = Some(merged);
                 }
+                Some(Entry {
+                    hash,
+                    version: joined.changed_on(&self.machine),
+                    seen: written.and_then(|written| lasting(written, clock())),
+                })
+            }
+            // This end's copy is said newer than the worker's, which the
+            // worker then takes whole, so the two hold one copy: left
+            // apart, a wait for the quest to reach the worker would read
+            // it behind for good.
+            Whole::Stands => {
+                let file = (id.to_owned(), key.to_owned());
+                self.stands_over.insert(file, theirs.hash.clone());
+                Some(standing_at(&held.ledger, key, joined))
             }
             // Settling puts a copy beside only where both ends hold the
             // file, so a deletion never comes here; were one to, this
-            // end's would be kept as it is.
-            Settled::Beside => match body {
+            // end's would be kept as it is. A merge is made before here.
+            Whole::As(Settled::Merge(_) | Settled::Beside) => match body {
                 None => None,
                 Some(body) => {
                     self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
-                    let ours_entry = held.ledger.files.get(key).cloned().unwrap_or_default();
-                    Some(Entry {
-                        version: joined.changed_on(&self.machine),
-                        ..ours_entry
-                    })
+                    let newer = joined.changed_on(&self.machine);
+                    Some(standing_at(&held.ledger, key, newer))
                 }
             },
         };
-        let taken = entry.is_some();
+        let entered = entry.is_some();
         if let Some(entry) = entry {
             let state = entry.state();
             held.ledger.enter(key.to_owned(), entry);
@@ -3700,8 +3740,8 @@ impl Exchange {
                 files: BTreeMap::from([(key.to_owned(), state)]),
             });
         }
-        let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, taken);
-        if taken || sight.is_new() || heard {
+        let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, entered && !stands);
+        if entered || sight.is_new() || heard {
             held.keep()?;
         }
         Ok(says)
@@ -3764,11 +3804,10 @@ impl Exchange {
     /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
     /// holds none and the worker never held one of it. Its journey written
-    /// apart is merged by entry, only adding its own ([`Merge::Journey`]),
-    /// and its README by session and tree where nothing else differs
-    /// ([`Self::readme_settled`]); anything else it wrote is put beside this end's copy, never merged
-    /// in or over it, unless it only appended to it
-    /// ([`Self::appended_settled`]).
+    /// apart is merged by entry, only adding its own, and its README by
+    /// session and tree where nothing else differs; anything else it
+    /// wrote is put beside this end's copy, never merged in or over it,
+    /// unless one copy only begins the other ([`Self::read_settled`]).
     fn settled(
         &self,
         shared: &Shared,
@@ -3920,55 +3959,52 @@ fn has_ended(readme: &str) -> bool {
         .any(|status| matches!(status.trim(), "concluded" | "retired"))
 }
 
-/// The text `merge` makes of this end's copy and the other end's, `ours`
-/// and `theirs`: a journey's against `base`, and a README's the one
-/// [`Exchange::readme_settled`] made, `readme`.
-fn merged_text(
-    merge: Merge,
-    (ours, theirs): (&str, Option<&[u8]>),
-    base: Option<&str>,
-    readme: Option<String>,
-) -> io::Result<String> {
-    let theirs = String::from_utf8_lossy(theirs.unwrap_or_default());
-    let theirs = theirs.as_ref();
-    Ok(match merge {
-        Merge::Journey => journey::merged(base, ours, theirs),
-        Merge::Log => log::merged(ours, theirs),
-        // Settled as merged only with its merge in hand (`readme_settled`),
-        // so none is never written as though both copies were seen.
-        Merge::Readme => {
-            readme.ok_or_else(|| io::Error::other("settled as merged with no merge"))?
-        }
-    })
+/// How a whole file that came settles on this end once both copies are
+/// read ([`Exchange::read_settled`]).
+enum Whole {
+    /// As it settled by what each end said of it, with nothing read.
+    As(Settled),
+    /// Merged, into this text.
+    Merged(Merge, String),
+    /// A worker's copy holds nothing this end's lacks, so this end's
+    /// stands as it is, said newer than the worker's, which takes it.
+    Stands,
+}
+
+/// This end's entry of file `key` as `ledger` holds it, at `version`: its
+/// copy stands as it is, said newer than the one it settled against, so
+/// the other end takes it whole.
+fn standing_at(ledger: &Ledger, key: &str, version: Version) -> Entry {
+    Entry {
+        version,
+        ..ledger.files.get(key).cloned().unwrap_or_default()
+    }
 }
 
 fn is_journey(shared: &Shared) -> bool {
     shared.place == Place::Record && shared.path == "JOURNEY.md"
 }
 
-/// How a file settled to go beside settles where one end only appended to
-/// the other's, `body` the other end's: the longer is kept whole with no
-/// copy, since it holds all the shorter says. Anything else settles as
-/// it did.
-fn appended_settled(
-    settled: Settled,
-    quest: &Quest,
-    shared: &Shared,
-    body: Option<&[u8]>,
-) -> io::Result<Settled> {
-    let Some(theirs) = body.filter(|_| settled == Settled::Beside) else {
-        return Ok(settled);
+/// How a worker's file that would go beside this end's settles where one
+/// copy only begins the other, `body` the worker's: the longer holds all
+/// the shorter says, so the worker's is taken where it is the longer, and
+/// this end's stands where it is. A copy cut short is read so too, and
+/// comes back whole. One that holds nothing begins every file and says
+/// nothing of any, so it goes beside, as anything else does, and so does
+/// the worker's where this end's can't be read.
+fn appended(quest: &Quest, shared: &Shared, body: Option<&[u8]>) -> Whole {
+    let (Some(theirs), Some(ours)) = (body, quest.read(shared).ok().flatten()) else {
+        return Whole::As(Settled::Beside);
     };
-    let Some(ours) = quest.read(shared)? else {
-        return Ok(settled);
-    };
-    Ok(if theirs.starts_with(&ours) {
-        Settled::Take
+    if ours.is_empty() || theirs.is_empty() {
+        Whole::As(Settled::Beside)
+    } else if theirs.starts_with(&ours) {
+        Whole::As(Settled::Take)
     } else if ours.starts_with(theirs) {
-        Settled::Keep
+        Whole::Stands
     } else {
-        settled
-    })
+        Whole::As(Settled::Beside)
+    }
 }
 
 /// Refuses sharing `quest` from here while `ledger` says its record waits

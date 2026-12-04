@@ -929,12 +929,28 @@ on this machine's copy is judged by this machine's own record of the
 copy the worker last said it held, never by the version it sends, and
 of that version only the worker's own changes are kept. One built on
 the copy as it stands is taken, landing as a plain file whatever mode it
-says. Anything else is put beside this machine's copy and said, never
-merged in, though a copy already beside as it came, its places read
-as this machine names them, is neither written nor said again, and the
-version this machine then holds is newer than the
+says. One written apart from this machine's copy is read whole, and
+folds in where it only adds to it: the worker's journey is merged by
+entry against the journey this machine last took or merged, adding the
+worker's new entries and taking none of this machine's out, so an entry
+taken out or reworded here stays as it is here; its README is merged as
+two nodes' is, where only sessions and trees differ and neither copy
+is past 1 MiB; and where one copy of any other file only begins the
+other, both holding something, the longer stands, which reads a copy
+cut short as one not yet appended to. A merge that would make a file
+larger than 16 MiB isn't made. Where the worker's copy adds nothing,
+this machine's stands and is said again, newer than the worker's.
+Anything else is put beside this machine's copy and said, never merged
+in, though a copy already beside as it came, its places read as this
+machine names them, is neither written nor said again. Whichever way
+it settles, the version this machine then holds is newer than the
 worker's, so the worker takes this machine's copy up whichever end's
-name sorts first. Its harness log and a deletion are never taken, nor
+name sorts first, and the two hold one copy; a worker whose name sorts
+first settles its own end as a node does meanwhile, and may keep this
+machine's copy beside its own. A copy this machine's stands over, said
+again by the worker as it is, is answered with this machine's said
+newer once more, and isn't asked for again on that link. Its harness
+log and a deletion are never taken, nor
 anything of its scratch or clones, and the worker is kept apart from the
 machines sharing the quest, so none of its runs reaches this machine's
 trees. Each file taken is said in the node's log, with the worker that
