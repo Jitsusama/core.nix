@@ -10750,6 +10750,8 @@ mod tests {
 
     /// Whether skiff, asking tern, its worker, for an outbox page, asks for
     /// the copy it was asked under again once tern sends `sent` of it.
+    /// Either way, the ask is let go and that copy alone kept failed, so
+    /// another copy is still asked for.
     fn outbox_asked_again_after(sent: impl FnOnce(String) -> Say) -> bool {
         let (skiff, tern) = given_to_tern();
         outbox_from(&skiff, "tern\n");
@@ -10762,8 +10764,85 @@ mod tests {
         let (first, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
         assert!(asked(&first), "skiff asks for the page: {first:?}");
         let _ = near.hear(sent(key.clone())).expect("heard");
+        let file = (QUEST.to_owned(), key.clone());
+        assert!(!near.gate_wanted.contains_key(&file), "its ask is let go");
+        assert_eq!(
+            near.outbox_failed.get(&file),
+            holding(b"a page\n").hash.as_ref(),
+            "the copy it was asked under is kept failed"
+        );
         let (again, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        let (another, _) = heard_holding(&mut near, &["page.html"], b"another page\n");
+        assert!(asked(&another), "another copy is asked: {another:?}");
         asked(&again)
+    }
+
+    // #776 round F11/F23: an outbox file given up mid-crossing, its next
+    // piece off, kept what was staged of it for the rest of the link, as
+    // nothing asks for it from its start again.
+    #[test]
+    fn an_outbox_crossing_given_up_keeps_nothing_staged() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = format!("scratch/{HANDOVER}/outbox/page.html");
+        let page = vec![7; usize::try_from(3 * PIECE).expect("a size")];
+        let _ = heard_holding(&mut near, &["page.html"], &page);
+        let state = holding(&page);
+        let hash = state.hash.clone().expect("a hash");
+        let piece = |at: u64, body: String| Say::Piece {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: state.clone(),
+            at,
+            len: 3 * PIECE,
+            body,
+            mode: None,
+        };
+        let first = STANDARD.encode(&page[..usize::try_from(PIECE).expect("a size")]);
+        let _ = near.hear(piece(0, first)).expect("heard");
+        assert!(
+            near.pieces.crossing(QUEST, &key, &hash),
+            "its first piece is staged"
+        );
+        let _ = near
+            .hear(piece(PIECE, "%%% not base64 %%%".to_owned()))
+            .expect("heard");
+        assert!(
+            !near.pieces.crossing(QUEST, &key, &hash),
+            "what was staged goes"
+        );
+    }
+
+    // #776 round F9/F14/F18/F21/F22: an outbox push unasked, under what
+    // isn't a hash, is said as unasked, once a link, as any unasked push
+    // is, not as off its hash once for each file.
+    #[test]
+    fn an_unasked_outbox_push_under_what_isnt_a_hash_is_said_as_unasked() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        for name in ["one.html", "two.html"] {
+            for body in [None, Some("%%% not base64 %%%".to_owned())] {
+                let _ = near.hear(Say::File {
+                    quest: QUEST.to_owned(),
+                    file: format!("scratch/{HANDOVER}/outbox/{name}"),
+                    state: State {
+                        hash: Some("NOT-A-HASH".to_owned()),
+                        version: Version::default(),
+                    },
+                    body,
+                    mode: None,
+                });
+            }
+        }
+        let unasked = Refused::Unasked.to_string();
+        assert_eq!(
+            near.outbox_said.iter().collect::<Vec<_>>(),
+            [&(String::new(), String::new(), unasked)],
+            "said once, as unasked"
+        );
+        assert!(near.outbox_failed.is_empty(), "and nothing kept failed");
     }
 
     // #776 round F1/F4: an outbox file whose body won't decode, whole or
