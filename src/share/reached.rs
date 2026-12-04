@@ -1387,6 +1387,21 @@ mod tests {
         );
     }
 
+    // The second round on this change (F1, F9, F14, F20): a node that
+    // didn't answer whether the quests above are withheld was read as
+    // withholding them, so a wait on a busy node could say `held` of a
+    // machine without their READMEs. Its silence says nothing is
+    // withheld, so a wait counts them until the node says otherwise.
+    #[test]
+    fn a_node_that_doesnt_answer_withholds_nothing_by_its_silence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut unanswered = Node::new(dir.path().join("none.sock"));
+        assert!(
+            !unanswered.withholds_above("skiff"),
+            "with no node to ask, the quests above still count"
+        );
+    }
+
     // PUR3W9 (2026-12-04): a wait for a quest that had ended was told
     // `not-shared` half a minute in, as if the far node were too old. A
     // node stops sharing a quest whose README says it ended, so the wait
