@@ -1159,8 +1159,11 @@ fn words_of(said: &str) -> Result<Words, String> {
 }
 
 /// Has every link of this node send quests' files at the pace `file`
-/// says while the person is at the machine, and says so.
-fn pace_shares(file: &Path) -> io::Result<()> {
+/// says, and says so; with no file, as fast as each link takes them.
+fn pace_shares(file: Option<&Path>) -> io::Result<()> {
+    let Some(file) = file else {
+        return Ok(());
+    };
     let settings = share_pace::Settings::read(file)?;
     let rates = settings.rates();
     let pace = share_pace::Pace::new(rates, Box::new(settings.presence()));
@@ -3019,9 +3022,7 @@ fn feeds_to(given: &[String]) -> io::Result<Option<mycelium::lend::lender::feeds
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     started_with_what_its_unit_said(&node)?;
     raise_open_files();
-    if let Some(file) = &node.pace_shares {
-        pace_shares(file)?;
-    }
+    pace_shares(node.pace_shares.as_deref())?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state);
     let (socket, former) = node_sockets(&realm, named);
