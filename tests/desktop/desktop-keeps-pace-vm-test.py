@@ -7,9 +7,9 @@ it, both on the machine's one clock. Keys come in turns with the load running an
 those under load are held against the others, so the builder's own load slows both alike, and
 each test says how much of its time the guest counted stolen in each turn, which a last test
 proves it can count, and how long a fixed loop took as each turn ended, so a run that fails
-shows whether the builder took the time or ran slow. Neither shows a builder that stops the
-guest to move its memory between its nodes, so the machine's memory is kept under a policy of
-its own and a first test fails if the builder says it isn't. That text a program types at once is
+shows whether the builder took the time or ran slow. Neither shows a builder that moves
+the guest's memory between its nodes, so a first test fails unless the builder says the
+machine's is under a policy that keeps it there. That text a program types at once is
 searched once, and a Return among it acts on what it found, is proven on a nested niri, in
 modules/quickshell/tests/launcher-on-niri-test.py. Long because its keys, steps and openings
 are each timed against the same loaded desktop, and a split would boot it again.
@@ -45,14 +45,15 @@ from desktop_session import (
 from keeps_pace import (
     LOOPED,
     PROCESSORS,
-    UNPLACED,
     Gauge,
     Ledger,
-    Mapped,
-    guest_memory,
+    balancing,
     holdable,
     looped,
+    memory_of,
+    started_by,
     stretched_bar,
+    unplaced,
 )
 
 if TYPE_CHECKING:
@@ -770,70 +771,23 @@ def slowed_drawers(drawn: dict[bool, dict[str, list[Drawn]]]) -> list[str]:
     return slowed
 
 
-def vm_processes(started: int) -> list[int]:
-    """Give the process that started the VM and every one it started.
-
-    They're QEMU and the virtiofsd beside it, which run the VM's work and map its memory.
-    """
-    children: dict[int, list[int]] = {}
-    for process in Path("/proc").iterdir():
-        if not process.name.isdigit():
-            continue
-        # A process that ended as this read is no part of the VM, which runs on; the kernel
-        # says so either way.
-        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
-            # The parent follows the name, which may hold spaces, in its parentheses.
-            parent = int((process / "stat").read_text().rsplit(")", 1)[1].split()[1])
-            children.setdefault(parent, []).append(int(process.name))
-    pids = [started]
-    found: list[int] = []
-    while pids:
-        pid = pids.pop()
-        found.append(pid)
-        pids.extend(children.get(pid, []))
-    return found
-
-
 def test_the_builder_keeps_the_machines_memory_where_it_lies(desktop: Desktop) -> None:
     """The builder says the machine's memory is under a policy, which its balancing leaves be.
 
-    Without one, a builder balancing memory between its nodes stops the guest to move it, which
-    no count of the guest's sees (keeps_pace.py), and every bar after this would judge the
-    builder's moving beside the launcher. It runs first, so a machine that lost its policy
-    fails as that, in a minute, rather than as a slow launcher or not at all.
+    Without one a builder balancing memory between its nodes slowed the guest at random, as no
+    count of the guest's sees (keeps_pace.py). First, so a machine that lost its policy fails
+    as that, rather than as a slow launcher or not at all.
     """
     started = desktop.machine.pid
     assert started, "the VM has no process whose memory to read"
-    mapped: dict[str, list[Mapped]] = {}
-    for pid in vm_processes(started):
-        # One that ended as this read maps nothing, and a kernel that knows no nodes has no
-        # numa_maps to read, which fails below as no memory found.
-        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
-            name = Path(f"/proc/{pid}/comm").read_text().strip()
-            found = guest_memory(Path(f"/proc/{pid}/numa_maps").read_text())
-            if found:
-                mapped[f"{name} ({pid})"] = found
-    # Said with whether the builder balances at all, so a slow run on one that doesn't, or
-    # whose kernel won't say, isn't read as this.
-    balancing = "unreadable"
-    with contextlib.suppress(OSError):
-        balancing = Path("/proc/sys/kernel/numa_balancing").read_text().strip()
+    mapped = memory_of(Path("/proc"), started)
     print(
         "the builder's policy for the machine's memory and the pages under it, by process:"
-        f" {mapped}, its kernel.numa_balancing {balancing}"
+        f" {mapped}, its kernel.numa_balancing {balancing(Path('/proc'))}"
     )
-    assert mapped, (
-        "the builder's numa_maps show no memory of the guest's holding a page in any of the VM's"
-        f" processes {vm_processes(started)}"
-    )
-    unplaced = {
-        process: found
-        for process, found in mapped.items()
-        if any(mapping.policy == UNPLACED for mapping in found)
-    }
-    assert not unplaced, (
-        f"the machine's memory has no policy, so a balancing builder may move it: {unplaced}"
-    )
+    assert mapped, "the builder's numa_maps show none of the VM's processes holding its memory"
+    loose = unplaced(mapped)
+    assert not loose, f"the machine's memory has no policy, so a builder may move it: {loose}"
 
 
 @pytest.fixture
@@ -1208,7 +1162,7 @@ def vm_threads(started: int) -> dict[int, bool]:
     failing the hold or leaving the threads after it unheld, and the held subtest names it.
     """
     threads: dict[int, bool] = {}
-    for pid in vm_processes(started):
+    for pid in started_by(Path("/proc"), started):
         with contextlib.suppress(FileNotFoundError, ProcessLookupError):
             for thread in Path(f"/proc/{pid}/task").iterdir():
                 # One gone as this read is none to hold.

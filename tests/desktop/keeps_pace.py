@@ -39,19 +39,23 @@ its loops run with the shell caught up and idle: the storm's one frozen loop run
 own storm, and the first opening's beside the shell's start, so theirs read the shell as well
 as the builder, and those bars aren't stretched. No other subtest has failed on a slow builder.
 
-Neither count sees a builder that stops the guest to move its memory. On 4 December a builder
-of two NUMA nodes, balancing memory between them, made one first opening in four under load
-take five to ten times as long, the guest counting nothing stolen and the loop reading a
-normal builder, since the loop touches little memory. So the area's machine keeps its memory under a
-policy of its own (tests/desktop/desktop.nix), which that balancing leaves alone, and the area
-first reads from the builder that it does (guest_memory), since a machine that lost the
-policy would time as noisily as before with every other subtest still able to pass.
+Neither count sees what a builder moving the guest's memory costs it. On 4 December on a
+builder of two NUMA nodes, balancing memory between them, one first opening in four under load
+took five to ten times as long, the guest counting nothing stolen and the loop reading a
+normal builder, as a loop that touches little memory would. So the area's machine keeps its
+memory under a policy of its own (tests/desktop/desktop.nix), which that balancing leaves
+alone, and the area first reads from the builder that it does (memory_of), since a machine
+that lost the policy would time as noisily as before with every other subtest able to pass.
 """
 
 from __future__ import annotations
 
+import contextlib
 import re
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # The VM's processors, all busy under load and about one frozen, so the most the builder
 # splitting what it has between them can stretch one; more would be the builder's own load
@@ -105,6 +109,68 @@ def guest_memory(maps: str) -> list[Mapped]:
         if found and pages:
             mapped.append(Mapped(head.partition(" ")[2], pages))
     return mapped
+
+
+def started_by(proc: Path, started: int) -> list[int]:
+    """Give a process and every one it started, and those they did, from the builder's /proc.
+
+    For the process that started a VM they're QEMU and the virtiofsd beside it, which run the
+    VM's work and map its memory.
+    """
+    children: dict[int, list[int]] = {}
+    for process in proc.iterdir():
+        if not process.name.isdigit():
+            continue
+        # A process that ended as this read is no part of the VM, which runs on; the kernel
+        # says so either way.
+        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+            # The parent follows the name, which may hold spaces, in its parentheses.
+            parent = int((process / "stat").read_text().rsplit(")", 1)[1].split()[1])
+            children.setdefault(parent, []).append(int(process.name))
+    pids = [started]
+    found: list[int] = []
+    while pids:
+        pid = pids.pop()
+        found.append(pid)
+        pids.extend(children.get(pid, []))
+    return found
+
+
+def memory_of(proc: Path, started: int) -> dict[str, list[Mapped]]:
+    """Give the guest's memory each of a VM's processes maps, by the process's name and pid.
+
+    One that maps none isn't named. One that ended as this read maps nothing, and a kernel
+    that knows no nodes has no numa_maps to read, so gives none at all.
+    """
+    mapped: dict[str, list[Mapped]] = {}
+    for pid in started_by(proc, started):
+        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+            name = (proc / str(pid) / "comm").read_text().strip()
+            found = guest_memory((proc / str(pid) / "numa_maps").read_text())
+            if found:
+                mapped[f"{name} ({pid})"] = found
+    return mapped
+
+
+def balancing(proc: Path) -> str:
+    """Say whether the builder balances memory between its nodes, as its kernel words it.
+
+    Said beside the memory read, so a slow run on a builder that doesn't balance, or whose
+    kernel won't say, isn't put down to balancing.
+    """
+    try:
+        return (proc / "sys/kernel/numa_balancing").read_text().strip()
+    except OSError:
+        return "unreadable"
+
+
+def unplaced(mapped: dict[str, list[Mapped]]) -> dict[str, list[Mapped]]:
+    """Give the processes mapping memory of the guest's under no policy, with all they map."""
+    return {
+        process: found
+        for process, found in mapped.items()
+        if any(mapping.policy == UNPLACED for mapping in found)
+    }
 
 
 def builders_share(under: tuple[int, int], frozen: tuple[int, int]) -> float | None:

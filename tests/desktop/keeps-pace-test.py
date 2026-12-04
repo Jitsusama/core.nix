@@ -8,7 +8,9 @@ on the net shows whether the builder took the time or the shell spent it.
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
+import pytest
 from keeps_pace import (
     BUILDER_LOOP,
     LOOPED,
@@ -18,14 +20,21 @@ from keeps_pace import (
     Gauge,
     Ledger,
     Mapped,
+    balancing,
     builders_share,
     every_tick,
     guest_memory,
     holdable,
     looped,
+    memory_of,
+    started_by,
     stretched_bar,
     ticks,
+    unplaced,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # A turn's busy ticks, and a builder that ran the guest half of them under load.
 BUSY = 1000
@@ -87,6 +96,20 @@ OTHER_MAPS = (
 FLAGGED_MAPS = (
     "7ffde7ffe000 bind=static:0 file=/memfd:memory-backend-memfd\\040(deleted) dirty=5 N0=5\n"
 )
+# The virtiofsd beside it, which maps the same file and so reads under the same policy.
+SERVED_PAGES = 276347
+SERVED_MAPS = (
+    "7ffee8000000 prefer (many):0 file=/memfd:memory-backend-memfd\\040(deleted) dirty=276347"
+    " mapmax=4 active=0 N0=276347 kernelpagesize_kB=4\n"
+)
+# The processes of the stand-in /proc: the VM's starter, the QEMU and virtiofsd it started,
+# what that virtiofsd started, a QEMU started elsewhere, and a process that ended as it was read.
+STARTER = 45
+SERVER = 62
+SERVERS_OWN = 64
+QEMU = 67
+STRANGER = 71
+ENDED = 80
 # The keys bar as the VM test sets it, SLOWER_MOST times the frozen key and MIDDLE_MORE ms, and
 # b508ac2e's keys: frozen 24 ms, and 102 under load against an unstretched bar of 98.
 KEYS_SLOWER = 2
@@ -372,3 +395,77 @@ def test_a_policy_with_a_flag_is_read_whole() -> None:
     """A policy printed with an equals sign of its own is kept up to the file, not cut at it."""
     mapped = guest_memory(FLAGGED_MAPS)
     assert mapped == [Mapped("bind=static:0", 5)], f"a flagged policy read as {mapped}"
+
+
+def planted(proc: Path, pid: int, name: str, parent: int) -> Path:
+    """Plant a process in a stand-in /proc, with its stat line and its name, and give its folder."""
+    folder = proc / str(pid)
+    folder.mkdir()
+    (folder / "stat").write_text(f"{pid} ({name}) S {parent} {pid} {pid} 0 -1 4194560 0 0")
+    (folder / "comm").write_text(f"{name}\n")
+    return folder
+
+
+@pytest.fixture
+def proc(tmp_path: Path) -> Path:
+    """Give a stand-in /proc holding a VM's processes beside a stranger running another's.
+
+    The starter's name holds a space and a parenthesis, as a name may. It started QEMU and a
+    virtiofsd, which started one of its own that ended as it was read, so says nothing it maps.
+    """
+    (planted(tmp_path, STARTER, "run (the vm)", 1) / "numa_maps").write_text(OTHER_MAPS)
+    (planted(tmp_path, QEMU, "qemu-system-x86", STARTER) / "numa_maps").write_text(PLACED_MAPS)
+    (planted(tmp_path, SERVER, "virtiofsd", STARTER) / "numa_maps").write_text(SERVED_MAPS)
+    planted(tmp_path, SERVERS_OWN, "virtiofsd", SERVER)
+    (planted(tmp_path, STRANGER, "qemu-system-x86", 1) / "numa_maps").write_text(UNPLACED_MAPS)
+    # What else /proc holds: a folder that names no process, and one of a process just ended.
+    (tmp_path / "sys").mkdir()
+    (tmp_path / str(ENDED)).mkdir()
+    return tmp_path
+
+
+def test_a_vms_processes_are_those_its_starter_started(proc: Path) -> None:
+    """QEMU, the virtiofsd and what that started are found, and no process started elsewhere."""
+    found = sorted(started_by(proc, STARTER))
+    assert found == [STARTER, SERVER, SERVERS_OWN, QEMU], f"the starter's processes read {found}"
+
+
+def test_a_vms_memory_is_read_from_each_process_mapping_it(proc: Path) -> None:
+    """Each process mapping the guest's memory says its policy; one mapping none isn't named."""
+    mapped = memory_of(proc, STARTER)
+    assert mapped == {
+        f"qemu-system-x86 ({QEMU})": [Mapped(PLACED, PLACED_PAGES)],
+        f"virtiofsd ({SERVER})": [Mapped(PLACED, SERVED_PAGES)],
+    }, f"the VM's memory read as {mapped}"
+    assert unplaced(mapped) == {}, f"placed memory read as unplaced: {unplaced(mapped)}"
+
+
+def test_memory_under_no_policy_names_the_process_mapping_it(proc: Path) -> None:
+    """A VM whose memory was given no policy is named, as the test must fail on one."""
+    mapped = memory_of(proc, STRANGER)
+    loose = unplaced(mapped)
+    assert loose == {f"qemu-system-x86 ({STRANGER})": [Mapped(UNPLACED, UNPLACED_PAGES)]}, (
+        f"memory under no policy read as {loose}, of {mapped}"
+    )
+
+
+def test_a_builder_saying_nothing_of_nodes_gives_no_memory(proc: Path) -> None:
+    """With no numa_maps to read no memory is found, which the test fails on, not passes."""
+    for said in proc.glob("*/numa_maps"):
+        said.unlink()
+    mapped = memory_of(proc, STARTER)
+    assert mapped == {}, f"a builder with no numa_maps gave {mapped}"
+
+
+def test_a_builders_balancing_is_said_as_its_kernel_words_it(proc: Path) -> None:
+    """A builder that balances says 1, read bare of its line's end."""
+    (proc / "sys/kernel").mkdir()
+    (proc / "sys/kernel/numa_balancing").write_text("1\n")
+    said = balancing(proc)
+    assert said == "1", f"a balancing builder read as {said!r}"
+
+
+def test_a_builder_that_says_nothing_of_balancing_reads_as_unreadable(proc: Path) -> None:
+    """A kernel with no such setting, or a /proc that hides it, is said as that, not as off."""
+    said = balancing(proc)
+    assert said == "unreadable", f"a builder saying nothing of balancing read as {said!r}"
