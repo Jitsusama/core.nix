@@ -1188,6 +1188,9 @@ QtObject {
         expect("one marked again by a begin since is handed nothing",
             Reopening.handingBack({ begun: { "s-a": 1800 }, handedBack: { "s-a": 900 } }, "s-a",
                 1000, 2500), { begun: { "s-a": 1800 }, handedBack: {} });
+        expect("an older decider settling after a newer one leaves the newer give-back",
+            Reopening.handingBack({ begun: { "s-a": 1800 }, handedBack: { "s-a": 1800 } },
+                "s-a", 1000, 2500), { begun: { "s-a": 1800 }, handedBack: { "s-a": 1800 } });
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions

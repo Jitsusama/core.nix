@@ -239,12 +239,15 @@ function givenBack(held, id) {
 // is handed to the walk; gone, as when its host's pi closed, it's marked
 // again at `now` and that is, so a second hand-over meanwhile is left
 // alone too; replaced, by a begin since, nothing is, as that begin is
-// opening it and the walk passing its mark would begin a second pi
-// (1OGSE7's round on #8055).
+// opening it and the walk passing its mark would begin a second pi,
+// though a give-back that begin's own decider made stands, so an older
+// decider settling after it can't leave it opening nowhere (1OGSE7's
+// rounds on #8055).
 function handingBack(held, id, asked, now) {
     const mark = held.begun?.[id];
     if (typeof mark === "number" && mark !== asked) {
-        return { begun: held.begun, handedBack: without(held.handedBack, [id]) };
+        return givenBack(held, id) ? held
+            : { begun: held.begun, handedBack: without(held.handedBack, [id]) };
     }
     const back = typeof mark === "number" ? mark : now;
     return { begun: Object.assign({}, held.begun, { [id]: back }),

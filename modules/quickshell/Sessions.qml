@@ -492,8 +492,9 @@ Singleton {
     }
     // Each fresh one its spawn decider gave back to open in a window, by
     // id, to the mark the ask set, which lets the walk past that mark
-    // (Reopening.givenBack), and that alone, until the walk begins it and
-    // it goes. Told as decidedWindow too, which the cases hear.
+    // (Reopening.givenBack), and that alone, until the walk takes it off
+    // its queue, begun or not, and it goes. Told as decidedWindow too,
+    // which the cases hear.
     property var handedBack: ({})
     signal decidedWindow(string id)
     // Each one left alone as begun moments ago, its pi not yet saying it
