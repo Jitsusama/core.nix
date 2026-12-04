@@ -41,8 +41,9 @@ pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
 /// where it fails or prints none, say so and run the command where they
 /// began. The folder is entered where it ends, never by a link on the
 /// way, as a sprout's is, and the zone is said as given, never read for
-/// escapes as some `echo`s do.
-const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\") && [ -n \"$here\" ] && cd -P -- \"$here\" \
+/// escapes as some `echo`s do. The program reads nothing from the
+/// session's terminal, where nobody may be to answer what it asks.
+const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ -n \"$here\" ] && cd -P -- \"$here\" \
      || printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \"$PWD\" >&2; \
      shift 3; exec \"$@\"";
 
@@ -52,17 +53,18 @@ const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\") && [ -n \"$here\" ] 
 /// tree of its own, named afresh, and begin in it
 /// ([`begun_in_a_tree_cut`]). Every run goes within them, the first and
 /// each after a park, so the command pi names for its next begins in the
-/// tree too, the cut taking up the tree it cut before by its name. Where
-/// no launcher runs the start it runs as the node's own account, so it
-/// cuts nothing.
+/// tree too, the cut taking up the tree it cut before by its name. Only
+/// a start `launched` within this machine's launcher cuts one: any other,
+/// one pi fences itself among them, runs as the node's own account,
+/// which a cut must never run as.
 pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     zone: Option<&Path>,
-    within: Vec<String>,
+    (within, launched): (Vec<String>, bool),
 ) -> Vec<String> {
     let cut = declared.and_then(|declared| declared.trees.as_ref());
     match (cut, zone.filter(|zone| is_a_zone(zone))) {
-        (Some(trees), Some(zone)) if !within.is_empty() => {
+        (Some(trees), Some(zone)) if launched => {
             let name = crate::sprout::sprout_id();
             let cutting = begun_in_a_tree_cut(&trees.cut, &name, zone, &[]);
             within.into_iter().chain(cutting).collect()
@@ -100,8 +102,14 @@ pub(super) fn is_a_zone(zone: &Path) -> bool {
             let Component::Normal(part) = part else {
                 return false;
             };
-            part.to_str()
-                .is_some_and(|part| !part.starts_with('-') && !part.chars().any(char::is_control))
+            // Plain words alone, so the cut never meets a glob, a
+            // pathspec's magic or a shell's quoting.
+            part.to_str().is_some_and(|part| {
+                !part.starts_with('-')
+                    && part
+                        .chars()
+                        .all(|one| one.is_ascii_alphanumeric() || matches!(one, '-' | '_' | '.'))
+            })
         })
 }
 #[cfg(test)]

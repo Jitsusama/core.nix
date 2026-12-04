@@ -12932,7 +12932,8 @@ impl<S: Store> Shared<S> {
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
         // (WCJQSG 3f5ed791).
-        let within = cut::within_as_declared(declared.as_ref(), asked.zone.as_deref(), within);
+        let within =
+            cut::within_as_declared(declared.as_ref(), asked.zone.as_deref(), (within, launched));
         let command = asked.command;
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.

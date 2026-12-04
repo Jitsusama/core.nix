@@ -3655,8 +3655,10 @@ work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
 moves out of a zone below its checkout's top carries it, beside the
 words telling its session that zone. A start relayed carries it whole.
 A machine declaring `trees` begins a start carrying one in a tree cut
-for it, where the zone is a path of plain parts, none opening with `-`
-or holding a control character; any other starts as before. A sprout
+for it, within the launcher that runs it, where the zone is a path of
+plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
+opening with `-`; any other, or a start no launcher runs, starts as
+before. A sprout
 carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
 passes over it, and begins the start where it would have.
