@@ -793,30 +793,40 @@ Three seams shape a link:
   which gives that quest alone and none above it, and nothing it says
   of any quest is taken: what it writes to one it was given stays on
   it, as does a quest it began. Its `Ended` for a session this node
-  keeps through its link is held 5 seconds by a node that is
-  nobody's worker, counted from the first said, before it is carried
-  out, and dropped where the session returns first: a worker's node
-  can say a session ended and say it again a moment later, and every
-  machine told would see it go and return. A presence of it that is
-  kept, kept without a name or held back to judge again is its
-  return, and so is a `Have` naming it as living; a presence refused
-  outright is none, and carries the end out as it comes. Until then
-  the session reads as living, so its id, names, leases and holds
-  free 5 seconds late, and a message sent to it in that time goes to
-  its machine as before any end was known, where a session that
-  truly ended takes none of it. The end is carried out at the first
-  look after, up to a second on, when a `Have` comes that doesn't
-  name its session, and as the link ends, so a worker that goes away
-  leaves nothing living that it said had ended; one that can't be
-  carried out at a look is tried again at each look. A held end is
-  kept with the link alone: a home node stopped inside the hold
-  loses it, and the worker's next `Have` settles the session. A
-  session that returns after its end was carried out went and came
-  back, and this node's log says how long that took. While an end
-  is held its session stands, so another worker's presence of that
-  session, as one carried from the one to the other says, is held
-  back and kept once the first one's goes, rather than dropped for
-  the id it shares. A message of its is kept only when it
+  keeps through its machine's link is held 20 seconds by a node that
+  is nobody's worker, counted from the first said, before it is
+  carried out, and dropped where the session returns first: a
+  worker's node can say a session ended and say it again a moment
+  later, and every machine told would see it go and return. Its
+  `Have` is taken the same way there: each session kept through its
+  machine that the `Have` doesn't name is held as one it said ended,
+  rather than let go at once, since a worker's node replaced as it
+  runs opens its link naming none, and its sessions say their
+  presence again 12 to 14 seconds on. A session returns by a
+  presence of it that this node keeps, whole or without a name
+  another session holds, or by a `Have` naming it as living. A
+  presence refused is no return; one held back to judge again is
+  none until it is kept, and while it waits its session's end isn't
+  carried out. Until then the session reads as living, so its id,
+  names, leases and holds free 20 seconds late, and a message sent
+  to it in that time goes to its machine as before any end was
+  known, where a session that truly ended takes none of it. The end
+  is carried out at the first look after, up to a second on. One
+  that can't be carried out stays held and is tried again 2, 4 and
+  then every 8 looks on, which this node's log says as it first
+  fails and as it clears. Ends held as the link ends are left, their
+  sessions standing as any of a machine out of reach do, and the
+  worker's next `Have` holds again each it doesn't name; a home node
+  stopped inside a hold leaves them the same way. A session that
+  returns after its end was carried out at its time went and came
+  back, and this node's log says how long that took and how far past
+  the hold it was. While an end is held its session stands, so
+  another worker's presence of that session, as one carried from the
+  one to the other says, waits and is kept once the first one's
+  goes, rather than dropped for the id it shares. It waits 25
+  seconds at most, and a presence of a session standing through a
+  machine that is no worker never waits. A message of its is kept
+  only when it
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
   parked here or through another link answers to that name. One whose
