@@ -950,12 +950,42 @@ on this machine's copy is judged by this machine's own record of the
 copy the worker last said it held, never by the version it sends, and
 of that version only the worker's own changes are kept. One built on
 the copy as it stands is taken, landing as a plain file whatever mode it
-says. Anything else is put beside this machine's copy and said, never
-merged in, though a copy already beside as it came, its places read
-as this machine names them, is neither written nor said again, and the
-version this machine then holds is newer than the
+says. One that is the copy of this machine's the worker last said it
+held, this machine's having changed since, holds nothing new: it is
+neither asked for nor put beside, and this machine's is said newer
+where the worker's version isn't older already. That holds only while
+the worker's version doesn't follow this machine's: one that does was
+written on this machine's copy, a return to those bytes on purpose,
+and is asked for as any change is. One written apart from this
+machine's copy is read whole, and folds in where it only adds to it.
+The worker's journey is merged by
+entry against this machine's journey as the worker last said it held
+it on this link, adding the worker's new entries and taking none of
+this machine's out, so an entry taken out or reworded here since stays
+as it is here. That copy is kept with the link: of a journey written
+apart while no link stood, each end's entries are all kept, one taken
+out here since among them. A journey whose text above its first entry
+isn't this machine's, or that ends short of a line's end, isn't merged.
+Its README is merged as two nodes' is, where only sessions and trees
+differ and neither copy is past 256 KiB. Where a file isn't merged and
+one copy only begins the other, both holding something, the longer
+stands, which reads a copy cut short as one not yet appended to. A
+merge that would make a file larger than 16 MiB isn't made. Where the
+worker's copy adds nothing, this machine's stands, said in the node's
+log, and is said again, newer than the worker's.
+Anything else is put beside this machine's copy and said, never merged
+in, though a copy already beside as it came, its places read as this
+machine names them, is neither written nor said again. Whichever way
+it settles, the version this machine then holds is newer than the
 worker's, so the worker takes this machine's copy up whichever end's
-name sorts first. Its harness log and a deletion are never taken, nor
+name sorts first, and the two hold one copy; a worker whose name sorts
+first settles its own end as a node does meanwhile, and may keep this
+machine's copy beside its own. A copy this machine's stands over, said
+again by the worker as it is, is answered with this machine's said
+newer once more, and isn't asked for again on that link until the
+worker has held this machine's copy or this machine's has changed: the
+same bytes said after that are a change like any other. Its harness
+log and a deletion are never taken, nor
 anything of its scratch or clones, and the worker is kept apart from the
 machines sharing the quest, so none of its runs reaches this machine's
 trees. Each file taken is said in the node's log, with the worker that

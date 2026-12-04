@@ -31,7 +31,7 @@ use super::ledger::{
 use super::pieces::{PIECE, Pieces, Staged, is_hash};
 use super::settle::{Merge, Settled, State, settle};
 use super::tree::{Place, Quest, Shared, content, crosses, may_name};
-use super::version::Version;
+use super::version::{Standing, Version};
 use super::watch::Watch;
 use super::{journey, log, readme};
 use crate::gate::{self, Gates, Refused};
@@ -434,6 +434,14 @@ const WRITES: &[u8] = b"write\n";
 /// machine asks of it.
 const WORKER_LARGEST: u64 = 16 << 20;
 
+/// The longest either copy of a README may be, in bytes, for a worker's
+/// to be merged with this machine's: each session and tree of one copy
+/// is looked for among the other's, so a README of many thousands would
+/// hold the quest's ledger for as long as a worker cared to make it. The
+/// longest README here is a third of it; one past it isn't merged, and
+/// settles as any file written apart does ([`appended`]).
+const WORKER_README_MERGED: usize = 1 << 18;
+
 /// The quest a README's front matter names as its parent, if any.
 fn parent(readme: &str) -> Option<String> {
     let front = readme.strip_prefix("---\n")?.split("\n---").next()?;
@@ -619,6 +627,19 @@ pub struct Exchange {
     /// by quest and file, so one still beside isn't asked again though
     /// its text, read back, names places otherwise.
     beside_as: BTreeMap<(String, String), Option<String>>,
+    /// The hash of each copy of a worker's that added nothing to this
+    /// end's, and of this end's copy that stands over it, by quest and
+    /// file: said again as it is, as by a worker that settles the two
+    /// apart too and changes its own once more, it is outranked rather
+    /// than asked for and read again, where otherwise each end would say
+    /// its own newer for ever. Only while this end's copy is the one that
+    /// stood and the worker hasn't held it since ([`Self::stands_yet`]).
+    stands_over: BTreeMap<(String, String), (Option<String>, Option<String>)>,
+    /// This end's journey of each quest as this link's worker last said
+    /// it held it, under its hash: what the worker's next entries are
+    /// added against ([`Self::journey_base`]). Kept with the link, so a
+    /// journey written apart while no link stood is joined with none.
+    held_journeys: BTreeMap<String, (String, String)>,
     /// When each file sent in pieces was first hashed again as its first
     /// piece was asked ([`Self::want`]), and how often since, so an end
     /// asking it from its start again and again has it read whole at
@@ -719,6 +740,9 @@ const OUTBOX_SAID_AT_MOST: usize = 4 * gate::outbox::MOST;
 
 /// A shared quest's README, as its ledger keys it.
 const README: &str = "record/README.md";
+
+/// The key a quest's journey crosses under.
+const JOURNEY: &str = "record/JOURNEY.md";
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
 /// dots and dashes, starting with neither, so it is one folder's name.
@@ -885,6 +909,8 @@ impl Exchange {
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
+            stands_over: BTreeMap::new(),
+            held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
@@ -1035,8 +1061,9 @@ impl Exchange {
     /// comes ([`Self::take_whole`]), as many as leave [`ASKED_AT_ONCE`]
     /// of the quest's asked at once, the rest asked as the worker says it
     /// holds them again. Its harness log and a deletion are never asked
-    /// for, and nor is a copy this end already put beside its own: that
-    /// one is outranked instead ([`Self::outrank`]).
+    /// for, and nor is a copy this end already put beside its own, nor
+    /// the copy of this end's the worker last held ([`only_behind`]):
+    /// those are outranked instead ([`Self::outrank`]).
     fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let Ok(ledger) = self.places.ledgers().read(id) else {
             return Vec::new();
@@ -1065,15 +1092,28 @@ impl Exchange {
             {
                 continue;
             }
+            // One only behind is never asked for: where its version
+            // isn't older already, this end's is said newer instead.
+            // One whose version follows this end's was written on this
+            // end's copy, so it is a change, and asked for as any is.
+            let ours = ledger.state_of(key).version;
+            let standing = ours.against(&theirs.version);
+            if standing != Standing::Older && only_behind(&ledger, &self.other, key, theirs) {
+                if standing != Standing::Newer {
+                    beside.insert(key.clone(), theirs.version.clone());
+                }
+                continue;
+            }
             // A copy put beside and since taken away is asked again.
             let there = quest
                 .content_beside(&shared, &self.other)
                 .ok()
                 .flatten()
                 .map(|content| content.hash);
-            if there.is_some()
-                && (there == theirs.hash || self.beside_as.get(&file) == Some(&theirs.hash))
-            {
+            let beside_it = there.is_some()
+                && (there == theirs.hash || self.beside_as.get(&file) == Some(&theirs.hash));
+            // So is one this end's copy already stands over.
+            if beside_it || self.stands_yet(&file, theirs, &ledger) {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
             }
@@ -1088,6 +1128,26 @@ impl Exchange {
             wants.extend(self.outrank(id, &beside));
         }
         wants
+    }
+
+    /// Whether this end's copy of `file` still stands over the worker's
+    /// copy `theirs`, as it did when the two were last read: the worker
+    /// says the copy stood over, this end's is the one that stood, and
+    /// the worker hasn't held this end's since. One that has and says
+    /// those bytes again wrote them on this end's copy, which is a change
+    /// to take, so what stood is forgotten and its copy asked for.
+    fn stands_yet(&mut self, file: &(String, String), theirs: &State, ledger: &Ledger) -> bool {
+        let Some((stood, standing)) = self.stands_over.get(file) else {
+            return false;
+        };
+        let ours = ledger.state_of(&file.1).hash;
+        let yet = *stood == theirs.hash
+            && *standing == ours
+            && ledger.built_on(&self.other, &file.1) != ours.as_deref();
+        if !yet {
+            self.stands_over.remove(file);
+        }
+        yet
     }
 
     /// Says this end's copy of each file of quest `id` in `theirs` again,
@@ -1534,14 +1594,58 @@ impl Exchange {
     /// # Errors
     ///
     /// When the quest's ledger can't be read or kept.
-    fn read_by_worker(&self, id: &str, files: BTreeMap<String, State>) -> io::Result<()> {
-        let ledgers = self.places.ledgers();
-        let mut held = ledgers.hold(id)?;
+    fn read_by_worker(&mut self, id: &str, files: BTreeMap<String, State>) -> io::Result<()> {
+        let mut held = self.places.ledgers().hold(id)?;
+        if self.writes(id) {
+            self.hold_journey(id, &held.ledger, &files);
+        }
         // Asked under the hold, since sharing stops under it too.
-        if ledgers.shares(id) && held.ledger.read_by(&self.other, files) {
+        if self.places.ledgers().shares(id) && held.ledger.read_by(&self.other, files) {
             held.keep()?;
         }
         Ok(())
+    }
+
+    /// Keeps this end's journey of quest `id` as the worker given it to
+    /// write says, in `files`, that it holds it now: the last version
+    /// both ends had, which the worker's next entries are added against.
+    /// Read only when the worker says another hash than the one kept, and
+    /// kept only where the file still holds what that hash says.
+    fn hold_journey(&mut self, id: &str, ledger: &Ledger, files: &BTreeMap<String, State>) {
+        let ours = ledger.state_of(JOURNEY).hash;
+        let Some(hash) = files
+            .get(JOURNEY)
+            .and_then(|theirs| theirs.hash.as_ref())
+            .filter(|hash| ours.as_ref() == Some(*hash))
+        else {
+            return;
+        };
+        if self
+            .held_journeys
+            .get(id)
+            .is_some_and(|held| held.0 == *hash)
+        {
+            return;
+        }
+        let read = shared_of(JOURNEY).and_then(|shared| self.quest(id, ledger).read(&shared).ok());
+        if let Some(text) = read.flatten().filter(|text| content(text).hash == *hash) {
+            let text = String::from_utf8_lossy(&text).into_owned();
+            self.held_journeys
+                .insert(id.to_owned(), (hash.clone(), text));
+        }
+    }
+
+    /// What a journey of quest `id` the other end wrote apart is joined
+    /// against: for a worker, this end's journey as the worker last held
+    /// it on this link ([`Self::hold_journey`]), where that is the copy
+    /// `ledger` says its write was built on, and for a node the journey
+    /// last taken or merged. None where neither is held.
+    fn journey_base<'a>(&'a self, id: &str, ledger: &'a Ledger) -> Option<&'a str> {
+        if !self.worker {
+            return ledger.journey.as_deref();
+        }
+        let (hash, text) = self.held_journeys.get(id)?;
+        (ledger.built_on(&self.other, JOURNEY) == Some(hash.as_str())).then_some(text.as_str())
     }
 
     /// How many files this end has asked of the other, or will ask in
@@ -2252,6 +2356,8 @@ impl Exchange {
         self.untrue.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
+        self.stands_over.retain(|(quest, _), _| quest != id);
+        self.held_journeys.remove(id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
@@ -3548,31 +3654,109 @@ impl Exchange {
             .is_some_and(|doubt| doubt.twice && theirs.hash.as_ref() == Some(&doubt.hash))
     }
 
-    /// How a file settled as a README merge settles on this end, with the
-    /// README both copies make: merged where only their sessions and trees
-    /// differ, and otherwise put beside, as any other file written apart.
-    /// Anything else settles as it did, making none.
-    fn readme_settled(
+    /// How a whole file of `quest` that `settled` so against the other
+    /// end's, `body`, settles once both copies are read, on the end that
+    /// settles the two. One settled as a merge is merged: a journey
+    /// against `base`, the last version both ends had, and a README where
+    /// only its sessions and trees differ, going beside otherwise, as any
+    /// other file written apart.
+    ///
+    /// A worker's merge only adds: its journey takes no entry of this
+    /// end's out and is merged only where nothing of it would be lost
+    /// ([`journey::added`]), and its README is merged only where neither
+    /// copy is past [`WORKER_README_MERGED`]. One that adds
+    /// nothing leaves this end's copy standing ([`Whole::Stands`]), and
+    /// one that would make a file larger than a worker may send goes
+    /// beside, so no worker grows a file here past [`WORKER_LARGEST`] an
+    /// entry at a time. A worker's file that would go beside is read for
+    /// an append first ([`appended`]). Anything else settles as it did.
+    fn read_settled(
         &self,
         settled: Settled,
-        quest: &Quest,
-        shared: &Shared,
+        (quest, shared): (&Quest, &Shared),
         body: Option<&[u8]>,
-    ) -> io::Result<(Settled, Option<String>)> {
-        if settled != Settled::Merge(Merge::Readme) || !self.settles() {
-            return Ok((settled, None));
-        }
+        base: Option<&str>,
+    ) -> io::Result<Whole> {
+        let merge = match settled {
+            Settled::Merge(merge) if self.settles() => merge,
+            Settled::Beside if self.worker => return Ok(appended(quest, shared, body)),
+            _ => return Ok(Whole::As(settled)),
+        };
         let ours = quest.read(shared)?.unwrap_or_default();
-        let merged = readme::merged(
-            &String::from_utf8_lossy(&ours),
-            &String::from_utf8_lossy(body.unwrap_or_default()),
-            &self.machine,
-            &self.other,
-        );
-        Ok(match merged {
-            Some(merged) => (settled, Some(merged)),
-            None => (Settled::Beside, None),
+        let ours = String::from_utf8_lossy(&ours);
+        let theirs = String::from_utf8_lossy(body.unwrap_or_default());
+        let merged = match merge {
+            Merge::Journey if self.worker => match journey::added(base, &ours, &theirs) {
+                Some(added) => added,
+                None => return Ok(appended(quest, shared, body)),
+            },
+            Merge::Journey => journey::merged(base, &ours, &theirs),
+            Merge::Log => log::merged(&ours, &theirs),
+            Merge::Readme => {
+                let short = !self.worker || ours.len().max(theirs.len()) <= WORKER_README_MERGED;
+                let merged = short
+                    .then(|| readme::merged(&ours, &theirs, &self.machine, &self.other))
+                    .flatten();
+                match merged {
+                    Some(merged) => merged,
+                    None if self.worker => return Ok(appended(quest, shared, body)),
+                    None => return Ok(Whole::As(Settled::Beside)),
+                }
+            }
+        };
+        let len = u64::try_from(merged.len()).unwrap_or(u64::MAX);
+        Ok(if !self.worker {
+            Whole::Merged(merge, merged)
+        } else if merged == ours {
+            Whole::Stands
+        } else if len > WORKER_LARGEST {
+            Whole::As(Settled::Beside)
+        } else {
+            Whole::Merged(merge, merged)
         })
+    }
+
+    /// Keeps the journey of quest `id` taken whole from the other end,
+    /// `text`, as the last both ends had: in `ledger` as ever, and for a
+    /// worker as the one it holds on this link, under the hash of
+    /// `theirs`.
+    fn journey_taken(
+        &mut self,
+        id: &str,
+        ledger: &mut Ledger,
+        theirs: &State,
+        text: Option<String>,
+    ) {
+        if self.worker {
+            match (&theirs.hash, &text) {
+                (Some(hash), Some(text)) => {
+                    let held = (hash.clone(), text.clone());
+                    self.held_journeys.insert(id.to_owned(), held);
+                }
+                _ => {
+                    self.held_journeys.remove(id);
+                }
+            }
+        }
+        ledger.journey = text;
+    }
+
+    /// Keeps that this end's copy of file `key` of quest `id`, at `ours`,
+    /// stands over the worker's, `theirs`, and says so once: the worker's
+    /// bytes are taken nowhere, and its own end takes this end's over
+    /// them, which whoever asks why its change went should find said.
+    fn stood_over(&mut self, (id, key): (&str, &str), theirs: &State, ours: &State) {
+        let file = (id.to_owned(), key.to_owned());
+        let stood = (theirs.hash.clone(), ours.hash.clone());
+        if self.stands_over.insert(file, stood.clone()) != Some(stood) {
+            said!(
+                "{} of {} from {}, a worker given it to write, adds nothing to this \
+                 machine's, which stands",
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+                self.other
+            );
+        }
     }
 
     /// Takes a whole file as [`Self::take_file`] does, asking for nothing.
@@ -3626,15 +3810,17 @@ impl Exchange {
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
         let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
-        let (settled, mut readme_merged) = self.readme_settled(settled, &quest, &shared, body)?;
-        let entry = match settled {
-            Settled::Keep => None,
-            Settled::Merge(_) | Settled::Beside if !self.settles() => None,
-            Settled::Take => {
+        let base = self.journey_base(id, &held.ledger);
+        let whole = self.read_settled(settled, (&quest, &shared), body, base)?;
+        let stands = matches!(whole, Whole::Stands);
+        let entry = match whole {
+            Whole::As(Settled::Keep) => None,
+            Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
+            Whole::As(Settled::Take) => {
                 let written = quest.write(&shared, body, mode)?;
                 if is_journey(&shared) {
-                    held.ledger.journey =
-                        body.map(|body| String::from_utf8_lossy(body).into_owned());
+                    let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
+                    self.journey_taken(id, &mut held.ledger, theirs, text);
                 }
                 Some(Entry {
                     hash: theirs.hash.clone(),
@@ -3644,49 +3830,41 @@ impl Exchange {
                     seen: written.and_then(|written| lasting(written, clock())),
                 })
             }
-            Settled::Merge(merge) => {
-                let ours_text = quest.read(&shared)?.unwrap_or_default();
-                let ours_text = String::from_utf8_lossy(&ours_text);
-                let theirs_text = String::from_utf8_lossy(body.unwrap_or_default());
-                let merged = match merge {
-                    Merge::Journey => {
-                        journey::merged(held.ledger.journey.as_deref(), &ours_text, &theirs_text)
-                    }
-                    Merge::Log => log::merged(&ours_text, &theirs_text),
-                    // Settled as merged only with its merge in hand
-                    // (`readme_settled`), so none is never written as
-                    // though both copies were seen.
-                    Merge::Readme => readme_merged.take().ok_or_else(|| {
-                        io::Error::other(format!("{key} of {id} settled as merged with no merge"))
-                    })?,
-                };
+            Whole::Merged(merge, merged) => {
                 // Both ends' entries are kept, and so is this end's mode.
                 let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
-                if merge == Merge::Journey {
-                    held.ledger.journey = Some(merged.clone());
+                let hash = Some(content(merged.as_bytes()).hash);
+                // A worker's merge moves no base a node's is joined on.
+                if merge == Merge::Journey && !self.worker {
+                    held.ledger.journey = Some(merged);
                 }
                 Some(Entry {
-                    hash: Some(content(merged.as_bytes()).hash),
+                    hash,
                     version: joined.changed_on(&self.machine),
                     seen: written.and_then(|written| lasting(written, clock())),
                 })
             }
+            // This end's copy is said newer than the worker's, which the
+            // worker then takes whole, so the two hold one copy: left
+            // apart, a wait for the quest to reach the worker would read
+            // it behind for good.
+            Whole::Stands => {
+                self.stood_over((id, key), theirs, &ours);
+                Some(standing_at(&held.ledger, key, joined))
+            }
             // Settling puts a copy beside only where both ends hold the
             // file, so a deletion never comes here; were one to, this
-            // end's would be kept as it is.
-            Settled::Beside => match body {
+            // end's would be kept as it is. A merge is made before here.
+            Whole::As(Settled::Merge(_) | Settled::Beside) => match body {
                 None => None,
                 Some(body) => {
                     self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
-                    let ours_entry = held.ledger.files.get(key).cloned().unwrap_or_default();
-                    Some(Entry {
-                        version: joined.changed_on(&self.machine),
-                        ..ours_entry
-                    })
+                    let newer = joined.changed_on(&self.machine);
+                    Some(standing_at(&held.ledger, key, newer))
                 }
             },
         };
-        let taken = entry.is_some();
+        let entered = entry.is_some();
         if let Some(entry) = entry {
             let state = entry.state();
             held.ledger.enter(key.to_owned(), entry);
@@ -3698,8 +3876,8 @@ impl Exchange {
                 files: BTreeMap::from([(key.to_owned(), state)]),
             });
         }
-        let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, taken);
-        if taken || sight.is_new() || heard {
+        let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, entered && !stands);
+        if entered || sight.is_new() || heard {
             held.keep()?;
         }
         Ok(says)
@@ -3761,8 +3939,11 @@ impl Exchange {
     /// `ledger` alone, never the version it sends: its file is taken only
     /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
-    /// holds none and the worker never held one of it. Anything else it
-    /// wrote is put beside this end's copy, never merged in or over it.
+    /// holds none and the worker never held one of it. Its journey written
+    /// apart is merged by entry, only adding its own, and its README by
+    /// session and tree where nothing else differs; anything else it
+    /// wrote is put beside this end's copy, never merged in or over it,
+    /// unless one copy only begins the other ([`Self::read_settled`]).
     fn settled(
         &self,
         shared: &Shared,
@@ -3781,6 +3962,12 @@ impl Exchange {
             Settled::Keep
         } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
             Settled::Take
+        } else if ours.hash.is_none() || theirs.hash.is_none() {
+            Settled::Beside
+        } else if is_journey(shared) {
+            Settled::Merge(Merge::Journey)
+        } else if shared.place == Place::Record && shared.path == "README.md" {
+            Settled::Merge(Merge::Readme)
         } else {
             Settled::Beside
         }
@@ -3908,8 +4095,63 @@ fn has_ended(readme: &str) -> bool {
         .any(|status| matches!(status.trim(), "concluded" | "retired"))
 }
 
+/// How a whole file that came settles on this end once both copies are
+/// read ([`Exchange::read_settled`]).
+enum Whole {
+    /// As it settled by what each end said of it, with nothing read.
+    As(Settled),
+    /// Merged, into this text.
+    Merged(Merge, String),
+    /// A worker's copy holds nothing this end's lacks, so this end's
+    /// stands as it is, said newer than the worker's, which takes it.
+    Stands,
+}
+
+/// This end's entry of file `key` as `ledger` holds it, at `version`: its
+/// copy stands as it is, said newer than the one it settled against, so
+/// the other end takes it whole.
+fn standing_at(ledger: &Ledger, key: &str, version: Version) -> Entry {
+    Entry {
+        version,
+        ..ledger.files.get(key).cloned().unwrap_or_default()
+    }
+}
+
 fn is_journey(shared: &Shared) -> bool {
     shared.place == Place::Record && shared.path == "JOURNEY.md"
+}
+
+/// How a worker's file that would go beside this end's settles where one
+/// copy only begins the other, `body` the worker's: the longer holds all
+/// the shorter says, so the worker's is taken where it is the longer, and
+/// this end's stands where it is. A copy cut short is read so too, and
+/// comes back whole. One that holds nothing begins every file and says
+/// nothing of any, so it goes beside, as anything else does, and so does
+/// the worker's where this end's can't be read.
+fn appended(quest: &Quest, shared: &Shared, body: Option<&[u8]>) -> Whole {
+    let (Some(theirs), Some(ours)) = (body, quest.read(shared).ok().flatten()) else {
+        return Whole::As(Settled::Beside);
+    };
+    if ours.is_empty() || theirs.is_empty() {
+        Whole::As(Settled::Beside)
+    } else if theirs.starts_with(&ours) {
+        Whole::As(Settled::Take)
+    } else if ours.starts_with(theirs) {
+        Whole::Stands
+    } else {
+        Whole::As(Settled::Beside)
+    }
+}
+
+/// Whether the worker `other` holds, as `theirs`, the copy of this end's
+/// file `key` it last said it held, where this end's has changed since:
+/// whatever it wrote since came to nothing and it is only behind, so its
+/// copy is neither asked for nor put beside. One of a file gone here is
+/// asked as ever.
+fn only_behind(ledger: &Ledger, other: &str, key: &str, theirs: &State) -> bool {
+    ledger.state_of(key).hash.is_some()
+        && theirs.hash.is_some()
+        && theirs.hash.as_deref() == ledger.built_on(other, key)
 }
 
 /// Refuses sharing `quest` from here while `ledger` says its record waits
@@ -7078,6 +7320,27 @@ mod tests {
             told[0].text
         );
         assert!(near.findings().is_empty(), "the other end tells nothing");
+
+        // Our council of 4 December (F1, then F14): the settler's copy
+        // only goes on from the other's. Between two nodes it stands and
+        // is said all the same, the other's beside it: the end that
+        // doesn't settle asks for no copy, so a longer one kept in
+        // silence, as a worker's appended to is, would never reach it.
+        let longer = "there\nmore\nyet\n";
+        kestrel.write(plan, longer);
+        skiff.write(plan, "there\nmore\n");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (kestrel.read(plan).as_deref(), skiff.read(plan).as_deref()),
+            (Some(longer), Some(longer)),
+            "the settler's longer copy stands and reaches the other end"
+        );
+        assert_eq!(
+            kestrel.read(&theirs_beside(plan, "skiff")).as_deref(),
+            Some("there\nmore\n"),
+            "the other's, though it only begins the settler's, is kept beside"
+        );
     }
 
     #[test]
@@ -10477,6 +10740,621 @@ mod tests {
             &mut near,
             PLANNED,
             &said,
+        );
+    }
+
+    // WCJQSG 6de3ba73 (2), 17:24Z Fri: a room's Journey line, written while
+    // this machine wrote the journey too, landed as JOURNEY.md.from-ROOM
+    // in about ten quests, since a worker's copy not built on this end's
+    // latest went beside, though both ends only added entries. A worker's
+    // journey folds in by entry, its entries added and none of this end's
+    // taken out, and a file it only appended to is taken, with no copy.
+    #[test]
+    fn a_workers_journey_and_appends_fold_in_with_no_copy() {
+        const NOTES: &str = "attachments/notes.md";
+        const HEADING: &str = "# Journey\n\n";
+        let began = "- **2026-12-03**: began\n";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write("JOURNEY.md", &format!("{HEADING}{began}"));
+        skiff.write(NOTES, "one\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+
+        let home = "- **2026-12-04**: written at home\n";
+        let room = "- **2026-12-04**: written in the room\n";
+        skiff.write("JOURNEY.md", &format!("{HEADING}{home}{began}"));
+        // The worker takes out what this end began with, which it may not.
+        kestrel.write("JOURNEY.md", &format!("{HEADING}{room}"));
+        skiff.write(NOTES, "one\ntwo\n");
+        kestrel.write(NOTES, "one\ntwo\nthree\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md"),
+            Some(format!("{HEADING}{room}{home}{began}")),
+            "the worker's entry is added, and none of skiff's taken out"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("JOURNEY.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+        assert_eq!(
+            (
+                skiff.read(NOTES),
+                skiff.read(&theirs_beside(NOTES, "kestrel"))
+            ),
+            (Some("one\ntwo\nthree\n".to_owned()), None),
+            "what the worker only appended to is taken, with no copy"
+        );
+    }
+
+    // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
+    // their quests on this machine, a worker's README written apart going
+    // beside though only each machine's sessions differed. A worker's
+    // README differing from this end's only in sessions is merged as a
+    // node's is, each machine's sessions standing, with no copy.
+    #[test]
+    fn a_workers_readme_differing_in_sessions_folds_in_with_no_copy() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let session = |id: &str, machine: &str| {
+            format!("  - id: {id}\n    status: active\n    process:\n      hostId: {machine}\n")
+        };
+        let readme = |sessions: &str| {
+            format!("---\nid: {QUEST}\nupdated: 2026-12-03\nsessions:\n{sessions}---\n# A Quest\n")
+        };
+        shared(&skiff, QUEST, &readme(&session("old", "skiff")));
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+
+        skiff.write(
+            "README.md",
+            &readme(&[session("old", "skiff"), session("here", "skiff")].concat()),
+        );
+        kestrel.write(
+            "README.md",
+            &readme(&[session("old", "skiff"), session("room", "kestrel")].concat()),
+        );
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let read = skiff.read("README.md").expect("a README");
+        assert!(
+            ["id: old", "id: here", "id: room"]
+                .iter()
+                .all(|id| read.contains(id)),
+            "each machine's sessions stand: {read}"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+    }
+
+    /// skiff and a worker `named`, lent [`QUEST`] to write, each holding
+    /// `readme` and `journey` of it, with each one's end of their link.
+    fn lent(
+        named: &'static str,
+        readme: &str,
+        journey: &str,
+    ) -> (Machine, Machine, Exchange, Exchange) {
+        let skiff = Machine::new("skiff");
+        let worker = Machine::new(named);
+        shared(&skiff, QUEST, readme);
+        skiff.write("JOURNEY.md", journey);
+        skiff
+            .places
+            .give_to_write(named, QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&worker).for_worker();
+        let mut far = worker.exchange(&skiff);
+        talk(&mut near, &mut far);
+        (skiff, worker, near, far)
+    }
+
+    /// A journey of `entries`, under its heading.
+    fn journey_of(entries: &[&str]) -> String {
+        format!("# Journey\n\n{}", entries.concat())
+    }
+
+    /// A journey entry of `day` of December 2026 saying `text`.
+    fn entry(day: u8, text: &str) -> String {
+        format!("- **2026-12-{day:02}**: {text}\n")
+    }
+
+    /// A session `id` of a README's, running on `machine`.
+    fn session_of(id: &str, machine: &str) -> String {
+        format!("  - id: {id}\n    status: active\n    process:\n      hostId: {machine}\n")
+    }
+
+    /// [`QUEST`]'s README, holding `sessions`.
+    fn readme_of(sessions: &[String]) -> String {
+        let sessions = sessions.concat();
+        format!("---\nid: {QUEST}\nupdated: 2026-12-03\nsessions:\n{sessions}---\n# A Quest\n")
+    }
+
+    /// What a worker named tern says of a file holding `text`, having
+    /// changed it `changes` times.
+    fn terns(text: &str, changes: u32) -> State {
+        State {
+            hash: Some(content(text.as_bytes()).hash),
+            version: (0..changes).fold(Version::default(), |version, _| version.changed_on("tern")),
+        }
+    }
+
+    /// Whether `machine` holds no copy of `path` from `other` beside its own.
+    fn none_beside(machine: &Machine, path: &str, other: &str) -> bool {
+        machine.read(&theirs_beside(path, other)).is_none()
+    }
+
+    // Our council on the fold, 4 December (F2, F10, F17, F24): a worker's
+    // journey that added nothing to this end's was dropped in silence, so
+    // a room kept its own entries in its own order for good and a wait for
+    // the quest to reach it read it behind; a worker that settles its own
+    // end too, its name sorting first, kept another order than this end
+    // did. This end's copy is said newer, so either worker takes it whole.
+    #[test]
+    fn a_workers_journey_ends_as_this_ends_whatever_it_adds() {
+        let [a, b] = [entry(3, "a"), entry(3, "b")];
+        let [h, r] = [entry(4, "h"), entry(4, "r")];
+        let home = journey_of(&[&h, &a, &b]);
+        // The worker's entries in another order, one of them alone, and
+        // one more, with what both ends then hold.
+        let written = [
+            (journey_of(&[&b, &a]), home.clone()),
+            (journey_of(&[&a]), home.clone()),
+            (journey_of(&[&r, &a, &b]), journey_of(&[&r, &h, &a, &b])),
+        ];
+        for worker in ["kestrel", "tern"] {
+            for (room, both) in &written {
+                let (skiff, far_machine, mut near, mut far) =
+                    lent(worker, "# A Quest\n", &journey_of(&[&a, &b]));
+                skiff.write("JOURNEY.md", &home);
+                far_machine.write("JOURNEY.md", room);
+                for _ in 0..4 {
+                    talk(&mut near, &mut far);
+                }
+                assert_eq!(
+                    (skiff.read("JOURNEY.md"), far_machine.read("JOURNEY.md")),
+                    (Some(both.clone()), Some(both.clone())),
+                    "skiff and {worker} hold one journey, {worker} having written {room:?}"
+                );
+                assert!(
+                    none_beside(&skiff, "JOURNEY.md", worker)
+                        && none_beside(&far_machine, "JOURNEY.md", "skiff"),
+                    "with no copy beside on either end, {worker} having written {room:?}"
+                );
+            }
+        }
+    }
+
+    // The same for a README (F5, F14, F20, F26): the first test of it read
+    // this end's copy alone, for three ids, with a worker whose end
+    // settles too. Whichever way the worker's name sorts, both ends hold
+    // one README with each machine's sessions, and a worker whose session
+    // began and ended with the link down, so its README adds nothing,
+    // takes this end's.
+    #[test]
+    fn a_workers_readme_ends_as_this_ends_whatever_it_adds() {
+        let old = session_of("old", "skiff");
+        let here = readme_of(&[old.clone(), session_of("here", "skiff")]);
+        for worker in ["kestrel", "tern"] {
+            let room = readme_of(&[old.clone(), session_of("room", worker)]);
+            for stays in [true, false] {
+                let (skiff, far_machine, mut near, mut far) = lent(
+                    worker,
+                    &readme_of(std::slice::from_ref(&old)),
+                    &journey_of(&[]),
+                );
+                far_machine.write("README.md", &room);
+                if !stays {
+                    // Said to a link that drops before it is heard, and
+                    // its session gone again before the next.
+                    far.watch.hear_anything();
+                    far.look().expect("the worker looks");
+                    far_machine.write("README.md", &readme_of(std::slice::from_ref(&old)));
+                }
+                skiff.write("README.md", &here);
+                for _ in 0..4 {
+                    talk(&mut near, &mut far);
+                }
+                let read = skiff.read("README.md").expect("a README");
+                assert_eq!(
+                    far_machine.read("README.md").as_deref(),
+                    Some(read.as_str()),
+                    "{worker} holds the README as skiff does, its session staying: {stays}"
+                );
+                assert_eq!(
+                    ["id: old", "id: here", "id: room"].map(|id| read.matches(id).count()),
+                    [1, 1, usize::from(stays)],
+                    "with each machine's sessions as that machine has them: {read}"
+                );
+                assert!(
+                    none_beside(&skiff, "README.md", worker)
+                        && none_beside(&far_machine, "README.md", "skiff"),
+                    "and no copy beside on either end"
+                );
+            }
+        }
+    }
+
+    // F1, F11, F16, F23: where this end's copy only went on from the
+    // worker's, it was kept and nothing said, so the worker, whose end
+    // doesn't settle, held the shorter one for good. This end's is said
+    // newer and the worker takes it; the worker's that went on from this
+    // end's is taken, as before. F6, F22: a worker's emptied copy begins
+    // every file, and was read as one this end had appended to, so what
+    // the worker took out came back with no copy and nobody told. It goes
+    // beside, as any other file written apart.
+    #[test]
+    fn a_workers_copy_that_only_begins_this_ends_takes_it_whole() {
+        const NOTES: &str = "attachments/notes.md";
+        let longer = "one\ntwo\nthree\n";
+        // What skiff and the worker each write, and what both then hold.
+        // A README that isn't merged settles by the same rule.
+        let written = [
+            (longer, "one\ntwo\n", longer),
+            ("one\ntwo\n", longer, longer),
+            ("one\ntwo\n", "", "one\ntwo\n"),
+            ("", "one\ntwo\n", ""),
+        ];
+        for (worker, path) in [("kestrel", NOTES), ("tern", NOTES), ("tern", "README.md")] {
+            for (home, room, both) in written {
+                let (skiff, far_machine, mut near, mut far) =
+                    lent(worker, "# A Quest\n", &journey_of(&[]));
+                skiff.write(path, "one\n");
+                talk(&mut near, &mut far);
+                skiff.write(path, home);
+                far_machine.write(path, room);
+                for _ in 0..4 {
+                    talk(&mut near, &mut far);
+                }
+                assert_eq!(
+                    (
+                        skiff.read(path).as_deref(),
+                        far_machine.read(path).as_deref()
+                    ),
+                    (Some(both), Some(both)),
+                    "skiff and {worker} hold one {path}, {worker} having written {room:?}"
+                );
+                let emptied = home.is_empty() || room.is_empty();
+                assert_eq!(
+                    skiff.read(&theirs_beside(path, worker)).as_deref(),
+                    emptied.then_some(room),
+                    "only where either copy was emptied is {worker}'s kept beside skiff's"
+                );
+                // A worker whose name sorts first settles its own end as
+                // any node does, and keeps skiff's beside what it wrote.
+                assert!(
+                    worker == "kestrel" || none_beside(&far_machine, path, "skiff"),
+                    "and none beside the worker's, having written {room:?}"
+                );
+            }
+        }
+    }
+
+    // Found as the second round's tests were written: a worker holding
+    // the copy of this end's it last held, as one is whose own change
+    // came to nothing while this end wrote, was asked for it whole and
+    // had it put beside, though it holds nothing this end hasn't had. It
+    // is only behind, and takes this end's.
+    #[test]
+    fn a_worker_only_behind_this_ends_copy_has_none_put_beside() {
+        const NOTES: &str = "attachments/notes.md";
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("one\n"), "tern holds it");
+        // tern writes and takes its words back, said to a link that
+        // drops before it is heard, while skiff writes its own.
+        tern.write(NOTES, "two\n");
+        far.watch.hear_anything();
+        far.look().expect("the worker looks");
+        tern.write(NOTES, "one\n");
+        skiff.write(NOTES, "another\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+            (Some("another\n"), Some("another\n")),
+            "skiff's stands, and tern takes it"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "with no copy of what tern holds, which skiff once did, beside it"
+        );
+
+        // Our third round (F2, F13, F18, F26): tern takes skiff's next
+        // copy, which skiff never hears it holds, and writes the copy it
+        // last said it held over it. That is a change made on skiff's
+        // copy, on purpose, and is kept as any written apart is.
+        skiff.write(NOTES, "more\n");
+        near.watch.hear_anything();
+        let mut to_far = near.look().expect("skiff looks");
+        for _ in 0..20 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("tern hears"));
+            }
+            if tern.read(NOTES).as_deref() == Some("more\n") {
+                break;
+            }
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("more\n"), "tern took it");
+        tern.write(NOTES, "another\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(&theirs_beside(NOTES, "tern")).as_deref(),
+            Some("another\n"),
+            "what tern wrote on skiff's copy is kept, not said over unseen"
+        );
+    }
+
+    // Our second round on the fold (F1, F10, F15, F22): this end kept
+    // which copy of a worker's it stood over for as long as the quest was
+    // shared, so a worker that took this end's copy and then wrote those
+    // bytes again, on purpose, had them said over each time. Written on
+    // this end's copy, they are a change like any other, and taken.
+    #[test]
+    fn a_copy_stood_over_and_written_again_on_this_ends_is_taken() {
+        const NOTES: &str = "attachments/notes.md";
+        let (longer, shorter) = ("one\ntwo\nthree\n", "one\ntwo\n");
+        for worker in ["kestrel", "tern"] {
+            let (skiff, far_machine, mut near, mut far) =
+                lent(worker, "# A Quest\n", &journey_of(&[]));
+            skiff.write(NOTES, "one\n");
+            talk(&mut near, &mut far);
+            skiff.write(NOTES, longer);
+            far_machine.write(NOTES, shorter);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                far_machine.read(NOTES).as_deref(),
+                Some(longer),
+                "{worker} takes skiff's copy, which stood over its own"
+            );
+
+            far_machine.write(NOTES, shorter);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                (
+                    skiff.read(NOTES).as_deref(),
+                    far_machine.read(NOTES).as_deref()
+                ),
+                (Some(shorter), Some(shorter)),
+                "what {worker} then wrote on skiff's copy is taken, the same bytes or not"
+            );
+            assert!(
+                none_beside(&skiff, NOTES, worker),
+                "with no copy beside skiff's"
+            );
+        }
+    }
+
+    // Our second round (F4, F11, F17, F25): whether a worker's journey
+    // added anything was judged by its entries alone, so one holding a
+    // line above its first entry, or ending short of a line's end, was
+    // read as adding nothing or run into the next entry, and this end's
+    // copy then said over it: the worker's text was on neither machine.
+    // A journey is merged only where nothing of it would be lost, and
+    // goes beside otherwise, as does one written apart from none here.
+    #[test]
+    fn a_workers_journey_is_merged_only_where_nothing_of_it_is_lost() {
+        let [a, b] = [entry(3, "a"), entry(3, "b")];
+        let [h, r] = [entry(4, "h"), entry(4, "r")];
+        let home = journey_of(&[&h, &a, &b]);
+        let noted = format!("# Journey\n\nA note.\n\n{r}{a}{b}");
+        let short = format!("{}- **2026-12-04**: r", journey_of(&[&a, &b]));
+        // What the worker writes, and whether it is merged.
+        let written = [
+            (journey_of(&[&r, &a, &b]), true),
+            (noted, false),
+            (short, false),
+        ];
+        for (room, merged) in &written {
+            let (skiff, tern, mut near, mut far) =
+                lent("tern", "# A Quest\n", &journey_of(&[&a, &b]));
+            skiff.write("JOURNEY.md", &home);
+            tern.write("JOURNEY.md", room);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            let both = if *merged {
+                journey_of(&[&r, &h, &a, &b])
+            } else {
+                home.clone()
+            };
+            assert_eq!(
+                skiff.read("JOURNEY.md").as_deref(),
+                Some(both.as_str()),
+                "skiff's journey, tern having written {room:?}"
+            );
+            assert_eq!(
+                skiff.read(&theirs_beside("JOURNEY.md", "tern")),
+                (!merged).then(|| room.clone()),
+                "one not merged is kept beside, whole: {room:?}"
+            );
+        }
+
+        // skiff's own journey gone, the worker's has nothing to add to.
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[&a, &b]));
+        fs::remove_file(skiff.places.quests.join(QUEST).join("JOURNEY.md"))
+            .expect("skiff's journey removed");
+        tern.write("JOURNEY.md", &journey_of(&[&r, &a, &b]));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (
+                skiff.read("JOURNEY.md"),
+                skiff.read(&theirs_beside("JOURNEY.md", "tern"))
+            ),
+            (None, Some(journey_of(&[&r, &a, &b]))),
+            "a journey taken away here isn't written again from a worker's"
+        );
+    }
+
+    // F3, F13, and the second round's F2, F8, F16, F23: a worker's
+    // journey was merged with nothing both ends had held, so an entry this
+    // end took out after the worker's copy of it came back with the
+    // worker's next entry, from the first fold on. Merged against this
+    // end's journey as the worker last held it, the worker adds only what
+    // is new, the first time and each time after.
+    #[test]
+    fn a_workers_journey_brings_back_no_entry_this_end_took_out() {
+        let [a, b] = [entry(3, "a"), entry(3, "b")];
+        let [h, r, next] = [entry(4, "h"), entry(4, "r"), entry(5, "next")];
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[&a, &b]));
+        // skiff takes `a` out while tern, still holding it, adds one.
+        skiff.write("JOURNEY.md", &journey_of(&[&h, &b]));
+        tern.write("JOURNEY.md", &journey_of(&[&r, &a, &b]));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let both = Some(journey_of(&[&r, &h, &b]));
+        assert_eq!(
+            (skiff.read("JOURNEY.md"), tern.read("JOURNEY.md")),
+            (both.clone(), both),
+            "the worker's entry is added, and what skiff took out stays out"
+        );
+
+        // And `h`, which tern has held since, while tern adds one more.
+        skiff.write("JOURNEY.md", &journey_of(&[&r, &b]));
+        tern.write("JOURNEY.md", &journey_of(&[&next, &r, &h, &b]));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let both = Some(journey_of(&[&next, &r, &b]));
+        assert_eq!(
+            (skiff.read("JOURNEY.md"), tern.read("JOURNEY.md")),
+            (both.clone(), both),
+            "the next is added too, and what skiff took out since stays out"
+        );
+        assert!(
+            none_beside(&skiff, "JOURNEY.md", "tern"),
+            "with no copy beside"
+        );
+    }
+
+    // F18: a worker's journey added its entries to this end's however
+    // large the two then were, so a worker sending sixteen mebibytes of
+    // new entries at a time grew a file here without end. A merge that
+    // would make a file larger than a worker may send goes beside.
+    #[test]
+    fn a_worker_grows_no_journey_past_the_largest_file_it_may_send() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let mut takes = |text: &str, changes: u32| {
+            let (said, body) = (terns(text, changes), Some(text.as_bytes()));
+            near.take_file(QUEST, "record/JOURNEY.md", &said, body, None)
+                .expect("the worker's journey is heard");
+        };
+        let large = |text: &str| entry(4, &text.repeat(9 << 20));
+        let (small, ours, theirs) = (entry(3, "small"), large("o"), large("t"));
+
+        skiff.write("JOURNEY.md", &journey_of(&[&ours]));
+        takes(&journey_of(&[&small]), 1);
+        assert_eq!(
+            skiff.read("JOURNEY.md"),
+            Some(journey_of(&[&ours, &small])),
+            "a worker's entry is added to a journey that stays within it"
+        );
+        takes(&journey_of(&[&theirs]), 2);
+        assert_eq!(
+            skiff.read("JOURNEY.md").map(|journey| journey.len()),
+            Some(journey_of(&[&ours, &small]).len()),
+            "one that would grow it past what a worker may send adds nothing"
+        );
+        assert_eq!(
+            skiff
+                .read(&theirs_beside("JOURNEY.md", "tern"))
+                .map(|journey| journey.len()),
+            Some(journey_of(&[&theirs]).len()),
+            "and is kept beside"
+        );
+    }
+
+    // F18 too: a README's sessions are joined each against every other,
+    // so a worker's README of many thousands held the quest's ledger for
+    // as long as the worker cared to make it. Where either copy is past
+    // 256 KiB, three times the longest README here, they aren't merged,
+    // and the worker's goes beside (the second round's F6, F13, F18).
+    #[test]
+    fn a_workers_readme_is_merged_only_while_it_is_short() {
+        let old = session_of("old", "skiff");
+        let (skiff, _tern, mut near, _far) = lent(
+            "tern",
+            &readme_of(std::slice::from_ref(&old)),
+            &journey_of(&[]),
+        );
+        let mut takes = |text: &str, changes: u32| {
+            let (said, body) = (terns(text, changes), Some(text.as_bytes()));
+            near.take_file(QUEST, README, &said, body, None)
+                .expect("the worker's README is heard");
+        };
+        skiff.write(
+            "README.md",
+            &readme_of(&[old.clone(), session_of("here", "skiff")]),
+        );
+        takes(&readme_of(&[old.clone(), session_of("room", "tern")]), 1);
+        let short = skiff.read("README.md").expect("a README");
+        assert!(
+            short.contains("id: room") && none_beside(&skiff, "README.md", "tern"),
+            "a worker's short README is merged, with no copy: {short}"
+        );
+
+        let many = |machine: &str| {
+            let mut sessions = vec![old.clone()];
+            sessions.extend((0..5_000).map(|n| session_of(&format!("s{n}"), machine)));
+            readme_of(&sessions)
+        };
+        let (long, ours) = (many("tern"), many("skiff"));
+        assert!(long.len() > 1 << 18, "the long README is past the bound");
+        takes(&long, 2);
+        let beside = || {
+            skiff
+                .read(&theirs_beside("README.md", "tern"))
+                .map(|readme| readme.len())
+        };
+        assert_eq!(
+            (skiff.read("README.md"), beside()),
+            (Some(short), Some(long.len())),
+            "a worker's long README adds nothing to skiff's, and is kept beside it"
+        );
+
+        // And a short one against a long one of skiff's own.
+        skiff.write("README.md", &ours);
+        let room = readme_of(&[old.clone(), session_of("late", "tern")]);
+        takes(&room, 3);
+        assert_eq!(
+            (skiff.read("README.md").map(|readme| readme.len()), beside()),
+            (Some(ours.len()), Some(room.len())),
+            "nor is a short one merged into a long README of skiff's"
         );
     }
 
