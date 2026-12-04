@@ -154,9 +154,10 @@
 //! Every lender proves its builder every minute with a tiny build no store
 //! holds, as src/proof.rs says, and the main one the builders beside too,
 //! unless root proves those (src/standing.rs), when it reads what root says.
-//! A lent builder that fails two in a row is taken out of every file this
-//! lender writes and given back as lost, which ends its helper and the
-//! relay with it, so hung connections close and Nix sends their builds
+//! A lent builder that fails two in a row, a way that can't carry a copy
+//! up included, which its carry every ten minutes finds, is taken out of
+//! every file this lender writes and given back as lost, which ends its
+//! helper and the relay with it, so hung connections close and Nix sends their builds
 //! elsewhere, and another is asked for at once. A builder beside that
 //! fails two is left out until one passes. Each lender says how its
 //! builders stand in its folder's `health.json`. While the main lender's
@@ -4050,8 +4051,8 @@ fn machines_of(settings: &Settings) -> Machines {
 }
 
 /// Prove `builder` with a tiny build when one is due, over `ssh` as
-/// `there` reaches it, and then, every ten minutes or after a stall, a
-/// copy up as `nix` sends one where nothing else is going up, keeping its
+/// `there` reaches it, and then, every ten minutes and after any proof
+/// that failed, a copy up as `nix` sends one (`proof::carry_due`), keeping its
 /// proofs in `keeper`, which starts afresh for a builder it didn't keep:
 /// whether its last `proof::FAILS` failed. One whose helper named no store
 /// fails, since only the daemon could reach it, and the daemon takes a
@@ -4083,15 +4084,15 @@ fn kept(
     let heard = keeper.keep_carrying(at, now(), move |carry| {
         store.map_or_else(proof::Proven::default, |store| {
             let built = proof::over_ssh(&store, &scratch, &ssh, proof::WITHIN);
-            // A way already carrying others' copies up needs none of the
-            // proof's own to show it carries.
-            if !carry || proof::moving(&moving, SystemTime::now()).is_some() {
-                return built;
-            }
-            proof::carrying(built, || {
-                proof::carries(&store, &scratch, &nix, proof::CARRYING)
-                    || proof::busy(&name, &moving)
-            })
+            proof::carried_as(
+                carry,
+                built,
+                || proof::moving(&moving, SystemTime::now()).is_some(),
+                || {
+                    proof::carries(&store, &scratch, &nix, proof::CARRYING)
+                        || proof::busy(&name, &moving)
+                },
+            )
         })
     });
     let name = &builder.name;
