@@ -612,6 +612,36 @@ mod tests {
         assert_eq!(over(0.0, 9.99), Vec::new(), "just under it");
     }
 
+    // cadence hour:crowded (13:58 Thu, 6d7031b2): a room whose one lane
+    // stalled at its own memory cap, a 28 GiB `memory.high`, was judged
+    // over its memory machine-wide, though most of its memory was free,
+    // so it counted as crowded while another machine had room. Pressure
+    // with most of the memory free and nothing stalled whole is one
+    // capped part of the machine, not the machine.
+    #[test]
+    fn a_lane_stalled_at_its_own_cap_leaves_its_machine_under_memory() {
+        let capped = "some avg10=35.00 avg60=30.00 avg300=20.00 total=123456\n\
+                      full avg10=2.00 avg60=1.50 avg300=1.00 total=1234\n";
+        let room = felt_from(&psi(4.6), capped, &psi(0.0), MEMINFO, FELT_AT).expect("room felt");
+        assert_eq!(room.over, Some(Vec::new()), "most of its memory free");
+        let short = "MemTotal:       65536000 kB\n\
+                     MemAvailable:    6553600 kB\n";
+        let room = felt_from(&psi(4.6), capped, &psi(0.0), short, FELT_AT).expect("room felt");
+        assert_eq!(
+            room.over,
+            Some(vec![Limit::Memory]),
+            "a machine short of memory is over it"
+        );
+        let whole = "some avg10=35.00 avg60=30.00 avg300=20.00 total=123456\n\
+                     full avg10=12.00 avg60=9.00 avg300=5.00 total=1234\n";
+        let room = felt_from(&psi(4.6), whole, &psi(0.0), MEMINFO, FELT_AT).expect("room felt");
+        assert_eq!(
+            room.over,
+            Some(vec![Limit::Memory]),
+            "as is one stalled whole, whatever is free"
+        );
+    }
+
     #[test]
     fn a_calm_machine_is_over_nothing() {
         let room = felt_from(&psi(4.6), &psi(0.0), &psi(2.0), MEMINFO, FELT_AT).expect("room felt");
