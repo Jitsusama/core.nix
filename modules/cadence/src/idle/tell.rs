@@ -640,7 +640,12 @@ mod tests {
         .iter()
         .filter_map(|r| quest(r))
         .collect();
-        let elsewhere = BTreeMap::from([("successor".to_owned(), "SUCCES".to_owned())]);
+        // seat5 is read as live elsewhere too, so only its own name
+        // keeps it from carrying its own quest.
+        let elsewhere = BTreeMap::from([
+            ("successor".to_owned(), "SUCCES".to_owned()),
+            ("seat5".to_owned(), "SEAT5".to_owned()),
+        ]);
         let aside = set_aside(
             vec![
                 on("seat1", "QEST-1", Some("hand over the rest"), false),
