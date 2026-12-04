@@ -2055,6 +2055,19 @@ pub(crate) mod tests {
             told.contains("Within the tree you work in, work at its top, where you were asked"),
             "its session works at the tree's top: {told}"
         );
+        let seed: serde_json::Value = sprouted
+            .start
+            .command
+            .iter()
+            .find_map(|word| word.strip_prefix("QUEST_WORKFLOW_SPROUT="))
+            .map(|seed| serde_json::from_str(seed).expect("it's JSON"))
+            .expect("its seed");
+        assert!(
+            seed["told"]
+                .as_str()
+                .is_some_and(|said| said.contains("Within the tree you work in, work at its top")),
+            "and its seed is told it, which its harness writes its first words from: {seed}"
+        );
     }
 
     #[test]
@@ -2127,8 +2140,8 @@ pub(crate) mod tests {
         assert_eq!(
             begins_told(Path::new("/home/kestrel/repo/trees"), ruled()).as_deref(),
             Some(
-                "its session begins in /home/kestrel/repo/trees, told to work in areas/rows \
-                 within the tree it works in"
+                "its session is asked to begin in /home/kestrel/repo/trees, and told to work \
+                 in areas/rows within the tree it works in"
             )
         );
         assert_eq!(
@@ -2138,8 +2151,8 @@ pub(crate) mod tests {
             )
             .as_deref(),
             Some(
-                "its session begins in /home/kestrel/repo/trees, told to work at its top \
-                 within the tree it works in"
+                "its session is asked to begin in /home/kestrel/repo/trees, and told to work \
+                 at its top within the tree it works in"
             )
         );
         assert_eq!(
@@ -3200,6 +3213,55 @@ pub(crate) mod tests {
         assert!(
             !is_a_sprouts(&command("   ", None)),
             "first words of spaces alone"
+        );
+    }
+
+    // A harness writes a seeded session's first words from its seed
+    // alone, so what the first words are told goes in the seed too.
+    #[test]
+    fn a_sprouts_seed_is_told_all_its_first_words_are() {
+        let seed_of = |command: &[String]| -> serde_json::Value {
+            let seed = command
+                .iter()
+                .find_map(|word| word.strip_prefix("QUEST_WORKFLOW_SPROUT="))
+                .expect("its seed");
+            serde_json::from_str(seed).expect("it's JSON")
+        };
+        let mut told = command("hello", Some(r#"{"v":1,"words":"hello"}"#));
+        tell_too(&mut told, "Work in areas/rows.");
+        assert_eq!(
+            seed_of(&told),
+            serde_json::json!({"v": 1, "words": "hello", "told": "Work in areas/rows."}),
+            "the seed is told what the first words are, its words as asked"
+        );
+        tell_too(&mut told, "And more.");
+        assert_eq!(
+            seed_of(&told)["told"],
+            "Work in areas/rows. And more.",
+            "and told more after"
+        );
+        assert!(
+            told.iter()
+                .any(|word| word == "QUEST_WORKFLOW_FIRST_TEXT=hello Work in areas/rows. And more."),
+            "as the first words are"
+        );
+        assert!(
+            is_a_sprouts(&told),
+            "and it is still a sprout's own command"
+        );
+        let mut unseeded = command("hello", None);
+        tell_too(&mut unseeded, "Work in areas/rows.");
+        assert_eq!(
+            unseeded,
+            [
+                &command("hello", None)[..5],
+                &[
+                    "QUEST_WORKFLOW_FIRST_TEXT=hello Work in areas/rows.".to_owned(),
+                    "pi".to_owned()
+                ][..]
+            ]
+            .concat(),
+            "one with no seed is told in its first words alone"
         );
     }
 
