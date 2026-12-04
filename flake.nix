@@ -724,7 +724,8 @@
       # commands = { ... }; waiting = { ... }; }` is a check that fails on a
       # command the repository's crates or script wrappers build breaking a
       # point of it it doesn't wait on, and on one waiting on a point it keeps; each command on the
-      # terminal kit is given built, to be run for its help.
+      # terminal kit is given built, to be run for its help. Given `machine = ...;` too, one of the
+      # repository's own, each option its units start a command with is held to that help.
       lib.commandsAgree = pkgs: pkgs.callPackage ./tests/rules/commands-agree.nix { };
 
       # How a repository built on core holds its names to core's glossary:

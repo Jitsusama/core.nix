@@ -1,6 +1,6 @@
 """Check that every command this repository builds keeps the convention docs/commands.md sets.
 
-    commands-agree TREE RUNS WAITING VIEWS
+    commands-agree TREE RUNS WAITING VIEWS [STARTS]
 
 A command here is a program built from one of TREE's crates, by the crate's
 src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
@@ -42,9 +42,18 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
 - wrong: a word one letter off a listed subcommand, where no name could
   stand, is refused with 64 and a try line that is the line put right,
   never its help (docs/commands.md, A Wrong Word);
-- options: each leaf, a level that lists no commands, typed with an option
-  that only another level of the command declares, is refused with 64, so
-  none reads such an option and drops it, or takes it for a word
+- options: each leaf its help lists, a level that lists no commands, typed
+  with an option that only another level of the command declares, ends 64,
+  so none starts on such a line, to read the option and drop it or take it
+  for a word. A leaf under a level that takes a name, as `devices NAME
+  reserve`, is reached with a word typed for the name, and one that hands
+  its words on, to a program or as a reason kept as typed, is left alone,
+  since any word after its name is its own. One that ends 64
+  for another reason, as an argument it can't read or an option it needs,
+  passes unproven, and a leaf that fails has started, with a word typed
+  for each argument, in a home that holds nothing. And each option a unit
+  starts the command with is one the help of the level it starts lists, so
+  no command that holds its leaves to their help refuses its own unit
   (docs/commands.md, A Wrong Word);
 - tables: its source pads no word to a width by hand, as `{:<10}` or
   `{name:>width$}` do, since columns padded so line up only while what's
@@ -74,7 +83,10 @@ convention before the rule, the points it breaks while it comes to agree. A
 command breaking a point it doesn't wait on fails, as does one waiting on a
 point it now keeps, so the list only shrinks. VIEWS is JSON naming, for a
 command given to run, the views to set: each its words after the program,
-and the folder of stand-in state it reads, if any. That folder's config,
+and the folder of stand-in state it reads, if any. STARTS is JSON naming,
+for each unit of a machine, the lines it starts, stops and reloads with,
+as its ExecStart: one whose program is a command given to run is read for
+its options. That folder's config,
 state, cache, data and runtime folders are the XDG folders the view is run
 with, copied so it may write; a file in them named X.in is written as X,
 each @NOW@ in it the time it's set, in seconds since the epoch, and each
@@ -96,6 +108,7 @@ import os
 import pty
 import re
 import select
+import shlex
 import shutil
 import stat
 import struct
@@ -143,13 +156,18 @@ FIXES = {
     "subcommands": "declare each subcommand with Help::subcommand, its own help in it",
     "bare": "mark the level with Help::group, and give what it did bare a leaf of its own",
     "wrong": "declare each subcommand with Help::subcommand, so the kit puts the line right",
-    "options": "list each leaf's options in its help, and say so with Help::lists_every_option",
+    "options": "refuse the option where the leaf reads its words, and list in a leaf's help "
+    "each option a unit starts it with; Help::lists_every_option has the kit refuse it, "
+    "once each leaf reads only what its help lists",
     "tables": "set its columns with the kit's layout::table_in, which aligns and fits them",
     "quick": "answer its help before it reads or starts anything",
 }
 
 # The code a word no command answers to is refused with.
 USAGE = 64
+
+# Where the units' lines are named among the arguments, when they are.
+STARTS_AT = 5
 
 # How deep the subcommands are walked: deeper than any tree here, so a tree
 # that answers its own path forever still ends.
@@ -394,9 +412,18 @@ def source(manifest: Path) -> str:
 
 
 def ran(program: str, *args: str) -> subprocess.CompletedProcess[str] | None:
-    """Run a command as a person's shell would, with nothing of theirs to start."""
+    """Run a command as a person's shell would, with nothing of theirs to start or reach.
+
+    Its home and its runtime folder are one empty folder, so a leaf that
+    starts where it should have refused finds no state, key or socket.
+    """
     with tempfile.TemporaryDirectory() as home:
-        environment = {"HOME": home, "PATH": os.environ.get("PATH", ""), "TERM": "dumb"}
+        environment = {
+            "HOME": home,
+            "XDG_RUNTIME_DIR": home,
+            "PATH": os.environ.get("PATH", ""),
+            "TERM": "dumb",
+        }
         try:
             # The program is one the check was given built, from Nix.
             return subprocess.run(
@@ -456,6 +483,9 @@ class Run:
 
     program: str
     views: tuple[View, ...] = ()
+    # The words each unit starts it with, after the program: the unit, then
+    # its words.
+    starts: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 def stood_in(state: Path, into: Path) -> None:
@@ -821,25 +851,90 @@ def declared(answer: dict[str, Any]) -> dict[str, bool]:
     return out
 
 
-def level_of(args: tuple[str, ...], levels: list[Level]) -> tuple[str, ...]:
-    """Give the level a view is typed at: its words, its flags and their values aside.
+def parted(args: tuple[str, ...], levels: list[Level]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Part a line's words from its flags, their values aside.
 
     A flag takes the word after it where any level's help names it with a
-    value, as `--config FILE`, so that word isn't read as a level's.
+    value, as `--config FILE`, so that word isn't read as a level's. One
+    typed with its value, as `--config=FILE`, is given without it.
     """
     valued = {"--format", "--color"}
     for _, answer in levels:
         valued.update(flag for flag, takes in declared(answer).items() if takes)
     words = []
+    flags = []
     value_next = False
     for arg in args:
         if value_next:
             value_next = False
         elif arg.startswith("-"):
             value_next = arg in valued
+            flags.append(arg.split("=")[0])
         else:
             words.append(arg)
-    return tuple(words)
+    return tuple(words), tuple(flags)
+
+
+def level_of(args: tuple[str, ...], levels: list[Level]) -> tuple[str, ...]:
+    """Give the level a view is typed at: its words, its flags and their values aside."""
+    return parted(args, levels)[0]
+
+
+def taken(path: tuple[str, ...], levels: list[Level]) -> set[str]:
+    """Give the options a level takes: its own, and those of each level on the way down to it.
+
+    A level's own are the ones its help declares and the ones its usage
+    line spells.
+    """
+    its: set[str] = set()
+    for above, level in levels:
+        if path[: len(above)] == above:
+            its |= set(declared(level)) | set(OPTION.findall(level.get("usage", "")))
+    return its
+
+
+def stand_ins(answer: dict[str, Any]) -> list[str]:
+    """Give a word to type for each argument a level needs."""
+    names = [argument.get("name", "") for argument in answer.get("arguments", [])]
+    return ["x" for argument in names if argument and not argument.startswith("[")]
+
+
+# A leaf as it's typed: the words that reach it, a stand-in for each name
+# on the way, its help/1, and the options it takes.
+Leaf = tuple[tuple[str, ...], dict[str, Any], set[str]]
+
+
+def leaves(program: str, levels: list[Level]) -> list[Leaf]:
+    """Give each leaf a help lists, with the words typed to reach it.
+
+    A leaf is a level that lists no commands. The walk of subcommands stops
+    at a level that takes a name, where any word could be one, so a leaf
+    under it, as `devices NAME reserve`, is reached here with a word typed
+    for the name, and takes that level's options as any leaf takes those
+    above it.
+    """
+    out: list[Leaf] = []
+
+    def reach(typed: tuple[str, ...], answer: dict[str, Any], its: set[str], deep: int) -> None:
+        words = listed(answer)
+        if not words:
+            out.append((typed, answer, its))
+        elif answer.get("arguments") and deep < DEPTH:
+            named = (*typed, *stand_ins(answer))
+            for word in words:
+                # Where the leaf keeps its words as typed, only the flag before
+                # them is the command's.
+                below = answered(program, *named, word, "--help", "--format", "json") or answered(
+                    program, "--format", "json", *named, word, "--help"
+                )
+                if below is None or below.get("name") == answer.get("name"):
+                    continue
+                own = set(declared(below)) | set(OPTION.findall(below.get("usage", "")))
+                reach((*named, word), below, its | own, deep + 1)
+
+    for path, answer in levels:
+        reach(path, answer, taken(path, levels), len(path))
+    return out
 
 
 def bare(name: str, program: str, levels: list[Level], views: tuple[View, ...] = ()) -> list[str]:
@@ -891,37 +986,85 @@ def mistyped(name: str, program: str, levels: list[Level]) -> list[str]:
 
 
 def anothers(name: str, program: str, levels: list[Level]) -> list[str]:
-    """Say which leaves take an option that only another level of the command declares.
+    """Say which leaves start when typed with an option only another level declares.
 
     A leaf's own are the ones it declares, a level on the way down to it
     does, or one of their usage lines spells. It's typed with each of the
     rest, a value after one whose help names a value and a word for each
-    argument the leaf needs, and has to refuse it with 64. One refused for
-    another reason, as a value it can't read, passes: the code is all that
-    every refusal shares, a private word's among them.
+    argument the leaf needs, and has to end 64. One that ends so for
+    another reason, as a value it can't read or an option it needs, passes
+    unproven: the code is all that every refusal shares, a private word's
+    among them, and a line sound but for the option would be the leaf's
+    act run whenever the refusal broke. A leaf that hands its words on, as
+    its help/1 says, is left alone.
     """
+    reached = leaves(program, levels)
     every: dict[str, bool] = {}
-    for _, answer in levels:
+    for answer in (*(answer for _, answer in levels), *(answer for _, answer, _ in reached)):
         every |= declared(answer)
     wrong = []
-    for path, answer in levels:
-        # A level that lists commands answers its help, as `bare` holds it to.
-        if listed(answer):
+    for typed, answer, its in reached:
+        # One that hands the words after its name on takes any of them, an
+        # option's spelling too: a reason kept as typed, or a program's.
+        if answer.get("hands_on"):
             continue
-        its: set[str] = set()
-        for above, level in levels:
-            if path[: len(above)] == above:
-                its |= set(declared(level)) | set(OPTION.findall(level.get("usage", "")))
-        names = [argument.get("name", "") for argument in answer.get("arguments", [])]
-        needs = ["x" for argument in names if argument and not argument.startswith("[")]
         for flag in sorted(set(every) - its):
-            args = (*path, flag, *(["x"] if every[flag] else []), *needs)
+            args = (*typed, flag, *(["x"] if every[flag] else []), *stand_ins(answer))
             said = ran(program, *args)
             if said is None or said.returncode != USAGE:
                 wrong.append(f"{' '.join((name, *args))} wasn't refused with {USAGE}")
                 # One says it of the leaf, and a leaf that started may run
                 # until it's stopped, each time.
                 break
+    return some(wrong)
+
+
+def started(units: dict[str, list[str]]) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
+    """Give, by the program's name, the words each unit's lines run it with.
+
+    A line is read as systemd reads it: the marks before its program
+    aside, and after an `@` the word that names the process. One a shell
+    couldn't part into words is no line of ours.
+    """
+    out: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
+    for unit, lines in sorted(units.items()):
+        for line in lines:
+            try:
+                words = shlex.split(line)
+            except ValueError:
+                continue
+            if not words:
+                continue
+            program = words[0].lstrip("@-:+!|")
+            marks = words[0][: len(words[0]) - len(program)]
+            given = words[2:] if "@" in marks else words[1:]
+            out.setdefault(Path(program).name, []).append((unit, tuple(given)))
+    return out
+
+
+def unlisted(
+    name: str, levels: list[Level], starts: tuple[tuple[str, tuple[str, ...]], ...]
+) -> list[str]:
+    """Say which options a unit starts the command with that its level's help never lists.
+
+    The level is the deepest whose words lead the line's, and its options
+    are read up to any `--`, past which the words are another program's.
+    A level that hands its words on is left alone, as the leaves are.
+    """
+    wrong: list[str] = []
+    helps = dict(levels)
+    for unit, given in starts:
+        words, flags = parted(given[: given.index("--")] if "--" in given else given, levels)
+        path = max((path for path in helps if words[: len(path)] == path), key=len, default=())
+        if helps.get(path, {}).get("hands_on"):
+            continue
+        its = taken(path, levels)
+        typed = " ".join((name, *path))
+        wrong.extend(
+            f"its unit {unit} starts {typed} with {flag}, which {typed} --help doesn't list"
+            for flag in dict.fromkeys(flags)
+            if OPTION.fullmatch(flag) and flag not in its
+        )
     return some(wrong)
 
 
@@ -936,7 +1079,7 @@ def run_breaks(name: str, run: Run) -> dict[str, list[str]]:
         "subcommands": lost,
         "bare": bare(name, run.program, levels, run.views),
         "wrong": mistyped(name, run.program, levels),
-        "options": anothers(name, run.program, levels),
+        "options": [*anothers(name, run.program, levels), *unlisted(name, levels, run.starts)],
         "quick": quick(run.program),
     }
     return {point: seen for point, seen in out.items() if seen}
@@ -1033,6 +1176,8 @@ def judged(
 def main() -> int:
     """Check the tree's commands, printing each disagreement."""
     tree, runs_file, waiting_file, views_file = (Path(arg) for arg in sys.argv[1:5])
+    starts_file = Path(sys.argv[5]) if len(sys.argv) > STARTS_AT else None
+    starts = started(json.loads(starts_file.read_text())) if starts_file else {}
     programs = json.loads(runs_file.read_text())
     waiting = json.loads(waiting_file.read_text())
     views = {
@@ -1048,7 +1193,10 @@ def main() -> int:
         )
         for name, given in json.loads(views_file.read_text()).items()
     }
-    runs = {name: Run(program, views.get(name, ())) for name, program in programs.items()}
+    runs = {
+        name: Run(program, views.get(name, ()), tuple(starts.get(name, ())))
+        for name, program in programs.items()
+    }
     wrapped = {script.name: script for script in scripts(tree)}
     crates = [
         replace(crate, wrapper=wrapped.pop(crate.name).text) if crate.name in wrapped else crate

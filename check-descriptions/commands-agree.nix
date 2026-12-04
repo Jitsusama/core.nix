@@ -15,7 +15,12 @@
   at most 24 lines, or 32 at the root, is a group that typed bare answers that help alone
   and exits 0, and
   refuses a word one letter off a command with 64 and the line put right; and each leaf
-  refuses with 64 an option that only another level of its command declares; and no command's
+  its help lists, those under a level that takes a name among them and those that hand their
+  words on aside, ends 64 typed with an option that only another level of its command
+  declares, whether for that option or for another fault of the line, and each option a unit
+  of the example laptop, with the words a unit passes only where a machine sets them set,
+  starts a command with is in the help of the level it starts; and no
+  command's
   source pads a column to a width by
   hand rather than through the kit's tables; but the points each still waits on
 ''

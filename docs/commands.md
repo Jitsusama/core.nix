@@ -553,11 +553,13 @@ each put right in the change that makes its rule true:
   command declares, but a mistyped option's last line is the help that
   lists it, where the rule gives the corrected line, so the check's
   `wrong` point types a mistyped word and never an option. One that
-  another leaf declares is refused by every command, as the check's
-  `options` point holds, but in the kit's words only by one that says
+  another leaf declares starts no command, as the check's `options`
+  point holds, but is refused in the kit's words only by one that says
   its help lists every option, as jobs-broker, collector and shaper do:
-  the rest refuse it in their own, until each has read its leaves against
-  its help and says so, when the kit holds every leaf to its help unasked.
+  the rest refuse it in their own, or the line for another reason, until
+  each has read its leaves against its help and says so, when the kit
+  holds every leaf to its help unasked. A command says so only once each
+  option its units pass is in its help, which the same point holds.
   And a command whose words its help doesn't declare, as one
   that only lists its commands, still refuses an option in its own words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
@@ -1318,7 +1320,8 @@ Its Nix package then names the kit's hash beside its lock, in
 `cargoLock.outputHashes."terminal-kit-0.1.0"`: set to `lib.fakeHash`
 first, a build refuses it and prints the real one. It holds its commands
 to this page with `core.lib.commandsAgree`, as core does, given the
-commands it builds on the kit and a waiting list of its own.
+commands it builds on the kit, a waiting list of its own and, as
+`machine`, a machine of its own whose units start them.
 
 Inside core, the three crates whose builds the initrd holds,
 hibernate-unlock, console-font and boot-stopped, pin the kit to a commit
@@ -1398,13 +1401,30 @@ reads every program a crate builds, and holds it to thirteen points:
 - **wrong:** a word one letter off a listed subcommand, where no name
   could stand, is refused with 64 and a try line that is the line put
   right, never its help, as [A Wrong Word][wrong] says;
-- **options:** each leaf, a level that lists no commands, typed with an
-  option that only another level of the command declares, is refused
-  with 64, as [A Wrong Word][wrong] says. The check types each such
-  option, with a value where its help names one and a word for each
-  argument the leaf needs. The code is all it reads, since a private
-  word's refusal names nothing, so a leaf that refuses the line for
-  another reason, as a value it can't read, passes;
+- **options:** each leaf its help lists, a level that lists no commands,
+  typed with an option that only another level of the command declares,
+  ends 64, as [A Wrong Word][wrong] says, so none starts on such a line.
+  The check types each such option, with a value where its help names one
+  and a word for each argument the leaf needs. A leaf under a level that
+  takes a name, as `eero devices NAME reserve`, is reached with a word
+  typed for the name. One that hands its words on, which its `help/1`
+  says as `hands_on`, is left alone, since any word after its name is its
+  own, as a reason kept as typed is. What it proves is that the leaf
+  didn't start. The code is all it reads, since a private word's refusal
+  names nothing, so a leaf that ends 64 for another reason, as an argument
+  it can't read or an option it needs, passes unproven: pi-packages ends
+  64 for want of `--config` whatever else is typed. A line sound but for
+  the option would prove more, and would be the leaf's act, run whenever
+  its refusal broke. So a leaf that fails the point has started, on words
+  that name nothing, in a home and a runtime folder that hold nothing.
+  And each option a unit starts a command with, on the machine the check
+  is given, is one the help of the level it starts lists, so a command
+  that has the kit hold its leaves to their help can't refuse its own
+  unit. Core gives its example laptop, with each word a unit passes only
+  where a machine sets it set, as cadence's owners and realm are, so the
+  line that carries it is read too. Only a line that runs a command on
+  the kit is read: not one a script inside the unit runs, nor a script's
+  own, which refuses nothing through the kit;
 - **tables:** its own code pads no word to a width by hand, as `{:<10}`
   or `{name:>width$}` do, since columns padded so line up only while
   their words stay short and never fit the terminal: the kit's tables

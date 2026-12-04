@@ -605,6 +605,39 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         zathura-next-document = pkgs.callPackage ../../modules/zathura/next-document/package.nix { };
       };
     waiting = waitingLists.points ./commands-agree-waiting;
+    # The example laptop imports every module Linux has, so its units are
+    # every line a machine starts a command with, but for the words a
+    # unit passes only where a machine sets them: each of those is set
+    # here, so the line that carries it is read too.
+    machine = exampleLaptop.extendModules {
+      modules = [
+        {
+          home-manager.users.joel.jitsusama = {
+            cadence = {
+              watcher = "W";
+              orchestrator = "O";
+              owners.crashes = "A";
+              checkouts.mycelium = "/src/mycelium";
+              revive = {
+                restart = "pi";
+                orchestrators = [ "R" ];
+                skip = [ "S" ];
+              };
+            };
+            mycelium.realm = "example";
+            secret-asks.account = "my.example.com";
+            pineapple.sites.example = {
+              origin = "https://code.example.com/api/v3";
+              authoredBy = "joel@example.com";
+              login = "joel";
+              repos = [ "example/example" ];
+              signIn = "/run/current-system/sw/bin/true";
+              live = true;
+            };
+          };
+        }
+      ];
+    };
     views =
       let
         # A stand-in a script builds, where kept files would be folders a
