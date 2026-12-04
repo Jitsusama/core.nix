@@ -212,6 +212,12 @@ impl Places {
     ///
     /// As [`Self::give`], or when the mark can't be written.
     pub fn give_to_write(&self, worker: &str, id: &str) -> io::Result<()> {
+        // Given so already, its mark is left as it stands: written again
+        // it would read for a moment as given only to read, and a link
+        // looking then would drop all it asks of the worker.
+        if may_be_machine(worker) && self.given_to_write(worker, id) {
+            return Ok(());
+        }
         self.give(worker, id)?;
         fs::write(self.given_to(worker).join(id), WRITES)
     }
@@ -2550,11 +2556,13 @@ impl Exchange {
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
             Say::Piece {
                 quest, file, len, ..
-            } if self.worker && !self.worker_sends(&quest, &file, len) => Ok(Vec::new()),
+            } if self.worker && !self.worker_sends(&quest, &file, len) => {
+                Ok(self.refused_of_worker(&quest, &file))
+            }
             Say::File {
                 quest, file, body, ..
             } if self.worker && !self.worker_sends(&quest, &file, sent_len(body.as_deref())) => {
-                Ok(Vec::new())
+                Ok(self.refused_of_worker(&quest, &file))
             }
             Say::Holds { quest, files } => Ok(self.hear_holds(quest, files)),
             Say::Want { quest, file, at } => self.want(&quest, &file, at),
@@ -3317,9 +3325,15 @@ impl Exchange {
         }
         // A quest withheld from the other end takes no turn: what it sent
         // back would only be kept until the hold lifts, and asked again.
-        let quests: Vec<String> = self
-            .to_want
-            .keys()
+        // A worker's is looked at wherever anything is asked of it, queued
+        // or not, so what is asked ends with its writing.
+        let mut quests: BTreeSet<&String> = self.to_want.keys().collect();
+        if self.worker {
+            let asked = self.wanted.keys().chain(&self.unanswered);
+            quests.extend(asked.map(|(quest, _)| quest));
+        }
+        let quests: Vec<String> = quests
+            .into_iter()
             .filter(|quest| !self.withholds_quest(quest).unwrap_or(false))
             .cloned()
             .collect();
@@ -4106,6 +4120,21 @@ impl Exchange {
             crate::declared::controls_escaped(id),
         );
         false
+    }
+
+    /// Gives up the turn of file `key` of quest `id`, whose answer from a
+    /// worker was refused ([`Self::worker_sends`]), and asks the next in
+    /// its place: the ask is answered, so it brings nothing more, and the
+    /// file is asked again once the worker says it again, smaller perhaps.
+    /// It is waited on meanwhile as an ask unanswered is.
+    fn refused_of_worker(&mut self, id: &str, key: &str) -> Vec<Say> {
+        let file = (id.to_owned(), key.to_owned());
+        if self.wanted.remove(&file).is_none() {
+            return Vec::new();
+        }
+        self.ahead.remove(&file);
+        self.unanswered.insert(file);
+        self.ask_more(id)
     }
 
     /// Keeps in `ledger` that the other end holds file `key` of quest `id`
