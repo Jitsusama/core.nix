@@ -1077,9 +1077,9 @@ hearing the other end is said at the next look:
   so that a doubt's one ask again is hashed too, whatever its size and
   time say, so a file replaced under the same size and time crosses as
   it now is once it is asked for; one nobody asks for isn't hashed
-  again. A copy already beside as it came isn't written again, nor
-  asked for on this link while it is still there; one that can't be
-  read is written over, readable by its owner.
+  again. A copy already beside as it came, under any of its names,
+  isn't written again, nor asked for on this link while it is still
+  there; one that can't be read is written over, readable by its owner.
   A file with no mode, as from an end older than `mode` or a merged journey,
   keeps its own. A change of mode alone waits for the file's next write.
 
@@ -1087,8 +1087,15 @@ A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase
 each other: the journey and the log keep both ends' entries, and any
 other file keeps the far end's beside it as `<file>.from-<machine>`,
-written and told once for each copy that comes, and
-the settling node tells the quest's sessions so: a `finding` from
+written and told once for each copy that comes. A copy beside from an
+earlier clash may be the only one of what it holds, so a later copy is
+written over it only where it begins with it, and so holds all it held;
+any other goes beside under a name of its own, `<file>.from-<machine>.2`,
+then `.3`, up to 16 names, none of which crosses back, and one past
+those is written over the last of them, said in the node's log. A copy
+that one already beside holds, being the same or beginning with it, is
+neither written nor told. The
+settling node tells the quest's sessions of a copy put beside: a `finding` from
 `mycelium@<machine>` to the quest's whole group, such as
 `#quest/wcjqsg/4uhc5q`, named from the README's parents outermost first.
 A deletion gives way to a write. A scratch file is taken as deleted only
