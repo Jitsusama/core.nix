@@ -145,8 +145,7 @@ fn judged<S: Store>(shared: &Shared<S>, (pid, started): Asker) -> Result<(String
                 "what says {held}'s fence isn't this node's word alone: {why}"
             ));
             return Err(format!(
-                "what says {held}'s fence here may be changed by another account, so it isn't \
-                 this node's own word, {alone}"
+                "what says {held}'s fence here can't be read as this node's word alone, {alone}"
             ));
         }
     };

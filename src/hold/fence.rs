@@ -18,8 +18,8 @@ use crate::declared::Kind;
 /// said to run stricter already, as by a session that said strict
 /// before its start's fence was written, keeps the stricter. The file
 /// is its owner's alone to write whatever the node's mask, and is never
-/// written through a link. Each fence said first takes away any left
-/// beside no record ([`forget_gone`]).
+/// written through a link. Each fence said first takes away any other
+/// left beside no record ([`forget_gone`]).
 ///
 /// # Errors
 ///
@@ -27,7 +27,7 @@ use crate::declared::Kind;
 pub fn say_fenced(dir: &Path, id: &str, kind: Kind) -> io::Result<()> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Write as _;
-    forget_gone(dir);
+    forget_gone(dir, id);
     let kind = fenced_in(dir, id).map_or(kind, |said| said.max(kind));
     let said = serde_json::to_vec(&kind)?;
     let file = fenced(dir, id);
@@ -48,14 +48,19 @@ pub fn say_fenced(dir: &Path, id: &str, kind: Kind) -> io::Result<()> {
 /// Takes away each fence said in `dir` of a hold whose record has gone.
 /// A holder takes its own files away as it goes, its record first, so a
 /// fence said of its hold just after, as by a start that answered as
-/// its program ended, would stay beside nothing for good.
-fn forget_gone(dir: &Path) {
+/// its program ended, would stay beside nothing for good. The fence of
+/// `id`, the hold being said, is left, so what is said of it only
+/// tightens with its record or without; and so is one whose record
+/// can't be looked at, which may stand.
+fn forget_gone(dir: &Path, id: &str) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
+    let own = fenced(dir, id);
     for said in entries.filter_map(Result::ok).map(|entry| entry.path()) {
-        let left = said.extension().is_some_and(|kind| kind == "fenced")
-            && !said.with_extension("json").exists();
+        let left = said != own
+            && said.extension().is_some_and(|kind| kind == "fenced")
+            && matches!(said.with_extension("json").try_exists(), Ok(false));
         if left {
             let _ = fs::remove_file(&said);
         }
@@ -71,15 +76,15 @@ pub fn fenced_in(dir: &Path, id: &str) -> Option<Kind> {
 }
 
 /// [`fenced_in`], taken only from a file that belongs to one of
-/// `trusted` and lets no other account write it, each judged of the
-/// file as it was opened to be read: so none put in its place between a
-/// look at it and the read is taken for the node's word.
+/// `trusted` and lets no other account write it, by the rule what a
+/// machine declares is held to ([`crate::declared::trusted`]), judged
+/// of the file as it was opened to be read: so none put in its place
+/// between a look at it and the read is taken for the node's word.
 ///
 /// # Errors
 ///
 /// When what stands there is no such file, saying why.
 pub fn fenced_by(dir: &Path, id: &str, trusted: &[u32]) -> Result<Option<Kind>, String> {
-    use std::os::unix::fs::MetadataExt as _;
     let path = fenced(dir, id);
     let file = match open_small(&path) {
         Ok(file) => file,
@@ -92,18 +97,6 @@ pub fn fenced_by(dir: &Path, id: &str, trusted: &[u32]) -> Result<Option<Kind>, 
     if !about.is_file() {
         return Err(format!("{} is no plain file", path.display()));
     }
-    if !trusted.contains(&about.uid()) {
-        return Err(format!(
-            "{} belongs to account {}, which isn't trusted to say it",
-            path.display(),
-            about.uid()
-        ));
-    }
-    if about.mode() & 0o022 != 0 {
-        return Err(format!(
-            "{} may be written by others than its owner",
-            path.display()
-        ));
-    }
+    crate::declared::trusted(&path, &about, trusted)?;
     Ok(said_small(file).and_then(|said| serde_json::from_str(said.trim()).ok()))
 }
