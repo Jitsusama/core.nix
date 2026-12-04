@@ -6,7 +6,7 @@
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::DirBuilderExt;
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
@@ -108,25 +108,34 @@ fn worker_of(home: &Path, node: Node) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(stream) = stream else { return };
-            let mut writing = stream.try_clone().expect("the socket clones");
-            let mut mark = ">";
-            for line in BufReader::new(stream).lines() {
-                let Ok(line) = line else { break };
-                heard
-                    .lock()
-                    .expect("what was asked")
-                    .push(format!("{mark}{line}"));
-                mark = "";
-                let Some(answer) = answer(node, &line) else {
-                    break;
-                };
-                if writeln!(writing, "{answer}").is_err() {
-                    break;
-                }
-            }
+            let heard = heard.clone();
+            // Each on its own, as a node answers them: a machine named
+            // is asked on a second while the first still stands.
+            std::thread::spawn(move || answered(node, stream, &heard));
         }
     });
     (path, asked)
+}
+
+/// Answers each line asked on `stream` as `node` does, until it is
+/// refused or hangs up, keeping what was asked in `heard`.
+fn answered(node: Node, stream: UnixStream, heard: &Mutex<Vec<String>>) {
+    let mut writing = stream.try_clone().expect("the socket clones");
+    let mut mark = ">";
+    for line in BufReader::new(stream).lines() {
+        let Ok(line) = line else { break };
+        heard
+            .lock()
+            .expect("what was asked")
+            .push(format!("{mark}{line}"));
+        mark = "";
+        let Some(answer) = answer(node, &line) else {
+            break;
+        };
+        if writeln!(writing, "{answer}").is_err() {
+            break;
+        }
+    }
 }
 
 /// `mycelium` asked `args` of the realm `work` under `home`, where no
@@ -309,5 +318,37 @@ fn a_node_from_before_it_read_the_realm_is_said_to_want_a_restart() {
     assert!(
         ran.status.success() && printed.contains("HERE01") && said.contains("restart it"),
         "its cells are this machine's, and it says why: {ran:?}"
+    );
+}
+
+// A machine named, to machines or to cells, is asked of the worker
+// socket as the realm's machines are (second council on #778).
+#[test]
+fn a_machine_named_is_asked_of_the_worker_socket_too() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), true);
+    let (ran, _) = read(home.path(), &worker, &["machines", "tern"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains("no machine of the realm or builder is tern"),
+        "the stand-in's realm has no machines to find it among: {ran:?}"
+    );
+    let mut heard = taken(&asked);
+    heard.sort();
+    assert_eq!(
+        heard,
+        [r#">"Builders""#, r#">"Machines""#],
+        "the realm's machines and builders are asked there"
+    );
+    let (ran, _) = read(home.path(), &worker, &["cells", "tern", "-o", "json"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains("no machine of the realm or builder is tern"),
+        "a machine's cell says what machines says of it: {ran:?}"
+    );
+    assert_eq!(
+        taken(&asked).last().map(String::as_str),
+        Some(r#">"Machines""#),
+        "asked of the socket the cells were read of"
     );
 }
