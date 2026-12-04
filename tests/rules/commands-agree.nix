@@ -147,7 +147,8 @@ let
   unread = map (
     read:
     "${name} is given ${read.whose} that start none of its commands, so none would be held: "
-    + "leave `${read.given}` out where nothing starts them."
+    + "leave `${read.given}` out where nothing starts them. A line a script inside one runs "
+    + "isn't read, so one given only such lines holds nothing either."
   ) (lib.filter (read: read.starts == { }) reads);
 in
 runCommandLocal name { } (

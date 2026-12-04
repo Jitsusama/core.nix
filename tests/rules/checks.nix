@@ -1163,9 +1163,18 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       none =
         whose: given:
         "none-agree is given ${whose} that start none of its commands, so none would be held: "
-        + "leave `${given}` out where nothing starts them.";
+        + "leave `${given}` out where nothing starts them. A line a script inside one runs "
+        + "isn't read, so one given only such lines holds nothing either.";
       noUnits = unread {
         machine = units { other = "/run/current-system/sw/bin/true --loud"; };
+      };
+      # One that starts none is said beside one that starts some, as core's
+      # own machine and Mac are given.
+      noJobsBeside = unread {
+        machine = units { keyed = "${house} --key /etc/house.key 192.0.2.3:47110"; };
+        mac.config = jobs {
+          other.serviceConfig.ProgramArguments = [ "/usr/bin/true" ];
+        } { };
       };
       noJobs = unread {
         mac.config = jobs {
@@ -1185,6 +1194,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       ${says unreached lost}
       ${says noUnits [ (none "a machine's units" "machine") ]}
       ${says noJobs [ (none "a Mac's jobs" "mac") ]}
+      ${says noJobsBeside [ (none "a Mac's jobs" "mac") ]}
       touch $out
     '';
 }
