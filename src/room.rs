@@ -323,22 +323,33 @@ pub fn felt(procs: &Path, at: &str) -> Option<Room> {
 }
 
 /// The room the kernel's `cpu`, `memory` and `io` pressure and its
-/// `meminfo` say, `at`, or none where any can't be read.
+/// `meminfo` say, `at`, or none where any can't be read. Memory pressure
+/// past the line is over the machine's memory only where the machine is
+/// short of it, past [`crate::balance::ROOM_MEMORY`] of it used, or
+/// stalls whole past the line: a lane held at its own memory cap stalls
+/// there with most of the machine free, and isn't the machine crowded.
+/// One whose total can't be read is judged by its pressure alone.
 fn felt_from(cpu: &str, memory: &str, io: &str, meminfo: &str, at: &str) -> Option<Room> {
     let pressure = Pressure {
         cpu: stalled(cpu)?,
         memory: stalled(memory)?,
         io: stalled(io)?,
     };
-    let memory_available = meminfo.lines().find_map(|line| {
-        let kib = line
-            .strip_prefix("MemAvailable:")?
-            .trim()
-            .strip_suffix("kB")?;
-        kib.trim().parse::<u64>().ok()?.checked_mul(1024)
-    })?;
+    let read = |name: &str| {
+        meminfo.lines().find_map(|line| {
+            let kib = line.strip_prefix(name)?.trim().strip_suffix("kB")?;
+            kib.trim().parse::<u64>().ok()?.checked_mul(1024)
+        })
+    };
+    let memory_available = read("MemAvailable:")?;
+    let short = read("MemTotal:").is_none_or(|total| {
+        let free = u32::try_from(memory_available / (total / 100).max(1)).unwrap_or(u32::MAX);
+        f64::from(free) / 100.0 < 1.0 - crate::balance::ROOM_MEMORY
+    });
+    let whole = stalled_all_over(memory, "avg10=")
+        .is_some_and(|full| full >= crate::balance::OVER_MEMORY_PRESSURE);
     let mut over = Vec::new();
-    if pressure.memory >= crate::balance::OVER_MEMORY_PRESSURE {
+    if pressure.memory >= crate::balance::OVER_MEMORY_PRESSURE && (short || whole) {
         over.push(Limit::Memory);
     }
     if pressure.cpu >= crate::balance::OVER_CPU_PRESSURE {
@@ -561,6 +572,10 @@ mod tests {
                            MemFree:         1000000 kB\n\
                            MemAvailable:   41943040 kB\n";
 
+    /// A machine with a tenth of its memory free, short of it.
+    const SHORT_MEMINFO: &str = "MemTotal:       65536000 kB\n\
+                                 MemAvailable:    6553600 kB\n";
+
     #[test]
     fn a_machine_its_own_kernel_says_is_pressed_is_over_its_processors() {
         let room =
@@ -594,15 +609,15 @@ mod tests {
 
     #[test]
     fn memory_stalled_past_the_line_is_over_memory() {
-        let room =
-            felt_from(&psi(90.0), &psi(12.0), &psi(0.0), MEMINFO, FELT_AT).expect("room felt");
+        let room = felt_from(&psi(90.0), &psi(12.0), &psi(0.0), SHORT_MEMINFO, FELT_AT)
+            .expect("room felt");
         assert_eq!(room.over, Some(vec![Limit::Memory, Limit::Cpu]));
     }
 
     #[test]
     fn over_starts_at_the_lines_themselves() {
         let over = |cpu: f64, memory: f64| {
-            felt_from(&psi(cpu), &psi(memory), &psi(0.0), MEMINFO, FELT_AT)
+            felt_from(&psi(cpu), &psi(memory), &psi(0.0), SHORT_MEMINFO, FELT_AT)
                 .and_then(|room| room.over)
                 .expect("room felt")
         };
@@ -610,6 +625,14 @@ mod tests {
         assert_eq!(over(69.99, 0.0), Vec::new(), "just under it");
         assert_eq!(over(0.0, 10.0), vec![Limit::Memory], "at the memory line");
         assert_eq!(over(0.0, 9.99), Vec::new(), "just under it");
+        let free = |kib: u64| {
+            let meminfo = format!("MemTotal: 1000000 kB\nMemAvailable: {kib} kB\n");
+            felt_from(&psi(0.0), &psi(10.0), &psi(0.0), &meminfo, FELT_AT)
+                .and_then(|room| room.over)
+                .expect("room felt")
+        };
+        assert_eq!(free(199_999), vec![Limit::Memory], "short of memory");
+        assert_eq!(free(200_000), Vec::new(), "a fifth of it free");
     }
 
     // cadence hour:crowded (13:58 Thu, 6d7031b2): a room whose one lane
