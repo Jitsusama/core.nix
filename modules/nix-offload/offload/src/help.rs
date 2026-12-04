@@ -70,6 +70,7 @@ pub fn help() -> Help {
     .subcommand(borrow())
     .subcommand(lend())
     .subcommand(holds_lend())
+    .subcommand(ends_with())
     .subcommand(passed())
     .subcommand(progress())
     .subcommand(report())
@@ -335,6 +336,22 @@ fn holds_lend() -> Help {
     )
     .exit(Exit::Usage, "it wasn't given a builder")
     .exit(Exit::NotFound, "no lend of that builder is here")
+}
+
+fn ends_with() -> Help {
+    Help::new(
+        "ends-with",
+        "ends what a run here started and takes its folder away once the run is gone",
+    )
+    .argument("FOLDER", "the folder the run made for its checkout")
+    .argument(
+        "HOW",
+        "now, or hollow to wait until a command has taken its checkout away",
+    )
+    .example(
+        "nix-offload ends-with /tmp/nix-offload-here-4242-17 now",
+        "as a run on a machine that builds for itself starts it, reading the run's pipe",
+    )
 }
 
 fn answer() -> Help {
@@ -676,6 +693,7 @@ mod tests {
             "borrow",
             "lend",
             "holds-lend",
+            "ends-with",
             "passed",
             "progress",
             "report",

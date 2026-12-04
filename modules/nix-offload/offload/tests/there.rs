@@ -4604,6 +4604,91 @@ fn a_machine_that_builds_for_itself_runs_its_changed_checks_here_and_keeps_the_p
     );
 }
 
+/// sh as a machine that builds for itself runs it, with work under way:
+/// it makes a checkout under the folder it was given, which it names in
+/// `here-under-path`, starts a sleep whose number it keeps in
+/// `here-started`, and waits on it.
+const SH_AT_WORK: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+mkdir "$NIX_OFFLOAD_CHECKOUTS/tree"
+printf '%s\n' "$NIX_OFFLOAD_CHECKOUTS" > "$here/here-under-path"
+sleep 300 &
+echo $! > "$here/here-started.new"
+mv "$here/here-started.new" "$here/here-started"
+wait
+"#;
+
+/// Whether a process numbered `pid` is still there.
+fn alive(pid: i32) -> bool {
+    // SAFETY: signal 0 only asks whether the process can be signalled.
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// Waits, up to `seconds`, for `done` to say so, and says whether it did.
+fn within(seconds: u64, done: impl Fn() -> bool) -> bool {
+    let until = std::time::Instant::now() + Duration::from_secs(seconds);
+    while std::time::Instant::now() < until {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    done()
+}
+
+#[test]
+fn a_changed_run_here_thats_killed_ends_what_it_started_and_leaves_no_folder() {
+    // Round -000002 of 4 December, F4, F16 and F29, and the round on
+    // its fix, F2, F14, F24 and F29: only the shell was told when the
+    // run ended, so its evaluation and builds ran on, and the folder of
+    // its checkout stayed for good, since nothing sweeps a name that
+    // never recurs. A kill is the ordinary end of a gate cut short: a
+    // harness's deadline, a session closing.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH_AT_WORK);
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let mut running = there_command(&changed.bin, &changed.offload, changed.folder.path())
+        .arg("--changed")
+        .args(GATE_KEPT)
+        .current_dir(&changed.tree)
+        .env("GIT_CONFIG_GLOBAL", &changed.config)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("TMPDIR", changed.folder.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let started = changed.bin.join("here-started");
+    assert!(within(30, || started.exists()), "the shell never started");
+    let work: i32 = fs::read_to_string(&started)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let under = fs::read_to_string(changed.bin.join("here-under-path")).unwrap();
+    let under = Path::new(under.trim());
+    assert!(under.join("tree").exists(), "no checkout was made");
+
+    // KILL, which nix-offload can't hear, so nothing it does on its way
+    // out is what ends the work.
+    // SAFETY: the process is this test's own child.
+    unsafe { libc::kill(running.id().cast_signed(), libc::SIGKILL) };
+    running.wait().unwrap();
+    let ended = within(20, || !alive(work));
+    if !ended {
+        // SAFETY: the sleep this test's stand-in started.
+        unsafe { libc::kill(work, libc::SIGKILL) };
+    }
+    assert!(ended, "what the run started outlived it");
+    assert!(
+        within(20, || !under.exists()),
+        "the killed run's folder, checkout and all, was left behind"
+    );
+}
+
 #[test]
 fn a_changed_run_a_busy_lent_builder_turns_away_goes_to_the_other() {
     // On 8 November runs queued at one lent builder for an hour while the
@@ -8573,6 +8658,80 @@ fn a_machine_that_builds_for_itself_runs_a_command_here_and_keeps_that_it_ran() 
     let ran = run.there(&["--run", "--", "pnpm", "audit"], &[]);
     assert_eq!(ran.status.code(), Some(1), "{ran:?}");
     assert_eq!(kept(), before, "a run a signal ended was kept");
+}
+
+/// sh as a machine that builds for itself runs a command with: it makes
+/// a checkout holding a file, starts in a session of its own what takes
+/// that checkout away once `here-let-go` is beside it, as a command's
+/// watch does once nothing follows it, and follows on, the number of
+/// what it started for that in `here-started`.
+const SH_FOLLOWS: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+mkdir "$NIX_OFFLOAD_CHECKOUTS/tree"
+: > "$NIX_OFFLOAD_CHECKOUTS/tree/file"
+printf '%s\n' "$NIX_OFFLOAD_CHECKOUTS" > "$here/here-under-path"
+setsid /bin/sh -c 'until [ -e "$1/here-let-go" ] || [ ! -d "$1" ]; do sleep 0.1; done
+rm -rf "$2"' run "$here" "$NIX_OFFLOAD_CHECKOUTS/tree" </dev/null >/dev/null 2>&1 &
+sleep 300 &
+echo $! > "$here/here-started.new"
+mv "$here/here-started.new" "$here/here-started"
+wait
+"#;
+
+#[test]
+fn a_run_here_thats_killed_keeps_its_checkout_until_its_command_lets_it_go() {
+    // The round on the fix of 4 December, F2, F14 and F24: a command
+    // runs in a session of its own, in a checkout under the run's
+    // folder, and outlives what follows it until its watch ends it. The
+    // folder went with the run that made it, from under the command, or
+    // stayed for good where the run was killed.
+    let run = RunTree::new();
+    fs::remove_file(run.offload.join("store")).unwrap();
+    executable(&run.bin.join("sh"), SH_FOLLOWS);
+    let config = run.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let mut running = there_command(&run.bin, &run.offload, run.folder.path())
+        .args(["--run", "--", "pnpm", "test"])
+        .current_dir(&run.tree)
+        .env("GIT_CONFIG_GLOBAL", &run.config)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("TMPDIR", run.folder.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let started = run.bin.join("here-started");
+    assert!(within(30, || started.exists()), "the shell never started");
+    let follows: i32 = fs::read_to_string(&started)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let under = fs::read_to_string(run.bin.join("here-under-path")).unwrap();
+    let under = Path::new(under.trim());
+
+    // SAFETY: the process is this test's own child.
+    unsafe { libc::kill(running.id().cast_signed(), libc::SIGKILL) };
+    running.wait().unwrap();
+    let ended = within(20, || !alive(follows));
+    if !ended {
+        // SAFETY: the sleep this test's stand-in started.
+        unsafe { libc::kill(follows, libc::SIGKILL) };
+    }
+    assert!(ended, "what followed the command outlived the run");
+    // The command runs on, so its checkout stays under it.
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(
+        under.join("tree/file").exists(),
+        "the checkout was taken from under a command still running"
+    );
+    // Its watch ends it and takes the checkout away; the folder follows.
+    fs::write(run.bin.join("here-let-go"), "").unwrap();
+    assert!(
+        within(20, || !under.exists()),
+        "the killed run's folder was left behind once it held nothing"
+    );
 }
 
 #[test]
