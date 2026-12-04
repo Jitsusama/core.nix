@@ -197,8 +197,9 @@ impl Need {
             // Met here, by the machine's declaration or its make, while a
             // made machine's node may be too old to read it. The need for
             // itself that the machine's node adds names it as the worker
-            // it is.
-            Self::Cloud => false,
+            // it is. A cutter of trees is preferred only by the node
+            // placing a start carrying a zone, for that start alone.
+            Self::Cloud | Self::Trees => false,
         }
     }
 }
@@ -224,6 +225,10 @@ pub enum Need {
     /// provider makes for it. It names a worker, so a worker's refusal of
     /// work that names none doesn't refuse it.
     Cloud,
+    /// A machine that cuts a start a tree of its own, as its declaration
+    /// says ([`Declared::trees`]): preferred by a start carrying a zone,
+    /// so its zone is cut where one can be.
+    Trees,
 }
 
 /// Where work goes.
@@ -299,6 +304,7 @@ impl fmt::Display for Need {
             Need::Accelerator(AcceleratorKind::Npu) => write!(f, "an npu"),
             Need::Tool(tool) => write!(f, "tool {tool}"),
             Need::Cloud => write!(f, "a cloud machine"),
+            Need::Trees => write!(f, "a machine cutting trees"),
         }
     }
 }
@@ -1425,6 +1431,10 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         Need::Accelerator(_) | Need::Tool(_) => None,
         // Whatever a provider makes is in the cloud.
         Need::Cloud => Some(true),
+        Need::Trees => shape
+            .declared
+            .as_ref()
+            .map(|declared| declared.trees.is_some()),
     };
     for need in &work.needs {
         match promised(need) {
@@ -1832,6 +1842,10 @@ fn is(machine: &Machine, need: &Need) -> Option<bool> {
             .declared
             .as_ref()
             .map(|declared| declared.costs_money),
+        Need::Trees => machine
+            .declared
+            .as_ref()
+            .map(|declared| declared.trees.is_some()),
     }
 }
 
@@ -4554,6 +4568,18 @@ pub(crate) mod tests {
             serde_json::json!({"tool": "gcloud"}),
             "as PROTOCOL.md says it"
         );
+    }
+
+    // A machine cutting trees is weighed only where the start is placed,
+    // never asked of the machine chosen, whose node may be too old to read
+    // it and would drop the link (round 1 F9, F16).
+    #[test]
+    fn work_asked_of_its_chosen_machine_carries_no_trees() {
+        let work: Work = serde_json::from_str(r#"{"needs": ["trees"], "prefers": ["trees"]}"#)
+            .expect("work naming trees");
+        let there = work.asked_there();
+        assert!(there.needs.is_empty(), "needed: {there:?}");
+        assert!(there.prefers.is_empty(), "preferred: {there:?}");
     }
 
     #[test]

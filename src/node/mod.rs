@@ -1190,16 +1190,32 @@ fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
     start
 }
 
+/// `asked`'s work as this node places it: where it carries a zone a cut
+/// may be given ([`cut::is_a_zone`]), rather a machine that cuts trees
+/// ([`Need::Trees`]), after all it prefers itself, so a start never goes
+/// to one it didn't choose for that alone, and still goes where none
+/// cuts one. Only this node weighs that; none it asks hears it.
+fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
+    let zoned = asked.zone.as_deref().is_some_and(cut::is_a_zone);
+    if !zoned || asked.work.prefers.contains(&Need::Trees) {
+        return std::borrow::Cow::Borrowed(&asked.work);
+    }
+    let mut work = asked.work.clone();
+    work.prefers.push(Need::Trees);
+    std::borrow::Cow::Owned(work)
+}
+
 /// `asked`, the person's start past room, as it is asked of the cloud:
 /// needing it, and strict where it names a folder, so a machine lacking
 /// that refuses it rather than beginning it at home; and the work as
 /// judged there, lasting at least [`PAST_ROOM_LASTS_LEAST`], so
-/// open-ended work isn't begun on a machine about to leave.
+/// open-ended work isn't begun on a machine about to leave, and rather
+/// one cutting trees as this node places any start ([`placed_as`]).
 fn asked_of_the_cloud(asked: &Start) -> (Start, Work) {
     let mut cloud = asked.clone();
     cloud.work.needs.push(Need::Cloud);
     cloud.strict |= cloud.folder.is_some();
-    let mut judged = cloud.work.clone();
+    let mut judged = placed_as(&cloud).into_owned();
     judged.lasts = Some(judged.lasts.map_or(PAST_ROOM_LASTS_LEAST, |lasts| {
         lasts.max(PAST_ROOM_LASTS_LEAST)
     }));
@@ -12112,7 +12128,7 @@ impl<S: Store> Shared<S> {
             let fence = fence_of(*by);
             let unfenced = self.unfenced_asking(*by, one.work.fence).await;
             let screen = held_or_run(unfenced.is_some(), *by);
-            answer = match self.place(&one.work, Counts::Never, fence, screen, &admits) {
+            answer = match self.place(&placed_as(one), Counts::Never, fence, screen, &admits) {
                 placed @ Placement::Placed { .. } => Ok(Response::Placement(placed)),
                 Placement::Pending { misses } => return Err(nowhere_now(&misses)),
                 Placement::Refused { misses } => {
@@ -12206,7 +12222,8 @@ impl<S: Store> Shared<S> {
         self.awaits_redial((&asked, at), fence, screen).await;
         let admits = self.admits().await;
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
-        let (decision, weighed) = self.decided(&asked.work, Counts::Always, fence, screen, &admits);
+        let (decision, weighed) =
+            self.decided(&placed_as(&asked), Counts::Always, fence, screen, &admits);
         // A start naming its machine is pinned there, past room or not.
         let names = |need: &Need| matches!(need, Need::Machine(_));
         let past_room = !reopens
@@ -12341,7 +12358,9 @@ impl<S: Store> Shared<S> {
             return Err(format!("nowhere: {}, and {why}", placement::said(misses)));
         }
         let who = self.asker_of_a_make().await;
-        let offer = self.offer_to_make(&asked.work, misses, fence).await?;
+        let offer = self
+            .offer_to_make(&placed_as(&asked), misses, fence)
+            .await?;
         self.start_made_of(asked, &offer, &who, fence).await
     }
 
@@ -12540,11 +12559,12 @@ impl<S: Store> Shared<S> {
             .cloned()
             .collect();
         let machines = self.machines();
-        if let Ok(offer) = placement::to_make(&asked.work, &free, &machines) {
+        let judged = placed_as(&asked).into_owned();
+        if let Ok(offer) = placement::to_make(&judged, &free, &machines) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;
         }
-        match placement::to_make(&asked.work, &offers, &machines) {
+        match placement::to_make(&judged, &offers, &machines) {
             Ok(costs) => Err(format!(
                 "{nowhere}; and {} from {} would, but costs {} {} an hour, so say it may cost",
                 costs.shape, costs.provider, costs.costs.hourly, costs.costs.currency
@@ -39029,6 +39049,129 @@ esac
         }
     }
 
+    // A start carrying a zone would rather a machine that cuts it a tree
+    // (WCJQSG 59a7a385): of two machines alike but for their room, the one
+    // declaring a cut takes it though the other has more room, while a
+    // start carrying none goes where there is more room, as ever. It is a
+    // preference, last of all (round 1 F4-F6, F2, F8): one whose zone no
+    // cut is given, one preferring the other machine, one where the cutter
+    // is past its room, and one where none cuts, each go to the other.
+    #[tokio::test]
+    async fn a_zoned_start_would_rather_a_machine_cutting_its_tree() {
+        let tern = || Err("no link reaches tern now".to_owned());
+        let (plain, _) = placed_among((true, false), zoned(None, Vec::new())).await;
+        assert_eq!(
+            plain,
+            tern(),
+            "one carrying no zone goes where there is more room"
+        );
+        let rows = || zoned(Some("areas/rows"), Vec::new());
+        let (placed, kept) = placed_among((true, false), rows()).await;
+        assert_eq!(
+            placed,
+            Err("no link reaches wren now".to_owned()),
+            "one carrying a zone goes where its tree is cut"
+        );
+        assert_eq!(kept, 1, "and is kept as placed there");
+        let (placed, _) = placed_among((true, false), zoned(Some("../rows"), Vec::new())).await;
+        assert_eq!(placed, tern(), "a zone no cut is given is weighed as none");
+        let preferring = zoned(Some("areas/rows"), vec![Need::Machine("tern".to_owned())]);
+        let (placed, _) = placed_among((true, false), preferring).await;
+        assert_eq!(placed, tern(), "what the start prefers comes first");
+        let (placed, _) = placed_among((true, true), rows()).await;
+        assert_eq!(placed, tern(), "a cutter past its room is below the tier");
+        let (placed, _) = placed_among((false, false), rows()).await;
+        assert_eq!(placed, tern(), "and where none cuts, it still goes");
+    }
+
+    // Whether a zoned start would be taken is judged as it would start,
+    // so a carry asking it hears the machine the start goes to (round 1
+    // F3).
+    #[tokio::test]
+    async fn whether_a_zoned_start_is_taken_is_judged_where_its_tree_is_cut() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        store
+            .put_machine(&reaching_basin("tern", false, true))
+            .expect("what it said is kept");
+        store
+            .put_machine(&wren_cutting(true, false))
+            .expect("what it said is kept");
+        asks_as_person(&socket);
+        let asked = Request::Takes(Taking {
+            starts: vec![zoned(Some("areas/rows"), Vec::new())],
+            ordered: false,
+        });
+        let taken = ask(socket.clone(), asked).await;
+        let Ok(Response::Placement(Placement::Placed { machine, .. })) = &taken else {
+            panic!("the zoned start is taken: {taken:?}");
+        };
+        assert_eq!(machine, "wren", "where its tree is cut");
+    }
+
+    /// Where `start` is placed over [`tern_and_wren`], given `cuts` and
+    /// `over` for wren, and how many placements the log keeps on wren.
+    async fn placed_among((cuts, over): (bool, bool), start: Start) -> (Reply, usize) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = tern_and_wren(dir.path(), cuts, over);
+        let at = jiff::Timestamp::now().as_millisecond();
+        let placed = skiff.placed((start, at), None, Screen::Ground, false).await;
+        (placed, logged_on(&dir.path().join("placements"), "wren"))
+    }
+
+    /// A skiff placing over tern and wren, both reaching basin, wren with
+    /// less room left, past it where `over` says, and declaring a cut where
+    /// `cuts` says; its placements kept under `dir`.
+    fn tern_and_wren(dir: &Path, cuts: bool, over: bool) -> Shared<Memory> {
+        let store = Memory::default();
+        store
+            .put_machine(&reaching_basin("tern", false, true))
+            .expect("what it said is kept");
+        store
+            .put_machine(&wren_cutting(cuts, over))
+            .expect("what it said is kept");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut skiff = holding_skiff(dir, store, None, processes);
+        skiff.placements = Some(Arc::new(placements::Log::at(dir.join("placements"))));
+        skiff
+    }
+
+    /// Wren, reaching basin with 4 GiB of room left, past it where `over`
+    /// says, and declaring a cut where `cuts` says.
+    fn wren_cutting(cuts: bool, over: bool) -> facts::Machine {
+        let mut wren = reaching_basin("wren", over, true);
+        wren.room.as_mut().expect("a room").memory_available = 4 << 30;
+        if cuts {
+            wren.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees {
+                cut: PathBuf::from("/nix/store/cut/bin/room-world-tree"),
+            });
+        }
+        wren
+    }
+
+    /// The person's start reaching basin, carrying `zone` and preferring
+    /// `prefers`.
+    fn zoned(zone: Option<&str>, prefers: Vec<Need>) -> Start {
+        Start {
+            title: None,
+            owner: None,
+            work: Work {
+                prefers,
+                ..work(vec![Need::Reach("basin".to_owned())])
+            },
+            folder: None,
+            strict: false,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            zone: zone.map(PathBuf::from),
+        }
+    }
+
     /// `name`, reaching basin, over its room where `over` says, its room
     /// said just now, or long ago where `now` doesn't say.
     fn reaching_basin(name: &str, over: bool, now: bool) -> facts::Machine {
@@ -39042,6 +39185,20 @@ esac
         };
         room.over = over.then(|| vec![room::Limit::Cpu]);
         one
+    }
+
+    // A zoned start past every machine's room is judged for the cloud as
+    // any start is placed, rather a machine cutting trees, while the start
+    // asked there carries no such preference (round 1 F1, F7, F13).
+    #[test]
+    fn a_zoned_start_past_room_would_rather_a_cloud_machine_cutting_trees() {
+        let (cloud, judged) = asked_of_the_cloud(&zoned(Some("areas/rows"), Vec::new()));
+        assert_eq!(
+            serde_json::to_value(&judged.prefers).expect("written"),
+            serde_json::json!(["trees"]),
+            "judged rather where its tree is cut"
+        );
+        assert!(cloud.work.prefers.is_empty(), "but not asked so: {cloud:?}");
     }
 
     #[test]
