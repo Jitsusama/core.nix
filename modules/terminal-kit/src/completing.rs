@@ -443,14 +443,19 @@ fn options(root: &Help, here: &Help) -> Vec<Offer> {
 
 /// The names a command answers for where the line stands, or none
 /// where it takes longer than `within` or panics. It's asked on a thread
-/// of its own, left behind where it's slow, which ends with the run.
+/// of its own, left behind where it's slow, which ends with the run. A
+/// name may be a stranger's, and one that begins with a dash once it's
+/// drawn, as a device called `-v` or `--help`, is left out: put on the
+/// line it would be read as an option and never as the name.
 fn named(names: Names, stood: Asked, within: Duration) -> Vec<Offer> {
     let (answer, heard) = mpsc::channel();
     thread::spawn(move || answer.send((names.0)(&stood)));
+    let dashed = |word: &str| word.chars().find(|&letter| !layout::unseen(letter)) == Some('-');
     heard
         .recv_timeout(within)
         .unwrap_or_default()
         .iter()
+        .filter(|(word, _)| !dashed(word))
         .map(|(word, about)| offer(word, about))
         .collect()
 }
@@ -687,6 +692,25 @@ mod tests {
     }
 
     #[test]
+    fn a_name_answered_that_would_be_read_as_an_option_is_never_offered() {
+        // A name put on the line is read as any word there is, so one
+        // that begins with a dash, or does once what's never drawn is
+        // out of it, would be an option: the kit's own, or one refused.
+        fn dashed(_: &Asked) -> Vec<(String, String)> {
+            let names = ["-v", "--help", "\u{200b}--json", "-", "Front-Door"];
+            let device = |name: &str| (name.to_owned(), "a device".to_owned());
+            names.into_iter().map(device).collect()
+        }
+        let help = thing().completes_with(dashed);
+        let ending = ran_as(&help, "__complete -- nodes ");
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(
+            ending.stdout, "Front-Door\ta device\n",
+            "a name that reads as an option was offered"
+        );
+    }
+
+    #[test]
     fn tab_waits_on_a_slow_command_but_never_long() {
         // Through the walk Tab takes, not the asking alone: a command
         // a third of a second in answering is heard, and one that never
@@ -709,11 +733,18 @@ mod tests {
         assert_eq!(offered, [offer("nodes/[NAME]/", "where it stood")]);
         let (offered, took) = tabbed(never);
         assert_eq!(offered, [], "a command that never answered was heard");
-        // Held to the clock, not to the constant, so a longer patience
-        // fails here; the room past a second is for a busy builder.
+        // The wait is the second the convention gives it, and the walk
+        // is held to the clock too, with room for a busy builder past
+        // it, so one that waited any other way than on its patience
+        // fails here as well.
+        assert_eq!(
+            PATIENCE,
+            Duration::from_secs(1),
+            "Tab waits a second on a command, as docs/commands.md says"
+        );
         assert!(
-            took < Duration::from_secs(4),
-            "Tab kept the line {took:?}, where a second is all it waits"
+            took >= PATIENCE && took < PATIENCE + Duration::from_secs(3),
+            "Tab kept the line {took:?}, where {PATIENCE:?} is all it waits"
         );
     }
 

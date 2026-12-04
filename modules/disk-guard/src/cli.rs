@@ -234,10 +234,14 @@ fn keeps() -> Help {
         .example("disk-guard keeps ~/vms add mine", "never offer ~/vms")
         .argument("<folder>", "a folder kept, or one within it")
         .subcommand(
+            // Every word after `add` is the reason, a person's own, so
+            // the kit takes no flag from among them: one that reads as a
+            // flag is kept as the word it was typed as.
             Help::new("add", "never offer what's in it, for your reason")
                 .example("disk-guard keeps ~/vms add mine", "never offer ~/vms")
-                .argument("<why>...", "your reason, said where it's kept")
-                .exit(Exit::NotFound, "the folder isn't there"),
+                .argument("<why>...", "your reason, kept as it's typed")
+                .exit(Exit::NotFound, "the folder isn't there")
+                .hands_words_on(&[]),
         )
         .subcommand(
             Help::new("remove", "offer what's in it again")
@@ -333,6 +337,11 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
     let Some((name, rest)) = args.split_first() else {
         return Ok(Command::Status);
     };
+    let (rest, why) = if name == "keeps" {
+        reason_apart(rest)
+    } else {
+        (rest, None)
+    };
     let mut options = Options::read(rest)?;
     let command = match name.as_str() {
         "user" => Command::User {
@@ -371,7 +380,7 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
             file: options.one("check-config takes one file")?,
         },
         "thaw" => Command::Thaw,
-        "keeps" => kept_how(std::mem::take(&mut options.positional))?,
+        "keeps" => kept_how(std::mem::take(&mut options.positional), why)?,
         "keep" => {
             let (path, reason) = kept(std::mem::take(&mut options.positional))?;
             Command::Keep { path, reason }
@@ -405,9 +414,27 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
     Ok(command)
 }
 
+/// `keeps`' words cut after the `add` that follows its folder, and the
+/// reason's after it: the kit hands those on, so each is as it was typed
+/// and none is read as an option. A `--` opening them is left out, as it
+/// was where a reason needed one to begin with a dash.
+fn reason_apart(words: &[String]) -> (&[String], Option<&[String]>) {
+    let folder = usize::from(words.first().is_some_and(|word| word == "--"));
+    if words.get(folder + 1).is_none_or(|word| word != "add") {
+        return (words, None);
+    }
+    let (ours, why) = words.split_at(folder + 2);
+    let why = match why.split_first() {
+        Some((dashes, rest)) if dashes == "--" => rest,
+        _ => why,
+    };
+    (ours, Some(why))
+}
+
 /// What `keeps` is asked: nothing for every keep, a folder for the one
-/// covering it, and after the folder what's done to its keep.
-fn kept_how(words: Vec<String>) -> Result<Command, Failure> {
+/// covering it, and after the folder what's done to its keep, `why`
+/// being the words after `add`.
+fn kept_how(words: Vec<String>, why: Option<&[String]>) -> Result<Command, Failure> {
     let mut words = words.into_iter();
     let Some(folder) = words.next().map(PathBuf::from) else {
         return Ok(Command::Keeps { path: None });
@@ -415,8 +442,8 @@ fn kept_how(words: Vec<String>) -> Result<Command, Failure> {
     let rest: Vec<String> = words.collect();
     match rest.split_first() {
         None => Ok(Command::Keeps { path: Some(folder) }),
-        Some((add, why)) if add == "add" => {
-            let reason = why.join(" ");
+        Some((add, _)) if add == "add" => {
+            let reason = why.unwrap_or_default().join(" ");
             if reason.trim().is_empty() {
                 return Err(asked("keeps FOLDER add needs a reason, after add"));
             }

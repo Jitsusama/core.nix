@@ -227,6 +227,18 @@ fn a_list_holds_a_marks_cells_on_every_row_and_its_side_flush_right() {
 }
 
 #[test]
+fn into_a_pipe_a_list_wears_no_mark_and_holds_no_cells_for_one() {
+    assert_eq!(
+        list(&rows(), &Pen::plain().onto(false), Room::Unbounded),
+        [
+            "Now  2 need you",
+            "Machine  Disk \u{b7} Power \u{b7} Sound",
+            "Disk    412 GB free \u{b7} nvme0n1",
+        ]
+    );
+}
+
+#[test]
 fn its_words_give_way_first_then_its_side_by_whole_items() {
     assert_eq!(
         list(&rows(), &Pen::plain(), Room::Cells(24)),

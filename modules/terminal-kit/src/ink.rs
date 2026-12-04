@@ -236,12 +236,23 @@ pub fn theme(environment: &Environment) -> Option<Value> {
     serde_json::from_str(&text).ok()
 }
 
-/// What a stream is drawn with: its ink, and the theme's roles and marks.
+/// Whether a line said on a stream wears its mark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lines {
+    /// As on a terminal, or wherever ink was asked for.
+    Marked,
+    /// As into a pipe: the words alone, from the first column.
+    Bare,
+}
+
+/// What a stream is drawn with: its ink, the theme's roles and marks,
+/// and whether a line on it wears its mark.
 #[derive(Debug, Clone)]
 pub struct Pen {
     ink: Ink,
     roles: HashMap<String, Escapes>,
     marks: HashMap<String, Mark>,
+    lines: Lines,
 }
 
 impl Pen {
@@ -269,7 +280,12 @@ impl Pen {
                     ((*role).to_owned(), escapes)
                 })
                 .collect();
-            return Self { ink, roles, marks };
+            return Self {
+                ink,
+                roles,
+                marks,
+                lines: Lines::Marked,
+            };
         };
         let roles = ROLES
             .iter()
@@ -296,12 +312,44 @@ impl Pen {
                 marks.insert(name.clone(), Mark { glyph, console });
             }
         }
-        Self { ink, roles, marks }
+        Self {
+            ink,
+            roles,
+            marks,
+            lines: Lines::Marked,
+        }
     }
 
-    /// A pen with no ink and the built-in marks, for a pipe or a test.
+    /// A pen with no ink and the built-in marks, for a test, or for
+    /// words that go to no stream. Its lines wear their marks, as a
+    /// terminal's do, until `onto` says where it draws.
     pub fn plain() -> Self {
         Self::new(Ink::plain(), None)
+    }
+
+    /// This pen for the stream it draws on. A line wears its mark on a
+    /// terminal, and wherever ink was asked for, which asks for what a
+    /// terminal shows; into a pipe without ink it's the words alone, so
+    /// a line read by a program starts with what it says
+    /// (docs/commands.md, Lists and A Run).
+    #[must_use]
+    pub fn onto(mut self, terminal: bool) -> Self {
+        self.lines = if terminal || self.inks() {
+            Lines::Marked
+        } else {
+            Lines::Bare
+        };
+        self
+    }
+
+    /// The cells a line's mark and its space take on this stream: none
+    /// where a line wears no mark, so what's hung under one starts where
+    /// the line does.
+    pub fn lead(&self) -> usize {
+        match self.lines {
+            Lines::Marked => crate::layout::MARK,
+            Lines::Bare => 0,
+        }
     }
 
     /// A pen whose roles are SGR codes already worked out from the theme,
@@ -402,10 +450,21 @@ impl Pen {
         })
     }
 
-    /// A mark in a role's colour, and the space after it, which kitty
-    /// needs to draw a wide mark whole and which starts the text
+    /// A line's mark in a role's colour, and the space after it, which
+    /// kitty needs to draw a wide mark whole and which starts the text
     /// after it on one column (docs/commands.md, A mark and its space).
+    /// Nothing at all where a line on this stream wears no mark.
     pub fn marked(&self, name: &str, role: &str) -> String {
+        match self.lines {
+            Lines::Marked => self.stamped(name, role),
+            Lines::Bare => String::new(),
+        }
+    }
+
+    /// A mark and its space as `marked` draws them, on any stream: a
+    /// failure's, which is what says a line is one, where its words
+    /// alone would read as any other line.
+    pub(crate) fn stamped(&self, name: &str, role: &str) -> String {
         let mark = self.mark(name);
         if mark.is_empty() {
             return " ".repeat(crate::layout::MARK);
@@ -493,306 +552,4 @@ fn inked(codes: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn osaka_jade() -> Value {
-        serde_json::from_str(include_str!("../tests/osaka-jade.json")).expect("the theme parses")
-    }
-
-    fn decided(terminal: bool, asked: Colour, vars: &[(&str, &str)]) -> Colours {
-        Ink::decide(terminal, asked, &Environment::of([false; 3], vars)).colours
-    }
-
-    #[test]
-    fn a_terminal_is_inked_and_a_pipe_isnt() {
-        assert_eq!(decided(true, Colour::Auto, &[]), Colours::Sixteen);
-        assert_eq!(decided(false, Colour::Auto, &[]), Colours::None);
-        assert_eq!(
-            decided(true, Colour::Auto, &[("TERM", "dumb")]),
-            Colours::None
-        );
-    }
-
-    #[test]
-    fn the_flag_wins_then_no_color_then_force_color() {
-        let both = [("NO_COLOR", "1"), ("FORCE_COLOR", "1")];
-        assert_eq!(decided(false, Colour::Always, &both), Colours::Sixteen);
-        assert_eq!(decided(true, Colour::Never, &[]), Colours::None);
-        assert_eq!(decided(true, Colour::Auto, &both), Colours::None);
-        assert_eq!(
-            decided(false, Colour::Auto, &[("FORCE_COLOR", "1")]),
-            Colours::Sixteen
-        );
-        assert_eq!(
-            decided(false, Colour::Auto, &[("FORCE_COLOR", "")]),
-            Colours::None
-        );
-    }
-
-    #[test]
-    fn truecolour_only_where_colorterm_says_so() {
-        let true_colour = [("COLORTERM", "truecolor")];
-        assert_eq!(
-            decided(true, Colour::Auto, &true_colour),
-            Colours::Truecolour
-        );
-        assert_eq!(
-            decided(true, Colour::Auto, &[("COLORTERM", "24bit")]),
-            Colours::Truecolour
-        );
-    }
-
-    #[test]
-    fn each_role_takes_the_terminal_colour_holding_its_pigment() {
-        let pen = Pen::new(Ink::sixteen(), Some(&osaka_jade()));
-        // Osaka Jade's warning is gold, in bright yellow, and its yellow is
-        // a green; its alert is vermilion nudged to read, near its red.
-        assert_eq!(pen.role("warning", "w"), "\u{1b}[93mw\u{1b}[0m");
-        assert_eq!(pen.role("alert", "a"), "\u{1b}[31ma\u{1b}[0m");
-        assert_eq!(pen.title("T"), "\u{1b}[1;97mT\u{1b}[0m");
-        // Its muted is nearest its white, and its rule, a dark green, is
-        // nearest the yellow slot, not the green one its name suggests.
-        assert_eq!(pen.role("muted", "m"), "\u{1b}[37mm\u{1b}[0m");
-        assert_eq!(pen.faint("rule", "r"), "\u{1b}[2;33mr\u{1b}[0m");
-        // Its text is the terminal's own foreground, so it's left as it is.
-        assert_eq!(pen.role("text", "t"), "t");
-    }
-
-    #[test]
-    fn words_from_outside_reach_the_terminal_without_its_controls() {
-        // A device's or a network's name is anyone's to set, and one
-        // holding the terminal's escapes would retitle the window, clear
-        // the screen or ring the bell as it's drawn.
-        let named = "eero\u{1b}]0;owned\u{7}\u{1b}[2J \u{9b}31mhall\u{8}\u{7f}";
-        let plain = Pen::plain();
-        assert_eq!(plain.role("text", named), "eero]0;owned[2J 31mhall");
-        let inked = Pen::new(Ink::sixteen(), Some(&osaka_jade()));
-        assert_eq!(
-            inked.role("alert", named),
-            "\u{1b}[31meero]0;owned[2J 31mhall\u{1b}[0m",
-            "an inked word kept a control of its own"
-        );
-        assert_eq!(
-            plain.title("a\rb"),
-            "ab",
-            "a return would draw over the line"
-        );
-    }
-
-    #[test]
-    fn words_keep_their_lines_and_a_tab_is_a_space() {
-        let pen = Pen::plain();
-        assert_eq!(pen.role("text", "one\ntwo\tthree"), "one\ntwo three");
-    }
-
-    #[test]
-    fn a_link_cant_be_ended_early_by_its_target_or_its_words() {
-        let pen = Pen::new(Ink::sixteen(), None);
-        assert_eq!(
-            pen.link("https://a\u{1b}\\b", "see\u{1b}]8;;x\u{7}"),
-            "\u{1b}]8;;https://a\\b\u{1b}\\see]8;;x\u{1b}]8;;\u{1b}\\"
-        );
-        assert_eq!(Pen::plain().link("t", "see\u{7}"), "see");
-        assert_eq!(
-            pen.link("https://a\nb", "see\nthis"),
-            "\u{1b}]8;;https://a b\u{1b}\\see this\u{1b}]8;;\u{1b}\\",
-            "a link's line break would draw a record of its own"
-        );
-    }
-
-    #[test]
-    fn a_link_keeps_the_ink_its_words_were_drawn_in_and_nothing_else() {
-        let pen = Pen::new(Ink::sixteen(), None);
-        assert_eq!(
-            pen.link("t", &pen.role("alert", "hall")),
-            "\u{1b}]8;;t\u{1b}\\\u{1b}[31mhall\u{1b}[0m\u{1b}]8;;\u{1b}\\",
-            "a link stripped the colour its words were drawn in"
-        );
-        assert_eq!(
-            pen.link("t", "\u{1b}[31mhall\u{1b}[2J\u{1b}[0m"),
-            "\u{1b}]8;;t\u{1b}\\\u{1b}[31mhall[2J\u{1b}[0m\u{1b}]8;;\u{1b}\\",
-            "a link kept an escape that isn't a colour"
-        );
-        assert_eq!(
-            pen.link("t", "\u{1b}[31mhall"),
-            "\u{1b}]8;;t\u{1b}\\\u{1b}[31mhall\u{1b}[0m\u{1b}]8;;\u{1b}\\",
-            "a colour its words left open ran on past the link"
-        );
-        for hiding in ["8", "5", "7", "31;8", "38;5", "38;9;1"] {
-            assert_eq!(
-                pen.link("t", &format!("\u{1b}[{hiding}mhall")),
-                format!("\u{1b}]8;;t\u{1b}\\[{hiding}mhall\u{1b}]8;;\u{1b}\\"),
-                "a link kept {hiding:?}, which no pen inks with"
-            );
-        }
-        for inked in ["1;97", "2;33", "3;90", "38;5;8", "38;2;247;232;178", ""] {
-            let words = format!("\u{1b}[{inked}mhall\u{1b}[0m");
-            assert_eq!(
-                pen.link("t", &words),
-                format!("\u{1b}]8;;t\u{1b}\\{words}\u{1b}]8;;\u{1b}\\"),
-                "a link dropped {inked:?}, which a pen inks with"
-            );
-        }
-        assert_eq!(
-            Pen::plain().link("t", "\u{1b}[31mhall"),
-            "[31mhall",
-            "a pen without ink drew a colour in a link's words"
-        );
-    }
-
-    #[test]
-    fn words_lose_the_marks_that_reorder_them_and_draw_unicode_lines_as_spaces() {
-        let plain = Pen::plain();
-        assert_eq!(
-            plain.role("text", "hall\u{202e}gnp.exe\u{2066}x\u{2069}"),
-            "hallgnp.exex",
-            "a mark that reorders text reached the terminal"
-        );
-        assert_eq!(
-            plain.role("text", "one\u{2028}two"),
-            "one two",
-            "a Unicode separator made a break no filter upstream saw"
-        );
-        assert_eq!(
-            plain.title("one\ntwo"),
-            "one two",
-            "a title drew a second line"
-        );
-    }
-
-    #[test]
-    fn truecolour_draws_the_pigment_itself() {
-        let ink = Ink {
-            colours: Colours::Truecolour,
-            console: false,
-        };
-        let pen = Pen::new(ink, Some(&osaka_jade()));
-        assert_eq!(
-            pen.role("strong", "s"),
-            "\u{1b}[38;2;247;232;178ms\u{1b}[0m"
-        );
-        assert_eq!(pen.role("text", "t"), "t");
-    }
-
-    #[test]
-    fn a_label_keeps_a_units_case_after_its_name() {
-        let pen = Pen::new(Ink::plain(), Some(&osaka_jade()));
-        // Spelled out rather than read from LOWER_UNITS, so a unit dropped
-        // from the list goes up here and fails.
-        let lower = ["ms", "µs", "ns", "s", "b/s", "kb/s", "bit/s", "kbit/s"];
-        for unit in lower {
-            assert_eq!(
-                pen.label(&format!("took {unit}")),
-                format!("TOOK {unit}"),
-                "{unit} went up after a label's name"
-            );
-        }
-        assert_eq!(
-            ["power dBm", "speed Mb/s", "linked to", "from UniFi"].map(|words| pen.label(words)),
-            ["POWER dBm", "SPEED Mb/s", "LINKED TO", "FROM UniFi"],
-            "a word holding a capital went up, or a plain word didn't"
-        );
-        // The first word is the label's name, so it goes up even when it
-        // is a unit: a column is named before its unit.
-        assert_eq!(pen.label("ms"), "MS", "a label's first word stayed down");
-    }
-
-    #[test]
-    fn a_pen_with_no_ink_draws_plain_words_and_its_marks() {
-        let pen = Pen::new(Ink::plain(), Some(&osaka_jade()));
-        assert_eq!(pen.title("Disk"), "Disk");
-        assert_eq!(pen.label("Examples"), "EXAMPLES");
-        assert_eq!(pen.marked("done", "success"), "\u{2713} ");
-        assert_eq!(pen.link("https://example.com", "page"), "page");
-    }
-
-    #[test]
-    fn a_coded_pen_draws_each_role_in_the_code_it_was_given_and_no_other() {
-        // Muted's code differs from the agreed one, so a pen that kept the
-        // agreed colours under the given ones would be seen.
-        let roles = [("strong", "1;37"), ("muted", "2;35")];
-        for colours in [Colours::Sixteen, Colours::Truecolour] {
-            let pen = Pen::coded(
-                Ink {
-                    colours,
-                    console: false,
-                },
-                roles,
-            );
-            assert_eq!(
-                [
-                    pen.role("strong", "a"),
-                    pen.role("muted", "b"),
-                    pen.role("alert", "c")
-                ],
-                ["\u{1b}[1;37ma\u{1b}[0m", "\u{1b}[2;35mb\u{1b}[0m", "c"],
-                "in {colours:?}, a role isn't drawn in the code it was given, or one it wasn't \
-                 given is inked"
-            );
-        }
-        let plain = Pen::coded(Ink::plain(), [("strong", "1")]);
-        assert_eq!(plain.role("strong", "a"), "a", "a pen with no ink inked");
-    }
-
-    #[test]
-    fn a_coded_pen_draws_plainly_a_code_that_is_more_than_numbers() {
-        let pen = Pen::coded(Ink::sixteen(), [("strong", "1m\u{1b}]0;x\u{7}")]);
-        assert_eq!(
-            pen.role("strong", "a"),
-            "a",
-            "a code carrying other control bytes reached the terminal"
-        );
-    }
-
-    #[test]
-    fn the_console_draws_each_marks_stand_in() {
-        let console = Ink {
-            colours: Colours::Sixteen,
-            console: true,
-        };
-        assert_eq!(Pen::new(console, Some(&osaka_jade())).mark("failed"), "x");
-        assert_eq!(Pen::new(console, None).mark("caution"), "!");
-        assert!(
-            Ink::decide(
-                true,
-                Colour::Auto,
-                &Environment::of([false; 3], &[("TERM", "linux")])
-            )
-            .console,
-            "the Linux console draws the stand-ins"
-        );
-    }
-
-    #[test]
-    fn a_mark_the_theme_lacks_keeps_its_cells() {
-        assert_eq!(Pen::plain().marked("nothing-by-this-name", "muted"), "  ");
-    }
-
-    #[test]
-    fn with_no_theme_the_agreed_colours_ink_the_states() {
-        let pen = Pen::new(Ink::sixteen(), None);
-        assert_eq!(pen.role("alert", "a"), "\u{1b}[31ma\u{1b}[0m");
-        assert_eq!(pen.title("T"), "\u{1b}[1mT\u{1b}[0m");
-        assert_eq!(pen.voice("v"), "\u{1b}[3;90mv\u{1b}[0m");
-        assert_eq!(
-            pen.faint("rule", "r"),
-            "\u{1b}[2;90mr\u{1b}[0m",
-            "a track or a rule is the agreed grey, faint, as every command's is"
-        );
-    }
-
-    #[test]
-    fn the_theme_is_found_under_the_config_home() {
-        let environment = Environment::of([false; 3], &[("HOME", "/home/someone")]);
-        assert_eq!(
-            theme_file(&environment),
-            Some(PathBuf::from("/home/someone/.config/jitsusama/theme.json"))
-        );
-        let environment = Environment::of([false; 3], &[("XDG_CONFIG_HOME", "/c"), ("HOME", "/h")]);
-        assert_eq!(
-            theme_file(&environment),
-            Some(PathBuf::from("/c/jitsusama/theme.json"))
-        );
-    }
-}
+mod tests;

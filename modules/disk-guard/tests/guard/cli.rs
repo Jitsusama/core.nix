@@ -6,12 +6,12 @@
 //! share the one `Machine` they run on.
 
 use disk_guard::band::Band;
-use disk_guard::cli::{Command, Env, parse, run};
+use disk_guard::cli::{Command, Env, help, parse, run};
 use disk_guard::units::{Size, Span};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use terminal_kit::{Context, Environment, Exit, Room, layout};
+use terminal_kit::{Context, Environment, Exit, Format, Room, layout};
 
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(String::from).collect()
@@ -1168,6 +1168,39 @@ fn keeps_add_and_remove_are_keep_and_unkeep_on_its_folder() {
             "{line} is refused saying {says:?}: {refused:?}"
         );
     }
+}
+
+// A reason is a person's own words, so one that reads as a flag, the
+// kit's `-v` or `--json` among them, is kept as the word it was typed
+// as, and turns nothing on: a flag for the command goes before `add`.
+#[test]
+fn a_keeps_reason_is_kept_as_it_was_typed() {
+    let read = |line: &str| {
+        let mut read = None;
+        let environment = Environment::of([false; 3], &[]);
+        let ending = terminal_kit::run(&help(), "0", &environment, words(line), |context| {
+            let shared = &context.shared;
+            read = Some((parse(&context.args), shared.verbose, shared.format.clone()));
+            Ok(())
+        });
+        assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
+        let (command, verbose, format) = read.expect("the line reached the command");
+        (command.expect("the line is read"), verbose, format)
+    };
+    let keep = |reason: &str| Command::Keep {
+        path: PathBuf::from("/srv"),
+        reason: reason.to_owned(),
+    };
+    assert_eq!(
+        read("keeps /srv add built with -v --json"),
+        (keep("built with -v --json"), false, Format::Text),
+        "a word of the reason was read as a flag"
+    );
+    assert_eq!(
+        read("keeps --json /srv add -- -v is how it's built"),
+        (keep("-v is how it's built"), false, Format::Json),
+        "a flag before add is the command's, and a -- opening the reason is no word of it"
+    );
 }
 
 // Whatever typed the words before keeps, the machine's daemon before

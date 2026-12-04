@@ -57,7 +57,10 @@ fn main() -> ExitCode {
                 "context_tokens": read,
             }))
         } else {
-            context.say(&format!("{}\n", line::status(&session, &context.out, read)))
+            // Its marks are what the line says, not a list's: Claude Code draws it
+            // in a bar, so it wears them on whatever stream it's read through.
+            let pen = context.out.clone().onto(true);
+            context.say(&format!("{}\n", line::status(&session, &pen, read)))
         }
         .map_err(|error| {
             Failure::new(Exit::Failed, "the line couldn't be said").because(error.to_string())

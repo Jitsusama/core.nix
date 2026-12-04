@@ -298,8 +298,9 @@ pub fn list(rows: &[Row], pen: &Pen, room: Room) -> Vec<String> {
     } else {
         rows
     };
+    // Where a line wears no mark no row holds a mark's cells.
     let lead = if rows.iter().any(|row| row.mark.is_some()) {
-        MARK
+        pen.lead()
     } else {
         0
     };
