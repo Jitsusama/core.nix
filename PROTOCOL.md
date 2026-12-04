@@ -2606,13 +2606,18 @@ out, as with `needs_in`.
 Where given, `trees` says how a start here cuts a tree of its own for
 the zone it carries (a start's `zone` below), as `{"cut":
 "/nix/store/…/bin/room-tree"}`: `cut` is a whole path to a program,
-run as `CUT NAME ZONE` before the start's command, within the same
-launcher and as the same account, from the folder the start begins in.
-It cuts a tree called `NAME`, a name the node makes afresh, with `ZONE`
-checked out, and prints alone the folder to begin in; the command then
-begins there. Where it ends non-zero or prints no folder it enters, the
-session's error output says no tree was cut for the zone, and the
-command begins where it would have. A `trees` not in this shape, or
+run as `CUT NAME ZONE` within the launcher of the start's fence, as
+the same account, from the folder the start begins in, before each run
+of its command: the first and every one after a park, so a command
+the program names for its next begins in the tree too. It cuts a tree
+called `NAME`, a name the node makes afresh for the start and gives
+each run alike, with `ZONE` checked out, or takes up the one it cut
+before by that name, adding `ZONE`, and prints alone the folder to
+begin in; the command then begins there, where the folder ends, not by
+any link on the way. Where it ends non-zero or prints no folder it
+enters, the session's error output says no tree was cut for the zone,
+and the command begins where it would have. A start no launcher runs,
+as the node's own account, cuts none. A `trees` not in this shape, or
 whose `cut` is no whole path, is left out, and the machine cuts none.
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a

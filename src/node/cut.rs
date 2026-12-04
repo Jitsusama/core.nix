@@ -39,26 +39,35 @@ pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
 /// program, the tree's name and the zone, then the command, they run the
 /// program, enter the folder it printed and run the command there; or,
 /// where it fails or prints none, say so and run the command where they
-/// began.
-const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\") && [ -n \"$here\" ] && cd -- \"$here\" \
-     || echo \"mycelium: no tree was cut for $3, so it begins in $PWD\" >&2; \
+/// began. The folder is entered where it ends, never by a link on the
+/// way, as a sprout's is, and the zone is said as given, never read for
+/// escapes as some `echo`s do.
+const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\") && [ -n \"$here\" ] && cd -P -- \"$here\" \
+     || printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \"$PWD\" >&2; \
      shift 3; exec \"$@\"";
 
-/// `command` as `declared` begins it for a start carrying `zone`: in a
-/// tree of its own that the machine cuts ([`begun_in_a_tree_cut`]),
-/// named afresh, where it declares how and `zone` is one
-/// ([`is_a_zone`]); else as it is.
-pub(super) fn begun_as_declared(
+/// The words each run of a start carrying `zone` goes `within`, as
+/// `declared` has it: a launcher's, then, where the machine declares how
+/// to cut a tree and `zone` is one ([`is_a_zone`]), the words that cut a
+/// tree of its own, named afresh, and begin in it
+/// ([`begun_in_a_tree_cut`]). Every run goes within them, the first and
+/// each after a park, so the command pi names for its next begins in the
+/// tree too, the cut taking up the tree it cut before by its name. Where
+/// no launcher runs the start it runs as the node's own account, so it
+/// cuts nothing.
+pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     zone: Option<&Path>,
-    command: Vec<String>,
+    within: Vec<String>,
 ) -> Vec<String> {
     let cut = declared.and_then(|declared| declared.trees.as_ref());
     match (cut, zone.filter(|zone| is_a_zone(zone))) {
-        (Some(trees), Some(zone)) => {
-            begun_in_a_tree_cut(&trees.cut, &crate::sprout::sprout_id(), zone, &command)
+        (Some(trees), Some(zone)) if !within.is_empty() => {
+            let name = crate::sprout::sprout_id();
+            let cutting = begun_in_a_tree_cut(&trees.cut, &name, zone, &[]);
+            within.into_iter().chain(cutting).collect()
         }
-        _ => command,
+        _ => within,
     }
 }
 

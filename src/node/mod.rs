@@ -12930,10 +12930,10 @@ impl<S: Store> Shared<S> {
         let realm = self.realm.clone();
         let begins = folder.clone();
         // One carrying a zone begins in a tree cut for it, where this
-        // machine declares how, within the same launcher (WCJQSG
-        // 3f5ed791).
-        let command =
-            cut::begun_as_declared(declared.as_ref(), asked.zone.as_deref(), asked.command);
+        // machine declares how, within the same launcher, each run of it
+        // (WCJQSG 3f5ed791).
+        let within = cut::within_as_declared(declared.as_ref(), asked.zone.as_deref(), within);
+        let command = asked.command;
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
@@ -35809,11 +35809,10 @@ esac
             within[cut_at + 1].starts_with("sprout-") && within[cut_at + 2] == "areas/rows",
             "naming a tree of its own and its zone: {within:?}"
         );
-        let own = cutting
-            .iter()
-            .position(|word| word == "--")
-            .map(|at| &cutting[at + 1..])
-            .unwrap_or_else(|| panic!("its own command: {cutting:?}"));
+        let own = cutting.iter().position(|word| word == "--").map_or_else(
+            || panic!("its own command: {cutting:?}"),
+            |at| &cutting[at + 1..],
+        );
         assert_eq!(
             own,
             ["pi"],
