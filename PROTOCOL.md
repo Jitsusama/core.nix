@@ -2851,8 +2851,9 @@ escaping. A node older than the field ranks it as any machine, and
 one older than a part holds the machine to the rest of its ceiling,
 so in a realm of mixed builds each part holds only for work begun on
 a node that reads it. A part's shape widens only once every node
-reads the wider one: a node reading only the narrower reads the wider
-strictly, and ranks the machine past its ceiling. Within a tier, the most
+reads the wider one: a node of this build or later reading only the
+narrower reads the wider strictly, and ranks the machine past its
+ceiling, while an older node reads it as its own build did. Within a tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;

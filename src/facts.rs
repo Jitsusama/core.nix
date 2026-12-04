@@ -560,10 +560,13 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
 /// than turning its disk ceiling off; where the machine says none either,
 /// the line says the part holds nothing. One that wasn't a name, read as
 /// naming none, was said as written where the ceiling was read, so it
-/// isn't said again here.
+/// isn't said again here, though where the part holds nothing that is
+/// said. Each line names the file that declared the ceiling, and none is
+/// said of a ceiling with no disk part, to which its groups don't matter.
 fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64> {
     let groups = declared
         .and_then(|declared| declared.kept_lively.as_ref())
+        .filter(|lively| lively.io_full.is_some())
         .map_or(&[][..], |lively| &lively.io_full_from[..]);
     if groups.is_empty() {
         return room::io_full_minute(&sources.procs);
@@ -585,17 +588,28 @@ fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64>
     } else {
         "so the machine's disks are read beside the rest"
     };
+    let file = sources
+        .declared
+        .as_deref()
+        .map_or_else(String::new, |file| file.display().to_string());
     if !outside.is_empty() {
         said!(
-            "{}, of the groups a ceiling reads its disks from, aren't paths below \
-             the root of control groups, {then}",
+            "{file}: {}, of the groups a ceiling reads its disks from, aren't paths \
+             below the root of control groups, {then}",
             declared::quoted(&format!("{outside:?}"))
         );
     }
     if !unread.is_empty() {
         said!(
-            "{}, of the groups a ceiling reads its disks from, say no minute, {then}",
+            "{file}: {}, of the groups a ceiling reads its disks from, say no \
+             minute, {then}",
             declared::quoted(&format!("{unread:?}"))
+        );
+    }
+    if outside.is_empty() && unread.is_empty() && worst.is_none() && machine.is_none() {
+        said!(
+            "{file}: none of the groups a ceiling reads its disks from is a name, \
+             {then}"
         );
     }
     worst.into_iter().chain(machine).reduce(f64::max)

@@ -275,14 +275,17 @@ impl From<serde_json::Value> for Lively {
             &mut misshapen,
         );
         let io_full_from = groups_read(parts.get("io_full_from"), &mut misshapen);
-        for (key, said) in parts
+        let unknown: serde_json::Map<String, serde_json::Value> = parts
             .iter()
             .filter(|(key, _)| !PARTS.contains(&key.as_str()))
-        {
+            .map(|(key, said)| (key.clone(), said.clone()))
+            .collect();
+        if !unknown.is_empty() {
             misshapen.push(format!(
-                "a ceiling's {} isn't a part this build reads, so it holds nothing: {}",
-                quoted(key),
-                quoted(said)
+                "a ceiling holds {} that aren't parts this build reads, so they hold \
+                 nothing: {}",
+                unknown.len(),
+                quoted(&serde_json::Value::Object(unknown))
             ));
         }
         Self {
@@ -484,14 +487,22 @@ fn percent_under(said: f64) -> f64 {
 const QUOTED: usize = 120;
 
 /// `said` as the node's log quotes it, its controls escaped
-/// ([`controls_escaped`]): whole where that's short, its first [`QUOTED`]
-/// characters otherwise, marked as cut.
+/// ([`controls_escaped`]): whole where that's short, otherwise as many of
+/// its first characters as fit in [`QUOTED`] once escaped, marked as cut,
+/// so the cut never falls within an escape.
 pub(crate) fn quoted(said: &impl std::fmt::Display) -> String {
-    let whole = controls_escaped(&said.to_string());
-    if whole.chars().count() <= QUOTED {
-        return whole;
+    let mut kept = String::new();
+    let mut count = 0;
+    for c in said.to_string().chars() {
+        let piece = controls_escaped(&c.to_string());
+        count += piece.chars().count();
+        if count > QUOTED {
+            kept.push('…');
+            return kept;
+        }
+        kept.push_str(&piece);
     }
-    whole.chars().take(QUOTED).chain("…".chars()).collect()
+    kept
 }
 
 /// The groups a ceiling reads its disks from as declared, none where
@@ -1917,9 +1928,8 @@ mod tests {
                 serde_json::from_str::<serde_json::Value>(said).expect("json"),
                 "and is said again as it was"
             );
-            assert_eq!(
-                ceiling_read(said).1,
-                Vec::<String>::new(),
+            assert!(
+                ceiling_read(said).1.is_empty(),
                 "and {said} is said on no line"
             );
         }
