@@ -1,11 +1,14 @@
 //! Stubs: how a home node, one that is nobody's worker, lets the sessions
-//! of a worker and of a machine that isn't one find each other. Each link
+//! of a worker find those of every other machine it links. Each link
 //! carries only its own machine's sessions, so a session on a laptop never
-//! heard of one on a room the node lent, and its harness refused to write
-//! to it. A home node says to each link a stub of each session living
-//! through another link of the other kind: a worker's to a peer, a peer's
-//! to a worker. Never a worker's to another worker, which link to each
-//! other themselves, and never a stub again, so a stub is one hop.
+//! heard of one on a room the node lent, nor one room's of another's, and
+//! its harness refused to write to it. A home node says to each link a
+//! stub of each session living through another link, where either end is
+//! a worker: a worker's to a peer, and a peer's and another worker's to a
+//! worker, since two rooms seldom link each other and what one says to
+//! the other crosses this node. Never a peer's to another peer, which
+//! link each other themselves, and never a stub again, so a stub is one
+//! hop.
 //!
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
@@ -57,9 +60,9 @@ pub struct Told {
 }
 
 /// What `there`, a link to a `worker` or not, is told of `presences`:
-/// a stub of each session living through a link of the other kind, as
-/// `is_worker` says of the machine it lives on, but none of `there`'s own,
-/// none out of reach, and none that is a stub already.
+/// a stub of each session living through another link, where `there` or
+/// the machine it lives on is a worker, as `is_worker` says, but none of
+/// `there`'s own, none out of reach, and none that is a stub already.
 ///
 /// An address another session standing goes by, living, parked or woken,
 /// on any machine, this one's own and `there`'s included, is left off its
@@ -67,8 +70,10 @@ pub struct Told {
 /// one left with none is told by its id alone, which is its own. Any past
 /// [`MOST_FROM`] of its machine or [`MOST`] in all is left unsaid: those
 /// `told_before` says `there` was told keep their place first, so one
-/// new can't take it and end a living session at the far end, and the
-/// rest go in the order of their ids.
+/// new can't take it and end a living session at the far end, then those
+/// of machines that are no worker, which a worker was told before any
+/// other worker's were and many rooms shouldn't crowd out, and the rest
+/// go in the order of their ids.
 pub fn told(
     presences: &[Presence],
     there: &str,
@@ -77,25 +82,26 @@ pub fn told(
     told_before: impl Fn(&str) -> bool,
 ) -> Told {
     let held = held_by(presences);
-    let mut sorted: Vec<(bool, &Presence)> = presences
+    let mut sorted: Vec<(bool, bool, &str, &Presence)> = presences
         .iter()
-        .map(|presence| (!told_before(&presence.session), presence))
+        .filter_map(|presence| {
+            let machine = presence.elsewhere.as_deref()?;
+            let new = !told_before(&presence.session);
+            Some((new, is_worker(machine), machine, presence))
+        })
         .collect();
-    sorted.sort_by(|(one_new, one), (other_new, other)| {
-        one_new
-            .cmp(other_new)
-            .then_with(|| one.session.cmp(&other.session))
+    sorted.sort_by(|one, other| {
+        (one.0, one.1)
+            .cmp(&(other.0, other.1))
+            .then_with(|| one.3.session.cmp(&other.3.session))
     });
     let mut told = Told::default();
     let mut from: HashMap<&str, usize> = HashMap::new();
-    for (_, presence) in sorted {
-        let Some(machine) = presence.elsewhere.as_deref() else {
-            continue;
-        };
+    for (_, of_worker, machine, presence) in sorted {
         if machine == there
             || !living(presence)
             || presence.body.get(RELAYED_FROM).is_some()
-            || is_worker(machine) == worker
+            || !(worker || of_worker)
         {
             continue;
         }

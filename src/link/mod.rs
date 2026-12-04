@@ -4462,8 +4462,8 @@ impl<S: Store> End<S> {
     }
 
     /// Puts into `living` a stub of each session living through another
-    /// link of the other kind, where this end's node is nobody's worker
-    /// ([`stubs`]), and answers which went in. Why one is left out is said
+    /// link, where that link or this one is a worker's and this end's
+    /// node is nobody's worker ([`stubs`]), and answers which went in. Why one is left out is said
     /// once for as long as the link stands.
     fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
         if self.unstubbed.is_none() {
@@ -6899,7 +6899,8 @@ mod tests {
             told.body
         );
         assert_eq!(
-            told.body[stubs::RELAYED_FROM], "wren",
+            told.body[stubs::RELAYED_FROM],
+            "wren",
             "it says which machine the session lives on: {}",
             told.body
         );
