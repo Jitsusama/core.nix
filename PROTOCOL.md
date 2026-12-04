@@ -1061,14 +1061,20 @@ hearing the other end is said at the next look:
   only a copy holding a change that version lacks, as one written since
   does, brings the quest back. Kept with it are the machines that had
   said they held the README as it ended: a README of another hash from
-  one of them is one it changed since, whatever its version, as a
-  machine that stopped sharing the quest begins its ledger anew; and a
-  quest shared again from a machine that kept its version starts its
-  README from it, so a change made since is newer than the end
-  wherever that was kept. A machine that kept nothing, and that this
-  one never heard hold the end, brings a quest it reopens back only
-  with a change this machine's version lacks. What can't be kept or
-  read is said, and counts as nothing kept. A scratch where a
+  one of them, every change it counts that machine's own, is one it
+  changed since, as a machine that stopped sharing the quest begins
+  its ledger anew, while one counting another machine's changes is a
+  copy it took, held to the version kept; and a quest shared again
+  from a machine that kept its version, on its own or for a quest
+  under it, starts its README from it, so a change made since is
+  newer than the end wherever that was kept. A machine that kept
+  nothing, and that this one never heard hold the end, brings a quest
+  it reopens back only with a change this machine's version lacks,
+  and a quest brought back from one that kept nothing starts from
+  that machine's version, not the one kept here. What is kept
+  outlasts a second stop of a quest shared no longer. What can't be
+  kept or read is said, and counts as nothing kept, an earlier stop's
+  with it. A scratch where a
   process has its working folder or an open file is let be, with the
   quest still shared, and tried again a minute on; one that can't be
   removed, or read through to find its copies aside, is left and said,

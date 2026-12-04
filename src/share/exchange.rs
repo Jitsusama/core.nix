@@ -265,17 +265,7 @@ impl Places {
             // from what it stood at then, so a change made since is newer
             // than the end at every machine that kept it, where a ledger
             // begun at nothing would have it older.
-            if !held.ledger.files.contains_key(README)
-                && let Some(stopped) = ledgers.stopped_at(quest)
-            {
-                let State { hash, version } = stopped.readme;
-                let readme = Entry {
-                    hash,
-                    version,
-                    seen: None,
-                };
-                held.ledger.files.insert(README.to_owned(), readme);
-            }
+            ledgers.start_from_stopped(quest, &mut held.ledger);
             held.keep()?;
         }
         let handover = (self.scratch.join(quest).join(HANDOVER).is_dir()
@@ -290,6 +280,9 @@ impl Places {
             let new = !ledgers.shares(parent);
             let mut held = ledgers.hold(parent)?;
             held.ledger.above |= new;
+            if new {
+                ledgers.start_from_stopped(parent, &mut held.ledger);
+            }
             held.keep()?;
         }
         let folders = ledgers.hold(quest)?.ledger.scratch;
@@ -1855,10 +1848,12 @@ impl Exchange {
     /// another machine once changed that holds no change the README this
     /// machine stopped sharing lacked ([`Ledgers::stopped_at`]), as that
     /// laptop holds where it wrote to the quest before it left. A machine
-    /// that held the end is held to no such version: its ledger began
-    /// anew as it shared the quest again, so a README of another hash
-    /// than the one that ended is one it changed since. What it lacks,
-    /// it says.
+    /// that held the end is held to no such version where every change
+    /// its README counts is its own: its ledger began anew as it shared
+    /// the quest again, so a README of another hash than the one that
+    /// ended is one it changed since. One counting another machine's
+    /// changes is a copy it took from a third, held to the version as
+    /// any. What it lacks, it says.
     fn brings_back(&self, id: &str, files: &BTreeMap<String, State>) -> Result<(), &'static str> {
         let Some(theirs) = self.theirs.as_ref() else {
             return Err("has said nothing yet of what it shares");
@@ -1878,7 +1873,10 @@ impl Exchange {
         let Some(stopped) = self.places.ledgers().stopped_at(id) else {
             return Ok(());
         };
-        if stopped.held.contains(&self.other) && readme.hash != stopped.readme.hash {
+        // Begun anew: every change it counts is that machine's own. One
+        // counting another's is a copy it took, held to what was kept.
+        let anew = readme.version.of(&self.other) == readme.version;
+        if anew && stopped.held.contains(&self.other) && readme.hash != stopped.readme.hash {
             return Ok(());
         }
         match readme.version.against(&stopped.readme.version) {

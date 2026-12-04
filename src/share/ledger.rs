@@ -755,14 +755,20 @@ impl Ledgers {
     /// Stops sharing `quest`, leaving its files as they are, and keeps
     /// what its README stood at ([`Self::stopped_at`]) beside where its
     /// ledger was, a line a quest once shared. What can't be kept is
-    /// said, and the quest stops being shared all the same.
+    /// said, and the quest stops being shared all the same, with nothing
+    /// kept of an earlier stop either, which would read as this one's.
+    /// One shared no longer, as a quest two links each stop is, keeps
+    /// what it kept.
     pub fn stop(&self, quest: &str) -> io::Result<()> {
         let held = self.hold(quest)?;
-        if let Err(error) = self.keep_stopped(quest, &held.ledger) {
+        if held.path.exists()
+            && let Err(error) = self.keep_stopped(quest, &held.ledger)
+        {
             said!(
                 "what {quest}'s README stood at as it stopped being shared isn't kept, so an \
                  older copy of it may bring it back: {error}"
             );
+            let _ = fs::remove_file(self.folder.join(format!("{quest}.stopped")));
         }
         // Kept from here on only while it is shared, so a node up for
         // weeks holds no ledger of every quest it ever shared.
@@ -776,6 +782,8 @@ impl Ledgers {
     /// Keeps what `ledger` holds of `quest`'s README as sharing stops
     /// ([`Stopped`]), written aside and renamed so none reads half of it.
     /// A quest with no README keeps nothing, and nothing kept before.
+    /// One whose README is as an earlier stop kept it, as a quest shared
+    /// again and stopped unchanged is, keeps who held it then as well.
     fn keep_stopped(&self, quest: &str, ledger: &Ledger) -> io::Result<()> {
         let stopped = self.folder.join(format!("{quest}.stopped"));
         let readme = ledger.files.get(README);
@@ -790,9 +798,14 @@ impl Ledgers {
             theirs.is_some_and(|theirs| theirs.hash == readme.hash)
         };
         let held = ledger.theirs.iter().filter(|(_, files)| holds(files));
+        let before = self.stopped_at(quest);
+        let before = before.filter(|before| before.readme.hash == readme.hash);
         let kept = Stopped {
             readme: readme.state(),
-            held: held.map(|(machine, _)| machine.clone()).collect(),
+            held: held
+                .map(|(machine, _)| machine.clone())
+                .chain(before.into_iter().flat_map(|before| before.held))
+                .collect(),
         };
         let staged = stopped.with_extension("stopped.mycelium.tmp");
         fs::write(
@@ -812,6 +825,9 @@ impl Ledgers {
     /// again is kept anew.
     #[must_use]
     pub fn stopped_at(&self, quest: &str) -> Option<Stopped> {
+        if !is_quest(quest) {
+            return None;
+        }
         let kept = self.folder.join(format!("{quest}.stopped"));
         let read = fs::read(&kept)
             .map_err(|error| (error.kind() != io::ErrorKind::NotFound).then_some(error))
@@ -826,6 +842,26 @@ impl Ledgers {
                 );
                 None
             }
+        }
+    }
+
+    /// Starts the README of `ledger`, `quest`'s, from what it stood at
+    /// as this machine last stopped sharing it ([`Self::stopped_at`]),
+    /// where the ledger names none yet: a quest shared again, on its own
+    /// or for one under it, whose README begun at nothing would stand
+    /// older than its end at every machine that kept it.
+    pub fn start_from_stopped(&self, quest: &str, ledger: &mut Ledger) {
+        if ledger.files.contains_key(README) {
+            return;
+        }
+        if let Some(stopped) = self.stopped_at(quest) {
+            let State { hash, version } = stopped.readme;
+            let readme = Entry {
+                hash,
+                version,
+                seen: None,
+            };
+            ledger.files.insert(README.to_owned(), readme);
         }
     }
 
