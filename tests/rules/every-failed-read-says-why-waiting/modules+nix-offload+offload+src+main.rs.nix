@@ -1,1 +1,1 @@
-{ "modules/nix-offload/offload/src/main.rs" = 12; }
+{ "modules/nix-offload/offload/src/main.rs" = 9; }
