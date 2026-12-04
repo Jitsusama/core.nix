@@ -5975,7 +5975,22 @@ impl<S: Store> Shared<S> {
                     Ok(Some(line)) => line,
                     Ok(None) => {
                         asking.ended(&ask);
-                        said!("the secret ask from {who} was lowered, so it was taken back");
+                        let Some(now) = asking.moved_to(&ask) else {
+                            said!("the secret ask from {who} was lowered, so it was taken back");
+                            return;
+                        };
+                        // The person sees why one ask went, and whether
+                        // another comes from the machine this names.
+                        let behind = if now.relayed {
+                            ", behind another node, so it isn't asked for from here"
+                        } else {
+                            ""
+                        };
+                        said!(
+                            "the secret ask from {who} was taken back, \
+                             its session said to be on {} now{behind}",
+                            now.machine.escape_debug()
+                        );
                         return;
                     }
                     Err(why) => {

@@ -5456,7 +5456,15 @@ the secrets, so it asks for one as a standing want of kind
 as `asked`. A node given `--secret-asks-with JSON`, the words of a
 command as a JSON list with the program first, sees such a want in a
 presence a link carries from a session running on another machine in
-reach, and runs the command once for it. The ask goes on its input
+reach, and runs the command once for it. It runs none for a session it
+holds only as a stub another node relayed, `relayedFrom` set: a stub
+says nothing of what its session wants, so it lowers no ask either,
+and the node whose link carries the session's own presence is the one
+to ask. Two nodes whose
+own links both carry a session each run their command once, the
+person is asked twice, and the session takes the first answer, so the
+command is given to one node of a realm, the one at the login that
+holds the secrets. The ask goes on its input
 byte for byte, and `--from MACHINE --session ADDRESS` follow its
 words, then `--quest ID --quest-title TITLE` where the session's
 presence says both. A room, address, quest or title opening with `-`
@@ -5482,8 +5490,29 @@ ended, so a session gone from a machine a link reaches now has ended.
 A session out of reach or parked says nothing of its wants, so its
 ask runs on. Five seconds after its answer or its stop, and
 as the node drops it, what is left of the group is sent `KILL`. Each
-want runs once for the node's life, however often its presence is said
-again; a session asking again raises a new want. Its error output goes
+want runs once for the node's life under each address and machine its
+session asks from, however often its presence is said again; a
+session asking again raises a new want. A session is known by its id,
+which it keeps where it is carried, whatever address it lands under,
+and one saying no id is taken for no other. A node holds one presence
+of a session, so it sees it on one machine at a time, and a stub's
+session is on the machine its `relayedFrom` names, never the node
+that relayed it nor this one. A run whose session's presence is on
+another machine, the node's own among them, has been left, and is
+sent `TERM` as a lowered one is, though no link reach the machine it
+asked from to say the session went, as when that room was let go,
+since its answer goes only where it was asked from, so the person is
+left with one ask for a want, not two. While the machine it left is
+only out of reach the node still holds its presence there, and
+nothing of this is seen until that goes. The node's log says once
+which machine it left and which it is said to be on now. The want, if
+it still stands, is asked for from where its session runs now, its
+command told that machine as `--from`, where a link of this node's
+carries it there; behind another node it isn't asked for from here,
+and the log says that too. An answer on its way once its session is
+seen on another machine is refused, as any for a session no longer
+where it asked from, never sent to the address it landed under. Its
+error output goes
 nowhere, and the node's log names who asked, escaped, and how it went,
 never what was answered. A session on the node's own machine asks the
 person itself, so its want is left alone.
