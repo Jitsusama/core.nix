@@ -36,12 +36,14 @@ let
   # Joel's pick of the screen's brightness, asked of the backlight program
   # where it runs, which writes it between the steps of the light's moves so
   # neither writes over the other (modules/backlight's pick.rs); set by
-  # brightnessctl where nothing holds its name, as on a machine without it.
+  # brightnessctl only where nothing holds its name, as on a machine without
+  # it, so a pick the program is slow to answer is never written twice.
   pick =
     change:
-    ''spawn-sh "busctl --user call io.jitsusama.Backlight /io/jitsusama/Backlight ''
-    + "io.jitsusama.Backlight.Screen Pick s ${change} 2>/dev/null "
-    + ''|| brightnessctl --class=backlight set ${change}";'';
+    ''spawn-sh "if busctl --user status io.jitsusama.Backlight >/dev/null 2>&1; then ''
+    + "busctl --user call io.jitsusama.Backlight /io/jitsusama/Backlight "
+    + "io.jitsusama.Backlight.Screen Pick s ${change}; "
+    + ''else brightnessctl --class=backlight set ${change}; fi";'';
 in
 # Programs, as in i3. The launcher lives in Quickshell, which also holds
 # ending the session, so no chord ends it by accident. Locking loses

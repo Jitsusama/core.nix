@@ -21,7 +21,7 @@
 //!   io.jitsusama.Backlight.Screen Pick s +5%
 //! ```
 
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use zbus::{Connection, connection, fdo, interface};
 
 use crate::pick::Change;
@@ -70,23 +70,37 @@ impl Switch {
     }
 }
 
+/// A brightness Joel picked, and where the main loop answers what came of
+/// it: the steps written, or why none were.
+pub struct Asked {
+    pub change: Change,
+    pub answer: oneshot::Sender<Result<u32, String>>,
+}
+
 /// The brightness Joel picks, each sent to the main loop as it's asked.
-struct Picks(mpsc::UnboundedSender<Change>);
+struct Picks(mpsc::UnboundedSender<Asked>);
 
 #[interface(name = "io.jitsusama.Backlight.Screen")]
 impl Picks {
     /// Sets the screen to the brightness Joel picked, said as "70%", "+5%"
     /// or "5%-" (pick.rs), once any step of a move on its way has landed.
-    /// Answered once it's heard, not set.
-    fn pick(&self, change: &str) -> fdo::Result<()> {
+    /// Answered once it's written, with the steps it wrote, so the asker
+    /// reads the panel at its pick and hears a refusal.
+    async fn pick(&self, change: &str) -> fdo::Result<u32> {
         let Some(change) = Change::of(change) else {
             return Err(fdo::Error::InvalidArgs(format!(
                 "{change:?} is no share of the brightest, such as 70%, +5% or 5%-"
             )));
         };
+        let stopping = || fdo::Error::Failed("the backlight daemon is stopping".to_owned());
+        let (answer, answered) = oneshot::channel();
         self.0
-            .send(change)
-            .map_err(|_| fdo::Error::Failed("the backlight daemon is stopping".to_owned()))
+            .send(Asked { change, answer })
+            .map_err(|_| stopping())?;
+        answered
+            .await
+            .map_err(|_| stopping())?
+            .map_err(fdo::Error::Failed)
     }
 }
 
@@ -96,7 +110,7 @@ impl Picks {
 pub struct Said {
     pub follows: Option<watch::Receiver<bool>>,
     pub night: Option<watch::Receiver<bool>>,
-    pub picks: mpsc::UnboundedReceiver<Change>,
+    pub picks: mpsc::UnboundedReceiver<Asked>,
 }
 
 /// Serves the picks, and the switch starting at `follows` and `night`

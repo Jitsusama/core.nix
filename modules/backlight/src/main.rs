@@ -489,7 +489,11 @@ async fn run(
             }
             // Heard here, in the loop's turn, so a pick is written only
             // once the step before it has landed (pick.rs).
-            change = picked(&mut picks) => backlight.picked(change).await,
+            asked = picked(&mut picks) => {
+                let set = backlight.picked(asked.change).await;
+                // An asker gone before its answer has nothing to hear.
+                let _ = asked.answer.send(set);
+            }
             lux = light(&mut readings) => {
                 backlight.heard(lux?);
                 look_for_warmth(&mut warm, &mut backlight);
@@ -522,12 +526,12 @@ async fn run(
 /// Waits for the next brightness Joel picks through the bus, or forever
 /// where nobody can pick one, or once the bus can send no more.
 async fn picked(
-    picks: &mut Option<tokio::sync::mpsc::UnboundedReceiver<pick::Change>>,
-) -> pick::Change {
+    picks: &mut Option<tokio::sync::mpsc::UnboundedReceiver<switch::Asked>>,
+) -> switch::Asked {
     if let Some(heard) = picks
-        && let Some(change) = heard.recv().await
+        && let Some(asked) = heard.recv().await
     {
-        return change;
+        return asked;
     }
     *picks = None;
     std::future::pending().await

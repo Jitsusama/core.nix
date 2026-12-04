@@ -206,24 +206,29 @@ def test_the_microphone_shows_when_it_mutes_then_goes(desktop: Desktop) -> None:
 
 
 def pick(desktop: Desktop, share: int) -> None:
-    """Pick the screen's brightness as the keys do, asking the backlight daemon through niri.
+    """Pick the screen's brightness as the keys' command ends, asking the backlight daemon.
 
     The daemon is the screen's one writer, so a pick waits for a step of the light's move on
     its way and is never written over by it (modules/backlight/src/pick.rs), as one written
-    beside it by brightnessctl once was, which this test timed out on (cf136512128a).
+    beside it by brightnessctl once was, which this test timed out on (cf136512128a). It
+    answers once the pick is written, so it's asked again until the daemon takes picks, and a
+    refusal is said here rather than as a wait for the panel that runs out.
     """
-    desktop.as_account(
-        "niri msg action spawn -- busctl --user call io.jitsusama.Backlight"
-        f" /io/jitsusama/Backlight io.jitsusama.Backlight.Screen Pick s {share}%"
+    desktop.machine.wait_until_succeeds(
+        desktop.in_session(
+            "busctl --user call io.jitsusama.Backlight /io/jitsusama/Backlight"
+            f" io.jitsusama.Backlight.Screen Pick s {share}%"
+        ),
+        timeout=GOING,
     )
 
 
 def test_the_brightness_shows_when_the_keys_command_changes_it_then_goes(desktop: Desktop) -> None:
     """The brightness shows when the keys' command changes it, then goes.
 
-    niri runs the brightness keys' command inside Joel's session, whose bus the backlight
-    daemon takes picks on, so the test has niri run it too. Twice, so the bar must say the pick
-    just made, as the backlight daemon wrote it, not the one before.
+    The brightness keys' command asks the backlight daemon on Joel's session's bus, so the
+    test asks it there too. Twice, so the bar must say the pick just made, as the backlight
+    daemon wrote it, not the one before.
     """
 
     def as_chosen(rest: str) -> bool:

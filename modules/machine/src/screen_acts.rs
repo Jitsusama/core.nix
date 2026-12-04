@@ -63,17 +63,27 @@ pub fn aimed(root: &Root, said: &Value) -> Result<(String, u32), Refused> {
 /// brightness (modules/backlight's switch.rs).
 const PICKS: &str = "io.jitsusama.Backlight.Screen";
 
-/// What the bus answers a call to a name nobody holds.
-const UNHELD: [&str; 2] = [
-    "org.freedesktop.DBus.Error.ServiceUnknown",
-    "org.freedesktop.DBus.Error.NameHasNoOwner",
-];
+/// Whether the bus's answer `error` says nothing there takes picks: no
+/// program holds the name, as on a machine without the backlight program,
+/// or one older than its picks does. Anything else, such as logind
+/// refusing the program its write, is the pick's own answer.
+fn takes_no_picks(error: &str) -> bool {
+    [
+        "org.freedesktop.DBus.Error.ServiceUnknown",
+        "org.freedesktop.DBus.Error.NameHasNoOwner",
+        "org.freedesktop.DBus.Error.UnknownObject",
+        "org.freedesktop.DBus.Error.UnknownInterface",
+        "org.freedesktop.DBus.Error.UnknownMethod",
+    ]
+    .contains(&error)
+}
 
 /// Asks the backlight program to set the panel to `share` of its
 /// brightest, as Joel's keys do, so it's the screen's one writer and a step
 /// of its move on its way never writes over his pick (modules/backlight's
-/// pick.rs). False where no backlight program holds its name, as on a
-/// machine without one, for logind to set it in its place.
+/// pick.rs). It answers once it has written it, so the backlight read
+/// after shows the pick. False where nothing takes picks there
+/// (`takes_no_picks`), for logind to set it in its place.
 pub fn pick(share: u64) -> Result<bool, Refused> {
     let [service, path, _] = BACKLIGHT;
     let bus = zbus::blocking::connection::Builder::session()
@@ -82,7 +92,8 @@ pub fn pick(share: u64) -> Result<bool, Refused> {
     let change = format!("{share}%");
     match bus.call_method(Some(service), path, Some(PICKS), "Pick", &(change,)) {
         Ok(_) => Ok(true),
-        Err(zbus::Error::MethodError(name, _, _)) if UNHELD.contains(&name.as_str()) => Ok(false),
+        Err(zbus::Error::MethodError(name, _, _)) if takes_no_picks(name.as_str()) => Ok(false),
+        Err(zbus::Error::MethodError(_, Some(why), _)) => Err(refused("refused", why)),
         Err(error) => Err(refused("refused", error.to_string())),
     }
 }
@@ -195,6 +206,26 @@ mod tests {
         )
         .expect_err("a machine with no backlight");
         assert_eq!(none.message, "no backlight here");
+    }
+
+    #[test]
+    fn only_a_bus_with_nothing_taking_picks_leaves_the_pick_to_logind() {
+        for unheld in ["ServiceUnknown", "NameHasNoOwner", "UnknownMethod"] {
+            assert!(
+                takes_no_picks(&format!("org.freedesktop.DBus.Error.{unheld}")),
+                "{unheld} says no backlight program takes picks"
+            );
+        }
+        for answered in [
+            "org.freedesktop.DBus.Error.Failed",
+            "org.freedesktop.DBus.Error.InvalidArgs",
+            "org.freedesktop.DBus.Error.NoReply",
+        ] {
+            assert!(
+                !takes_no_picks(answered),
+                "{answered} is the pick's own answer, not a pick to set again"
+            );
+        }
     }
 
     #[test]

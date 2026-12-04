@@ -77,16 +77,22 @@ impl Backlight<'_> {
     }
 
     /// Joel picked a brightness through the bus: it's written here, after
-    /// any step on its way has landed, and learned as any pick is.
-    pub(crate) async fn picked(&mut self, change: Change) {
+    /// any step on its way has landed, and learned as any pick is. The
+    /// steps written, or why none were, for the asker.
+    pub(crate) async fn picked(&mut self, change: Change) -> Result<u32, String> {
         let session = &self.session;
         let name = &self.screen.name;
         let set = |steps| async move { session.set_brightness("backlight", name, steps).await };
-        match pick_toward(&self.screen, &mut self.seen, change, set).await {
-            Ok(steps) => self.chose(steps),
-            Err(Unpicked::Unread(error)) => eprintln!("<4>can't read the backlight: {error}"),
-            Err(Unpicked::Unset(error)) => eprintln!("<4>can't set Joel's pick: {error}"),
-        }
+        let why = match pick_toward(&self.screen, &mut self.seen, change, set).await {
+            Ok(steps) => {
+                self.chose(steps);
+                return Ok(steps);
+            }
+            Err(Unpicked::Unread(error)) => format!("can't read the backlight: {error}"),
+            Err(Unpicked::Unset(error)) => format!("can't set Joel's pick: {error}"),
+        };
+        eprintln!("<4>{why}");
+        Err(why)
     }
 
     /// Joel said whether the night light is on: it's kept, and the night
@@ -751,11 +757,13 @@ mod tests {
     // Joel's pick asked while the daemon's step is on its way to logind, as
     // brightnessctl's landed in the desktop-shows-then-rests flake
     // (cf136512128a), there written over by the step unheard. Asked of the
-    // daemon, it's written once the step has landed, and the panel ends at
-    // it, with the watch that wakes after hearing nothing to take for a
-    // pick of its own.
+    // daemon, it's heard only in the main loop's next turn (main.rs), so
+    // it's written once the step has landed, as here, and the panel ends
+    // at it, with the watch that wakes after hearing nothing to take for a
+    // pick of its own. That the loop takes one turn at a time is its
+    // select's, which this doesn't run.
     #[tokio::test]
-    async fn a_pick_asked_while_a_step_is_on_its_way_is_where_the_panel_ends() {
+    async fn a_pick_written_once_a_step_has_landed_is_where_the_panel_ends() {
         let kept = Panel::at("during", 80);
         let panel = &kept;
         let screen = panel.screen();
