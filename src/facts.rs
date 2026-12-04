@@ -553,14 +553,35 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
 /// The share of the last minute in which its disks held all its work at
 /// once, read from the groups its ceiling names where it names any, since
 /// machine-wide a task held back by a cap of its own counts, and from the
-/// machine's otherwise.
+/// machine's otherwise. Where a group it names says no minute, the
+/// machine's is read beside the rest, said on the node's log, so a
+/// misspelt group holds the machine to the stricter minute rather than
+/// turning its disk ceiling off.
 fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64> {
-    match declared.and_then(|declared| declared.kept_lively.as_ref()) {
-        Some(lively) if !lively.io_full_from.is_empty() => {
-            room::io_full_minute_of(&sources.cgroups, &lively.io_full_from)
-        }
-        _ => room::io_full_minute(&sources.procs),
+    let groups = declared
+        .and_then(|declared| declared.kept_lively.as_ref())
+        .map_or(&[][..], |lively| &lively.io_full_from[..]);
+    if groups.is_empty() {
+        return room::io_full_minute(&sources.procs);
     }
+    let minutes = room::io_full_minutes_of(&sources.cgroups, groups);
+    let unread: Vec<&String> = groups
+        .iter()
+        .zip(&minutes)
+        .filter_map(|(group, minute)| minute.is_none().then_some(group))
+        .collect();
+    let worst = minutes.into_iter().flatten().reduce(f64::max);
+    if unread.is_empty() {
+        return worst;
+    }
+    said!(
+        "{unread:?}, of the groups a ceiling reads its disks from, say no minute, \
+         so the machine's disks are read beside the rest"
+    );
+    worst
+        .into_iter()
+        .chain(room::io_full_minute(&sources.procs))
+        .reduce(f64::max)
 }
 
 /// Measures this machine, named `name`, reading the rest from `sources`.

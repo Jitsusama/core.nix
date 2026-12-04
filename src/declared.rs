@@ -101,13 +101,9 @@ pub struct Declared {
     /// works at that the realm's other machines take new work from first:
     /// it ranks after every other machine heard lately with room, and past
     /// its ceiling after every machine heard lately. None where it is
-    /// ranked as any machine is, and where it isn't in the shape this
-    /// build reads.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "lively_or_none"
-    )]
+    /// ranked as any machine is; a ceiling in another shape than this
+    /// build reads holds it no less, as [`Lively`] reads one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kept_lively: Option<Lively>,
     /// What work begun here needs wherever placement sends it, by where
     /// it begins or what it names, as work in a checkout only some
@@ -158,41 +154,38 @@ pub struct Trees {
 
 /// The ceiling a machine kept lively ([`Declared::kept_lively`]) holds its
 /// load to: past any part, it counts as past its room, so work goes to
-/// any other machine heard lately before it.
+/// any other machine heard lately before it. Each part is read on its
+/// own, and one not in the shape this build reads is read as strictly as
+/// it can bear, said on the node's log with why, so a misshapen part
+/// holds the machine to more, never to less, and never spoils another:
+/// a number not whole is rounded the strict way, and anything else, as a
+/// number out of range or words, is read as strictly as that part can
+/// be. A ceiling that isn't a map of its parts is held whole that way.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "serde_json::Value")]
 pub struct Lively {
     /// The processor pressure it stays at or under, in percent of the
     /// last minute in which some work waited on a processor, machine-wide
     /// (its room's `cpu_minute`), or of the last ten seconds where its
-    /// room says no minute.
+    /// room says no minute; 0, the strictest, where it names none.
     pub cpu: u32,
     /// The memory it keeps available at least, in bytes; none where it
     /// keeps no more than any machine does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub memory_available: Option<u64>,
     /// The memory pressure it stays at or under, in percent of the last
     /// minute in which all work at once waited on memory, machine-wide
     /// (its room's `memory_full_minute`), as a whole percent; none where
-    /// it holds to no such ceiling, and where it isn't a whole percent,
-    /// which holds it to the rest of its ceiling rather than to none. A
-    /// room that says no such minute is never past it.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "whole_or_none"
-    )]
+    /// it holds to no such ceiling. A room that says no such minute is
+    /// never past it.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub memory_full: Option<u32>,
     /// The disk pressure it stays at or under, in percent of the last
     /// minute in which all work at once waited on its disks, machine-wide
     /// or in the groups of `io_full_from` (its room's `io_full_minute`),
-    /// as a whole percent; none where it holds to no such ceiling, and
-    /// where it isn't a whole percent, as [`Lively::memory_full`] is. A
-    /// room that says no such minute is never past it.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "whole_or_none"
-    )]
+    /// as a whole percent; none where it holds to no such ceiling. A room
+    /// that says no such minute is never past it.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub io_full: Option<u32>,
     /// The control groups, each a path below the kernel's root of them,
     /// as `agents.slice`, whose disk pressure its node reads in place of
@@ -200,13 +193,46 @@ pub struct Lively {
     /// it reads the machine's. Machine-wide, a task held back by a cap of
     /// its own counts as waiting on the disks, so a machine whose capped
     /// survey of its disks stalls alone reads past a ceiling its work
-    /// never feels. A list in another shape is none, spoiling only itself.
-    #[serde(
-        default,
-        skip_serializing_if = "Vec::is_empty",
-        deserialize_with = "groups_or_none"
-    )]
+    /// never feels. A list in another shape is none, so the machine's is
+    /// read, and a group in it that isn't a name is read as naming none;
+    /// for each group that says no minute its node reads the machine's
+    /// beside the rest, so a misspelt group never turns the part off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub io_full_from: Vec<String>,
+}
+
+impl From<serde_json::Value> for Lively {
+    fn from(declared: serde_json::Value) -> Self {
+        let serde_json::Value::Object(parts) = declared else {
+            said!(
+                "a ceiling isn't a map of its parts, so it's held as strictly as it can be: {declared}"
+            );
+            return Self {
+                cpu: 0,
+                memory_available: Some(u64::MAX),
+                memory_full: Some(0),
+                io_full: Some(0),
+                io_full_from: Vec::new(),
+            };
+        };
+        let percent = |key| part_read(&parts, key, "a whole percent", f64::floor, 0);
+        Self {
+            cpu: percent("cpu").unwrap_or_else(|| {
+                said!("a ceiling names no cpu, so it's read as 0, the strictest");
+                0
+            }),
+            memory_available: part_read(
+                &parts,
+                "memory_available",
+                "a whole count of bytes",
+                f64::ceil,
+                u64::MAX,
+            ),
+            memory_full: percent("memory_full"),
+            io_full: percent("io_full"),
+            io_full_from: groups_read(parts.get("io_full_from")),
+        }
+    }
 }
 
 /// What work begun here would rather a machine were, where it begins in
@@ -331,12 +357,34 @@ fn fence_or_none<'de, D: serde::Deserializer<'de>>(
         .and_then(|fence| serde_json::from_value(fence).ok()))
 }
 
-/// A ceiling as declared, or none where it isn't in the shape this build
-/// reads, which spoils only the ceiling, never the rest of what's
-/// declared.
-fn lively_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Lively>, D::Error> {
-    Ok(Option::<serde_json::Value>::deserialize(said)?
-        .and_then(|lively| serde_json::from_value(lively).ok()))
+/// The part `key` of a ceiling's `parts`, none where it isn't declared.
+/// One that isn't `what` this build reads is read the strict way, said on
+/// the node's log with why: a number `rounded` to a whole one where that
+/// is in range, as 28.5 percent to 28, and `strictest` otherwise, as for
+/// a negative number or words. A whole number written with a fraction,
+/// as 28.0, reads as itself without a word.
+fn part_read<T>(
+    parts: &serde_json::Map<String, serde_json::Value>,
+    key: &str,
+    what: &str,
+    rounded: fn(f64) -> f64,
+    strictest: T,
+) -> Option<T>
+where
+    T: serde::de::DeserializeOwned + std::str::FromStr + std::fmt::Display,
+{
+    let said = parts.get(key).filter(|said| !said.is_null())?;
+    if let Ok(part) = T::deserialize(said) {
+        return Some(part);
+    }
+    let near = said.as_f64().map(rounded);
+    let read = near.and_then(|near| format!("{near:.0}").parse().ok());
+    if read.is_some() && near == said.as_f64() {
+        return read;
+    }
+    let read = read.unwrap_or(strictest);
+    said!("a ceiling's {key} isn't {what}, so it's read as {read}, the stricter: {said}");
+    Some(read)
 }
 
 /// How a start cuts a tree here as declared, or none where it isn't in
@@ -348,22 +396,37 @@ fn trees_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Tre
         .filter(|trees| trees.cut.is_absolute()))
 }
 
-/// The groups a ceiling's disk pressure is read from as declared, or none
-/// where they aren't a list of names, so the ceiling's other parts stand
-/// and its disk pressure is read machine-wide.
-fn groups_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<String>, D::Error> {
-    Ok(Option::<serde_json::Value>::deserialize(said)?
-        .and_then(|groups| serde_json::from_value(groups).ok())
-        .unwrap_or_default())
-}
-
-/// A part of a ceiling as declared, or none where it isn't a whole
-/// percent, which spoils only that part: a fraction such as 0.5 is easy to
-/// write for a share the kernel says in hundredths, and dropping the whole
-/// ceiling for it would rank the machine as any machine, ahead of others.
-fn whole_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<u32>, D::Error> {
-    Ok(Option::<serde_json::Value>::deserialize(said)?
-        .and_then(|part| serde_json::from_value(part).ok()))
+/// The groups a ceiling reads its disks from as declared, none where
+/// there's no list. A list in another shape is none, so its disks are
+/// read machine-wide, and a group in it that isn't a name is read as one
+/// naming none, so the machine's are read beside the rest; each is said
+/// on the node's log with why.
+fn groups_read(declared: Option<&serde_json::Value>) -> Vec<String> {
+    match declared {
+        None | Some(serde_json::Value::Null) => Vec::new(),
+        Some(serde_json::Value::Array(groups)) => groups
+            .iter()
+            .map(|group| {
+                group.as_str().map_or_else(
+                    || {
+                        said!(
+                            "a group a ceiling reads its disks from isn't a name, \
+                             so the machine's are read beside the rest: {group}"
+                        );
+                        String::new()
+                    },
+                    str::to_owned,
+                )
+            })
+            .collect(),
+        Some(other) => {
+            said!(
+                "the groups a ceiling reads its disks from aren't a list, \
+                 so its disks are read machine-wide: {other}"
+            );
+            Vec::new()
+        }
+    }
 }
 
 /// The rules of what work needs as declared, each one not in the shape

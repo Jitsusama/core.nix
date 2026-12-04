@@ -79,8 +79,10 @@ pub struct Room {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_full_minute: Option<f64>,
     /// The share of the last minute in which all work at once waited on
-    /// its disks, machine-wide, in percent, as the machine's own kernel
-    /// says it ([`io_full_minute`]). Unknown as [`Room::cpu_minute`] is.
+    /// its disks, in percent: machine-wide, as the machine's own kernel
+    /// says it ([`io_full_minute`]), or the worst of the control groups
+    /// its ceiling names ([`io_full_minutes_of`]), and of the machine too
+    /// where one of them says none. Unknown as [`Room::cpu_minute`] is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub io_full_minute: Option<f64>,
 }
@@ -269,37 +271,27 @@ pub fn io_full_minute(procs: &Path) -> Option<f64> {
     )
 }
 
-/// The share of the last minute in which every task at once of the worst
-/// of `groups` waited on its disks, each a control group named by its
-/// path below `cgroups` (Linux's `/sys/fs/cgroup`, or a stand-in for it),
-/// as its `io.pressure` says it; none where none of them says one. A path
-/// that would climb out of `cgroups` is none of them.
-#[must_use]
-pub fn io_full_minute_of(cgroups: &Path, groups: &[String]) -> Option<f64> {
-    groups
-        .iter()
-        .map(Path::new)
-        .filter(|group| {
-            group.components().next().is_some()
-                && group
-                    .components()
-                    .all(|part| matches!(part, Component::Normal(_)))
-        })
-        .filter_map(|group| {
-            stalled_all_over(
-                &fs::read_to_string(cgroups.join(group).join("io.pressure")).ok()?,
-                "avg60=",
-            )
-        })
-        .reduce(f64::max)
-}
-
 /// The share of the last minute in which every task at once of each of
-/// `groups` waited on its disks, in order; none for one that says none.
+/// `groups` waited on its disks, in order, each a control group named by
+/// its path below `cgroups` (Linux's `/sys/fs/cgroup`, or a stand-in for
+/// it), as its `io.pressure` says it; none for one that says none. A path
+/// that would climb out of `cgroups`, or names it alone, says none.
 #[must_use]
 pub fn io_full_minutes_of(cgroups: &Path, groups: &[String]) -> Vec<Option<f64>> {
-    let _ = (cgroups, groups);
-    Vec::new()
+    groups
+        .iter()
+        .map(|group| {
+            let group = Path::new(group);
+            let below = group.components().next().is_some()
+                && group
+                    .components()
+                    .all(|part| matches!(part, Component::Normal(_)));
+            below
+                .then(|| fs::read_to_string(cgroups.join(group).join("io.pressure")).ok())
+                .flatten()
+                .and_then(|pressure| stalled_all_over(&pressure, "avg60="))
+        })
+        .collect()
 }
 
 /// This machine's room as its own kernel says it, read from `procs`

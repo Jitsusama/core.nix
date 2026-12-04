@@ -2475,9 +2475,11 @@ at once waited on memory, machine-wide, in percent (`full avg60` of
 `io_full_minute` the same of its disks (`full avg60` of
 `/proc/pressure/io`), left out alike; where its `kept_lively` names
 `io_full_from`, control groups as paths below `/sys/fs/cgroup`, it is
-the worst of their `io.pressure` instead, left out where none says
-one, since machine-wide a task held back by its own cap, as a capped
-survey of the disks, counts as waiting on them. Where no queue's record
+the worst of their `io.pressure` instead, since machine-wide a task
+held back by its own cap, as a capped survey of the disks, counts as
+waiting on them; where one of them says none, as a misspelt group or
+one not a name, the machine's minute is read beside the rest, the
+stricter, and said on the node's log. Where no queue's record
 is written at all, as on a room made in the cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
 from `MemAvailable` in `/proc/meminfo`, `pressure` from
@@ -2823,12 +2825,17 @@ unheard. It refuses no work, so where nothing else takes a start it
 still does, and a start placed on it heard is past room, as the cloud's
 paragraph below says, so the person's start goes to a cloud machine
 with room before it. Work tolerating `kept-lively` ranks it as any
-machine. A ceiling in another shape spoils only itself, and a node
-older than the field ranks it as any machine. A `memory_full` or
-`io_full` not a whole percent spoils only itself, holding the machine
-to the rest of its ceiling; so does a node placing work that is older
-than the part, so in a realm of mixed builds each part holds only for
-work begun on a node that reads it. Within a tier, the most
+machine. Each part of a ceiling is read on its own, and one in
+another shape is read as strictly as it can bear, said on the node's
+log, never loosening the ceiling or spoiling another part: a number
+not whole is rounded the strict way (a percent down, `memory_available`
+up), and words or a number out of range read as the strictest (0
+percent, or every byte); a missing `cpu` reads as 0, and a ceiling
+that isn't an object of parts is held whole at the strictest. A node
+older than the field ranks it as any machine, and one older than a
+part holds the machine to the rest of its ceiling, so in a realm of
+mixed builds each part holds only for work begun on a node that reads
+it. Within a tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;
