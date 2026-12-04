@@ -609,3 +609,18 @@ fn a_hold_not_written_is_kept_on_the_next_ask() {
         "a hold that failed to write wasn't written again, or was written twice"
     );
 }
+
+#[test]
+fn a_ready_head_is_told_nothing_queued_it() {
+    // On 3 December #7999 and #8001 sat about three hours after a pass,
+    // read as queued when nothing had queued them.
+    let said = left_to_merge("5906b3a2f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5");
+    assert!(
+        said.starts_with("nothing has queued 5906b3a2f0c1,"),
+        "the head it names, by its short form: {said}"
+    );
+    assert!(
+        said.contains("merge it now"),
+        "what its owner does next: {said}"
+    );
+}

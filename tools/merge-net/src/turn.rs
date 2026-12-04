@@ -613,8 +613,22 @@ pub fn passed(head: &str, passes: &[&str], files: &[String], ready: &str) -> Exi
     }
     went();
     println!("{ready}");
+    eprintln!("merge-net: {}", left_to_merge(head));
     crate::answers::keep(head, crate::answers::Verdict::Ok, files);
     ExitCode::SUCCESS
+}
+
+/// What a head `ready` passes still needs, said beside its pass. Only a
+/// head that can't merge alone boards the train here; one that may is
+/// left to its merge. On 3 December #7999 and #8001 were each told they
+/// were ready and sat about three hours, since their owners read it as
+/// queued, until asked again.
+pub fn left_to_merge(head: &str) -> String {
+    format!(
+        "nothing has queued {}, so it lands only once merged: merge it now, as \
+         review_offer merge does, which asks this again first",
+        crate::state::short(head)
+    )
 }
 
 /// When the pass a change merges on was kept, in seconds since the epoch:
