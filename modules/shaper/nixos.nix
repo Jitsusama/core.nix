@@ -589,7 +589,18 @@ in
   # would do more. A trial's ceiling may hold the upload lower without a
   # password, but never under 4 Mb/s, where a call still fits, and only
   # for ten minutes after each write.
-  config.systemd.tmpfiles.rules = [ "d /run/shaper-trial 0775 root wheel -" ];
+  #
+  # Where they keep it off until the next boot: a stop alone lasts only
+  # until the next switch starts multi-user.target's wants again, and a
+  # machine's switches run unattended whenever main moves. The file off
+  # in it skips every start, a switch's or a hand's, so a shaper turned
+  # off on a bar trip stays off without root or a hand-written drop-in,
+  # and removing it lets the next start through. Wheel could already stop
+  # it, so this gives it nothing more than that stop kept.
+  config.systemd.tmpfiles.rules = [
+    "d /run/shaper-trial 0775 root wheel -"
+    "d /run/shaper-held 0775 root wheel -"
+  ];
 
   config.systemd.services.shaper = {
     description = "Keep the network's queue here, sorted by the slices";
@@ -601,8 +612,9 @@ in
     # update. A switch starts every unit its targets want that isn't
     # running, so one stopped by hand starts again at the next switch, as
     # at 11:45 on 29 November; a machine keeps it off across switches by
-    # naming no controller, and `systemctl stop shaper` turns it off only
-    # until then. The round
+    # naming no controller, or until the next boot with
+    # /run/shaper-held/off written before `systemctl stop shaper`, which
+    # alone turns it off only until the next switch. The round
     # trip's controller, which set rates from pings, is gone: five faults
     # in four days came from guessing whose queue a round trip shows, and
     # on 3 November it held a 312 Mbit/s download at 81.
@@ -618,6 +630,12 @@ in
     before = [ "network-pre.target" ];
     after = [ "nftables.service" ];
     requires = [ "nftables.service" ];
+    # Kept off until the next boot while this is there (above), a link
+    # there too whatever it points at, as the stop reads it
+    # (src/restart.rs), so the two never disagree on a link to a path
+    # only one of them sees.
+    unitConfig.ConditionPathExists = "!/run/shaper-held/off";
+    unitConfig.ConditionPathIsSymbolicLink = "!/run/shaper-held/off";
     # While an account's calls-heard says a call is on, an app's UDP goes
     # as video (shaper.nft says why); the shaper reads its file, and runs
     # nothing as the account.

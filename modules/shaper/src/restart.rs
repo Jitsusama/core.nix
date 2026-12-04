@@ -9,6 +9,35 @@
 //! list-jobs` tells one from a stop. A restart systemd makes itself after
 //! a crash has no job yet while the old one is cleaned up, so it takes the
 //! queues away as a stop does.
+//!
+//! A restart whose start [`HELD_OFF`] will skip is a stop too: no shaper
+//! comes to take the queues back, so left, they'd hold the link at their
+//! last rates until the next boot.
+
+/// Where the machine's administrators keep the shaper off until the next
+/// boot, which its unit's `ConditionPathExists` reads (nixos.nix).
+pub const HELD_OFF: &str = "/run/shaper-held/off";
+
+/// Whether [`HELD_OFF`] stands, read as itself and never through a link:
+/// systemd skips a start for a link there whatever it points at
+/// (`ConditionPathIsSymbolicLink`), and a stop reading it inside the
+/// unit's sandbox must see what systemd saw, or a link to a path only the
+/// host has would leave the queues for a start that never comes.
+pub fn held_off() -> bool {
+    // Not there is the usual state, nothing held; one that can't be read
+    // for any other cause is counted as there, so a stop takes the queues.
+    match std::fs::symlink_metadata(HELD_OFF) {
+        Ok(_) => true,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
+/// Whether a stop leaves the queues for the shaper systemd starts next:
+/// only while its unit is `restarting` and nothing `held_off` skips that
+/// start.
+pub fn queues_stay(restarting: bool, held_off: bool) -> bool {
+    restarting && !held_off
+}
 
 /// Whether `jobs`, as `systemctl list-jobs --no-legend --plain --full`
 /// says them (id, unit, type, state), hold a restart of `unit`.
@@ -28,6 +57,16 @@ mod tests {
         let jobs = "4417 shaper.service restart running\n\
                     4420 shaper-record.service start waiting\n";
         assert!(pending(jobs, "shaper.service"), "its restart wasn't seen");
+    }
+
+    #[test]
+    fn a_restart_kept_off_takes_the_queues_away() {
+        assert!(queues_stay(true, false), "a restart's queues went");
+        assert!(
+            !queues_stay(true, true),
+            "a restart whose start is skipped left its queues"
+        );
+        assert!(!queues_stay(false, false), "a stop left its queues");
     }
 
     #[test]
