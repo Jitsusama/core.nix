@@ -2355,6 +2355,18 @@ impl<S: Store> End<S> {
         (!its_own).then_some(Untaken::Waits)
     }
 
+    /// Whether `from`, the name one that waits is signed with, is a
+    /// session's elsewhere by `presences` while none of the worker's is
+    /// yet kept without it. Refused now, its words would go no further
+    /// and nobody would be told, since only a session kept without the
+    /// name is ([`Self::tell_refused`]); and which comes first, a look or
+    /// the worker's presence listing the name, is chance. So it waits on
+    /// for that presence as it would for its own, within its time.
+    fn untold(&self, from: &str, presences: &[store::Presence]) -> bool {
+        self.speaks_as(from, presences).1
+            && refused_to(&self.stripped, presences, &self.other, from).is_empty()
+    }
+
     /// Whether a session the worker holds a presence for now answers to
     /// `from`, and whether one standing elsewhere does. A sender is named
     /// by an address its presence lists, as the mesh writes it, or by
@@ -2492,7 +2504,7 @@ impl<S: Store> End<S> {
                 continue;
             }
             let unnamed = from.is_some_and(|from| !named.contains(&from.to_ascii_lowercase()));
-            if unnamed {
+            if unnamed || from.is_some_and(|from| self.untold(from, &reading.presences)) {
                 self.wait_on(came, id, body);
                 continue;
             }

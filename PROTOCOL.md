@@ -819,7 +819,10 @@ Three seams shape a link:
   link drops, or whose home node stops, says it again over the next
   where it sent it in the minute before it was last heard; one that
   waited longer is lost, and named in this node's log as the link
-  ends. When one is
+  ends. One whose name a session elsewhere has taken since it came
+  waits on, within its time, until a session of the worker's is kept
+  without that name, so whichever judges it first, a look or that
+  presence, its refusal is told. When one is
   refused for a name another session answers to, each session there
   kept without it is told,
   once for each such name while the link stands: a finding from
