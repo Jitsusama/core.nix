@@ -12919,11 +12919,15 @@ impl<S: Store> Shared<S> {
             return Err(format!("{machine}{NO_HOME_TO_START}"));
         };
         // One whose tree is cut needs none of the folders its asker named,
-        // since the cut gives it the one it works in (WCJQSG 1b1dd437).
-        let needs = if cut::cuts_a_tree(declared.as_ref(), asked.zone.as_deref(), launched) {
-            start::Needs::Nothing
-        } else {
-            needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent))
+        // since the cut gives it the one it works in (WCJQSG 1b1dd437);
+        // what its fence needs of one, it still needs.
+        let needs = match needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent)) {
+            start::Needs::ItsFolder
+                if cut::cuts_a_tree(declared.as_ref(), asked.zone.as_deref(), launched) =>
+            {
+                start::Needs::Nothing
+            }
+            needs => needs,
         };
         let folder = start::begins_strictly(asked.folder.as_deref(), needs, &home, &machine)?;
         if launched {

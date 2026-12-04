@@ -2635,7 +2635,10 @@ and the command begins where it would have. A start whose tree is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it
 begins in its home, and a cut that fails leaves it there, with the
-cut's line in its error output. A start no launcher runs,
+cut's line in its error output. So a `cut` finds its checkout by its
+own paths, never by the folder it runs in. What a start's fence needs
+of its folder it still needs: one within the strict fence never begins
+at home (below). A start no launcher runs,
 one pi fences itself among them, cuts none. A `trees` not in this shape, or
 whose `cut` is no whole path, is left out, and the machine cuts none.
 Where true, `takes_carries` says a worker takes carried sessions, as
@@ -3028,14 +3031,13 @@ that machine hasn't, or can't look at, is refused, as `tern has no
 folder src/elsewhere, which the start names` (a path within tern's
 home), since the work it's for is there and home won't do, unless
 that machine cuts the start a tree for its `zone` (`trees`, above). A
-sprout's
-start is strict; any asker may make one so. A strict start naming no
+sprout's start is strict; any asker may make one so. A strict start naming no
 machine that the machine placement chose refuses so is placed again on
 the asking node's machine alone, as a sprout's is (below). A start
 that machine runs within its strict fence's launcher is refused so
-too, strict or not,
-since that fence won't let a command write home, and so is one there
-that names no folder, or names home itself, as `tern would begin this
+too, strict or not, and whether or not its tree is cut, since that
+fence won't let a command write home, and so is one there that names
+no folder, or names home itself, as `tern would begin this
 start at home, which its strict fence won't let it write, so the start
 must name the folder of the work it's for`; one where pi fences itself
 begins in its home as ever. `strict` is false where it
