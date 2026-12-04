@@ -1405,6 +1405,13 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     if let Some(refused) = here_refused(&asked) {
         return Err(refused);
     }
+    // A machine that builds for itself has said so, which a `--here` on
+    // every build its tools ask would say again.
+    let asked = if changed::itself::builds_itself(&config()) {
+        asked.unsent_here()
+    } else {
+        asked
+    };
     // Pinned before anything waits, so what's built and kept as passed is
     // the commit it was asked at, however far its branch moves meanwhile.
     let asked = asked.pinned(&scratch);

@@ -280,6 +280,14 @@ impl Asked {
         self.here.unsent || self.here.idle
     }
 
+    /// As asked with `--here`: what no builder takes builds here, as on a
+    /// machine that builds for itself.
+    #[must_use]
+    pub fn unsent_here(mut self) -> Asked {
+        self.here.unsent = true;
+        self
+    }
+
     /// Where the flake is when what's asked is checks whose passing is all
     /// that comes of them, so one that passed there needn't be built again:
     /// a GitHub flake at a whole commit, or a git tree here that's its

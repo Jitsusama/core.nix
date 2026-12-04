@@ -6889,6 +6889,35 @@ fn what_it_starts_is_marked_as_waiting_on_work_elsewhere() {
 }
 
 #[test]
+fn a_machine_that_builds_for_itself_builds_what_no_builder_took_here() {
+    // The net asks each of its builds of `there` with no `--here`, and on
+    // a machine with no builder lent it every one ended 75, built nowhere.
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("offload");
+    fs::create_dir(&offload).unwrap();
+    stand_ins(folder.path(), 255);
+    let given = folder.path().join("nix-was-given");
+
+    let ran = there(folder.path(), &offload);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "it built here unasked");
+
+    let config = folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let ran = there(folder.path(), &offload);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("no builder is lent, so this builds here"),
+        "{ran:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&given).unwrap(),
+        "build --no-link --max-silent-time 3600 -L --keep-going github:o/r/abc#checks.x.a\n"
+    );
+}
+
+#[test]
 fn with_no_builder_or_none_reached_it_builds_nothing_unless_asked_to_build_here() {
     // With no builder lent after midnight on 30 October, `there` built
     // here, beside every other build, at a load of 145.
