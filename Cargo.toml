@@ -73,7 +73,10 @@ unicode-script = "=0.5.9"
 # drawn as another team's or as an act is refused. Pinned exactly, as
 # each release moves its tables (this one's are Unicode 18's). A short is
 # worked out on the node that reads it and isn't sent, so nodes either
-# side of a bump only shorten a team's name differently. No crate here
+# side of a bump only shorten a team's name differently. A carry's
+# reason asks the same rules which of a script's marks its words are
+# spelt with, so a bump may move which marks carry's refusal.rs keeps as
+# written; check its samples whenever this moves. No crate here
 # says an Arabic letter's joining type, so the swarm's joining.rs writes
 # out those ArabicShaping-18.0.0.txt gives; check them against the same
 # version's ArabicShaping.txt whenever this moves, and the dashes the
@@ -95,13 +98,16 @@ unicode-segmentation = "=1.13.3"
 # How many of a terminal's cells a name or line takes, as Unicode's East
 # Asian Width and emoji presentation say: two for a wide character or an
 # emoji, none for a joiner or combining mark, so a table lines up in any
-# script on a terminal that draws by them. Pinned exactly, since two
-# places hold this release's widths: the swarm's `starts_a_cluster` keeps
-# its rules for joining an emoji to the one before it, which a cut settles
-# by too, and the joiner cap in `forage::one_line`, which PROTOCOL's
-# cleaning of `for` names, restarts where it gives a cell. Check both
-# whenever this moves, as nodes on either side of a bump would keep
-# different joiners. Both also ask `char::is_alphabetic`, whose tables
+# script on a terminal that draws by them. Pinned exactly, since three
+# places hold this release's widths: carry's refusal.rs counts what it
+# gives no cell as drawn in the cell before, and keeps an emoji's
+# selector only where it gives the emoji two; the swarm's
+# `starts_a_cluster` keeps its rules for joining an emoji to the one
+# before it, which a cut settles by too; and the joiner cap in
+# `forage::one_line`, which PROTOCOL's
+# cleaning of `for` names, restarts where it gives a cell. Check all
+# three whenever this moves, as nodes on either side of a bump would
+# keep different joiners. All also ask `char::is_alphabetic`, whose tables
 # come with the Rust toolchain, so a toolchain bump is a reason to check
 # them too.
 unicode-width = "=0.2.3"
