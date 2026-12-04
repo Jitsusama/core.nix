@@ -393,6 +393,19 @@ mod tests {
         }
     }
 
+    /// A whole suite failing stays out of the bad value class, as its words
+    /// are said of timeouts and errors too: the harness's 3 December case,
+    /// a host with no /tmp failing every test at setup, is unfolded still.
+    #[test]
+    fn a_whole_suite_failing_is_no_bad_value() {
+        let said = "a host with no /tmp fails the whole suite at setup";
+        assert_eq!(
+            fold(said),
+            format!("{UNFOLDED}{said}"),
+            "a whole suite failing was folded, though timeouts and errors say it too"
+        );
+    }
+
     /// A whole word still folds beside punctuation, a word ending inside
     /// a longer one folds as before, and a narrow class comes before a
     /// broad one sharing its words.

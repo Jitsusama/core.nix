@@ -50,7 +50,7 @@ pub fn quest(readme: &str) -> Option<Quest> {
     let bare = |key| field(front, key).map(|v| v.trim_matches(['"', '\'']));
     let text = |key| bare(key).unwrap_or_default().to_owned();
     Some(Quest {
-        id: field(front, "id")?.to_owned(),
+        id: bare("id")?.to_owned(),
         realm: text("realm"),
         status: text("status"),
         priority: text("priority"),
@@ -430,7 +430,7 @@ fn unrun(
             })
             .collect()
     };
-    let holds = |q: &Quest| of(q).iter().any(|c| c.runs(now) || c.parked());
+    let runs = |q: &Quest| of(q).iter().any(|c| c.runs(now));
     let (mut never, mut ended, mut parked) = (Vec::new(), Vec::new(), Vec::new());
     for q in quests.iter().filter(|q| {
         q.status == "active"
@@ -438,7 +438,7 @@ fn unrun(
             && realms.contains(q.realm.as_str())
     }) {
         let of_quest = of(q);
-        if of_quest.iter().any(|c| c.runs(now)) || carried(q, quests, &holds, CARRIED_DEPTH) {
+        if of_quest.iter().any(|c| c.runs(now)) || carried(q, quests, &runs, CARRIED_DEPTH) {
             continue;
         }
         let named = short_id(&q.id);
@@ -469,18 +469,19 @@ fn unrun(
 /// successors rarely passes two, and a bound keeps a parent cycle finite.
 const CARRIED_DEPTH: usize = 8;
 
-/// Whether a cell `holds` a sidequest beneath `quest`, through active,
+/// Whether a cell `runs` a sidequest beneath `quest`, through active,
 /// moving sidequests of its own realm alone. A room successor starts on a
 /// sidequest under the quest it carries on, while the old seat lives, and
 /// the node names the sidequest as its quest: at 16:11 on 3 December
 /// KP0L6A's, V6XBU7's and D9TU7M's quests read as every cell ended, each
-/// with a live successor one level down. A parked successor holds it too,
-/// as its sidequest is judged on its own line, parked past its start. A
-/// subquest is work of its own, so its cell carries only itself; a
-/// concluded or benched sidequest's lingering cell carries nothing, as an
-/// idle cell outlives its quest's work. A parent is matched by its short
-/// id, as a short-minted sidequest may name it.
-fn carried(quest: &Quest, quests: &[Quest], holds: &dyn Fn(&Quest) -> bool, depth: usize) -> bool {
+/// with a live successor one level down. A parked successor carries
+/// nothing, as a parked cell beside an ended one doesn't on a quest of
+/// its own, since a park with no dated step is named on no line and would
+/// hide both. A subquest is work of its own, so its cell carries only
+/// itself; a concluded or benched sidequest's lingering cell carries
+/// nothing, as an idle cell outlives its quest's work. A parent is
+/// matched by its short id, as a short-minted sidequest may name it.
+fn carried(quest: &Quest, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth: usize) -> bool {
     let beneath = |s: &&Quest| {
         s.sidequest
             && s.status == "active"
@@ -494,7 +495,7 @@ fn carried(quest: &Quest, quests: &[Quest], holds: &dyn Fn(&Quest) -> bool, dept
         && quests
             .iter()
             .filter(beneath)
-            .any(|s| holds(s) || carried(s, quests, holds, depth - 1))
+            .any(|s| runs(s) || carried(s, quests, runs, depth - 1))
 }
 
 /// How long after a pi host starts the node may still be missing its
@@ -738,19 +739,20 @@ pub(super) mod tests {
         );
         for q in ["", "\"", "'"] {
             let side = quest(&format!(
-                "---\nid: QEST-2\nkind: {q}sidequest{q}\nparent: {q}QEST-1{q}\n\
+                "---\nid: {q}QEST-2{q}\nkind: {q}sidequest{q}\nparent: {q}QEST-1{q}\n\
                  status: {q}active{q}\npriority: {q}driving{q}\nrealm: {q}work{q}\n---\n"
             ))
             .expect("a quest");
             assert_eq!(
                 (
+                    side.id.as_str(),
                     side.sidequest,
                     side.parent.as_deref(),
                     side.status.as_str(),
                     side.priority.as_str(),
                     side.realm.as_str(),
                 ),
-                (true, Some("QEST-1"), "active", "driving", "work"),
+                ("QEST-2", true, Some("QEST-1"), "active", "driving", "work"),
                 "a sidequest's fields weren't read bare when quoted with {q:?}"
             );
         }
@@ -843,7 +845,8 @@ pub(super) mod tests {
                 q.priority = "bench".to_owned();
                 q
             },
-            // A successor parked on its sidequest holds it, judged there.
+            // A successor parked on its sidequest carries nothing, as on a
+            // quest of its own, so a park naming no date hides neither.
             quest_of("PPPPPP", "active", "driving", None),
             under("QQQQQQ", "PPPPPP", true),
         ];
@@ -859,10 +862,12 @@ pub(super) mod tests {
                 "MMMMMM active, every cell ended · ORCH",
                 "NNNNNN active, every cell ended · ORCH",
                 "HHHHHH driving, every cell ended · ORCH",
+                "PPPPPP driving, every cell ended · ORCH",
             ],
-            "a quest a sidequest's live or parked cell holds, one or two deep or by a \
-             short id, counted, or one a subquest's, an ended, concluded, benched or other \
-             realm's sidequest's cell runs didn't, or a parent cycle didn't end"
+            "a quest a sidequest's live cell carries, one or two deep or by a short id, \
+             counted, or one a subquest's, an ended, concluded, benched or other realm's \
+             sidequest's cell runs or a parked successor holds didn't, or a parent cycle \
+             didn't end"
         );
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
