@@ -201,7 +201,7 @@ fn unseen(error: &Value, why: &str, through: Through) -> String {
         Through::Gh => "gh's sign-in",
     };
     if error["type"].as_str() == Some("NOT_FOUND") {
-        format!("{UNREADABLE}: {asker} can't see it, or it's gone")
+        format!("{UNREADABLE}: {asker} {UNSEEN}")
     } else {
         format!("{UNREADABLE}: {why}")
     }
@@ -463,6 +463,10 @@ impl Seen {
 
 /// How a repository no way could read is said, wherever it's shown.
 pub const UNREADABLE: &str = "not readable here";
+
+/// How a repository's unreadable reason ends when its asker can't see it:
+/// it stays so until a person changes what the asker sees.
+pub const UNSEEN: &str = "can't see it, or it's gone";
 
 /// A token GitHub is asked with, from the broker or gh. It says nothing
 /// of itself where it's printed, and leaves only as a request's header.

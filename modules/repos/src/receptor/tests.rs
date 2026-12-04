@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::github::SCHEMA;
+use crate::github::{SCHEMA, UNREADABLE, UNSEEN};
 use crate::model::{Change, Checks, ChecksState, GitHubChange, Review};
 
 const NOW: u64 = 1_800_000_000;
@@ -172,6 +172,38 @@ fn it_reads_quiet_at_none_and_failing_while_a_realms_repository_went_unread() {
         states,
         [State::Quiet, State::Quiet, State::Failing],
         "a realm's repository unread, or another realm's, was judged wrong"
+    );
+}
+
+#[test]
+fn a_repository_its_asker_cant_see_is_left_out_and_silences_no_other() {
+    let owners = Owners::of(DECLARED, "work");
+    let unseen = format!("github:kestrel-co/gone: {UNREADABLE}: GitHub's App {UNSEEN}");
+    let asking = numbered(
+        "kestrel-co/tool",
+        12,
+        change("asking", NOW - 60, &["jsama"]),
+    );
+    let read = [("github:kestrel-co/tool", vec![asking])];
+    assert_eq!(
+        told(&seen(&read, &[&unseen]), &owners, &login(), NOW).state,
+        State::Reading,
+        "a repository the App can't see read as a refresh that failed"
+    );
+    let said: Vec<String> = receptor("/nix/store/x-mycelium/bin/mycelium")
+        .arguments(&seen(&read, &[&unseen]), NOW, 4242)
+        .into_iter()
+        .map(|word| word.into_string().expect("words"))
+        .collect();
+    assert!(
+        said.contains(&"kestrel-co/tool#12".to_owned()),
+        "it silenced the review asked in a repository that was read: {said:?}"
+    );
+    let refused = "github:kestrel-co/other: not readable here: GitHub refused the query";
+    assert_eq!(
+        told(&seen(&read, &[&unseen, refused]), &owners, &login(), NOW).state,
+        State::Failing,
+        "a repository refused beside it still reads failing"
     );
 }
 
