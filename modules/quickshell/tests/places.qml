@@ -910,7 +910,8 @@ QtObject {
         const asked = id => ({ one: { id } });
         expect("handed over again while queued or begun, it isn't asked twice",
             Reopening.queuedOnce([asked("q1"), asked("q2")], [asked("q2"), asked("q3"), asked("q4")],
-                ["q4"]).map(entry => entry.one.id), ["q1", "q2", "q3"]);
+                ["q4"], { begun: {}, handedBack: {} }).map(entry => entry.one.id),
+            ["q1", "q2", "q3"]);
         // What Reopen Them All's lists find gone, counted by the walk
         // Sessions joins each to: its own while it may still find one of
         // its tally's folders gone, else one of the list's own. Each
@@ -1116,11 +1117,11 @@ QtObject {
             startedAt: 1200 } }, changed: 1300 },
             { presence: { session: "s-b", owner: staleOwner }, changed: 2500 }];
         expect("one whose pi started since it was begun and ended goes, a stale one stays",
-            Reopening.seenEnded(begunOnes, endedHere), { "s-b": 2000 });
+            Reopening.seenEnded(begunOnes, endedHere, {}), { "s-b": 2000 });
         expect("with none ended since, the marks are the same object",
-            Reopening.seenEnded(begunOnes, endedHere.slice(1)) === begunOnes, true);
+            Reopening.seenEnded(begunOnes, endedHere.slice(1), {}) === begunOnes, true);
         expect("one whose presence names no start keeps its mark",
-            Reopening.seenEnded(begunOnes, [{ presence: { session: "s-a" } }]) === begunOnes,
+            Reopening.seenEnded(begunOnes, [{ presence: { session: "s-a" } }], {}) === begunOnes,
             true);
         // One in pi's host names the host as its owner, which started long
         // before, so its pi's start is when the host opened the conversation.
@@ -1129,11 +1130,11 @@ QtObject {
             hosted: Object.assign({ host: "work-background", conversation: "s-a" },
                 opened === undefined ? {} : { openedAt: opened }) }, changed: 1300 }];
         expect("a hosted one whose host opened it since it was begun and ended goes",
-            Reopening.seenEnded(begunOnes, closedHosted(1200)), { "s-b": 2000 });
+            Reopening.seenEnded(begunOnes, closedHosted(1200), {}), { "s-b": 2000 });
         expect("one its host opened before it was begun stays",
-            Reopening.seenEnded(begunOnes, closedHosted(900)) === begunOnes, true);
+            Reopening.seenEnded(begunOnes, closedHosted(900), {}) === begunOnes, true);
         expect("one naming no opening keeps its mark, its host started before it",
-            Reopening.seenEnded(begunOnes, closedHosted(undefined)) === begunOnes, true);
+            Reopening.seenEnded(begunOnes, closedHosted(undefined), {}) === begunOnes, true);
         // An ask to begin one meets what's begun and being begun: the walk's
         // own is only the one whose folder it looks for, since it's marked
         // once found, so one it began that has since run or ended may be
@@ -1175,6 +1176,18 @@ QtObject {
         expect("a hosted closing leaves the mark of one given back to the walk",
             Reopening.seenEnded(begunOnes, closedHosted(1200), givenOnes.handedBack) === begunOnes,
             true);
+        // The decider hands back only the mark its ask set: still standing,
+        // that one; gone as its host's pi closed, a fresh one, so a second
+        // hand-over is still left alone; replaced by a begin since, none.
+        expect("a give-back hands the walk the mark its ask set",
+            Reopening.handingBack({ begun: begunOnes, handedBack: {} }, "s-a", 1000, 2500),
+            { begun: begunOnes, handedBack: { "s-a": 1000 } });
+        expect("one whose mark went is marked again and handed that",
+            Reopening.handingBack({ begun: { "s-b": 2000 }, handedBack: {} }, "s-a", 1000, 2500),
+            { begun: { "s-b": 2000, "s-a": 2500 }, handedBack: { "s-a": 2500 } });
+        expect("one marked again by a begin since is handed nothing",
+            Reopening.handingBack({ begun: { "s-a": 1800 }, handedBack: { "s-a": 900 } }, "s-a",
+                1000, 2500), { begun: { "s-a": 1800 }, handedBack: {} });
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions

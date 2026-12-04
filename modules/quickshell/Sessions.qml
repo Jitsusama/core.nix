@@ -1883,7 +1883,7 @@ Singleton {
             return;
         root.lookedFor(one.id);
         root.markBegun(one.id);
-        deciding.createObject(root, { one, gone });
+        deciding.createObject(root, { one, gone, askedMark: root.begunAt[one.id] });
     }
 
     // What asks whether a session the harness starts afresh runs in one of
@@ -2029,6 +2029,8 @@ Singleton {
 
             required property var one
             required property var gone
+            // The mark its ask set, the one alone it may hand back.
+            required property var askedMark
             property bool opening: false
             property bool settled: false
             property string last: ""
@@ -2050,12 +2052,11 @@ Singleton {
                         : way === "late" ? "said nothing in time" : "failed"));
                 // Its mark stays as its decider gives it back, so a second
                 // hand-over before the walk begins it leaves it alone, and
-                // only the walk is let past it. One whose mark went as its
-                // host's pi closed is marked again, held for the walk too.
-                if (typeof root.begunAt[one.id] !== "number")
-                    root.markBegun(one.id);
-                root.handedBack = Object.assign({}, root.handedBack,
-                    { [one.id]: root.begunAt[one.id] });
+                // only the walk is let past it (Reopening.handingBack).
+                const given = Reopening.handingBack({ begun: root.begunAt,
+                    handedBack: root.handedBack }, one.id, askedMark, Date.now());
+                root.begunAt = given.begun;
+                root.handedBack = given.handedBack;
                 root.decidedWindow(one.id);
                 root.reopenAll([Object.assign({}, one, stayed)], gone);
             }
@@ -2108,6 +2109,11 @@ Singleton {
             return;
         }
         reopening.queue = reopening.queue.slice(1);
+        // Its give-back, if any, is judged as it stood and spent as the
+        // walk takes it up, begun or not, so none outlasts its turn.
+        const turnHeld = { begun: root.begunAt, handedBack: root.handedBack };
+        if (next.one.id in root.handedBack)
+            root.handedBack = Reopening.without(root.handedBack, [next.one.id]);
         if (next.one.hosted === true) {
             reopenViewer(next);
             return;
@@ -2129,8 +2135,7 @@ Singleton {
             reopenNext();
             return;
         }
-        if (!Reopening.walkBegins(next.one, { begun: root.begunAt, handedBack: root.handedBack },
-            Date.now())) {
+        if (!Reopening.walkBegins(next.one, turnHeld, Date.now())) {
             root.leftAlone(next.one.id, "reopened");
             reopenNext();
             return;
@@ -2146,9 +2151,6 @@ Singleton {
         if (found.as === "stale")
             console.info(`sessions: ${next.one.id}'s hosted presence is stale, since `
                 + `${found.session.presence.owner.host} doesn't list it, so it's reopened`);
-        // Its give-back is spent as the walk begins it.
-        if (next.one.id in root.handedBack)
-            root.handedBack = Reopening.without(root.handedBack, [next.one.id]);
         reopening.begun.push(next.one.id);
         reopening.looking = next;
         lookFor([next.one.cwd], there => {

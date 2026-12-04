@@ -191,6 +191,8 @@ ShellRoot {
             root.leftBegun[4] === "s-twice reopened", JSON.stringify(root.leftBegun));
         Expect.expect("the one handed back is begun once, by the walk",
             spawned("s-stayed").length === 1, Niri.spawns.join("\n"));
+        Expect.expect("and its give-back is spent as the walk takes it up",
+            Object.keys(Sessions.handedBack).length === 0, JSON.stringify(Sessions.handedBack));
         Expect.expect("the config says sessions start in pi's host", Sessions.startsHosted, "");
         Sessions.start("QEST-HOSTED", root.folder, true, "Kelp Harbour");
         Sessions.start("QEST-AWAY", root.folder, false);

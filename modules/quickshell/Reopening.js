@@ -230,8 +230,25 @@ function walkBegins(one, held, now) {
 // let a later begin's mark pass as given back, and any begin since,
 // which marks it afresh, holds it again.
 function givenBack(held, id) {
-    const back = held.handedBack?.[id];
+    const back = held.handedBack[id];
     return typeof back === "number" && back === held.begun?.[id];
+}
+
+// What `held` becomes as the spawn decider gives `id` back to open in a
+// window, `asked` being the mark its ask set: that mark, still standing,
+// is handed to the walk; gone, as when its host's pi closed, it's marked
+// again at `now` and that is, so a second hand-over meanwhile is left
+// alone too; replaced, by a begin since, nothing is, as that begin is
+// opening it and the walk passing its mark would begin a second pi
+// (1OGSE7's round on #8055).
+function handingBack(held, id, asked, now) {
+    const mark = held.begun?.[id];
+    if (typeof mark === "number" && mark !== asked) {
+        return { begun: held.begun, handedBack: without(held.handedBack, [id]) };
+    }
+    const back = typeof mark === "number" ? mark : now;
+    return { begun: Object.assign({}, held.begun, { [id]: back }),
+        handedBack: Object.assign({}, held.handedBack, { [id]: back }) };
 }
 
 // `begun` without those whose pi now says it runs here among `running`,
@@ -261,7 +278,7 @@ function seenRunning(begun, running, listed) {
 // (givenBack, with `handedBack`): whatever closed, the walk is yet to
 // begin it, and a second hand-over meanwhile would ask the decider again
 // (1OGSE7's round on #8054). The same object when none has.
-function seenEnded(begun, ending, handedBack = {}) {
+function seenEnded(begun, ending, handedBack) {
     const ids = Object.keys(begun ?? {})
         .filter(id => !givenBack({ begun, handedBack }, id));
     return without(begun, ids.filter(id => ending.some(entry =>
@@ -388,7 +405,7 @@ function notedAway(awayFrom, away, id) {
 // One its decider gave back since (givenBack, with `held`) is joined
 // though the walk began it once before, as the decider has said it
 // opens: dropped, it would open nowhere, its mark refusing it again.
-function queuedOnce(queue, more, begun, held = {}) {
+function queuedOnce(queue, more, begun, held) {
     const asked = new Set(queue.map(entry => entry.one.id)
         .concat(begun.filter(id => !givenBack(held, id))));
     return queue.concat(more.filter(entry => !asked.has(entry.one.id)));
