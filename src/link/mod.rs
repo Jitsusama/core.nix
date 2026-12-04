@@ -605,8 +605,9 @@ async fn run_paced(
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
                 }
-                share = end.outbox.next() => match share {
-                    Ok(say) => send(&mut writing, &Frame::Share(say)).await,
+                next = end.outbox.next() => match next {
+                    Ok(outbox::Next::Goes(frame)) => send(&mut writing, &frame).await,
+                    Ok(outbox::Next::Read(wanted)) => end.read(wanted, &mut writing).await,
                     Err(error) => Err(error),
                 },
                 gathered = changes.gathered() => match gathered {
@@ -2067,6 +2068,11 @@ impl<S: Store> End<S> {
             // Made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
             Frame::Ended { session } => self.hear_ended(&session)?,
+            // A paced end reads a file asked for in its turn, not as it
+            // is asked ([`Self::read`]).
+            Frame::Share(Say::Want { quest, file, at }) if self.outbox.paced() => {
+                self.outbox.ask(outbox::Wanted { quest, file, at });
+            }
             Frame::Share(say) => {
                 self.share(move |exchange| exchange.hear(say), writing)
                     .await?;
@@ -2437,7 +2443,7 @@ impl<S: Store> End<S> {
             let _ = ask.answer.send(Ok(Response::Running {
                 machine: self.other.clone(),
             }));
-            return send(writing, &Frame::Run { ask: id, run }).await;
+            return self.say(Frame::Run { ask: id, run }, writing).await;
         }
         if let Asked::Lend(lend, asker) = ask.asked {
             self.runs
@@ -2447,7 +2453,7 @@ impl<S: Store> End<S> {
             let _ = ask.answer.send(Ok(Response::Running {
                 machine: self.other.clone(),
             }));
-            return send(writing, &Frame::Lend { ask: id, lend }).await;
+            return self.say(Frame::Lend { ask: id, lend }, writing).await;
         }
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
@@ -2475,7 +2481,40 @@ impl<S: Store> End<S> {
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };
+        self.say(frame, writing).await
+    }
+
+    /// Says `frame` in its turn: at once, or, where a file said before it
+    /// still waits on the pace, once that has gone, as the link's loop
+    /// sends what its outbox keeps. What this end asks of the other goes
+    /// this way, since a carried session's start must find the shares
+    /// said before it written; until 4 December 2026 an ask went ahead of
+    /// a file waiting on its pace. What may go ahead of shares
+    /// ([`jumps_shares`]) is sent, not said.
+    async fn say(
+        &mut self,
+        frame: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.outbox.keeps(&frame) {
+            self.outbox.keep(frame);
+            return Ok(());
+        }
         send(writing, &frame).await
+    }
+
+    /// Reads a file the other end asked for, now that all said before it
+    /// has gone, and says it: as it stands now, and only if this end
+    /// still shares it with the other, as the exchange judges any ask.
+    async fn read(
+        &mut self,
+        wanted: outbox::Wanted,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let outbox::Wanted { quest, file, at } = wanted;
+        let want = Say::Want { quest, file, at };
+        self.share(move |exchange| exchange.hear(want), writing)
+            .await
     }
 
     /// Hands what the run or lend asked of the other machine as `ask`
@@ -2640,7 +2679,13 @@ impl<S: Store> End<S> {
             }
             RunSaid::Hands(handed) => Frame::Hands(handed),
         };
-        let sent = send(writing, &frame).await;
+        // What stops a run or a lend keeps its place behind the ask that
+        // began it, which may still wait behind a file.
+        let sent = if jumps_shares(&frame) {
+            send(writing, &frame).await
+        } else {
+            self.say(frame, writing).await
+        };
         // Told only once it went through: one that didn't, or that a stop
         // dropped still queued, lets its sender go untold.
         if sent.is_ok()
@@ -3878,11 +3923,7 @@ impl<S: Store> End<S> {
                 // kept for the link's loop to send as the pace lets it,
                 // so the link's other work goes on meanwhile.
                 for say in says {
-                    if self.outbox.keeps(&say) {
-                        self.outbox.keep(say);
-                    } else {
-                        send(writing, &Frame::Share(say)).await?;
-                    }
+                    self.say(Frame::Share(say), writing).await?;
                 }
             }
             Err(error) => said!(

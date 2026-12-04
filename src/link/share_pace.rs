@@ -41,13 +41,29 @@
 //! link's loop once the pace lets it go, so the link's other words, its
 //! messages, its answers and its machine each keep, go meanwhile. A
 //! share that carries no file goes at once, but for one said after a
-//! file still waiting, which keeps its place behind it.
+//! file still waiting, which keeps its place behind it, as does what
+//! this end asks of the other: a carried session's start must find the
+//! shares said before it written.
+//!
+//! A paced link reads one file's bytes at a time. Until 4 December 2026
+//! it read each file as it was asked for and kept the body until its
+//! turn, so a link asked for a thousand pieces held 64 MiB of them, and
+//! sent each as it stood when asked, however long ago. Now the outbox
+//! keeps the ask, and the file is read once all said before it has
+//! gone: as it stands then, and only if this end still shares it. Where
+//! a link's ask after the person hasn't come back [`ANSWER_HOLDS_FOR`]
+//! and a second more, the piece waiting on it goes without, so a pace
+//! that can't answer never holds a link's shares for good.
 //!
 //! A file crosses a piece to a frame because the other end asks for it
-//! by place. An end from before pieces asks for a file with no place,
-//! and is sent it whole in one frame, whatever its size: the frame is
-//! counted, so what follows waits out its bytes, but it isn't split, so
-//! it goes as fast as the link takes it. Every end since asks by place.
+//! by place. Which way is the asker's choice: an end that asks for a
+//! file with no place, as one from before pieces does, is sent it whole
+//! in one frame, whatever its size. The frame is counted, so what
+//! follows waits out its bytes, but it isn't split, so it goes as fast
+//! as the link takes it. So the pace holds against an end that asks as
+//! every end since pieces does, and the ends a node links are trusted
+//! to: they are the person's own machines, which could as well ask for
+//! every file at once.
 //!
 //! The allowance is the node process's, set once as it starts, since its
 //! links are tasks of that one process and the line is one line. A link
