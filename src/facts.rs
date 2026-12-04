@@ -1696,10 +1696,17 @@ mod tests {
                 .expect("its queue says its room")
                 .io_full_minute
         };
+        let before = crate::lines::said().len();
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice"]}"#),
             Some(2.2),
             "the group it names, not the machine its capped survey stalls"
+        );
+        assert!(
+            !crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("of the groups a ceiling reads")),
+            "and a group that reads is said on no line"
         );
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1}"#),
@@ -1718,7 +1725,7 @@ mod tests {
             (r#"["hot.slice", "gone.slice"]"#, 9.6, none),
             (r#"["agents.slice", "/agents.slice"]"#, 8.5, rooted),
             (r#"["agents.slice", "../agents.slice"]"#, 8.5, rooted),
-            (r#"["agents.slice", 1]"#, 8.5, rooted),
+            (r#"["agents.slice", 1]"#, 8.5, "that aren't names"),
         ] {
             let before = crate::lines::said().len();
             assert_eq!(
@@ -1733,6 +1740,12 @@ mod tests {
                     .iter()
                     .any(|line| line.contains(said)),
                 "{groups} is said on the log as one that {said}"
+            );
+            assert!(
+                !crate::lines::said()[before..]
+                    .iter()
+                    .any(|line| line.contains(r#"[""]"#)),
+                "{groups} is said as written, never as a group naming none"
             );
         }
         std::fs::remove_file(sources.procs.join("pressure").join("io")).expect("removed");

@@ -1861,15 +1861,16 @@ mod tests {
             let read = lively(serde_json::json!({"cpu": 28, part: 100}));
             assert_eq!(crate::lines::said().len(), before, "100 is a percent");
             let read_past = lively(serde_json::json!({"cpu": 28, part: 150}));
+            let read_just_past = lively(serde_json::json!({"cpu": 28, part: 100.5}));
             let of = |lively: &Lively| match part {
                 "cpu" => Some(lively.cpu),
                 "memory_full" => lively.memory_full,
                 _ => lively.io_full,
             };
             assert_eq!(
-                (of(&read), of(&read_past)),
-                (Some(100), Some(0)),
-                "a {part} of 150 reads as 0, the strictest"
+                (of(&read), of(&read_past), of(&read_just_past)),
+                (Some(100), Some(0), Some(0)),
+                "a {part} of 150 or 100.5 reads as 0, the strictest"
             );
             assert!(crate::lines::said().len() > before, "said on the log");
         }
@@ -1901,16 +1902,19 @@ mod tests {
     fn groups_to_read_disk_pressure_from_in_another_shape_read_the_machines_too() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
-        for (groups, read_as) in [
-            (r#""agents.slice""#, &[][..]),
-            ("[1]", &[""][..]),
+        let (list, names) = ("aren't a list", "that aren't names");
+        for (groups, read_as, said) in [
+            (r#""agents.slice""#, &[][..], Some(list)),
+            ("[1]", &[""][..], Some(names)),
             (
                 r#"["agents.slice", {"agents": 1}]"#,
                 &["agents.slice", ""][..],
+                Some(names),
             ),
-            (r#"{"agents": 1}"#, &[][..]),
-            ("null", &[][..]),
+            (r#"{"agents": 1}"#, &[][..], Some(list)),
+            ("null", &[][..], None),
         ] {
+            let before = crate::lines::said().len();
             fs::write(
                 &file,
                 format!(
@@ -1935,11 +1939,35 @@ mod tests {
                 ),
                 "groups of {groups} read its disks with the machine's, the rest standing"
             );
+            let lines = crate::lines::said();
+            assert!(
+                said.is_none_or(|said| lines[before..].iter().any(|line| line.contains(said))),
+                "groups of {groups} are said on the log as ones that {said:?}"
+            );
         }
+        // However many groups aren't names, a read says them in one line.
+        fs::write(
+            &file,
+            r#"{"reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "kept_lively": {"cpu": 28, "io_full_from": [{"g": "zq7"}, {"g": "zq7"}, 7]}}"#,
+        )
+        .expect("written");
+        let before = crate::lines::said().len();
+        read(&file).expect("it reads");
+        let said = crate::lines::said();
+        assert_eq!(
+            said[before..]
+                .iter()
+                .filter(|line| line.contains("zq7"))
+                .count(),
+            1,
+            "one line: {:?}",
+            &said[before..]
+        );
     }
 
     #[test]
-    fn a_pressure_ceiling_not_a_whole_percent_reads_as_the_whole_one_under_it() {
+    fn a_pressure_ceiling_in_another_shape_reads_as_a_stricter_whole_percent() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
         let lively_of = |said: &str| {
@@ -1963,6 +1991,7 @@ mod tests {
                 (r#""3""#, Some(0)),
                 ("-1", Some(0)),
                 ("280", Some(0)),
+                ("100.5", Some(0)),
                 ("null", None),
             ] {
                 let lively = lively_of(&format!(

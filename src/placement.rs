@@ -3162,6 +3162,28 @@ pub(crate) mod tests {
         }
     }
 
+    // A memory ceiling read as strictly as it can be, every byte, is said in
+    // a reason as that, never as a count of MiB no machine has.
+    #[test]
+    fn a_ceiling_held_to_every_byte_says_so_in_its_reason() {
+        let room = machine("kestrel", "linux", 8, &[]).room.expect("a room");
+        let why = past_lively(
+            &Lively {
+                cpu: 100,
+                memory_available: Some(u64::MAX),
+                memory_full: None,
+                io_full: None,
+                io_full_from: Vec::new(),
+            },
+            &room,
+        )
+        .expect("past it");
+        assert!(
+            why.contains("every byte") && !why.contains(&(u64::MAX >> 20).to_string()),
+            "{why}"
+        );
+    }
+
     // Read part by part, a misshapen part holds a machine to no less than
     // the figure it says, or than the one meant where it says none, and
     // keeps the rest of its ceiling: whatever its room, it is past
@@ -3223,6 +3245,8 @@ pub(crate) mod tests {
                 json!(-1),
                 json!(-0.5),
                 json!(1e30),
+                json!(100.5),
+                json!(280.5),
                 json!("28"),
                 json!(true),
                 json!([28]),
@@ -3233,15 +3257,22 @@ pub(crate) mod tests {
                 let before = crate::lines::said().len();
                 let lively = read(said);
                 assert!(
-                    crate::lines::said().len() > before,
-                    "a {part} of {misshapen} is said on the log"
+                    crate::lines::said()[before..]
+                        .iter()
+                        .any(|line| line.contains(&format!("ceiling's {part} "))),
+                    "a {part} of {misshapen} is said on the log by name"
                 );
                 assert_eq!(
                     without(&lively, part),
                     without(&meant, part),
                     "a {part} of {misshapen} keeps the rest of the ceiling"
                 );
-                let most = misshapen.as_f64().unwrap_or(figure);
+                // A percent past 100 turns its part off, so it holds no
+                // less than the figure meant.
+                let most = misshapen
+                    .as_f64()
+                    .filter(|most| part == "memory_available" || *most <= 100.0)
+                    .unwrap_or(figure);
                 for (room, available) in &rooms {
                     let ought = past_lively(&without(&meant, part), room).is_some()
                         || passes(part, most, room, *available);
