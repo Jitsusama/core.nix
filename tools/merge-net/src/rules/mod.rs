@@ -1,7 +1,11 @@
 //! Which changes run their VM tests before they merge: `must-run.txt`
 //! names each area, the paths that are it and the tests it runs. Beside
-//! it, which lock changes may leave the lock's area untouched (`lock`).
+//! it, which lock changes may leave the lock's area untouched (`lock`),
+//! and whether a `needs` that was asked still speaks for a change once
+//! main's lists have moved (`heard`, `agree`).
 
+pub mod agree;
+pub mod heard;
 pub mod lock;
 
 use crate::watch::Changed;
@@ -9,6 +13,14 @@ use crate::watch::Changed;
 /// The areas, as `must-run.txt` holds them, built into the program so it
 /// answers the same on any branch it was built from.
 const MUST_RUN: &str = include_str!("../../must-run.txt");
+
+/// Where the repository keeps the list, for reading main's.
+pub const LIST: &str = "tools/merge-net/must-run.txt";
+
+/// The list this program was built with, as its file held it.
+pub fn built_in() -> &'static str {
+    MUST_RUN
+}
 
 /// An area whose changes run their VM tests before merging.
 #[derive(Debug, PartialEq, Eq)]
@@ -136,6 +148,18 @@ pub fn first(
 
 /// How an area's path names a check that moved rather than a file.
 const CHECK: &str = "check:";
+
+/// How an area's path names a flake input whose lock moved alone, let
+/// through by `lock-after.txt`, rather than a file.
+const LOCK_OF: &str = "lock:";
+
+/// What a lock moving `input` alone touches the areas as: until
+/// 4 December a lock let through touched nothing, and a mycelium bump
+/// that redrew the window a person types in merged with the one VM test
+/// that says so left for the net, which failed it six runs of six.
+pub fn lock_of(input: &str) -> String {
+    format!("{LOCK_OF}{input}")
+}
 
 /// What `changed-checks` is asked to say moved from `base`. Sent to a
 /// builder, as `nix-offload there --run` sets `elsewhere`, it compares

@@ -373,7 +373,10 @@
   # says when one matches nothing, and a file moved from under one would
   # quietly drop its VM tests from the net or its ignores from ruff, the
   # next file to take its name would go unlinted, and a script would read
-  # the file it meant to leave out. It's given the files' paths, not what
+  # the file it meant to leave out. The VM tests an area runs are held to
+  # the checks' names the same way, since a renamed test would quietly stop
+  # running before a merge, and an area naming a flake input to the inputs
+  # lock-after.txt lets move alone. It's given the files' paths, not what
   # they hold, the checks' names, which an area naming a check matches, and
   # each file's ripgrep exclusions, read from it here, so only a file added,
   # moved or removed, or an exclusion changed, runs it again. It reads
@@ -560,6 +563,21 @@
           "tests/x.py"
           "y/x"
         ];
+        # A list of areas whose files moved away, whose check and whose VM
+        # test were renamed, and whose input lock-after.txt doesn't hold,
+        # beside a file, an input and a test that are there, and `there`,
+        # which names no test.
+        mustRun = [
+          "# A comment's gone/* => vm-gone says nothing."
+          "moved: gone/* flake.nix => vm-moved-* there"
+          "a check: check:gone-* check:vm-moved-* => vm-gone"
+          "a lock: lock:gone lock:kept => vm-moved-here"
+        ];
+        checks = [ "vm-moved-here" ];
+        lockAfter = [
+          "# gone"
+          "kept"
+        ];
         # Each spelling ripgrep takes, and some it takes that this can't read.
         # Kept in Nix because it's text the check reads and never runs, its
         # splices keeping its exclusions out of this file's own reading.
@@ -633,9 +651,29 @@
         # a flag not starting a word, another command's flag and a code span
         # say nothing.
         said =
+          # The list of areas first: a path, a check, an input and a test
+          # that name nothing, each said once.
+          [
+            (
+              "tools/merge-net/must-run.txt names gone/*, which matches no file: point it at "
+              + "where the area's files are now, or the net stops running its VM tests."
+            )
+            (
+              "tools/merge-net/must-run.txt names check:gone-*, which matches no check: point "
+              + "it at the check's name now, or the net stops running its VM tests."
+            )
+            (
+              "tools/merge-net/must-run.txt names lock:gone, an input lock-after.txt lets no "
+              + "lock move alone for: name an input that list holds, or take the area off."
+            )
+            (
+              "tools/merge-net/must-run.txt runs vm-gone, which matches no check: point it at "
+              + "the VM test's name now, or its area stops running it before a merge."
+            )
+          ]
           # Past a comment line ending in a `\`, the file gone, a * that stops
           # at a slash, a folder that's only a file, a name in another case.
-          map stale [
+          ++ map stale [
             "gone/c.js"
             "modules/spotify/backs-out.js"
             "modules/*.js"
@@ -718,6 +756,16 @@
           ++ map stale [ "gone/v.js" ];
       };
       written = name: lines: pkgs.writeText name (lib.concatLines lines);
+      # The made-up tree's files, in the order the check takes them.
+      madeUpFiles = lib.concatStringsSep " " [
+        (written "made-up-must-run" madeUp.mustRun)
+        "/dev/null"
+        "/dev/null"
+        (written "made-up" madeUp.paths)
+        (written "made-up-checks" madeUp.checks)
+        (written "made-up-left-out" (leftOut "t.nix" madeUp.script))
+        (written "made-up-lock-after" madeUp.lockAfter)
+      ];
     in
     # A reading that found nothing would pass every tree.
     assert lib.assertMsg (here != [ ]) (
@@ -741,9 +789,8 @@
       ${check} ${../../tools/merge-net/must-run.txt} ${../../ruff.toml} \
         ${written "unread" formatterExcludes} ${written "paths" paths} \
         ${written "checks" (lib.attrNames self.checks.x86_64-linux)} \
-        ${written "left-out" here}
-      if ${check} /dev/null /dev/null /dev/null ${written "made-up" madeUp.paths} /dev/null \
-        ${written "made-up-left-out" (leftOut "t.nix" madeUp.script)} 2>said; then
+        ${written "left-out" here} ${../../tools/merge-net/lock-after.txt}
+      if ${check} ${madeUpFiles} 2>said; then
         echo "It passed a made-up tree's patterns that name nothing." >&2; exit 1
       fi
       diff ${written "said" madeUp.said} said

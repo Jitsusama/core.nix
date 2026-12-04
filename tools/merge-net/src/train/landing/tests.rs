@@ -283,26 +283,65 @@ fn tree(repo: &Path, commit: &str) -> String {
     git_in(repo, &["rev-parse", &format!("{commit}^{{tree}}")]).unwrap()
 }
 
+/// What landing `riding` did, cut into a candidate on `base` in
+/// `checkout` and landed through the GitHub `hub` makes once it's cut:
+/// how it went, that GitHub, to read what it was asked, and the
+/// candidate.
+fn cut_and_landed(
+    checkout: &Path,
+    base: &str,
+    riding: &[Merging],
+    hub: impl FnOnce() -> Fake,
+) -> (Landing, Fake, String) {
+    let git = |arguments: &[&str]| git_in(checkout, arguments);
+    let done = cut(&git, base, riding).unwrap();
+    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
+    let hub = hub();
+    let landing = land(checkout, &git, &hub, base, &candidate, riding, &done.merged);
+    (landing, hub, candidate)
+}
+
+/// What landing three riders did through a GitHub that refuses the
+/// second: `one`, already proposed, and pull requests 2 and 3 proposed
+/// on `base` beside it. With how it went come that GitHub and the second
+/// rider's head.
+fn landed_past_a_refusal(
+    (place, origin, checkout): (&Path, &Path, &Path),
+    base: &str,
+    one: &str,
+) -> (Landing, Fake, String) {
+    let two = proposed(checkout, base, "two", 2);
+    let three = proposed(checkout, base, "three", 3);
+    let riding = [merging(one, 1), merging(&two, 2), merging(&three, 3)];
+    let (landing, hub, _) = cut_and_landed(checkout, base, &riding, || Fake {
+        refuses: Some(2),
+        ..Fake::of(place, origin)
+    });
+    (landing, hub, two)
+}
+
+/// Whether a landing of two riders reverted nothing, kept the first,
+/// left the second unsure, and names `pull` in why.
+fn kept_the_first_unsure_of_the_second(landed: &Landed, pull: &str) -> bool {
+    matches!(
+        &landed.landing,
+        Landing::Reverted { reverted, kept, unsure, why }
+            if reverted.is_empty()
+                && *kept == [landed.one.clone()]
+                && *unsure == Some(landed.two.clone())
+                && why.contains(pull)
+    )
+}
+
 /// Two riders, pull requests 1 and 2, cut into a candidate on main by
 /// the test's `name`, with what landing them through `hub` did.
 fn landed_by(name: &str, hub: impl FnOnce(&Path, &Path) -> Fake) -> Landed {
     let (place, origin, checkout, base) = hubbed(name);
-    let git = |arguments: &[&str]| git_in(&checkout, arguments);
     let one = proposed(&checkout, &base, "one", 1);
     let two = proposed(&checkout, &base, "two", 2);
     let riding = [merging(&one, 1), merging(&two, 2)];
-    let done = cut(&git, &base, &riding).unwrap();
-    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
-    let hub = hub(&place, &origin);
-    let landing = land(
-        &checkout,
-        &git,
-        &hub,
-        &base,
-        &candidate,
-        &riding,
-        &done.merged,
-    );
+    let (landing, hub, candidate) =
+        cut_and_landed(&checkout, &base, &riding, || hub(&place, &origin));
     let main = git_in(&origin, &["rev-parse", "main"]).unwrap();
     let landed = Landed {
         landing,
@@ -486,27 +525,9 @@ fn the_riders_merged_before_one_github_refuses_stay_landed() {
 #[test]
 fn a_rider_after_the_one_github_refuses_isnt_merged() {
     let (place, origin, checkout, base) = hubbed("github-partly-three");
-    let git = |arguments: &[&str]| git_in(&checkout, arguments);
     let one = proposed(&checkout, &base, "one", 1);
-    let two = proposed(&checkout, &base, "two", 2);
-    let three = proposed(&checkout, &base, "three", 3);
-    let riding = [merging(&one, 1), merging(&two, 2), merging(&three, 3)];
-    let done = cut(&git, &base, &riding).unwrap();
-    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
-    let hub = Fake {
-        refuses: Some(2),
-        ..Fake::of(&place, &origin)
-    };
 
-    let landing = land(
-        &checkout,
-        &git,
-        &hub,
-        &base,
-        &candidate,
-        &riding,
-        &done.merged,
-    );
+    let (landing, hub, two) = landed_past_a_refusal((&place, &origin, &checkout), &base, &one);
     let main = git_in(&origin, &["rev-parse", "main"]).unwrap();
     assert!(
         matches!(
@@ -549,25 +570,8 @@ fn a_rider_main_already_held_before_a_refusal_stays_landed() {
     .unwrap();
     git(&["fetch", "--quiet", "origin", "main"]).unwrap();
     let base = one.clone();
-    let two = proposed(&checkout, &base, "two", 2);
-    let three = proposed(&checkout, &base, "three", 3);
-    let riding = [merging(&one, 1), merging(&two, 2), merging(&three, 3)];
-    let done = cut(&git, &base, &riding).unwrap();
-    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
-    let hub = Fake {
-        refuses: Some(2),
-        ..Fake::of(&place, &origin)
-    };
 
-    let landing = land(
-        &checkout,
-        &git,
-        &hub,
-        &base,
-        &candidate,
-        &riding,
-        &done.merged,
-    );
+    let (landing, hub, two) = landed_past_a_refusal((&place, &origin, &checkout), &base, &one);
     assert!(
         matches!(
             &landing,
@@ -760,14 +764,7 @@ fn a_merge_github_cant_say_it_made_keeps_every_merge_and_says_so() {
         ..Fake::of(place, origin)
     });
     assert!(
-        matches!(
-            &landed.landing,
-            Landing::Reverted { reverted, kept, unsure, why }
-                if reverted.is_empty()
-                    && *kept == [landed.one.clone()]
-                    && *unsure == Some(landed.two.clone())
-                    && why.contains("#2")
-        ),
+        kept_the_first_unsure_of_the_second(&landed, "#2"),
         "a merge GitHub couldn't say it made wasn't said, unsure, with those under it kept: {:?}",
         landed.landing
     );
@@ -992,14 +989,7 @@ fn a_revert_github_wont_merge_keeps_those_under_it_on_main_and_leaves_it_unsure(
         ..Fake::of(place, origin)
     });
     assert!(
-        matches!(
-            &landed.landing,
-            Landing::Reverted { reverted, kept, unsure, why }
-                if reverted.is_empty()
-                    && *kept == [landed.one.clone()]
-                    && *unsure == Some(landed.two.clone())
-                    && why.contains("#102")
-        ),
+        kept_the_first_unsure_of_the_second(&landed, "#102"),
         "a revert that failed read as made, or didn't name its pull request: {:?}",
         landed.landing
     );

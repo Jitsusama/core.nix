@@ -38,4 +38,7 @@
 # after the merge, about an hour of its round at twelve at once. A second
 # bump landing before that round ends rewrites the same lock lines, so the
 # first won't revert, and a test it broke is quarantined, owned by its PR.
+# One test still runs first, named by must-run.txt's `lock:mycelium`: on
+# 4 December a bump redrew the window a person types in as a session
+# moved, and the net said so only after the merge.
 mycelium
