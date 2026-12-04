@@ -407,15 +407,41 @@ mod tests {
         // under load from 90 ms to 225: the net said so an hour on, fifty
         // minutes before a switch would have carried it.
         let known = words("vm-boot-asks-in-the-theme vm-desktop-keeps-pace vm-desktop-looks");
+        // The shell's own files, a page of each module the test steps
+        // into, the slices whose weights decide the wait it bounds, and
+        // each of the test's own files: one for every pattern the area
+        // holds, so none can be taken off unseen.
         for file in [
             "modules/quickshell/Launcher.qml",
             "modules/quickshell/launcher/Now.qml",
             "modules/quickshell/Notifications.qml",
             "modules/quickshell/shell.qml",
+            "modules/chrome/ChromeProgram.qml",
+            "modules/inkscape/InkscapeProgram.qml",
+            "modules/neovim/NeovimProgram.qml",
+            "modules/passwords/Passwords.qml",
+            "modules/reader/ReaderProgram.qml",
+            "modules/slices/cores.nix",
+            "tests/desktop/desktop.nix",
+            "tests/desktop/desktop_session.py",
+            "tests/desktop/desktop-keeps-pace-vm-test.py",
             "tests/desktop/keeps_pace.py",
+            "tests/desktop/stand-ins/window-storm.py",
         ] {
             let needs = needs(&areas(), &words(file), Some(&known));
             assert_eq!(needs.tests, words("vm-desktop-keeps-pace"), "{file}");
+        }
+        // What isn't a page of those modules, and another desktop test's
+        // file, names nothing: the run is a whole VM test alone on a
+        // machine, and is asked only of what it can judge.
+        for file in [
+            "modules/chrome/home.nix",
+            "modules/neovim/init.lua",
+            "modules/passwords/Passwords.js",
+            "tests/desktop/desktop-takes-calls-vm-test.py",
+        ] {
+            let needs = needs(&areas(), &words(file), Some(&known));
+            assert_eq!(needs, Needs::default(), "{file}");
         }
     }
 

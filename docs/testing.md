@@ -191,10 +191,12 @@ late for runs the VM tests it names, whole, first: boot, the initrd, the
 kernel, the disk and LUKS, the TPM, secure boot, the install, the stick and
 its guide, the greeter or lock, `flake.lock` or nix-offload
 (`tools/merge-net/must-run.txt`). A change to the desktop's shell, its
-launcher and notices among it, runs `vm-desktop-keeps-pace` first too,
-alone on its machine since it's a test of timing: a revert mends a slow
-launcher, but a person feels it at the next switch, an hour before the
-net says so. Of those, it names only the ones whose
+launcher and notices among it, to a page of another module the test
+steps into, or to the slices' weights, runs `vm-desktop-keeps-pace`
+first too: a revert mends a slow launcher, but a person feels it at the
+next switch, an hour before the net says so. It's a test of timing, and
+nothing in the tool keeps other runs from its machine, so whoever gates
+the change runs it with nothing beside it. Of those, it names only the ones whose
 derivation moved from main, since the rest would give main's result. A
 `flake.lock` change that moves only inputs `tools/merge-net/lock-after.txt`
 names, mycelium alone today, leaves the lock's area untouched, since no
