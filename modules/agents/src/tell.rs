@@ -353,6 +353,27 @@ mod tests {
     }
 
     #[test]
+    fn a_quest_worked_on_a_machine_out_of_reach_goes_to_whoever_orchestrates_it() {
+        let quests = [json!({"id": "QEST-1-REEF", "address": "REEF",
+            "orchestrator": "QUAY"})];
+        let mut lost = session(&["REEF"], "QEST-1-REEF", "running");
+        lost["state"] = json!("unreachable");
+        let sessions = [lost, session(&["QUAY"], "QEST-1-QUAY", "running")];
+        assert_eq!(
+            routes(&sessions, &quests, &[])
+                .heard("QEST-1-REEF")
+                .map(|heard| heard.to),
+            Some("QUAY".to_owned()),
+            "a line its machine can't take goes where it's heard"
+        );
+        assert_eq!(
+            routes(&sessions, &quests, &[]).by_address("REEF"),
+            None,
+            "nor is it reached by its address"
+        );
+    }
+
+    #[test]
     fn a_tell_says_who_hears_it_and_sends_only_words() {
         let routes = routes(&[session(&["SKIFF"], "QEST-1-SKIFF", "running")], &[], &[]);
         assert_eq!(

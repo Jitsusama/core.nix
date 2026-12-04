@@ -361,6 +361,13 @@ QtObject {
             Waiting.reachable({ here: false, reachable: false, attach: "mycelium attach r",
                 window: { id: 4 }, kitty: { window: "3" } }, { offers: [{ label: "Yes" }] }),
             false);
+        expect("the journal names only who was newly left off and who no longer is",
+            [Waiting.moved("", "FAR"), Waiting.moved("FAR", "FAR SKIFF"),
+                Waiting.moved("FAR SKIFF", "SKIFF"), Waiting.moved("SKIFF", ""),
+                Waiting.moved("SKIFF", "SKIFF")],
+            [{ left: ["FAR"], back: [] }, { left: ["SKIFF"], back: [] },
+                { left: [], back: ["FAR"] }, { left: [], back: ["SKIFF"] },
+                { left: [], back: [] }]);
 
         // Sessions asking at once are in one order however they're listed,
         // by address: those elsewhere are listed last-changed first, so a

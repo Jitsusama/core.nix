@@ -162,12 +162,27 @@ impl<'a> Session<'a> {
         self.0.get("machine").and_then(Value::as_str).unwrap_or("")
     }
 
-    /// Whether its machine can be reached.
+    /// Whether its machine can be reached: the node says a session on a
+    /// machine it lost is `unreachable` (mycelium's mesh.rs), its only word
+    /// for it, as the shell reads it (PiSource.js).
     pub fn reachable(self) -> bool {
-        self.0
-            .get("reachable")
-            .and_then(Value::as_bool)
-            .unwrap_or(true)
+        self.0.get("state").and_then(Value::as_str) != Some("unreachable")
+    }
+
+    /// Whether Joel can act on its want from here, as the shell judges it
+    /// (Waiting.js's reachable): its machine in reach, and it here, with a
+    /// window, with words that join it from here, or with answers For You
+    /// gives through the node.
+    pub fn actionable(self) -> bool {
+        let answers = self
+            .presence()
+            .and_then(|presence| presence.get("wants"))
+            .is_some_and(|wants| !crate::wants::answers(wants).is_null());
+        let window = self
+            .0
+            .get("window")
+            .is_some_and(|window| !matches!(window, Value::Null | Value::Bool(false)));
+        self.reachable() && (self.windowed() || window || answers)
     }
 
     /// Whether it has a window to go to: one here, as a held session's
@@ -218,13 +233,24 @@ impl<'a> Session<'a> {
     }
 
     /// How it stands among the others, given who has something Joel can
-    /// do now and the machine's queue.
+    /// do now and the machine's queue: needing him only where it `asks`.
     pub fn stands(self, joel_can: &JoelCan, jobs: &[Value]) -> Stands {
         standing::state(
             self.presence(),
-            asks_joel(self.presence(), joel_can),
+            self.asks(joel_can),
             in_line(jobs, self.id()).is_some(),
         )
+    }
+
+    /// Whether its want is Joel's to act on now: truly his (`asks_joel`),
+    /// and one he can act on from here (`actionable`). One he can't stands
+    /// as it would wanting nothing, since nothing he presses reaches it
+    /// (Joel, 2026-12-02 18:53: "we can't have things waiting on me that i
+    /// can't interact with"), so its row says, leads with, ranks and acts as
+    /// that, and Home's summary and the networks' counts count it so, as
+    /// the shell's For You and bell leave it out.
+    pub fn asks(self, joel_can: &JoelCan) -> bool {
+        self.actionable() && asks_joel(self.presence(), joel_can)
     }
 
     /// The kind of want it has, whoever the want is put to, such as
@@ -251,17 +277,11 @@ impl<'a> Session<'a> {
     /// want his still open, it needs him, as For You lists it (wants.rs),
     /// so it wears his mark, counts, ranks and sorts first and is never
     /// folded away, though its acts stay a parked one's
-    /// (`standing::acts`); else as it stands. One on a machine out of reach
-    /// stands as it would wanting nothing, since nothing Joel presses
-    /// reaches it (Joel, 2026-12-02 18:53: "we can't have things waiting on
-    /// me that i can't interact with"), so Home's summary counts it as the
-    /// shell's For You and bell do (Waiting.js's reachable).
+    /// (`standing::acts`); else as it stands. One he can't act on from here
+    /// stands as it would wanting nothing (`asks`).
     pub fn stands_to_joel(self, joel_can: &JoelCan, jobs: &[Value]) -> Stands {
-        if !self.reachable() {
-            return self.stands_wanting_nothing(jobs);
-        }
         match self.stands(joel_can, jobs) {
-            Stands::Parked if asks_joel(self.presence(), joel_can) => Stands::Needs,
+            Stands::Parked if self.asks(joel_can) => Stands::Needs,
             stands => stands,
         }
     }
@@ -592,9 +612,12 @@ mod tests {
 
     #[test]
     fn a_want_from_a_machine_out_of_reach_needs_joel_nowhere() {
-        let yes = json!({"wants": {"kind": "approval"}, "state": "parked"});
-        let near = json!({"presence": yes, "reachable": true});
-        let far = json!({"presence": yes, "reachable": false});
+        // As the node sends them: a session on a machine it lost is said
+        // `unreachable`, running or parked, whatever it holds.
+        let parked = json!({"wants": {"kind": "approval"}, "state": "parked"});
+        let near = json!({"presence": parked, "state": "ended"});
+        let far = json!({"presence": parked, "state": "unreachable", "here": false,
+            "attach": ["mycelium", "attach", "r"]});
         assert_eq!(
             Session(&near).stands_to_joel(&can(&[]), &[]),
             Stands::Needs,
@@ -603,7 +626,60 @@ mod tests {
         assert_eq!(
             Session(&far).stands_to_joel(&can(&[]), &[]),
             Stands::Parked,
-            "one out of reach stands as it would wanting nothing"
+            "one out of reach stands as it would wanting nothing, words to join it or not"
+        );
+        // Running with words to join it, so only its reach keeps it off.
+        let busy = json!({"wants": {"kind": "approval"}, "busy": true});
+        let mut running = json!({"presence": busy, "state": "unreachable", "here": false,
+            "attach": ["mycelium", "attach", "r"]});
+        assert_eq!(
+            Session(&running).stands_to_joel(&can(&[]), &[]),
+            Stands::Working,
+            "one running out of reach stands as working"
+        );
+        running["state"] = json!("running");
+        assert_eq!(
+            Session(&running).stands_to_joel(&can(&[]), &[]),
+            Stands::Needs,
+            "the same in reach waits on Joel"
+        );
+    }
+
+    #[test]
+    fn a_want_elsewhere_is_joels_where_he_can_join_it_or_answer_it() {
+        let since = "2026-12-03T12:00:00.000Z";
+        let asks = json!({"wants": {"kind": "approval", "since": since}});
+        let answers = json!({"wants": {"kind": "approval", "since": since,
+            "ask": {"choices": [{"value": "yes"}]}}});
+        let stands = |record: Value| Session(&record).stands_to_joel(&can(&[]), &[]);
+        let elsewhere = |presence: &Value| {
+            json!({"presence": presence, "state": "idle",
+            "here": false})
+        };
+        assert_eq!(
+            stands(elsewhere(&asks)),
+            Stands::Listening,
+            "no way in, no answers"
+        );
+        assert_eq!(
+            stands(elsewhere(&answers)),
+            Stands::Needs,
+            "answers For You gives"
+        );
+        let mut joined = elsewhere(&asks);
+        joined["attach"] = json!("mycelium attach r");
+        assert_eq!(
+            stands(joined),
+            Stands::Needs,
+            "words that join it from here"
+        );
+        let mut windowed = elsewhere(&asks);
+        windowed["window"] = json!({"id": 4});
+        assert_eq!(stands(windowed), Stands::Needs, "a window here");
+        assert_eq!(
+            stands(json!({"presence": asks, "state": "idle"})),
+            Stands::Needs,
+            "one here"
         );
     }
 

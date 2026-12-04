@@ -372,6 +372,19 @@ function reachable(session, answers) {
         || (answers !== null && answers !== undefined);
 }
 
+// Which addresses moved between two lists of those left off what waits on Joel, each a string
+// of addresses split by spaces as Sessions.qml's `unreached` is: `left`, those newly off it,
+// and `back`, those no longer, so the journal says only what moved as a machine flaps.
+function moved(earlier, latest) {
+    const listed = addresses => (addresses === "" ? [] : addresses.split(" "));
+    const was = listed(earlier);
+    const is = listed(latest);
+    return {
+        left: is.filter(address => !was.includes(address)),
+        back: was.filter(address => !is.includes(address))
+    };
+}
+
 // Where dealing with an item takes Joel, from what the shell knows
 // (`known`: niri's open windows and the sessions running and parked): the window the item names by its exact
 // title while it's open, else the session it's from, running, with a

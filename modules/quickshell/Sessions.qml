@@ -3934,9 +3934,17 @@ Singleton {
     readonly property string unreached: running.concat(parked)
         .filter(session => asks(session) && !reachable(session))
         .map(session => String(session.address)).sort().join(" ")
+    // Said as each is left off and as each is no longer, back in reach or no longer asking, by
+    // address, so a machine that flaps says only what moved rather than the whole list again.
+    property string unreachedSaid: ""
     onUnreachedChanged: {
-        if (unreached !== "")
-            console.info(`sessions: left off what waits on Joel, out of his reach: ${unreached}`);
+        const { left, back } = Waiting.moved(unreachedSaid, unreached);
+        unreachedSaid = unreached;
+        if (left.length > 0)
+            console.info("sessions: left off what waits on Joel, out of his reach: "
+                + left.join(" "));
+        if (back.length > 0)
+            console.info(`sessions: no longer left off what waits on Joel: ${back.join(" ")}`);
     }
     // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)
