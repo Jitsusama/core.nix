@@ -104,18 +104,21 @@ let
   # What a machine's lines start of the commands, by what runs each line;
   # one that starts none of them isn't read at all, whatever was meant.
   held =
-    whose: read:
+    given: whose: read:
     let
       kept = lib.filterAttrs (_: kept: kept != [ ]) (lib.mapAttrs (_: lib.filter ours) read);
     in
     if kept == { } then
-      throw "${name} is given ${whose} that start none of its commands, so none would be held."
+      throw (
+        "${name} is given ${whose} that start none of its commands, so none would be held: "
+        + "leave `${given}` out where nothing starts them."
+      )
     else
       kept;
   named = name: lines: lib.mapAttrs' (unit: said: lib.nameValuePair (name unit) (lines said));
   starts =
     lib.optionalAttrs (machine != null) (
-      held "a machine's units" (
+      held "machine" "a machine's units" (
         let
           inherit (machine.config.systemd) services user;
           service = whose: named (unit: "${whose} unit ${unit}.service");
@@ -129,7 +132,7 @@ let
       )
     )
     // lib.optionalAttrs (mac != null) (
-      held "a Mac's jobs" (
+      held "mac" "a Mac's jobs" (
         let
           inherit (mac.config.launchd) daemons agents user;
           job = what: named (job: "a Mac's ${what} ${job}") (job: spoken job.serviceConfig);
