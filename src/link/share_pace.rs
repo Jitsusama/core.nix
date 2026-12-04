@@ -493,11 +493,11 @@ impl Pace {
         // so it can't tell, and the line is kept the person's until an
         // answer comes. How long that ask has been out, not how old the
         // last answer is: after a quiet spell every answer is old.
-        let stale = due
+        let unanswered = due
             && state
                 .asking_since
                 .is_some_and(|since| now.saturating_sub(since) >= ANSWER_HOLDS_FOR);
-        if let Some(here) = answer.or_else(|| stale.then_some(true)) {
+        if let Some(here) = answer.or_else(|| unanswered.then_some(true)) {
             // What one rate owed is let go as the other begins, so the
             // person coming back waits on nothing sent while away.
             if here != state.here {
