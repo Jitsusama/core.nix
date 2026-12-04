@@ -471,10 +471,13 @@ async fn run_paced(
         releases,
         hello_within,
     )
-    .await?;
-    pinned(&store, named.as_deref(), way.as_deref(), &other.machine)?;
+    .await
+    .map_err(turned_away)?;
+    pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     know_how_it_runs(starting.as_ref(), &other.machine);
-    let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
+    let (claim, asked_before) = takeover::claimed(&store, &other.machine)
+        .await
+        .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
     // What the last link held back or let go is judged again, however long
     // ago that link was: it kept what it held within the hour of its
@@ -1393,6 +1396,30 @@ impl fmt::Display for Unanswered {
 
 impl std::error::Error for Unanswered {}
 
+/// The link was turned away as it began, before it stood: its hello was
+/// refused, said another machine than its way in reaches, or its claim
+/// to the machine wasn't had, in the words that say which.
+#[derive(Debug)]
+struct TurnedAway(String);
+
+impl fmt::Display for TurnedAway {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for TurnedAway {}
+
+/// `error`, which ended a link as it began, marked as ending it before
+/// it stood ([`never_stood`]); one that says no link came up at all
+/// ([`never_up`]) says so already and is left as it is.
+fn turned_away(error: io::Error) -> io::Error {
+    if never_up(&error) {
+        return error;
+    }
+    io::Error::new(error.kind(), TurnedAway(error.to_string()))
+}
+
 /// Our hello, written to an end that closed before it was taken, which
 /// is a way in that ended before any link came up, as a provider's that
 /// says its machine is gone and exits may.
@@ -1436,6 +1463,18 @@ pub fn never_up(error: &io::Error) -> bool {
         || error
             .get_ref()
             .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Unanswered>)
+}
+
+/// Whether a link ended in `error` before it stood: none came up
+/// ([`never_up`]), or the other end answered and the link was turned
+/// away as it began, its hello refused or its machine not the one its
+/// way in reaches. A link that stood and then failed isn't one.
+#[must_use]
+pub fn never_stood(error: &io::Error) -> bool {
+    never_up(error)
+        || error
+            .get_ref()
+            .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TurnedAway>)
 }
 
 /// A living session's presence as last sent, judged by what of it far

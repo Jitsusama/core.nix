@@ -149,16 +149,17 @@ over for as long as both were named. So a node dials a way only while
 no other of its ways carries the machine that way reaches, once a
 link over it has said which machine that is: the second gives way,
 said in the node's log as it starts to and as it is dialled again. A
-way whose link came up carries its machine on through its next dial,
+way whose link stood carries its machine on through its next dial,
 so which way carries a machine doesn't change at each drop; one
-whose dial fails, or brings no link up, lets the machine go, and the
+whose dial fails, or brings no link to stand, as where its hello is
+turned away, lets the machine go, and the
 way that gave way is dialled at once, so a way that no longer works
 keeps no machine from one that does for longer than one dial of its
 own. A way whose machine no link has yet said is dialled to learn
 it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, is
-dialled as ever, so two such ways to one machine still take each
-other's link over. The
+dialled as ever, so such a way and any other to one machine still
+take each other's link over. The
 link
 lets go of what it carried when the session ends. When the link drops,
 it keeps what it carried but marks each `unreachableSince` the drop, in

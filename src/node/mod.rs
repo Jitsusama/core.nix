@@ -2376,9 +2376,10 @@ async fn linking(
         // A dial that can't even start fails at once, here, so it keeps
         // to a minute's waits rather than being taken as never up.
         let up = !matches!(&ended, Err(error) if link::never_up(error));
-        // A way whose dial failed, or brought no link up, lets its
-        // machine go to any other.
-        carrying = carrying.filter(|_| dialled && up);
+        // A way whose dial failed, or whose link never stood, lets its
+        // machine go to any other: one turned away as it began, its
+        // hello refused, carries nothing however often it is answered.
+        carrying = carrying.filter(|_| dialled && !ended.as_ref().is_err_and(link::never_stood));
         // A way in turns this machine away before any link comes up, so
         // only one that brought none up refuses: once one did, what is
         // said may be the far machine's own words, quoting anything.
