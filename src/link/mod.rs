@@ -7427,6 +7427,41 @@ mod tests {
         );
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_minute_judges_again_what_the_last_link_held_back() {
+        // Proves a message the last link held back, sent before this
+        // link's reach, is judged again with the minute's catch-up, not
+        // only as the Have is answered or a presence there moves: once
+        // its peer's machine has been out of reach ten minutes it goes
+        // where it may be carried on, though nothing of kestrel's moved.
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(180_000, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let (_again, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let later = recent(0, "16V6F4", 2);
+        said(&skiff, &later, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+        // A minute while osprey still counts judges it and holds it back
+        // again; the minute says skiff's machine once it has caught up.
+        tokio::time::advance(KEEP_EVERY).await;
+        early.extend(heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await);
+        let gone_since = now() - usable::UNREACHED_STILL_COUNTS;
+        store::out_of_reach(&skiff, "osprey", gone_since, None);
+        tokio::time::advance(KEEP_EVERY).await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "the message waits while its peer's machine counts: {early:?}"
+        );
+    }
+
     #[tokio::test]
     async fn a_message_let_go_is_kept_until_a_have_says_the_far_end_holds_it() {
         // Proves a message held back, then let go as its peer's presence
