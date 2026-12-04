@@ -2,8 +2,10 @@
   the tree sweep's room check lets it start at once when memory and I/O stalled little over
   five minutes and a quarter of memory is free, judging the worst of several folders'
   stalls wherever it comes in the list and naming the folder, naming those not there and
-  those whose memory or I/O reading can't be made, and judging what it could read, free
-  memory too, when no folder has a reading, with a warning; and when either stalled past
+  those whose memory or I/O reading can't be made, and judging what it could read when
+  no folder has a reading or free memory can't be read, warning once a run, marked for
+  the journal only where stderr is its stream, of any reading it couldn't make but never
+  of a folder not there; and when either stalled past
   its mark or memory is short waits, saying why, then lets it start as soon as the stall
   clears; a wait that runs out skips the run, ending 1, only when the next quarter hour's
   would find the stamp young enough to start before the hosts, judged by the stamp as read

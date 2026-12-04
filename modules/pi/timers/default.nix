@@ -37,6 +37,10 @@ let
   # jobs-awaited.slice: that sits under the jobs' slice and its weight of
   # 1, so its stalls count the same throttled waits the machine's figure
   # did, and beside the sweep's own slice it already weighs ten to one.
+  # The agents' memory stall counts their own ceiling too, which the
+  # sweep, charged to its own slice, doesn't press on; it read 0.2% on 4
+  # December against the 3.5% mark, and a skip names the slice, so a
+  # ceiling that holds the sweep back shows in its journal.
   sweepYieldsTo =
     lib.concatMapStringsSep ":"
       (slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}")

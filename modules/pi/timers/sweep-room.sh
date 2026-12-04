@@ -41,10 +41,14 @@
 # there, as a slice nothing has started in yet is, and those whose
 # memory or I/O reading can't be made, so a wrong path shows in the
 # journal. It judges every reading it could make: one it can't make in
-# any folder is left out of the judging, with a warning, rather than
-# letting the sweep start over a stall or a shortage it did read. That
-# is robustness, not a guard against the account, whose own processes
-# can open the gate more cheaply by the stamp. A folder may be
+# any folder, free memory's too, is left out of the judging rather than
+# letting the sweep start over a stall or a shortage it did read. It
+# warns once a run of any reading it couldn't make, a folder there
+# without one, as a renamed slice's never is, included, but not of a
+# folder not there, which is no fault. On a kernel with no stall
+# readings it so warns every run and judges free memory alone. That is
+# robustness, not a guard against the account, whose own processes can
+# open the gate more cheaply by the stamp. A folder may be
 # /proc/pressure or a cgroup's, whose files end in .pressure; given
 # one, any reading it can't make lets the sweep start, as before.
 # Its help takes the shape every command of ours does (docs/commands.md),
@@ -83,7 +87,8 @@ pi-sweep-room  wait for room before the tree sweep
   too long ago to wait, and on a reading it can't make
   where one folder is given; given several, it judges
   the readings it can make, naming the folders it can't.
-  The sweep's unit runs it before each sweep.
+  The sweep's unit runs it before each sweep, with the
+  folders  systemctl --user cat pi-sweep  shows.
 
 EXAMPLES
   cd ~/.local/state/pi/agentic-harness.pi/work
@@ -150,10 +155,14 @@ full() {
   printf '%s\n' "$worst$between$from$between$absent$between$unread"
 }
 
-# Say `$1` in the journal as a warning, which journald reads from its
-# prefix.
+# Say `$1` on stderr, marked as a warning where that is the journal's
+# own stream, which journald reads from its prefix (docs/commands.md).
 warn() {
-  printf '<4>%s\n' "$1" >&2
+  if [ -n "${JOURNAL_STREAM:-}" ]; then
+    printf '<4>%s\n' "$1" >&2
+  else
+    printf '%s\n' "$1" >&2
+  fi
 }
 
 # What meminfo says of `$1` in kB, or nothing as above. MemAvailable may
@@ -205,26 +214,31 @@ SECONDS=0
 waited=false
 warned=false
 while :; do
-  IFS=$between read -r memory memory_from absent memory_unread <<< "$(full memory)"
-  IFS=$between read -r io io_from absent io_unread <<< "$(full io)"
+  # Read apart from their parsing, so a failure of either isn't masked.
+  reading=$(full memory)
+  IFS=$between read -r memory memory_from absent memory_unread <<< "$reading"
+  reading=$(full io)
+  IFS=$between read -r io io_from absent io_unread <<< "$reading"
   available=$(meminfo MemAvailable)
   total=$(meminfo MemTotal)
   [ "$total" != 0 ] || total=""
-  unread=""
   if [ "${#folders[@]}" -le 1 ]; then
+    unread=""
     [ -n "$memory" ] || unread="$unread memory pressure,"
     [ -n "$io" ] || unread="$unread I/O pressure,"
-  fi
-  [ -n "$available" ] || unread="$unread available memory,"
-  [ -n "$total" ] || unread="$unread memory in all,"
-  if [ -n "$unread" ]; then
-    echo "pi-sweep starts: the machine's${unread%,} couldn't be read"
-    exit 0
-  fi
-  free=$((available * 100 / total))
-  if [ "${#folders[@]}" -le 1 ]; then
+    [ -n "$available" ] || unread="$unread available memory,"
+    [ -n "$total" ] || unread="$unread memory in all,"
+    if [ -n "$unread" ]; then
+      echo "pi-sweep starts: the machine's${unread%,} couldn't be read"
+      exit 0
+    fi
+    free=$((available * 100 / total))
     said="memory stalled $memory%, I/O stalled $io% over five minutes, $free% of memory free"
   else
+    # Whether a reading couldn't be made, known where it is, rather than
+    # read back from the line, which holds the folders' names.
+    blind=false
+    [ -z "$memory_unread$io_unread" ] || blind=true
     notes=""
     [ -z "$absent" ] || notes="$notes; not there: $absent"
     [ -z "$memory_unread" ] || notes="$notes; no memory reading in $memory_unread"
@@ -234,22 +248,28 @@ while :; do
     else
       said="memory stall unread"
       memory=0
+      blind=true
     fi
     if [ -n "$io" ]; then
       said="$said, I/O stalled $io% in $io_from"
     else
       said="$said, I/O stall unread"
       io=0
+      blind=true
     fi
-    said="$said over five minutes, $free% of memory free$notes"
+    if [ -n "$available" ] && [ -n "$total" ]; then
+      free=$((available * 100 / total))
+      said="$said over five minutes, $free% of memory free$notes"
+    else
+      free=100
+      said="$said over five minutes, free memory unread$notes"
+      blind=true
+    fi
     # Once a run, since a wait reads again every APART seconds.
-    case $said in
-    *"stall unread"*)
-      "$warned" || warn "pi-sweep-room: a stall no folder given could be read for: $said"
+    if "$blind" && ! "$warned"; then
+      warn "pi-sweep-room: a reading couldn't be made: $said"
       warned=true
-      ;;
-    *) ;;
-    esac
+    fi
   fi
   if ! past "$memory" 3.5 && ! past "$io" 1.4 && [ "$free" -ge 25 ]; then
     if "$waited"; then
