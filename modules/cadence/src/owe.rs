@@ -215,12 +215,12 @@ fn drags(kind: &str) -> bool {
 /// How a line filed as `key` with its fix named closes other than back in:
 /// a switch hold's once its hold is forgotten, as no day after it was last
 /// red closes it while the hour remembers the hold.
-fn closes_fixed_else(key: &str) -> &'static str {
+fn closes_fixed_else(key: &str) -> String {
     match key.strip_prefix("hour:") {
-        Some(hour::measures::HELD_BY_A_HOLD) => {
-            "once its hold is lifted and forgotten, six hours after its lift"
+        Some(hour::measures::HELD_BY_A_HOLD) => hour::hold_forgotten_by(),
+        _ => {
+            "carries it no more once it reads its source or a day after it was last red".to_owned()
         }
-        _ => "carries it no more once it reads its source or a day after it was last red",
     }
 }
 
@@ -494,14 +494,32 @@ mod tests {
     /// hold is forgotten, not a day after it was last red.
     #[test]
     fn a_holder_naming_a_fix_is_told_it_closes_once_its_hold_is_forgotten() {
-        let hold = format!("hour:{}", hour::measures::HELD_BY_A_HOLD);
+        let key = format!("hour:{}", hour::measures::HELD_BY_A_HOLD);
+        let mut ledger = Vec::new();
+        owe(
+            &mut ledger,
+            Owed {
+                kind: "drag".to_owned(),
+                axis: crate::hour::measures::Class::Ship.name().to_owned(),
+                ..owed(&key, DUE)
+            },
+            "d1",
+            DAY,
+        );
+        let said = done(&mut ledger, &key, Some("core #6000"), 2 * DAY).map_err(|f| f.exit);
+        let hours = hour::measures::LIFTED_FOR / 3600;
         assert_eq!(
-            [closes_fixed_else(&hold), closes_fixed_else("hour:ship")],
-            [
-                "once its hold is lifted and forgotten, six hours after its lift",
-                "carries it no more once it reads its source or a day after it was last red"
-            ],
-            "a holder naming a fix was told it closes a day after it was last red"
+            (said, ledger[0].open),
+            (
+                Ok(format!(
+                    "cadence: {key} is fixed by core #6000, closing once an hour finds it \
+                     back in, or once its hold is lifted and forgotten, the first hour past \
+                     {hours} hours after the hour that found its file gone"
+                )),
+                true
+            ),
+            "a holder naming a fix was closed at once, or told it closes a day after it was \
+             last red"
         );
     }
 

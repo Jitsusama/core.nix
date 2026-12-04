@@ -67,7 +67,7 @@ use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
 use owing::{ask_claims, file_asking};
-pub use owing::{closed_together, held_to_a_fix, held_when_fixed};
+pub use owing::{closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by};
 use records::{RECORD_READ, aboard, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
@@ -836,14 +836,17 @@ fn merge_to_on(
     // A hold remembered that charged nothing this hour still holds its
     // holder's ask open, unjudged, rather than letting it close; one
     // charged says on its own line, which the card always prints, that its
-    // file didn't read. An hour that couldn't read the hold it kept says so
-    // beside any holder's line, so no ask closes on it.
+    // file didn't read, and with no hold kept, a line owned by no one says
+    // it. An hour that couldn't read the hold it kept says so beside any
+    // holder's line, so no ask closes on it.
     let charged = measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD);
-    match kept.core_held.as_ref().filter(|hold| hold.applies(now)) {
-        Some(seen) if !charged => {
+    let applies = kept.core_held.as_ref().filter(|hold| hold.applies(now));
+    match (applies, unread.as_deref()) {
+        (Some(seen), _) if !charged => {
             measured.push(seen.unjudged(!card.is_empty(), unread.is_none()));
         }
-        _ if unread.is_some() => {
+        (_, Some(why)) if !charged => measured.push(measures::hold_file_unread(why)),
+        (_, Some(_)) => {
             for m in measured
                 .iter_mut()
                 .filter(|m| m.key == measures::HELD_BY_A_HOLD)
@@ -2035,8 +2038,9 @@ mod tests {
 
     /// A card too old to read, or a hold file that doesn't read in a quiet
     /// hour, leaves a standing hold's holder's line unjudged, saying which
-    /// it couldn't read, and an hour that couldn't read the hold it kept
-    /// says so in a line owned by no one, unjudged too.
+    /// it couldn't read, and an hour that couldn't read the hold it kept,
+    /// or a hold file with none kept, says so in a line owned by no one,
+    /// unjudged too.
     #[test]
     fn an_hour_that_couldnt_read_its_card_or_what_it_kept_leaves_the_holders_line_unjudged() {
         let (dir, file) = held(3600);
@@ -2108,6 +2112,24 @@ mod tests {
                 lost_line
             ],
             "a hold standing kept an hour that couldn't read the hold it kept from saying so"
+        );
+        let (fresh, never) = held(3600);
+        fs::write(&never, "{\"rev\": \"48c").expect("a hold caught mid-write");
+        let unheld = merge_to_on(
+            fresh.path(),
+            quiet,
+            HELD_AT,
+            "",
+            &mut Kept::default(),
+            HELD_AT,
+        );
+        assert_eq!(
+            lines(&unheld),
+            [line(
+                "",
+                &measures::hold_file_unread("it doesn't read as a hold").says
+            )],
+            "a hold file that never read, with no hold kept, went unsaid on a quiet card"
         );
     }
 

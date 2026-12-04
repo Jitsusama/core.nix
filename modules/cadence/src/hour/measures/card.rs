@@ -229,6 +229,20 @@ impl Hold {
     }
 }
 
+/// The line of an hour whose hold file didn't read, for `why`, with no
+/// hold kept to stand for it: owned by no one and unjudged, so the card
+/// says it whatever merge to on reads, and no holder's ask closes on it.
+#[must_use]
+pub fn hold_file_unread(why: &str) -> Measure {
+    let why = why.replace(char::is_control, " ");
+    Measure {
+        says: format!(
+            "a switch hold's file unread this hour ({why}), with no hold kept to stand for it"
+        ),
+        ..hold_unread(false)
+    }
+}
+
 /// The holder's line of an hour that couldn't read the hold the last hour
 /// kept, if it kept one: owned by no one and unjudged, so no holder's ask
 /// closes on the hold taken for forgotten. It says which way the kept file

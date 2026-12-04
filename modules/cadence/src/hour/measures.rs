@@ -56,11 +56,9 @@ pub mod wifi;
 
 pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
-#[cfg(test)]
-pub use card::LIFTED_FOR;
 pub use card::{
-    CoreHold, HELD_BY_A_HOLD, Hold, card_if_fresh, card_median, commit_to_merge, hold_unread,
-    merge_to_on,
+    CoreHold, HELD_BY_A_HOLD, Hold, LIFTED_FOR, card_if_fresh, card_median, commit_to_merge,
+    hold_file_unread, hold_unread, merge_to_on,
 };
 pub use carried::{carried, world_here};
 pub use cells::{Quest, cells, handed_on, mapped, mid_resume, quest, resuming};
@@ -1156,6 +1154,19 @@ mod tests {
                  wait the card names this hour",
             ],
             "the unjudged line didn't name its holder, rev and lift, or what went unread"
+        );
+        assert_eq!(
+            (
+                hold_file_unread("torn\nhere").says,
+                hold_file_unread("").owner
+            ),
+            (
+                "a switch hold's file unread this hour (torn here), with no hold kept to stand \
+                 for it"
+                    .to_owned(),
+                String::new()
+            ),
+            "an hour whose hold file didn't read, with none kept, didn't say why, or charged it"
         );
         let unread = hold_unread(true);
         assert_eq!(
