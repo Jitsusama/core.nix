@@ -72,6 +72,7 @@ mod cell;
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
 mod crossing;
+mod cut;
 pub mod demand;
 mod ended;
 mod enters;
@@ -10692,6 +10693,7 @@ impl<S: Store> Shared<S> {
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         Ok((start, resumes))
     }
@@ -15579,6 +15581,7 @@ mod tests {
                 may_cost: false,
                 carries: false,
                 once: None,
+                zone: None,
             }),
         )
         .await;
@@ -16820,6 +16823,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         });
         let started = ask(socket.to_owned(), asked).await;
         assert!(
@@ -18603,6 +18607,7 @@ esac
                 carries: false,
                 strict: false,
                 once: None,
+                zone: None,
             },
         };
         let end = |held: &str, from: &str| Request::EndStart {
@@ -18674,6 +18679,7 @@ esac
             carries: false,
             strict: false,
             once: None,
+            zone: None,
         };
         let asked_here = ask(socket.clone(), Request::Start(start.clone())).await;
         assert!(
@@ -21856,6 +21862,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             };
             let _ = ask(socket.to_path_buf(), Request::Start(plain)).await;
         }
@@ -24569,6 +24576,7 @@ esac
             once: None,
             title: Some("two\nlines".to_owned()),
             owner: None,
+            zone: None,
         });
         let refused = ask(socket.clone(), asked)
             .await
@@ -24642,6 +24650,7 @@ esac
             once: None,
             title: Some(title.to_owned()),
             owner: Some(owner.to_owned()),
+            zone: None,
         })
     }
 
@@ -24865,6 +24874,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         });
         // The person starts it, since kestrel declares no fence, so an
         // agent's start would be refused its looser ground.
@@ -24954,6 +24964,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         });
         let started = ask(near_socket.clone(), asked).await;
         let Ok(Response::Started(started)) = started else {
@@ -25055,6 +25066,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         });
         let started = ask(near_socket.clone(), asked).await;
         let Ok(Response::Started(started)) = started else {
@@ -25248,6 +25260,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         });
         let started = tokio::time::timeout(PATIENCE, async {
             loop {
@@ -26178,6 +26191,7 @@ esac
                 may_cost: false,
                 carries: false,
                 once: None,
+                zone: None,
             }),
         )
         .await;
@@ -27052,6 +27066,7 @@ esac
             carries: false,
             once: None,
             strict: false,
+            zone: None,
         };
         assert_eq!(
             ask(socket.clone(), Request::Start(held.clone())).await,
@@ -27163,6 +27178,7 @@ esac
             carries: false,
             once: None,
             strict: false,
+            zone: None,
         };
         assert_eq!(
             ask(socket.clone(), Request::Start(held.clone())).await,
@@ -27235,6 +27251,7 @@ esac
             carries: false,
             once: None,
             strict: false,
+            zone: None,
         };
         let asking = || {
             Request::Takes(Taking {
@@ -27302,6 +27319,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let unstarted = Err("skiff's node starts no sessions".to_owned());
         let at_most = format!("a cell starts at most {} an hour", starts::CELL_AN_HOUR);
@@ -27475,6 +27493,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             })
         };
         assert_eq!(
@@ -27648,6 +27667,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let tern = || vec![Need::Machine("tern".to_owned())];
         asks_below(&socket, 7001);
@@ -27698,6 +27718,7 @@ esac
                 may_cost: true,
                 carries: false,
                 once: None,
+                zone: None,
             })
         };
         let tern = || vec![Need::Machine("tern".to_owned())];
@@ -27799,6 +27820,7 @@ esac
                 may_cost: true,
                 carries: false,
                 once: None,
+                zone: None,
             })
         };
         for (session, address, quest) in [
@@ -27866,6 +27888,7 @@ esac
             may_cost: true,
             carries: false,
             once: None,
+            zone: None,
         });
         assert_eq!(
             ask(socket, reopen).await,
@@ -27909,6 +27932,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             })
         };
         // Every claim above the asker says the strict fence, and each reads.
@@ -28022,6 +28046,7 @@ esac
                     carries: false,
                     once: None,
                     strict: false,
+                    zone: None,
                 };
                 assert_eq!(
                     ask(socket.clone(), Request::Start(pinned)).await,
@@ -28093,6 +28118,7 @@ esac
             carries: false,
             once: None,
             strict: false,
+            zone: None,
         };
         let refused = ask(socket.clone(), Request::Start(start))
             .await
@@ -28138,6 +28164,7 @@ esac
                 may_cost: false,
                 carries: false,
                 once: None,
+                zone: None,
             })
         };
         let start = || start_in(Vec::new());
@@ -28300,6 +28327,7 @@ esac
                 may_cost: false,
                 carries: false,
                 once: None,
+                zone: None,
             })
         };
         asks_below(&socket, 7001);
@@ -28385,6 +28413,7 @@ esac
             carries: false,
             once: None,
             strict: false,
+            zone: None,
         };
         let resumes = Shared::<Memory>::brought_there(
             None,
@@ -28453,6 +28482,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             })
         };
         let placed = |command: &[&str], needs: Vec<Need>| foldered(command, needs, None);
@@ -28594,6 +28624,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             })
         };
         let left = async |session: &str| {
@@ -28680,6 +28711,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             })
         };
         let refused = ask(socket.clone(), start("s-turn-0"))
@@ -28780,6 +28812,7 @@ esac
                 may_cost: false,
                 carries: false,
                 once: None,
+                zone: None,
             })
         };
         asks_below(&socket, 7001);
@@ -28824,6 +28857,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let relayed = || Request::Relayed {
             from: "tern".to_owned(),
@@ -28965,6 +28999,7 @@ esac
                 may_cost: false,
                 carries: false,
                 once: None,
+                zone: None,
             })
         };
         // HARBOR's session, which WCJQSG orchestrates.
@@ -29059,6 +29094,7 @@ esac
                 may_cost: false,
                 carries,
                 once: None,
+                zone: None,
             },
         }
     }
@@ -30116,6 +30152,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             })
         };
         assert_eq!(
@@ -32588,6 +32625,7 @@ esac
                     may_cost: false,
                     carries: false,
                     once: None,
+                    zone: None,
                 });
                 client.ask(&asked).expect("the node answers")
             };
@@ -32708,6 +32746,7 @@ esac
                     may_cost: false,
                     carries: false,
                     once: None,
+                    zone: None,
                 }))
                 .expect("the node answers")
         });
@@ -32831,6 +32870,7 @@ esac
             carries: false,
             strict: false,
             once: once.map(str::to_owned),
+            zone: None,
         })
     }
 
@@ -32927,6 +32967,7 @@ esac
                 carries: false,
                 strict: false,
                 once: Some(once.to_owned()),
+                zone: None,
             },
         };
 
@@ -35382,6 +35423,7 @@ esac
                 carries: false,
                 once: None,
                 strict: false,
+                zone: None,
             };
             shared
                 .brought_back_declaring(asked)
@@ -35436,6 +35478,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let given = dir.path().join("given");
         let launched = |words: &str| {
@@ -35529,6 +35572,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let Err(why) = link.relayed("tern", asked(&closed)).await else {
             panic!("a start where its launcher's account can't enter is refused");
@@ -35589,6 +35633,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let started = match link.relayed("tern", asked).await {
             Ok(Response::Started(started)) => started,
@@ -35631,6 +35676,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         }
     }
 
@@ -35694,6 +35740,69 @@ esac
             started.folder != theirs && !words.contains("FENCED="),
             "where sessions run as the node's account, it starts as ever: {words}"
         );
+    }
+
+    // A room declaring how to cut a tree cuts one for the zone a start
+    // carries, within the start's own launcher, before its command runs
+    // there (WCJQSG 3f5ed791); a start carrying none, or a zone that
+    // names no plain path within a checkout, or a room declaring no way
+    // to cut one, begins as ever.
+    #[tokio::test]
+    async fn a_zoned_start_on_a_room_declaring_a_cut_begins_in_a_tree_cut_for_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, _) = skiff_apart(dir.path(), false);
+        declares_agent_fence(&link.declared, |_| {});
+        let given = dir.path().join("given");
+        let cut = dir.path().join("cut");
+        let zoned = |zone: Option<&str>| Start {
+            zone: zone.map(PathBuf::from),
+            ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], None)
+        };
+        let words = async |asked: Start| {
+            match link.relayed("tern", asked).await {
+                Ok(Response::Started(_)) => {}
+                other => panic!("a start on skiff starts: {other:?}"),
+            }
+            let words = fs::read_to_string(&given).expect("the holder was given its words");
+            words.lines().map(str::to_owned).collect::<Vec<_>>()
+        };
+        let before = words(zoned(Some("areas/rows"))).await;
+        assert!(
+            !before.contains(&"areas/rows".to_owned()),
+            "a room declaring no cut begins it as ever: {before:?}"
+        );
+        let mut said = crate::declared::read(&link.declared).expect("it declares");
+        said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+        fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+        let cutting = words(zoned(Some("areas/rows"))).await;
+        let cut_at = cutting
+            .iter()
+            .position(|word| *word == cut.display().to_string())
+            .unwrap_or_else(|| panic!("it runs the cut: {cutting:?}"));
+        assert!(
+            cutting[..cut_at]
+                .iter()
+                .any(|word| word.contains("FENCED=fence")),
+            "within the agent fence's launcher: {cutting:?}"
+        );
+        assert!(
+            cutting[cut_at + 1].starts_with("sprout-")
+                && cutting[cut_at + 2] == "areas/rows"
+                && cutting.last().map(String::as_str) == Some("pi"),
+            "naming a tree of its own and its zone, then running its own command: {cutting:?}"
+        );
+        for (zone, why) in [
+            (None, "one carrying no zone"),
+            (Some("../outside"), "a zone outside its checkout"),
+            (Some("--force"), "a zone read as an option"),
+        ] {
+            let words = words(zoned(zone)).await;
+            assert!(
+                !words.contains(&cut.display().to_string()),
+                "{why} cuts none: {words:?}"
+            );
+            assert_eq!(words, before, "{why} begins as ever");
+        }
     }
 
     // A room declaring no launcher for its agent fence has nowhere to
@@ -35910,6 +36019,7 @@ esac
                     sessions_at_most: None,
                     needs_in: Vec::new(),
                     prefers_in: Vec::new(),
+                    trees: None,
                 }),
                 ..facts::measure("kestrel", &facts::Sources::nowhere())
             })
@@ -36200,6 +36310,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         // The person's carry is such a start too: it starts, counted, and
         // is never read for a carry.
@@ -36719,6 +36830,7 @@ esac
             once: None,
             title: None,
             owner: None,
+            zone: None,
         };
         (link, fenced)
     }
@@ -36773,6 +36885,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let carrying = Start {
             command: carried_in("QEST-20261112-HARBOR"),
@@ -36835,6 +36948,7 @@ esac
                 carries: false,
                 strict: false,
                 once: None,
+                zone: None,
             };
             let refused = link
                 .relayed("tern", start)
@@ -36944,6 +37058,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         }
     }
 
@@ -37234,6 +37349,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let starting = skiff.start(asked.clone());
         tokio::pin!(starting);
@@ -37292,6 +37408,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         // Elsewhere, or on a machine made for it, as its own start may
         // be, it never starts: here alone, or nowhere, asking no provider.
@@ -37360,6 +37477,7 @@ esac
             carries: false,
             once: None,
             strict: false,
+            zone: None,
         };
         let refused = link
             .relayed("tern", start)
@@ -37408,6 +37526,7 @@ esac
             carries: false,
             strict: false,
             once: Some("01J-reopened".to_owned()),
+            zone: None,
         };
         let answered = link
             .relayed("tern", again)
@@ -37451,6 +37570,7 @@ esac
             carries: false,
             strict: false,
             once: Some("01J-retry".to_owned()),
+            zone: None,
         };
         let refused = link
             .relayed("tern", start)
@@ -37497,6 +37617,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let starting = link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN));
         tokio::pin!(starting);
@@ -37557,6 +37678,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let starting = link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN));
         let stopped = tokio::time::timeout(PATIENCE, async {
@@ -37605,6 +37727,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         assert_eq!(
             link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN))
@@ -37678,6 +37801,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let answered = link
             .start_on("tern".to_owned(), asked, (None, START_ANSWERED_WITHIN))
@@ -37715,6 +37839,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let relayed = link
             .hold_reopenings(&["s-x".to_owned()], None, &[])
@@ -37769,6 +37894,7 @@ esac
                 may_cost: false,
                 carries: false,
                 once: Some("01J-reopen".to_owned()),
+                zone: None,
             };
             let refused = link.started(start, 0).await.expect_err("it goes nowhere");
             assert!(
@@ -38611,6 +38737,7 @@ esac
                 may_cost,
                 carries: false,
                 once: None,
+                zone: None,
             };
             let at = jiff::Timestamp::now().as_millisecond();
             let asked = skiff.placed((start, at), None, Screen::Ground, false).await;
@@ -38675,6 +38802,7 @@ esac
             may_cost: true,
             carries: false,
             once: None,
+            zone: None,
         };
         let (cloud, judged) = asked_of_the_cloud(&asked);
         assert_eq!(cloud.work.needs, [Need::Cloud], "needing the cloud");
@@ -39249,6 +39377,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let at = jiff::Timestamp::now().as_millisecond();
         let admits = skiff.admits().await;
@@ -39288,6 +39417,7 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let lacks = |machine: &str| start::no_folder(machine, folder);
         let instead = |chosen: &str, one: Start, reply: Reply| {
@@ -39900,6 +40030,7 @@ esac
                     sessions_at_most: None,
                     needs_in: Vec::new(),
                     prefers_in: Vec::new(),
+                    trees: None,
                 }),
                 ..facts::measure("wren", &facts::Sources::nowhere())
             })

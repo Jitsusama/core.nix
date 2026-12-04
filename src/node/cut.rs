@@ -1,0 +1,206 @@
+//! A start's own tree, cut for the zone it carries before it begins.
+//!
+//! Joel's sprout from a zone of World's checkout on optimus went to a
+//! room, where the zone isn't checked out: its session was told the zone
+//! and began beside it, in a tree with nothing of it (WCJQSG 3f5ed791).
+//! A session told to cut a tree of its own first must find World's tools
+//! on the room, and a cold cut there takes minutes. So a room declaring
+//! how to cut a tree ([`crate::declared::Trees`]) cuts one for the zone a
+//! start carries ([`crate::wire::Start::zone`]) before its command runs,
+//! within the same launcher and as the same account as the command, and
+//! the command begins in the zone's folder within it. A cut that fails
+//! says why and leaves the command to begin where it would have, since a
+//! session in the wrong folder can still cut a tree, where one that never
+//! began can't.
+
+use std::path::{Component, Path};
+use std::time::Duration;
+
+use crate::wire::Start;
+
+/// How much longer a sprout carrying a zone waits for its session to be
+/// present than one carrying none, since a room cuts its tree before pi
+/// starts.
+const CUT_WITHIN: Duration = Duration::from_secs(0);
+
+/// How long a sprout's start waits for its session to be present, given
+/// it waits `patience` for one carrying no zone ([`CUT_WITHIN`]).
+pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
+    let _ = start;
+    patience
+}
+
+/// The shell words that cut a tree and begin in it: given the cut's
+/// program, the tree's name and the zone, then the command, they run the
+/// program, enter the folder it printed and run the command there; or,
+/// where it fails or prints none, say so and run the command where they
+/// began.
+const CUTS_AND_ENTERS: &str = "";
+
+/// `command`, begun in a tree called `name` that `cut` cuts for `zone`
+/// ([`CUTS_AND_ENTERS`]), through `sh` on the account's own path.
+pub(super) fn begun_in_a_tree_cut(
+    cut: &Path,
+    name: &str,
+    zone: &Path,
+    command: &[String],
+) -> Vec<String> {
+    let _ = (cut, name, zone);
+    command.to_vec()
+}
+
+/// Whether `zone` names a zone a cut may be given: a path within the
+/// checkout, of plain parts, none of which reads as an option.
+pub(super) fn is_a_zone(zone: &Path) -> bool {
+    let _ = (zone, Component::CurDir);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    use super::*;
+
+    /// What `command`, begun in a tree `cut` cuts, said on stdout and
+    /// stderr, run from `began`.
+    fn ran(began: &Path, cut: &Path, command: &[&str]) -> (String, String) {
+        let command: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
+        let words =
+            begun_in_a_tree_cut(cut, "sprout-1-0a1b2c3d", Path::new("areas/rows"), &command);
+        let (program, arguments) = words.split_first().expect("a program");
+        let out = Command::new(program)
+            .args(arguments)
+            .current_dir(began)
+            .output()
+            .expect("it runs");
+        assert!(out.status.success(), "the command's own end: {out:?}");
+        (
+            String::from_utf8(out.stdout).expect("text"),
+            String::from_utf8(out.stderr).expect("text"),
+        )
+    }
+
+    #[test]
+    fn a_start_carrying_a_zone_begins_in_the_tree_cut_for_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let cut = began.join("cut");
+        crate::stand_in::program(
+            &cut,
+            "#!/bin/sh\nmkdir -p \"$PWD/w-$1/src/$2\" && echo \"$PWD/w-$1/src/$2\"\n",
+        );
+        let (out, err) = ran(
+            &began,
+            &cut,
+            &["sh", "-c", "pwd; echo \"$1\"", "pi", "the words"],
+        );
+        assert_eq!(
+            out,
+            format!(
+                "{}\nthe words\n",
+                began.join("w-sprout-1-0a1b2c3d/src/areas/rows").display()
+            ),
+            "it begins in the zone's folder within the tree, its own words whole: {err}"
+        );
+        assert_eq!(err, "", "saying nothing more");
+    }
+
+    #[test]
+    fn a_cut_that_fails_says_why_and_begins_where_it_would_have() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        for (named, cutting) in [
+            (
+                "failing",
+                "#!/bin/sh\necho 'no room for a tree' >&2\nexit 3\n",
+            ),
+            ("printing nothing", "#!/bin/sh\nexit 0\n"),
+            ("printing no folder", "#!/bin/sh\necho /nowhere/at/all\n"),
+        ] {
+            let cut = began.join(named.replace(' ', "-"));
+            crate::stand_in::program(&cut, cutting);
+            let (out, err) = ran(&began, &cut, &["pwd"]);
+            assert_eq!(
+                out,
+                format!("{}\n", began.display()),
+                "{named}: where it began"
+            );
+            assert!(
+                err.contains("areas/rows") && err.contains("no tree was cut"),
+                "{named}: saying none was cut for its zone: {err}"
+            );
+        }
+        let missing = began.join("never-installed");
+        let (out, err) = ran(&began, &missing, &["pwd"]);
+        assert_eq!(
+            out,
+            format!("{}\n", began.display()),
+            "a cut that isn't there"
+        );
+        assert!(err.contains("no tree was cut"), "{err}");
+    }
+
+    #[test]
+    fn a_start_carrying_a_zone_runs_its_own_command_last() {
+        let command = [
+            "sh".to_owned(),
+            "-c".to_owned(),
+            "guard".to_owned(),
+            "pi".to_owned(),
+        ];
+        let words = begun_in_a_tree_cut(
+            Path::new("/nix/store/cut/bin/cut"),
+            "sprout-1-0a1b2c3d",
+            Path::new("areas/rows"),
+            &command,
+        );
+        assert_eq!(words.first().map(String::as_str), Some("sh"), "{words:?}");
+        assert!(
+            words.ends_with(&command)
+                && words.contains(&"/nix/store/cut/bin/cut".to_owned())
+                && words.contains(&"areas/rows".to_owned()),
+            "the cut and its zone, then the start's own command: {words:?}"
+        );
+    }
+
+    #[test]
+    fn a_zone_is_a_path_within_the_checkout_of_plain_parts() {
+        for zone in ["areas/rows", "home/someone/dotfiles", "a"] {
+            assert!(is_a_zone(Path::new(zone)), "{zone}");
+        }
+        for zone in [
+            "",
+            "/etc",
+            "../outside",
+            "areas/../..",
+            "./areas",
+            "-n",
+            "areas/--force",
+            "two\nlines",
+        ] {
+            assert!(!is_a_zone(&PathBuf::from(zone)), "{zone:?} is no zone");
+        }
+    }
+
+    #[test]
+    fn a_sprout_carrying_a_zone_waits_minutes_longer_for_its_cut() {
+        let patience = Duration::from_secs(120);
+        let unzoned: Start =
+            serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start");
+        assert_eq!(
+            waits_for(&unzoned, patience),
+            patience,
+            "one with no zone as ever"
+        );
+        let zoned = Start {
+            zone: Some(PathBuf::from("areas/rows")),
+            ..unzoned
+        };
+        assert!(
+            waits_for(&zoned, patience) >= patience + Duration::from_secs(180),
+            "a cold cut on a room takes about three minutes"
+        );
+    }
+}

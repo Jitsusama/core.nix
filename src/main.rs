@@ -4161,6 +4161,7 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
         once: asked.once,
         title: asked.title,
         owner: asked.owner,
+        zone: None,
     };
     print_reply(socket, &Request::Start(start))
 }

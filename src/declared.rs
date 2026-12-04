@@ -134,6 +134,26 @@ pub struct Declared {
         deserialize_with = "preferences_read"
     )]
     pub prefers_in: Vec<PrefersIn>,
+    /// How a start here cuts a tree of its own for the zone it carries
+    /// ([`crate::wire::Start::zone`]); none where it cuts none, and where
+    /// it says so in a shape this build doesn't read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "trees_or_none"
+    )]
+    pub trees: Option<Trees>,
+}
+
+/// How a start cuts a tree of its own here ([`Declared::trees`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trees {
+    /// The program that cuts one, a whole path: run as `CUT NAME ZONE`
+    /// as the session's account, within its launcher, in the folder the
+    /// start begins in, it cuts a tree called `NAME` with `ZONE` checked
+    /// out and prints the folder to begin in alone; or ends non-zero,
+    /// saying why, and the start begins where it would have.
+    pub cut: PathBuf,
 }
 
 /// The ceiling a machine kept lively ([`Declared::kept_lively`]) holds its
@@ -317,6 +337,14 @@ fn fence_or_none<'de, D: serde::Deserializer<'de>>(
 fn lively_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Lively>, D::Error> {
     Ok(Option::<serde_json::Value>::deserialize(said)?
         .and_then(|lively| serde_json::from_value(lively).ok()))
+}
+
+/// How a start cuts a tree here as declared, or none where it isn't in
+/// the shape this build reads, or its program isn't a whole path, which
+/// spoils only it.
+fn trees_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Trees>, D::Error> {
+    let _ = Option::<serde_json::Value>::deserialize(said)?;
+    Ok(None)
 }
 
 /// The groups a ceiling's disk pressure is read from as declared, or none
@@ -1410,6 +1438,7 @@ mod tests {
                 kept_lively: None,
                 needs_in: Vec::new(),
                 prefers_in: Vec::new(),
+                trees: None,
             }),
             "it reads as declared"
         );
@@ -1436,6 +1465,7 @@ mod tests {
             kept_lively: None,
             needs_in: Vec::new(),
             prefers_in: Vec::new(),
+            trees: None,
         };
         assert!(
             !lasting.is_worker(),
@@ -1886,6 +1916,59 @@ mod tests {
                 spoiled.reach,
                 ["internet"],
                 "{misshapen} leaves the rest standing"
+            );
+        }
+    }
+
+    #[test]
+    fn a_machine_declares_how_a_start_cuts_a_tree_and_a_misshapen_way_spoils_only_it() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let saying = |trees: &str| {
+            fs::write(
+                &file,
+                format!(
+                    r#"{{"reach": ["internet"], "outlives": [], "costs_money": true,
+                        "taints": []{trees}}}"#
+                ),
+            )
+            .expect("the configuration is written");
+            read(&file).expect("it reads")
+        };
+        let declared = saying(r#", "trees": {"cut": "/nix/store/cut/bin/cut"}"#);
+        assert_eq!(
+            declared.trees,
+            Some(Trees {
+                cut: PathBuf::from("/nix/store/cut/bin/cut"),
+            }),
+            "the way to cut one reads as declared"
+        );
+        let said = serde_json::to_value(&declared).expect("it says itself");
+        assert_eq!(
+            said["trees"]["cut"], "/nix/store/cut/bin/cut",
+            "and is said again when the declaration is written out"
+        );
+        let none = saying("");
+        assert_eq!(none.trees, None, "a machine saying none cuts none");
+        assert!(
+            !serde_json::to_string(&none)
+                .expect("it says itself")
+                .contains("trees"),
+            "and says nothing of it"
+        );
+        for misshapen in [
+            "7",
+            r#""/nix/store/cut/bin/cut""#,
+            r#"{"cut": 7}"#,
+            r#"{"cut": "cut"}"#,
+            r#"{"cut": ""}"#,
+            r#"{}"#,
+        ] {
+            let spoiled = saying(&format!(r#", "trees": {misshapen}"#));
+            assert_eq!(spoiled.trees, None, "{misshapen} names no way to cut one");
+            assert!(
+                spoiled.costs_money && spoiled.reach == ["internet"],
+                "{misshapen} leaves the rest of the declaration standing"
             );
         }
     }
