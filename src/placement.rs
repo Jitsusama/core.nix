@@ -3197,7 +3197,7 @@ pub(crate) mod tests {
         };
         let mut rooms = Vec::new();
         for cpu in [0.0, 10.0, 28.4, 28.6, 100.0] {
-            for memory in [None, Some(0.0), Some(0.4), Some(3.4), Some(10.0)] {
+            for memory in [None, Some(0.0), Some(0.4), Some(3.4), Some(3.6), Some(10.0)] {
                 for io in [None, Some(0.0), Some(0.6), Some(1.4), Some(10.0)] {
                     for (bytes, available) in [(0, 0.0), (29, 29.0), (8 * 10_u64.pow(9), 8e9)] {
                         let mut room = machine("kestrel", "linux", 8, &[]).room.expect("a room");

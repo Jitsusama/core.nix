@@ -1818,6 +1818,55 @@ mod tests {
         }
     }
 
+    // A percent past 100 turns its part off as surely as no part does, so
+    // it reads as the strictest, as any number out of range does; and
+    // what a misshapen part is quoted as on the log is kept short.
+    #[test]
+    fn a_ceiling_part_past_its_range_reads_strict_and_is_quoted_short() {
+        let lively = |said: serde_json::Value| -> Lively {
+            serde_json::from_value(said).expect("a ceiling reads")
+        };
+        for part in ["cpu", "memory_full", "io_full"] {
+            let before = crate::lines::said().len();
+            let read = lively(serde_json::json!({"cpu": 28, part: 100}));
+            assert_eq!(crate::lines::said().len(), before, "100 is a percent");
+            let read_past = lively(serde_json::json!({"cpu": 28, part: 150}));
+            let of = |lively: &Lively| match part {
+                "cpu" => Some(lively.cpu),
+                "memory_full" => lively.memory_full,
+                _ => lively.io_full,
+            };
+            assert_eq!(
+                (of(&read), of(&read_past)),
+                (Some(100), Some(0)),
+                "a {part} of 150 reads as 0, the strictest"
+            );
+            assert!(crate::lines::said().len() > before, "said on the log");
+        }
+        let long = "w".repeat(10_000);
+        let before = crate::lines::said().len();
+        assert_eq!(lively(serde_json::json!({ "cpu": long })).cpu, 0);
+        let said = crate::lines::said();
+        assert!(
+            said[before..].iter().all(|line| line.len() < 400),
+            "a long part is quoted short: {:?}",
+            said[before..].iter().map(String::len).collect::<Vec<_>>()
+        );
+        // What a node sends on is the strict reading, which reads again as
+        // itself without a word.
+        for misshapen in [
+            serde_json::json!(28),
+            serde_json::json!({"cpu": 28.5, "memory_available": "16G", "memory_full": -1,
+                "io_full": 3.5, "io_full_from": ["agents.slice", 1]}),
+        ] {
+            let strict = lively(misshapen);
+            let before = crate::lines::said().len();
+            let again = lively(serde_json::to_value(&strict).expect("it says itself"));
+            assert_eq!(again, strict, "the strict reading reads as itself");
+            assert_eq!(crate::lines::said().len(), before, "without a word");
+        }
+    }
+
     #[test]
     fn groups_to_read_disk_pressure_from_in_another_shape_read_the_machines_too() {
         let folder = tempfile::tempdir().expect("a temporary folder");
@@ -1883,6 +1932,7 @@ mod tests {
                 ("3.5", Some(3)),
                 (r#""3""#, Some(0)),
                 ("-1", Some(0)),
+                ("280", Some(0)),
                 ("null", None),
             ] {
                 let lively = lively_of(&format!(

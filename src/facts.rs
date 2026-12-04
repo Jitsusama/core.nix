@@ -1695,27 +1695,35 @@ mod tests {
             Some(8.5),
             "and the machine's where it names none"
         );
-        let before = crate::lines::said().len();
-        for (groups, why) in [
-            (r#"["gone.slice"]"#, "a group saying none"),
-            (
-                r#"["agents.slice", "gone.slice"]"#,
-                "one beside a group saying one",
-            ),
-            (r#"["agents.slice", 1]"#, "and one that isn't a name"),
+        std::fs::create_dir_all(sources.cgroups.join("hot.slice")).expect("its group");
+        let hot = sources.cgroups.join("hot.slice").join("io.pressure");
+        std::fs::write(hot, full(9.6)).expect("written");
+        // Each group it can't read leaves the machine's minute read beside
+        // the rest, the worst of them standing, said on the log with why.
+        let (none, rooted) = ("say no minute", "below the root of control groups");
+        for (groups, minute, said) in [
+            (r#"["gone.slice"]"#, 8.5, none),
+            (r#"["agents.slice", "gone.slice"]"#, 8.5, none),
+            (r#"["hot.slice", "gone.slice"]"#, 9.6, none),
+            (r#"["agents.slice", "/agents.slice"]"#, 8.5, rooted),
+            (r#"["agents.slice", "../agents.slice"]"#, 8.5, rooted),
+            (r#"["agents.slice", 1]"#, 8.5, rooted),
         ] {
+            let before = crate::lines::said().len();
             assert_eq!(
                 io_with(&format!(
                     r#"{{"cpu": 28, "io_full": 1, "io_full_from": {groups}}}"#
                 )),
-                Some(8.5),
-                "{why} reads the machine's beside the rest, never no minute"
+                Some(minute),
+                "{groups} reads the worst of the machine's and the rest"
+            );
+            assert!(
+                crate::lines::said()[before..]
+                    .iter()
+                    .any(|line| line.contains(said)),
+                "{groups} is said on the log as one that {said}"
             );
         }
-        assert!(
-            crate::lines::said().len() >= before + 3,
-            "each said on the log"
-        );
         std::fs::remove_file(sources.procs.join("pressure").join("io")).expect("removed");
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice", "gone.slice"]}"#),
