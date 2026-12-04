@@ -233,7 +233,7 @@ impl Outbox {
     ///
     /// When the pace failed as it was asked.
     pub(super) async fn next(&mut self) -> io::Result<Next> {
-        self.count_unheard();
+        self.count_unheard().await?;
         loop {
             let Some(first) = self.said.front() else {
                 let Some(wanted) = self.asked.pop_front() else {
@@ -329,25 +329,33 @@ impl Outbox {
     }
 
     /// Lets go of each ask of the pace that has answered since its file
-    /// went, and gives up on each out past its time: the pace is told of
-    /// that one's bytes with the next file's, as it never counted them.
-    fn count_unheard(&mut self) {
-        if self.unheard.is_empty() {
-            return;
-        }
+    /// went. One still out past its time is given up on, and one that
+    /// failed counted nothing: either's bytes are counted here and now,
+    /// without asking after the person, since the file has gone and this
+    /// link may never send another to tell the pace of them with. An ask
+    /// that failed ends the link, as one waited on does.
+    async fn count_unheard(&mut self) -> io::Result<()> {
         let now = Instant::now();
-        let mut uncounted = 0_u64;
-        self.unheard.retain(|ask| {
-            let given_up = !ask.asking.is_finished() && now >= ask.until;
-            if given_up {
-                uncounted = uncounted.saturating_add(ask.bytes);
+        let mut at = 0;
+        while let Some(ask) = self.unheard.get_mut(at) {
+            if ask.asking.is_finished() && now < ask.until {
+                let answered = (&mut ask.asking).await;
+                let ask = self.unheard.swap_remove(at);
+                if let Err(failed) = answered {
+                    if let Some(pace) = &self.pace {
+                        let _: Duration = pace.owed_unasked(ask.bytes);
+                    }
+                    return Err(io::Error::other(failed));
+                }
+            } else if now >= ask.until {
+                let ask = self.unheard.swap_remove(at);
+                // How long they would have waited no longer matters.
+                let _: Duration = self.given_up(ask.bytes);
+            } else {
+                at += 1;
             }
-            !ask.asking.is_finished() && !given_up
-        });
-        if uncounted > 0 {
-            self.say_given_up();
-            self.untold = self.untold.saturating_add(uncounted);
         }
+        Ok(())
     }
 }
 
