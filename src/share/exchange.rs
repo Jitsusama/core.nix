@@ -1428,25 +1428,31 @@ impl Exchange {
     /// Takes a gate's file the worker sent whole; its deletion is no file,
     /// so it is let be.
     fn gate_file(&mut self, id: &str, key: &str, theirs: &State, body: Option<&str>) -> Vec<Say> {
-        // One under what isn't a hash, bodiless or not, is no copy a node
-        // writes, so it is refused as one off its hash is.
-        if theirs.hash.as_deref().is_some_and(|hash| !is_hash(hash)) {
-            self.gate_off_its_hash(id, key);
-            return Vec::new();
-        }
-        let (Some(hash), Some(body)) = (theirs.hash.as_deref(), body) else {
+        let hash = theirs.hash.as_deref();
+        let unhashed = hash.is_some_and(|hash| !is_hash(hash));
+        if hash.is_none() || (body.is_none() && !unhashed) {
             self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
             return Vec::new();
+        }
+        let body = body.map(|body| STANDARD.decode(body));
+        let len = match &body {
+            Some(Ok(body)) => u64::try_from(body.len()).unwrap_or(u64::MAX),
+            _ => 0,
         };
-        let Ok(body) = STANDARD.decode(body) else {
+        // What it may send is judged first, as a piece's is, so a push
+        // unasked, or of a quest not given, is said as that, once a link.
+        if let Err(why) = self.gate_admits(id, key, len) {
+            self.gate_turned(id, key, why);
+            return Vec::new();
+        }
+        // One under what isn't a hash, bodiless or not, or whose body won't
+        // decode, is no copy a node writes, so it is refused as one off its
+        // hash is.
+        let (Some(hash), Some(Ok(body))) = (hash.filter(|hash| is_hash(hash)), body) else {
             self.gate_off_its_hash(id, key);
             return Vec::new();
         };
-        let len = u64::try_from(body.len()).unwrap_or(u64::MAX);
-        match self.gate_admits(id, key, len) {
-            Ok(_) => self.gate_whole(id, key, hash, &body),
-            Err(why) => self.gate_turned(id, key, why),
-        }
+        self.gate_whole(id, key, hash, &body);
         Vec::new()
     }
 
@@ -1492,8 +1498,10 @@ impl Exchange {
     /// Refuses the gate's file `key` of quest `id`, come off the hash its
     /// worker said as it was asked for, whole, in a piece, or under what
     /// isn't a hash. An outbox's copy of that hash isn't asked for again,
-    /// since asking again brings the same.
+    /// since asking again brings the same, and what was staged of it goes,
+    /// as nothing finishes it.
     fn gate_off_its_hash(&mut self, id: &str, key: &str) {
+        drop_staged(&self.pieces, id, key);
         let asked = (id.to_owned(), key.to_owned());
         if gate::kind(key) == "outbox"
             && self.outbox_failed.len() < OUTBOX_SAID_AT_MOST
