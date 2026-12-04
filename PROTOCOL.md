@@ -4246,7 +4246,10 @@ the floor, and no build made before then could be taken after it. A
 Then, and only of a build the floor passed, the node runs the build's
 own program: only a build that can prove itself is taken, so its
 `bin/mycelium ssh --acts` must name `frame Take`, and one from before
-takes, or another program of that name, is refused.
+takes, or another program of that name, is refused. The acts are the
+build's own and no realm's, so a build lists them with no realm said;
+the node names its own realm in `MYCELIUM_REALM` as it asks all the
+same, for a build from before that, which lists them only in a realm.
 
 The floor refuses the build before a bad one, so the way back from a
 build that passed its trial and is wrong all the same is by hand, on

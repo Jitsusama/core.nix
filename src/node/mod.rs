@@ -15480,6 +15480,7 @@ mod tests {
             kept: beside("taken.json"),
             runs: beside("mycelium"),
             key: Some("house-1:a2V5".to_owned()),
+            realm: Some("work".to_owned()),
             linked: Arc::new(|_| false),
             own: None,
             counted: false,
