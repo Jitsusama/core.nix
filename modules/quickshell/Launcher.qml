@@ -3889,9 +3889,12 @@ Scope {
     // or among what the opening said (ToldShut.untold): the rest said
     // again under the keys they were said under, so they go at the key
     // they'd have gone at.
+    // A kept card is up before it's open (cardUp), so it asks open ||
+    // opening: asked by open alone, a tell taken back while a kept card
+    // waited for its fill cleared every other the card said (#8006's round).
     function untell(shown) {
         toldOnOpen = ToldShut.without(toldOnOpen, shown);
-        const left = ToldShut.untold(toldSaid, saying, shown, open && sayingNow);
+        const left = ToldShut.untold(toldSaid, saying, shown, (open || opening) && sayingNow);
         toldSaid = left.state;
         if (left.foot === null)
             return;
@@ -3911,7 +3914,7 @@ Scope {
     // it: under the keys they were said under, so it goes at the key they
     // go at, never saying again what a key let go.
     function tellBeside(told, loose, about) {
-        if (!open || !sayingNow || saying !== toldSaid.said) {
+        if (!(open || opening) || !sayingNow || saying !== toldSaid.said) {
             tellOnOpen(told, loose, about);
             return;
         }
@@ -3921,8 +3924,11 @@ Scope {
         sayingKeys = keys;
     }
     // Says what waits to be told as the launcher opens, but for what lapsed,
-    // which the journal counts, never its words, which a source served.
-    function sayTold() {
+    // which the journal counts, never its words, which a source served. As
+    // a kept card fills in (`beside`), what came since it was drawn is said
+    // beside what it said then, while the foot says that still
+    // (ToldShut.besides).
+    function sayTold(beside) {
         const due = ToldShut.due(toldOnOpen, Date.now());
         toldOnOpen = [];
         if (due.lapsed > 0)
@@ -3930,7 +3936,7 @@ Scope {
                 + "told over 15 min before it opened");
         if (due.said.length === 0)
             return;
-        sayTells(due.tells);
+        sayTells(ToldShut.besides(toldSaid, saying, beside === true && sayingNow, due.tells));
         Report.say(`told ${JSON.stringify(due.said)}`);
     }
 
@@ -12277,7 +12283,7 @@ Scope {
                 noteKeys();
             lap("noting");
             if (toldOnOpen.length > 0)
-                sayTold();
+                sayTold(filling);
             Report.say(`stands ${standing.said}`);
             lap("telling");
             if (openAsked >= 0) {
@@ -12999,8 +13005,8 @@ Scope {
         openLap("taking");
         // What waits to be told comes with the card, under the keys just
         // taken, as an opening made whole says it: said at the fill, a Go
-        // To's why drawn kept stood a frame behind Agents, and a close
-        // before the fill kept it for a later opening (toldHere).
+        // To's why drawn kept stood a frame behind Agents (toldHere). Shut
+        // before the fill, it waits again (unopened).
         if (toldOnOpen.length > 0)
             sayTold();
         openLap("telling");
@@ -13513,6 +13519,15 @@ Scope {
     // Shut again before it was filled in, as a second press of the chord
     // does: nothing woke for it, so nothing has to settle.
     function unopened() {
+        // What it said as it was drawn waits again for the next opening, to
+        // lapse as any tell does, before anything here takes back a tell
+        // (lookLetGo), while the card still counts as up.
+        const waitsAgain = ToldShut.shutUnfilled(toldSaid, saying, sayingNow, toldOnOpen);
+        if (waitsAgain !== null) {
+            toldOnOpen = waitsAgain;
+            toldSaid = { tells: [], said: null };
+            say([]);
+        }
         opening = false;
         // Nor does a look link it was opened for wait into the next, nor
         // its word, which waited for this opening.

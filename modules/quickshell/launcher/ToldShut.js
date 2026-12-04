@@ -139,6 +139,31 @@ function untold(state, saying, shown, showing) {
         loose: left.length > 0 && left.every(one => one.loose) };
 }
 
+// The tells the foot says once `tells` come due as a kept card fills in,
+// given what it said as it was drawn, `state` ({tells, said}), the foot's
+// words `saying` and whether it's `showing` them now: beside them, each
+// giving way to a newer about the same, while the foot says them still,
+// else alone. Said alone, a Go To's why the card said as it was drawn
+// left the foot at the fill for any word told in between (#8006's round).
+function besides(state, saying, showing, tells) {
+    const said = showing && saying === state.said ? state.tells : [];
+    return tells.reduce((all, one) => waiting(all, one), said);
+}
+
+// What waits for the next opening once a kept card is shut before it filled
+// in, given what it said as it was drawn, `state`, the foot's words
+// `saying`, whether it's `showing` them, and what waits, `kept`: the tells
+// it said wait again as they were told, older first, so each lapses a
+// quarter hour on as any does; or null where the foot says none of them.
+// Left in the foot, they met whatever opened next, however late
+// (#8006's round).
+function shutUnfilled(state, saying, showing, kept) {
+    if (!showing || saying !== state.said || state.tells.length === 0) {
+        return null;
+    }
+    return kept.reduce((all, one) => waiting(all, one), state.tells);
+}
+
 // Whether the foot, saying `saying`, says the tell whose words are `told`
 // among what the opening said, `state`, as an offer's foot is said beside
 // the tells that waited with it (#7116's stack round, 20 and 21).
