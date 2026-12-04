@@ -10841,11 +10841,67 @@ mod tests {
         assert_eq!(skiff.read(UNASKED), None, "nor a file it sends unasked");
     }
 
+    // The queue's own bounds, from the council that read it. A file queued
+    // is waited on, so a handover doesn't leave while one is still to
+    // come. A worker names what is queued, so no more of a quest's are
+    // kept than a folder may hold, and the rest wait to be said again.
+    // And once the writing is taken back nothing more is asked, nor
+    // waited on: each would be refused as it came, and waited on for as
+    // long as the link stood.
+    #[test]
+    fn a_workers_queue_is_waited_on_bounded_and_ends_with_its_writing() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let said = |from: usize, many: usize| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: (from..from + many)
+                .map(|nth| {
+                    let plan = format!("record/plans/PLAN-20261204-{nth:06}.md");
+                    (plan, holding(format!("# {nth}\n").as_bytes()))
+                })
+                .collect(),
+        };
+        let wants = near.hear(said(0, 20)).expect("skiff hears twenty");
+        assert_eq!(
+            (asked(&wants).len(), near.waiting()),
+            (ASKED_AT_ONCE, 20),
+            "a turn of them is asked, and every one waited on"
+        );
+
+        let most = usize::try_from(MOST_FILES).expect("a count of files fits");
+        let wants = near.hear(said(20, most + 10)).expect("and many more");
+        assert_eq!(
+            (asked(&wants).len(), near.waiting()),
+            (0, ASKED_AT_ONCE + most),
+            "no more are queued than a folder may hold"
+        );
+
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("given only to read");
+        let wants = near.look().expect("skiff looks");
+        assert_eq!(
+            (asked(&wants).len(), near.waiting()),
+            (0, 0),
+            "and none is asked or waited on once the writing is taken back"
+        );
+    }
+
     // #729 round 9 F: a worker's file said again while its ask was out was
     // passed over, so one that changed as it crossed in pieces, whose later
     // pieces then come under another hash and go astray, was never asked
     // again on that link. It is asked again from its start, as a node's
-    // is, unless the hash said is the one its pieces cross under.
+    // is, unless the hash said is the one its pieces cross under. One
+    // with nothing staged of what it was isn't: the ask out brings it as
+    // it is now, and a second ask would bring a second copy, refused as
+    // unasked.
     #[test]
     fn a_workers_file_said_anew_while_asked_is_asked_from_its_start() {
         let skiff = Machine::new("skiff");
@@ -10869,26 +10925,47 @@ mod tests {
         };
         let piece = usize::try_from(PIECE).expect("a piece fits");
         let (first, second) = (vec![b'1'; 2 * piece], vec![b'2'; 2 * piece]);
+        let staged = |near: &mut Exchange, body: &[u8]| {
+            near.hear(Say::Piece {
+                quest: QUEST.to_owned(),
+                file: key.clone(),
+                state: holding(body),
+                at: 0,
+                len: 2 * PIECE,
+                body: STANDARD.encode(&body[..piece]),
+                mode: None,
+            })
+            .expect("its first piece staged");
+        };
         assert_eq!(asked_whole(&mut near, &first), 1, "asked as first said");
+        staged(&mut near, &first);
         assert_eq!(
             asked_whole(&mut near, &second),
             1,
-            "and again from its start, said under another hash while asked"
+            "and again from its start, said under another hash as its pieces cross"
         );
-        near.hear(Say::Piece {
-            quest: QUEST.to_owned(),
-            file: key.clone(),
-            state: holding(&second),
-            at: 0,
-            len: 2 * PIECE,
-            body: STANDARD.encode(&second[..piece]),
-            mode: None,
-        })
-        .expect("its first piece staged");
+        staged(&mut near, &second);
         assert_eq!(
             asked_whole(&mut near, &second),
             0,
             "but it goes on, said under the hash its pieces cross under"
+        );
+
+        let small = "record/attachments/small.md".to_owned();
+        let asked_small = |near: &mut Exchange, body: &[u8]| {
+            let wants = near
+                .hear(Say::Holds {
+                    quest: QUEST.to_owned(),
+                    files: BTreeMap::from([(small.clone(), holding(body))]),
+                })
+                .expect("skiff hears what tern holds");
+            asked(&wants).len()
+        };
+        assert_eq!(asked_small(&mut near, b"once\n"), 1, "a small one is asked");
+        assert_eq!(
+            asked_small(&mut near, b"twice\n"),
+            0,
+            "and not twice, nothing staged of what it was"
         );
     }
 
