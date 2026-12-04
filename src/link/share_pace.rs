@@ -43,7 +43,7 @@ use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -178,6 +178,13 @@ pub struct AtTheMachine {
 
 impl Presence for AtTheMachine {
     fn here(&mut self) -> bool {
+        self.here_at(Instant::now())
+    }
+}
+
+impl AtTheMachine {
+    /// Whether the person is at the machine at `now`.
+    fn here_at(&mut self, now: Instant) -> bool {
         // A mark that can't be looked at can't say the person is away.
         if self
             .settings
@@ -193,16 +200,14 @@ impl Presence for AtTheMachine {
         }
         if self
             .call_asked
-            .is_none_or(|asked| asked.elapsed() >= CALL_ASKED_EVERY)
+            .is_none_or(|asked| now.saturating_duration_since(asked) >= CALL_ASKED_EVERY)
         {
-            self.call_on = call_on(&self.settings.call);
-            self.call_asked = Some(Instant::now());
+            self.call_on = call_on(&self.settings.call, |waited| waited >= CALL_ANSWERS_WITHIN);
+            self.call_asked = Some(now);
         }
         self.call_on
     }
-}
 
-impl AtTheMachine {
     /// Whether the last minute the record names is within `after`, or the
     /// record is there and can't say.
     fn seen_lately(&self) -> bool {
@@ -235,8 +240,9 @@ impl AtTheMachine {
 }
 
 /// Whether the call program says a call is on: anything but a plain no
-/// counts as one.
-fn call_on(call: &[String]) -> bool {
+/// counts as one, as does one still running once `given_up` says it was
+/// waited on long enough, told how long that is so far.
+fn call_on(call: &[String], given_up: impl Fn(Duration) -> bool) -> bool {
     let Some((program, words)) = call.split_first() else {
         return false;
     };
@@ -264,7 +270,7 @@ fn call_on(call: &[String]) -> bool {
                 }
                 return status.code() != Some(1);
             }
-            Ok(None) if asked.elapsed() < CALL_ANSWERS_WITHIN => {
+            Ok(None) if !given_up(asked.elapsed()) => {
                 thread::sleep(CALL_LOOKED_AT_EVERY);
             }
             _ => {
@@ -464,18 +470,18 @@ impl Pace {
 }
 
 /// The pace this process's links send files at, once given.
-static GIVEN: OnceLock<Pace> = OnceLock::new();
+static GIVEN: OnceLock<Arc<Pace>> = OnceLock::new();
 
 /// Gives this process's links `pace`, as the node does as it starts.
 /// Whether it took: a pace is given once.
 pub fn give(pace: Pace) -> bool {
-    GIVEN.set(pace).is_ok()
+    GIVEN.set(Arc::new(pace)).is_ok()
 }
 
 /// The pace this process's links send files at, if one was given.
 #[must_use]
-pub fn given() -> Option<&'static Pace> {
-    GIVEN.get()
+pub fn given() -> Option<Arc<Pace>> {
+    GIVEN.get().cloned()
 }
 
 /// How many bytes of a file `say` carries, as they cross: its body's
@@ -495,7 +501,6 @@ pub fn carried(say: &Say) -> u64 {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     use super::*;

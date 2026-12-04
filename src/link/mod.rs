@@ -410,16 +410,31 @@ fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> E
 /// Runs this end of a link until the other end leaves, then marks every
 /// session it carried here out of reach. With `shares`, it carries the
 /// files of the quests this machine shares too, and with `starting`, it
-/// carries starts.
-#[expect(
-    clippy::too_many_lines,
-    reason = "an end's state is built in one literal, each field beside where it comes from"
-)]
+/// carries starts. Its files go at the pace this process's links were
+/// given, if one was ([`share_pace::given`]).
 pub async fn run(
     store: impl Store,
     membership: &impl Membership,
     connection: Connection,
     shares: Option<Places>,
+    starting: Option<Starting>,
+) -> io::Result<Ending> {
+    let pace = share_pace::given();
+    run_paced(store, membership, connection, (shares, pace), starting).await
+}
+
+/// Runs this end of a link as [`run`] does, sending the files of the
+/// quests it shares at the pace given with them, or as fast as the link
+/// takes them where none is.
+#[expect(
+    clippy::too_many_lines,
+    reason = "an end's state is built in one literal, each field beside where it comes from"
+)]
+async fn run_paced(
+    store: impl Store,
+    membership: &impl Membership,
+    connection: Connection,
+    (shares, pace): (Option<Places>, Option<Arc<share_pace::Pace>>),
     starting: Option<Starting>,
 ) -> io::Result<Ending> {
     let Connection {
@@ -527,6 +542,7 @@ pub async fn run(
             }
         }),
         gates,
+        pace,
         other: other.machine.clone(),
         said: other,
         reach,
@@ -1564,6 +1580,9 @@ struct End<S> {
     /// its to say, and that the log was told of.
     refusals: Refusals,
     exchange: Option<Exchange>,
+    /// The pace this end sends quests' files at, one for every link of
+    /// its node; none sends them as fast as the link takes them.
+    pace: Option<Arc<share_pace::Pace>>,
     /// This machine's own health, as its node keeps it, which a word
     /// moving has said again at once rather than with the next minute's
     /// keep.
@@ -3869,7 +3888,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let bytes = share_pace::carried(say);
-        let Some(pace) = share_pace::given().filter(|_| bytes > 0) else {
+        let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
             return Ok(());
         };
         // The pace may ask the call program, which can take seconds, so it
