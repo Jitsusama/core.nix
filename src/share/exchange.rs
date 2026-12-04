@@ -1403,7 +1403,7 @@ impl Exchange {
         // so its ask is let go rather than held for the link.
         let hash = theirs.hash.as_deref().filter(|hash| is_hash(hash));
         let (Some(hash), Ok(body)) = (hash, STANDARD.decode(body)) else {
-            self.gate_refused(id, key, Refused::Hash);
+            self.gate_off_its_hash(id, key);
             return Vec::new();
         };
         match self.pieces.stage(id, key, hash, at, len, &body) {
@@ -1433,7 +1433,7 @@ impl Exchange {
             return Vec::new();
         };
         let Ok(body) = STANDARD.decode(body) else {
-            self.gate_refused(id, key, Refused::Hash);
+            self.gate_off_its_hash(id, key);
             return Vec::new();
         };
         let len = u64::try_from(body.len()).unwrap_or(u64::MAX);
@@ -1461,18 +1461,9 @@ impl Exchange {
     /// outbox's copy of that hash isn't asked for again.
     fn gate_whole(&mut self, id: &str, key: &str, hash: &str, body: &[u8]) {
         let asked = (id.to_owned(), key.to_owned());
-        let said_held = self
-            .gate_wanted
-            .get(&asked)
-            .map(|crossing| crossing.hash.clone());
-        if content(body).hash != hash || said_held.as_deref().is_some_and(|held| held != hash) {
-            let outbox = gate::kind(key) == "outbox";
-            if let Some(held) = said_held.filter(|_| outbox)
-                && self.outbox_failed.len() < OUTBOX_SAID_AT_MOST
-            {
-                self.outbox_failed.insert(asked, held);
-            }
-            self.gate_refused(id, key, Refused::Hash);
+        let said_held = self.gate_wanted.get(&asked).map(|crossing| &crossing.hash);
+        if content(body).hash != hash || said_held.is_some_and(|held| held != hash) {
+            self.gate_off_its_hash(id, key);
             return;
         }
         match gate::take_from(&self.places.scratch, id, key, &self.other, body) {
@@ -1490,6 +1481,22 @@ impl Exchange {
             }
             Err(why) => self.gate_refused(id, key, why),
         }
+    }
+
+    /// Refuses the gate's file `key` of quest `id`, come off the hash its
+    /// worker said as it was asked for, whole, in a piece, or under what
+    /// isn't a hash. An outbox's copy of that hash isn't asked for again,
+    /// since asking again brings the same.
+    fn gate_off_its_hash(&mut self, id: &str, key: &str) {
+        let asked = (id.to_owned(), key.to_owned());
+        if gate::kind(key) == "outbox"
+            && self.outbox_failed.len() < OUTBOX_SAID_AT_MOST
+            && let Some(crossing) = self.gate_wanted.get(&asked)
+        {
+            let held = crossing.hash.clone();
+            self.outbox_failed.insert(asked, held);
+        }
+        self.gate_refused(id, key, Refused::Hash);
     }
 
     /// Says why the gate's file `key` of quest `id` isn't taken from the
@@ -2228,6 +2235,10 @@ impl Exchange {
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
+        self.untrue.retain(|(quest, _), _| quest != id);
+        self.told_untrue.retain(|(quest, _)| quest != id);
+        self.beside_as.retain(|(quest, _), _| quest != id);
+        self.rehashed.retain(|(quest, _), _| quest != id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
@@ -3397,11 +3408,12 @@ impl Exchange {
             }
         }
         // A sender with no body to send, its file gone or linked, isn't
-        // doubted: only a body that misses its hash is.
+        // doubted: only a body that misses its hash is, and one said under
+        // what isn't a hash, with a body or none, which no node writes.
         let untrue = theirs
             .hash
             .as_ref()
-            .filter(|hash| body.is_some_and(|body| content(body).hash != **hash))
+            .filter(|hash| !is_hash(hash) || body.is_some_and(|body| content(body).hash != **hash))
             .cloned();
         let taken = self.take_whole(id, key, theirs, body, mode);
         // One asked for that can't be taken is still waited on, and asked
