@@ -18,6 +18,14 @@
 //! kept. An end given no pace keeps nothing here, and sends each thing
 //! as it is said.
 //!
+//! An ask waits on no pace, though. Every link of the node runs up the
+//! one allowance, so a file's wait has no bound, and until 4 December
+//! 2026 a run, or what stops one, kept behind a file went minutes after
+//! its asker had given up on it. A file's bytes said before an ask go
+//! with it at once instead, and the pace is told of them with the next
+//! file's, so the files after wait them out. What goes early is what
+//! was read for one ask of the other end's, a piece at most.
+//!
 //! A paced end doesn't read a file as it is asked for. It keeps the ask
 //! ([`Outbox::ask`]) and reads the file only once all said before has
 //! gone ([`Next::Read`]), so it holds one file's bytes at a time,
@@ -92,6 +100,12 @@ pub(super) struct Outbox {
     overfull: bool,
     /// Whether the pace was given up on, so it is said once.
     unpaced: bool,
+    /// How many of `said` are asks of the other end, which a file said
+    /// before them goes with rather than hold back.
+    asks: usize,
+    /// The bytes of files that went with an ask before the pace was
+    /// told of them, which it is told with the next file's.
+    untold: u64,
     first: First,
 }
 
@@ -118,6 +132,8 @@ impl Outbox {
             read: None,
             overfull: false,
             unpaced: false,
+            asks: 0,
+            untold: 0,
             first: First::Unasked,
         }
     }
@@ -142,6 +158,9 @@ impl Outbox {
 
     /// Keeps `frame` to go after all that was said before it.
     pub(super) fn keep(&mut self, frame: Frame) {
+        if asks(&frame) {
+            self.asks = self.asks.saturating_add(1);
+        }
         self.said.push_back(frame);
     }
 
@@ -170,7 +189,8 @@ impl Outbox {
     }
 
     /// What the link does next: sends what was said first, once the pace
-    /// lets it go, or, with nothing said waiting, reads the file asked
+    /// lets it go or at once where an ask waits behind it, or, with
+    /// nothing said waiting, reads the file asked
     /// for first; while neither waits, it never comes. It can be let go
     /// of and asked again, as a loop waiting on other things does: what
     /// it learned of the first is kept, and nothing is taken until it is
@@ -194,12 +214,21 @@ impl Outbox {
                 self.read = Some(wanted.clone());
                 return Ok(Next::Read(wanted));
             };
+            let bytes = carried(first);
+            if bytes > 0 && self.asks > 0 {
+                // A pace already asked of these bytes has counted them,
+                // or will as it answers, whoever hears it.
+                if matches!(self.first, First::Unasked) {
+                    self.untold = self.untold.saturating_add(bytes);
+                }
+                break;
+            }
             match &mut self.first {
                 First::Unasked => {
-                    let bytes = carried(first);
                     let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
                         break;
                     };
+                    let bytes = bytes.saturating_add(std::mem::take(&mut self.untold));
                     let asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
                     self.first = First::Asking(asking, Instant::now() + PACE_ANSWERS_WITHIN);
                 }
@@ -225,10 +254,14 @@ impl Outbox {
             }
         }
         self.first = First::Unasked;
-        self.said
+        let goes = self
+            .said
             .pop_front()
-            .map(Next::Goes)
-            .ok_or_else(|| io::Error::other("what waited to go went missing"))
+            .ok_or_else(|| io::Error::other("what waited to go went missing"))?;
+        if asks(&goes) {
+            self.asks = self.asks.saturating_sub(1);
+        }
+        Ok(Next::Goes(goes))
     }
 
     /// How long a file's bytes wait once the pace is given up on, which
@@ -244,6 +277,12 @@ impl Outbox {
         self.unpaced = true;
         Duration::ZERO
     }
+}
+
+/// Whether `frame` asks something of the other end, as all that is kept
+/// and is no share does: what may go ahead of shares is never kept.
+const fn asks(frame: &Frame) -> bool {
+    !matches!(frame, Frame::Share(_))
 }
 
 /// How many bytes of a file `frame` carries, as the pace counts them:
