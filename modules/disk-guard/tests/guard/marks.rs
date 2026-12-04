@@ -88,6 +88,91 @@ fn a_walk_stamped_with_no_number_is_left_out_of_what_is_saved() {
 }
 
 #[test]
+fn a_walk_with_a_path_that_is_not_text_is_left_out_of_what_is_saved() {
+    // JSON refuses a path that isn't text, and refusing one loses every
+    // walk saved with it.
+    use std::os::unix::ffi::OsStrExt;
+    let odd = |name: &[u8]| PathBuf::from(std::ffi::OsStr::from_bytes(name));
+    let mut marks = disk_guard::marks::Marks::default();
+    let kept = PathBuf::from("/kept");
+    let target = vec![PathBuf::from("/kept/target")];
+    marks
+        .targets
+        .keep_paths((&kept, None), (1.0, 100.0), target.clone());
+    marks
+        .targets
+        .keep_paths((&odd(b"/odd\xff"), None), (1.0, 100.0), Vec::new());
+    marks.targets.keep_paths(
+        (&PathBuf::from("/holds"), None),
+        (1.0, 100.0),
+        vec![odd(b"/holds/odd\xff/target")],
+    );
+    let saved = serde_json::to_string(&marks)
+        .unwrap_or_else(|error| panic!("the walks wouldn't save: {error}"));
+    let loaded: disk_guard::marks::Marks = serde_json::from_str(&saved)
+        .unwrap_or_else(|error| panic!("what was saved won't read back: {error}: {saved}"));
+    assert_eq!(
+        loaded.targets.fresh((&kept, None), 1.0, 160.0),
+        Some(target.as_slice()),
+        "the walk of text paths wasn't kept: {saved}"
+    );
+}
+
+#[test]
+fn a_guard_started_again_walks_every_root_when_the_marks_kept_will_not_read() {
+    let home = Home::new();
+    let (config, deps) = home.replaced_build("0%");
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    {
+        let mut guard = home.guard(config.clone());
+        guard.listen(Arc::new(watch()));
+        guard.step(&tick(), &CALM).unwrap();
+    }
+    fs::write(home.root.join("state").join(disk_guard::marks::FILE), "{").unwrap();
+    let mut guard = home.guard(config);
+    guard.listen(Arc::new(watch()));
+    guard.step(&after(60.0), &CALM).unwrap();
+    assert_eq!(
+        walks(&home, "marks").len(),
+        2,
+        "a guard whose marks wouldn't read didn't walk again"
+    );
+    assert!(
+        hears_build(&guard, &deps),
+        "the walk again didn't mark the build: {:?}",
+        guard.hears()
+    );
+}
+
+#[test]
+fn marks_nothing_changed_in_are_not_written_again() {
+    // Their targets move at most hourly, and a save comes at every pass
+    // and every five minutes.
+    let home = Home::new();
+    let (config, _) = home.replaced_build("0%");
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    let mut guard = home.guard(config);
+    guard.listen(Arc::new(watch()));
+    guard.step(&tick(), &CALM).unwrap();
+    let state = home.root.join("state");
+    assert!(
+        state.join(disk_guard::marks::FILE).exists(),
+        "the first save didn't keep the marks"
+    );
+    fs::remove_file(state.join(disk_guard::marks::FILE)).unwrap();
+    fs::remove_file(state.join("memory.json")).unwrap();
+    guard.step(&after(301.0), &CALM).unwrap();
+    assert!(
+        state.join("memory.json").exists(),
+        "no save came five minutes on"
+    );
+    assert!(
+        !state.join(disk_guard::marks::FILE).exists(),
+        "marks nothing changed in were written again"
+    );
+}
+
+#[test]
 fn a_guard_started_again_marks_an_unchanged_root_without_a_walk() {
     // On 3 December each switch's restart walked every root again,
     // reading 7 GB to find the targets the last guard had.

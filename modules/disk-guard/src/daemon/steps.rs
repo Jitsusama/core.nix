@@ -118,6 +118,7 @@ impl Guard {
             uses_path,
             opens: None,
             marks: marks_kept(state),
+            marks_saved: None,
             listening: Arc::new(AtomicBool::new(false)),
             min_free: None,
             home,
@@ -326,13 +327,34 @@ impl Guard {
                 .clone();
             state::save(&self.uses_path, &uses)?;
             state::save(&self.answers_path, &self.answers)?;
-            // Only a head start, so one unsaved costs a walk, not the step.
-            if let Err(error) = state::save(&self.state().join(crate::marks::FILE), &self.marks) {
-                say!("disk-guard: keeping the marks' targets: {error}");
-            }
+            self.save_marks();
             self.saved_at = Some(tick.wall);
         }
         self.write_status(tick.wall)
+    }
+
+    /// Saves the marks' targets when they changed since last saved: they
+    /// move at most hourly, and a save comes at every pass. Only a head
+    /// start, so one unsaved costs a walk, not the step.
+    fn save_marks(&mut self) {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let written = match serde_json::to_vec(&self.marks) {
+            Ok(written) => written,
+            Err(error) => {
+                say!("disk-guard: keeping the marks' targets: {error}");
+                return;
+            }
+        };
+        let mut hasher = DefaultHasher::new();
+        written.hash(&mut hasher);
+        let hash = hasher.finish();
+        if self.marks_saved == Some(hash) {
+            return;
+        }
+        match state::save(&self.state().join(crate::marks::FILE), &self.marks) {
+            Ok(()) => self.marks_saved = Some(hash),
+            Err(error) => say!("disk-guard: keeping the marks' targets: {error}"),
+        }
     }
 
     /// Empties what a run that died mid reclaim left moved aside: the trash
@@ -432,13 +454,17 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool)> {
         Err(error) => return Err(error),
     };
     // A measure the last guard didn't finish took no time yet, and is
-    // measured again at once, as before any was kept.
-    if memory
+    // measured again at once, as before any was kept. Said, since
+    // restarts closer together than a measure lasts each throw one away.
+    if let Some(measure) = memory
         .holders_measured
-        .as_ref()
-        .is_some_and(|measure| measure.took <= 0.0)
+        .take_if(|measure| measure.took <= 0.0)
     {
-        memory.holders_measured = None;
+        say!(
+            "disk-guard: the measure of what holds the disks begun at {:.0} didn't finish, \
+             so it begins again",
+            measure.at
+        );
     }
     Ok((memory, damaged))
 }

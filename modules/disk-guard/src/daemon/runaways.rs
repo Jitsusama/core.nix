@@ -128,8 +128,12 @@ impl Guard {
                 Some((*disk, space.total.saturating_sub(space.free)))
             })
             .collect();
+        let sources: std::collections::BTreeSet<String> =
+            self.config.sources.keys().cloned().collect();
         let last = self.memory.holders_measured.as_ref();
-        if !pressed || !(self.remeasure || crate::holders::due(last, now, &used)) {
+        // A source the last measure didn't size shows unsized until one does.
+        let unmeasured = last.is_some_and(|last| last.sources.as_ref() != Some(&sources));
+        if !pressed || !(self.remeasure || unmeasured || crate::holders::due(last, now, &used)) {
             return;
         }
         self.remeasure = false;
@@ -137,9 +141,10 @@ impl Guard {
             at: now,
             used,
             took: 0.0,
+            sources: Some(sources),
         });
-        // Saved at this step, so a guard restarted while it measures
-        // doesn't measure again at once.
+        // Saved at this step, so a guard restarted while it measures finds
+        // it unfinished and says so as it measures again.
         self.saved_at = None;
         let places = crate::holders::places(&self.config);
         let measured = Arc::clone(&self.measured);

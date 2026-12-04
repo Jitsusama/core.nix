@@ -119,9 +119,10 @@ struct Walked {
 }
 
 /// One walk as it's saved: JSON keys a map only by text, and a root's is a
-/// path and a depth. Only a walk with a stamp that's a number is saved,
-/// since JSON writes any other as null and won't read it back, which would
-/// lose the whole file; such a walk is never fresh anyway.
+/// path and a depth. Only a walk with a stamp that's a number, and paths
+/// that are text, is saved: JSON writes any other stamp as null and won't
+/// read it back, and refuses a path that isn't text, either of which would
+/// lose the whole file. A walk left out is walked again, as one never kept.
 #[derive(Serialize, Deserialize)]
 struct Kept {
     root: PathBuf,
@@ -153,7 +154,15 @@ impl From<Targets> for Vec<Kept> {
         targets
             .0
             .into_iter()
-            .filter(|(_, walked)| walked.stamp.is_finite() && walked.at.is_finite())
+            .filter(|((root, _), walked)| {
+                walked.stamp.is_finite()
+                    && walked.at.is_finite()
+                    && root.to_str().is_some()
+                    && walked
+                        .targets
+                        .iter()
+                        .all(|target| target.to_str().is_some())
+            })
             .map(|((root, depth), walked)| Kept {
                 root,
                 depth,
