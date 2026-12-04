@@ -19,6 +19,10 @@ The rest of the tests sit beside the code they prove, in `src/`.
   not to
 - `declared.rs`: a node given `--declared` saying its machine as that
   file declares, never as the account's own declaration says
+- `eased.rs`: a node given `--eases-carries-a-day` saying once it eases
+  how many sessions it carries away in a day at most, 48 where it is
+  told none, and ending at once, naming the flag, where what it is told
+  is no count or it doesn't ease
 - `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
   saying how and the last its program showed
 - `forages.rs`: the node's forage records made for ten thousand cells
