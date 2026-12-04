@@ -5069,6 +5069,25 @@ its hold, so this one rule ends their sprouts too. A book line past
 the 2,048 the node holds no longer names its hold's parent, so that
 hold outlives its parent's end.
 
+A connection may open with `{"Lend": {"quest", "id"}}`, a builder
+borrowed of the machine that made this one ([A Worker's
+Gate](#a-workers-gate)), as nix-offload asks where the node's own
+socket isn't there and `MYCELIUM_WORKER_SOCKET` is told. Any other
+field refuses it, so it names no machine, program or folder. It is
+refused where the node names no machine it borrows from
+(`--lends-from`), where the quest isn't a quest's id or the id isn't
+forty lowercase hex digits, where the process runs in no hold here or
+in more than one, where the node lists no session or more than one in
+that hold, or where that session's presence names another quest.
+Otherwise the node asks the machine `--lends-from` names, over the
+link it dialled, to start exactly `nix-offload lend QUEST ID`, with
+no folder and no carry, and answers as it does, one line:
+`{"Ok": {"Started": {"machine", "held", "folder", "attach"}}}`, or
+`{"Err": "why"}`, a refusal there in its own words. That machine
+judges again whether it lends this worker a builder for that quest.
+The node's log says who asked, in which hold, for which quest and
+lend. A lend on a connection holding a presence is refused.
+
 ### A Worker's Gate
 
 A worker may ask one start of the machine that made it: a merge
@@ -5111,7 +5130,8 @@ each ask, so a worker may gate without borrowing or borrow without
 gating; with no `--lends-for`, a lend is refused as `unlisted`. The
 start's command is exactly `nix-offload lend QUEST ID`, with a quest
 given to that worker and an id of forty lowercase hex digits, no
-folder and no carry. The node runs `PROGRAM lend QUEST ID WORKER`,
+folder and no carry; a session on the worker asks it through its
+worker socket's `"Lend"`. The node runs `PROGRAM lend QUEST ID WORKER`,
 `WORKER` being the name the worker's link is pinned to, never one the
 worker gives, so the program knows who borrows. The rest is as a
 gate's: two lends at once at most, one for each worker, counted apart
