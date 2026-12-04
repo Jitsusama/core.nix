@@ -126,6 +126,11 @@ pub const LIFTED_FOR: i64 = crate::card::NOT_ON_FOR;
 /// How far back the card's merge to on reads: the merges of its hour.
 const CARD_HOUR: i64 = 60 * 60;
 
+/// How long past its lift a card drawn may show the switch that carried
+/// core past a hold: one drawn later reads the merges of an hour after
+/// it, which the hold kept back from none of them.
+const CARRIED_FOR: i64 = CARD_HOUR + CARD_FRESH_FOR;
+
 /// A hold on core's switches as the hour remembers it from one hour to
 /// the next, so the switch that carries core past it is charged to it
 /// whether that switch lands before its file goes or within the hour
@@ -175,7 +180,8 @@ impl Hold {
     /// isn't.
     #[must_use]
     pub fn carried_by(&self, at: i64) -> bool {
-        !self.carried && self.applies(at) && self.moved_within(at)
+        let lifted_since = self.lifted.is_none_or(|lifted| at - lifted <= CARRIED_FOR);
+        !self.carried && lifted_since && self.moved_within(at)
     }
 
     /// Whether a card drawn at `at` may still hold merges it kept back:

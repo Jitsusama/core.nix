@@ -194,10 +194,10 @@ const WEEKDAYS: [&[&str]; 7] = [
 const BESIDE: usize = 4;
 
 /// The words of saying that may stand between his name and when he said
-/// it, as "Joel said on 22 Nov", "his words of 10:05", "Joel told me at
-/// 10:05" or "Joel said yesterday at 15:49", lower case: whom he said it
-/// to and which day, named beside the hour, still say when he said it.
-const SAYING: [&str; 29] = [
+/// it, as "Joel said on 22 Nov", "his own words of 10:05", "Joel told me
+/// at 10:05" or "Joel said yesterday at 15:49", lower case: whom he said
+/// it to and which day, named beside the hour, still say when he said it.
+const SAYING: [&str; 30] = [
     "said",
     "says",
     "wrote",
@@ -210,6 +210,7 @@ const SAYING: [&str; 29] = [
     "of",
     "from",
     "his",
+    "own",
     "words",
     "message",
     "verbatim",
@@ -250,8 +251,21 @@ const DENIALS: [&str; 10] = [
 const TO_WHOM: [&str; 2] = ["to", "for"];
 
 /// The claims of [`CLAIMS`] a note can make of itself, as "the note to
-/// Joel says": any other, as "Joel wants", is his alone.
-const NOTE_SAYS: [&str; 3] = ["joel says", "joel said", "joel has said"];
+/// Joel says" or "the message to Joel asked for": any other, as "Joel
+/// wants", is his alone.
+const NOTE_SAYS: [&str; 5] = [
+    "joel says",
+    "joel said",
+    "joel has said",
+    "joel asks for",
+    "joel asked for",
+];
+
+/// The marks that part a word from a to or for after it, as the comma in
+/// "I held it, for Joel said so".
+const PARTING: [char; 10] = [
+    '.', ',', ';', ':', '!', '?', '-', '\u{2013}', '\u{2014}', '\u{2026}',
+];
 
 /// The words naming him, lower case, with his name's possessive.
 const HIM: [&str; 5] = ["joel", "joel's", "he", "his", "him"];
@@ -1054,20 +1068,22 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
 /// Whether a claim of his saying, one of [`NOTE_SAYS`], follows a word of
 /// [`TO_WHOM`], as "the note to Joel says whether it's live": he is who
 /// the note goes to, and the note says it. The word must follow another
-/// with no stop, comma or dash between, as "note" or a named one, as
-/// "`a.md`" or "(T6E7X6)", there: a "for" set off by one opens a clause
-/// of his saying, as "I held it, for Joel said so", and claims it. A
-/// "for" set off by nothing, as "I held it for Joel said so", reads as a
-/// note's, its words those of "the draft for Joel said", and is missed.
-/// A note says; it doesn't want or rule, so "the fix I asked for Joel
-/// wants merged" still claims, as does his possessive, as "we keep to
-/// Joel's rule".
+/// with none of [`PARTING`] between, as "note" or a named one, as
+/// "`a.md`" or "(T6E7X6)", there, a stop inside a closing bracket parting
+/// it too: a "for" set off by one opens a clause of his saying, as "I held
+/// it, for Joel said so", and claims it. A "for" set off by nothing, as "I
+/// held it for Joel said so", reads as a note's, its words those of "the
+/// draft for Joel said", and is missed, as is one after a stop inside
+/// quotes, which are read as three dots whatever they hold. A note says
+/// or asks; it doesn't want or rule, so "the fix I asked for Joel wants
+/// merged" still claims, as does his possessive, as "we keep to Joel's
+/// rule".
 fn addressed(before: &str, phrase: &str) -> bool {
     let mut last = before.split_whitespace().rev();
     let to_whom = last.next().is_some_and(|word| TO_WHOM.contains(&word));
-    let follows = last.next().is_some_and(|word| {
-        !word.ends_with(['.', ',', ';', ':', '!', '?', '-', '\u{2013}', '\u{2014}'])
-    });
+    let follows = last
+        .next()
+        .is_some_and(|word| !word.trim_end_matches([')', ']']).ends_with(PARTING));
     NOTE_SAYS.contains(&phrase) && to_whom && follows
 }
 

@@ -1140,7 +1140,8 @@ mod tests {
             "a hold lifted two hours since gave its share of a wait still not on to merge to on"
         );
         // The card names a merge not on yet for six hours, and a hold lifted
-        // as long ago holds nothing more of it.
+        // as long ago holds nothing more of it: a 400-minute wait, which no
+        // card prints, stands in so the window can be seen.
         let older = "Merge to on (target median 18): none.\n  not on yet: #1 400 min\n";
         let mut long = hold_since(500);
         long.lifted = Some(NOW - 359 * 60);

@@ -1937,8 +1937,9 @@ mod tests {
 
     const HELD_AT: i64 = 1_796_400_000;
     const WAITING: &str = "Merge to on (target median 18): none.\n  not on yet: #1 90 min\n";
-    /// A merge waiting from before a hold lifted longer ago than the card
-    /// names one, so a hold still applied would hold some of it.
+    /// A wait longer than the card names one for, which it never prints: a
+    /// stand-in that a hold still applied past its window would hold some
+    /// of, so a case past the window can fail.
     const KEPT_LONG: &str = "Merge to on (target median 18): none.\n  not on yet: #1 400 min\n";
     const SWITCHED: &str = "Merge to on (target median 18): median 40, p90 40, max 40 min (n 1).\n";
 
@@ -2228,6 +2229,31 @@ mod tests {
             ),
             Vec::<(String, f64, String)>::new(),
             "a switch charged to a hold went to merge to on once its lift was past"
+        );
+        // A switch hours after a lift carries merges that landed since, so
+        // its median is merge to on's, though the hold is still remembered.
+        let (dir, file) = held(3600);
+        let mut kept = Kept::default();
+        an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT));
+        fs::remove_file(&file).expect("the hold lifted");
+        let late = HELD_AT + 3 * 3600;
+        an_hour(
+            dir.path(),
+            WAITING,
+            "",
+            &mut kept,
+            (HELD_AT + 60, HELD_AT + 60),
+        );
+        assert_eq!(
+            an_hour(
+                dir.path(),
+                SWITCHED,
+                &switch_to(late, "9f00aa11"),
+                &mut kept,
+                (late + 300, late + 300)
+            ),
+            [owed("merge-to-on", 40.0, NET_RULES)],
+            "a switch hours after a hold's lift was charged to the hold"
         );
     }
 }
