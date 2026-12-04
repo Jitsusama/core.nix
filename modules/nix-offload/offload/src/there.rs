@@ -1222,7 +1222,17 @@ fn sent_up(
     )
     .map_err(|error| Uncopied::failed(format!("couldn't run {nix}: {error}")))?;
     match finished_within(&mut copying.child, within) {
-        Some(status) if status.success() => Ok(()),
+        Some(status) if status.success() => {
+            // Read once they're here, as any fetched first now are. It's
+            // the whole closure, of which the builder may hold some
+            // already, so it counts at most what went.
+            copied_up(stored_size(
+                Command::new(nix)
+                    .args(["path-info", "--json", "--recursive"])
+                    .args(sent),
+            ));
+            Ok(())
+        }
         _ => Err(Uncopied::of(
             format!("{} couldn't be sent to the builder", sent.join(", ")),
             &copying,
@@ -1486,7 +1496,13 @@ fn derivations_up(
     let within = turn_within(size);
     let mut say = |line: String| eprintln!("{line}");
     match waited_giving_back(&mut copied.child, turn, within, &about, &mut say) {
-        Ok(status) if status.success() => Ok(()),
+        Ok(status) if status.success() => {
+            // Only what the builder said it lacked went, so this is what
+            // was copied; with no answer, all of it went, of a size
+            // unread, and the line counts none of it.
+            copied_up(size.unwrap_or(0));
+            Ok(())
+        }
         _ => Err(Uncopied::of(
             "the derivations couldn't be copied up to the builder".to_owned(),
             &copied,
@@ -2536,7 +2552,10 @@ fn sent_held(
         .spawn()
         .map(|mut copy| finished_within(&mut copy, within));
     match ended {
-        Ok(Some(status)) if status.success() => return true,
+        Ok(Some(status)) if status.success() => {
+            copied_up(size);
+            return true;
+        }
         Ok(None) => eprintln!(
             "nix-offload: the send took longer than {}, slower than this machine's uplink, so \
              it stops and the builder builds what didn't go up",
@@ -2964,6 +2983,18 @@ static FOLDERS_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 
 /// What this run's folder tarballs have sent up again, to [`RESENDS`].
 static FOLDERS_RESENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// What this run's `nix copy`s up have carried since its journal's last
+/// line, as the store sizes what each copied, across the threads its
+/// parts go in. ssh's own count, the line's `sent`, is of the run's own
+/// ssh alone, and a copy's ssh is Nix's: on 4 December a gate's copies of
+/// its source sent 10.1 MB up the home line that its line never counted.
+static COPIED_UP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Counts `bytes` a `nix copy` up carried, for the journal's next line.
+fn copied_up(bytes: u64) {
+    COPIED_UP.fetch_add(bytes, std::sync::atomic::Ordering::SeqCst);
+}
 
 /// Counts a folder's tarball of `size` going up into `total`, what this
 /// run's tarballs have sent of `allowance`, and says why it mustn't go,
@@ -6940,8 +6971,9 @@ fn copy_pinned(folder: &Path, host: &str, nix: &str) {
 }
 
 /// Adds a line for a build to `journal`: when it ended, how long it took,
-/// what it built, where, its status and what it sent, and, where known,
-/// `waited`, the seconds of that it waited for room on its builder and for
+/// what it built, where, its status and what it sent, `copied`, what its
+/// `nix copy`s up carried since the last line ([`COPIED_UP`]), and, where
+/// known, `waited`, the seconds of that it waited for room on its builder and for
 /// the builder to stand, so a queue shows before it's felt, and the
 /// `pressures` its run chose a lent builder by, where it chose one.
 pub fn note(
@@ -6962,6 +6994,13 @@ pub fn note(
         "status": ran.status,
         "sent": ran.sent,
     });
+    // Only when a copy went, so a line with none reads as it always has.
+    // Parts beside each other may each take the other's, but the run's
+    // lines count all of it once.
+    let copied = COPIED_UP.swap(0, std::sync::atomic::Ordering::SeqCst);
+    if copied > 0 {
+        line["copied"] = copied.into();
+    }
     // A folder's run names the folder and the unit that started it, which
     // `path:.` names neither of: on 4 December 40 MB that two such runs sent
     // up the home line couldn't be traced to who sent it.
@@ -12302,6 +12341,54 @@ mod tests {
         assert!(
             !reached("ssh: connect to host far port 22: Connection refused\n"),
             "a refused connect got nowhere"
+        );
+    }
+
+    #[test]
+    fn what_a_copy_up_carried_is_journalled_on_the_next_line_alone() {
+        let folder = tempfile::tempdir().unwrap();
+        let stand_in = |name: &str, copy: &str| {
+            let nix = folder.path().join(name);
+            crate::testing::executable(
+                &nix,
+                &format!(
+                    "#!/bin/sh\ncase \"$1\" in\n  copy) exit {copy} ;;\n  path-info) echo \
+                     '{{\"/nix/store/aaa-a\":{{\"narSize\":1200}},\
+                     \"/nix/store/bbb-b\":{{\"narSize\":100}}}}' ;;\nesac\n"
+                ),
+            );
+            nix.display().to_string()
+        };
+        let (copies, fails) = (stand_in("nix", "0"), stand_in("failing", "1"));
+        let lent = builder("ssh-ng://far").expect("a builder");
+        let within = std::time::Duration::from_secs(30);
+        let sent = words("/nix/store/aaa-a");
+        assert!(
+            sent_up(&sent, &lent, &copies, within, COPY_ALIVE).is_ok(),
+            "the copy went"
+        );
+        assert!(
+            sent_up(&sent, &lent, &fails, within, COPY_ALIVE).is_err(),
+            "the failing copy failed"
+        );
+        let asked = asked(&words("github:o/r/abc checks.x.a")).unwrap();
+        let ran = Ran::nearby("far", 0, Some(4321));
+        let journal = folder.path().join("there.jsonl");
+        note(&journal, 10, 5, None, &asked, &ran, None);
+        note(&journal, 20, 5, None, &asked, &ran, None);
+        let lines: Vec<serde_json::Value> = fs::read_to_string(&journal)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(
+            lines[0]["copied"], 1300,
+            "the copy's closure counts on the line after it, and the failed copy's not at all"
+        );
+        assert_eq!(lines[0]["sent"], 4321, "ssh's own count stays its own");
+        assert!(
+            lines[1].get("copied").is_none(),
+            "a line after no copy counts none"
         );
     }
 }
