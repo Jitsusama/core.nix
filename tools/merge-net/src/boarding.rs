@@ -86,7 +86,9 @@ pub fn own_step(off: &Off) -> Option<String> {
         Off::Held => Some("it waits for that gate, so merge again once it ends".to_owned()),
         Off::Unheard => Some(
             "merge-net needs wasn't heard for it, so run merge-net needs there, run the VM \
-             tests it names, and merge again"
+             tests it names, and merge again; if needs was already asked there, main's \
+             list has named more for its files since, and asking again answers the same, so \
+             take main in first, push, and gate it again"
                 .to_owned(),
         ),
         Off::NoBranch => Some(
@@ -347,6 +349,9 @@ mod tests {
                 "merge again once it has merged",
             ),
             (Off::Unheard, "run the VM tests it names"),
+            // A needs asked again from a tree behind main's list answers
+            // as it did, so the step that ends it is named too.
+            (Off::Unheard, "take main in first"),
             (Off::NoBranch, "from the pull request's branch"),
         ] {
             let words = said(&Err(off));
