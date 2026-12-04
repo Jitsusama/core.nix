@@ -423,9 +423,20 @@ async fn keeps_only(socket: &Path, kept: &[&str], why: &str) {
     }
 }
 
+/// Makes the folder `path` and each above it that isn't there as the
+/// node makes its own, for it alone whatever the test's umask.
+fn the_nodes_alone(path: &Path) {
+    use std::os::unix::fs::DirBuilderExt as _;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(path)
+        .expect("a folder of the node's own");
+}
+
 /// Leaves `said` as what the node at `socket` keeps of the sprout `name`.
 fn kept_as(socket: &Path, name: &str, said: &str) {
-    fs::create_dir_all(keeps_of(socket)).expect("the folder of what is kept");
+    the_nodes_alone(&keeps_of(socket));
     fs::write(keeps_of(socket).join(name), said).expect("a file kept of a sprout");
 }
 
@@ -487,9 +498,10 @@ async fn gone_from(held: &Path, id: &str) {
 /// Fills the book beside `socket`, its node down, with the 2,048 starts
 /// it holds, each two hours on, so every line before them, an hour old
 /// by then and counting toward nothing, is let go; the last of them a
-/// sprout of a hold long gone, held as `zzzzzzzz` in `held`, which sorts
-/// after every holder's id, those being hex, so a sweep ends it last.
-/// The book then names `child` as no sprout.
+/// sprout of a hold long gone, kept and held as `zzzzzzzz` in `held`,
+/// which sorts after every holder's id, those being hex, so a sweep ends
+/// it last. The book then names no sprout, `child` neither, as on a
+/// node whose newer starts were mostly none.
 fn book_lets_its_lines_go(socket: &Path, held: &Path, child: &str) {
     let book = socket.with_file_name("starts.jsonl");
     let at = jiff::Timestamp::now().as_millisecond() + 2 * 3_600_000;
@@ -497,20 +509,15 @@ fn book_lets_its_lines_go(socket: &Path, held: &Path, child: &str) {
         "at": at, "by": {"Agent": "strict"}, "started_by": "7WRKR1",
         "machine": "skiff", "held": "0dd0dd00",
     });
-    let last = json!({
-        "at": at, "by": {"Agent": "strict"}, "started_by": "7WRKR1",
-        "machine": "skiff", "held": "zzzzzzzz", "sprouted_from": "0dd0dd00",
-    });
     let mut lines = fs::read_to_string(&book).expect("a book");
-    lines.push_str(&format!("{started}\n").repeat(2047));
-    lines.push_str(&last.to_string());
-    lines.push('\n');
+    lines.push_str(&format!("{started}\n").repeat(2048));
     fs::write(&book, lines).expect("the book is written");
     stands(held, "zzzzzzzz");
+    kept_as(socket, "zzzzzzzz", "0dd0dd00\n");
     let booked = super::super::super::starts::Starts::at(book).sprouted("skiff");
     assert!(
-        !booked.contains_key(child) && booked.contains_key("zzzzzzzz"),
-        "the book let the sprout's line go and holds the last: {booked:?}"
+        booked.is_empty(),
+        "the book let the line of {child} go, and names no sprout: {booked:?}"
     );
 }
 
@@ -559,12 +566,11 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
     // where its file is written first, which the sweep takes away before
     // it keeps.
     let _ = fs::remove_dir_all(keeps_of(&socket));
-    fs::create_dir_all(
-        keeps_of(&socket)
+    the_nodes_alone(
+        &keeps_of(&socket)
             .join(format!(".{child}.part"))
             .join("left"),
-    )
-    .expect("a folder where a file is written");
+    );
 
     let (_again, stop, node) = again_with(&store, &socket, &held);
     keeps_only(
@@ -706,12 +712,24 @@ async fn what_is_kept_of_no_sprout_ends_nothing_and_is_taken_away() {
     kept_as(&socket, "a11ce000", "5e551011\n");
     kept_as(&socket, "zzzzzzzz", "0dd0dd00\n");
     // What says nothing: a line that is no id, bytes that are no words,
-    // a name that is none, what a write never finished, a link to a file
-    // that names a hold long gone, a folder, and a file the book's newer
-    // word overrules: one of a hold the book has as no sprout, and one of
-    // a sprout the book names another parent of.
-    fs::create_dir_all(keeps_of(&socket).join("f00df00d").join("within"))
-        .expect("a folder where a file is kept");
+    // a name that is none, one that is no words either, what a write
+    // never finished, a link to a file that names a hold long gone, a
+    // folder, a pipe nothing writes to, and a file the book's newer word
+    // overrules: one of a hold the book has as no sprout, and one of a
+    // sprout the book names another parent of.
+    the_nodes_alone(&keeps_of(&socket).join("f00df00d").join("within"));
+    let piped = std::process::Command::new("mkfifo")
+        .arg(keeps_of(&socket).join("f1f0f1f0"))
+        .status()
+        .expect("a pipe is made");
+    assert!(piped.success(), "a pipe where a file is kept");
+    // A Mac's disk takes no such name.
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let no_words = keeps_of(&socket).join(std::ffi::OsStr::from_bytes(b"\xff"));
+        fs::write(no_words, "0dd0dd00\n").expect("a file whose name is no words");
+    }
     kept_as(&socket, "e0e0e0e0", "0dd0dd00\n");
     kept_as(&socket, "b0b0d1ce", "../0dd0dd00\n");
     fs::write(keeps_of(&socket).join("f0f0f0f0"), b"\xff\n").expect("a file of no words");
@@ -815,9 +833,9 @@ async fn only_a_folder_of_the_nodes_own_keeps_its_word_of_sprouts() {
         "nor is what a link leads to taken away as its hold ends"
     );
 
-    // The folder the node made, opened for others to write in, is
+    // The folder the node made, opened for its group to write in, is
     // believed no more than the link was.
-    only(&keeps_of(&socket), 0o777);
+    only(&keeps_of(&socket), 0o770);
     kept_as(&socket, "a0a0a0a0", "0dd0dd00\n");
     stands(&held, "zzzzzzzz");
     let (_again, stop, node) = again_with(&store, &socket, &held);
