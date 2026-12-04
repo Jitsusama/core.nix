@@ -779,7 +779,7 @@ ShellRoot {
         if (find("CHIEF")?.window?.id !== 65 || Sessions.reopening !== null)
             return;
         actsFrom = Niri.acts.length;
-        heldBefore = Object.keys(Sessions.startedHeld);
+        heldBefore = Object.keys(Sessions.begunAt);
         adriftBefore = startedOn("QEST-ADRIFT").length;
         stage = "led";
         const viewer = Object.assign(waitingEntry("s-led-viewer"), { orchestratedBy: "CHIEF" });
@@ -846,11 +846,12 @@ ShellRoot {
         // would wait out the timer rather than say so.
         if (piFor("s-unwindowed").some(command => command.includes("/pi-sessions/kitty.sock")))
             Expect.fail(`one kept nowhere opened in a window: ${Niri.spawns.join("\n")}`);
-        // When each began, as the walk stamps a held start.
-        const unwindowedAt = Sessions.startedHeld["s-unwindowed"] ?? 0;
-        const fresh = Object.keys(Sessions.startedHeld).filter(id => id !== "s-unwindowed"
-            && !heldBefore.includes(id));
-        const lostAt = fresh.length === 1 ? Sessions.startedHeld[fresh[0]] : 0;
+        // When each held one began, as the walk stamps every start, the one
+        // in a window too.
+        const unwindowedAt = Sessions.begunAt["s-unwindowed"] ?? 0;
+        const fresh = Object.keys(Sessions.begunAt).filter(id => id !== "s-unwindowed"
+            && id !== "s-led" && !heldBefore.includes(id));
+        const lostAt = fresh.length === 1 ? Sessions.begunAt[fresh[0]] : 0;
         if (viewerSpawns("s-led-viewer").length === 0 || piFor("s-led").length === 0
             || unwindowedAt === 0 || startedOn("QEST-ADRIFT").length === adriftBefore)
             return;
@@ -1170,7 +1171,7 @@ ShellRoot {
         onTriggered: Expect.fail(`still at ${root.stage}, the walk holding `
             + JSON.stringify((Sessions.reopening?.queue ?? []).map(next => next.one?.id))
             + ` and waiting on ${Sessions.reopening?.waiting?.id ?? "none"}, held starts `
-            + `${JSON.stringify(Sessions.startedHeld)}: ${JSON.stringify(Niri.acts)} `
+            + `${JSON.stringify(Sessions.begunAt)}: ${JSON.stringify(Niri.acts)} `
             + JSON.stringify(Sessions.keptPlaces))
     }
 }

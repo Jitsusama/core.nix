@@ -9,7 +9,10 @@ pragma ComponentBehavior: Bound
 // sender's window isn't known yet. It's held until the node says the
 // sender's window, by the app id it opened with, then goes to the
 // sender's workspace without the focus, rather than staying where it
-// opened. It exits 0 once that holds, and otherwise 1, saying what didn't.
+// opened. Its walk done, and handed over again before its own pi says it
+// runs, it isn't begun a second time on its log; once the node tells of
+// it, the shell lets go of the mark that held it back. It exits 0 once
+// that holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -45,6 +48,14 @@ ShellRoot {
             Qt.callLater(root.check);
         }
         function onLockLetGoChanged() {
+            Qt.callLater(root.check);
+        }
+        function onReopeningChanged() {
+            if (root.stage === "again" && Sessions.reopening !== null)
+                root.walkedAgain = true;
+            Qt.callLater(root.check);
+        }
+        function onBegunAtChanged() {
             Qt.callLater(root.check);
         }
     }
@@ -84,6 +95,12 @@ ShellRoot {
                 letGo();
             else if (stage === "told")
                 told();
+            else if (stage === "placed")
+                placed();
+            else if (stage === "again")
+                again();
+            else if (stage === "seen")
+                seen();
         } catch (error) {
             fail(error.message);
         }
@@ -160,7 +177,70 @@ ShellRoot {
             JSON.stringify(moves()));
         expect("nothing focused", !Niri.acts.some(act => act.FocusWindow
             || act.FocusWorkspace || act.FocusMonitor), JSON.stringify(Niri.acts));
+        stage = "placed";
+        Qt.callLater(check);
+    }
+
+    // The starts of the handed-over session's pi, as niri was asked them.
+    function handedStarts() {
+        return Niri.spawns.filter(command => command.includes("pi --session s-handed"));
+    }
+
+    // Its walk done once it's placed, the harness hands it over again, as a
+    // quest restore or spawn arriving before the node has told of its pi
+    // does (KP0L6A on #8037's round).
+    function placed() {
+        if (Sessions.reopening !== null)
+            return;
+        expect("begun once as its walk ends", handedStarts().length === 1,
+            handedStarts().join("\n"));
+        stage = "again";
+        const answer = Sessions.handedOver(JSON.stringify({ sessions: [{ id: "s-handed",
+            cwd: "/tmp", from: "s-sender" }] }));
+        expect("handed over again", answer === "taken", answer);
+        Qt.callLater(check);
+    }
+
+    // Whether the second hand-over's walk has begun, since it begins only
+    // once niri has said its screens, so a walk not yet begun isn't taken
+    // for one ended.
+    property bool walkedAgain: false
+
+    // That walk ends without beginning it again; then the node tells of its
+    // pi, held in the window it opened in, its told moved as a new
+    // session's is, so a shut launcher takes it.
+    // A second start is judged as niri is asked it, since the walk then
+    // waits on a window that never comes.
+    function again() {
+        expect("handed over again before its pi says it runs, it isn't begun a second time",
+            handedStarts().length === 1, handedStarts().join("\n"));
+        if (!walkedAgain || Sessions.reopening !== null)
+            return;
+        stage = "seen";
+        tell({ changed: [Object.assign(root.session("s-handed", "HANDED", "5"),
+            { told: "0000000000000002" })] });
+    }
+
+    // Once its pi says it runs, its own presence keeps it from being begun
+    // again, and the mark is let go, so once that pi ends it may be.
+    function seen() {
+        if ("s-handed" in Sessions.begunAt)
+            return;
+        expect("its mark goes as the node tells of its pi",
+            Sessions.running.some(session => session.presence?.session === "s-handed"),
+            JSON.stringify(Sessions.running.map(session => session.presence?.session)));
         Qt.exit(0);
+    }
+
+    // A session's record as the node tells it, its pi held in the kitty
+    // window `value` of kitty 600.
+    function session(id, address, value) {
+        const terminal = { driverId: "kitty", kind: "kitty-window", hostId: "here", value,
+            scope: "unix:@kitty-600" };
+        return { key: `session:${id}`, kind: "session", heard: Date.now(), id, state: "idle",
+            standing: "running", here: true, machine: Sessions.machine,
+            at: new Date().toISOString(), window: null, held: null,
+            presence: { session: id, addresses: [address], terminal } };
     }
 
     // The node's end of the shell's watch of sessions, so it can tell more.
@@ -184,14 +264,7 @@ ShellRoot {
             parser: SplitParser {
                 onRead: line => {
                     const ask = JSON.parse(line);
-                    const terminal = { driverId: "kitty", kind: "kitty-window",
-                        hostId: "here", value: "4", scope: "unix:@kitty-600" };
-                    const sender = { key: "session:s-sender", kind: "session",
-                        heard: Date.now(), id: "s-sender", state: "idle",
-                        standing: "running", here: true,
-                        machine: Sessions.machine, at: new Date().toISOString(),
-                        window: null, held: null, presence: { session: "s-sender",
-                            addresses: ["SENDER"], terminal: terminal } };
+                    const sender = root.session("s-sender", "SENDER", "4");
                     let answer = { id: ask.id, version: 1, domain: "node", state: "running" };
                     if (ask.ask === "watch" && ask.kind === "session") {
                         root.answering = asked;

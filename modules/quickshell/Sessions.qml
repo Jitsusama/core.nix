@@ -443,6 +443,7 @@ Singleton {
         const kind = one.quiet === true ? "pi-spawned" : "pi-session";
         const classed = root.inSessions(kind, ["--directory", cwd].concat(env,
             ["zsh", "-lic", held(telling ? `${pi} -- "$0"` : pi)], telling ? [told] : []), into);
+        root.markBegun(one.id);
         Report.say(`${fresh ? "started unsaved" : "resumed"} session ${one.id}`);
         return classed;
     }
@@ -465,20 +466,27 @@ Singleton {
     // (Reopening.broughtBack). Its folder goes as the shell's own `$1`, so
     // nothing in it is read as the shell's words, and `told` as `$0`, as
     // reopened sends it. When it started is kept, so it isn't begun again
-    // before its pi says it runs (Reopening.startedHeldLately).
+    // before its pi says it runs (begunAt).
     function reopenedHeld(one, cwd, told) {
         const { env, pi } = resumeWords(one);
         const telling = typeof told === "string" && told !== "";
         Niri.spawn(env.concat(["zsh", "-lic", `exec mycelium --realm ${realm} holds add `
             + `--detached --folder "$1" -- ${telling ? `${pi} -- "$0"` : pi}`,
             telling ? told : "zsh", cwd]));
-        root.startedHeld = Object.assign({}, root.startedHeld, { [one.id]: Date.now() });
+        root.markBegun(one.id);
         Report.say(`${one.fresh === true ? "started unsaved" : "resumed"} session ${one.id} `
             + "without a window");
     }
-    // The sessions started without a window, each to when, in milliseconds
-    // (reopenedHeld).
-    property var startedHeld: ({})
+    // The sessions begun whose pi hasn't yet said it runs, each to when, in
+    // milliseconds (reopened, reopenedHeld). Kept past the walk that began
+    // them, since a walk is done once their windows are placed, and their
+    // presences come through the node's watch after that: a hand-over in
+    // between would begin a second pi on each one's log (KP0L6A on
+    // #8037's round). Each goes as its presence comes (onRunningChanged).
+    property var begunAt: ({})
+    function markBegun(id) {
+        root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
+    }
 
     // What a session was started with that it's started with again, from
     // its record's `env` as the harness writes it in restore.json and hands
@@ -872,6 +880,7 @@ Singleton {
     // them (placeBehind). One moved onto pi's host has its viewer opened
     // where it was (viewKept).
     onRunningChanged: {
+        root.begunAt = Reopening.seenRunning(root.begunAt, root.running);
         arranging.restart();
         root.placeOpened();
         root.viewKept();
@@ -2036,9 +2045,9 @@ Singleton {
             reopenNext();
             return;
         }
-        if (Reopening.startedHeldLately(root.startedHeld, next.one.id, Date.now())) {
-            console.info(`sessions: ${next.one.id} not reopened, since it was started `
-                + "without a window moments ago");
+        if (Reopening.begunLately(root.begunAt, next.one.id, Date.now())) {
+            console.info(`sessions: ${next.one.id} not reopened, since it was begun `
+                + "moments ago and hasn't said it runs");
             reopenNext();
             return;
         }
