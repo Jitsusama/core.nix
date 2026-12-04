@@ -43,7 +43,7 @@ ABOVE_SHARE = 0.23
 # The journal's soft floor, which every machine's system.slice claims.
 JOURNAL_FLOOR = 64 * MIB
 # The share of memory past which work in jobs is slowed.
-JOBS_HIGH = 0.26
+JOBS_HIGH = 0.19
 # How much of the first CPU's running time the light quest must have, alone. It's a share
 # of the time the CPU ran rather than of the clock, since a loaded host runs a virtual
 # CPU only part of each second. It's most, not nearly all: a weight that held the quest back
@@ -282,7 +282,7 @@ def test_apps_keep_a_hard_share_of_memory(account: Account) -> None:
 def test_work_in_jobs_is_slowed_never_ended_past_a_ceiling_that_follows_room(
     jobs: Account,
 ) -> None:
-    """Work in jobs is slowed past 26% of memory, never ended, and the ceiling follows room.
+    """Work in jobs is slowed past 19% of memory, never ended, and the ceiling follows room.
 
     The ceiling rises while jobs fills it and nothing else waits, and goes back at a stop. When
     it rises and falls is jobs-sorter's own tests' (src/ceiling.rs), and that it asks the
