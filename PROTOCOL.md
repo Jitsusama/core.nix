@@ -5267,9 +5267,12 @@ session as `{"act": "answer", "want": "secret-ask@SINCE", "other":
 LINE, "from": "machine"}`. Where it can't start, ends having printed
 no line, or prints none within an hour, the line is `{"state":
 "unasked", "why": WHY}`. The person was shown the machine the ask
-came from, so its answer goes only to the session there: once its
-address runs on another machine instead, carried there or not, nothing
-is answered and the log says why. A want the session lowers before then, by a
+came from, so its answer goes only to that machine, into the inbox its
+address has there, whoever else goes by the address elsewhere: once no
+session goes by it there, carried off or ended, nothing is answered
+and the log says where it runs now. The node judges that by the
+presence it holds as it steers; the far end writes what it is sent. A
+want the session lowers before then, by a
 presence that no longer holds it or by its end, sends the command's
 process group `TERM`, which takes the ask back, and nothing is
 answered. A link carries no session of another machine once it has
