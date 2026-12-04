@@ -249,6 +249,10 @@ const DENIALS: [&str; 10] = [
 /// lower case: in "the note to Joel says it" the note says it, not he.
 const TO_WHOM: [&str; 2] = ["to", "for"];
 
+/// The claims of [`CLAIMS`] a note can make of itself, as "the note to
+/// Joel says": any other, as "Joel wants", is his alone.
+const NOTE_SAYS: [&str; 3] = ["joel says", "joel said", "joel has said"];
+
 /// The words naming him, lower case, with his name's possessive.
 const HIM: [&str; 5] = ["joel", "joel's", "he", "his", "him"];
 
@@ -1047,20 +1051,21 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
     })
 }
 
-/// Whether a claim naming him as who says or rules, as "Joel says",
-/// follows a word of [`TO_WHOM`], as "the note to Joel says whether it's
-/// live": he is who the note goes to, and the note says it. The word
-/// must follow another with no stop or comma between, as "note" there: a
-/// "for" set off by one opens a clause of his saying, as "I held it, for
-/// Joel wants it green", and claims it. A claim by his possessive, as "we
-/// keep to Joel's rule", still claims his rule.
+/// Whether a claim of his saying, one of [`NOTE_SAYS`], follows a word of
+/// [`TO_WHOM`], as "the note to Joel says whether it's live": he is who
+/// the note goes to, and the note says it. The word must follow another
+/// with no stop or comma between, as "note" or a named one, as "`a.md`"
+/// or "(T6E7X6)", there: a "for" set off by one opens a clause of his
+/// saying, as "I held it, for Joel said so", and claims it. A note says;
+/// it doesn't want or rule, so "the fix I asked for Joel wants merged"
+/// still claims, as does his possessive, as "we keep to Joel's rule".
 fn addressed(before: &str, phrase: &str) -> bool {
     let mut last = before.split_whitespace().rev();
     let to_whom = last.next().is_some_and(|word| TO_WHOM.contains(&word));
     let follows = last
         .next()
-        .is_some_and(|word| word.ends_with(char::is_alphanumeric));
-    phrase.starts_with("joel ") && to_whom && follows
+        .is_some_and(|word| !word.ends_with(['.', ',', ';', ':', '!', '?', '-']));
+    NOTE_SAYS.contains(&phrase) && to_whom && follows
 }
 
 /// Whether the words before a claim end in a denial of it, as "not Joel's
