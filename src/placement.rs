@@ -1387,14 +1387,27 @@ pub fn to_make<'a>(
             (judged, offer)
         })
         .collect();
+    // A machine cutting trees is rather had only at no greater price, so
+    // the preference a zoned start carries never buys a dearer machine.
+    let weighed = |one: &Judged| {
+        let (trees, others): (Vec<_>, Vec<_>) = work
+            .prefers
+            .iter()
+            .zip(&one.preferred)
+            .partition(|(need, _)| **need == Need::Trees);
+        let met = |said: Vec<(&Need, &bool)>| said.into_iter().map(|(_, met)| *met).collect();
+        (met(others), met(trees))
+    };
     let chosen = judged
         .iter()
         .filter(|(one, _)| one.hard.is_empty())
         .min_by_key(|(one, offer)| {
+            let (others, trees): (Vec<bool>, Vec<bool>) = weighed(one);
             (
                 !one.rather_not.is_empty(),
-                Reverse(one.preferred.clone()),
+                Reverse(others),
                 offer.costs.order(),
+                Reverse(trees),
                 one.name.clone(),
             )
         });
@@ -4572,7 +4585,7 @@ pub(crate) mod tests {
 
     // A machine cutting trees is weighed only where the start is placed,
     // never asked of the machine chosen, whose node may be too old to read
-    // it and would drop the link (round 1 F9, F16).
+    // it and would drop the link (#774 round 1 F9, F16).
     #[test]
     fn work_asked_of_its_chosen_machine_carries_no_trees() {
         let work: Work = serde_json::from_str(r#"{"needs": ["trees"], "prefers": ["trees"]}"#)
