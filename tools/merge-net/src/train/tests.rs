@@ -511,6 +511,98 @@ fn a_landing_keeps_each_riders_pull_request_and_who_opened_it() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+// The review of #8068, 4 December: a merge the train couldn't revert
+// stands on main though no gate ran that tree, and its line named
+// neither its pull request nor who opened it.
+#[test]
+fn a_rider_that_falls_after_a_landing_keeps_its_pull_request_and_who_opened_it() {
+    let root = root("fell-who");
+    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30), ("d4", 40)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    let mergings = [
+        Merging {
+            author: Some("someone".to_owned()),
+            ..merging("a1", 7997)
+        },
+        merging("b2", 8020),
+    ];
+    // One reverted, one left on main, and one the run never cut.
+    let merged = heads(&["a1", "b2", "c3"]);
+    let landing = Landing::Reverted {
+        reverted: vec![("a1".to_owned(), 9001)],
+        kept: heads(&["b2"]),
+        why: "main moved under it".to_owned(),
+    };
+    let reverted = Run::of(&mergings, &merged, 0);
+    after_landing(&root, landing, &reverted, &mut Splitting::default());
+    // A rider that falls with no run in hand names neither.
+    fall(&root, "d4", "it conflicts with main").unwrap();
+    let kept = fs::read_to_string(folder(&root).join("landed.jsonl")).unwrap();
+    let fell: Vec<Value> = kept
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let absent = |line: &Value, key: &str| line.get(key).is_none();
+    assert_eq!(
+        fell.iter()
+            .map(|line| (&line["fell"], &line["pulls"], &line["authors"]))
+            .collect::<Vec<_>>(),
+        [
+            (&json!(["a1"]), &json!([7997]), &json!(["someone"])),
+            (&json!(["b2"]), &json!([8020]), &json!([null])),
+            (&json!(["c3"]), &json!([null]), &json!([null])),
+            (&json!(["d4"]), &Value::Null, &Value::Null),
+        ],
+        "a rider that fell after a landing didn't keep its pull request and who opened \
+         it, none where the run can't tell: {kept}"
+    );
+    assert!(
+        absent(&fell[3], "pulls") && absent(&fell[3], "authors"),
+        "a rider that fell with no run in hand was given slots: {kept}"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The review of #8068, 4 December: the record's doc said a line is only
+// ever added whole, but a write stopped short, by a full disk or a
+// machine going down, left a part line that the next was joined to, so
+// neither read.
+#[test]
+fn a_line_added_after_a_write_stopped_short_starts_on_its_own() {
+    let root = root("short");
+    fs::create_dir_all(folder(&root)).unwrap();
+    let record = folder(&root).join("landed.jsonl");
+    fs::write(&record, "{\"at\":1,\"landed\":\"m1\"}\n{\"at\":2,\"lan").unwrap();
+    for (head, at) in [("a1", 10), ("b2", 20)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    leave(&root, "a1", Left::Off);
+    leave(&root, "b2", Left::Fell);
+    let kept = fs::read_to_string(&record).unwrap();
+    let lines: Vec<Option<Value>> = kept
+        .lines()
+        .map(|line| serde_json::from_str(line).ok())
+        .collect();
+    assert_eq!(
+        lines
+            .iter()
+            .map(|line| line
+                .as_ref()
+                .map(|line| (&line["landed"], &line["off"], &line["fell"])))
+            .collect::<Vec<_>>(),
+        [
+            Some((&json!("m1"), &Value::Null, &Value::Null)),
+            None,
+            Some((&Value::Null, &json!(["a1"]), &Value::Null)),
+            Some((&Value::Null, &Value::Null, &json!(["b2"]))),
+        ],
+        "a line added after a part line didn't start on a line of its own, or a line \
+         after a whole one was set apart: {kept:?}"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn each_rider_with_an_asker_is_told_it_landed_or_fell_and_one_without_isnt() {
     let root = root("told");

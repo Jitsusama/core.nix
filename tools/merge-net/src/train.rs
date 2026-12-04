@@ -219,9 +219,15 @@ fn alight(root: &Path, head: &str) -> bool {
 /// not aboard keeps nothing, and one whose file stays keeps no line until
 /// it truly leaves, which would count it twice.
 fn leave(root: &Path, head: &str, how: Left) {
+    leave_cut(root, head, how, None);
+}
+
+/// `leave`, for a rider leaving a run that tried to land, which cut
+/// `cut`: the record keeps its pull request and who opened it too.
+fn leave_cut(root: &Path, head: &str, how: Left, cut: Option<&[Merging]>) {
     let boarded = boarded_at(root, &[head.to_owned()]);
     if alight(root, head) {
-        keep_left(root, head, &boarded, how);
+        keep_left(root, head, &boarded, how, cut);
     }
 }
 
@@ -232,12 +238,18 @@ fn leave(root: &Path, head: &str, how: Left) {
 ///
 /// When its reason can't be written.
 pub fn fall(root: &Path, head: &str, why: &str) -> io::Result<()> {
+    fall_cut(root, head, why, None)
+}
+
+/// `fall`, for a rider of a run that tried to land, which cut `cut`: its
+/// merge may stand on main, so the record keeps whose it was.
+fn fall_cut(root: &Path, head: &str, why: &str, cut: Option<&[Merging]>) -> io::Result<()> {
     let fell = fell_folder(root);
     fs::create_dir_all(&fell)?;
     fs::write(fell.join(head), format!("{why}\n"))?;
     // Read before leaving, which takes the rider's file.
     let rider = rider_at(root, head);
-    leave(root, head, Left::Fell);
+    leave_cut(root, head, Left::Fell, cut);
     if let Some(rider) = rider {
         let word = told::fell_word(head, &rider.branch, why);
         told::tell(root, rider.tell.as_deref(), &word);
@@ -872,9 +884,10 @@ impl<'a> Run<'a> {
 /// `splitting` go on from there.
 fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Splitting) {
     let (merged, began) = (run.merged, run.began);
+    let fall = |head: &str, why: &str| fall_cut(root, head, why, Some(run.mergings));
     let falls = |why: &str| {
         for head in merged {
-            let _ = fall(root, head, why);
+            let _ = fall(head, why);
         }
     };
     match landing {
@@ -919,7 +932,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
                 short(&landed)
             );
             println!("merge-net: {said}");
-            let _ = fall(root, &refused, &said);
+            let _ = fall(&refused, &said);
             let left = !riders(root).is_empty();
             way(root, &Ended::Landed { left });
             return;
@@ -939,7 +952,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             // and search kept, as after a landing that leaves riders.
             let said = format!("{why}; the train merged nothing, and it leaves the train");
             println!("merge-net: {said}");
-            let _ = fall(root, &refused, &said);
+            let _ = fall(&refused, &said);
             let left = !riders(root).is_empty();
             way(root, &Ended::Landed { left });
             return;
@@ -967,7 +980,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
                 } else {
                     format!("the train stopped before merging it, as {why}")
                 };
-                let _ = fall(root, head, &said);
+                let _ = fall(head, &said);
             }
         }
         Landing::Refused(why) => falls(&format!("the train couldn't reach main: {why}")),
