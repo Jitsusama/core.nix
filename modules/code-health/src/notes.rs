@@ -13,7 +13,12 @@
 //! folder says what it holds when the folder it tests does, a crate's
 //! `src/bin` when each program in it opens with a comment, any other
 //! folder by a line of its parent's note opening with its name, and a top
-//! folder by a line of the repository's map. Where several folders of a
+//! folder by a line of the repository's map. It passes too every folder
+//! the harness's own rule (its every-folder-says-what-it-holds test)
+//! passes: one under the top `tests` folder says what it holds when the
+//! source folder it mirrors does, `tests/<path>` mirroring `<path>`, or
+//! else `lib/<path>`, as the harness's `tests/core/` holds `lib/core/`'s
+//! tests. Where several folders of a
 //! larger repository are read, the notes above them aren't, so each of
 //! those says what it holds only by a note or an entry of its own.
 //!
@@ -96,6 +101,12 @@ impl Tree<'_> {
         if names.iter().any(|name| is_note(name)) {
             return true;
         }
+        if self
+            .mirrored(folder)
+            .is_some_and(|source| self.says(&source))
+        {
+            return true;
+        }
         if folder.is_empty() {
             return self.entered(folder, names);
         }
@@ -110,6 +121,16 @@ impl Tree<'_> {
             self.named_by_parent(parent, last)
         };
         told || self.entered(folder, names)
+    }
+
+    /// The source folder a folder under the top `tests` folder mirrors,
+    /// when the tree holds one: `tests/<path>` mirrors `<path>`, or else
+    /// `lib/<path>`.
+    fn mirrored(&self, folder: &str) -> Option<String> {
+        let path = folder.strip_prefix("tests/")?;
+        [path.to_owned(), format!("lib/{path}")]
+            .into_iter()
+            .find(|source| self.folders.contains_key(source.as_str()))
     }
 
     /// Whether a folder's entry, or the file beside it of its name, opens
@@ -281,6 +302,39 @@ mod tests {
             bare(&files),
             ["modules/hue", "modules/hue/tests"],
             "a tests folder was judged apart from the folder it tests"
+        );
+    }
+
+    /// As the harness's tests/extensions/panel-lifecycle-workflow, which
+    /// its own rule passes by its source's note, was asked after on 3
+    /// December.
+    #[test]
+    fn a_folder_of_the_top_tests_folder_says_what_it_holds_when_its_source_does() {
+        let files = [
+            file("README.md", "| `tests/` | the tests |\n"),
+            file("extensions/panel/README.md", "# The panel\n"),
+            file("extensions/README.md", "# Extensions\n"),
+            file("tests/extensions/panel/a.test.ts", "\n"),
+            file("tests/extensions/panel/b.test.ts", "\n"),
+            file("tests/extensions/README.md", "# Their tests\n"),
+            file("lib/core/web/README.md", "# The web\n"),
+            file("lib/README.md", "# Libraries\n"),
+            file("lib/core/README.md", "# The core\n"),
+            file("tests/core/web/a.test.ts", "\n"),
+            file("tests/core/web/b.test.ts", "\n"),
+            file("tests/core/README.md", "# Its tests\n"),
+            file("extensions/bare/a.ts", "\n"),
+            file("extensions/bare/b.ts", "\n"),
+            file("tests/extensions/bare/a.test.ts", "\n"),
+            file("tests/extensions/bare/b.test.ts", "\n"),
+            file("tests/support/a.ts", "\n"),
+            file("tests/support/b.ts", "\n"),
+        ];
+        assert_eq!(
+            bare(&files),
+            ["extensions/bare", "tests/extensions/bare", "tests/support"],
+            "a folder of tests was judged apart from the source it mirrors, or one whose \
+             source says nothing, or that mirrors none, passed"
         );
     }
 
