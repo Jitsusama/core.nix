@@ -11059,8 +11059,10 @@ mod tests {
             "the ask out brings it as it is now"
         );
 
-        // One whose answer was refused as too large has no ask out any
-        // longer, so said again it is asked again.
+        // One whose answer was refused as too large still holds its ask,
+        // so one that stays so and keeps changing is asked no oftener
+        // than an ask lapses. Said again meanwhile, smaller perhaps, it
+        // is asked again as that ask lapses, not left to be said again.
         let grown = "record/attachments/grown.bin";
         assert_eq!(asked_of(&mut near, grown, &first), 1, "one too large asked");
         near.hear(Say::Piece {
@@ -11075,8 +11077,13 @@ mod tests {
         .expect("its first piece refused");
         assert_eq!(
             asked_of(&mut near, grown, b"cut down\n"),
-            1,
-            "and again once it is said smaller, its answer refused"
+            0,
+            "not asked at each say while its ask is out, its answer refused"
+        );
+        let lapsed = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            asked(&lapsed).contains(&(QUEST, grown)),
+            "but again as that ask lapses, said again since: {lapsed:?}"
         );
     }
 
