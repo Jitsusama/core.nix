@@ -1850,15 +1850,24 @@ impl Exchange {
         self.owed.extend(wants);
     }
 
+    /// Whether what the other end, a worker, says it holds of quest `id`
+    /// is kept to hear once it is given ([`Self::keep_ungiven`]): only of
+    /// a quest this machine shares and hasn't given it, since what it
+    /// holds of one this machine doesn't share is never asked of it.
+    fn keeps_ungiven(&self, id: &str) -> bool {
+        self.worker && !self.serves(id) && is_quest(id) && self.places.ledgers().shares(id)
+    }
+
     /// Keeps what a worker says it holds of quest `id`, which this machine
-    /// shares but hasn't given it, to hear once it is given
-    /// ([`Exchange::ungiven_holds`]), up to [`MOST_FILES`] files a quest:
-    /// what a worker holds of a quest this machine doesn't share is never
-    /// asked of it.
+    /// shares but hasn't given it ([`Self::keeps_ungiven`]), to hear once
+    /// it is given ([`Exchange::ungiven_holds`]), up to [`MOST_FILES`]
+    /// files a quest, as many as a shared quest holds.
     fn keep_ungiven(&mut self, id: String, files: BTreeMap<String, State>) {
-        if !self.places.ledgers().shares(&id) {
-            self.ungiven_holds.remove(&id);
-            return;
+        if !self.ungiven_holds.contains_key(&id) {
+            said!(
+                "{} holds {id}, not given it yet, so what it holds counts once it is",
+                self.other
+            );
         }
         let kept = self.ungiven_holds.entry(id).or_default();
         for (file, state) in files {
@@ -1867,6 +1876,20 @@ impl Exchange {
                 continue;
             }
             kept.insert(file, state);
+        }
+    }
+
+    /// A worker's Holds of a quest given it, over what it said of the quest
+    /// before the give ([`Exchange::ungiven_holds`]), so a file it said
+    /// since outranks what it said of that file before.
+    fn over_ungiven(&mut self, say: Say) -> Say {
+        match say {
+            Say::Holds { quest, files } if self.worker && self.serves(&quest) => {
+                let mut kept = self.ungiven_holds.remove(&quest).unwrap_or_default();
+                kept.extend(files);
+                Say::Holds { quest, files: kept }
+            }
+            other => other,
         }
     }
 
@@ -2183,6 +2206,7 @@ impl Exchange {
 
     /// Takes what the other end said, returning what this end says back.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
+        let say = self.over_ungiven(say);
         self.above_again |= match &say {
             Say::Shares { .. } => true,
             Say::Piece { file, .. } | Say::File { file, .. } => file == README,
@@ -2204,7 +2228,7 @@ impl Exchange {
                 self.take_up_theirs();
                 Ok(std::mem::take(&mut self.owed))
             }
-            Say::Holds { quest, files } if self.worker && !self.serves(&quest) => {
+            Say::Holds { quest, files } if self.keeps_ungiven(&quest) => {
                 self.keep_ungiven(quest, files);
                 Ok(Vec::new())
             }
