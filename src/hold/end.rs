@@ -644,7 +644,22 @@ mod tests {
         use crate::declared::Kind;
         use crate::hold::{fenced_in, say_fenced};
         let dir = tempfile::tempdir().expect("a temporary folder");
-        say_fenced(dir.path(), "gone1", Kind::Fence).expect("said as its holder went");
+        say_fenced(dir.path(), "gone1", Kind::Strict).expect("said as its holder went");
+        // Its own word is never what a fence said takes away, so one
+        // said again keeps the stricter with its record or without.
+        say_fenced(dir.path(), "gone1", Kind::Fence).expect("it is said again");
+        assert_eq!(
+            fenced_in(dir.path(), "gone1"),
+            Some(Kind::Strict),
+            "what is said of a hold only tightens"
+        );
+        // What else stands beside no record stays: how a hold ended, and
+        // a record its holder is part way through writing.
+        let kept =
+            ["gone1.ended", ".held1.json.tmp", "gone1.sock"].map(|name| dir.path().join(name));
+        for beside in &kept {
+            fs::write(beside, "{}").expect("a file beside the holds");
+        }
         for held in ["held1", "held2"] {
             fs::write(dir.path().join(format!("{held}.json")), "{}").expect("a hold's record");
             say_fenced(dir.path(), held, Kind::Fence).expect("it is said");
@@ -657,6 +672,10 @@ mod tests {
         assert!(
             fenced(dir.path(), "gone1").symlink_metadata().is_err(),
             "nothing is left of it"
+        );
+        assert!(
+            kept.iter().all(|beside| beside.exists()),
+            "and nothing but a fence is taken"
         );
     }
 }
