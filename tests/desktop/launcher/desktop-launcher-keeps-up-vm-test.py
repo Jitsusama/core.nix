@@ -49,9 +49,11 @@ KEYS = 90
 TURNS = 4
 # What the stand-ins wrote just before they froze reached the shell up to 2.5 s after, so a
 # frozen turn's arrows were blamed for the rows it made: 40 of Agents' at 2 and 220 at 1.5 (a
-# whole run and a diagnostic one, 2026-11-09). A frozen turn begins once the shell has sorted
-# pi's sessions no more for longer than that, and gives up after so many looks.
-UNHEARD = 3.0
+# whole run and a diagnostic one, 2026-11-09), while the node told a watch every quarter second.
+# Now it may tell a steady change up to two seconds after it was made (mycelium's PROTOCOL.md),
+# so a frozen turn begins once the shell has sorted pi's sessions no more for longer than both,
+# and gives up after so many looks.
+UNHEARD = 4.5
 LOOKS = 10
 # As many sessions as a busy day of Joel's, a few changing each beat as his do (2026-11-08: his
 # openings heard Agents change 27 to 75 times in their first three seconds), and as many people
