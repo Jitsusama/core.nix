@@ -620,7 +620,7 @@ pub struct Exchange {
     /// worker, for their size, each with what was said of the done files
     /// beside it, so it is said once, and said to the worker once a
     /// carry names it ([`Self::withholds_large`]).
-    too_large: BTreeMap<String, BTreeMap<String, String>>,
+    too_large: BTreeMap<String, BTreeMap<String, Withheld>>,
     /// The gates' files of each quest the other end, a worker, sent here
     /// on this link, each with its hash, until a look finds one and
     /// enters that the worker holds it ([`Self::sent_held`]): at most
@@ -2479,10 +2479,16 @@ impl Exchange {
                     .filter(done)
                     .filter_map(|key| folder(key))
                     .collect();
-                let beside = |key: &&String| folder(key).is_some_and(|at| named_in.contains(at));
+                let beside = |key: &String| folder(key).is_some_and(|at| named_in.contains(at));
+                // Or where a carry beside it was written or started
+                // since, as one taken again may say what it said.
+                let again = large
+                    .iter()
+                    .filter(|(key, was)| beside(key) || was.as_of != carries_as_of(ledger, key))
+                    .map(|(key, _)| key);
                 changed
                     .iter()
-                    .chain(large.keys().filter(beside))
+                    .chain(again)
                     .filter_map(|key| Some((key.clone(), ledger.files.get(key)?.state())))
                     .collect()
             }
@@ -2591,16 +2597,20 @@ impl Exchange {
             }
             return false;
         }
-        let unread = unread_beside(quest, ledger, key);
-        if large.get(key) != Some(&unread) {
+        let now = Withheld {
+            unread: unread_beside(quest, ledger, key),
+            as_of: carries_as_of(ledger, key),
+        };
+        if large.get(key).map(|was| &was.unread) != Some(&now.unread) {
             said!(
                 "{file} of {of} is a scratch file of over {WORKER_LARGEST} bytes that no \
-                 carry's done file beside it names as its session's file or a tree's \
-                 bundle or patch, so {}, a worker, isn't sent it (withheld){unread}",
+                 done file beside it of a carry yet to start names as its session's file \
+                 or a tree's bundle or patch, so {}, a worker, isn't sent it (withheld){}",
                 self.other,
+                now.unread,
             );
-            large.insert(key.to_owned(), unread);
         }
+        large.insert(key.to_owned(), now);
         true
     }
 
@@ -4440,13 +4450,64 @@ pub(super) fn holds_as_here(ledger: &Ledger, machine: &str, key: &str) -> bool {
         .any(|state| state.hash.as_ref() == Some(hash))
 }
 
-/// Whether a carry names the scratch file at `path`: a done file
-/// beside it ([`done_beside`]) says it is its session's file or the
-/// bundle or patch of one of its trees.
+/// Whether a carry yet to start names the scratch file at `path`: a
+/// done file beside it ([`done_beside`]), whose session hasn't started
+/// since it was written ([`started`]), says it is its session's file or
+/// the bundle or patch of one of its trees. A handover keeps every
+/// carry made through it, and only one yet to start is one a session
+/// on the worker needs.
 fn carried(quest: &Quest, ledger: &Ledger, path: &str) -> bool {
     let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
     let named = |done: &Shared| names(quest, done).is_ok_and(|named| named.contains(name));
-    done_beside(ledger, path).iter().any(named)
+    let beside = done_beside(ledger, path);
+    let mut to_start = beside.iter().filter(|done| !started(quest, done));
+    to_start.any(named)
+}
+
+/// Whether the session of the done file `done` of `quest` started on
+/// another machine since it was written: the mark its start left beside
+/// it is no older than it, as a carry's own look judges it, since a
+/// session carried again writes its done file afresh.
+fn started(quest: &Quest, done: &Shared) -> bool {
+    use crate::carry::through::{DONE, STARTED};
+    let Some(session) = done.path.strip_suffix(DONE) else {
+        return false;
+    };
+    let mark = Shared {
+        place: Place::Scratch,
+        path: format!("{session}{STARTED}"),
+    };
+    let written = |file: &Shared| Some(quest.seen_of(file).ok()??.modified);
+    matches!((written(done), written(&mark)), (Some(done), Some(mark)) if mark >= done)
+}
+
+/// What stands for when the carries beside the scratch file `key` were
+/// last written or started: the times `ledger` saw on their done files
+/// and marks, summed, so one withheld is judged again only once either
+/// is written.
+fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
+    use crate::carry::through::{DONE, STARTED};
+    let Some((folder, _)) = key.rsplit_once('/') else {
+        return 0;
+    };
+    let beside = format!("{folder}/");
+    ledger
+        .files
+        .range(beside.clone()..)
+        .take_while(|(key, _)| key.starts_with(&beside))
+        .filter(|(key, _)| key.ends_with(DONE) || key.ends_with(STARTED))
+        .filter_map(|(_, entry)| entry.seen)
+        .fold(0, |sum, seen| sum.wrapping_add(seen.modified))
+}
+
+/// What a link holds of a scratch file it withholds from a worker for
+/// its size.
+struct Withheld {
+    /// What was said of the done files beside it that name nothing.
+    unread: String,
+    /// When the carries beside it were last written or started, as it
+    /// was judged ([`carries_as_of`]).
+    as_of: u128,
 }
 
 /// The done files `ledger` holds beside the scratch file at `path`,

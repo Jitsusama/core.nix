@@ -390,7 +390,7 @@ impl Hands for Through {
 pub const DONE: &str = ".done.json";
 
 /// What the mark that a done file's session started ends with.
-const STARTED: &str = ".started";
+pub const STARTED: &str = ".started";
 
 /// What a refusal's file name ends with, after its session's id.
 const REFUSED: &str = ".refused.json";
