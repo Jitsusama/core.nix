@@ -318,6 +318,9 @@ pub struct Guard {
     /// marked what's built, with what it marks from.
     opens: Option<Arc<crate::opens::Watch>>,
     marks: crate::marks::Marks,
+    /// A hash of the marks as last saved, so marks nothing changed in
+    /// aren't written again.
+    marks_saved: Option<u64>,
     /// Whether what hears the opens still does: its thread ends on an
     /// error reading them, after which nothing is heard.
     listening: Arc<AtomicBool>,

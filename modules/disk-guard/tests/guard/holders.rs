@@ -454,6 +454,7 @@ fn last() -> LastMeasure {
         at: 0.0,
         used: used(&[(1, 500 * GIB)]),
         took: 60.0,
+        sources: None,
     }
 }
 
@@ -544,6 +545,7 @@ fn what_moved_on_each_disk_counts_together_and_a_new_disk_counts_whole() {
         at: 0.0,
         used: used(&[(1, 500 * GIB), (2, 100 * GIB)]),
         took: 60.0,
+        sources: None,
     };
     let opposite = used(&[(1, 500 * GIB + half), (2, 100 * GIB - half)]);
     assert!(

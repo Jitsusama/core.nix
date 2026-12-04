@@ -269,6 +269,11 @@ pub struct LastMeasure {
     pub at: f64,
     pub used: BTreeMap<u64, u64>,
     pub took: f64,
+    /// The names of the sources it sized, or none when a guard from before
+    /// they were kept took it, so a source a switch adds, which shows
+    /// unsized until a measure reaches it, is measured at once.
+    #[serde(default)]
+    pub sources: Option<std::collections::BTreeSet<String>>,
 }
 
 /// Whether what holds the disks is due a measure at `now`, with `used` the

@@ -790,24 +790,8 @@ fn a_guard_started_again_measures_what_holds_the_disks_only_when_one_is_due() {
     // On 3 December each switch's restart measured anew, reading 24 to 34
     // GB over 12 to 30 minutes with the person at the desk.
     let home = Home::new();
-    home.cold_scratch("build");
     let config = home.config("100%", "100%");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let mut at = 0.0;
-    let finished = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
-    {
-        // Until a measure has finished with none begun after it, as the
-        // clear of the scratch measures again at once.
-        let mut guard = home.guard(config.clone());
-        while !(at > 0.0 && finished(&home)) && std::time::Instant::now() < deadline {
-            guard.step(&tick_at(at), &CALM).unwrap();
-            at += 5.0;
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-    }
-    assert!(finished(&home), "the first guard didn't finish a measure");
-    let began = home.memory()["holders_measured"]["at"].clone();
-    assert!(began.is_f64(), "the measure wasn't kept");
+    let (mut at, began) = measured_by_a_first_guard(&home, &config);
     let mut guard = home.guard(config);
     for _ in 0..5 {
         guard.step(&tick_at(at), &CALM).unwrap();
@@ -823,6 +807,48 @@ fn a_guard_started_again_measures_what_holds_the_disks_only_when_one_is_due() {
 }
 
 #[test]
+fn a_guard_started_again_with_a_source_added_measures_at_once() {
+    // A source a switch adds shows unsized until a measure reaches it,
+    // which the measure kept would otherwise hold off for half an hour to
+    // six hours.
+    let home = Home::new();
+    let config = home.config("100%", "100%");
+    let (at, began) = measured_by_a_first_guard(&home, &config);
+    let mut added = config.clone();
+    let trash = added.sources["trash"].clone();
+    added.sources.insert("trash-again".to_owned(), trash);
+    let mut guard = home.guard(added);
+    guard.step(&tick_at(at), &CALM).unwrap();
+    assert_ne!(
+        home.memory()["holders_measured"]["at"],
+        began,
+        "a guard started with a source the last measure didn't size waited to measure"
+    );
+}
+
+/// Has a first guard on `config` step until a measure of what holds the
+/// disks has finished and been saved, and answers the step's clock after
+/// it and when that measure began.
+fn measured_by_a_first_guard(home: &Home, config: &Config) -> (f64, serde_json::Value) {
+    // A scratch gives the measure a folder to size.
+    home.cold_scratch("build");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut at = 0.0;
+    let finished = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
+    let mut guard = home.guard(config.clone());
+    // The memory reads only once a step has saved it, which the first does.
+    while !(at > 0.0 && finished(home)) && std::time::Instant::now() < deadline {
+        guard.step(&tick_at(at), &CALM).unwrap();
+        at += 5.0;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(finished(home), "the first guard didn't finish a measure");
+    let began = home.memory()["holders_measured"]["at"].clone();
+    assert!(began.is_f64(), "the measure wasn't kept");
+    (at, began)
+}
+
+#[test]
 fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once() {
     // Stopped while measuring, it kept a measure that took no time yet,
     // which would otherwise read as finished and hold the next for hours.
@@ -834,6 +860,7 @@ fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once() {
             at: unfinished,
             used: std::collections::BTreeMap::new(),
             took: 0.0,
+            sources: None,
         }),
         ..Default::default()
     };
@@ -1487,6 +1514,13 @@ fn a_bare_band_the_guard_before_kept_is_read_as_filling_s() {
         passes(),
         3,
         "a bare band the guard before kept held a nearly full disk after a restart"
+    );
+    // Dropped at the keep, or the guard before, brought back, would pair
+    // it with this guard's later rests.
+    assert_eq!(
+        home.memory().get("emptied_band"),
+        None,
+        "a keep left the bare bands the guard before kept"
     );
 }
 

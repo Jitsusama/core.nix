@@ -432,7 +432,9 @@ or launchd, and [`home.nix`][2] the account's.
   every tree read 7.1 to 8.6 GiB. A walk a stop
   cut short is kept by neither. What's kept is saved in `marks.json`,
   so a guard started again marks at once from it rather than walking
-  every root, which read 7 GB at each switch on 3 December. A
+  every root, which read 7 GB at each switch on 3 December. It's
+  written only when it changed, and a walk whose paths aren't text,
+  which JSON can't hold, is left out and walked again. A
   target made deeper than the stamp reads, as a crate's own target three
   levels into a work tree is, waits for the next survey or the six-hour
   walk, its builds keeping the hour meanwhile. On 27 November three
@@ -591,7 +593,9 @@ or launchd, and [`home.nix`][2] the account's.
   every half hour, and while the disks' use has moved less than a
   gibibyte since the last, only every six hours; `holders_at` says when.
   The memory keeps when the last began, so a restarted guard waits for
-  the next as the last would have. A clear measures again at once. `src/holders.rs` holds it.
+  the next as the last would have, unless the last didn't finish, which
+  it says, or the config names a source the last didn't size. A clear
+  measures again at once. `src/holders.rs` holds it.
 - **Wear.** The machine's guard on Linux also says how hard each disk
   is written and how worn it is: what it wrote since boot, from the
   kernel's count at every step, and over the last hour awake, once ten
