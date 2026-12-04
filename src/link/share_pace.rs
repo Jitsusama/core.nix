@@ -839,6 +839,81 @@ mod tests {
         assert_eq!(second, Ok((Duration::ZERO, at(59))));
     }
 
+    // Round council-20261204T164050278-000001: an ask that never came
+    // back left every link on its last answer for good, away among them,
+    // though a probe that can't tell keeps the line the person's. Its
+    // first half is that round's too: a link going on the last answer
+    // was only ever shown going on the pace's first, the person there.
+    #[test]
+    fn an_answer_gone_stale_while_a_link_still_asks_takes_the_person_as_there() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: Some(12 * RATE),
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        answer.send(false).expect("the pace holds the person asked");
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        asking.recv().expect("the first send asks");
+        let stuck = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(1))
+        });
+        asking.recv().expect("a link asks again");
+        // While that link asks, another goes on the last answer: away, so
+        // a minute's worth at the away rate goes, on the second's worth it
+        // earned, and the next waits out the rest of that minute.
+        assert_eq!(
+            (pace.owed_at(12 * RATE, at(2)), pace.owed_at(1, at(2))),
+            (Duration::ZERO, at(59)),
+            "told away, links go at the away rate while one asks again"
+        );
+        // Twenty seconds on the link still asks, past any answer a call
+        // program is given: the person is taken as there, at their rate,
+        // whose allowance begins empty as the rates change.
+        assert_eq!(
+            (pace.owed_at(RATE, at(20)), pace.owed_at(1, at(20))),
+            (Duration::ZERO, at(60)),
+            "an answer that old says nothing of the person now"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        stuck.join().expect("the link that asked");
+    }
+
+    // Round council-20261204T160207924-000019: a no was trusted as long as
+    // a yes, so a call begun just after one met half a minute of sends at
+    // the away rate.
+    #[test]
+    fn a_call_program_saying_no_is_asked_again_sooner_than_one_saying_a_call_is_on() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let asked = dir.path().join("asked");
+        let (shell, record) = (shell(), asked.display().to_string());
+        let counted = || fs::read_to_string(&asked).map_or(0, |text| text.lines().count());
+        let began = Instant::now();
+        let later = |seconds| began + Duration::from_secs(seconds);
+
+        let no = r#"echo asked >> "$1"; exit 1"#;
+        let mut none_on = calling(&[shell.as_str(), "-c", no, "call", record.as_str()]);
+        assert!(!none_on.here_at(began));
+        assert!(!none_on.here_at(later(6)));
+        assert_eq!(counted(), 2, "a no is asked again six seconds on");
+
+        fs::remove_file(&asked).expect("the count begun again");
+        let yes = r#"echo asked >> "$1"; exit 0"#;
+        let mut one_on = calling(&[shell.as_str(), "-c", yes, "call", record.as_str()]);
+        assert!(one_on.here_at(began));
+        assert!(one_on.here_at(later(6)));
+        assert_eq!(counted(), 1, "a call on is taken as on for half a minute");
+        assert!(one_on.here_at(later(31)));
+        assert_eq!(counted(), 2, "and asked again past it");
+    }
+
     #[test]
     fn a_pace_file_not_there_is_refused_by_its_name() {
         let dir = tempfile::tempdir().expect("a folder");
