@@ -338,11 +338,13 @@ rec {
   word = lib.types.nonEmptyStr;
   # Each value in the shape a machine says it: a machine as a realm names
   # one, an accelerator of a kind mycelium knows, and a reach, always or by
-  # a probe, system, architecture or tool as a lowercase name. Only the
-  # shape is judged here; which machine says it is placement's to find.
+  # a probe, system, architecture or tool as a lowercase name; cloud and
+  # trees, a machine cutting them, alone. Only the shape is judged here;
+  # which machine says it is placement's to find.
   need = lib.types.strMatching (
     lib.concatStringsSep "|" [
       "cloud"
+      "trees"
       "machine=[a-z0-9][a-z0-9-]*"
       "accelerator=(gpu|npu)"
       "(reach|system|arch|tool)=[a-z0-9][a-z0-9_.-]*"
