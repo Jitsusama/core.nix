@@ -10999,26 +10999,26 @@ mod tests {
             "but it goes on, said under the hash its pieces cross under"
         );
 
-        let small = "record/attachments/small.md".to_owned();
-        let asked_small = |near: &mut Exchange, body: &[u8]| {
+        let small = "record/attachments/small.md";
+        let asked_of = |near: &mut Exchange, key: &str, body: &[u8]| {
             let wants = near
                 .hear(Say::Holds {
                     quest: QUEST.to_owned(),
-                    files: BTreeMap::from([(small.clone(), holding(body))]),
+                    files: BTreeMap::from([(key.to_owned(), holding(body))]),
                 })
                 .expect("skiff hears what tern holds");
             asked(&wants).len()
         };
-        assert_eq!(asked_small(&mut near, b"once\n"), 1, "a small one is asked");
+        assert_eq!(asked_of(&mut near, small, b"once\n"), 1, "asked once");
         assert_eq!(
-            asked_small(&mut near, b"twice\n"),
+            asked_of(&mut near, small, b"twice\n"),
             0,
             "and not twice, nothing staged of what it was"
         );
         let twice = "twice\n";
         near.hear(Say::File {
             quest: QUEST.to_owned(),
-            file: small.clone(),
+            file: small.to_owned(),
             state: holding(twice.as_bytes()),
             body: Some(STANDARD.encode(twice)),
             mode: None,
@@ -11032,20 +11032,11 @@ mod tests {
 
         // One whose answer was refused as too large has no ask out any
         // longer, so said again it is asked again.
-        let grown = "record/attachments/grown.bin".to_owned();
-        let asked_grown = |near: &mut Exchange, body: &[u8]| {
-            let wants = near
-                .hear(Say::Holds {
-                    quest: QUEST.to_owned(),
-                    files: BTreeMap::from([(grown.clone(), holding(body))]),
-                })
-                .expect("skiff hears what tern holds");
-            asked(&wants).len()
-        };
-        assert_eq!(asked_grown(&mut near, &first), 1, "one too large is asked");
+        let grown = "record/attachments/grown.bin";
+        assert_eq!(asked_of(&mut near, grown, &first), 1, "one too large asked");
         near.hear(Say::Piece {
             quest: QUEST.to_owned(),
-            file: grown.clone(),
+            file: grown.to_owned(),
             state: holding(&first),
             at: 0,
             len: WORKER_LARGEST + 1,
@@ -11054,7 +11045,7 @@ mod tests {
         })
         .expect("its first piece refused");
         assert_eq!(
-            asked_grown(&mut near, b"cut down\n"),
+            asked_of(&mut near, grown, b"cut down\n"),
             1,
             "and again once it is said smaller, its answer refused"
         );
