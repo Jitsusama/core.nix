@@ -80,6 +80,7 @@ fn rider(head: &str) -> Merging {
         head: head.to_owned(),
         subject: format!("Merge pull request #1 from someone/{head}"),
         title: format!("Change {head}"),
+        author: None,
     }
 }
 

@@ -34,6 +34,9 @@ pub struct Pull {
     pub branch: String,
     /// Whether it's a draft, which GitHub won't merge.
     pub draft: bool,
+    /// Who opened it, by GitHub login, where GitHub names one: the record
+    /// of what landed keeps it (`landed.rs`).
+    pub author: Option<String>,
 }
 
 /// What GitHub says of a rider's open pull request: the one it found, or
@@ -52,7 +55,7 @@ pub fn pull_of(slug: &str, branch: &str) -> Asked {
         "--state",
         "open",
         "--json",
-        "number,title,headRefOid,headRepositoryOwner,baseRefName,isDraft",
+        "number,title,headRefOid,headRepositoryOwner,baseRefName,isDraft,author",
     ])?;
     pull_in(&out, slug.split('/').next().unwrap_or_default(), branch)
 }
@@ -76,6 +79,7 @@ fn pull_in(listed: &str, owner: &str, branch: &str) -> Asked {
                 head: pull["headRefOid"].as_str()?.to_owned(),
                 branch: branch.to_owned(),
                 draft: pull["isDraft"].as_bool().unwrap_or(false),
+                author: pull["author"]["login"].as_str().map(str::to_owned),
             })
         }))
 }
@@ -118,6 +122,7 @@ fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
                 head: head.to_owned(),
                 branch: pull["head"]["ref"].as_str()?.to_owned(),
                 draft: pull["draft"].as_bool().unwrap_or(false),
+                author: pull["user"]["login"].as_str().map(str::to_owned),
             })
         }))
 }
@@ -250,6 +255,7 @@ pub fn aboard(
                             head: rider.head.clone(),
                             subject: subject(pull.number, owner, &pull.branch),
                             title: pull.title,
+                            author: pull.author,
                         });
                     }
                     Err(why) => {
@@ -306,6 +312,7 @@ mod tests {
                 head: head.to_owned(),
                 branch: "ours".to_owned(),
                 draft,
+                author: None,
             }))
         };
         assert_eq!(
@@ -380,6 +387,7 @@ mod tests {
                 "draft": false,
                 "head": {"sha": "abc", "ref": "theirs", "repo": {"owner": {"login": "owner"}}},
                 "base": {"ref": "main"},
+                "user": {"login": "someone"},
             },
         ])
         .to_string();
@@ -390,6 +398,11 @@ mod tests {
             (pull.number, pull.branch.as_str()),
             (6757, "theirs"),
             "the commit's own open pull request wasn't the one found, under its own branch"
+        );
+        assert_eq!(
+            pull.author.as_deref(),
+            Some("someone"),
+            "who opened the commit's pull request wasn't read"
         );
         assert!(
             pull_at_in(&listed, "owner", "none").unwrap().is_none(),
@@ -431,6 +444,7 @@ mod tests {
                     "headRepositoryOwner": {"login": "owner"},
                     "baseRefName": "main",
                     "isDraft": draft,
+                    "author": {"login": "someone"},
                 },
             ])
             .to_string()
@@ -442,6 +456,11 @@ mod tests {
             (pull.number, pull.head.as_str(), pull.draft),
             (5645, "abc", true),
             "the repository's own pull request wasn't read as a draft"
+        );
+        assert_eq!(
+            pull.author.as_deref(),
+            Some("someone"),
+            "who opened the repository's own pull request wasn't read"
         );
         assert!(
             !pull_in(&listed(false), "owner", "ours")
@@ -485,6 +504,7 @@ mod tests {
             head: head.to_owned(),
             branch: format!("jitsusama/{head}"),
             draft,
+            author: Some("someone".to_owned()),
         }
     }
 

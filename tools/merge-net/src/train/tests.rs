@@ -167,6 +167,12 @@ fn rider(head: &str, at: u64) -> Rider {
     }
 }
 
+/// A run of the `merged` heads, begun at the epoch, whose riders' pull
+/// requests aren't told.
+fn run(merged: &[String]) -> Run<'_> {
+    Run::of(&[], merged, 0)
+}
+
 #[test]
 fn a_gate_no_builder_took_says_nothing_of_its_riders() {
     assert_eq!(gated(Some(0), ""), Gated::Passed, "a gate that passed");
@@ -341,7 +347,7 @@ fn a_partial_landing_keeps_the_landed_drops_the_refused_and_seats_the_rest() {
         refused: "b2".to_owned(),
         why: "GitHub refused #2: it is a draft".to_owned(),
     };
-    after_landing(&root, landing, &merged, 0, &mut Splitting::default());
+    after_landing(&root, landing, &run(&merged), &mut Splitting::default());
     assert_eq!(
         riders(&root),
         vec![rider("c3", 30)],
@@ -423,8 +429,7 @@ fn a_landing_keeps_when_each_rider_boarded_in_its_heads_order() {
     after_landing(
         &root,
         Landing::Landed("m1".to_owned()),
-        &merged,
-        0,
+        &run(&merged),
         &mut Splitting::default(),
     );
     let kept = fs::read_to_string(folder(&root).join("landed.jsonl")).unwrap();
@@ -435,6 +440,74 @@ fn a_landing_keeps_when_each_rider_boarded_in_its_heads_order() {
         "the boarding times weren't kept in the heads' order: {line}"
     );
     assert!(riders(&root).is_empty(), "the landed riders stayed aboard");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// Cadence charged the train's owner for #7997, #8020 and #8030 on
+// 4 December: a landing's line named heads alone, so nothing on it said
+// whose change each was.
+#[test]
+fn a_landing_keeps_each_riders_pull_request_and_who_opened_it() {
+    let root = root("who");
+    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    let opened = |head: &str, number: u64, author: Option<&str>| Merging {
+        author: author.map(str::to_owned),
+        ..merging(head, number)
+    };
+    // Cut in another order than they merged, one more than merged, and
+    // one GitHub named no author for.
+    let mergings = [
+        opened("a1", 7997, Some("someone")),
+        opened("unmerged", 8001, Some("neither")),
+        opened("b2", 8020, None),
+        opened("c3", 8030, Some("another")),
+    ];
+    let landing = Landing::Partly {
+        landed: "m1".to_owned(),
+        kept: heads(&["b2", "a1"]),
+        refused: "c3".to_owned(),
+        why: "GitHub refused #8030: it is a draft".to_owned(),
+    };
+    let merged = heads(&["b2", "a1", "c3"]);
+    let partly = Run::of(&mergings, &merged, 0);
+    after_landing(&root, landing, &partly, &mut Splitting::default());
+    board(&root, &rider("c3", 30)).unwrap();
+    let merged = heads(&["c3", "gone"]);
+    let whole = Run::of(&mergings, &merged, 0);
+    after_landing(
+        &root,
+        Landing::Landed("m2".to_owned()),
+        &whole,
+        &mut Splitting::default(),
+    );
+    let kept = fs::read_to_string(folder(&root).join("landed.jsonl")).unwrap();
+    let landed: Vec<Value> = kept
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .filter(|line: &Value| !line["landed"].is_null())
+        .collect();
+    assert_eq!(
+        landed
+            .iter()
+            .map(|line| (&line["heads"], &line["pulls"], &line["authors"]))
+            .collect::<Vec<_>>(),
+        [
+            (
+                &json!(["b2", "a1"]),
+                &json!([8020, 7997]),
+                &json!([null, "someone"])
+            ),
+            (
+                &json!(["c3", "gone"]),
+                &json!([8030, null]),
+                &json!(["another", null])
+            ),
+        ],
+        "a landing didn't keep each head's pull request and who opened it, in its heads' \
+         order, none where it can't be told: {kept}"
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -455,8 +528,7 @@ fn each_rider_with_an_asker_is_told_it_landed_or_fell_and_one_without_isnt() {
     after_landing(
         &root,
         Landing::Landed("m1".to_owned()),
-        &merged,
-        0,
+        &run(&merged),
         &mut Splitting::default(),
     );
     fall(&root, "c3", "it conflicts with main").unwrap();
@@ -488,7 +560,7 @@ fn a_first_rider_github_refuses_falls_alone() {
         refused: "a1".to_owned(),
         why: "GitHub refused #1: it is a draft".to_owned(),
     };
-    after_landing(&root, landing, &merged, 0, &mut Splitting::default());
+    after_landing(&root, landing, &run(&merged), &mut Splitting::default());
     assert_eq!(
         riders(&root),
         vec![rider("b2", 20)],
@@ -556,7 +628,7 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
         why: format!("GitHub refused {refused}: 403"),
     };
     let riding: Vec<String> = ["a1", "b2"].map(str::to_owned).into();
-    after_landing(&root, turned("a1"), &riding, 0, &mut splitting);
+    after_landing(&root, turned("a1"), &run(&riding), &mut splitting);
     assert_eq!(
         splitting.take(),
         1,
@@ -566,7 +638,7 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
     let boarding = heads(&["b2", "r9"]);
     let ahead = splitting.ahead(&heads(&["r9"]), &boarding);
     assert_eq!(ahead.as_deref(), Some("r9"), "the revert didn't ride ahead");
-    after_landing(&root, turned("r9"), &heads(&["r9"]), 0, &mut splitting);
+    after_landing(&root, turned("r9"), &run(&heads(&["r9"])), &mut splitting);
     assert_eq!(
         splitting.take(),
         1,
@@ -578,7 +650,7 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
         None,
         "no urgent rider waits"
     );
-    after_landing(&root, turned("b2"), &riding, 0, &mut splitting);
+    after_landing(&root, turned("b2"), &run(&riding), &mut splitting);
     let why = fell(&root, "b2").unwrap_or_default();
     assert!(
         why.contains("refused the train's first rider before"),
@@ -909,6 +981,7 @@ pub(super) fn merging(head: &str, number: u64) -> Merging {
         head: head.to_owned(),
         subject: subject(number, "o", head),
         title: format!("change {number}"),
+        author: None,
     }
 }
 
