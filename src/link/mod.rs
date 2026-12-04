@@ -138,6 +138,13 @@ pub(crate) const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
 /// How often this end looks for changes in the quests it shares.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 
+/// How long a home node holds a worker's word that a session ended
+/// before carrying it out, for the session's return ([`End::ending`]):
+/// well past the moment a worker's node takes to say its session again,
+/// and short enough that a session that truly ended reads as living
+/// hardly longer. No longer without a measure showing the moment is.
+const ENDS_AFTER: Duration = Duration::from_secs(5);
+
 /// How many readings a pass over a worker's unkept words makes, while
 /// presence moves as each is made, before it leaves them to the next.
 const SETTLING_READS: usize = 3;
@@ -558,6 +565,8 @@ async fn run_paced(
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
         waiting: waiting::Waiting::default(),
+        ending: BTreeMap::new(),
+        longest_return: Duration::ZERO,
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         told_refused: HashSet::new(),
@@ -636,6 +645,7 @@ async fn run_paced(
     end.keep_tally(&writing.tally);
     end.keep_held_back();
     end.leave_waiting();
+    end.end_held(true);
     end.leave(result)
 }
 
@@ -1550,6 +1560,21 @@ struct End<S> {
     /// they came, each judged again as its presences come and at each
     /// look, and let go once it has waited long enough ([`waiting`]).
     waiting: waiting::Waiting,
+    /// The sessions a worker said ended that this end, a home node's,
+    /// hasn't yet let go, each with when its end first came. A worker's
+    /// node on an older build reads its own fenced session as ended for
+    /// a moment and says it again, and an end carried out at once had
+    /// every machine see the session go and come back. So each is held
+    /// [`ENDS_AFTER`], and dropped where the session's presence comes
+    /// first; it is carried out at the first look after, when a Have
+    /// comes, and as the link ends, so nothing a worker said had ended
+    /// outlives its link. Only a session held through this link is here,
+    /// so a worker can't fill it.
+    ending: BTreeMap<String, tokio::time::Instant>,
+    /// The longest a session a worker said had ended took to return,
+    /// said as it grows, so the log holds the measure the hold is sized
+    /// by without a line for every return.
+    longest_return: Duration,
     /// The names each of a worker's sessions was kept without, as another
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
@@ -2052,6 +2077,9 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
+        if let Frame::Presence { session, .. } = &frame {
+            self.returned(session);
+        }
         if self.worker
             && let Some(refused) = self.refused_of_worker(&frame).await
         {
@@ -2065,6 +2093,7 @@ impl<S: Store> End<S> {
                 // and the rest have ended. An end that names none can't
                 // say, so all go, and the living come again.
                 let living: HashSet<String> = living.into_iter().flatten().collect();
+                self.end_held(true);
                 store::let_go(&self.store, &self.other, |session| living.contains(session));
                 self.has.extend(messages);
                 self.catch_up_asked(writing).await?;
@@ -2073,6 +2102,11 @@ impl<S: Store> End<S> {
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // Made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
+            Frame::Ended { session } if self.holds_ends() && self.routes.contains_key(&session) => {
+                // Counted from the first, so saying it again holds it
+                // no longer.
+                (self.ending.entry(session)).or_insert_with(tokio::time::Instant::now);
+            }
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Share(say) => {
                 self.share(move |exchange| exchange.hear(say), writing)
@@ -2830,6 +2864,52 @@ impl<S: Store> End<S> {
         self.store.remove_presence(session, &self.other)
     }
 
+    /// Whether this end holds an end the other says before carrying it
+    /// out ([`Self::ending`]): a home node's end of a worker's link. A
+    /// worker's own node, and a link between peers, carry each out as it
+    /// comes.
+    fn holds_ends(&self) -> bool {
+        self.worker && self.unstubbed.is_some()
+    }
+
+    /// Drops the end held for `session`, whose presence the other end
+    /// has said since, so it stands as if no end had been said, and says
+    /// how long it took where no return on this link took longer.
+    fn returned(&mut self, session: &str) {
+        let Some(came) = self.ending.remove(session) else {
+            return;
+        };
+        let took = came.elapsed();
+        if took > self.longest_return {
+            self.longest_return = took;
+            said!(
+                "{} said {session} ended and said it again {} ms on, the longest \
+                 it has taken a session to return over this link, so it stands",
+                self.other,
+                took.as_millis()
+            );
+        }
+    }
+
+    /// Carries out each end held past [`ENDS_AFTER`], or every one where
+    /// `all`, as it would have been as it came. One that can't be is
+    /// said and let go: the next link's Have settles what this left.
+    fn end_held(&mut self, all: bool) {
+        let due: Vec<String> = (self.ending.iter())
+            .filter(|(_, came)| all || came.elapsed() >= ENDS_AFTER)
+            .map(|(session, _)| session.clone())
+            .collect();
+        for session in due {
+            self.ending.remove(&session);
+            if let Err(error) = self.hear_ended(&session) {
+                said!(
+                    "couldn't let go of {session}, which {} said ended: {error}",
+                    self.other
+                );
+            }
+        }
+    }
+
     /// Takes `frame`, which a worker said, as `refused` says of it.
     async fn take_refused(
         &mut self,
@@ -3322,6 +3402,7 @@ impl<S: Store> End<S> {
         {
             self.put_unkept().await;
         }
+        self.end_held(false);
         self.take_waiting(writing).await?;
         self.share(Exchange::look, writing).await?;
         let Some(mut following) = self.following.take() else {
@@ -11191,7 +11272,8 @@ mod tests {
     async fn a_workers_end_taken_back_within_its_hold_leaves_the_session_standing() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
-        let (_tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
+        let (_tern_end, tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
         let (_kestrel_end, kestrel_reading, mut kestrel_writing) =
             home_over(skiff.clone(), false, dir.path());
         says(&mut kestrel_writing, &opening("kestrel")).await;

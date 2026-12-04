@@ -792,7 +792,17 @@ Three seams shape a link:
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says
   of any quest is taken: what it writes to one it was given stays on
-  it, as does a quest it began. A message of its is kept only when it
+  it, as does a quest it began. Its `Ended` for a session held
+  through its link is held 5 seconds by a node that is nobody's
+  worker, counted from the first said, before it is carried out, and
+  dropped where a presence of that session comes first, which is
+  judged as any is: a worker's node can say a session ended and say
+  it again a moment later, and every machine told would see it go
+  and return. Until then the session reads as living, so its id,
+  names, leases and holds free 5 seconds late. The end is carried
+  out at the first look after, when a `Have` comes, and as the link
+  ends, so a worker that goes away leaves nothing living that it
+  said had ended. A message of its is kept only when it
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
   parked here or through another link answers to that name. One whose
