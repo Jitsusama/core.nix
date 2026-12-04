@@ -2133,6 +2133,12 @@ Singleton {
         }
         if (found.as === "running") {
             console.info(`sessions: ${next.one.id} not reopened, since it runs here`);
+            // Its mark goes with it, as one's does whose pi comes to say it
+            // runs (Reopening.seenRunning): a give-back marks it afresh, and
+            // a pi that ran before the mark neither says so again nor ends
+            // as one begun since, so the mark kept its session from being
+            // reopened for begunFor after it ended.
+            root.begunAt = Reopening.without(root.begunAt, [next.one.id]);
             reopenNext();
             return;
         }
