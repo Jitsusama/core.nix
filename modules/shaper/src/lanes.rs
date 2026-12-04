@@ -619,21 +619,32 @@ impl Lanes {
 /// What Joel needs on a lane past what he carried there, in kbit/s.
 /// What the split takes off `seen`'s rate for the nodes' floor, in
 /// kbit/s, with agents waiting or not, `waiting`: never past half the
-/// rate nor into what Joel needs on his two lanes, nor into the model
-/// relay's least lane past his part in the VPN, as the room past agents'
-/// quarter must hold it. Taken before the relay's, on 4 December from
-/// 02:38 the nodes' relinks held their whole floor while the relay's
-/// calls went from a 2.1 s median to 5.5 to 7.9, since the VPN's own CAKE
-/// is held to its split and can't borrow what the nodes leave.
+/// rate nor into what Joel needs on his two lanes, and less by what the
+/// model relay's least lane past his part in the VPN would lack of the
+/// room it leaves past his needs and agents' floor, as agents keep their
+/// quarter of what the nodes give back. Taken before the relay's, on 4
+/// December from 02:38 the nodes' relinks held their whole floor while
+/// the relay's calls went from a 2.1 s median to 5.5 to 7.9, since the
+/// VPN's own CAKE is held to its split and can't borrow what the nodes
+/// leave. A relay the room already holds moves nothing.
 fn nodes_taken(seen: &Seen, waiting: bool) -> f64 {
     let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
-    let relay_past = (seen.relay_lane - need(seen.joel_vpn)).max(0.0);
-    let past_agents = if waiting { 1.0 - AGENTS_FLOOR } else { 1.0 };
-    seen.nodes
+    let first = seen
+        .nodes
         .min(seen.rate / 2.0)
         .min(seen.rate - joel_needs)
-        .min(seen.rate - (joel_needs + relay_past) / past_agents)
-        .max(0.0)
+        .max(0.0);
+    let past = seen.rate - first;
+    let (floor, past_agents) = if waiting {
+        let joel_whole = joel_needs.min(seen.rate * (1.0 - AGENTS_FLOOR));
+        let floor = (past * AGENTS_FLOOR).min(past - joel_whole).max(0.0);
+        (floor, 1.0 - AGENTS_FLOOR)
+    } else {
+        (0.0, 1.0)
+    };
+    let relay_past = (seen.relay_lane - need(seen.joel_vpn)).max(0.0);
+    let lacks = (relay_past - (past - floor - joel_needs).max(0.0)).max(0.0);
+    (first - lacks / past_agents).max(0.0)
 }
 
 fn need(carried: f64) -> f64 {
