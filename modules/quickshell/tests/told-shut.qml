@@ -164,6 +164,37 @@ QtObject {
             [true, true, false, false]);
         Expect.same("the one tell left is left for the foot to cut",
             ToldShut.fitting(refusals, roomFor(1)).map(one => one[0]), newestWhole);
+        // A kept card says what waits as it's drawn, and fills in after
+        // (Launcher.qml's beginOpening and sayTold).
+        const whyGone = [["Quest A", "its session isn't here", "alert"]];
+        const drawnKept = ToldShut.due(kept([{ told: whyGone, at: 0, about: "Quest A" }]),
+            minute);
+        const drawnState = { tells: drawnKept.tells, said: drawnKept.said };
+        const cameSince = kept([{ told: asleep, at: minute }]);
+        Expect.same("a word come before a kept card fills in is said beside its why",
+            shown(ToldShut.said(ToldShut.besides(drawnState, drawnKept.said, true, cameSince))),
+            ["Quest A its session isn't here", "Quest B is asleep"]);
+        Expect.same("and alone once a key let the why go",
+            shown(ToldShut.said(ToldShut.besides(drawnState, drawnKept.said, false, cameSince))),
+            ["Quest B is asleep"]);
+        Expect.same("and alone where the foot says something else",
+            ToldShut.besides(drawnState, [["q", "does nothing"]], true, cameSince), cameSince);
+        Expect.same("a newer word about the same takes the why's place as it fills in",
+            shown(ToldShut.said(ToldShut.besides(drawnState, drawnKept.said, true,
+                kept([{ told: came, at: minute, about: "Quest A" }])))),
+            ["Quest A came after all"]);
+        // Shut before it filled in (Launcher.qml's unopened).
+        const shutEarly = ToldShut.shutUnfilled(drawnState, drawnKept.said, true, cameSince);
+        Expect.same("a kept card shut unfilled puts its why back to wait, older first",
+            shutEarly.map(one => one.about), ["Quest A", "Quest B"]);
+        Expect.same("and so it lapses a quarter hour after it was told",
+            ToldShut.due(shutEarly, 15 * minute + 1).tells.map(one => one.about),
+            ["Quest B"]);
+        Expect.same("and leaves the foot where a key let the why go, or it says another",
+            [ToldShut.shutUnfilled(drawnState, drawnKept.said, false, cameSince),
+                ToldShut.shutUnfilled(drawnState, [["q", "does nothing"]], true, cameSince),
+                ToldShut.shutUnfilled({ tells: [], said: null }, [], true, cameSince)],
+            [null, null, null]);
         Expect.same("a lapsed tell counts its words",
             opened([{ told: tally(1, 3), at: 0, about: "reopen them all" }],
                 15 * minute + 1).lapsed,
