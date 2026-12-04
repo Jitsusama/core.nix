@@ -369,7 +369,7 @@ rec {
       needs = lib.mkOption {
         type = lib.types.nonEmptyListOf need;
         example = [ "reach=inner" ];
-        description = "What such work needs: cloud, or kind=value, as `mycelium sprout --need` takes it.";
+        description = "What such work needs: cloud, trees (a machine cutting them), or kind=value, as `mycelium sprout --need` takes it.";
       };
     };
   };
@@ -395,7 +395,7 @@ rec {
           "machine=box-1"
           "cloud"
         ];
-        description = "What such work would rather a machine were, at least one, a machine meeting more of them ranking first: cloud, or kind=value, as `mycelium sprout --need` takes it.";
+        description = "What such work would rather a machine were, at least one, a machine meeting more of them ranking first: cloud, trees (a machine cutting them), or kind=value, as `mycelium sprout --need` takes it.";
       };
       beginsIn = lib.mkOption {
         type = lib.types.nullOr folder;

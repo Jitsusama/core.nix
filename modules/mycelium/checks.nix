@@ -1313,7 +1313,9 @@ onLinux {
   # line's upload while Joel is there and 40 MB a minute while he's away,
   # told he's there by swayidle-away's mark where the account's uid names
   # its runtime folder, by rhythm's minutes and by the calls; a Mac keeps
-  # no mark. A machine setting no rate paces nothing. The settings are
+  # no mark and no minutes, so it shares at the rate for while he's there.
+  # An away rate of null leaves it out, so shares go unpaced while he's
+  # away. A machine setting no rate paces nothing. The settings are
   # read as the node will, from the file its line names.
   mycelium-paces-its-shares =
     let
@@ -1334,23 +1336,26 @@ onLinux {
           }
         ])).systemd.user.services;
       unpaced = (linux (both // { paceShares.bytesPerMinute = null; })).systemd.user.services;
+      unaway = (linux (both // { paceShares.awayBytesPerMinute = null; })).systemd.user.services;
       seen = "/home/someone/.local/state/rhythm/seen";
       call = [ "/etc/profiles/per-user/someone/bin/a-call-is-on" ];
-      expected =
-        mark:
+      expectedAway =
+        away: mark:
         builtins.toJSON (
           {
             bytesPerMinute = 6000000;
-            awayBytesPerMinute = 40000000;
             afterSeconds = 600;
             inherit seen call;
           }
+          // lib.optionalAttrs (away != null) { awayBytesPerMinute = away; }
           // lib.optionalAttrs (mark != null) { inherit mark; }
         );
+      expected = expectedAway 40000000;
       macPaced = pacedAt (mac both).launchd.agents.mycelium.config.ProgramArguments;
       files = {
         marked = linuxPaced numbered "mycelium";
         unmarked = linuxPaced bothLinux "mycelium";
+        unaway = linuxPaced unaway "mycelium";
         mac = macPaced;
       };
     in
@@ -1371,13 +1376,13 @@ onLinux {
         }
         same ${files.marked} ${lib.escapeShellArg (expected "/run/user/1000/someone-at-the-machine")}
         same ${files.unmarked} ${lib.escapeShellArg (expected null)}
+        same ${files.unaway} ${lib.escapeShellArg (expectedAway null null)}
         same ${files.mac} ${
           lib.escapeShellArg (
             builtins.toJSON {
               bytesPerMinute = 6000000;
-              awayBytesPerMinute = 40000000;
+              awayBytesPerMinute = 6000000;
               afterSeconds = 600;
-              seen = "${(mac both).xdg.stateHome}/rhythm/seen";
               inherit call;
             }
           )
@@ -2440,7 +2445,11 @@ onLinux {
               # Lively's fields serde reads, a skipped one never being.
               read = lib.filter (field: field.serde != [ "skip" ]) lively.fields;
               ceiling = byName (map (field: { inherit (field) name type; }) read);
-              fieldSerde = lib.concatMap (field: field.serde) read;
+              # The words over each field core writes, skipped or not, so
+              # one it writes skipped is refused, though the shape left
+              # would be an older lock's.
+              written = lib.filter (field: lib.elem field.name (map (part: part.name) newest)) lively.fields;
+              fieldSerde = lib.concatMap (field: field.serde) written;
               whole = lib.elem fromValue lively.serde;
               unwhole =
                 found:
@@ -2538,7 +2547,15 @@ onLinux {
         && over "#[serde(rename_all = \"camelCase\")]" declaredLine == [ "declared-plain" ]
         && over "#[serde(deny_unknown_fields)]" livelyLine == [ "lively-plain" ]
         && over "#[cfg_attr(test, serde(deny_unknown_fields))]" livelyLine == [ "lively-plain" ]
-        && over "    #[serde(skip)]" "    pub cpu: u32," == [ "fields" ]
+        &&
+          over "    #[serde(skip)]" "    pub cpu: u32," == [
+            "field-words"
+            "fields"
+          ]
+        &&
+          refusedAs
+            [ "skip_serializing_if = \"Vec::is_empty\")]\n    pub io_full_from" ]
+            [ "skip)]\n    pub io_full_from" ] == [ "field-words" ]
         && refusedAs [ "\"Vec::is_empty\")]" ] [ "\"Vec::is_empty\", other)]" ] == [ "field-words" ]
         && refusedAs [ "pub cpu: u32," ] [ "pub cpu: f64," ] == [ "fields" ]
         &&

@@ -14,21 +14,26 @@ let
   cfg = config.jitsusama.mycelium.paceShares;
   # swayidle-away's mark is in the account's runtime folder, which a file
   # in the store can name only by the account's uid. Where the system
-  # leaves the uid to be picked, or on a Mac, which keeps no mark, rhythm's
-  # minutes and the calls still say Joel is there, the minutes a minute
-  # later than the mark would.
+  # leaves the uid to be picked, rhythm's minutes and the calls still say
+  # Joel is there, the minutes a minute later than the mark would.
   uid = if isLinux then osConfig.users.users.${config.home.username}.uid or null else null;
+  # A Mac keeps no mark and runs no rhythm, so only a call would say Joel
+  # is there and he'd count as away while he works: it shares at the rate
+  # for while he's there whenever it paces, and names no minutes.
+  away = if isLinux then cfg.awayBytesPerMinute else cfg.bytesPerMinute;
   # Written by the evaluation rather than built, as it names no store
   # path, so a Mac's settings are read on any machine.
   settings = builtins.toFile "mycelium-pace-shares.json" (
     builtins.toJSON (
       {
         inherit (cfg) bytesPerMinute afterSeconds;
-        seen = "${config.xdg.stateHome}/rhythm/seen";
         call = [ callIsOn ];
       }
-      // lib.optionalAttrs (cfg.awayBytesPerMinute != null) {
-        inherit (cfg) awayBytesPerMinute;
+      // lib.optionalAttrs (away != null) {
+        awayBytesPerMinute = away;
+      }
+      // lib.optionalAttrs isLinux {
+        seen = "${config.xdg.stateHome}/rhythm/seen";
       }
       // lib.optionalAttrs (uid != null) {
         mark = "/run/user/${toString uid}/someone-at-the-machine";
@@ -45,7 +50,9 @@ in
         The most a node sends of the files it shares, over all its links,
         in a minute while Joel is at the machine or in a call, so a share
         leaves the home line to him: about a tenth of its upload, as a
-        session backup's copy is paced. Null never paces a share.
+        session backup's copy is paced. Null never paces a share. A Linux
+        node takes a new pace at its next start, as a switch keeps it
+        running; a Mac's starts again as it is switched.
       '';
     };
     awayBytesPerMinute = lib.mkOption {
@@ -54,7 +61,8 @@ in
       description = ''
         The most a node sends in a minute while Joel is away, so a share
         still never fills the line others at home use; null sends it as
-        fast as the line takes it then.
+        fast as the line takes it then. A Mac, which can't tell he's away,
+        shares at the rate for while he's there instead.
       '';
     };
     afterSeconds = lib.mkOption {
