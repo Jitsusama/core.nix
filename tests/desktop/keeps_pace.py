@@ -38,9 +38,20 @@ than a normal builder the keys subtest's frozen loops ran (Gauge.slowed, stretch
 its loops run with the shell caught up and idle: the storm's one frozen loop runs through its
 own storm, and the first opening's beside the shell's start, so theirs read the shell as well
 as the builder, and those bars aren't stretched. No other subtest has failed on a slow builder.
+
+Neither count sees a builder that stops the guest to move its memory. On 4 December a builder
+of two NUMA nodes, balancing memory between them, made one first opening in four under load
+take five to ten times as long, the guest counting nothing stolen and the loop reading a
+normal builder, since the loop touches little memory. So the area's machine keeps its memory under a
+policy of its own (tests/desktop/desktop.nix), which that balancing leaves alone, and the area
+first reads from the builder that it does (guest_memory), since a machine that lost the
+policy would time as noisily as before with every other subtest still able to pass.
 """
 
 from __future__ import annotations
+
+import re
+from typing import NamedTuple
 
 # The VM's processors, all busy under load and about one frozen, so the most the builder
 # splitting what it has between them can stretch one; more would be the builder's own load
@@ -61,6 +72,39 @@ BUILDER_LOOP = 105
 # slower than that stretches it no further, so with b508ac2e's frozen key of 24 ms, keys six
 # times as slow under load still fail on any builder.
 SLOWEST_BUILDER = 1.5
+# The file a guest's memory lies in, as QEMU's memory backend names it and the builder's
+# numa_maps prints it; the names of its other files, its screen's among them, differ.
+GUEST_MEMORY = "/memfd:memory-backend-memfd"
+# The policy numa_maps prints for memory given none, which a balancing builder may move.
+UNPLACED = "default"
+# A count of pages on one of the builder's nodes, among a numa_maps line's fields.
+ON_A_NODE = re.compile(r"\bN\d+=(\d+)")
+
+
+class Mapped(NamedTuple):
+    """A mapping of a guest's memory: the builder's policy for it, and the pages it holds."""
+
+    policy: str
+    pages: int
+
+
+def guest_memory(maps: str) -> list[Mapped]:
+    """Give each mapping of a guest's memory that holds pages, from a process's numa_maps.
+
+    A line is the mapping's address, its policy, then its fields, the file's first for a
+    mapping of one. The policy may hold a space ("prefer (many):0") or an equals sign
+    ("bind=static:0"), so it's read as all that lies between the address and the file. A
+    backend QEMU was told of and never used maps the same file's name and holds no page, as
+    nixpkgs' own does beside the area's, so one with no page on any node is no memory of the
+    guest's and is left out.
+    """
+    mapped: list[Mapped] = []
+    for line in maps.split("\n"):
+        head, found, fields = line.partition(f" file={GUEST_MEMORY}")
+        pages = sum(int(count) for count in ON_A_NODE.findall(fields))
+        if found and pages:
+            mapped.append(Mapped(head.partition(" ")[2], pages))
+    return mapped
 
 
 def builders_share(under: tuple[int, int], frozen: tuple[int, int]) -> float | None:

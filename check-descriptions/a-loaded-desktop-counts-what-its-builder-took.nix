@@ -14,5 +14,9 @@
   bar's share of the frozen time, not its fixed ms, by their middle, the lower of two, over that
   normal builder's, never under one nor past one and a half, where loops under load and a
   subtest with no frozen loop stretch none, so b508ac2e's keys fail the bar unstretched and pass
-  it stretched, and keys six times as slow as its frozen key fail however slow the builder
+  it stretched, and keys six times as slow as its frozen key fail however slow the builder;
+  and from a builder's numa_maps the guest's memory reads as the policy it lies under, whole
+  though it hold a space or a flag, with its pages summed over the nodes, as the default when
+  given none, while a memory backend holding no page and the mappings of QEMU's screen, heap
+  and stack read as none of the guest's
 ''

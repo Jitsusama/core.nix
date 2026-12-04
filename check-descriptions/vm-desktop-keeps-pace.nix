@@ -1,4 +1,7 @@
 ''
+  the builder says the machine's memory lies under a policy of its own, which a builder
+  balancing memory between its NUMA nodes leaves where it is, so no turn is timed through
+  the guest being stopped to move it; and
   the launcher draws its keys, arrowed or typed, nearly as soon while every core is busy in
   jobs.slice and build.slice as with that load frozen: half the keys, less the VM's software
   swap and each one's wait for its frame to begin, and nineteen in twenty of the middle turn,

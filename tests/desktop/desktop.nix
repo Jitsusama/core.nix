@@ -205,6 +205,8 @@ let
   cableAddress = "52:54:00:0c:ab:1e";
   # And of the switch at that cable's other end, which names it switch0.
   switchAddress = "52:54:00:0c:ab:1f";
+  # QEMU's name for keeps-pace's memory, which the builder is told where to keep.
+  placedMemory = "placed";
   timeStandIn = pkgs.replaceVars ./stand-ins/stand-in-time.conf {
     port = toString timePort;
   };
@@ -914,22 +916,46 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
       virtualisation = {
         memorySize = 4096;
         cores = 4;
-        qemu.options = [
-          "-vga none -device virtio-gpu-pci,xres=${toString screen.width},yres=${toString screen.height}"
-        ]
-        # A cable of its own, as the laptop's dock gives it: a card that
-        # says it agreed on a gigabit, full duplex, on a network of its own
-        # that hands out an address, and whose carrier QEMU's monitor drops
-        # and brings back with set_link. A hub joins it to that network and
-        # to a second card, the switch at its other end, which says what it
-        # is over LLDP.
-        ++ lib.optionals (area == "opens-and-sets") [
-          "-netdev user,id=cablenet,net=10.9.0.0/24,restrict=on"
-          "-netdev hubport,id=cablenetport,hubid=9,netdev=cablenet"
-          "-netdev hubport,id=cable,hubid=9"
-          "-device virtio-net-pci,netdev=cable,id=cable,mac=${cableAddress},speed=1000,duplex=full"
-          "-netdev hubport,id=switch,hubid=9"
-          "-device virtio-net-pci,netdev=switch,id=switch,mac=${switchAddress}"
+        qemu.options = lib.mkMerge [
+          (
+            [
+              "-vga none -device virtio-gpu-pci,xres=${toString screen.width},yres=${toString screen.height}"
+            ]
+            # A cable of its own, as the laptop's dock gives it: a card that
+            # says it agreed on a gigabit, full duplex, on a network of its own
+            # that hands out an address, and whose carrier QEMU's monitor drops
+            # and brings back with set_link. A hub joins it to that network and
+            # to a second card, the switch at its other end, which says what it
+            # is over LLDP.
+            ++ lib.optionals (area == "opens-and-sets") [
+              "-netdev user,id=cablenet,net=10.9.0.0/24,restrict=on"
+              "-netdev hubport,id=cablenetport,hubid=9,netdev=cablenet"
+              "-netdev hubport,id=cable,hubid=9"
+              "-device virtio-net-pci,netdev=cable,id=cable,mac=${cableAddress},speed=1000,duplex=full"
+              "-netdev hubport,id=switch,hubid=9"
+              "-device virtio-net-pci,netdev=switch,id=switch,mac=${switchAddress}"
+            ]
+          )
+          # keeps-pace times the launcher, and a builder of two NUMA nodes whose kernel
+          # balances memory between them (kernel.numa_balancing) stopped the guest from
+          # outside at random, on main and on every change alike. Over fifteen runs of
+          # sixteen shell starts on 4 December, 31 of 120 first openings under load took over
+          # 100 ms where the rest took about 30, the shell's thread working ten times as long
+          # with no wait for a processor and nothing the guest counted stolen, while the
+          # builder counted 62 million NUMA hinting faults in thirteen minutes. With the
+          # machine's memory under a policy of its own, which that balancing leaves where it
+          # lies, none of 32 did, beside the same load. So it's given one: node 0 first, which
+          # every builder has, and another only once that one is full, so a full node slows
+          # a run rather than failing it. QEMU uses the memory backend named last, so this
+          # one follows nixpkgs' own, which then holds nothing, and is shared as that is for
+          # the virtiofsd beside it. Only here, since no other area judges a time; the area's
+          # first subtest fails if the builder says the memory has no policy.
+          (lib.mkIf (area == "keeps-pace") (
+            lib.mkAfter [
+              "-object memory-backend-memfd,id=${placedMemory},size=${toString config.virtualisation.memorySize}M,share=on,host-nodes=0,policy=preferred"
+              "-machine memory-backend=${placedMemory}"
+            ]
+          ))
         ];
       };
       # It takes an address from its network, but no route or name server,

@@ -14,10 +14,13 @@ from keeps_pace import (
     LOOPED,
     PROCESSORS,
     SLOWEST_BUILDER,
+    UNPLACED,
     Gauge,
     Ledger,
+    Mapped,
     builders_share,
     every_tick,
+    guest_memory,
     holdable,
     looped,
     stretched_bar,
@@ -56,6 +59,34 @@ LOOP_TOOK = 225.5
 NORMAL_LOOPS = (145.0, 174.0, 96.0, 95.0, 201.0, 103.0, 100.0)
 SLOW_LOOPS = (156.0, 122.0, 145.0, 109.0, 240.0, 171.0, 127.0)
 SLOWED = 145 / BUILDER_LOOP
+# What a builder of two nodes said of QEMU's mappings on 4 December, in /proc/<pid>/numa_maps:
+# the area's memory under its policy, beside nixpkgs' backend, which QEMU maps and never uses.
+PLACED = "prefer (many):0"
+PLACED_PAGES = 666953
+UNUSED_BACKEND = "7ffee7fff000 default file=/memfd:memory-backend-memfd\\040(deleted)"
+PLACED_MAPS = (
+    "7ffde7ffe000 prefer (many):0 file=/memfd:memory-backend-memfd\\040(deleted) dirty=666953"
+    " mapmax=4 active=0 N0=666953 kernelpagesize_kB=4\n"
+    f"{UNUSED_BACKEND}\n"
+)
+# And the same machine's with no policy named, nine of its pages on the second node.
+UNPLACED_PAGES = 659539 + 9
+UNPLACED_MAPS = (
+    "7ffee7fff000 default file=/memfd:memory-backend-memfd\\040(deleted) dirty=659548"
+    " mapmax=4 active=0 N0=659539 N1=9 kernelpagesize_kB=4\n"
+)
+# What else QEMU maps that holds pages: its screen's file, its heap and its stack.
+OTHER_MAPS = (
+    "7ffdb0029000 default file=/memfd:virtio-gpu\\040res\\040(deleted) dirty=1000 active=0"
+    " N1=1000 kernelpagesize_kB=4\n"
+    "555555559000 default heap anon=4768 dirty=4768 active=0 N0=1071 N1=3697"
+    " kernelpagesize_kB=4\n"
+    "7ffffffdd000 default stack anon=30 dirty=30 active=0 N0=8 N1=22 kernelpagesize_kB=4\n"
+)
+# A policy the kernel prints with a flag, which holds an equals sign as the fields do.
+FLAGGED_MAPS = (
+    "7ffde7ffe000 bind=static:0 file=/memfd:memory-backend-memfd\\040(deleted) dirty=5 N0=5\n"
+)
 # The keys bar as the VM test sets it, SLOWER_MOST times the frozen key and MIDDLE_MORE ms, and
 # b508ac2e's keys: frozen 24 ms, and 102 under load against an unstretched bar of 98.
 KEYS_SLOWER = 2
@@ -311,3 +342,33 @@ def test_the_ledger_says_no_share_for_a_turn_it_never_counted() -> None:
         "the guest counted 0 of 0 busy ticks stolen under load, against 500 of 1000 frozen,"
         " so no share"
     ), f"the ledger said {said!r}"
+
+
+def test_a_guests_memory_says_its_policy_and_its_pages() -> None:
+    """The machine's memory under its policy reads as that policy, with every page it holds."""
+    mapped = guest_memory(PLACED_MAPS)
+    assert mapped == [Mapped(PLACED, PLACED_PAGES)], f"placed memory read as {mapped}"
+
+
+def test_memory_given_no_policy_reads_as_unplaced() -> None:
+    """Without the policy the same memory reads as the default, its pages summed over nodes."""
+    mapped = guest_memory(UNPLACED_MAPS)
+    assert mapped == [Mapped(UNPLACED, UNPLACED_PAGES)], f"unplaced memory read as {mapped}"
+
+
+def test_a_backend_holding_no_page_is_no_memory_of_the_guests() -> None:
+    """The backend nixpkgs names and QEMU never uses, default as it is, isn't read as unplaced."""
+    mapped = guest_memory(UNUSED_BACKEND)
+    assert mapped == [], f"a backend holding no page read as {mapped}"
+
+
+def test_a_process_mapping_none_of_a_guests_memory_gives_none() -> None:
+    """The screen's files, the heap and the stack aren't the guest's memory, pages or not."""
+    mapped = guest_memory(OTHER_MAPS)
+    assert mapped == [], f"mappings of other things read as {mapped}"
+
+
+def test_a_policy_with_a_flag_is_read_whole() -> None:
+    """A policy printed with an equals sign of its own is kept up to the file, not cut at it."""
+    mapped = guest_memory(FLAGGED_MAPS)
+    assert mapped == [Mapped("bind=static:0", 5)], f"a flagged policy read as {mapped}"
