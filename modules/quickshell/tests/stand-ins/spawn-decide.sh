@@ -98,5 +98,13 @@ s-slow)
 	staying=$!
 	wait "$staying"
 	;;
+s-ran)
+	# Says it's opening one, so the shell waits on its answer however long
+	# it takes, then fails once the check lets it go, by the file beside
+	# $DECIDED, as the node has told of its pi running here meanwhile.
+	echo "opening harbour-background"
+	until [ -e "$DECIDED.ran" ]; do sleep 0.1; done
+	exit 1
+	;;
 *) exit 1 ;;
 esac

@@ -18,7 +18,10 @@ pragma ComponentBehavior: Bound
 // host answers with one session, the second is said opening, as started,
 // while the first's viewer comes; started again once its viewer is listed,
 // the first raises it. Once the config says nothing, one opens its window never
-// asked. It exits 0 once that holds, and otherwise 1, saying what didn't.
+// asked. Last, with the machine's node stood in, one whose pi the node says
+// runs here as its decider is asked is given back and passed by, never
+// begun, its give-back spent all the same. It exits 0 once that holds, and
+// otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -34,6 +37,11 @@ ShellRoot {
     property var leftBegun: []
     // What handing s-stayed over again as its decider gave it back said.
     property string handedAgain: ""
+    // Whether s-ran's decider gave it back, whether the walk was handed
+    // its mark then, and whether a walk has begun since.
+    property bool ranGiven: false
+    property bool ranHanded: false
+    property bool ranWalked: false
     property var opened: ({})
     // Why Sessions said each start by its quest wasn't viewed, and the
     // name it gave each, which the launcher's foot says it by.
@@ -92,6 +100,14 @@ ShellRoot {
                 starting();
             else if (stage === "unset")
                 unset();
+            else if (stage === "skipping")
+                skipping();
+            else if (stage === "asking")
+                asking();
+            else if (stage === "telling")
+                telling();
+            else if (stage === "passing")
+                passing();
         } catch (error) {
             Expect.fail(error.message);
         }
@@ -322,8 +338,107 @@ ShellRoot {
         decided.reload();
         Expect.expect("and its decider is never asked", !decided.text().includes("QEST-QUIET"),
             decided.text());
+        stage = "skipping";
+        node.active = true;
+    }
+
+    // Once the node watches sessions and no walk is out, one more fresh
+    // one is handed over, whose decider says it's opening it and then
+    // waits to be let go (spawn-decide.sh).
+    function skipping() {
+        if (root.answering === null || Sessions.reopening !== null)
+            return;
+        const taken = Sessions.handedOver(JSON.stringify({ sessions: [one("s-ran", true)] }));
+        Expect.expect("one more fresh one is taken", taken === "taken", taken);
+        stage = "asking";
+    }
+
+    // As its decider is asked, the node tells of its pi running here.
+    function asking() {
+        decided.reload();
+        if (!decided.text().includes("asked s-ran "))
+            return;
+        tell({ changed: [root.ranHere()] });
+        stage = "telling";
+    }
+
+    // Once its pi is said to run here, its decider is let go, and fails, so
+    // it gives the session back to the walk to open in a window.
+    function telling() {
+        if (!Sessions.running.some(session => session.here
+            && session.presence?.session === "s-ran"))
+            return;
+        release.setText("go\n");
+        stage = "passing";
+    }
+
+    // The walk passes it by, since its pi runs here, and its give-back,
+    // spent as the walk takes it up, outlasts its turn no more than a
+    // begun one's does (1OGSE7's round on #8055).
+    function passing() {
+        if (!root.ranWalked || Sessions.reopening !== null)
+            return;
+        Expect.expect("one its pi runs is given back to the walk under a mark", root.ranHanded,
+            JSON.stringify(Sessions.handedBack));
+        Expect.expect("and is never begun, as its pi runs here", spawned("s-ran").length === 0,
+            Niri.spawns.join("\n"));
+        Expect.expect("and its give-back is spent as the walk passes it by",
+            !("s-ran" in Sessions.handedBack), JSON.stringify(Sessions.handedBack));
         console.log("a spawn kept in the background opens no window");
         Qt.exit(0);
+    }
+
+    // s-ran's record as the node tells it, its pi held in kitty 600's
+    // window 9, its told moved as a new session's is, so a shut launcher
+    // takes it.
+    function ranHere() {
+        const terminal = { driverId: "kitty", kind: "kitty-window", hostId: "here",
+            value: "9", scope: "unix:@kitty-600" };
+        return { key: "session:s-ran", kind: "session", heard: Date.now(), id: "s-ran",
+            state: "idle", standing: "running", here: true, machine: Sessions.machine,
+            at: new Date().toISOString(), window: null, held: null,
+            told: "0000000000000001",
+            presence: { session: "s-ran", addresses: ["RANHER"], terminal } };
+    }
+
+    // The node's end of the shell's watch of sessions, so it can tell more.
+    property var answering: null
+    property var watchId: null
+
+    // Tells the shell's watch a change, saying only what differs, as the
+    // node does.
+    function tell(change) {
+        answering.write(`${JSON.stringify(Object.assign({ id: root.watchId }, change))}\n`);
+        answering.flush();
+    }
+
+    // A stand-in for the machine's node, over the daemon interface,
+    // listening only from the last stage, so every stage before runs with
+    // no node, as it always has; it holds no session until told one.
+    SocketServer {
+        id: node
+
+        active: false
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/harbour.sock`
+        handler: Socket {
+            id: asked
+
+            parser: SplitParser {
+                onRead: line => {
+                    const ask = JSON.parse(line);
+                    let answer = { id: ask.id, version: 1, domain: "node", state: "running" };
+                    if (ask.ask === "watch" && ask.kind === "session") {
+                        root.answering = asked;
+                        root.watchId = ask.id;
+                        answer = { id: ask.id, records: [] };
+                    } else if (ask.ask === "watch") {
+                        answer = { id: ask.id, records: [] };
+                    }
+                    asked.write(`${JSON.stringify(answer)}\n`);
+                    asked.flush();
+                }
+            }
+        }
     }
 
     Connections {
@@ -336,9 +451,18 @@ ShellRoot {
         // The one kept out of a host is handed over again as its decider
         // gives it back, before the walk has begun it.
         function onDecidedWindow(id) {
+            if (id === "s-ran") {
+                root.ranGiven = true;
+                root.ranHanded = "s-ran" in Sessions.handedBack;
+            }
             if (id === "s-stayed" && root.handedAgain === "")
                 root.handedAgain = Sessions.handedOver(JSON.stringify({ sessions: [
                     root.one("s-stayed", true)] }));
+        }
+
+        function onReopeningChanged() {
+            if (root.ranGiven && Sessions.reopening !== null)
+                root.ranWalked = true;
         }
 
         function onUnhosted(session, why) {
@@ -360,6 +484,14 @@ ShellRoot {
 
         path: Quickshell.env("DECIDED")
         blockLoading: true
+    }
+
+    // Lets s-ran's decider go once written (spawn-decide.sh).
+    FileView {
+        id: release
+
+        path: `${Quickshell.env("DECIDED")}.ran`
+        blockWrites: true
     }
 
     // Every step waits on a timer of Sessions' own or the decider, so
