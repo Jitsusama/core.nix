@@ -44,9 +44,10 @@ pub const NOT_AT_HEAD: &str = "check not run at the head";
 /// A budget set by working it out rather than by measuring.
 pub const ARITHMETIC_BUDGET: &str = "a budget set by arithmetic, not measured";
 /// One bad part of what's read drops more than itself: a misspelt group
-/// or a fractional figure spoiling a whole ceiling, or an optional folder
-/// missing failing a whole suite. The keeper gave it on 3 December, from
-/// five cases on mycelium and the harness left unfolded that week.
+/// or a fractional figure that spoils the whole ceiling. The keeper gave
+/// it on 3 December, from five cases on mycelium and the harness left
+/// unfolded that week. A missing folder failing a whole suite isn't
+/// folded here, as "fails the whole" is said of timeouts and errors too.
 pub const BAD_VALUE: &str = "a bad value drops more than itself";
 
 /// One way of saying a class: a run of steps, each a set of words, one of

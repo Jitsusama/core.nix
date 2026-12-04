@@ -42,20 +42,22 @@ pub struct Quest {
     pub attached: Vec<String>,
 }
 
-/// The quest a README describes; none without an id.
+/// The quest a README describes; none without an id. A value may be
+/// quoted, as `resting` in idle.rs already reads a priority and a status.
 #[must_use]
 pub fn quest(readme: &str) -> Option<Quest> {
     let front = front(readme);
-    let text = |key| field(front, key).unwrap_or_default().to_owned();
+    let bare = |key| field(front, key).map(|v| v.trim_matches(['"', '\'']));
+    let text = |key| bare(key).unwrap_or_default().to_owned();
     Some(Quest {
         id: field(front, "id")?.to_owned(),
         realm: text("realm"),
         status: text("status"),
         priority: text("priority"),
-        parent: field(front, "parent")
+        parent: bare("parent")
             .filter(|p| !p.is_empty() && *p != "null")
             .map(str::to_owned),
-        sidequest: field(front, "kind").map(|k| k.trim_matches(['"', '\''])) == Some("sidequest"),
+        sidequest: bare("kind") == Some("sidequest"),
         routes: routes(readme),
         attached: attached(front),
     })
@@ -428,7 +430,7 @@ fn unrun(
             })
             .collect()
     };
-    let runs = |q: &Quest| of(q).iter().any(|c| c.runs(now));
+    let holds = |q: &Quest| of(q).iter().any(|c| c.runs(now) || c.parked());
     let (mut never, mut ended, mut parked) = (Vec::new(), Vec::new(), Vec::new());
     for q in quests.iter().filter(|q| {
         q.status == "active"
@@ -436,7 +438,7 @@ fn unrun(
             && realms.contains(q.realm.as_str())
     }) {
         let of_quest = of(q);
-        if of_quest.iter().any(|c| c.runs(now)) || carried(q, quests, &runs, CARRIED_DEPTH) {
+        if of_quest.iter().any(|c| c.runs(now)) || carried(q, quests, &holds, CARRIED_DEPTH) {
             continue;
         }
         let named = short_id(&q.id);
@@ -467,19 +469,22 @@ fn unrun(
 /// successors rarely passes two, and a bound keeps a parent cycle finite.
 const CARRIED_DEPTH: usize = 8;
 
-/// Whether a live cell runs a sidequest beneath `quest`, through active
-/// sidequests of its own realm alone. A room successor starts on a
+/// Whether a cell `holds` a sidequest beneath `quest`, through active,
+/// moving sidequests of its own realm alone. A room successor starts on a
 /// sidequest under the quest it carries on, while the old seat lives, and
 /// the node names the sidequest as its quest: at 16:11 on 3 December
 /// KP0L6A's, V6XBU7's and D9TU7M's quests read as every cell ended, each
-/// with a live successor one level down. A subquest is work of its own,
-/// so its cell carries only itself; a concluded sidequest's lingering cell
-/// carries nothing, as an idle cell outlives its quest. A parent is
-/// matched by its short id, as a short-minted sidequest may name it.
-fn carried(quest: &Quest, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth: usize) -> bool {
+/// with a live successor one level down. A parked successor holds it too,
+/// as its sidequest is judged on its own line, parked past its start. A
+/// subquest is work of its own, so its cell carries only itself; a
+/// concluded or benched sidequest's lingering cell carries nothing, as an
+/// idle cell outlives its quest's work. A parent is matched by its short
+/// id, as a short-minted sidequest may name it.
+fn carried(quest: &Quest, quests: &[Quest], holds: &dyn Fn(&Quest) -> bool, depth: usize) -> bool {
     let beneath = |s: &&Quest| {
         s.sidequest
             && s.status == "active"
+            && MOVING.contains(&s.priority.as_str())
             && s.realm == quest.realm
             && s.parent
                 .as_deref()
@@ -489,7 +494,7 @@ fn carried(quest: &Quest, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth
         && quests
             .iter()
             .filter(beneath)
-            .any(|s| runs(s) || carried(s, quests, runs, depth - 1))
+            .any(|s| holds(s) || carried(s, quests, holds, depth - 1))
 }
 
 /// How long after a pi host starts the node may still be missing its
@@ -731,12 +736,23 @@ pub(super) mod tests {
             None,
             "a README with no id said a quest"
         );
-        for kind in ["sidequest", "\"sidequest\"", "'sidequest'"] {
+        for q in ["", "\"", "'"] {
             let side = quest(&format!(
-                "---\nid: QEST-2\nkind: {kind}\nparent: QEST-1\n---\n"
+                "---\nid: QEST-2\nkind: {q}sidequest{q}\nparent: {q}QEST-1{q}\n\
+                 status: {q}active{q}\npriority: {q}driving{q}\nrealm: {q}work{q}\n---\n"
             ))
             .expect("a quest");
-            assert!(side.sidequest, "a sidequest's kind wasn't read: {side:?}");
+            assert_eq!(
+                (
+                    side.sidequest,
+                    side.parent.as_deref(),
+                    side.status.as_str(),
+                    side.priority.as_str(),
+                    side.realm.as_str(),
+                ),
+                (true, Some("QEST-1"), "active", "driving", "work"),
+                "a sidequest's fields weren't read bare when quoted with {q:?}"
+            );
         }
     }
 
@@ -768,6 +784,14 @@ pub(super) mod tests {
             ended("RRRRRR"),
             cell("OOOOOO", "busy", "OOOOOO"),
             ended("WWWWWW"),
+            ended("HHHHHH"),
+            cell("IIIIII", "idle", "IIIIII"),
+            ended("PPPPPP"),
+            {
+                let mut c = cell("QQQQQQ", "idle", "QQQQQQ");
+                c["presence"]["state"] = json!("parked");
+                c
+            },
         ])];
         let under = |short: &str, parent: &str, sidequest: bool| {
             let mut q = quest_of(short, "active", "active", None);
@@ -812,6 +836,16 @@ pub(super) mod tests {
                 q.parent = Some("RRRRRR".to_owned());
                 q
             },
+            // A benched sidequest rests, so its idle cell carries nothing.
+            quest_of("HHHHHH", "active", "driving", None),
+            {
+                let mut q = under("IIIIII", "HHHHHH", true);
+                q.priority = "bench".to_owned();
+                q
+            },
+            // A successor parked on its sidequest holds it, judged there.
+            quest_of("PPPPPP", "active", "driving", None),
+            under("QQQQQQ", "PPPPPP", true),
         ];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
         assert_eq!(
@@ -824,15 +858,16 @@ pub(super) mod tests {
                 "GGGGGG driving, every cell ended · ORCH",
                 "MMMMMM active, every cell ended · ORCH",
                 "NNNNNN active, every cell ended · ORCH",
+                "HHHHHH driving, every cell ended · ORCH",
             ],
-            "a quest a sidequest's live cell carries, one or two deep or by a short id, \
-             counted, or one a subquest's, an ended, concluded or other realm's \
-             sidequest's cell runs didn't, or a parent cycle didn't end"
+            "a quest a sidequest's live or parked cell holds, one or two deep or by a \
+             short id, counted, or one a subquest's, an ended, concluded, benched or other \
+             realm's sidequest's cell runs didn't, or a parent cycle didn't end"
         );
-        let never = &measure(&all, "quests-without-cells").behind;
-        assert!(
-            !never.iter().any(|l| l.starts_with("EEEEEE")),
-            "a quest with no cell of its own wasn't carried by its sidequest's: {never:?}"
+        assert_eq!(
+            measure(&all, "quests-without-cells").behind,
+            Vec::<String>::new(),
+            "a quest with no cell of its own wasn't carried by its sidequest's"
         );
     }
 

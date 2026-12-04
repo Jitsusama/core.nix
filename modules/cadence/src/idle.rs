@@ -139,15 +139,18 @@ pub const WORKS_AT_MOST: i64 = 3600;
 /// How much of a next step a wake quotes back to its session.
 const QUOTED: usize = 160;
 
-/// What a wake says of how its answer is read: by the quest's README, its
-/// session listing and the session's own park marker (see `rests`,
-/// `detached` and `Quiet::from`), so a park said only in words rests
-/// nothing. On 3 December VJYPRD, its seat moved to another session,
-/// answered "parked" in words, its quest still driving with it attached,
-/// and was woken again.
-const READ_BY: &str = "Cadence rests a session by its quest's priority, its session listing \
-                       or the session's own park, not by an answer's words, so a park said \
-                       only in words rests nothing.";
+/// What a wake says of how its answer is read: a session rests by its
+/// quest's priority or its own park marker (see `rests` and
+/// `Quiet::from`), and one its listing marks detached is spared its wake
+/// alone (`detached`, `tell::set_aside`), so a park said only in words
+/// rests nothing. On 3 December VJYPRD, its seat moved to another
+/// session, answered "parked" in words, its quest still driving with it
+/// attached, and was woken again.
+const READ_BY: &str = "Cadence rests a session only by its quest's priority or the session's \
+                       own park; one its session listing marks detached is spared a wake, \
+                       though its orchestrator still hears of it at two hours. An answer's \
+                       words change none of these, so a park said only in words rests \
+                       nothing.";
 
 /// A session, as far as waking it or telling of its idleness needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -556,7 +559,8 @@ fn wakes(
                  next step: {how}. Take up its next piece now, and focus a plan whose next \
                  item says it, so it can be woken to it. If it waits on someone, run `quest \
                  park` with a note saying on whom or on what, which rests the quest for \
-                 every session on it; if nothing is left, `quest park` saying so; if its \
+                 every session on it; if its work is done, `quest conclude` it, or `quest \
+                 park` with a note if closing it is another's; if its \
                  work moved to another session, `quest session-detach` this one. {READ_BY} \
                  Answer this with re, saying which. \
                  {ANSWERS_GO} {by} hears of it at two hours idle.",
@@ -568,8 +572,8 @@ fn wakes(
                 "{address}: this session has sat idle {h} h {m:02} min with a next step of \
                  its own, \"{next}\": {how}. Take it up now. If it waits on someone, run \
                  `quest park` with a note saying on whom, which rests the quest for every \
-                 session on it; if it waits on work it runs in the background, say so and \
-                 when it ends, not parking; if it is another's, hand it to them by name. \
+                 session on it; if it waits on work it runs in the background, say when it \
+                 ends and leave the quest moving; if it is another's, hand it to them by name. \
                  {READ_BY} Answer this with re, saying which. \
                  {ANSWERS_GO} {by} hears of it at two hours idle.",
                 address = s.address,
