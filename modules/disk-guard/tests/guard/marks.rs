@@ -183,6 +183,9 @@ fn marks_a_walk_changed_are_written_again() {
     assert!(kept.exists(), "the first save didn't keep the marks");
     fs::remove_file(&kept).unwrap();
     home.replaced_crate("other");
+    // Settled, so the walk's targets are kept and the file is written for
+    // them, not for the root dropped as too new to keep.
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
     guard.step(&after(3601.0), &CALM).unwrap();
     assert_eq!(
         walks(&home, "marks").len(),

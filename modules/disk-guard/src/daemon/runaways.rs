@@ -132,7 +132,8 @@ impl Guard {
             self.config.sources.keys().cloned().collect();
         let last = self.memory.holders_measured.as_ref();
         // A source the last measure didn't size shows unsized until one
-        // does. One gone or renamed leaves nothing unsized, so it waits.
+        // does. One gone leaves nothing unsized, so it waits; one renamed
+        // is new by its name, which its holders are owned by, so it is sized.
         let unmeasured = last.is_some_and(|last| {
             last.sources
                 .as_ref()

@@ -232,8 +232,9 @@ pub fn steps(
 }
 
 /// How long a stop may wait on a step before the guard leaves mid-step:
-/// under the 1 s systemd gives the account's guard before it kills it.
-pub const STOP_PATIENCE: Duration = Duration::from_millis(500);
+/// under the 1 s systemd gives the account's guard before it kills it,
+/// with room for the guard's own leaving after it.
+pub const STOP_PATIENCE: Duration = Duration::from_millis(250);
 
 /// How often the watch looks for a stop held up.
 #[cfg(target_os = "linux")]
@@ -244,12 +245,22 @@ const STOP_LOOK: Duration = Duration::from_millis(50);
 #[cfg(target_os = "linux")]
 const ACCOUNT_STOP_TIMEOUT: Duration = Duration::from_secs(1);
 
-// The patience, a look to see the stop and a look to let it through fit
-// under the account's unit's timeout, said where they're set rather than
-// timed, since a busy host can't time a margin this small.
+/// How long the guard takes to leave once the stop is let through, its
+/// own descriptors closed by the kernel: closing 226 fanotify groups, as
+/// many as a workstation's guard holds, took 0.22 to 0.34 s. With a 500 ms
+/// patience, systemd killed the guard at a switch on 4 December, and the
+/// next stop took 1.04 s.
+#[cfg(target_os = "linux")]
+const LEAVING: Duration = Duration::from_millis(400);
+
+// The patience, a look to see the stop, a look to let it through and the
+// guard's leaving fit under the account's unit's timeout, said where
+// they're set rather than timed, since a busy host can't time a margin
+// this small.
 #[cfg(target_os = "linux")]
 const _: () = assert!(
-    STOP_PATIENCE.as_millis() + 2 * STOP_LOOK.as_millis() < ACCOUNT_STOP_TIMEOUT.as_millis(),
+    STOP_PATIENCE.as_millis() + 2 * STOP_LOOK.as_millis() + LEAVING.as_millis()
+        < ACCOUNT_STOP_TIMEOUT.as_millis(),
     "the stop's patience leaves no room under the account's unit's timeout"
 );
 
