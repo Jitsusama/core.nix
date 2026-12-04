@@ -2287,6 +2287,15 @@ fn say_a_warm_pass_isnt_kept(status: Option<i32>, words: &[String]) {
     }
 }
 
+/// What `sending` runs, run here on a machine that builds for itself: its
+/// status, or none when it couldn't be started.
+fn ran_here(sending: &there::Sending) -> Option<i32> {
+    eprintln!("nix-offload: this machine builds for itself, so the command runs here");
+    changed::itself::ran(sending)
+        .map_err(|error| eprintln!("nix-offload: the command couldn't be run here: {error}"))
+        .ok()
+}
+
 /// `there --run`: a command run on a lent builder, in a checkout of the
 /// commit here, ending with its status (`command.rs` says why). With no
 /// builder standing it waits for one as `waiting` says, and with none it
@@ -2351,10 +2360,7 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
         status
     };
     let mut status = if here {
-        eprintln!("nix-offload: this machine builds for itself, so the command runs here");
-        changed::itself::ran(&sending)
-            .map_err(|error| eprintln!("nix-offload: the command couldn't be run here: {error}"))
-            .ok()
+        ran_here(&sending)
     } else {
         changed::in_turn(lenders, std::process::id())
             .iter()
@@ -3457,11 +3463,27 @@ impl Sent<'_> {
         took
     }
 
-    /// Where `there --changed` runs, in its order, or none when nowhere
-    /// did: a lent builder, else a warm VM builder of `vm`'s. With
-    /// `vm_apart`, VM tests go to a builder of their own, as any `there`
-    /// sends them.
+    /// Where `there --changed` runs, or none when nowhere did: here, on a
+    /// machine that builds for itself, which sends nothing away
+    /// (`changed/itself.rs`), and else away, as `away` has it.
     fn somewhere(
+        &self,
+        arguments: &[String],
+        lenders: [&Path; 2],
+        vm: &[PathBuf],
+        vm_apart: bool,
+    ) -> Option<Finished> {
+        if changed::itself::builds_itself(&config()) {
+            return Some(self.here(arguments));
+        }
+        self.away(arguments, lenders, vm, vm_apart)
+    }
+
+    /// Where `there --changed` runs away from here, in its order, or none
+    /// when nowhere did: a lent builder, else a warm VM builder of `vm`'s.
+    /// With `vm_apart`, VM tests go to a builder of their own, as any
+    /// `there` sends them.
+    fn away(
         &self,
         arguments: &[String],
         [dir, more]: [&Path; 2],
@@ -3471,11 +3493,6 @@ impl Sent<'_> {
         let Self {
             source, scratch, ..
         } = *self;
-        // A machine that builds for itself sends nothing away
-        // (`changed/itself.rs`).
-        if changed::itself::builds_itself(&config()) {
-            return Some(self.here(arguments));
-        }
         let wanted = changed::wanted(arguments);
         let keeps = arguments.iter().any(|word| word == "--keep-base");
         // A run any of these paths gives a builder shares its keep as one
