@@ -611,9 +611,10 @@ pub struct Exchange {
     /// the next look says.
     unsaid: BTreeMap<String, BTreeSet<String>>,
     /// The scratch files of each quest withheld from the other end, a
-    /// worker, for their size, each said once and said to it once a carry
-    /// names it ([`Self::withholds_large`]).
-    too_large: BTreeMap<String, BTreeSet<String>>,
+    /// worker, for their size, each with what was said of the done files
+    /// beside it, so it is said once, and said to the worker once a
+    /// carry names it ([`Self::withholds_large`]).
+    too_large: BTreeMap<String, BTreeMap<String, String>>,
     /// Each shared quest's ledger as this link's last look found it, so the
     /// next says what another link, a take or a share moved since
     /// ([`Self::moved_since_looked`]).
@@ -2438,10 +2439,15 @@ impl Exchange {
         changed: Option<&BTreeSet<String>>,
         carried: &Quest,
     ) -> BTreeMap<String, State> {
-        // One withheld for its size is judged again at each say of its
-        // quest, as a carry may name it since; one gone since is forgotten.
+        fn folder(key: &str) -> Option<&str> {
+            key.rsplit_once('/').map(|(folder, _)| folder)
+        }
+        // One withheld for its size is judged again where a done file
+        // beside it changed, as a carry may name it since, and with every
+        // file where the quest is said anew, but at no other look, as
+        // each judging reads the done files; one gone since is forgotten.
         let mut large = self.too_large.remove(id).unwrap_or_default();
-        large.retain(|key| {
+        large.retain(|key, _| {
             ledger
                 .files
                 .get(key)
@@ -2449,11 +2455,20 @@ impl Exchange {
         });
         let states: BTreeMap<String, State> = match changed {
             None => ledger.states(),
-            Some(changed) => changed
-                .iter()
-                .chain(&large)
-                .filter_map(|key| Some((key.clone(), ledger.files.get(key)?.state())))
-                .collect(),
+            Some(changed) => {
+                let done = |key: &&String| key.ends_with(crate::carry::through::DONE);
+                let named_in: BTreeSet<&str> = changed
+                    .iter()
+                    .filter(done)
+                    .filter_map(|key| folder(key))
+                    .collect();
+                let beside = |key: &&String| folder(key).is_some_and(|at| named_in.contains(at));
+                changed
+                    .iter()
+                    .chain(large.keys().filter(beside))
+                    .filter_map(|key| Some((key.clone(), ledger.files.get(key)?.state())))
+                    .collect()
+            }
         };
         self.too_large.insert(id.to_owned(), large);
         let worker = self.worker;
@@ -2465,26 +2480,46 @@ impl Exchange {
             .collect()
     }
 
-    /// Whether file `key` of quest `id` is withheld from the other end, a
-    /// worker, for its size ([`too_large_for_worker`]), saying so once on
-    /// this link for as long as it is.
+    /// Whether file `key` of `quest` is withheld from the other end for
+    /// its size: a worker is sent none [`too_large_for_worker`] but one
+    /// it said it holds as this end does, as a gate's bundle it sent here
+    /// is, which it is told is held here as any other.
+    fn withheld_for_size(&self, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        self.worker
+            && too_large_for_worker(quest, ledger, key)
+            && !holds_as_here(ledger, &self.other, key)
+    }
+
+    /// Whether file `key` of quest `id` is withheld from the other end
+    /// for its size ([`Self::withheld_for_size`]), saying so once on this
+    /// link for as long as it is and nothing of why changes, and once
+    /// more when it is withheld no longer.
     fn withholds_large(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
         if !self.worker {
             return false;
         }
+        let withheld = self.withheld_for_size(quest, ledger, key);
         let large = self.too_large.entry(id.to_owned()).or_default();
-        if !too_large_for_worker(quest, ledger, key) {
-            large.remove(key);
+        let file = crate::declared::controls_escaped(key);
+        let of = crate::declared::controls_escaped(id);
+        if !withheld {
+            if large.remove(key).is_some() {
+                said!(
+                    "{file} of {of} is withheld from {}, a worker, no longer",
+                    self.other
+                );
+            }
             return false;
         }
-        if large.insert(key.to_owned()) {
+        let unread = unread_beside(quest, ledger, key);
+        if large.get(key) != Some(&unread) {
             said!(
-                "{} of {} is a scratch file larger than {WORKER_LARGEST} bytes that no carry \
-                 names, so {}, a worker, isn't sent it (withheld)",
-                crate::declared::controls_escaped(key),
-                crate::declared::controls_escaped(id),
+                "{file} of {of} is a scratch file of over {WORKER_LARGEST} bytes that no \
+                 carry's done file beside it names as its session's file or a tree's \
+                 bundle or patch, so {}, a worker, isn't sent it (withheld){unread}",
                 self.other,
             );
+            large.insert(key.to_owned(), unread);
         }
         true
     }
@@ -3474,7 +3509,7 @@ impl Exchange {
         }
         // A worker is sent no large scratch file no carry names, asked
         // for or not, so one that grew since it was said stops crossing.
-        if self.withholds_large(id, &quest, &held.ledger, key) {
+        if self.withheld_for_size(&quest, &held.ledger, key) {
             return Ok(Vec::new());
         }
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
@@ -4312,17 +4347,37 @@ pub(super) fn too_large_for_worker(quest: &Quest, ledger: &Ledger, key: &str) ->
     large && !carried(quest, ledger, &shared.path)
 }
 
-/// Whether a carry names the scratch file at `path`: a done file
-/// `ledger` holds beside it, in the folder of the handover a machine's
-/// carries are put in, says it is its session's file or the bundle or
-/// patch of one of its trees.
-fn carried(quest: &Quest, ledger: &Ledger, path: &str) -> bool {
-    let Some((folder, name)) = path.rsplit_once('/') else {
+/// Whether `machine` said it holds file `key` as `ledger` holds it, by
+/// its content's hash.
+pub(super) fn holds_as_here(ledger: &Ledger, machine: &str, key: &str) -> bool {
+    let Some(hash) = ledger.files.get(key).and_then(|entry| entry.hash.as_ref()) else {
         return false;
+    };
+    [&ledger.theirs, &ledger.read]
+        .into_iter()
+        .filter_map(|said| said.get(machine)?.get(key))
+        .any(|state| state.hash.as_ref() == Some(hash))
+}
+
+/// Whether a carry names the scratch file at `path`: a done file
+/// beside it ([`done_beside`]) says it is its session's file or the
+/// bundle or patch of one of its trees.
+fn carried(quest: &Quest, ledger: &Ledger, path: &str) -> bool {
+    let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+    let named = |done: &Shared| names(quest, done).is_ok_and(|named| named.contains(name));
+    done_beside(ledger, path).iter().any(named)
+}
+
+/// The done files `ledger` holds beside the scratch file at `path`,
+/// where that is the folder of the handover a machine's carries are put
+/// in, and none elsewhere.
+fn done_beside(ledger: &Ledger, path: &str) -> Vec<Shared> {
+    let Some((folder, _)) = path.rsplit_once('/') else {
+        return Vec::new();
     };
     let mut parts = folder.split('/');
     if parts.next() != Some(HANDOVER) || parts.next().is_none() || parts.next().is_some() {
-        return false;
+        return Vec::new();
     }
     let beside = format!("scratch/{folder}/");
     ledger
@@ -4331,7 +4386,23 @@ fn carried(quest: &Quest, ledger: &Ledger, path: &str) -> bool {
         .take_while(|(key, _)| key.starts_with(&beside))
         .filter(|(key, entry)| entry.hash.is_some() && key.ends_with(crate::carry::through::DONE))
         .filter_map(|(key, _)| shared_of(key))
-        .any(|done| names(quest, &done, name))
+        .collect()
+}
+
+/// Why each done file beside the file `key` of `quest` names nothing,
+/// where any can't be read for what it names, to follow what is said
+/// of a file withheld for its size.
+fn unread_beside(quest: &Quest, ledger: &Ledger, key: &str) -> String {
+    let path = shared_of(key).map(|shared| shared.path).unwrap_or_default();
+    let unread = |done: &Shared| {
+        let why = names(quest, done).err()?;
+        let done = crate::declared::controls_escaped(&done.path);
+        Some(format!("; {done} beside it {why}"))
+    };
+    done_beside(ledger, &path)
+        .iter()
+        .filter_map(unread)
+        .collect()
 }
 
 /// What a carry's done file says is beside it, of all it says.
@@ -4352,26 +4423,27 @@ struct CarriedTree {
     patch: Option<String>,
 }
 
-/// Whether the done file `done` of `quest` names the file `name` beside
-/// it. One longer than [`DONE_LARGEST`], unread or saying no such thing
-/// names nothing.
-fn names(quest: &Quest, done: &Shared, name: &str) -> bool {
-    let short = |seen: super::ledger::Seen| seen.len <= DONE_LARGEST;
-    if !quest.seen_of(done).ok().flatten().is_some_and(short) {
-        return false;
+/// The files the done file `done` of `quest` names beside it, or why it
+/// names none: it is longer than [`DONE_LARGEST`], can't be read or
+/// isn't a done file's JSON.
+fn names(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
+    let unread = |error: io::Error| format!("can't be read ({error})");
+    match quest.seen_of(done).map_err(unread)? {
+        Some(seen) if seen.len > DONE_LARGEST => {
+            return Err(format!(
+                "is longer than the {DONE_LARGEST} bytes read of one"
+            ));
+        }
+        _ => {}
     }
-    let Some(read) = quest.read(done).ok().flatten() else {
-        return false;
-    };
-    let Ok(carried) = serde_json::from_slice::<Carried>(&read) else {
-        return false;
-    };
-    let trees = carried.trees.iter();
-    let named = trees.flat_map(|tree| [&tree.bundle, &tree.patch]);
-    named
-        .chain([&carried.session_file])
-        .flatten()
-        .any(|said| said == name)
+    let read = quest.read(done).map_err(unread)?.unwrap_or_default();
+    let carried: Carried = serde_json::from_slice(&read).map_err(|error| {
+        let error = crate::declared::controls_escaped(&error.to_string());
+        format!("isn't a done file's JSON ({error})")
+    })?;
+    let trees = carried.trees.into_iter();
+    let named = trees.flat_map(|tree| [tree.bundle, tree.patch]);
+    Ok(named.chain([carried.session_file]).flatten().collect())
 }
 
 /// The clones `ledger` holds once those `found` in the scratch folders

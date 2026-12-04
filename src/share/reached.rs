@@ -300,7 +300,7 @@ pub fn reach(
             lacking: lacks.iter().take(MOST_NAMED).cloned().collect(),
             reason,
             why,
-            withheld: withheld(worker, large),
+            withheld: withheld(worker, &counted, theirs.as_ref()),
             larger_than: worker.then_some(WORKER_LARGEST),
         };
         if theirs.is_some() && lacks.is_empty() {
@@ -532,11 +532,23 @@ impl Counted {
     }
 }
 
-/// The first of the files `large` a wait for a worker names as withheld,
-/// and none for another machine.
-fn withheld(worker: bool, large: &[String]) -> Vec<String> {
-    let most = if worker { MOST_NAMED } else { 0 };
-    large.iter().take(most).cloned().collect()
+/// The first of the large files `counted` left out that a wait for a
+/// worker names as withheld: those it doesn't hold, by what it said it
+/// holds, `theirs`, as one it sent here itself is held there already.
+/// None is named for another machine.
+fn withheld(
+    worker: bool,
+    counted: &Counted,
+    theirs: Option<&BTreeMap<String, State>>,
+) -> Vec<String> {
+    if !worker {
+        return Vec::new();
+    }
+    let large = counted.large.iter();
+    let large = large.filter_map(|key| Some((key.clone(), counted.own.get(key)?.clone())));
+    let mut lacks = lacking(&large.collect(), theirs.unwrap_or(&BTreeMap::new()));
+    lacks.truncate(MOST_NAMED);
+    lacks
 }
 
 /// [`Watching`] through this machine's node: a link reaches a machine the

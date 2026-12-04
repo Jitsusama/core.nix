@@ -974,10 +974,15 @@ shared, named or not, under the same limits, since a carry or a spawn
 leaves there what the other machine needs to start. A worker is sent no
 scratch file over 16 MiB but one a carry names: a file in
 `handover/<machine>/` that a done file beside it, `<session>.done.json`,
-says is its session's file or the bundle or patch of one of its trees.
-One withheld so is said once in the node's log, never said to the
-worker nor sent it if asked, and is said to it once a carry names it.
-Sharing a quest
+says is its session's file or the bundle or patch of one of its trees,
+or one the worker said it holds as this end does, as a gate's bundle
+it sent here. A done file over 1 MiB, or one that isn't JSON, names
+nothing. One withheld so is said once in the node's log for as long as
+it is, with each done file beside it that names nothing and why, and
+once more when it is withheld no longer; it is never said to the
+worker nor sent it if asked, and is said to it once a carry names it,
+which is judged as a done file beside it changes or the link starts
+again. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1313,8 +1318,8 @@ reads it:
   holds, `holding` what the machine holds of it, `scratch` the folders
   shared and `waited` its seconds. A wait for a worker counts no
   scratch file withheld from it for its size, in `files` or as lacking,
-  and names up to 20 of them as `withheld`, with the size they pass, in
-  bytes, as `larger_than`;
+  and names up to 20 of those it doesn't hold as `withheld`, with the
+  size they pass, in bytes, as `larger_than`;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared or the
