@@ -5052,10 +5052,11 @@ no other account write, but for a folder that keeps each account to
 what it made, as `/tmp` does. There a hold started in no fence, or in
 the agent fence, reads the realm. A presence sent from a hold that
 says its session runs strict, or names a fence the node can't read,
-has the node write `"strict"` there, so a hold reads no looser from
-then on than any session in it has said, whether or not that session
-is still present. A strict hold, which reads
-strangers' text; a hold whose fence the node never said, as one held
+has the node write `"strict"` there; one that says no fence claims
+nothing. What the file says only ever tightens, so a hold reads no
+looser from then on than any session in it has said, whether or not
+that session is still present. A strict hold, which reads strangers'
+text; a hold whose fence the node never said, as one held
 since before nodes said it; and every hold where sessions run as the
 node's own account are refused in one line saying why, `{"Err": "why"}`
 or the daemon interface's `refused`, which closes the connection, and
@@ -5063,11 +5064,13 @@ still read their own machine's cells with `Cells`, whose answer says
 which it is: `"whole": true` beside the cells where the hold reads the
 realm, and `"alone": "why"` where it doesn't; a node from before this
 says neither. A hold is judged once, on its connection's first line,
-and reads for as long as that connection stays. Every fence on a room
-runs as the one worker account, so code a strict hold gets a fenced
-hold's program to run reads as the fenced hold does. The node's log
-says which hold read and what it first asked, and why one was refused,
-each once for as long as it is among the last few said, never what it
+and reads for as long as that connection stays and the file says what
+it said then: once a session there has said strict, the connection's
+next read is refused and a kind it lists is unknown to it. Every fence
+on a room runs as the one worker account, so code a strict hold gets a
+fenced hold's program to run reads as the fenced hold does. The node's log
+says which hold read and what it first asked, why one was refused, and
+that a session said strict, each at most once a minute, never what it
 held; where the fence's file isn't the node's word alone the log says
 which path and how, and the hold is told only that it isn't.
 
