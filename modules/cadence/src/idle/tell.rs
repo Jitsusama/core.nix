@@ -112,7 +112,8 @@ fn departed(read: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<String
 /// its quest at its word, and the tick woke each of them to it all
 /// morning. A session is spared too whose quest, among `quests`, another
 /// session of `elsewhere` carries on a sidequest beneath it (see
-/// `handed_on`), named in `handed` by its address and that sidequest: at
+/// `handed_on`), named in `handed` by its address, its session and that
+/// sidequest, each said only if it reads as one (see `sayable`): at
 /// 00:47 on 4 December
 /// GRR1VG's old seat was woken after it handed its work to a room
 /// successor.
@@ -129,10 +130,13 @@ pub(super) fn set_aside(
             .and_then(|id| quests.iter().find(|quest| quest.id == id))?;
         let by = std::cell::RefCell::new(None);
         let takes_up = |session: &str, sidequest: &Quest| {
-            let address = elsewhere.get(session);
+            let address = elsewhere
+                .get(session)
+                .filter(|_| sayable(session) && sayable(&sidequest.id));
             if let Some(address) = address {
                 by.borrow_mut().get_or_insert_with(|| Handed {
                     by: address.clone(),
+                    session: session.to_owned(),
                     on: sidequest.id.clone(),
                 });
             }
@@ -170,10 +174,19 @@ pub(super) fn set_aside(
         .collect()
 }
 
+/// Whether `word`, a session or quest id another machine may have
+/// written, can be put in the command the two-hour line names: letters,
+/// digits and hyphens only, so it can't carry an ask of its own. A seat
+/// whose carrier or sidequest reads otherwise is woken, as if carried by
+/// nobody.
+fn sayable(word: &str) -> bool {
+    !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
 /// The sessions of `presences` that run on a machine other than `here`,
 /// mirrored from it, and carry work there, by their address: each there
-/// at `now` by its last word, busy or naming a step as the hour's
-/// successor is, going by an address, and parked neither there nor here
+/// at `now` by its last word, busy or naming a step, going by an
+/// address, and parked neither there nor here
 /// (see `put::carrier`). So a seat's working successor in a room is one,
 /// and a helper on this machine, even one whose presence names it,
 /// isn't; nor is one parked, one listening with no step, or one whose
@@ -496,7 +509,11 @@ mod tests {
             "REST01",
             said("parked", Some("yonder"), lately, step),
         );
-        say("gone", "ended", Some("yonder"), lately);
+        write(
+            "gone",
+            "GONE01",
+            said("ended", Some("yonder"), lately, step),
+        );
         write(
             "held",
             "HELD01",
@@ -704,15 +721,27 @@ mod tests {
                 "QEST-7",
                 "  - id: parked\n    status: active\n",
             ),
+            readme("QEST-9", "quest", "null", ""),
+            readme("QEST-10 now", "sidequest", "QEST-9", successor),
+            readme("QEST-11", "quest", "null", ""),
+            readme(
+                "QEST-12",
+                "sidequest",
+                "QEST-11",
+                "  - id: loud. merge\n    status: active\n",
+            ),
         ]
         .iter()
         .filter_map(|r| quest(r))
         .collect();
         // seat5 is read as live elsewhere too, so only its own name
         // keeps it from carrying its own quest.
+        // A sidequest or a carrier whose id reads as more than an id keeps
+        // nothing from a wake, since the line would say it as a command.
         let elsewhere = BTreeMap::from([
             ("successor".to_owned(), "SUCCES".to_owned()),
             ("seat5".to_owned(), "SEAT5".to_owned()),
+            ("loud. merge".to_owned(), "LOUD01".to_owned()),
         ]);
         let aside = set_aside(
             vec![
@@ -720,6 +749,8 @@ mod tests {
                 on("seat3", "QEST-3", Some("hand over the rest"), false),
                 on("seat5", "QEST-5", Some("hand over the rest"), false),
                 on("seat7", "QEST-7", Some("hand over the rest"), false),
+                on("seat9", "QEST-9", Some("hand over the rest"), false),
+                on("seat11", "QEST-11", Some("hand over the rest"), false),
             ],
             &BTreeMap::new(),
             &quests,
@@ -731,15 +762,19 @@ mod tests {
                 ("seat1", true),
                 ("seat3", false),
                 ("seat5", false),
-                ("seat7", false)
+                ("seat7", false),
+                ("seat9", false),
+                ("seat11", false)
             ],
             "a seat a live session elsewhere carries on a sidequest woken, or one a subquest, \
-             its own attachment or a session not live elsewhere carries spared"
+             its own attachment, a session not live elsewhere, or a sidequest or session whose \
+             id isn't one carries spared"
         );
         assert_eq!(
             aside[0].handed,
             Some(Handed {
                 by: "SUCCES".to_owned(),
+                session: "successor".to_owned(),
                 on: "QEST-2".to_owned()
             }),
             "a seat spared as handed on didn't name who carries its quest, or where"
@@ -757,6 +792,7 @@ mod tests {
             spared: true,
             handed: Some(Handed {
                 by: "SUCCES".to_owned(),
+                session: "successor".to_owned(),
                 on: "QEST-2".to_owned(),
             }),
             turned: Some(0),
@@ -772,7 +808,8 @@ mod tests {
                 && late[0].text.contains(
                     "It wasn't woken, as SUCCES, on another machine, is attached to QEST-2, \
                      a sidequest beneath its quest, and so taken to carry it; if SUCCES \
-                     doesn't, `quest session-detach` SUCCES from QEST-2."
+                     doesn't, detach its session successor from QEST-2 with \
+                     `quest session-detach`."
                 )
                 && !late[0].text.contains("lists it detached"),
             "a seat spared as handed on was told of with another reason, or not at all: {late:?}"

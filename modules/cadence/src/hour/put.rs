@@ -112,10 +112,13 @@ pub fn mirrored(presence: &Presence, here: &str) -> bool {
 }
 
 /// The address a mirrored `presence` carrying work goes by: one there at
-/// `now` (see `there`), neither parked nor without work, as the hour's
-/// successor is busy or names a step, and going by a word that reads as
-/// an address, since it is said to an orchestrator as whom to act on and
-/// any other could carry an ask of its own.
+/// `now` (see `there`), neither parked nor without work, and going by a
+/// word that reads as an address, since it is said to an orchestrator as
+/// whom to act on and any other could carry an ask of its own. This is
+/// the wake's rule; the hour keeps its own of the same terms over the
+/// node's cells (`succeeds` in its cells measure), where the node, not a
+/// word's age, says a lost machine's session is unreachable, and a cell
+/// the node sees busy works whatever its presence last said.
 pub fn carrier(presence: &Presence, now: i64) -> Option<&str> {
     let works = presence.state == "busy" || presence.next_step().is_some();
     if !(there(presence, now) && presence.state != "parked" && works) {

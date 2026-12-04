@@ -496,11 +496,17 @@ fn running(q: &Quest, all: &[Cell], now: i64) -> bool {
 /// machine, or a successor idle with no step, holds nothing, so the
 /// seat's step is still counted; the seat's own attachment never carries,
 /// since the seat runs on its own machine. A seat the node names no
-/// machine for is on this one, as `idle` says it.
+/// machine for is on this one, as `idle` says it. Nor does one the node
+/// calls unreachable carry, as it says of a session on a machine it lost,
+/// whose last word would otherwise spare the seat for as long as the node
+/// lists it. The wake has its own rule of the same terms over presences
+/// (`put::carrier`), which bounds a word's age itself, since a presence
+/// mirrored from a machine gone quiet is never marked unreachable.
 fn succeeds(seat_on: &str, sidequest: &Quest, all: &[Cell], now: i64) -> bool {
     all.iter().any(|c| {
         c.on(sidequest)
             && c.runs(now)
+            && c.state != "unreachable"
             && (c.state == "busy" || c.next.is_some())
             && c.machine.is_some_and(|m| m != seat_on)
     })
@@ -1053,6 +1059,8 @@ pub(super) mod tests {
         between["doing"] = json!({"next": "take it up"});
         let mut unnamed = seat("NNNNNN");
         unnamed["machine"] = json!(null);
+        let mut lost = on("LLLLLL", "unreachable", "room");
+        lost["doing"] = json!({"next": "take it up"});
         let answers = [answer(&[
             seat("AAAAAA"),
             on("SSSSSS", "busy", "room"),
@@ -1069,6 +1077,8 @@ pub(super) mod tests {
             between,
             unnamed,
             on("MMMMMM", "busy", HERE),
+            seat("OOOOOO"),
+            lost,
             seat("PPPPPP"),
             parked,
         ])];
@@ -1094,6 +1104,8 @@ pub(super) mod tests {
             under("JJJJJJ", "IIIIII", true),
             quest_of("NNNNNN", "active", "driving", None),
             under("MMMMMM", "NNNNNN", true),
+            quest_of("OOOOOO", "active", "driving", None),
+            under("LLLLLL", "OOOOOO", true),
         ];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
         assert_eq!(
@@ -1105,12 +1117,13 @@ pub(super) mod tests {
                 "EEEEEE idle 90 min: hand over the rest · ORCH",
                 "FFFFFF idle 90 min: hand over the rest · ORCH",
                 "NNNNNN idle 90 min: hand over the rest · ORCH",
+                "OOOOOO idle 90 min: hand over the rest · ORCH",
                 "PPPPPP idle 90 min: hand over the rest · ORCH",
             ],
             "an old seat a successor elsewhere carries by working or naming a step counted \
              idle, or one beside a subquest's cell, a successor idle with no step, a helper on \
-             its own machine or on none named, its own attachment or a parked successor \
-             didn't; a seat the node names no machine for is on this one"
+             its own machine or on none named, its own attachment, an unreachable successor \
+             or a parked one didn't; a seat the node names no machine for is on this one"
         );
     }
 

@@ -157,11 +157,13 @@ const READ_BY: &str = "Cadence rests a session by its quest's priority or by the
                        still hears of each at two hours. An answer's words change none of \
                        these, so a park said only in words rests nothing.";
 
-/// Who carries a spared seat's quest, by address, and the sidequest
-/// beneath it they're attached to, from which they'd detach if they don't.
+/// Who carries a spared seat's quest, by address and by the session the
+/// sidequest beneath it lists as attached, and that sidequest, from which
+/// the session is detached if it carries nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Handed {
     pub by: String,
+    pub session: String,
     pub on: String,
 }
 
@@ -492,10 +494,17 @@ pub fn due(
             }
         });
         let spared = match (&s.handed, s.spared && unwoken) {
-            (Some(Handed { by, on }), true) => format!(
+            (
+                Some(Handed {
+                    by,
+                    session: carrier,
+                    on,
+                }),
+                true,
+            ) => format!(
                 " It wasn't woken, as {by}, on another machine, is attached to {on}, a \
                  sidequest beneath its quest, and so taken to carry it; if {by} doesn't, \
-                 `quest session-detach` {by} from {on}."
+                 detach its session {carrier} from {on} with `quest session-detach`."
             ),
             (None, true) => " It wasn't woken, as its quest's README lists it detached, or \
                              another session on the quest names a step by its presence."
