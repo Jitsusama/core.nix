@@ -89,6 +89,14 @@ pub fn fenced_by(dir: &Path, id: &str, trusted: &[u32]) -> Result<Option<Kind>, 
     let file = match open_small(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        // What the system says of a link it was told not to follow
+        // reads as a loop of them, which sends its reader looking for one.
+        Err(error) if error.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error()) => {
+            return Err(format!(
+                "{} is a link, which is never followed",
+                path.display()
+            ));
+        }
         Err(error) => return Err(format!("{} can't be opened: {error}", path.display())),
     };
     let about = file
