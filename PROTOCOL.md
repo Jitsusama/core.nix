@@ -1016,7 +1016,9 @@ hearing the other end is said at the next look:
   what stops one, a `Steer`, an `Update`, a `Take`, an `End` or a
   `Hands`, needs no file to be there: it goes ahead of the shares not
   yet gone and sends none with it, behind only a `Start` or a `Carry`
-  asked before it.
+  asked before it. An `Update` and a `Take` are among these because
+  the other end serves each from what its own store fetches, so
+  nothing said before one on this link is needed for it.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end
