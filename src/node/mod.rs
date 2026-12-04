@@ -35780,7 +35780,7 @@ esac
         };
         let before = words(zoned(Some("areas/rows"))).await;
         assert!(
-            !before.contains(&"areas/rows".to_owned()),
+            !before.iter().any(|word| word.contains("areas/rows")),
             "a room declaring no cut begins it as ever: {before:?}"
         );
         let mut said = crate::declared::read(&link.declared).expect("it declares");
@@ -35832,6 +35832,51 @@ esac
             );
             assert_eq!(words, before, "{why} begins as ever");
         }
+    }
+
+    // Where pi fences itself no launcher runs a start, so it runs as the
+    // node's own account, which holds the link key: a zoned one there
+    // cuts no tree, since the cut would run outside any fence.
+    #[tokio::test]
+    async fn a_zoned_start_where_pi_fences_itself_cuts_no_tree() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        runs_commands(&mut link, dir.path());
+        // The node's own process relays, as a linked node's does.
+        link.client = i32::try_from(std::process::id()).ok();
+        let cut = dir.path().join("cut");
+        let mut said = crate::declared::read(&link.declared).expect("it declares");
+        said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+        fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+        let zoned = Start {
+            title: None,
+            owner: None,
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Default,
+                }),
+                ..work(vec![Need::Machine("skiff".to_owned())])
+            },
+            folder: Some(dir.path().to_owned()),
+            strict: false,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            zone: Some(PathBuf::from("areas/rows")),
+        };
+        link.relayed("tern", zoned).await.expect("it starts here");
+        let words = fs::read_to_string(dir.path().join("given")).expect("its words");
+        assert!(
+            words.contains("PI_SANDBOX=strict"),
+            "pi fences itself here: {words}"
+        );
+        assert!(
+            !words.contains(&*cut.display().to_string()),
+            "and no tree is cut as the node's account: {words}"
+        );
     }
 
     // A room declaring no launcher for its agent fence has nowhere to

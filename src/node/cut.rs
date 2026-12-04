@@ -215,6 +215,47 @@ mod tests {
         assert!(err.contains("no tree was cut"), "{err}");
     }
 
+    // A cut that asks something on its terminal would hold the session
+    // back with nobody there to answer, so it reads nothing there.
+    #[test]
+    fn a_cut_reads_nothing_from_the_sessions_terminal() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let cut = began.join("cut");
+        crate::stand_in::program(
+            &cut,
+            "#!/bin/sh\nif read -r said; then echo \"asked, read $said\" >&2; exit 1; fi\n\
+             mkdir -p \"$PWD/w-$1/src/$2\" && echo \"$PWD/w-$1/src/$2\"\n",
+        );
+        let words = begun_in_a_tree_cut(
+            &cut,
+            "sprout-1-0a1b2c3d",
+            Path::new("areas/rows"),
+            &["pwd".to_owned()],
+        );
+        let (program, arguments) = words.split_first().expect("a program");
+        let mut running = Command::new(program)
+            .args(arguments)
+            .current_dir(&began)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("it runs");
+        std::io::Write::write_all(&mut running.stdin.take().expect("its terminal"), b"yes\n")
+            .expect("typed");
+        let out = running.wait_with_output().expect("it ends");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            format!(
+                "{}\n",
+                began.join("w-sprout-1-0a1b2c3d/src/areas/rows").display()
+            ),
+            "the cut was given nothing to read: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
     #[test]
     fn a_start_carrying_a_zone_runs_its_own_command_last() {
         let command = [
@@ -252,6 +293,13 @@ mod tests {
             "-n",
             "areas/--force",
             "two\nlines",
+            "areas/*",
+            "areas/r?ws",
+            "areas/[rs]ows",
+            ":(glob)areas",
+            "!areas",
+            "areas/ro ws",
+            "areas\\rows",
         ] {
             assert!(!is_a_zone(&PathBuf::from(zone)), "{zone:?} is no zone");
         }
