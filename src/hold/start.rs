@@ -1,14 +1,21 @@
 //! Starting a holder in a process of its own, as `mycelium hold` does and
 //! as the node does when it is asked to start a session.
 
-use std::io::{self, BufRead};
+use std::collections::VecDeque;
+use std::io::{self, BufRead, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 /// How long a holder has to say it holds before it is given up on.
 const HOLDS_WITHIN: Duration = Duration::from_secs(10);
+
+/// How long a held program is watched once its holder holds it, so one
+/// that ends as it starts is said ended rather than started: a room's bar
+/// refusing it, or its holder unable to enter its folder, ends it well
+/// within this, and pi, once running, never does.
+const ENDS_AT_ONCE: Duration = Duration::from_secs(3);
 
 /// The variable a held program is told its worker socket in
 /// ([`Starter::worker_socket`]), which pi speaks on the mesh through.
@@ -161,6 +168,86 @@ fn says_on_its_log(scope: Scope, by_a_node: bool) -> bool {
     scope == Scope::Apart || by_a_node
 }
 
+/// The most of its holder's own last lines on its log said of a start
+/// that ended at once, as where the holder failed before its program
+/// ran, no outcome holds them.
+const HOLDER_SAID_MOST: usize = 4;
+
+/// Passes each line a holder says on its standard error on to this
+/// process's own, its log, keeping the last [`HOLDER_SAID_MOST`] of them.
+fn passed_on(said: std::process::ChildStderr) -> Arc<Mutex<VecDeque<String>>> {
+    let last = Arc::new(Mutex::new(VecDeque::new()));
+    let kept = Arc::clone(&last);
+    std::thread::spawn(move || {
+        for line in io::BufReader::new(said).lines() {
+            let Ok(line) = line else { break };
+            // A log that can't be written loses the line; it is kept here.
+            let _ = writeln!(io::stderr().lock(), "{line}");
+            let mut kept = kept
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if kept.len() == HOLDER_SAID_MOST {
+                kept.pop_front();
+            }
+            kept.push_back(line);
+        }
+    });
+    last
+}
+
+/// What a start whose hold `id` ended within [`ENDS_AT_ONCE`] answers:
+/// how its program ended and its last words, as its holder kept them in
+/// the realm's folder of held sessions, or, where its holder ended before
+/// keeping any, how the holder ended and its own last lines on its log.
+/// One ended as asked, as `holds <id> end` asks, was started.
+fn ended_at_once(
+    realm: &str,
+    id: &str,
+    status: Option<std::process::ExitStatus>,
+    last_said: Option<&Arc<Mutex<VecDeque<String>>>>,
+) -> io::Result<String> {
+    let quoted = |lines: &mut dyn Iterator<Item = &String>| {
+        lines
+            .map(|line| format!("{line:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let said = match super::outcome::read(&crate::place::held(realm), id) {
+        Ok(Some(ended)) if ended.asked => return Ok(id.to_owned()),
+        Ok(Some(ended)) if !ended.tail.is_empty() => {
+            let from = ended.tail.len().saturating_sub(HOLDER_SAID_MOST);
+            format!(
+                "it {} at once, its last words: {}",
+                ended.how(),
+                quoted(&mut ended.tail[from..].iter())
+            )
+        }
+        Ok(Some(ended)) => format!("it {} at once, showing nothing", ended.how()),
+        Ok(None) | Err(_) => {
+            let how = status.map_or_else(
+                || "ended".to_owned(),
+                |status| match status.code() {
+                    Some(code) => format!("exited {code}"),
+                    None => "was killed".to_owned(),
+                },
+            );
+            let lines = last_said
+                .map(|last| {
+                    let last = last
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    quoted(&mut last.iter())
+                })
+                .unwrap_or_default();
+            if lines.is_empty() {
+                format!("its holder {how} at once, before its program started")
+            } else {
+                format!("its holder {how} at once, before its program started, saying: {lines}")
+            }
+        }
+    };
+    Err(io::Error::other(said))
+}
 impl Starter {
     /// Starts holding `command` in `folder` for `realm`, answering its id
     /// once a terminal can join it. With `login`, each start of it, the
@@ -200,19 +287,21 @@ impl Starter {
             let words = serde_json::to_string(within).map_err(io::Error::other)?;
             holder.arg("--within").arg(words);
         }
+        // Only a node's start runs through the login shell, so `login`
+        // says who started it.
+        let on_its_log = says_on_its_log(self.scope, login);
         let mut holder = holder
             .arg("--")
             .args(command)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            // Only a node's start runs through the login shell, so
-            // `login` says who started it.
-            .stderr(if says_on_its_log(self.scope, login) {
-                Stdio::inherit()
+            .stderr(if on_its_log {
+                Stdio::piped()
             } else {
                 Stdio::null()
             })
             .spawn()?;
+        let last_said = holder.stderr.take().map(passed_on);
         let out = holder.stdout.take();
         let (told, said) = mpsc::channel();
         std::thread::spawn(move || {
@@ -231,9 +320,21 @@ impl Starter {
         }
         // The holder stays this process's child for as long as it holds,
         // so it is waited on, or every session ended would leave a zombie.
-        std::thread::spawn(move || holder.wait());
+        let (gone, ends) = mpsc::channel();
+        std::thread::spawn(move || {
+            let ended = holder.wait();
+            // Nobody hears it once the start has said it started.
+            let _ = gone.send(ended);
+        });
         match said.as_deref().map(str::trim) {
-            Ok("held") => Ok(id),
+            // One that ends as it starts, as one whose folder its holder
+            // can't enter or whose bar refuses it does, is said to its
+            // starter as ended, not started, since the words it ended
+            // with went to a window nobody had (PUR3W9 5a0dbe59).
+            Ok("held") => match ends.recv_timeout(ENDS_AT_ONCE) {
+                Ok(status) => ended_at_once(realm, &id, status.ok(), last_said.as_ref()),
+                Err(_) => Ok(id),
+            },
             Ok("") => Err(io::Error::other("its holder ended without holding it")),
             Ok(why) => Err(io::Error::other(format!(
                 "couldn't hold {}: {why}",
