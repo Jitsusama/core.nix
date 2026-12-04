@@ -476,16 +476,17 @@ impl Pace {
 
     /// How long a link waits before it sends `bytes` of a file now, going
     /// on what the pace last learned of the person and asking after
-    /// nobody.
+    /// nobody, so it waits on nothing but the state's own lock: for a
+    /// link whose ask of [`Self::owed`] never came back, whose bytes are
+    /// counted all the same. Should that ask come back after all it
+    /// counts them again, which errs toward the person.
     pub fn owed_unasked(&self, bytes: u64) -> Duration {
         self.owed_unasked_at(bytes, self.began.elapsed())
     }
 
     /// How long a send of `bytes` at `now` waits, asking after nobody.
-    /// Not yet counted: it waits on nothing.
-    fn owed_unasked_at(&self, _bytes: u64, _now: Duration) -> Duration {
-        let _ = self;
-        Duration::ZERO
+    fn owed_unasked_at(&self, bytes: u64, now: Duration) -> Duration {
+        self.counted(bytes, now, None, true)
     }
 
     /// How long a send of `bytes` at `now`, since the pace began, waits.
@@ -518,12 +519,20 @@ impl Pace {
         } else {
             None
         };
+        self.counted(bytes, now, answer, due)
+    }
+
+    /// Counts a send of `bytes` at `now` and says how long it waits, the
+    /// person being there as `answer` says where one just came, and
+    /// otherwise as last learned. `judging` is whether an ask out too
+    /// long is looked for: by a link due to ask, or one that asks nobody.
+    fn counted(&self, bytes: u64, now: Duration, answer: Option<bool>, judging: bool) -> Duration {
         let mut state = self.state();
         // The link asking has been out past any answer a probe is given,
         // so it can't tell, and the line is kept the person's until an
         // answer comes. How long that ask has been out, not how old the
         // last answer is: after a quiet spell every answer is old.
-        let unanswered = due
+        let unanswered = judging
             && state
                 .asking_since
                 .is_some_and(|since| now.saturating_sub(since) >= ANSWER_HOLDS_FOR);
