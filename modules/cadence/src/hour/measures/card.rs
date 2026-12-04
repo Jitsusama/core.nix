@@ -195,24 +195,31 @@ impl Hold {
     }
 
     /// Its holder's line in an hour it is remembered but charged nothing,
-    /// as a long quiet hold's, or one whose card was too old to read, as
-    /// `card_read` says: unjudged, so the holder's ask neither closes nor
-    /// comes back in, and goes only once the hold is forgotten. Its
-    /// sentence names the holder and the rev, since the card prints an
-    /// unjudged line's sentence and nothing behind it.
+    /// as a long quiet hold's, a lifted one's, or one whose card or file the
+    /// hour couldn't read, as `card_read` and `file_read` say: unjudged, so
+    /// the holder's ask neither closes nor comes back in, and goes only once
+    /// the hold is forgotten. Its sentence names the holder, the rev as its
+    /// file's line does, whether it lifted and what the hour couldn't read,
+    /// since the card prints an unjudged line's sentence and nothing behind
+    /// it.
     #[must_use]
-    pub fn unjudged(&self, card_read: bool) -> Measure {
-        let what = if card_read {
-            "holding no wait the card names this hour"
-        } else {
-            "its card too old to say what it holds"
+    pub fn unjudged(&self, card_read: bool, file_read: bool) -> Measure {
+        let what = match (file_read, card_read) {
+            (false, _) => "its file unread, so it stands as last seen",
+            (true, true) => "holding no wait the card names this hour",
+            (true, false) => "its card too old, or missing, to say what it holds",
         };
-        let rev = self.file.rev.get(..9).unwrap_or(&self.file.rev);
+        let lifted = if self.lifted.is_some() {
+            "lifted, "
+        } else {
+            ""
+        };
+        let rev: String = self.file.rev.chars().take(12).collect();
         Measure {
             key: HELD_BY_A_HOLD.to_owned(),
             class: Class::Ship,
             says: format!(
-                "a switch hold by {} on core {rev}, remembered: {what}",
+                "a switch hold by {} on core {rev}, {lifted}remembered: {what}",
                 self.file.by
             ),
             now: 0.0,
@@ -224,14 +231,20 @@ impl Hold {
 }
 
 /// The holder's line of an hour that couldn't read the hold the last hour
-/// kept, if it kept one: owned by no one and unjudged, so no holder's ask
-/// closes on the hold taken for forgotten.
+/// kept, if it kept one, its kept file unread for `why`: owned by no one
+/// and unjudged, so no holder's ask closes on the hold taken for
+/// forgotten. While the kept file stays unread, as one the disk won't give,
+/// every holder's ask stays open, the side to err on.
 #[must_use]
-pub fn hold_unread() -> Measure {
+pub fn hold_unread(why: &str) -> Measure {
+    let why = why.replace(char::is_control, " ");
     Measure {
         key: HELD_BY_A_HOLD.to_owned(),
         class: Class::Ship,
-        says: "a switch hold the last hour kept, if any, unread this hour".to_owned(),
+        says: format!(
+            "a switch hold the last hour kept, if any, unread this hour, as the hour's kept \
+             file didn't read ({why})"
+        ),
         now: 0.0,
         target: None,
         owner: String::new(),

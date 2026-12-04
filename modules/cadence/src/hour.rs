@@ -824,7 +824,7 @@ fn merge_to_on(
         .take()
         .filter(|seen| stands || seen.applies(now));
     // First, as the card names only a measure's first three lines.
-    if let (Some(why), Some(on)) = (unread, measured.first_mut()) {
+    if let (Some(why), Some(on)) = (unread.as_deref(), measured.first_mut()) {
         on.behind.insert(
             0,
             format!(
@@ -835,12 +835,14 @@ fn merge_to_on(
     }
     // A hold remembered that charged nothing this hour still holds its
     // holder's ask open, unjudged, rather than letting it close, and so
-    // does one the hour couldn't read it kept.
+    // does one the hour couldn't read it kept, each saying what it couldn't
+    // read.
     if !measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD) {
-        match kept.core_held.as_ref().filter(|hold| hold.applies(now)) {
-            Some(seen) => measured.push(seen.unjudged(!card.is_empty())),
-            None if kept.unread.is_some() => measured.push(measures::hold_unread()),
-            None => {}
+        let applies = kept.core_held.as_ref().filter(|hold| hold.applies(now));
+        match (applies, kept.unread.as_deref()) {
+            (Some(seen), _) => measured.push(seen.unjudged(!card.is_empty(), unread.is_none())),
+            (None, Some(why)) => measured.push(measures::hold_unread(why)),
+            (None, None) => {}
         }
     }
     measured
@@ -2019,38 +2021,50 @@ mod tests {
         owed(measures::HELD_BY_A_HOLD, 0.0, "16V6F4")
     }
 
-    /// A card too old to read leaves a standing hold's holder's line
-    /// unjudged, saying the card couldn't say what it holds, and an hour
-    /// that couldn't read the hold it kept says so in a line owned by no
-    /// one, unjudged too.
+    /// A card too old to read, or a hold file that doesn't read in a quiet
+    /// hour, leaves a standing hold's holder's line unjudged, saying which
+    /// it couldn't read, and an hour that couldn't read the hold it kept
+    /// says so in a line owned by no one, unjudged too.
     #[test]
     fn an_hour_that_couldnt_read_its_card_or_what_it_kept_leaves_the_holders_line_unjudged() {
-        let (dir, _file) = held(3600);
+        let (dir, file) = held(3600);
         let mut kept = Kept::default();
         an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT));
-        let stale = merge_to_on(dir.path(), "", HELD_AT, "", &mut kept, HELD_AT + 60);
         let lines = |measured: &[Measure]| {
             measured
                 .iter()
-                .map(|m| {
-                    (
-                        m.key.clone(),
-                        m.target,
-                        m.owner.clone(),
-                        m.says.contains("too old"),
-                    )
-                })
+                .map(|m| (m.key.clone(), m.target, m.owner.clone(), m.says.clone()))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            lines(&stale),
-            [(
+        let line = |owner: &str, says: &str| {
+            (
                 measures::HELD_BY_A_HOLD.to_owned(),
                 None,
-                "16V6F4".to_owned(),
-                true
+                owner.to_owned(),
+                says.to_owned(),
+            )
+        };
+        let stale = merge_to_on(dir.path(), "", HELD_AT, "", &mut kept, HELD_AT + 60);
+        assert_eq!(
+            lines(&stale),
+            [line(
+                "16V6F4",
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its card too old, or \
+                 missing, to say what it holds"
             )],
             "an hour with too old a card didn't leave its holder's line unjudged, saying so"
+        );
+        fs::write(&file, "{\"rev\": \"48c").expect("a hold caught mid-write");
+        let quiet = "Merge to on (target median 18): none.\n";
+        let torn = merge_to_on(dir.path(), quiet, HELD_AT, "", &mut kept, HELD_AT + 120);
+        assert_eq!(
+            lines(&torn),
+            [line(
+                "16V6F4",
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its file unread, so it \
+                 stands as last seen"
+            )],
+            "a quiet hour whose hold file didn't read said nothing of it"
         );
         let mut lost = Kept {
             unread: Some("torn".to_owned()),
@@ -2060,13 +2074,12 @@ mod tests {
         let unread = merge_to_on(nothing.path(), "", HELD_AT, "", &mut lost, HELD_AT);
         assert_eq!(
             lines(&unread),
-            [(
-                measures::HELD_BY_A_HOLD.to_owned(),
-                None,
-                String::new(),
-                false
+            [line(
+                "",
+                "a switch hold the last hour kept, if any, unread this hour, as the hour's \
+                 kept file didn't read (torn)"
             )],
-            "an hour that couldn't read the hold it kept took it for forgotten"
+            "an hour that couldn't read the hold it kept took it for forgotten, or didn't say why"
         );
     }
 

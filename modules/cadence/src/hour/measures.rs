@@ -1115,13 +1115,13 @@ mod tests {
 
     /// A hold remembered that charged nothing leaves its holder's line
     /// unjudged, so their ask neither closes nor comes back in on it, and
-    /// names its holder and rev, saying whether its card was read. The
-    /// line of an hour that couldn't read the hold it kept is unjudged and
-    /// owned by no one.
+    /// names its holder and rev, saying whether it lifted and whether its
+    /// card and file were read. The line of an hour that couldn't read the
+    /// hold it kept is unjudged and owned by no one, and says why.
     #[test]
     fn a_remembered_hold_leaves_its_holders_line_unjudged() {
         let hold = hold_since(40);
-        let line = hold.unjudged(true);
+        let line = hold.unjudged(true, true);
         assert_eq!(
             (line.key.as_str(), line.target, line.owner.as_str()),
             (HELD_BY_A_HOLD, None, "16V6F4"),
@@ -1135,21 +1135,44 @@ mod tests {
             )],
             "the unjudged line didn't name the hold it stands for"
         );
+        let mut lifted = hold_since(40);
+        lifted.lifted = Some(NOW - 60);
+        lifted.file.rev = "48cbfcc2aaaabbbbccccddddeeeeffff00001111".to_owned();
         assert_eq!(
-            (line.says.as_str(), hold.unjudged(false).says.as_str()),
-            (
+            [
+                line.says,
+                hold.unjudged(false, true).says,
+                hold.unjudged(true, false).says,
+                lifted.unjudged(true, true).says,
+            ],
+            [
                 "a switch hold by 16V6F4 on core 48cbfcc2, remembered: holding no wait the card \
                  names this hour",
-                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its card too old to say \
-                 what it holds"
-            ),
-            "the unjudged line didn't name its holder and rev, or said the same of a stale card"
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its card too old, or \
+                 missing, to say what it holds",
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its file unread, so it \
+                 stands as last seen",
+                "a switch hold by 16V6F4 on core 48cbfcc2aaaa, lifted, remembered: holding no \
+                 wait the card names this hour",
+            ],
+            "the unjudged line didn't name its holder, rev and lift, or what went unread"
         );
-        let unread = hold_unread();
+        let unread = hold_unread("torn\nhere");
         assert_eq!(
-            (unread.key.as_str(), unread.target, unread.owner.as_str()),
-            (HELD_BY_A_HOLD, None, ""),
-            "the line of an hour that couldn't read its hold was judged, or someone's"
+            (
+                unread.key.as_str(),
+                unread.target,
+                unread.owner.as_str(),
+                unread.says.as_str()
+            ),
+            (
+                HELD_BY_A_HOLD,
+                None,
+                "",
+                "a switch hold the last hour kept, if any, unread this hour, as the hour's kept \
+                 file didn't read (torn here)"
+            ),
+            "the line of an hour that couldn't read its hold was judged, someone's or unexplained"
         );
     }
 
