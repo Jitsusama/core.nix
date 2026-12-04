@@ -822,7 +822,11 @@ Three seams shape a link:
   on, and `state`, `at` and `title` shown as a log line shows them, cut
   to 120 characters, with `fence` where it is `none`, `fence` or
   `strict`, so a room can read what ground a laptop's lane runs on. It
-  is in no group, holds no lease and has no
+  is in no group, and says so as `groups`, a list of none: the mesh
+  reads a presence only where it lists its `addresses` and its
+  `groups`, so a stub that listed none at all read as nobody where it
+  landed, and a send to its address was refused there. It holds no
+  lease and has no
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
   machine or 256 in all is left unsaid, said once in the node's log
@@ -5026,7 +5030,16 @@ with `wake` naming the wake file of the one hold the kernel shows the
 connection's process below here, where it shows one, so the session
 is listed as held there and a node that relayed its start finds its
 starter. A presence's own `wake` is never taken, since the presence
-proves nothing. It lets the presence go as the connection closes. It
+proves nothing. It lets the presence go as the connection closes.
+Until then the session is read as the node wrote it, and is no other
+machine's to take, whatever file stands over the presence. A file
+whose owner runs here, a parked one and another machine's are each
+read as they stand, and a presence the node is refused under one is
+no longer kept. This is for a session that runs fenced, whose harness
+keeps its mesh folder in the node's. The harness writes the same file
+a moment before the node does, naming its own process as its fence
+numbers it, which is none the node sees. Read in between, the session
+was ended, and told so to the realm. It
 refuses a session, or any address,
 that a session living or parked here or elsewhere answers to, and a
 session another connection holds. Later lines on it are another

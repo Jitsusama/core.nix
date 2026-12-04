@@ -6420,18 +6420,11 @@ mod tests {
         );
     }
 
-    /// Skiff's end of a link as a home node keeps it, which tells the far
-    /// end, a `worker` or not, of the sessions living through its others.
-    fn home_over(
-        store: Memory,
-        worker: bool,
-        dir: &std::path::Path,
-    ) -> (
-        tokio::task::JoinHandle<io::Result<Ending>>,
-        ReadHalf<DuplexStream>,
-        WriteHalf<DuplexStream>,
-    ) {
-        let starting = Starting {
+    /// What a home node, nobody's worker, starts each link it keeps with,
+    /// its folders under `dir`: it tells the far end of the sessions
+    /// living through its others.
+    fn relaying(dir: &std::path::Path) -> Starting {
+        Starting {
             node: dir.join("node.sock"),
             held: dir.join("held"),
             asking: None,
@@ -6443,7 +6436,100 @@ mod tests {
             lender: None,
             gates: None,
             relays: true,
+        }
+    }
+
+    /// Skiff, a home node, linked over a pipe with `far`, the store of
+    /// `machine`, a `worker` or not, each end run as a node runs it:
+    /// skiff's first.
+    fn home_linked(
+        skiff: &Memory,
+        far: &Memory,
+        machine: &'static str,
+        worker: bool,
+        dir: &std::path::Path,
+    ) -> (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        tokio::task::JoinHandle<io::Result<()>>,
+    ) {
+        let (store, starting) = (skiff.clone(), relaying(dir));
+        let (near, pipe) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let skiff_end = tokio::spawn(async move {
+            let connection = Connection {
+                worker,
+                ..connection(reading, writing)
+            };
+            run(store, &member("skiff"), connection, None, Some(starting)).await
+        });
+        (skiff_end, end(far, machine, pipe))
+    }
+
+    #[tokio::test]
+    async fn a_workers_session_reaches_a_peers_through_the_home_node() {
+        // Proves a worker linked only with the home node comes to hold a
+        // session living on a peer linked only with that node as a
+        // presence the mesh reads, so its harness takes a send to it, and
+        // that what the worker's session then says to its address lands
+        // on the peer. On 4 December a room's lane was refused a send to
+        // a laptop's session, whose stub the room held all along.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        kestrel.start_here(
+            "kest01",
+            json!({"session": "kest01", "addresses": ["K1K1K1"], "groups": []}),
+            true,
+        );
+        tern.start_here(
+            "tern01",
+            json!({
+                "session": "tern01",
+                "addresses": ["T1T1T1"],
+                "groups": ["#quest/q1"],
+                "state": "idle",
+            }),
+            true,
+        );
+        let _to_kestrel = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
+        let _to_tern = home_linked(&skiff, &tern, "tern", false, dir.path());
+        let of = |store: &Memory, session: &str| {
+            store
+                .presences()
+                .into_iter()
+                .find(|presence| presence.session == session)
         };
+
+        until(&kestrel, |store| of(store, "tern01").is_some()).await;
+        let told = of(&kestrel, "tern01").expect("the peer's session, told");
+        // The home node takes a worker's words only from a session it
+        // holds a presence of through that worker.
+        until(&skiff, |store| of(store, "kest01").is_some()).await;
+        let id = recent(0, "K1K1K1", 1);
+        kestrel.send_here(
+            &id,
+            json!({"id": id, "from": "K1K1K1", "to": ["@T1T1T1"], "text": "to a peer"}),
+        );
+        until(&tern, |store| store.message(&id).is_some()).await;
+
+        assert!(
+            stubs::read_by_the_mesh(&told.body),
+            "the mesh reads the peer's session as nobody: {}",
+            told.body
+        );
+    }
+
+    /// Skiff's end of a link as a home node keeps it, which tells the far
+    /// end, a `worker` or not, of the sessions living through its others.
+    fn home_over(
+        store: Memory,
+        worker: bool,
+        dir: &std::path::Path,
+    ) -> (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        ReadHalf<DuplexStream>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let starting = relaying(dir);
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let skiff_end = tokio::spawn(async move {
@@ -6504,6 +6590,7 @@ mod tests {
             json!({
                 "session": "wren01",
                 "addresses": ["W1W1W1"],
+                "groups": [],
                 "relayedFrom": "wren",
                 "title": "a lane",
             }),
