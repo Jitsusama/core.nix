@@ -560,7 +560,7 @@ each put right in the change that makes its rule true:
   each has read its leaves against its help and says so, when the kit
   holds every leaf to its help unasked. A command says so only once each
   option its units pass is in its help, which the same point holds of
-  the units it reads and of no other.
+  the units and the Mac's jobs it reads and of no other.
   And a command whose words its help doesn't declare, as one
   that only lists its commands, still refuses an option in its own words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
@@ -1322,7 +1322,8 @@ Its Nix package then names the kit's hash beside its lock, in
 first, a build refuses it and prints the real one. It holds its commands
 to this page with `core.lib.commandsAgree`, as core does, given the
 commands it builds on the kit, a waiting list of its own and, as
-`machine`, a machine of its own whose units start them.
+`machine`, a machine of its own whose units start them, or as `mac` a
+Mac whose launchd jobs do.
 
 Inside core, the three crates whose builds the initrd holds,
 hibernate-unlock, console-font and boot-stopped, pin the kit to a commit
@@ -1419,17 +1420,26 @@ reads every program a crate builds, and holds it to thirteen points:
   its refusal broke. So a leaf that fails the point has started, on words
   that name nothing, in a home and a runtime folder that hold nothing.
   And each option a unit starts a command with, on the machine the check
-  is given, is one the help of the level it starts lists, so a command
-  that has the kit hold its leaves to their help can't refuse a unit the
-  check reads. Those are the machine's systemd units: its system's, its
-  users' and each Home Manager account's. Core gives its example laptop
-  with nix-offload and house-report brought in, which it doesn't import,
-  and with the settings found that add a word to a line set: cadence's
-  owners and realm, shaper's VPNs and networks, a night job's bars and a
-  site's reader among them. A line that only another setting brings out
-  isn't read, and neither is a Mac's launchd agent, so an option only
-  those pass is held by nothing yet. Nor is a line a script inside a
-  unit runs, or a script's own, which refuses nothing through the kit;
+  is given, is one the help of the level it starts lists, a leaf under a
+  name among them, so a command that has the kit hold its leaves to their
+  help can't refuse a unit the check reads. Those are the machine's
+  systemd units, its system's, its users' and each Home Manager
+  account's, and a Mac's launchd jobs, its daemons, its agents and each
+  account's agents, held to the help of the command as the check builds
+  it. Core gives its example laptop with nix-offload and house-report
+  brought in, which it doesn't import, and with the settings found that
+  add a word to a line set: cadence's owners and realm, shaper's VPNs and
+  networks, a night job's bars and a site's reader among them; and its
+  example Mac, with house-report's key and interface set. A line that
+  only another setting brings out isn't read, so an option only it
+  passes is held by nothing yet. Nor is a line a script inside a unit
+  runs, but for the one sh ends on with `exec` once it has waited for the
+  store or the program, or a script's own, which refuses nothing through
+  the kit. Only the lines that start a command the check is given are
+  kept, so a change to any other unit leaves it as built, and a machine
+  whose units start none of them is refused rather than passed unread.
+  `commands-agree-refuses-an-unlisted-unit-option` shows the reading go
+  red on stand-in units and jobs;
 - **tables:** its own code pads no word to a width by hand, as `{:<10}`
   or `{name:>width$}` do, since columns padded so line up only while
   their words stay short and never fit the terminal: the kit's tables

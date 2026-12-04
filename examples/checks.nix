@@ -4,9 +4,9 @@
 {
   evaluates,
   exampleLaptop,
+  exampleMac,
   holds,
   lib,
-  nix-darwin,
   nixpkgs,
   pkgs,
   self,
@@ -208,10 +208,6 @@
       inherit nixpkgs;
     }
   );
-  example-darwin = evaluates "example-darwin" (
-    import ./darwin.nix {
-      core = self;
-      inherit nix-darwin;
-    }
-  );
+  # Evaluated once in shared.nix, since the rules' commands-agree reads it too.
+  example-darwin = evaluates "example-darwin" exampleMac;
 }

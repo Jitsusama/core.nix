@@ -58,13 +58,12 @@ let
   graphical = bareNixos [ self.nixosModules.graphical ];
   macWorkstation = bareDarwin [ self.darwinModules.workstation ];
 
-  # The example laptop, whose roles and own list between them import every
-  # module Linux has (examples/laptop.nix), for the checks that must meet
-  # all of them rather than one role's.
-  exampleLaptop = import ./examples/laptop.nix {
-    core = self;
-    inherit nixpkgs;
-  };
+  # The example laptop and Mac, for the checks that must meet every module
+  # rather than one role's (examples/shared.nix).
+  inherit (import ./examples/shared.nix { inherit self nixpkgs nix-darwin; })
+    exampleLaptop
+    exampleMac
+    ;
 
   # What clippy holds Rust to, and its settings, as a repository built on core
   # gets them too; modules/clippy/clippy.nix says why each lint is there.
@@ -400,6 +399,7 @@ let
       graphical
       macWorkstation
       exampleLaptop
+      exampleMac
       clippy
       clippyLints
       clippyConfig
