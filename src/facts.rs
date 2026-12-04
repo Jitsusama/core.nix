@@ -1674,10 +1674,32 @@ mod tests {
             Some(8.5),
             "and the machine's where it names none"
         );
+        let before = crate::lines::said().len();
+        for (groups, why) in [
+            (r#"["gone.slice"]"#, "a group saying none"),
+            (
+                r#"["agents.slice", "gone.slice"]"#,
+                "one beside a group saying one",
+            ),
+            (r#"["agents.slice", 1]"#, "and one that isn't a name"),
+        ] {
+            assert_eq!(
+                io_with(&format!(
+                    r#"{{"cpu": 28, "io_full": 1, "io_full_from": {groups}}}"#
+                )),
+                Some(8.5),
+                "{why} reads the machine's beside the rest, never no minute"
+            );
+        }
+        assert!(
+            crate::lines::said().len() >= before + 3,
+            "each said on the log"
+        );
+        std::fs::remove_file(sources.procs.join("pressure").join("io")).expect("removed");
         assert_eq!(
-            io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["gone.slice"]}"#),
-            None,
-            "a group saying none says no minute, never the machine's"
+            io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice", "gone.slice"]}"#),
+            Some(2.2),
+            "the worst of what says one where the machine says none"
         );
     }
 

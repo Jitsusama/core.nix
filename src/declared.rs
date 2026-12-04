@@ -1656,7 +1656,7 @@ mod tests {
     }
 
     #[test]
-    fn a_machine_kept_lively_reads_its_ceiling_and_a_misshapen_one_spoils_only_it() {
+    fn a_machine_kept_lively_reads_its_ceiling_and_a_misshapen_one_holds_it_no_less() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
         let with = |lively: &str| {
@@ -1713,34 +1713,62 @@ mod tests {
                 "and is said again as it was"
             );
         }
-        for misshapen in [
-            "28",
-            r#"{"cpu": 28.5}"#,
-            r#"{"cpu": 0.28}"#,
-            r#"{"cpu": "28"}"#,
-            r#"{"cpu": -1}"#,
-            r#"{"cpu": 28, "memory_available": "16G"}"#,
-            r#"{"memory_available": 1024}"#,
+        // A misshapen part reads the strict way and is said on the log,
+        // never spoiling the rest of the ceiling or the declaration.
+        let kept = |cpu, memory_available| Lively {
+            cpu,
+            memory_available,
+            memory_full: None,
+            io_full: None,
+            io_full_from: Vec::new(),
+        };
+        let strictest = Lively {
+            memory_full: Some(0),
+            io_full: Some(0),
+            ..kept(0, Some(u64::MAX))
+        };
+        for (misshapen, read_as) in [
+            ("28", strictest),
+            (r#"{"cpu": 28.5}"#, kept(28, None)),
+            (r#"{"cpu": 0.28}"#, kept(0, None)),
+            (r#"{"cpu": "28"}"#, kept(0, None)),
+            (r#"{"cpu": -1}"#, kept(0, None)),
+            (
+                r#"{"cpu": 28, "memory_available": "16G"}"#,
+                kept(28, Some(u64::MAX)),
+            ),
+            (r#"{"cpu": 28, "memory_available": 1.5}"#, kept(28, Some(2))),
+            (r#"{"memory_available": 1024}"#, kept(0, Some(1024))),
         ] {
             fs::write(&file, with(misshapen)).expect("written");
-            let spoiled = read(&file).expect("a misshapen ceiling spoils only itself");
+            let before = crate::lines::said().len();
+            let declared = read(&file).expect("a misshapen ceiling spoils nothing else");
             assert_eq!(
-                spoiled.kept_lively, None,
-                "{misshapen} keeps it lively to nothing"
+                (declared.kept_lively, declared.reach),
+                (Some(read_as), vec!["internet".to_owned()]),
+                "{misshapen} holds it no less, the rest of the declaration standing"
             );
-            assert_eq!(
-                spoiled.reach,
-                ["internet"],
-                "{misshapen} leaves the rest of the declaration standing"
+            assert!(
+                crate::lines::said().len() > before,
+                "and {misshapen} is said on the log"
             );
         }
     }
 
     #[test]
-    fn groups_to_read_disk_pressure_from_in_another_shape_spoil_only_themselves() {
+    fn groups_to_read_disk_pressure_from_in_another_shape_read_the_machines_too() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
-        for groups in [r#""agents.slice""#, "[1]", r#"{"agents": 1}"#, "null"] {
+        for (groups, read_as) in [
+            (r#""agents.slice""#, &[][..]),
+            ("[1]", &[""][..]),
+            (
+                r#"["agents.slice", {"agents": 1}]"#,
+                &["agents.slice", ""][..],
+            ),
+            (r#"{"agents": 1}"#, &[][..]),
+            ("null", &[][..]),
+        ] {
             fs::write(
                 &file,
                 format!(
@@ -1754,45 +1782,74 @@ mod tests {
                 .expect("it reads")
                 .kept_lively
                 .expect("still kept lively");
+            // A group naming none is one its node reads the machine's
+            // disks beside, and no list at all reads only the machine's.
             assert_eq!(
-                (lively.cpu, lively.io_full, lively.io_full_from.len()),
-                (28, Some(1), 0),
-                "groups of {groups} read its disks machine-wide, the rest standing"
+                (lively.cpu, lively.io_full, lively.io_full_from),
+                (
+                    28,
+                    Some(1),
+                    read_as.iter().map(ToString::to_string).collect()
+                ),
+                "groups of {groups} read its disks with the machine's, the rest standing"
             );
         }
     }
 
     #[test]
-    fn a_pressure_ceiling_not_a_whole_percent_spoils_only_itself() {
+    fn a_pressure_ceiling_not_a_whole_percent_reads_as_the_whole_one_under_it() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
+        let lively_of = |said: &str| {
+            fs::write(
+                &file,
+                format!(
+                    r#"{{"reach": ["internet"], "outlives": [], "costs_money": false,
+                        "taints": [], "kept_lively": {said}}}"#
+                ),
+            )
+            .expect("written");
+            read(&file)
+                .expect("it reads")
+                .kept_lively
+                .expect("still kept lively")
+        };
         for (name, kept) in [("memory_full", "io_full"), ("io_full", "memory_full")] {
-            for part in ["0.5", "3.5", r#""3""#, "-1", "null"] {
-                fs::write(
-                    &file,
-                    format!(
-                        r#"{{"reach": ["internet"], "outlives": [], "costs_money": false,
-                            "taints": [], "kept_lively": {{"cpu": 28,
-                            "memory_available": 1024, "{kept}": 2, "{name}": {part}}}}}"#
-                    ),
-                )
-                .expect("written");
-                let lively = read(&file)
-                    .expect("it reads")
-                    .kept_lively
-                    .expect("still kept lively");
-                let (spoiled, other) = if name == "memory_full" {
+            for (part, read_as) in [
+                ("0.5", Some(0)),
+                ("3.5", Some(3)),
+                (r#""3""#, Some(0)),
+                ("-1", Some(0)),
+                ("null", None),
+            ] {
+                let lively = lively_of(&format!(
+                    r#"{{"cpu": 28, "memory_available": 1024, "{kept}": 2, "{name}": {part}}}"#
+                ));
+                let (read, other) = if name == "memory_full" {
                     (lively.memory_full, lively.io_full)
                 } else {
                     (lively.io_full, lively.memory_full)
                 };
                 assert_eq!(
-                    (lively.cpu, lively.memory_available, spoiled, other),
-                    (28, Some(1024), None, Some(2)),
-                    "a {name} of {part} holds it to the rest of its ceiling"
+                    (lively.cpu, lively.memory_available, read, other),
+                    (28, Some(1024), read_as, Some(2)),
+                    "a {name} of {part} holds it no less, the rest of its ceiling standing"
                 );
             }
         }
+        let before = crate::lines::said().len();
+        assert_eq!(
+            lively_of(r#"{"cpu": 28.0, "memory_available": 8e9, "io_full": 1.0}"#),
+            Lively {
+                cpu: 28,
+                memory_available: Some(8_000_000_000),
+                memory_full: None,
+                io_full: Some(1),
+                io_full_from: Vec::new(),
+            },
+            "a whole number written with a fraction reads as itself"
+        );
+        assert_eq!(crate::lines::said().len(), before, "without a word");
     }
 
     #[test]

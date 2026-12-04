@@ -3162,6 +3162,98 @@ pub(crate) mod tests {
         }
     }
 
+    // Read part by part, a misshapen part holds a machine to no less than
+    // the figure it says, or than the one meant where it says none, and
+    // keeps the rest of its ceiling: whatever its room, it is past
+    // wherever the ceiling it meant would be.
+    #[test]
+    fn a_misshapen_part_of_a_ceiling_never_loosens_it() {
+        use serde_json::json;
+        let well = json!({"cpu": 28, "memory_available": 8_000_000_000_u64,
+            "memory_full": 3, "io_full": 1});
+        let read = |said| -> Lively { serde_json::from_value(said).expect("a ceiling reads") };
+        let meant = read(well.clone());
+        // The ceiling with `part` holding nothing, so what the rest holds.
+        let without = |lively: &Lively, part: &str| {
+            let mut lively = lively.clone();
+            match part {
+                "cpu" => lively.cpu = u32::MAX,
+                "memory_available" => lively.memory_available = None,
+                "memory_full" => lively.memory_full = None,
+                _ => lively.io_full = None,
+            }
+            lively
+        };
+        // Whether `room`, with `available` bytes free, is past `most` of
+        // `part` read as the number it is, a percent under none held at
+        // none, the most any ceiling can hold.
+        let passes = |part: &str, most: f64, room: &Room, available: f64| match part {
+            "cpu" => room.cpu_minute.unwrap_or(room.pressure.cpu) > most.max(0.0),
+            "memory_available" => available < most,
+            "memory_full" => room
+                .memory_full_minute
+                .is_some_and(|full| full > most.max(0.0)),
+            _ => room.io_full_minute.is_some_and(|full| full > most.max(0.0)),
+        };
+        let mut rooms = Vec::new();
+        for cpu in [0.0, 10.0, 28.4, 28.6, 100.0] {
+            for memory in [None, Some(0.0), Some(0.4), Some(3.4), Some(10.0)] {
+                for io in [None, Some(0.0), Some(0.6), Some(1.4), Some(10.0)] {
+                    for (bytes, available) in [(0, 0.0), (29, 29.0), (8 * 10_u64.pow(9), 8e9)] {
+                        let mut room = machine("kestrel", "linux", 8, &[]).room.expect("a room");
+                        room.cpu_minute = Some(cpu);
+                        room.memory_full_minute = memory;
+                        room.io_full_minute = io;
+                        room.memory_available = bytes;
+                        rooms.push((room, available));
+                    }
+                }
+            }
+        }
+        for (part, figure) in [
+            ("cpu", 28.0),
+            ("memory_available", 8e9),
+            ("memory_full", 3.0),
+            ("io_full", 1.0),
+        ] {
+            for misshapen in [
+                json!(28.5),
+                json!(0.5),
+                json!(3.5),
+                json!(-1),
+                json!(-0.5),
+                json!(1e30),
+                json!("28"),
+                json!(true),
+                json!([28]),
+                json!({"most": 28}),
+            ] {
+                let mut said = well.clone();
+                said[part] = misshapen.clone();
+                let before = crate::lines::said().len();
+                let lively = read(said);
+                assert!(
+                    crate::lines::said().len() > before,
+                    "a {part} of {misshapen} is said on the log"
+                );
+                assert_eq!(
+                    without(&lively, part),
+                    without(&meant, part),
+                    "a {part} of {misshapen} keeps the rest of the ceiling"
+                );
+                let most = misshapen.as_f64().unwrap_or(figure);
+                for (room, available) in &rooms {
+                    let ought = past_lively(&without(&meant, part), room).is_some()
+                        || passes(part, most, room, *available);
+                    assert!(
+                        !ought || past_lively(&lively, room).is_some(),
+                        "a {part} of {misshapen} holds {room:?} no less"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_room_made_for_agents_takes_work_naming_no_worker_ahead_of_a_machine_kept_lively() {
         let kestrel = lively(

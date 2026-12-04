@@ -294,6 +294,14 @@ pub fn io_full_minute_of(cgroups: &Path, groups: &[String]) -> Option<f64> {
         .reduce(f64::max)
 }
 
+/// The share of the last minute in which every task at once of each of
+/// `groups` waited on its disks, in order; none for one that says none.
+#[must_use]
+pub fn io_full_minutes_of(cgroups: &Path, groups: &[String]) -> Vec<Option<f64>> {
+    let _ = (cgroups, groups);
+    Vec::new()
+}
+
 /// This machine's room as its own kernel says it, read from `procs`
 /// (Linux's `/proc`, or a stand-in for it) and said `at`: the pressure
 /// from `pressure/cpu`, `pressure/memory` and `pressure/io`, the memory
@@ -728,7 +736,7 @@ mod tests {
     }
 
     #[test]
-    fn disk_pressure_named_by_group_is_the_worst_of_the_groups_that_say_one() {
+    fn disk_pressure_is_read_of_each_group_named_and_none_of_one_saying_none() {
         let cgroups = tempfile::tempdir().expect("a temporary folder");
         for (group, full) in [("agents.slice", "2.20"), ("work/jobs.slice", "4.50")] {
             let folder = cgroups.path().join(group);
@@ -751,30 +759,30 @@ mod tests {
         .expect("written");
         let of = |groups: &[&str]| {
             let groups: Vec<String> = groups.iter().map(ToString::to_string).collect();
-            io_full_minute_of(cgroups.path(), &groups)
+            io_full_minutes_of(cgroups.path(), &groups)
         };
         assert_eq!(
             of(&["agents.slice", "work/jobs.slice"]),
-            Some(4.5),
-            "the worst of the groups named, never one not named"
+            [Some(2.2), Some(4.5)],
+            "each group named, in order, never one not named"
         );
         assert_eq!(
             of(&["agents.slice", "gone.slice"]),
-            Some(2.2),
-            "a group saying none is passed over"
+            [Some(2.2), None],
+            "and none for a group saying none, so its reader knows which"
         );
-        assert_eq!(of(&["gone.slice"]), None, "and none saying one says none");
-        assert_eq!(of(&[]), None, "as no group named does");
+        assert_eq!(of(&[]), [], "and nothing of no group named");
         fs::create_dir_all(cgroups.path().join("agents.slice").join("inner"))
             .expect("a group within");
         assert_eq!(
             of(&[
                 "agents.slice/inner/../../guard.service",
                 "/guard.service",
-                ""
+                "",
+                "."
             ]),
-            None,
-            "a path climbing out, rooted elsewhere or empty is none of them"
+            [None, None, None, None],
+            "a path climbing out, rooted elsewhere, empty or the root's own says none"
         );
     }
 }
