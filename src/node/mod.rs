@@ -35863,8 +35863,10 @@ esac
     // A start carrying a zone, on a room cutting it a tree, needs none of
     // the folders its asker named: the cut gives it the tree it works in,
     // so where the asker's folder isn't there it begins at home and the
-    // cut takes it into the tree (WCJQSG 1b1dd437). One carrying no zone,
-    // or on a room cutting none, is still refused the folder it lacks.
+    // cut takes it into the tree (WCJQSG 1b1dd437), and where it is there
+    // begins in it. One carrying no zone, or on a room cutting none, is
+    // still refused the folder it lacks, and the strict fence's own needs
+    // of a folder stand.
     #[tokio::test]
     async fn a_zoned_start_needs_no_folder_where_its_tree_is_cut() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -35903,6 +35905,18 @@ esac
             words.contains(&*cut.display().to_string()) && words.contains("areas/rows"),
             "and its tree is cut for its zone: {words}"
         );
+        let there = Start {
+            folder: Some(dir.path().to_owned()),
+            ..zoned(Some("areas/rows"))
+        };
+        match link.relayed("tern", there).await {
+            Ok(Response::Started(started)) => assert_eq!(
+                started.folder,
+                dir.path(),
+                "one whose folder is there begins in it"
+            ),
+            other => panic!("a zoned start whose folder is there starts: {other:?}"),
+        }
         refused(
             link.relayed("tern", zoned(None)).await,
             "one carrying no zone",
@@ -35911,6 +35925,7 @@ esac
             link.relayed("tern", zoned(Some("../outside"))).await,
             "one whose zone no tree is cut for",
         );
+        a_cut_tree_leaves_what_the_strict_fence_needs_of_a_folder().await;
     }
 
     // Where pi fences itself no launcher runs a start, so it runs as the
@@ -35968,6 +35983,76 @@ esac
             words.contains("FENCED=strict") && words.contains(&*cut.display().to_string()),
             "where its launcher runs it, a tree is cut within that: {words}"
         );
+    }
+
+    // A cut tree frees a start of only the folder its asker named: the
+    // strict fence's launcher won't let a command write home, so a zoned
+    // start within it is still refused a home to begin in, since were its
+    // cut to fail it would begin there and die (9R6RA6); where pi fences
+    // itself no tree is cut, so a strict start is still refused the
+    // folder it lacks; and one naming a folder there begins in it. Each
+    // holds on main as well, so the test of the lift checks them.
+    async fn a_cut_tree_leaves_what_the_strict_fence_needs_of_a_folder() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        runs_commands(&mut link, dir.path());
+        link.client = i32::try_from(std::process::id()).ok();
+        let mut said = crate::declared::read(&link.declared).expect("it declares");
+        said.trees = Some(crate::declared::Trees {
+            cut: dir.path().join("cut"),
+        });
+        fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+        let gone = dir.path().join("gone");
+        let zoned = |folder: Option<&Path>| Start {
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Default,
+                }),
+                ..work(vec![Need::Machine("skiff".to_owned())])
+            },
+            folder: folder.map(Path::to_owned),
+            strict: true,
+            zone: Some(PathBuf::from("areas/rows")),
+            ..unfenced_pi(Vec::new(), None)
+        };
+        link.fences_held = true;
+        match link.relayed("tern", zoned(None)).await {
+            Err(why) => assert!(
+                why.contains(start::AT_HOME_STRICTLY),
+                "within the strict fence, one naming no folder is refused home: {why}"
+            ),
+            other => panic!("one naming no folder is refused: {other:?}"),
+        }
+        match link.relayed("tern", zoned(Some(&gone))).await {
+            Err(why) => assert!(
+                start::lacks_folder(&why, "skiff", &gone),
+                "and one naming a folder it lacks is refused that folder: {why}"
+            ),
+            other => panic!("one naming a folder it lacks is refused: {other:?}"),
+        }
+        match link.relayed("tern", zoned(Some(dir.path()))).await {
+            Ok(Response::Started(started)) => assert_eq!(
+                started.folder,
+                dir.path(),
+                "one naming a folder there begins in it, where its cut runs"
+            ),
+            other => panic!("one naming a folder there starts: {other:?}"),
+        }
+        let words = fs::read_to_string(dir.path().join("given")).expect("its words");
+        assert!(
+            words.contains(&*dir.path().join("cut").display().to_string()),
+            "so a tree is cut for starts within the fence here: {words}"
+        );
+        link.fences_held = false;
+        match link.relayed("tern", zoned(Some(&gone))).await {
+            Err(why) => assert!(
+                start::lacks_folder(&why, "skiff", &gone),
+                "where pi fences itself no tree is cut, so it lacks its folder: {why}"
+            ),
+            other => panic!("where pi fences itself it is refused: {other:?}"),
+        }
     }
 
     // A room declaring no launcher for its agent fence has nowhere to
