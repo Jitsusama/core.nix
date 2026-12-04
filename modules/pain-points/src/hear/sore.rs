@@ -1321,6 +1321,7 @@ mod tests {
             "this is a pain in the ass",
             "this can be a pain in the ass",
             "something can be a pain in the ass",
+            "agent code can be a pain in the ass",
             "your fixes can be a pain in the ass",
             "working with you can be a pain in the ass",
             "can be a pain in the ass",
