@@ -2390,19 +2390,20 @@ def layings(reports: list[str]) -> list[dict[str, int]]:
     return [laid for laid in map(laid_ahead, tries) if laid]
 
 
-def laid_after(shell: Shell, first: str, since: int, *places: str) -> dict[str, int]:
-    """Wait until the shell has laid each of the places ahead after it reports `first`.
+def laid_since(shell: Shell, since: int, *places: str) -> dict[str, int]:
+    """Wait until the shell has laid each of the places ahead since the mark.
 
     Over however many tries that takes: the notices' daemon may tell a row after the try its
-    coming asked for, and the telling asks for another. No place may be laid twice.
+    coming asked for, and the telling asks for another. Every try since the mark is read each
+    time, so one that laid a place before the wait began counts. No place may be laid twice.
     """
-    seen: set[str] = set()
 
-    def all_laid(rest: str) -> bool:
-        seen.update(laid_ahead(rest))
+    def all_laid(_: str) -> bool:
+        seen = {place for laid in layings(shell.said_since(since)[0]) for place in laid}
         return seen.issuperset(places)
 
-    said = layings(shell.reported_after(first, LAID_AHEAD, all_laid, since))
+    shell.reported(LAID_AHEAD, all_laid, since)
+    said = layings(shell.said_since(since)[0])
     twice = [place for place in places if sum(place in laid for laid in said) > 1]
     assert not twice, f"{twice} laid ahead more than once since the shell started: {said}"
     return {place: rows for laid in said for place, rows in laid.items()}
@@ -2419,14 +2420,15 @@ def test_a_notice_come_to_a_shut_launcher_is_laid_before_super_n_opens_it(shell:
     leads to are laid, those on screen and the notices' own. Laid, the card still holds home,
     nothing has opened, and Super+N then draws it from what was kept. The start's own try, with
     none on screen, lays none of those: it may lay the notices' own place on notices past,
-    which the cases before this one leave, and then Knot's try owes that place nothing. Once
-    each is laid a notice come after owes no try, which the shell says, so nothing is waited
-    out by the clock. Each mark is taken before its notice is sent and the tries read after
-    the shell says it shows, since a try comes half a second after that and a held test
-    process marking then could wait for one already made.
+    which the cases before this one leave, and then Knot's try owes that place nothing, so
+    the tries are read from where this shell's log begins. Once each is laid a notice come
+    after owes no try: the shell says each ask for one, and none is said from Ruff's coming
+    through an opening and its close, which asks too. Nothing is waited out by the clock, and
+    each mark is taken before what it reads is made, since a try comes half a second after a
+    notice shows and a held test process marking then could wait for one already made.
     """
-    started = shell.mark()
     shell.restart()
+    started = shell.launched
     shell.unshared()
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     launcher_on_niri.warmed(shell)
@@ -2437,7 +2439,8 @@ def test_a_notice_come_to_a_shut_launcher_is_laid_before_super_n_opens_it(shell:
     timed = latest(openings(shell))
     since = shell.mark()
     shell.as_account("notify-send --expire-time=60000 'Knot' 'on screen'")
-    laid = laid_after(shell, "shows card Knot", since, *({"onScreen", "notices"} - early))
+    shell.reported("shows card Knot", lambda rest: rest == "", since)
+    laid = laid_since(shell, started, "onScreen", "notices")
     unmade = [place for place, rows in laid.items() if rows < 1]
     assert not unmade, f"{unmade} said laid ahead with no row made for the notice: {laid}"
     shown = shell.showing()
@@ -2460,8 +2463,9 @@ def test_a_notice_come_to_a_shut_launcher_is_laid_before_super_n_opens_it(shell:
     shell.launcher_ready()
     shell.close_launcher()
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
-    relaid = layings(shell.said_since(again)[0])
-    assert not relaid, f"a place laid ahead once was laid again for a notice come since: {relaid}"
+    since_ruff = shell.said_since(again)[0]
+    owed = "laying ahead asked" in since_ruff or layings(since_ruff)
+    assert not owed, f"a notice come with each place laid ahead still owed a try: {since_ruff}"
     shell.as_account("qs ipc call notices putAway")
     shell.notices_gone()
 
@@ -2490,6 +2494,11 @@ def test_a_notice_come_to_an_open_launcher_is_laid_once_it_shuts(shell: Shell) -
         "shows card Godwit", "laying ahead put off", lambda rest: rest == "", since
     )
     assert not layings(tries), f"a notice's row was laid ahead under an open card: {tries}"
+    # Why is in the journal, where a late first laying is looked into: once, so read from the
+    # shell's start, as the start's own try may have found this card up too.
+    noted = launcher_on_niri.logged_since(shell, shell.launched)
+    why = "launcher: laying ahead put off, the card is up"
+    assert why in noted, f"the journal never said {why!r}:\n{shell.tail()}"
     with shell.told("parted copied"):
         shell.send_key("ret")
     shell.reported(LAID_AHEAD, lambda rest: laid_ahead(rest).get("onScreen", 0) >= 1, since)

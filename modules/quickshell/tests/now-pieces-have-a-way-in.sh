@@ -55,7 +55,7 @@ done
 for file in "$1"/[A-Z]*.qml; do
   awk -v name="$(basename "$file")" '
     BEGIN {
-      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays:[^,}]*|stays[ \t]*[,}]"
+      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays[ \t]*:[^,{}]*|stays[ \t]*[,}]"
       said = said "|run:[ \t]*(function[ \t]*[A-Za-z0-9_]*[ \t]*)?\\(\\)|run\\(\\)|run[ \t]*[:(]"
       said = said "|launcher\\??\\.into\\([^)]*\\)"
     }
@@ -106,7 +106,7 @@ for file in "$1"/[A-Z]*.qml; do
           # ended it still closes its frame.
           if (token ~ /\}$/) { line = "}" line; before = "" }
           gsub(/[ \t]+$/, "", token)
-          if (token !~ /^stays:[ \t]*false$/) stays[depth] = 1
+          if (token !~ /^stays[ \t]*:[ \t]*false$/) stays[depth] = 1
         } else if (token ~ /^run/) {
           # The longest reading wins, so one ending in () takes nothing.
           if (token !~ /\(\)$/) given[depth] = NR

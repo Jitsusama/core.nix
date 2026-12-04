@@ -489,7 +489,9 @@ class Shell:
                 if said.startswith(prefix) and test(said[len(prefix) :]):
                     return after[: at + 1]
             time.sleep(POLL)
-        failed = f"the shell never reported {prefix!r} as wanted after {first!r}:\n{self.tail()}"
+        came = first in self.said_since(since)[0]
+        missed = f"{prefix!r} as wanted after {first!r}" if came else f"{first!r} at all"
+        failed = f"the shell never reported {missed}:\n{self.tail()}"
         raise AssertionError(failed)
 
     @contextlib.contextmanager

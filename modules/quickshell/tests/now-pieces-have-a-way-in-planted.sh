@@ -1,17 +1,19 @@
 # shellcheck shell=bash
-# Sees now-pieces-have-a-way-in.sh name each of eleven pieces planted
-# with a miss and pass a twelfth whose acts are right in shapes the pieces
+# Sees now-pieces-have-a-way-in.sh name each of twelve pieces planted
+# with a miss and pass a thirteenth whose acts are right in shapes the pieces
 # don't write yet. The misses: a piece that shows a line with no way in
 # at all (Bare), which is the rule's first half; an act that stays, said
 # above its run past a chord's braces (Stays), under it (Under), short
-# with no value (Short) or as false or something else (Either); one saying
+# with no value (Short), with a space before its colon (Spaced) or as
+# false or something else (Either); one saying
 # no place, its run an arrow (Unsaid) or a method (Method); one whose run
 # goes into another place, named in a function's body (Elsewhere), through
 # an optional chain in single quotes (Chained) or as the second of two it
 # names (Second); and one whose run is a function of the piece's own and
 # whose stays isn't written as true (Referred). The one planted right
 # holds an act that takes nothing and calls another thing's `run`, which
-# is no run of its own. Each is named for the miss it was planted with,
+# is no run of its own, one with a field whose name ends in run, and one
+# that may stay, said short as its braces end. Each is named for the miss it was planted with,
 # so one caught for another miss fails too. A rule that passed the pieces
 # as they stand could as well be reading none of them.
 # usage: now-pieces-have-a-way-in-planted.sh <now-pieces-have-a-way-in.sh>
@@ -115,6 +117,16 @@ Piece {
     }]
 }
 EOF
+cat > "$work/planted/Spaced.qml" <<'EOF'
+Piece {
+    active: true
+    actions: [{
+        stays : true,
+        into: "notices",
+        run: shell => shell.launcher.into("notices")
+    }]
+}
+EOF
 cat > "$work/planted/Second.qml" <<'EOF'
 Piece {
     active: true
@@ -145,10 +157,11 @@ Piece {
         run: ({ launcher }) => launcher?.into('forYou')
     }, {
         name: "Clear",
+        overrun: 3,
         run: function () {
             Quiet.clear();
         }
-    }]
+    }, { name: "Hold", run: () => Quiet.hold(), stays }]
     function show(shell) {
         shell.launcher.into("bluetooth");
     }
@@ -161,9 +174,9 @@ if bash "$held" "$work/planted" 2> "$work/said"; then
 fi
 named=$(cut -d ' ' -f 1 "$work/said" | sort -u | tr '\n' ' ')
 wrong="Bare.qml Chained.qml Either.qml Elsewhere.qml Method.qml Referred.qml Second.qml "
-wrong+="Short.qml Stays.qml Under.qml Unsaid.qml "
+wrong+="Short.qml Spaced.qml Stays.qml Under.qml Unsaid.qml "
 if [[ $named != "$wrong" ]]; then
-  echo "of the planted pieces, these failed rather than the eleven planted wrong: $named" >&2
+  echo "of the planted pieces, these failed rather than the twelve planted wrong: $named" >&2
   cat "$work/said" >&2
   exit 1
 fi
@@ -179,6 +192,7 @@ declare -A miss=(
   [Referred.qml]="says stays"
   [Second.qml]="says into notices where its run goes into forYou too"
   [Short.qml]="says stays"
+  [Spaced.qml]="says stays"
   [Stays.qml]="says stays"
   [Under.qml]="says stays"
   [Unsaid.qml]="says no into"

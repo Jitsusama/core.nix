@@ -12956,19 +12956,20 @@ Scope {
     // Asked as the pass that keeps the places ends, as the card is drawn
     // ahead and as it falls clear too, each of which leaves it shut.
     function ledSoon() {
-        if (!ledDue)
+        const asked = Wanted.ledAsk({ due: ledDue, running: ledAhead.running,
+            askedAt: ledAskedAt }, KeyTimes.now());
+        ledAskedAt = asked.askedAt;
+        if (!asked.restarts)
             return;
-        const now = KeyTimes.now();
-        if (!ledAhead.running)
-            ledAskedAt = now;
-        if (Wanted.ledRestarts(ledAskedAt, now))
-            ledAhead.restart();
+        // Said, so a test holds that what owes no try asks for none.
+        Report.say("laying ahead asked");
+        ledAhead.restart();
     }
     // When the try now waited for was first asked.
     property real ledAskedAt: 0
     // Half a second on, so what came is drawn first and the notices'
     // daemon has said its rows, and a second one in that time waits its
-    // half second from there, though not for ever (Wanted.ledRestarts).
+    // half second from there, though not for ever (Wanted.ledAsk).
     Timer {
         id: ledAhead
 

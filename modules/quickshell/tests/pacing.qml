@@ -1004,13 +1004,39 @@ QtObject {
             Wanted.ledAllLaid([{ laid: true }, { laid: false }]), false);
         check(failures, "with each laid it owes none",
             Wanted.ledAllLaid([{ laid: true }, { laid: true }]), true);
+        // Whatever puts a laying off has a reason to say, so the journal's
+        // line never ends on none.
+        const unsaid = [];
+        for (const warmed of [true, false]) {
+            for (const shut of [true, false]) {
+                for (const homeHeld of [true, false]) {
+                    const stands = Object.assign({}, ledCard, { warmed, shut, homeHeld });
+                    if (Wanted.laidAhead(stands).later && Wanted.laidAheadWaits(stands) === "")
+                        unsaid.push(JSON.stringify([warmed, shut, homeHeld]));
+                }
+            }
+        }
+        check(failures, "every laying put off says what it waits on", unsaid.join(" "), "");
         // A run of notices is laid within two seconds and a half of its
         // first, not when it goes quiet: an ask after that leaves the try
-        // already waited for to run.
-        check(failures, "an ask soon after the first starts the half second afresh",
-            Wanted.ledRestarts(1000, 2999), true);
-        check(failures, "one two seconds after it leaves the try to run",
-            Wanted.ledRestarts(1000, 3000), false);
+        // already waited for to run. Asks come here every 300 ms from
+        // 1000, a try waited for after the first.
+        const asks = [];
+        let ledAsked = 0;
+        for (let at = 1000; at <= 3300; at += 300) {
+            const asked = Wanted.ledAsk({ due: true, running: at > 1000, askedAt: ledAsked }, at);
+            ledAsked = asked.askedAt;
+            asks.push(asked.restarts ? 1 : 0);
+        }
+        check(failures, "asks soon after the first start the half second afresh, later ones not",
+            asks.join(""), "11111110");
+        check(failures, "and each is held against the first ask's time", ledAsked, 1000);
+        check(failures, "an ask with no try waited for is a first one, whenever the last was",
+            JSON.stringify(Wanted.ledAsk({ due: true, running: false, askedAt: 1000 }, 9000)),
+            JSON.stringify({ askedAt: 9000, restarts: true }));
+        check(failures, "an ask with no try owed starts none",
+            JSON.stringify(Wanted.ledAsk({ due: false, running: false, askedAt: 1000 }, 1200)),
+            JSON.stringify({ askedAt: 1000, restarts: false }));
         // A share begun while an opening shows what it kept, before its fill or
         // before home is found after it, fills it in or finds home at once, so
         // the rows from before the share go as it begins, not up to half a

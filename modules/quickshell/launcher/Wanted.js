@@ -288,15 +288,23 @@ function ledAllLaid(places) {
     return places.every(place => place.laid === true);
 }
 
-// Whether an ask for a try starts its half second afresh: only within
-// `LED_LATEST` ms of the first ask a try still answers (`askedAt`), so a
-// run of notices closer together than the half second, a chat program
-// catching up after a resume, is laid within that of its first and not
-// when it goes quiet, which is when Super+N is likeliest pressed.
+// What an ask for a try does, given whether one is owed (`due`), whether
+// one is waited for (`running`) and when that one was first asked
+// (`askedAt`): whether it starts the half second afresh, and the first
+// ask's time to keep. It starts it only within `LED_LATEST` ms of the
+// first ask the waiting try answers, so a run of notices closer together
+// than the half second, a chat program catching up after a resume, is
+// laid within that of its first and not when it goes quiet, which is
+// when Super+N is likeliest pressed. An ask with no try waiting is a
+// first one.
 const LED_LATEST = 2000;
 
-function ledRestarts(askedAt, now) {
-    return now - askedAt < LED_LATEST;
+function ledAsk(ask, now) {
+    if (!ask.due) {
+        return { askedAt: ask.askedAt, restarts: false };
+    }
+    const askedAt = ask.running ? ask.askedAt : now;
+    return { askedAt, restarts: now - askedAt < LED_LATEST };
 }
 
 // Whether what a led place lists holds a notice's row, which is what it's
