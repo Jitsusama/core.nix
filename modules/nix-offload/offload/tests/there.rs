@@ -44,8 +44,11 @@ fn wants_of(dir: &Path) -> PathBuf {
 /// fetched each but those the `refuses-fetch` file names, a line each.
 /// Asked for a base's kept checks, it prints the `kept-checks-<host>` file,
 /// and for what its VM tests read, `kept-reads-<host>`, or ends 1 without
-/// one, and given either to keep, it adds it to `took-kept-<host>`; none
-/// of these counts as a run. Asked to list what it keeps, it prints the
+/// one, and given either to keep, it adds it to `took-kept-<host>`,
+/// unpacked when it came packed, and marks `took-packed-<host>`. Asked
+/// whether it holds a kept record, it does when `holds-kept-<host>` is
+/// there, and whom it was asked of goes in `asked-holding`. None of these
+/// counts as a run. Asked to list what it keeps, it prints the
 /// `kept-listing-<host>` file, or ends 1 without one, counting no run.
 const SSH: &str = r#"#!/bin/sh
 here=$(dirname "$0")
@@ -81,8 +84,19 @@ case "$2" in
   # to the other. Asked after a run, so it's kept apart from it.
   *changed-checks/*.copying*)
     [ -f "$here/unreached-$1" ] && exit 255
-    cat >> "$here/took-kept-$1"
+    case "$2" in
+      *"gzip -dc"*) : > "$here/took-packed-$1"
+        gzip -dc >> "$here/took-kept-$1" ;;
+      *) cat >> "$here/took-kept-$1" ;;
+    esac
     exit 0 ;;
+  # Whether a builder holds a kept record already, asked before one is
+  # copied up to it, so it's kept apart from a run.
+  *"test -s \""*/changed-checks/*)
+    [ -f "$here/unreached-$1" ] && exit 255
+    printf '%s\n' "$1" >> "$here/asked-holding"
+    [ -f "$here/holds-kept-$1" ]
+    exit ;;
   *"cat \""*/changed-checks/*.alone.reads.json\"*)
     [ -f "$here/unreached-$1" ] && exit 255
     [ -f "$here/kept-alone-$1" ] || exit 1
@@ -4636,8 +4650,38 @@ fn a_changed_run_gives_the_other_lent_builder_the_checks_its_base_kept() {
         !changed.bin.join("took-kept-nix-offload-more").exists(),
         "the keeper was given its own checks back"
     );
+    assert!(
+        changed.bin.join("took-packed-nix-offload").exists(),
+        "the kept checks went up plain, not packed"
+    );
     let asked = changed.asked();
     assert_eq!(asked.len(), 1, "the copy was sent as a run: {asked:?}");
+}
+
+#[test]
+fn the_checks_a_base_kept_go_to_no_builder_holding_them() {
+    // On 4 December each keep sent about 4 MB up the home line to every
+    // builder, even those that held the record already.
+    let changed = Changed::new();
+    let more = changed.second();
+    fs::write(changed.bin.join("kept-nix-offload-more"), &changed.head).unwrap();
+    fs::write(
+        changed.bin.join("kept-checks-nix-offload-more"),
+        "{\"a\":\"x\"}",
+    )
+    .unwrap();
+    fs::write(changed.bin.join("holds-kept-nix-offload"), "").unwrap();
+    let (ran, _) = changed.run_beside(&["--name-only", "--system", "x86_64-linux"], &more);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let holding = fs::read_to_string(changed.bin.join("asked-holding")).unwrap_or_default();
+    assert!(
+        holding.lines().any(|host| host == "nix-offload"),
+        "the other builder wasn't asked whether it held the record: {holding:?}"
+    );
+    assert!(
+        !changed.bin.join("took-kept-nix-offload").exists(),
+        "a builder holding the kept checks was sent them again"
+    );
 }
 
 #[test]

@@ -180,10 +180,8 @@ fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
 #[test]
 fn a_kept_record_goes_up_packed_and_never_to_a_builder_holding_it() {
     let home = tempfile::tempdir().expect("no folder for a home");
-    let record = format!(
-        "{{\"checks\":[{}]}}",
-        ["\"/nix/store/aaa-a-check.drv\""; 2000].join(",")
-    );
+    let checks: Vec<&str> = std::iter::repeat_n("\"/nix/store/aaa-a-check.drv\"", 2000).collect();
+    let record = format!("{{\"checks\":[{}]}}", checks.join(","));
     let pack = packed(record.as_bytes()).expect("gzip didn't pack a record");
     assert!(
         pack.len() * 10 < record.len(),

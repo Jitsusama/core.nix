@@ -86,11 +86,12 @@ pub fn taking_kept_packed(base: &str, system: &str, record: &str, bytes: usize) 
 /// What a lent builder is asked to learn whether it holds `base`'s kept
 /// `record` already, ending 0 when it does, so a copy it would only
 /// refuse is never sent up to it: a keep sent again after one builder
-/// failed to take it sent every other builder the record anew. None as
-/// [`reading_kept`] gives none.
+/// failed to take it sent every other builder the record anew. An empty
+/// file holds nothing, so it's asked with `test -s`, and the take's own
+/// `test -e` keeps what it finds. None as [`reading_kept`] gives none.
 pub fn holding_kept(base: &str, system: &str, record: &str) -> Option<String> {
     let kept = kept_record(base, system, record)?;
-    Some(format!("test -e \"{kept}\""))
+    Some(format!("test -s \"{kept}\""))
 }
 
 /// `record` packed by gzip, for [`taking_kept_packed`] to unpack, or none
