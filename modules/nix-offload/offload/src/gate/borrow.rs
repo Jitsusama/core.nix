@@ -8,17 +8,22 @@
 //! `handover/lends/<id>/`; shares the quest and has mycelium start
 //! `nix-offload lend` on the machine named, by `--on`, or
 //! `nix-offload/gates-on` under XDG's config folder, as `ask` finds it; and
-//! waits for `result.json` to come back beside it (`lend.rs`). With a
+//! waits for `result.json` to come back beside it (`lend.rs`). A session
+//! on a lent machine, which is told `MYCELIUM_WORKER_SOCKET` and has no
+//! node socket of its own, asks its node there instead, which relays the
+//! lend to the machine that made it, already holding the quest. With a
 //! builder lent, COMMAND runs with `NIX_CONFIG` naming it as a builder,
 //! and `NIX_OFFLOAD_BORROWED` as a store to build on directly, for a Nix
 //! whose daemon doesn't take this account's builders. The key goes when
 //! COMMAND ends, and the builder once it's been idle a quarter of an hour.
 
 use std::env;
+use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::fs;
-use std::io::Read;
+use std::io::{self, BufRead, BufReader, Read, Write as _};
 use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -26,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use terminal_kit::{Exit, Failure};
 
-use super::ask::{configured_machine, failed, started_in, starting};
+use super::ask::{Said, configured_machine, failed, failed_by, judged, started_in, starting};
 use super::lend::{LONGEST_HOURS, Lent, Loan, Outcome, Size};
 use super::{LENDS, REQUEST, RESULT};
 
@@ -36,6 +41,12 @@ use super::{LENDS, REQUEST, RESULT};
 const LONGEST: Duration = Duration::from_mins(40);
 /// How often it looks for the result.
 const LOOKING: Duration = Duration::from_secs(5);
+/// How long a worker's node may take to answer a lend it relays: its
+/// link waits 90 s for the machine that made it, and a little past that.
+const WORKER_ANSWERS_WITHIN: Duration = Duration::from_mins(3);
+/// What a lend asked of a worker's node names as the lender where neither
+/// `--on` nor the configuration names one: its node knows it.
+const MAKER: &str = "the machine that made this one";
 /// What a call asked wrongly is told to type.
 const HELP: &str = "nix-offload borrow --help";
 
@@ -200,8 +211,40 @@ fn lending(quest: &str, on: &str, id: &str, folder: &Path) -> Vec<String> {
     starting(on, folder, &["nix-offload", "lend", quest, id])
 }
 
-/// The builder `asked` wants, lent by `on`, or why not, already said.
-fn borrowed(asked: &Asked, on: &str, id: &str, key: String) -> Result<Lent, Failure> {
+/// The worker socket `told` names, where it names an absolute one: a
+/// session on a lent machine is told it, and asks its node there.
+fn worker_socket(told: Option<OsString>) -> Option<PathBuf> {
+    told.map(PathBuf::from)
+        .filter(|socket| socket.is_absolute())
+}
+
+/// Lend `id` of `quest` asked of the worker's node at `socket`, which
+/// relays it to the machine that made this one, exactly as that machine's
+/// gate admits it, and answers one line as it does; or why not.
+fn asked_of_worker(socket: &Path, quest: &str, id: &str) -> Result<(), Said> {
+    let failed = |error: io::Error| Said::Failed(format!("{}: {error}", socket.display()));
+    let mut stream = UnixStream::connect(socket).map_err(failed)?;
+    stream
+        .set_read_timeout(Some(WORKER_ANSWERS_WITHIN))
+        .map_err(failed)?;
+    let ask = serde_json::json!({"Lend": {"quest": quest, "id": id}});
+    writeln!(stream, "{ask}").map_err(failed)?;
+    let mut said = String::new();
+    BufReader::new(stream)
+        .read_line(&mut said)
+        .map_err(failed)?;
+    eprint!("{said}");
+    judged(false, &said, "the worker socket hung up without an answer")
+}
+
+/// The builder `asked` wants, lent by `on`, asked of the worker's node at
+/// `worker` where there is one, or why not, already said.
+fn borrowed(
+    asked: &Asked,
+    (on, worker): (&str, Option<&Path>),
+    id: &str,
+    key: String,
+) -> Result<Lent, Failure> {
     let Some(folder) = super::scratches().map(|root| root.join(&asked.quest).join(LENDS).join(id))
     else {
         return Err(failed(
@@ -228,13 +271,26 @@ fn borrowed(asked: &Asked, on: &str, id: &str, key: String) -> Result<Lent, Fail
                 "Check the quest's scratch folder.",
             )
         })?;
-    started_in(
-        &asked.quest,
-        on,
-        &folder,
-        &lending(&asked.quest, on, id, &folder),
-        "borrow couldn't ask for a builder",
-    )?;
+    let what = "borrow couldn't ask for a builder";
+    match worker {
+        // Its node relays the lend to the machine that made this one,
+        // which gave it the quest, so nothing is shared, and the start
+        // names no folder, since that machine's gate refuses one.
+        Some(socket) => asked_of_worker(socket, &asked.quest, id).map_err(|said| {
+            failed_by(
+                said,
+                what,
+                "Check `mycelium machines` reaches the machine that made this one.",
+            )
+        })?,
+        None => started_in(
+            &asked.quest,
+            on,
+            &folder,
+            &lending(&asked.quest, on, id, &folder),
+            what,
+        )?,
+    }
     eprintln!(
         "nix-offload: asked {on} for a {} builder; waiting for it",
         asked.size.word()
@@ -267,7 +323,13 @@ pub fn borrow(arguments: &[String]) -> Result<(), Failure> {
     })?;
     // The machine that gates is the one that lends: both need the keys a
     // worker hasn't.
-    let Some(on) = asked.on.clone().or_else(configured_machine) else {
+    let worker = worker_socket(env::var_os("MYCELIUM_WORKER_SOCKET"));
+    let on = asked
+        .on
+        .clone()
+        .or_else(configured_machine)
+        .or_else(|| worker.as_ref().map(|_| MAKER.to_owned()));
+    let Some(on) = on else {
         return Err(failed(
             Exit::Config,
             "borrow doesn't know which machine lends",
@@ -279,7 +341,7 @@ pub fn borrow(arguments: &[String]) -> Result<(), Failure> {
         new_id().map_err(|why| Failure::new(Exit::Bug, "borrow can't make an id").because(why))?;
     let (keys, public) = Keys::made(&id)
         .map_err(|why| Failure::new(Exit::Bug, "borrow can't make a key").because(why))?;
-    let lent = borrowed(&asked, &on, &id, public)?;
+    let lent = borrowed(&asked, (&on, worker.as_deref()), &id, public)?;
     let (Some(line), Some(store)) = (
         machines_line(&lent, &keys.private()),
         store(&lent, &keys.private()),

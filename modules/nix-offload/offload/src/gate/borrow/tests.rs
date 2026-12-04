@@ -114,6 +114,97 @@ fn a_lends_id_is_forty_lowercase_hex_digits_and_new_each_time() {
     assert_ne!(one, two);
 }
 
+// A session on a lent machine has no node socket, so its first borrow on
+// 4 December asked a start nothing could carry; it's told its worker
+// socket instead, and asks there.
+#[test]
+fn a_session_told_an_absolute_worker_socket_asks_there() {
+    for (told, socket) in [
+        (
+            Some("/var/lib/node/worker.sock"),
+            Some("/var/lib/node/worker.sock"),
+        ),
+        (Some("node/worker.sock"), None),
+        (Some(""), None),
+        (None, None),
+    ] {
+        assert_eq!(
+            worker_socket(told.map(OsString::from)),
+            socket.map(PathBuf::from),
+            "a worker socket told as {told:?} chose the wrong road"
+        );
+    }
+}
+
+/// A stand-in worker socket in `dir` that answers the one ask it takes
+/// with `answer`, or hangs up where that's empty, handing back the ask.
+fn worker_answering(dir: &Path, answer: &'static str) -> (PathBuf, thread::JoinHandle<String>) {
+    let socket = dir.join("worker.sock");
+    let listening = std::os::unix::net::UnixListener::bind(&socket).expect("the socket binds");
+    let answering = thread::spawn(move || {
+        let (stream, _) = listening.accept().expect("the borrow connects");
+        let mut asked = String::new();
+        BufReader::new(&stream)
+            .read_line(&mut asked)
+            .expect("the ask is read");
+        if !answer.is_empty() {
+            writeln!(&stream, "{answer}").expect("the answer is written");
+        }
+        asked
+    });
+    (socket, answering)
+}
+
+#[test]
+fn a_lend_asked_of_a_worker_s_node_names_its_quest_and_id_alone() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let started = r#"{"Ok":{"Started":{"machine":"kestrel","held":"lend-0123456789ab"}}}"#;
+    let (socket, answering) = worker_answering(dir.path(), started);
+    let id = "0123456789abcdef0123456789abcdef01234567";
+    assert_eq!(
+        asked_of_worker(&socket, "QEST-20261115-ABC123", id),
+        Ok(()),
+        "a lend its node started is asked"
+    );
+    let asked: serde_json::Value =
+        serde_json::from_str(&answering.join().expect("the stand-in")).expect("a line of JSON");
+    assert_eq!(
+        asked,
+        serde_json::json!({"Lend": {"quest": "QEST-20261115-ABC123", "id": id}}),
+        "the ask names the quest and the id and nothing else"
+    );
+}
+
+#[test]
+fn a_worker_s_node_s_no_is_a_refusal_and_its_silence_a_failure() {
+    let id = "0123456789abcdef0123456789abcdef01234567";
+    for (answer, judged) in [
+        (
+            r#"{"Err":"kestrel: busy"}"#,
+            Err(Said::Refused("kestrel: busy".to_owned())),
+        ),
+        (
+            r#"{"Err":"kestrel didn't answer within 90s"}"#,
+            Err(Said::Failed("kestrel didn't answer within 90s".to_owned())),
+        ),
+        (
+            "",
+            Err(Said::Failed(
+                "the worker socket hung up without an answer".to_owned(),
+            )),
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (socket, answering) = worker_answering(dir.path(), answer);
+        assert_eq!(
+            asked_of_worker(&socket, "QEST-20261115-ABC123", id),
+            judged,
+            "a worker's node answering {answer:?} was misread"
+        );
+        answering.join().expect("the stand-in");
+    }
+}
+
 #[test]
 fn a_lends_result_is_read_only_once_it_is_its_own() {
     let dir = tempfile::tempdir().expect("a folder");
