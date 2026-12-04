@@ -334,6 +334,68 @@ async fn a_worker_is_present_and_speaks_within_its_reach_through_the_node() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
+// Refused a presence because the session's file said it was another's,
+// a connection went on holding the session, and speaking as it, though
+// the store no longer stood in for it: the node's holding and the
+// store's had parted. The refusal ends the hold, as the connection's
+// close would, and its next presence is judged as a first one.
+#[tokio::test]
+async fn a_presence_refused_as_anothers_ends_the_hold_until_its_next_is_taken() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let said = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        let mut sent = 0;
+        let mut send = |present: &mut Client| {
+            sent += 1;
+            let now = jiff::Timestamp::now().as_millisecond() + sent;
+            present.ask(&json!({"Send": {"message": message(now, &["@P9R1KI"], "fyi")}}))
+        };
+        assert!(send(&mut present)["Ok"].is_object(), "it speaks while held");
+
+        // Another process's file stands over the session.
+        let mut anothers = presence("01b2", "7WRKR1");
+        anothers["owner"] = json!({"pid": 1});
+        held.start_here("01b2", anothers.clone(), true);
+        let refused = present.ask(&said);
+        assert!(
+            refused["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("isn't kept")),
+            "{refused}"
+        );
+        let unheld = send(&mut present);
+        assert!(
+            unheld["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("no presence is held")),
+            "a session refused as another's still speaks: {unheld}"
+        );
+        let again = present.ask(&said);
+        assert!(
+            again["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("living or parked")),
+            "its next is judged as a first one while the file stands: {again}"
+        );
+
+        // The other's file stands for none now, so its next is taken.
+        held.start_here("01b2", anothers, false);
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        assert!(send(&mut present)["Ok"].is_object(), "it speaks once held");
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
 #[tokio::test]
 async fn the_worker_socket_answers_its_own_account_and_asks_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");

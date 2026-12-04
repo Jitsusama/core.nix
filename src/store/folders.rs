@@ -2330,27 +2330,35 @@ mod tests {
         assert_eq!(taken(), Ok(()), "a session let go is still held");
     }
 
-    // A presence whose facts don't read was written, and the one kept
-    // before it stayed, so that stood in under the next file written
-    // over it: what the node said last was no longer what was read.
+    // A presence whose facts don't read was written all the same, and
+    // read as no session, so a session the node holds was gone from the
+    // reading until its next. Refused, it says nothing of whose the
+    // session is, so the one kept before it stands, and stands in.
     #[test]
-    fn a_presence_whose_facts_dont_read_leaves_none_kept_before_it_standing_in() {
+    fn a_presence_refused_for_facts_that_dont_read_leaves_the_one_before_standing_in() {
         let (dir, folders) = store();
         let presence = dir.path().join("mesh/presence");
         let said = json!({"session": "s-w", "title": "a worker's"});
         folders.put_own_presence("s-w", &said).expect("kept");
         let unread = json!({"session": "s-w", "title": "its next", "state": 7});
-        folders.put_own_presence("s-w", &unread).expect("written");
+        let refused = folders.put_own_presence("s-w", &unread);
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::InvalidData),
+            "the node wrote a presence that reads as no session"
+        );
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-w");
+        let read = found().expect("the one before it stands");
+        assert_eq!(read.body["title"], json!("a worker's"));
+
         let over = json!({"session": "s-w", "title": "its harness's", "owner": {
             // Past any machine's highest process id, so never running.
             "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
         }});
         write_over(&presence, "s-w", &over);
-
-        let found = || folders.presences().into_iter().find(|p| p.session == "s-w");
-        let read = found().expect("the file is read");
-        assert!(!read.lives, "what the node kept before lives");
-        assert_eq!(read.body["title"], json!("its harness's"));
+        let read = found().expect("it still stands");
+        assert!(read.lives, "a session the node holds reads as ended");
+        assert_eq!(read.body["title"], json!("a worker's"));
     }
 
     #[test]
