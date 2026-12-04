@@ -22,9 +22,16 @@ pub fn merged(base: Option<&str>, ours: &str, theirs: &str) -> String {
 /// version both had, `base`, and none of this end's taken out, whatever
 /// `theirs` lacks: an entry of `base` this end took out or reworded since
 /// stays as this end has it. With no `base`, the union of the two.
+///
+/// None where the two can't be joined with nothing lost: `theirs` holds
+/// text above its first entry that `ours` doesn't, which is no entry to
+/// add and would be dropped, or either ends short of a line's end, which
+/// would run its last entry into the next.
 #[must_use]
-pub fn added(base: Option<&str>, ours: &str, theirs: &str) -> String {
-    joined(base, ours, theirs, true)
+pub fn added(base: Option<&str>, ours: &str, theirs: &str) -> Option<String> {
+    let whole = |text: &str| text.is_empty() || text.ends_with('\n');
+    (split(ours).0 == split(theirs).0 && whole(ours) && whole(theirs))
+        .then(|| joined(base, ours, theirs, true))
 }
 
 /// `ours` and `theirs` joined against `base`, as [`merged`] says, the
