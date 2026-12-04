@@ -59,7 +59,8 @@ pub use broken::{Main, broken, failed_in};
 #[cfg(test)]
 pub use card::LIFTED_FOR;
 pub use card::{
-    CoreHold, HELD_BY_A_HOLD, Hold, card_if_fresh, card_median, commit_to_merge, merge_to_on,
+    CoreHold, HELD_BY_A_HOLD, Hold, card_if_fresh, card_median, commit_to_merge, hold_unread,
+    merge_to_on,
 };
 pub use carried::{carried, world_here};
 pub use cells::{Quest, cells, handed_on, mapped, mid_resume, quest, resuming};

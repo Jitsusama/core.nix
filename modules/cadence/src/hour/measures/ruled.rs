@@ -261,9 +261,9 @@ const NOTE_SAYS: [&str; 5] = [
     "joel asked for",
 ];
 
-/// The marks closing a quoted name, which [`unquoted`] leaves around three
-/// dots, as "`a.md`" is read.
-const QUOTES_CLOSED: [char; 4] = ['"', '`', '\u{201c}', '\u{201d}'];
+/// The marks [`unquoted`] leaves on both sides of three dots for a quoted
+/// name, as "`a.md`" is read: a curly quote closes on its right-hand mark.
+const QUOTES_CLOSED: [char; 3] = ['"', '`', '\u{201d}'];
 
 /// The words naming him, lower case, with his name's possessive.
 const HIM: [&str; 5] = ["joel", "joel's", "he", "his", "him"];
@@ -1066,23 +1066,32 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
 /// Whether a claim of his saying, one of [`NOTE_SAYS`], follows a word of
 /// [`TO_WHOM`], as "the note to Joel says whether it's live": he is who
 /// the note goes to, and the note says it. The word must follow another
-/// ending, past any closing bracket, in a letter, a digit or a closing
-/// quote, as "note" or a named one, as "`a.md`" or "(T6E7X6)": a "for"
-/// set off by any other mark, a stop, comma or dash, or one not thought
-/// of, opens a clause of his saying, as "I held it, for Joel said so",
-/// and claims it. A "for" set off by nothing, as "I held it for Joel said
-/// so", reads as a note's, its words those of "the draft for Joel said",
-/// and is missed, as is one after a stop inside quotes, which are read as
-/// three dots whatever they hold. A note says
-/// or asks; it doesn't want or rule, so "the fix I asked for Joel wants
-/// merged" still claims, as does his possessive, as "we keep to Joel's
-/// rule".
+/// ending in a letter or a digit, as "note", or a named one: a word in
+/// brackets, as "(T6E7X6)", or one quoted whole, as "`a.md`". A "for"
+/// set off by any other mark, a stop, comma, dash or stray quote, a
+/// bracket closing more than one word, or a mark not thought of, opens a
+/// clause of his saying, as "I held it, for Joel said so", and claims
+/// it. A "for" set off by nothing, as "I held it for Joel said so", reads
+/// as a note's, its words those of "the draft for Joel said", and is
+/// missed, as is one after any quoted word, read as three dots whatever
+/// it holds. A note says or asks; it doesn't want or rule, so "the fix I
+/// asked for Joel wants merged" still claims, as does his possessive, as
+/// "we keep to Joel's rule".
 fn addressed(before: &str, phrase: &str) -> bool {
     let mut last = before.split_whitespace().rev();
     let to_whom = last.next().is_some_and(|word| TO_WHOM.contains(&word));
     let follows = last.next().is_some_and(|word| {
-        let word = word.trim_end_matches([')', ']']);
-        word.ends_with(char::is_alphanumeric) || word.ends_with(QUOTES_CLOSED)
+        let named = match word.strip_suffix([')', ']']) {
+            Some(inner) => inner.strip_prefix(['(', '[']),
+            None => Some(word),
+        };
+        let quoted = |mark: &char| {
+            word.strip_suffix(*mark)
+                .and_then(|word| word.strip_suffix("..."))
+                .is_some_and(|word| word.ends_with(*mark))
+        };
+        named.is_some_and(|word| word.ends_with(char::is_alphanumeric))
+            || QUOTES_CLOSED.iter().any(quoted)
     });
     NOTE_SAYS.contains(&phrase) && to_whom && follows
 }

@@ -822,7 +822,7 @@ fn merge_to_on(
     kept.core_held = kept
         .core_held
         .take()
-        .filter(|seen| stands || seen.remembered_at(now));
+        .filter(|seen| stands || seen.applies(now));
     // First, as the card names only a measure's first three lines.
     if let (Some(why), Some(on)) = (unread, measured.first_mut()) {
         on.behind.insert(
@@ -834,14 +834,14 @@ fn merge_to_on(
         );
     }
     // A hold remembered that charged nothing this hour still holds its
-    // holder's ask open, unjudged, rather than letting it close.
-    if let Some(seen) = kept
-        .core_held
-        .as_ref()
-        .filter(|hold| hold.remembered_at(now))
-        && !measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD)
-    {
-        measured.push(seen.unjudged());
+    // holder's ask open, unjudged, rather than letting it close, and so
+    // does one the hour couldn't read it kept.
+    if !measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD) {
+        match kept.core_held.as_ref().filter(|hold| hold.applies(now)) {
+            Some(seen) => measured.push(seen.unjudged()),
+            None if kept.unread.is_some() => measured.push(measures::hold_unread()),
+            None => {}
+        }
     }
     measured
 }
@@ -2021,7 +2021,9 @@ mod tests {
 
     /// A hold's file is charged to its holder while it stands, and a file
     /// the disk won't give, or that doesn't read, isn't read as it lifting,
-    /// and merge to on says it couldn't read it.
+    /// and merge to on says it couldn't read it. A card too old to read
+    /// leaves its holder's line unjudged, and an hour that couldn't read
+    /// the hold it kept says so in a line owned by no one.
     #[test]
     fn a_hold_is_charged_while_its_file_stands_or_cant_be_read() {
         let (dir, file) = held(3600);
@@ -2036,6 +2038,21 @@ mod tests {
             an_hour(dir.path(), WAITING, "", &mut kept, at),
             split,
             "a standing hold's hour wasn't charged to its holder"
+        );
+        assert_eq!(
+            an_hour(dir.path(), "", "", &mut kept, at),
+            [unjudged()],
+            "an hour with too old a card made no line of a standing hold's holder"
+        );
+        let mut lost = Kept {
+            unread: Some("torn".to_owned()),
+            ..Kept::default()
+        };
+        let nothing = tempfile::tempdir().expect("a folder for the test");
+        assert_eq!(
+            an_hour(nothing.path(), "", "", &mut lost, at),
+            [owed(measures::HELD_BY_A_HOLD, 0.0, "")],
+            "an hour that couldn't read the hold it kept took it for forgotten"
         );
         fs::write(&file, "{\"rev\": \"48c").expect("a hold caught mid-write");
         let torn = merge_to_on(dir.path(), WAITING, HELD_AT, "", &mut kept, HELD_AT + 60);
@@ -2208,8 +2225,8 @@ mod tests {
     }
 
     /// A hold that carried its switch is remembered while a card may still
-    /// show that switch, though its lift is past, so a later run doesn't
-    /// give the switch to merge to on.
+    /// show that switch, within the six hours past its lift it applies, so
+    /// a later run doesn't give the switch to merge to on.
     #[test]
     fn a_hold_is_remembered_while_a_card_may_show_its_switch() {
         let (dir, file) = held(3600);

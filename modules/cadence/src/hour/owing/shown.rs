@@ -225,7 +225,7 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
                 .strip_prefix(m.key.as_str())
                 .is_some_and(|rest| rest.starts_with(':'))
     };
-    held_to_a_fix(&entry.key, &entry.axis)
+    let named = held_to_a_fix(&entry.key, &entry.axis)
         && matches!(
             entry.shown.word,
             Some(Word {
@@ -236,7 +236,12 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
                     },
                 ..
             })
-        )
+        );
+    // A switch hold's line is gone once its hold is forgotten, at once.
+    if key == super::HELD_BY_A_HOLD {
+        return named && super::hold_forgotten(entry, measures);
+    }
+    named
         && !measures.iter().any(carried)
         && (super::gone(key, measures)
             || super::left_by_its_source(key, entry.owner.as_deref(), measures)

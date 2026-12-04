@@ -185,22 +185,13 @@ impl Hold {
     }
 
     /// Whether a card drawn at `at` may still hold merges it kept back:
-    /// while it stands, and for `LIFTED_FOR` past its lift.
+    /// while it stands, and for `LIFTED_FOR` past its lift. The hour
+    /// remembers it as long, which takes in every card that may show the
+    /// switch charged to it, since only one within `CARRIED_FOR` of its
+    /// lift is.
     #[must_use]
     pub fn applies(&self, at: i64) -> bool {
         self.lifted.is_none_or(|lifted| at - lifted <= LIFTED_FOR)
-    }
-
-    /// Whether the hour must still remember it at `now`: while a card may
-    /// hold merges it kept back, and while a card still fresh may show the
-    /// switch that carried core past it, so that switch, charged to it, is
-    /// charged to no one else.
-    #[must_use]
-    pub fn remembered_at(&self, now: i64) -> bool {
-        self.applies(now)
-            || self
-                .moved
-                .is_some_and(|moved| now - moved <= CARD_HOUR + CARD_FRESH_FOR)
     }
 
     /// Its holder's line in an hour it is remembered but charged nothing,
@@ -218,6 +209,22 @@ impl Hold {
             owner: self.file.by.clone(),
             behind: vec![self.file.said()],
         }
+    }
+}
+
+/// The holder's line of an hour that couldn't read the hold the last hour
+/// kept, if it kept one: owned by no one and unjudged, so no holder's ask
+/// closes on the hold taken for forgotten.
+#[must_use]
+pub fn hold_unread() -> Measure {
+    Measure {
+        key: HELD_BY_A_HOLD.to_owned(),
+        class: Class::Ship,
+        says: "a switch hold the last hour kept, if any, unread this hour".to_owned(),
+        now: 0.0,
+        target: None,
+        owner: String::new(),
+        behind: Vec::new(),
     }
 }
 
