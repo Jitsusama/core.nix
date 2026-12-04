@@ -10888,6 +10888,52 @@ mod tests {
         );
     }
 
+    // The owner's fix-after on #789: what waits was bounded by count
+    // alone, so a worker could have this end hold 64 messages of any
+    // size for two minutes, where before it held one as it judged it.
+    #[tokio::test]
+    async fn a_workers_message_too_large_to_wait_is_let_go() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (large, small) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let after = recent(0, "SAK9FZ", 3);
+        let message = |id: &str, text: String| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text}),
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(&large, "x".repeat(64 * 1024)),
+                message(&small, "x".repeat(60 * 1024)),
+                present("sak9fz"),
+                message(&after, "done".to_owned()),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&small).is_some(),
+            "one within the bound didn't wait for its presence"
+        );
+        assert!(
+            skiff.message(&large).is_none(),
+            "one past the bound waited for its presence"
+        );
+    }
+
     // One that waits is held with the link alone: the store holds none
     // of it until it is taken, so the next link's Have names none of it
     // and the worker says it again, where one this end said it held
@@ -11018,8 +11064,9 @@ mod tests {
             },
             None,
         );
-        let (plain, after) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 5));
+        let (plain, written) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
         let (answering, machines) = (recent(0, "SAK9FZ", 3), recent(0, "WCJQSG", 4));
+        let after = recent(0, "SAK9FZ", 5);
         let message = |id: &str, said: Value| {
             let mut body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"});
             if let (Some(body), Value::Object(said)) = (body.as_object_mut(), said) {
@@ -11039,6 +11086,7 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 message(&plain, json!({})),
+                message(&written, json!({})),
                 message(&answering, json!({"intent": "fyi", "re": machines})),
                 present("another"),
             ],
@@ -11061,8 +11109,15 @@ mod tests {
             "what still waits is read from the store as another's presence comes"
         );
 
-        // As they wait, what one answers comes to be the whole
-        // machine's.
+        // As they wait, skiff comes to hold one's id, and what another
+        // answers comes to be the whole machine's. The store keeps the
+        // first under an id today, so the first of these pins what the
+        // link leans on rather than what it does itself: the owner asked
+        // for it back once our second round had taken it out.
+        skiff.send_here(
+            &written,
+            json!({"id": written, "to": ["@SAK9FZ"], "text": "ours"}),
+        );
         skiff.send_here(
             &machines,
             json!({"id": machines, "to": ["#machine"], "intent": "hold", "text": "a reboot"}),
@@ -11076,6 +11131,13 @@ mod tests {
         assert!(
             skiff.message(&plain).is_some(),
             "one that waited isn't taken as its presence comes"
+        );
+        assert_eq!(
+            skiff
+                .message(&written)
+                .and_then(|body| body["text"].as_str().map(str::to_owned)),
+            Some("ours".to_owned()),
+            "one that waited wrote over a message skiff came to hold"
         );
         assert!(
             skiff.message(&answering).is_none(),
