@@ -65,6 +65,62 @@ fn hears_build(guard: &Guard, deps: &std::path::Path) -> bool {
 }
 
 #[test]
+fn a_walk_stamped_with_no_number_is_left_out_of_what_is_saved() {
+    // A root changed within the settling time is stamped NaN, which JSON
+    // writes as null and won't read back, losing every walk saved with it.
+    let mut marks = disk_guard::marks::Marks::default();
+    let (kept, changing) = (PathBuf::from("/kept"), PathBuf::from("/changing"));
+    let target = vec![PathBuf::from("/kept/target")];
+    marks
+        .targets
+        .keep_paths((&kept, None), (1.0, 100.0), target.clone());
+    marks
+        .targets
+        .keep_paths((&changing, None), (f64::NAN, 100.0), Vec::new());
+    let saved = serde_json::to_string(&marks).unwrap();
+    let loaded: disk_guard::marks::Marks = serde_json::from_str(&saved)
+        .unwrap_or_else(|error| panic!("what was saved won't read back: {error}: {saved}"));
+    assert_eq!(
+        loaded.targets.fresh((&kept, None), 1.0, 160.0),
+        Some(target.as_slice()),
+        "the walk with a stamp wasn't kept: {saved}"
+    );
+}
+
+#[test]
+fn a_guard_started_again_marks_an_unchanged_root_without_a_walk() {
+    // On 3 December each switch's restart walked every root again,
+    // reading 7 GB to find the targets the last guard had.
+    let home = Home::new();
+    let (config, deps) = home.replaced_build("0%");
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    {
+        let mut guard = home.guard(config.clone());
+        guard.listen(Arc::new(watch()));
+        guard.step(&tick(), &CALM).unwrap();
+    }
+    assert_eq!(
+        walks(&home, "marks").len(),
+        1,
+        "the first guard didn't walk"
+    );
+    let mut guard = home.guard(config);
+    guard.listen(Arc::new(watch()));
+    guard.step(&after(60.0), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        1,
+        "a guard started a minute on walked a root nothing changed in: {walked:?}"
+    );
+    assert!(
+        hears_build(&guard, &deps),
+        "the guard started again didn't mark the build the last one walked to: {:?}",
+        guard.hears()
+    );
+}
+
+#[test]
 fn an_hour_on_an_unchanged_root_is_marked_again_without_a_walk() {
     let Marked {
         home,

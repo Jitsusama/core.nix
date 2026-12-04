@@ -42,17 +42,7 @@ impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
         let state = &places.state;
         let memory_path = state.join("memory.json");
-        let mut damaged = false;
-        let memory = match state::load(&memory_path) {
-            Ok(memory) => memory.unwrap_or_default(),
-            // Begun afresh, and set aside at the first save for whoever
-            // wants to know why, so a plan that never saves changes nothing.
-            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
-                damaged = true;
-                Memory::default()
-            }
-            Err(error) => return Err(error),
-        };
+        let (memory, damaged) = memory_kept(&memory_path)?;
         let predicates = predicates(&config);
         let status_path = places.status.clone().filter(|_| config.status_file);
         let listing_path = state.join("garbage.json");
@@ -127,7 +117,7 @@ impl Guard {
             uses: Arc::new(Mutex::new(uses)),
             uses_path,
             opens: None,
-            marks: crate::marks::Marks::default(),
+            marks: marks_kept(state),
             listening: Arc::new(AtomicBool::new(false)),
             min_free: None,
             home,
@@ -143,7 +133,6 @@ impl Guard {
             remeasure: false,
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
-            began: None,
         })
     }
 
@@ -337,6 +326,10 @@ impl Guard {
                 .clone();
             state::save(&self.uses_path, &uses)?;
             state::save(&self.answers_path, &self.answers)?;
+            // Only a head start, so one unsaved costs a walk, not the step.
+            if let Err(error) = state::save(&self.state().join(crate::marks::FILE), &self.marks) {
+                say!("disk-guard: keeping the marks' targets: {error}");
+            }
             self.saved_at = Some(tick.wall);
         }
         self.write_status(tick.wall)
@@ -427,6 +420,39 @@ fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, wo
             && !(rest.emptied && woken)
             && matches!(decision, Decision::Reach(band) if band <= rest.band)
     })
+}
+
+/// What the last guard remembered at `path`, and whether it was damaged:
+/// begun afresh then, and set aside at the first save for whoever wants to
+/// know why, so a plan that never saves changes nothing.
+fn memory_kept(path: &Path) -> io::Result<(Memory, bool)> {
+    let (mut memory, damaged) = match state::load(path) {
+        Ok(memory) => (memory.unwrap_or_default(), false),
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => (Memory::default(), true),
+        Err(error) => return Err(error),
+    };
+    // A measure the last guard didn't finish took no time yet, and is
+    // measured again at once, as before any was kept.
+    if memory
+        .holders_measured
+        .as_ref()
+        .is_some_and(|measure| measure.took <= 0.0)
+    {
+        memory.holders_measured = None;
+    }
+    Ok((memory, damaged))
+}
+
+/// The targets the marks' walks found, as the last guard saved them in
+/// `state`, or none, said, when they won't read, so a guard walking every
+/// root at its start says why.
+fn marks_kept(state: &Path) -> crate::marks::Marks {
+    state::load(&state.join(crate::marks::FILE))
+        .unwrap_or_else(|error| {
+            say!("disk-guard: reading the marks' targets, so every root is walked: {error}");
+            None
+        })
+        .unwrap_or_default()
 }
 
 fn user_home(config: &Config) -> Option<PathBuf> {

@@ -14,12 +14,19 @@
 //! fails safe: a build whose folders aren't marked keeps the hour, as
 //! one in a folder that couldn't be marked does.
 //!
-//! What's kept lives only in memory, so a guard started again walks each
-//! root once, as before anything was kept.
+//! What's kept is saved in the state folder's [`FILE`], so a guard started
+//! again marks at once from what the last one walked, and walks only the
+//! roots that changed: on 3 December each switch's restart walked them all
+//! again, reading 7 GB. When the builds were last marked isn't, since a
+//! new guard's marks start with none.
 
 use crate::discover::{Found, Kind};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+
+/// Where in the state folder the targets kept are saved.
+pub const FILE: &str = "marks.json";
 
 /// How old a walk may grow, in wall seconds, before the marking walks its
 /// root again though its stamp holds, so a target made deeper than the
@@ -29,18 +36,21 @@ pub const WALK_AGAIN_AFTER: f64 = 6.0 * 3_600.0;
 /// What a daemon's marks go on from: when they last came, in wall
 /// seconds, and the targets each root's last walk found, by a survey or
 /// by the marks.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Marks {
     /// When the builds were last marked, or none before the first.
+    #[serde(skip)]
     pub at: Option<f64>,
     /// The targets kept, so the marks walk a root again only once it
     /// changed.
+    #[serde(default)]
     pub targets: Targets,
     /// The targets kept for each folder straight under a root, by the
     /// folder and the depth left below it, so a walk of a changed root
     /// goes again only into the folders that changed. On 30 November a
     /// root of about 1,600 work trees moved every hour, as trees came and
     /// went, and each marks walk read about 8 GB.
+    #[serde(default)]
     pub trees: Targets,
 }
 
@@ -95,16 +105,64 @@ impl Marks {
 /// The targets found under each root, by the root as walked, every link
 /// resolved, and the depth it was walked to, since a shallower walk finds
 /// fewer.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(from = "Vec<Kept>", into = "Vec<Kept>")]
 pub struct Targets(BTreeMap<(PathBuf, Option<u32>), Walked>);
 
 /// What one walk of a root found, the root's stamp read just before it
 /// began, and when it was walked, in wall seconds.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Walked {
     stamp: f64,
     at: f64,
     targets: Vec<PathBuf>,
+}
+
+/// One walk as it's saved: JSON keys a map only by text, and a root's is a
+/// path and a depth. Only a walk with a stamp that's a number is saved,
+/// since JSON writes any other as null and won't read it back, which would
+/// lose the whole file; such a walk is never fresh anyway.
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    root: PathBuf,
+    depth: Option<u32>,
+    stamp: f64,
+    at: f64,
+    targets: Vec<PathBuf>,
+}
+
+impl From<Vec<Kept>> for Targets {
+    fn from(kept: Vec<Kept>) -> Self {
+        Targets(
+            kept.into_iter()
+                .map(|kept| {
+                    let walked = Walked {
+                        stamp: kept.stamp,
+                        at: kept.at,
+                        targets: kept.targets,
+                    };
+                    ((kept.root, kept.depth), walked)
+                })
+                .collect(),
+        )
+    }
+}
+
+impl From<Targets> for Vec<Kept> {
+    fn from(targets: Targets) -> Self {
+        targets
+            .0
+            .into_iter()
+            .filter(|(_, walked)| walked.stamp.is_finite() && walked.at.is_finite())
+            .map(|((root, depth), walked)| Kept {
+                root,
+                depth,
+                stamp: walked.stamp,
+                at: walked.at,
+                targets: walked.targets,
+            })
+            .collect()
+    }
 }
 
 impl Targets {

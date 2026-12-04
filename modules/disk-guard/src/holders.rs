@@ -262,8 +262,9 @@ pub const SPARED: f64 = 20.0;
 
 /// When what holds the disks was last measured, the bytes used on each
 /// disk then, by device, and how long that measure took, in seconds, or
-/// nothing while it's under way.
-#[derive(Clone, Debug, Default, PartialEq)]
+/// nothing while it's under way. Kept in the guard's memory, so a guard
+/// started again measures only when one is due anyway.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LastMeasure {
     pub at: f64,
     pub used: BTreeMap<u64, u64>,
@@ -278,6 +279,11 @@ pub fn due(last: Option<&LastMeasure>, now: f64, used: &BTreeMap<u64, u64>) -> b
         return true;
     };
     let since = now - last.at;
+    // A measure kept from ahead of now, its clock set back since, says
+    // nothing of how long ago it was.
+    if since < 0.0 {
+        return true;
+    }
     let wait = MEASURED_EVERY.max(last.took * SPARED);
     if since < wait {
         return false;

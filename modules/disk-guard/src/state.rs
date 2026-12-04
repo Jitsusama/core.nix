@@ -105,6 +105,13 @@ pub struct Memory {
     /// still takes them within a minute, as it would have.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub ended: BTreeSet<PathBuf>,
+    /// When what holds the disks was last measured, how full each disk
+    /// was then and how long it took. Kept, so a guard started again waits
+    /// for the next measure as the last guard would have: on 3 December
+    /// each switch's restart measured anew, reading 24 to 34 GB over 12 to
+    /// 30 minutes with the person at the desk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holders_measured: Option<crate::holders::LastMeasure>,
     /// What a newer guard wrote that this one doesn't know.
     #[serde(flatten)]
     pub rest: serde_json::Map<String, serde_json::Value>,
@@ -131,6 +138,7 @@ impl Default for Memory {
             emptied_bands: std::collections::BTreeMap::new(),
             spent_due: false,
             ended: BTreeSet::new(),
+            holders_measured: None,
             rest: serde_json::Map::new(),
         }
     }
