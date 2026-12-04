@@ -3542,6 +3542,9 @@ Provider {
             // One that changes how things stand, such as Let It Sleep,
             // keeps the launcher, which shows it changed (Piece.qml).
             stays: action.stays ?? false,
+            // One into a place of the launcher's own steps into it with
+            // the card up, never a setting (Piece.qml).
+            into: action.into ?? "",
             // The piece's act as it is when run, since its row may be kept
             // while the act was made again saying the same.
             run: () => ((now().every ?? now().actions)[at] ?? action).run(provider.shell)
@@ -3598,6 +3601,7 @@ Provider {
             hue: Marks.tone(piece),
             plain: !holding && actions.length === 0,
             stays: !holding && actions.length > 0 && actions[0].stays,
+            into: !holding && actions.length > 0 ? actions[0].into : "",
             // Return's act leads the right arrow, then the rest, so every
             // act is there; a piece standing for things holds them instead,
             // and with no act of its own, Return steps in to them too.

@@ -12,10 +12,10 @@
 // another version is no piece, and nor is one taken away again. The
 // tokens piece is there only while the watch's `tokens` warns: as the
 // watch words it, wanting Joel, said as it arrives and again as its level
-// steps down, with See What Spends, which stays as Show where it went
-// does, and Pause for a session that's running and nothing else; urgent
-// in the alert colour once out; quiet while
-// shared; saying what can't be read; and gone while the watch has stopped.
+// steps down, with See What Spends, into Spend as Show where it went is,
+// and Pause for a session that's running and nothing else; urgent in the
+// alert colour once out; quiet while shared; saying what can't be read;
+// and gone while the watch has stopped.
 // The launcher's collection is modules/quickshell/tests/spend-served.qml's.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
 import qs
@@ -107,7 +107,7 @@ ShellRoot {
             && piece.message === "resets 14:00 \u00b7 at this hour's rate \u00b7 62% used"
             && piece.actions.map(action => action.name).join(", ")
                 === "See What Spends, Pause The Launcher's Shape"
-            && piece.actions[0].stays === true
+            && piece.actions[0].into === "spend" && piece.actions[0].stays !== true
     }, {
         what: "pausing the session that spends most",
         status: status({ tokens: root.running }),
@@ -147,7 +147,7 @@ ShellRoot {
             && piece.title === "AI spend" && piece.context === ""
             && piece.actions.some(action => action.name === "Show where it went"
                 && action.chord.map(key => key.text).join("+") === "Super+U"
-                && action.stays === true)
+                && action.into === "spend" && action.stays !== true)
     }, {
         what: "a cap close to its end",
         status: root.alert,

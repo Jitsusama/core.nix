@@ -117,12 +117,16 @@ Item {
     // too long for the launcher's foot to say beside Return. One that only
     // changes how things stand, rather than taking Joel somewhere, says
     // `stays: true`, so the launcher stays open and shows the change
-    // (Joel, 2026-10-26: Return closes only when it takes him out). So
-    // does one into a place of the launcher's own, which it steps into
-    // with the card up: shut first, the place opened whole from an ask,
-    // its sources' rows made again behind it. Two of Joel's openings into
-    // Spend from an ask, each as the card had just shut, were presented
-    // 73 and 90 ms from it (2026-12-02, 20:48 and 20:52).
+    // (Joel, 2026-10-26: Return closes only when it takes him out). One
+    // into a place of the launcher's own says `into`, the place's name, so
+    // the launcher steps into it with the card up, as a chord pressed over
+    // it does, rather than shut it and open the place whole from an ask,
+    // its sources' rows made again behind it: two of Joel's openings into
+    // Spend so, each as the card had just shut, were presented 73 and 90
+    // ms from it (2026-12-02, 20:48 and 20:52). It isn't `stays`, which
+    // reads as a setting: kept in a step, said changed, its act inside
+    // made to close (Launcher.qml's keepsOpen, Catalogue.js's
+    // changesState and closingFirst).
     property var actions: []
     // The things it stands for, where each is a thing of the launcher's
     // own, such as a piece of mail: given the launcher's `thing`, their
