@@ -619,6 +619,12 @@ pub struct Exchange {
     /// quests above kept from being heard, by the quest's id, heard again
     /// once the hold lifts ([`Self::keep_back`]).
     held_back: BTreeMap<String, BTreeMap<String, State>>,
+    /// What the other end, a worker, said it holds of each quest this
+    /// machine shares but hadn't given it, heard once the quest is given
+    /// ([`Self::hear_ungiven_holds`]): a worker already holding a quest
+    /// says nothing new of it once given, so its count of what it holds
+    /// would never be entered otherwise.
+    ungiven_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// The quests whose whole record was last said, rather than their
     /// README alone ([`Self::whole`]).
     whole: BTreeSet<String>,
@@ -828,6 +834,7 @@ impl Exchange {
             worker: false,
             above: Above::Carried,
             held_back: BTreeMap::new(),
+            ungiven_holds: BTreeMap::new(),
             whole: BTreeSet::new(),
             passed_over: BTreeSet::new(),
             gates: None,
@@ -1697,10 +1704,13 @@ impl Exchange {
     ///
     /// Where the look fails and no file was asked for in its turn.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
+        // What a worker said of a quest given it since is asked for with
+        // the turns, so a look that fails loses none of it.
+        let mut turns = self.hear_ungiven_holds();
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
-        let mut turns = self.ask_in_turn();
+        turns.extend(self.ask_in_turn());
         turns.extend(self.outbox_again());
         match looked {
             Ok(mut says) => {
@@ -1838,6 +1848,80 @@ impl Exchange {
             }
         }
         self.owed.extend(wants);
+    }
+
+    /// Whether what the other end, a worker, says it holds of quest `id`
+    /// is kept to hear once it is given ([`Self::keep_ungiven`]): only of
+    /// a quest this machine shares and hasn't given it, since what it
+    /// holds of one this machine doesn't share is never asked of it.
+    fn keeps_ungiven(&self, id: &str) -> bool {
+        self.worker && !self.serves(id) && is_quest(id) && self.places.ledgers().shares(id)
+    }
+
+    /// Keeps what a worker says it holds of quest `id`, which this machine
+    /// shares but hasn't given it ([`Self::keeps_ungiven`]), to hear once
+    /// it is given ([`Exchange::ungiven_holds`]), up to [`MOST_FILES`]
+    /// files a quest, as many as a shared quest holds.
+    fn keep_ungiven(&mut self, id: String, files: BTreeMap<String, State>) {
+        if !self.ungiven_holds.contains_key(&id) {
+            said!(
+                "{} holds {id}, not given it yet, so what it holds counts once it is",
+                self.other
+            );
+        }
+        let kept = self.ungiven_holds.entry(id).or_default();
+        for (file, state) in files {
+            let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
+            if full && !kept.contains_key(&file) {
+                continue;
+            }
+            kept.insert(file, state);
+        }
+    }
+
+    /// A worker's Holds of a quest given it, over what it said of the quest
+    /// before the give ([`Exchange::ungiven_holds`]), so a file it said
+    /// since outranks what it said of that file before.
+    fn over_ungiven(&mut self, say: Say) -> Say {
+        match say {
+            Say::Holds { quest, files } if self.worker && self.serves(&quest) => {
+                let mut kept = self.ungiven_holds.remove(&quest).unwrap_or_default();
+                kept.extend(files);
+                Say::Holds { quest, files: kept }
+            }
+            other => other,
+        }
+    }
+
+    /// Hears what a worker said it holds of each quest given it since
+    /// ([`Exchange::ungiven_holds`]), as a live Holds is, answering what
+    /// this end asks for of them. One whose hearing fails is kept for the
+    /// next look, since that Holds isn't said again until it changes.
+    fn hear_ungiven_holds(&mut self) -> Vec<Say> {
+        let given: Vec<String> = self
+            .ungiven_holds
+            .keys()
+            .filter(|id| self.serves(id))
+            .cloned()
+            .collect();
+        let mut wants = Vec::new();
+        for quest in given {
+            let Some(files) = self.ungiven_holds.remove(&quest) else {
+                continue;
+            };
+            let holds = Say::Holds {
+                quest: quest.clone(),
+                files: files.clone(),
+            };
+            match self.hear(holds) {
+                Ok(said) => wants.extend(said),
+                Err(error) => {
+                    said!("hearing what {} holds of {quest}: {error}", self.other);
+                    self.ungiven_holds.insert(quest, files);
+                }
+            }
+        }
+        wants
     }
 
     /// Takes up again, once a look, the quests refused here whose wait is
@@ -2040,6 +2124,7 @@ impl Exchange {
         self.held_back.remove(id);
         self.refused.remove(id);
         self.refused_holds.remove(id);
+        self.ungiven_holds.remove(id);
         self.owed.retain(|say| say.quest() != Some(id));
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
@@ -2121,6 +2206,7 @@ impl Exchange {
 
     /// Takes what the other end said, returning what this end says back.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
+        let say = self.over_ungiven(say);
         self.above_again |= match &say {
             Say::Shares { .. } => true,
             Say::Piece { file, .. } | Say::File { file, .. } => file == README,
@@ -2141,6 +2227,10 @@ impl Exchange {
                 self.drop_unnamed();
                 self.take_up_theirs();
                 Ok(std::mem::take(&mut self.owed))
+            }
+            Say::Holds { quest, files } if self.keeps_ungiven(&quest) => {
+                self.keep_ungiven(quest, files);
+                Ok(Vec::new())
             }
             Say::Holds { quest, .. } | Say::Piece { quest, .. } | Say::File { quest, .. }
                 if !self.takes(&quest) =>
@@ -7864,6 +7954,117 @@ mod tests {
         assert!(
             !skiff.places.ledgers().shares(given),
             "what a worker says of a quest skiff stopped sharing doesn't share it again"
+        );
+    }
+
+    // A worker that already holds a quest as this machine does when it is
+    // given says nothing new of it, so what it said of it while it wasn't
+    // given counts once it is, or a wait for it would never end.
+    #[test]
+    fn what_a_worker_held_before_a_quest_was_given_counts_once_it_is() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff.write("attachments/design.md", "# The design\n");
+        skiff.places.give("tern", QUEST).expect("the quest given");
+        talk(
+            &mut skiff.exchange(&tern).for_worker(),
+            &mut tern.exchange(&skiff),
+        );
+        assert_eq!(
+            tern.read("attachments/design.md").as_deref(),
+            Some("# The design\n")
+        );
+
+        // Taken back, then its link comes up again before the gift does.
+        skiff.places.take_back("tern", QUEST).expect("taken back");
+        let held = || -> BTreeMap<String, State> {
+            let mut ledger = skiff.places.ledgers().hold(QUEST).expect("held").ledger;
+            ledger.read.remove("tern").unwrap_or_default()
+        };
+        {
+            let mut forgotten = skiff.places.ledgers().hold(QUEST).expect("held");
+            forgotten.ledger.read.clear();
+            forgotten.keep().expect("kept");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            held(),
+            BTreeMap::new(),
+            "what it says of an ungiven quest isn't taken"
+        );
+
+        skiff.places.give("tern", QUEST).expect("given again");
+        talk(&mut near, &mut far);
+        let here = super::super::reached::holds_here(&skiff.places, QUEST, "skiff")
+            .expect("what skiff holds");
+        assert_eq!(
+            super::super::reached::lacking(&here, &held()),
+            Vec::<String>::new(),
+            "once given, the worker holds all of it as skiff does"
+        );
+    }
+
+    // What a worker says of a file of a quest once it is given outranks what
+    // it said of that file before, and what it said before of the others
+    // still counts. What it says of a quest this machine doesn't share, or
+    // of a name no quest has, is never kept.
+    #[test]
+    fn what_a_worker_says_once_given_outranks_what_it_said_before() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff.write("attachments/design.md", "# The design\n");
+        skiff.exchange(&tern).look().expect("skiff looks");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let ledger = skiff.places.ledgers().read(QUEST).expect("the ledger");
+        let key = |name: &str| -> (String, State) {
+            let (key, ours) = ledger
+                .files
+                .iter()
+                .find(|(key, _)| key.ends_with(name))
+                .expect("the file is shared");
+            (key.clone(), ours.state())
+        };
+        let (readme, design) = (key("README.md"), key("design.md"));
+        let before = BTreeMap::from([readme.clone(), design.clone()]);
+        for quest in [QUEST, "QEST-20261204-NOTOUR", "../../escape"] {
+            near.hear(Say::Holds {
+                quest: quest.to_owned(),
+                files: before.clone(),
+            })
+            .expect("heard before the give");
+        }
+        assert_eq!(
+            near.ungiven_holds.keys().collect::<Vec<_>>(),
+            [QUEST],
+            "only what it holds of a quest skiff shares is kept"
+        );
+
+        skiff.places.give("tern", QUEST).expect("given");
+        let changed = State {
+            hash: Some(content(b"# Changed at tern\n").hash),
+            version: Version::default(),
+        };
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(readme.0.clone(), changed)]),
+        })
+        .expect("heard once given");
+        near.look().expect("skiff looks");
+        let read = skiff.places.ledgers().read(QUEST).expect("the ledger").read;
+        let tern_holds = |key: &str| read.get("tern").and_then(|files| files.get(key)).cloned();
+        assert_eq!(
+            tern_holds(&readme.0),
+            None,
+            "tern changed it since, so it doesn't hold it as skiff does"
+        );
+        assert_eq!(
+            tern_holds(&design.0),
+            Some(design.1),
+            "what it said before of the design still counts"
         );
     }
 
