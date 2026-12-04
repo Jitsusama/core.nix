@@ -2908,7 +2908,11 @@ static FOLDERS_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 /// out of `total` then, or nothing where it may. It's added before it's
 /// judged, so two parts packing at once can't both pass beside a total
 /// neither has added to yet.
-fn counted(total: &std::sync::atomic::AtomicU64, size: Option<u64>, big: bool) -> Option<String> {
+fn tarball_counted(
+    total: &std::sync::atomic::AtomicU64,
+    size: Option<u64>,
+    big: bool,
+) -> Option<String> {
     let adds = size.unwrap_or(0);
     let sent = total.fetch_add(adds, std::sync::atomic::Ordering::SeqCst);
     let why = over_the_line(size, sent, big);
@@ -2924,7 +2928,7 @@ fn counted(total: &std::sync::atomic::AtomicU64, size: Option<u64>, big: bool) -
 fn resent(sending: &Sending, resends: bool) -> Option<String> {
     let bundle = sending.bundle.as_deref().filter(|_| resends)?;
     let size = fs::metadata(bundle).ok().map(|file| file.len());
-    counted(&FOLDERS_SENT, size, big_folder()).map(|why| {
+    tarball_counted(&FOLDERS_SENT, size, big_folder()).map(|why| {
         format!(
             "its tarball isn't sent to another builder: {why}; set {}={} to send it whole",
             BIG_FOLDER.0, BIG_FOLDER.1
@@ -3007,7 +3011,7 @@ fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<S
         )));
     }
     let size = fs::metadata(&tarball).ok().map(|file| file.len());
-    if let Some(why) = counted(&FOLDERS_SENT, size, big_folder()) {
+    if let Some(why) = tarball_counted(&FOLDERS_SENT, size, big_folder()) {
         let _ = fs::remove_file(&tarball);
         let instead = if whole {
             "give it as its git tree, `.` rather than `path:.`, to send its commits and changes, \
@@ -8270,10 +8274,14 @@ mod tests {
         let copy = Some(FOLDER_AT_MOST);
         let sends = RUN_FOLDERS_AT_MOST / FOLDER_AT_MOST;
         for send in 1..=sends {
-            assert_eq!(counted(&total, copy, false), None, "send {send} of {sends}");
+            assert_eq!(
+                tarball_counted(&total, copy, false),
+                None,
+                "send {send} of {sends}"
+            );
         }
         assert!(
-            counted(&total, copy, false).is_some(),
+            tarball_counted(&total, copy, false).is_some(),
             "one send past the cap"
         );
         assert_eq!(
@@ -8282,11 +8290,11 @@ mod tests {
             "the refused one isn't counted"
         );
         assert!(
-            counted(&total, Some(1), false).is_some(),
+            tarball_counted(&total, Some(1), false).is_some(),
             "the run is at its cap"
         );
         assert_eq!(
-            counted(&total, Some(1), true),
+            tarball_counted(&total, Some(1), true),
             None,
             "asked to send it whole"
         );
