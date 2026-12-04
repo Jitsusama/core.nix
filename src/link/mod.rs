@@ -68,6 +68,7 @@ mod stubs;
 mod takeover;
 pub mod tally;
 mod usable;
+mod waiting;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -556,6 +557,7 @@ async fn run_paced(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        waiting: waiting::Waiting::default(),
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         told_refused: HashSet::new(),
@@ -634,6 +636,7 @@ async fn run_paced(
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
+    end.leave_waiting();
     end.leave(result)
 }
 
@@ -1544,6 +1547,10 @@ struct End<S> {
     /// it changes, so each is put again as the sessions the store holds
     /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// A worker's messages whose senders held no presence through it as
+    /// they came, each judged again as its presences come and at each
+    /// look, and let go once it has waited long enough ([`waiting`]).
+    waiting: waiting::Waiting,
     /// The names each of a worker's sessions was kept without, as another
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
@@ -2201,7 +2208,9 @@ impl<S: Store> End<S> {
                 )))
             }
             Frame::Message { id, body } => match self.reading().await {
-                Ok(reading) => self.message_refused(id, body, &reading.presences),
+                Ok(reading) => self
+                    .message_refused(id, body, &reading.presences)
+                    .map(Refused::from),
                 Err(error) => Some(unread_presences(other, id, &error)),
             },
             // Quest ids and reasons aren't work.
@@ -2273,56 +2282,212 @@ impl<S: Store> End<S> {
     /// machine already holds isn't written over, nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
-    /// no words in the mouth of a session another machine holds, nor of
-    /// one between presences, nor say what no session said.
+    /// no words in the mouth of a session another machine holds, nor say
+    /// what no session said. One from a session of the worker's own
+    /// between its presences waits for the next ([`waiting`]), and is
+    /// taken only once it stands; one signed with a name a session
+    /// elsewhere answers to, between its presences or not, never waits.
     fn message_refused(
         &mut self,
         id: &str,
         body: &Value,
         presences: &[store::Presence],
-    ) -> Option<Refused> {
+    ) -> Option<Untaken> {
         let other = &self.other;
         if self.store.message(id).is_some() {
-            return Some(Refused::Dropped(format!(
+            return Some(Untaken::Dropped(format!(
                 "{other} said {id} again, which a worker can't write over"
             )));
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
-            return Some(Refused::Dropped(format!(
+            return Some(Untaken::Dropped(format!(
                 "{other} said {id}, {steers}, which a worker can't say here"
             )));
         }
         let Some(from) = body.get("from").and_then(Value::as_str) else {
-            return Some(Refused::Dropped(format!(
+            return Some(Untaken::Dropped(format!(
                 "{other} said {id} from no session, which a worker can't"
             )));
         };
-        // A sender is named by an address its presence lists, as the
-        // mesh writes it, or by its id.
-        let (mut its_own, mut taken) = (false, false);
-        for presence in presences {
-            if !answers_to(presence, from) {
-                continue;
-            }
-            if presence.elsewhere.as_deref() == Some(other.as_str()) {
-                its_own = true;
-            } else if stands(presence) {
-                taken = true;
-            }
-        }
+        let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
             let why = format!(
                 "{other} said {id} as {from}, which a session living elsewhere answers to, \
                  so a worker can't"
             );
             self.tell_refused(id, from, presences);
-            return Some(Refused::Dropped(why));
+            return Some(Untaken::Dropped(why));
         }
-        (!its_own).then(|| {
-            Refused::Dropped(format!(
-                "{other} said {id} as {from}, which holds no presence through it, so a worker can't"
-            ))
-        })
+        (!its_own).then(|| Untaken::Waits(self.without_presence(id, from)))
+    }
+
+    /// Whether a session the worker holds a presence for now answers to
+    /// `from`, and whether one standing elsewhere does. A sender is named
+    /// by an address its presence lists, as the mesh writes it, or by
+    /// its id.
+    fn speaks_as(&self, from: &str, presences: &[store::Presence]) -> (bool, bool) {
+        let (mut its_own, mut taken) = (false, false);
+        for presence in presences {
+            if !answers_to(presence, from) {
+                continue;
+            }
+            if presence.elsewhere.as_deref() == Some(self.other.as_str()) {
+                its_own = true;
+            } else if stands(presence) {
+                taken = true;
+            }
+        }
+        (its_own, taken)
+    }
+
+    /// Why a worker's message `id`, signed `from`, waits.
+    fn without_presence(&self, id: &str, from: &str) -> String {
+        format!(
+            "{} said {id} as {from}, which holds no presence through it",
+            self.other
+        )
+    }
+
+    /// Says which of a worker's messages still wait as its link ends, so
+    /// what is read of the link tells one that waited and was taken from
+    /// one that wasn't. The store holds none of them, so the worker's
+    /// next link says again each within its reach, a minute before this
+    /// one was last heard ([`reach_start`]); one that waited longer is
+    /// lost, and named here.
+    fn leave_waiting(&mut self) {
+        let ids: Vec<String> = (self.waiting.take().into_iter())
+            .map(|(_, id, _)| id)
+            .collect();
+        if !ids.is_empty() {
+            said!(
+                "the link with {} ended with {} of its messages waiting for a presence, \
+                 which its next says again where it sent them in its last minute: {}",
+                self.other,
+                ids.len(),
+                ids.join(", ")
+            );
+        }
+    }
+
+    /// Holds a worker's message `id`, which came at `came`, until its
+    /// sender holds a presence through it, and says the oldest let go for
+    /// it where too many wait.
+    fn wait(&mut self, came: tokio::time::Instant, id: String, body: Value) {
+        if let Some(let_go) = self.waiting.hold(came, id, body) {
+            said!(
+                "{}",
+                refusal_said(
+                    &format!(
+                        "{} said {let_go}, which waited for its sender's presence behind {} more",
+                        self.other,
+                        waiting::MOST
+                    ),
+                    "so it isn't taken"
+                )
+            );
+        }
+    }
+
+    /// Judges again each of a worker's messages that wait for their
+    /// sender's presence: one whose sender holds one now is taken as it
+    /// would have been, and said, one refused for another reason is let
+    /// go as that says, and one still without waits on, until
+    /// [`waiting::WAITS_FOR`] has passed since it came.
+    ///
+    /// It runs at each of the worker's presences and at each look, on
+    /// the thread every link shares, and nearly every one judged still
+    /// waits. So one whose name no presence answers to is judged by that
+    /// alone, against the names gathered once a reading, which reads
+    /// nothing, and only one a presence names is judged whole, by what
+    /// a message just said is ([`Self::message_refused`]), which reads
+    /// the store.
+    ///
+    /// Each stays among those waiting until it is judged, so a link cut
+    /// short as one is taken still names the rest as it ends
+    /// ([`Self::leave_waiting`]).
+    async fn take_waiting(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.waiting.is_empty() {
+            return Ok(());
+        }
+        let mut moved = self.store.presence_moved();
+        // Where presence can't be read they wait for the next look.
+        let Ok(mut reading) = self.reading().await else {
+            return Ok(());
+        };
+        let mut named = self.named(&reading.presences);
+        let now = tokio::time::Instant::now();
+        for id in self.waiting.ids() {
+            // Taking one waits on this machine and on the worker, and
+            // presence may move as it does: each is judged by a reading
+            // made since presence last moved, as a message just said is.
+            let now_moved = self.store.presence_moved();
+            if now_moved != moved {
+                moved = now_moved;
+                let Ok(again) = self.reading().await else {
+                    return Ok(());
+                };
+                named = self.named(&again.presences);
+                reading = again;
+            }
+            let Some((came, id, body)) = self.waiting.let_go(&id) else {
+                continue;
+            };
+            let from = body.get("from").and_then(Value::as_str);
+            // Its time is up whoever stands now, so the bound holds
+            // though a presence comes before the look that would let
+            // it go.
+            if !waiting::waits_on(came, now) {
+                let why = self.without_presence(&id, from.unwrap_or("no session"));
+                said!(
+                    "{}",
+                    refusal_said(
+                        &format!("{why} within {} s of it", waiting::WAITS_FOR.as_secs()),
+                        "so it isn't taken"
+                    )
+                );
+                continue;
+            }
+            let unnamed = from.is_some_and(|from| !named.contains(&from.to_ascii_lowercase()));
+            if unnamed {
+                self.wait(came, id, body);
+                continue;
+            }
+            match self.message_refused(&id, &body, &reading.presences) {
+                None => {
+                    said!(
+                        "{} said {id}, which waited {} ms for its sender's presence, \
+                         which stands now",
+                        self.other,
+                        now.saturating_duration_since(came).as_millis()
+                    );
+                    self.take_message(&id, body, writing).await?;
+                }
+                Some(Untaken::Waits(_)) => self.wait(came, id, body),
+                Some(Untaken::Dropped(why)) => {
+                    said!("{}", refusal_said(&why, "so it isn't taken"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Every name a session standing by `presences` answers to, the
+    /// worker's own and those elsewhere alike, in lower case: a message
+    /// signed with none of them has no presence to be judged by, so it
+    /// waits on. Gathered once a reading, so judging what waits costs a
+    /// lookup each rather than every presence's names each.
+    fn named(&self, presences: &[store::Presence]) -> HashSet<String> {
+        presences
+            .iter()
+            .filter(|presence| {
+                presence.elsewhere.as_deref() == Some(self.other.as_str()) || stands(presence)
+            })
+            .flat_map(|presence| names(&presence.session, &presence.body))
+            .map(|name| name.to_ascii_lowercase())
+            .collect()
     }
 
     /// The names a worker's presence of `session`, saying `body`, shares
@@ -2735,6 +2900,16 @@ impl<S: Store> End<S> {
                     refusal_said(&why, "so it is held back until it can be judged")
                 );
                 self.hold_back(frame);
+                Ok(())
+            }
+            Refused::Waits(why) => {
+                // One said again as it waits is the one that waits.
+                if let Frame::Message { id, body } = frame
+                    && !self.waiting.waits(&id)
+                {
+                    said!("{}", refusal_said(&why, "so it waits for one"));
+                    self.wait(tokio::time::Instant::now(), id, body);
+                }
                 Ok(())
             }
         }
@@ -3194,6 +3369,7 @@ impl<S: Store> End<S> {
         {
             self.put_unkept().await;
         }
+        self.take_waiting(writing).await?;
         self.share(Exchange::look, writing).await?;
         let Some(mut following) = self.following.take() else {
             return Ok(());
@@ -4079,6 +4255,7 @@ impl<S: Store> End<S> {
             self.routes.insert(session.to_owned(), routed);
         }
         self.hear_presence(session, body, leases, held, started_by);
+        self.take_waiting(writing).await?;
         self.send_held_back(moved, writing).await
     }
 
@@ -4828,9 +5005,31 @@ enum Refused {
     /// A presence that can't be judged yet, kept among the unkept to be
     /// judged again, and said here.
     HeldBack(String),
+    /// A message whose sender holds no presence through the worker now,
+    /// kept to be judged again as one comes ([`waiting`]), and said here.
+    Waits(String),
     /// A presence taken as this one, without the names it shares with a
     /// session living elsewhere, and said here.
     Renamed(Box<Frame>, String),
+}
+
+/// Why a worker's message isn't taken as it is judged: the two ways one
+/// is refused, so what judges one again says each and can meet no other.
+enum Untaken {
+    /// Let go, and said.
+    Dropped(String),
+    /// Its sender holds no presence through the worker now, so it waits
+    /// for one ([`waiting`]).
+    Waits(String),
+}
+
+impl From<Untaken> for Refused {
+    fn from(untaken: Untaken) -> Self {
+        match untaken {
+            Untaken::Dropped(why) => Self::Dropped(why),
+            Untaken::Waits(why) => Self::Waits(why),
+        }
+    }
 }
 
 fn refusal(reason: String) -> io::Error {
@@ -10720,6 +10919,9 @@ mod tests {
             skiff.message(&posing).is_none(),
             "a message from a session osprey holds isn't the worker's to say"
         );
+        // One from a session it holds no presence for only waits, and
+        // that it is never taken is proven where its time runs out
+        // (`one_waits_only_so_long_for_its_presence_and_at_each_look`).
         assert!(
             skiff.message(&between).is_none() && skiff.message(&nobodys).is_none(),
             "nor one from a session it holds no presence for, nor one from no session"
@@ -10748,6 +10950,335 @@ mod tests {
                 .and_then(|body| body["text"].as_str().map(str::to_owned)),
             Some("ours".to_owned()),
             "nor is a message skiff holds written over"
+        );
+    }
+
+    // A worker's node read a fenced session as ended for the moment
+    // between its harness's write of its presence and the node's own,
+    // said so, and said the session again at its next reading. A message
+    // of that session's judged in between named a sender with no presence
+    // through the worker, and was let go for good: 126 of them in 14
+    // minutes on 4 December 2026, and a worker says one once to a link.
+    #[tokio::test]
+    async fn a_workers_message_between_its_sessions_presences_waits_for_the_next() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (before, between) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let (nobodys, after) = (recent(0, "NOBODY", 3), recent(0, "SAK9FZ", 4));
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                present("sak9fz"),
+                message(&before, "SAK9FZ"),
+                Frame::Ended {
+                    session: "sak9fz".to_owned(),
+                },
+                message(&between, "SAK9FZ"),
+                message(&nobodys, "NOBODY"),
+                present("sak9fz"),
+                message(&after, "SAK9FZ"),
+            ],
+        )
+        .await;
+
+        // Our round on #789 (F32): waited on by itself, it was taken at
+        // the next look as well, so its presence's coming went unpinned.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let kept = skiff
+            .message(&between)
+            .expect("one that waited is taken as its presence comes, ahead of its session's next");
+        assert_eq!(
+            (kept["text"].as_str(), kept["worker"].as_str()),
+            (Some("[said on tern, a worker machine] done"), Some("tern")),
+            "one that waited is kept as any of a worker's is"
+        );
+        assert!(
+            skiff.message(&before).is_some(),
+            "one said while its session stood is kept as it came"
+        );
+        assert!(
+            skiff.message(&nobodys).is_none(),
+            "one whose sender holds no presence still isn't taken"
+        );
+    }
+
+    // One that waits is held with the link alone: the store holds none
+    // of it until it is taken, so the next link's Have names none of it
+    // and the worker says it again, where one this end said it held
+    // would never come back. Said again before its sender's presence, it
+    // waits for that as the first did.
+    #[tokio::test]
+    async fn a_workers_message_waiting_as_the_link_drops_is_said_again_and_taken() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        let waits = recent(0, "SAK9FZ", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        says(&mut far_writing, &opening).await;
+        // Another session's presence after it, so it has been judged.
+        says(&mut far_writing, &[message.clone(), present("another")]).await;
+        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
+        until(&skiff, another).await;
+        assert!(skiff.message(&waits).is_none(), "one that waits is kept");
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Have { .. })).await;
+        let Some(Frame::Have { messages, .. }) = heard.last() else {
+            panic!("skiff said no Have: {heard:?}");
+        };
+        assert!(
+            !messages.contains(&waits),
+            "skiff says it holds one that only waited, so it is never said again"
+        );
+        says(&mut far_writing, &[message, present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+    }
+
+    // Our round on #789 (F28): nothing let a waiting message go, so the
+    // bound dropped, or counted from each judgement, passed every test;
+    // and only a presence said over the link took one, so the look's own
+    // judging of them could go unseen.
+    #[tokio::test(start_paused = true)]
+    async fn one_waits_only_so_long_for_its_presence_and_at_each_look() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (looked, late) = (recent(0, "LOOKED", 1), recent(0, "SAK9FZ", 2));
+        let (lost, after) = (recent(0, "NOBODY", 3), recent(0, "SAK9FZ", 4));
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let began = tokio::time::Instant::now();
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(&looked, "LOOKED"),
+                message(&late, "SAK9FZ"),
+                message(&lost, "NOBODY"),
+                present("another"),
+            ],
+        )
+        .await;
+        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
+        until(&skiff, another).await;
+
+        // A presence of the worker's that no frame of this link's put,
+        // as one held back and put later is: only a look judges by it.
+        skiff
+            .put_presence("looked", "tern", &json!({"session": "looked"}))
+            .expect("tern's session kept");
+        until(&skiff, |store| store.message(&looked).is_some()).await;
+
+        // Near the end of its time one still waits, and is taken.
+        let nearly = waiting::WAITS_FOR.saturating_sub(Duration::from_secs(5));
+        tokio::time::advance(nearly.saturating_sub(began.elapsed())).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&late).is_some()).await;
+
+        // Past it, counted from when it came, its presence is too late.
+        tokio::time::advance(Duration::from_secs(10)).await;
+        says(
+            &mut far_writing,
+            &[present("nobody"), message(&after, "SAK9FZ")],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&lost).is_none(),
+            "one whose time ran out is taken by a presence that came after"
+        );
+    }
+
+    // Our round on #789 (F29): one that waited was judged again only by
+    // tests of the reason it waited, so a second judgement that looked
+    // at its sender's presence alone passed them all.
+    #[tokio::test]
+    async fn one_that_waited_is_judged_whole_again_as_its_presence_comes() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (plain, after) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 5));
+        let (answering, machines) = (recent(0, "SAK9FZ", 3), recent(0, "WCJQSG", 4));
+        let message = |id: &str, said: Value| {
+            let mut body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"});
+            if let (Some(body), Value::Object(said)) = (body.as_object_mut(), said) {
+                body.extend(said);
+            }
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(&plain, json!({})),
+                message(&answering, json!({"intent": "fyi", "re": machines})),
+                present("another"),
+            ],
+        )
+        .await;
+        let standing = |session: &'static str| {
+            move |store: &Memory| store.presences().iter().any(|one| one.session == session)
+        };
+        until(&skiff, standing("another")).await;
+
+        // Our second round (F74): one no presence names is judged by
+        // that alone, so what waits costs the store no read at each of
+        // the worker's presences.
+        let read = skiff.messages_read();
+        says(&mut far_writing, &[present("someone")]).await;
+        until(&skiff, standing("someone")).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what still waits is read from the store as another's presence comes"
+        );
+
+        // As they wait, what one answers comes to be the whole
+        // machine's.
+        skiff.send_here(
+            &machines,
+            json!({"id": machines, "to": ["#machine"], "intent": "hold", "text": "a reboot"}),
+        );
+        says(
+            &mut far_writing,
+            &[present("sak9fz"), message(&after, json!({}))],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&plain).is_some(),
+            "one that waited isn't taken as its presence comes"
+        );
+        assert!(
+            skiff.message(&answering).is_none(),
+            "one that waited answers what came to be the whole machine's"
+        );
+    }
+
+    // The same finding: a name free as a message signed with it came may
+    // be a session's elsewhere by the time the worker's presence lists
+    // it, and the session kept without it learns its words went nowhere
+    // only if the second judgement is the whole one. The clock stands
+    // still, so no look judges what waits before the presence does: a
+    // look would let it go while no session was yet kept without the
+    // name, and tell nobody.
+    #[tokio::test(start_paused = true)]
+    async fn one_that_waited_as_a_name_since_taken_elsewhere_is_let_go_and_told() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (waits, after) = (recent(0, "QUEST1", 1), recent(0, "C0FFEE12", 2));
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(&waits, "QUEST1"),
+                present("another"),
+            ],
+        )
+        .await;
+        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
+        until(&skiff, another).await;
+
+        // A session here takes the name, which no watch tells of, so the
+        // worker's presence listing it is what next judges what waits.
+        let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
+        skiff.miss_start("hub", hub, true);
+        let lane = Frame::Presence {
+            session: "lane".to_owned(),
+            body: json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &[lane, message(&after, "C0FFEE12")]).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&waits).is_none(),
+            "one that waited is taken as a name a session here answers to"
+        );
+        let told = format!("Words {waits} from tern were signed as QUEST1");
+        let texts: Vec<String> = skiff
+            .message_ids(0)
+            .iter()
+            .filter_map(|id| skiff.message(id))
+            .filter_map(|body| body["text"].as_str().map(str::to_owned))
+            .collect();
+        assert!(
+            texts.iter().any(|text| text.contains(&told)),
+            "the session kept without the name isn't told: {texts:?}"
         );
     }
 

@@ -1,0 +1,157 @@
+//! A worker's messages that wait for their sender's presence.
+//!
+//! Only a session a worker holds a presence for speaks through it, so a
+//! message naming a sender with none was let go. But a worker's node can
+//! read one of its sessions as ended for a moment, say so, and say the
+//! session again at its next reading: a fenced session's harness writes
+//! its presence file a moment before the node does, naming a process the
+//! node can't see. A message of that session's judged in between was let
+//! go for good, 126 of them in 14 minutes on 4 December 2026, and a
+//! worker says a message once to a link.
+//!
+//! So such a message waits here, to be judged again as the worker's
+//! presences come and at each look, and is let go only once
+//! [`WAITS_FOR`] has passed with none of its sender's. It is taken by
+//! the judgement every message is, so waiting gives a worker no word it
+//! couldn't say with its presence standing. How many wait is bounded:
+//! at most [`MOST`] for one link, the oldest let go for the next,
+//! whoever sent it. How large each is isn't, here or before here, as a
+//! frame has no bound of its own.
+//!
+//! What waits is held with the link alone. The store holds none of it
+//! until it is taken, so this end's next link says it has none of it,
+//! and the worker says it again where it is within a link's reach, a
+//! minute before the worker was last heard. One that waited longer as
+//! its link dropped is lost, and the link names it as it ends.
+
+use std::collections::VecDeque;
+use std::time::Duration;
+
+use serde_json::Value;
+use tokio::time::Instant;
+
+/// How long a message waits for its sender's presence. How long a
+/// worker's node takes to say a session again wasn't measured where
+/// this waits; a busy one took minutes to say things on 4 December
+/// 2026, and a late word costs less than a lost one, so it is minutes
+/// rather than seconds, and short enough that what waits is still what
+/// its sender meant.
+pub(super) const WAITS_FOR: Duration = Duration::from_secs(120);
+
+/// How many of one worker's messages wait at once.
+pub(super) const MOST: usize = 64;
+
+/// A message waiting: when it came, its id and what it says.
+pub(super) type Waits = (Instant, String, Value);
+
+/// The messages of one worker's that wait, oldest first.
+#[derive(Default)]
+pub(super) struct Waiting {
+    held: VecDeque<Waits>,
+}
+
+impl Waiting {
+    /// Whether none waits.
+    pub(super) fn is_empty(&self) -> bool {
+        self.held.is_empty()
+    }
+
+    /// Whether the message `id` waits.
+    pub(super) fn waits(&self, id: &str) -> bool {
+        self.held.iter().any(|(_, held, _)| held == id)
+    }
+
+    /// Holds the message `id`, which came at `came`, unless it waits
+    /// already. Where [`MOST`] wait, the oldest is let go for it, and its
+    /// id returned to be said.
+    pub(super) fn hold(&mut self, came: Instant, id: String, body: Value) -> Option<String> {
+        if self.waits(&id) {
+            return None;
+        }
+        let let_go = if self.held.len() >= MOST {
+            self.held.pop_front().map(|(_, id, _)| id)
+        } else {
+            None
+        };
+        // Kept oldest first, though one judged again is held anew.
+        let at = self.held.partition_point(|(held, _, _)| *held <= came);
+        self.held.insert(at, (came, id, body));
+        let_go
+    }
+
+    /// The id of each message that waits, oldest first.
+    pub(super) fn ids(&self) -> Vec<String> {
+        self.held.iter().map(|(_, id, _)| id.clone()).collect()
+    }
+
+    /// The message `id`, which waits no more, to be judged again; none
+    /// where it doesn't wait.
+    pub(super) fn let_go(&mut self, id: &str) -> Option<Waits> {
+        let at = self.held.iter().position(|(_, held, _)| held == id)?;
+        self.held.remove(at)
+    }
+
+    /// Every message that waits, oldest first, as the link ends: none
+    /// waits once they are taken.
+    pub(super) fn take(&mut self) -> Vec<Waits> {
+        std::mem::take(&mut self.held).into()
+    }
+}
+
+/// Whether a message that came at `came` may wait on at `now`.
+pub(super) fn waits_on(came: Instant, now: Instant) -> bool {
+    now.saturating_duration_since(came) < WAITS_FOR
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    // A worker says what it likes, as often as it likes, so what waits
+    // for it is bounded: the oldest goes for each one past the most.
+    #[test]
+    fn only_so_many_wait_and_the_oldest_goes_first() {
+        let began = Instant::now();
+        let mut waiting = Waiting::default();
+        let came = |n: usize| began + Duration::from_millis(u64::try_from(n).unwrap_or(0));
+        for n in 0..MOST {
+            let let_go = waiting.hold(came(n), format!("m{n}"), json!({}));
+            assert_eq!(let_go, None, "one within the most was let go");
+        }
+        let let_go = waiting.hold(came(MOST), "one-more".to_owned(), json!({}));
+        assert_eq!(let_go.as_deref(), Some("m0"), "the oldest goes for it");
+        let held = waiting.take();
+        assert_eq!(held.len(), MOST);
+        assert_eq!(held.last().map(|(_, id, _)| id.as_str()), Some("one-more"));
+        assert!(waiting.is_empty(), "what is taken waits no more");
+    }
+
+    // A worker may say an id again as it waits: the one that waits
+    // keeps its time, its place and its words, so a worker can neither
+    // make one wait longer nor change what waits. And one held with an
+    // earlier time, as one judged again is, goes before those after it.
+    #[test]
+    fn one_held_again_keeps_its_time_and_its_place() {
+        let began = Instant::now();
+        let later = began + Duration::from_secs(1);
+        let mut waiting = Waiting::default();
+        waiting.hold(later, "second".to_owned(), json!({}));
+        waiting.hold(began, "first".to_owned(), json!({"said": "first"}));
+        waiting.hold(later, "first".to_owned(), json!({"said": "again"}));
+        let held = waiting.take();
+        let ids: Vec<&str> = held.iter().map(|(_, id, _)| id.as_str()).collect();
+        assert_eq!(ids, ["first", "second"]);
+        assert_eq!(held[0].0, began, "it kept the time it first came");
+        assert_eq!(held[0].2, json!({"said": "first"}), "and its words");
+    }
+
+    #[test]
+    fn a_message_waits_only_so_long() {
+        let came = Instant::now();
+        assert!(waits_on(came, came));
+        assert!(waits_on(came, came + WAITS_FOR - Duration::from_millis(1)));
+        assert!(!waits_on(came, came + WAITS_FOR));
+    }
+}
