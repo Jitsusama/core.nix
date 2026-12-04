@@ -16406,6 +16406,15 @@ mod tests {
         /// Whether it can't be dialled now, as a way in whose program is
         /// gone can't.
         broken: std::sync::atomic::AtomicBool,
+        /// Whether what it reaches now answers as skiff itself, as a
+        /// place made again under another name would as another: a hello
+        /// skiff turns away each time.
+        astray: std::sync::atomic::AtomicBool,
+        /// Whether what it reaches now closes before it says hello, as a
+        /// way in to a machine it can't reach does.
+        mute: std::sync::atomic::AtomicBool,
+        /// The pipe it then dials.
+        elsewhere: Piped,
     }
 
     impl WayToWren {
@@ -16431,6 +16440,17 @@ mod tests {
                 dialled: dialled.clone(),
                 cut: watch::Sender::new(0),
                 broken: false.into(),
+                astray: false.into(),
+                mute: false.into(),
+                elsewhere: Piped {
+                    machine: "skiff",
+                    store: far.clone(),
+                    socket: dir.join("wren").join("work.sock"),
+                    held: dir.join("held"),
+                    proven: false,
+                    asks_back: false,
+                    shares: None,
+                },
             }
         }
 
@@ -16448,13 +16468,23 @@ mod tests {
         fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
             let _ = self.dialled.send(self.way);
             let broken = self.broken.load(std::sync::atomic::Ordering::SeqCst);
+            let mute = self.mute.load(std::sync::atomic::Ordering::SeqCst);
             self.linked.store(true, std::sync::atomic::Ordering::SeqCst);
-            let (dialling, mut cut) = (self.pipe.dial(realm), self.cut.subscribe());
+            let pipe = if self.astray.load(std::sync::atomic::Ordering::SeqCst) {
+                &self.elsewhere
+            } else {
+                &self.pipe
+            };
+            let (dialling, mut cut) = (pipe.dial(realm), self.cut.subscribe());
             async move {
                 if broken {
                     return Err(io::Error::other("its program is gone"));
                 }
                 let mut connection = dialling.await?;
+                if mute {
+                    connection.reading = Box::new(tokio::io::empty());
+                    return Ok(connection);
+                }
                 // What wren says is passed on until the link is cut,
                 // which this end then reads as wren's end gone.
                 let (mut passed, read) = tokio::io::duplex(1 << 16);
@@ -16623,29 +16653,38 @@ mod tests {
     // be dialled must never keep its machine from one that can.
     #[tokio::test(start_paused = true)]
     async fn a_way_that_cant_be_dialled_again_gives_its_machine_to_the_other() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut two = kept_over(dir.path(), [("the first", true), ("another", true)]);
-        let first = two.dialled_within(Duration::from_secs(60)).await;
-        let carrying = two.way(first[0]);
-        let (broken, other) = (two.ways[carrying].way, two.ways[1 - carrying].way);
+        // Nor one whose dial is answered and brings no link to stand:
+        // its far end closing before it says hello, as a way in to a
+        // machine it can't reach does, or saying a hello this node turns
+        // away, however often it is dialled.
+        for fails in ["can't be dialled", "is closed unheard", "is turned away"] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let mut two = kept_over(dir.path(), [("the first", true), ("another", true)]);
+            let first = two.dialled_within(Duration::from_secs(60)).await;
+            let carrying = two.way(first[0]);
+            let (failing, other) = (Arc::clone(&two.ways[carrying]), two.ways[1 - carrying].way);
 
-        two.ways[carrying]
-            .broken
-            .store(true, std::sync::atomic::Ordering::SeqCst);
-        two.ways[carrying].drops();
-        let next = two.dialled_within(Duration::from_secs(60)).await;
-        assert_eq!(
-            next,
-            [broken, other],
-            "its one failed dial lets the machine go, and the other way is dialled"
-        );
-        assert_eq!(two.wren(), Some(Readiness::Ready), "which links it");
-        let after = two.dialled_within(Duration::from_secs(600)).await;
-        assert_eq!(
-            after,
-            Vec::<&str>::new(),
-            "and the way that can't be dialled gives way while that link stands"
-        );
+            let failed = match fails {
+                "can't be dialled" => &failing.broken,
+                "is closed unheard" => &failing.mute,
+                _ => &failing.astray,
+            };
+            failed.store(true, std::sync::atomic::Ordering::SeqCst);
+            failing.drops();
+            let next = two.dialled_within(Duration::from_secs(60)).await;
+            assert_eq!(
+                next,
+                [failing.way, other],
+                "one dial that {fails} lets the machine go, and the other way is dialled"
+            );
+            assert_eq!(two.wren(), Some(Readiness::Ready), "which links it");
+            let after = two.dialled_within(Duration::from_secs(600)).await;
+            assert_eq!(
+                after,
+                Vec::<&str>::new(),
+                "and the way that {fails} gives way while that link stands"
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]
