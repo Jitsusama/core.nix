@@ -4556,6 +4556,18 @@ pub(crate) mod tests {
         );
     }
 
+    // A machine cutting trees is weighed only where the start is placed,
+    // never asked of the machine chosen, whose node may be too old to read
+    // it and would drop the link (round 1 F9, F16).
+    #[test]
+    fn work_asked_of_its_chosen_machine_carries_no_trees() {
+        let work: Work = serde_json::from_str(r#"{"needs": ["trees"], "prefers": ["trees"]}"#)
+            .expect("work naming trees");
+        let there = work.asked_there();
+        assert!(there.needs.is_empty(), "needed: {there:?}");
+        assert!(there.prefers.is_empty(), "preferred: {there:?}");
+    }
+
     #[test]
     fn work_asked_of_its_chosen_machine_prefers_no_tool_but_still_needs_one() {
         let gcloud = Need::Tool("gcloud".to_owned());
