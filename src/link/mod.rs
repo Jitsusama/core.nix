@@ -13694,9 +13694,11 @@ mod tests {
     // Round judge-20261204T173654299-000004: with a file waiting on its
     // pace, what a paced end asked of the other went ahead of the shares
     // it had said before, though an ask keeps its place behind them so a
-    // carried start finds them written.
+    // carried start finds them written. And KP0L6A's ruling of that day:
+    // only an ask that must find them written does, so a steer sends no
+    // file ahead of its pace.
     #[tokio::test]
-    async fn an_ask_keeps_its_place_behind_a_file_waiting_on_its_pace() {
+    async fn a_carry_keeps_its_place_behind_a_file_waiting_on_its_pace_and_a_steer_goes_ahead() {
         tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (pace, mut asking, answer) = pace_asking_after();
@@ -13743,12 +13745,29 @@ mod tests {
         .await
         .expect("skiff answers the update itself");
         assert!(refused.is_err(), "tern is asked no update: {refused:?}");
-
-        answers_from_now(&answer);
         let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
         assert!(
+            !heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the steer sent the file ahead of its pace: {heard:?}"
+        );
+
+        let mut carrying = std::pin::pin!(asks.carry("tern", CHILD, "dory", true));
+        let refused = within_patience(async {
+            tokio::select! {
+                biased;
+                reply = &mut carrying => panic!("tern answered no carry: {reply:?}"),
+                refused = asks.update("tern") => refused,
+            }
+        })
+        .await
+        .expect("skiff answers the update itself");
+        assert!(refused.is_err(), "tern is asked no update: {refused:?}");
+
+        answers_from_now(&answer);
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Carry { .. })).await;
+        assert!(
             heard.iter().any(|frame| carries_of(frame, CHILD)),
-            "the steer went ahead of the file said before it: {heard:?}"
+            "the carry went ahead of the file said before it: {heard:?}"
         );
     }
 
