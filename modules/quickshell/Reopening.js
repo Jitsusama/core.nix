@@ -199,7 +199,7 @@ function begunLately(begun, id, now) {
 // `begun` without those whose pi now says it runs here among `running`,
 // since from then its presence keeps it from being begun again, and once
 // it ends it may be. The same object when none has, so nothing bound to it
-// is made again.
+// is made again. Built key by key, as Qt's engine has no Object.fromEntries.
 function seenRunning(begun, running) {
     const seen = new Set(running.filter(session => session.here)
         .map(session => session.presence?.session));
@@ -207,7 +207,11 @@ function seenRunning(begun, running) {
     if (!ids.some(id => seen.has(id))) {
         return begun;
     }
-    return Object.fromEntries(ids.filter(id => !seen.has(id)).map(id => [id, begun[id]]));
+    const left = {};
+    for (const id of ids.filter(one => !seen.has(one))) {
+        left[id] = begun[id];
+    }
+    return left;
 }
 
 // Reopen Them All's queue, `{ one, kept }` each, with those whose kept

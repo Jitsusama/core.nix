@@ -51,6 +51,8 @@ ShellRoot {
             Qt.callLater(root.check);
         }
         function onReopeningChanged() {
+            if (root.stage === "again" && Sessions.reopening !== null)
+                root.walkedAgain = true;
             Qt.callLater(root.check);
         }
         function onBegunAtChanged() {
@@ -199,15 +201,22 @@ ShellRoot {
         Qt.callLater(check);
     }
 
+    // Whether the second hand-over's walk has begun, since it begins only
+    // once niri has said its screens, so a walk not yet begun isn't taken
+    // for one ended.
+    property bool walkedAgain: false
+
     // That walk ends without beginning it again; then the node tells of its
-    // pi, held in the window it opened in.
+    // pi, held in the window it opened in, its told moved as a new
+    // session's is, so a shut launcher takes it.
     function again() {
-        if (Sessions.reopening !== null)
+        if (!walkedAgain || Sessions.reopening !== null)
             return;
         expect("handed over again before its pi says it runs, it isn't begun a second time",
             handedStarts().length === 1, handedStarts().join("\n"));
         stage = "seen";
-        tell({ changed: [root.session("s-handed", "HANDED", "5")] });
+        tell({ changed: [Object.assign(root.session("s-handed", "HANDED", "5"),
+            { told: "0000000000000002" })] });
     }
 
     // Once its pi says it runs, its own presence keeps it from being begun
