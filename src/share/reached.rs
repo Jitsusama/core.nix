@@ -900,6 +900,26 @@ mod tests {
             ),
             "one that never says is said so at the bound, and no sooner"
         );
+
+        // Our round on it (F3, F6, F19): the step sits just past the
+        // usual wait, which keeps its half minute, told or not.
+        for (within, said_at) in [(WITHIN + Duration::from_secs(1), 121.0), (WITHIN, 30.0)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let places = kestrel(dir.path());
+            let reached = reach(
+                &places,
+                QUEST,
+                ("kestrel", "skiff"),
+                within,
+                &mut clock(true),
+            )
+            .expect("waited");
+            assert_eq!(reached.reason, Some(Reason::NotShared), "{reached:?}");
+            assert!(
+                (reached.waited - said_at).abs() < f64::EPSILON,
+                "a wait of {within:?} says so at {said_at} s: {reached:?}"
+            );
+        }
     }
 
     #[test]
