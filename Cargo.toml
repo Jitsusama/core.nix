@@ -80,6 +80,18 @@ unicode-script = "=0.5.9"
 # swarm's names.rs holds, PropList-18.0.0.txt's Dash list, against the
 # same version's PropList.txt.
 unicode-security = "=0.1.3"
+# Where one drawn character ends and the next begins (UAX #29), so a
+# carry's reason asks Unicode's own tables, not a list written out here,
+# whether a character of a peer's refusal would be drawn as one with the
+# one before or after it, our quotes among them. Pinned exactly, as each
+# release moves its tables. This one's are Unicode 17's while the crates
+# above read 18's: a mark new in 18 is still written as its code, since
+# unicode-normalization knows it for a mark, but a letter new in 18 that
+# joins what follows it would be kept once the Rust toolchain's own
+# tables print it as itself. Move this to the release carrying 18's
+# tables when there is one, and check carry's refusal.rs whenever this
+# or the toolchain moves.
+unicode-segmentation = "=1.13.3"
 # How many of a terminal's cells a name or line takes, as Unicode's East
 # Asian Width and emoji presentation say: two for a wide character or an
 # emoji, none for a joiner or combining mark, so a table lines up in any
@@ -104,9 +116,6 @@ libc = "0.2"
 tempfile = "3"
 # Paused time, so a test of a long wait waits on nothing.
 tokio = { version = "1", features = ["test-util"] }
-# Where one drawn character ends and the next begins (UAX #29), so a test
-# can ask whether one of a peer's characters is drawn as one with ours.
-unicode-segmentation = "=1.13.3"
 
 # How fast the node is, each a program printing what it measured; see
 # benches/README.md.

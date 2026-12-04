@@ -35,6 +35,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
 use super::ground;
+use super::refusal::one_line;
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
 use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
@@ -1126,11 +1127,8 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
 /// The most refusals a carry's reason names, the rest only counted.
 const MOST_REFUSALS_TOLD: usize = 8;
 
-/// The most characters of one refusal a carry's reason holds.
-const MOST_OF_A_REFUSAL: usize = 200;
-
-/// `refused` as a carry's reason says it: each on one line and cut to
-/// [`MOST_OF_A_REFUSAL`], and no more than [`MOST_REFUSALS_TOLD`] of
+/// `refused` as a carry's reason says it: each on one line and cut as
+/// [`one_line`] cuts it, and no more than [`MOST_REFUSALS_TOLD`] of
 /// them. A refusal holds what a peer declares of itself, free text the
 /// reason carries to the steer and the arriving session's start, so it
 /// mustn't grow without bound or break the reason's one line.
@@ -1146,73 +1144,13 @@ fn told(refused: &[String]) -> String {
     told.join("; ")
 }
 
-/// `said` as [`forage::one_line`](crate::forage::one_line) lays it out,
-/// so no separator breaks the line and no mark turns it backwards, quoted
-/// as [`escaped`] writes each character, and cut to [`MOST_OF_A_REFUSAL`]
-/// characters inside the quotes, escapes counted, with three dots past
-/// the quote where it was cut. Quoted, a peer's words read as what it
-/// said, never as an act of the steer's own.
-fn one_line(said: &str) -> String {
-    let mut quoted = String::from('"');
-    let mut kept = 0;
-    for each in crate::forage::one_line(said).chars() {
-        let escaped = escaped(each);
-        let width = escaped.chars().count();
-        if kept + width > MOST_OF_A_REFUSAL {
-            quoted.push_str("\"...");
-            return quoted;
-        }
-        kept += width;
-        quoted.push_str(&escaped);
-    }
-    quoted.push('"');
-    quoted
-}
-
-/// `each` as it goes inside a refusal's quotes: a backslash or an ASCII
-/// quote behind a backslash; a quote of another kind we know a reader
-/// may take for ours, as its code; an apostrophe as it is; and any other
-/// as Rust's debug form of a string writes it, as main's quoting did, so
-/// one that wouldn't print as itself, and every combining mark and
-/// joiner, goes as its code, since a mark can draw a quote on whatever
-/// it rides. The list of quotes can't hold every shape a reader might
-/// take for one.
-fn escaped(each: char) -> String {
-    match each {
-        '\\' | '"' => format!("\\{each}"),
-        '\u{AB}'
-        | '\u{BB}'
-        | '\u{2BA}'
-        | '\u{2DD}'
-        | '\u{2EE}'
-        | '\u{5F4}'
-        | '\u{201C}'..='\u{201F}'
-        | '\u{2033}'
-        | '\u{2036}'
-        | '\u{275D}'
-        | '\u{275E}'
-        | '\u{2760}'
-        | '\u{2E42}'
-        | '\u{3003}'
-        | '\u{300C}'..='\u{300F}'
-        | '\u{301D}'..='\u{301F}'
-        | '\u{309B}'
-        | '\u{FF02}'
-        | '\u{FF9E}'
-        | '\u{1F676}'..='\u{1F678}' => {
-            format!("\\u{{{:x}}}", u32::from(each))
-        }
-        '\'' => each.to_string(),
-        _ => each.escape_debug().collect(),
-    }
-}
-
 #[cfg(test)]
 pub(super) mod tests {
     use serde_json::json;
 
     use super::*;
     use crate::balance;
+    use crate::carry::refusal::MOST_OF_A_REFUSAL;
     use crate::declared::{Doors, Lively};
     use crate::facts::{self, Readiness, Sources};
     use crate::room::{Limit, Pressure, Room, Takes};
