@@ -177,6 +177,15 @@ fn served(
     pipe::serve(Path::new(models), chosen, offers)
 }
 
+/// The ready line a service says once it serves, `took` after it started,
+/// in the shape health times a restart to: `\b(ready|loaded)\b.* in
+/// [0-9]+ ms\b` (`READY_FOLLOWED` in modules/health/src/launches.rs).
+/// Without one, health times each restart only to its start and the day's
+/// read names the service unstamped.
+fn ready(took: std::time::Duration) -> String {
+    format!("ready in {} ms", took.as_millis())
+}
+
 /// The raw samples on standard input.
 fn heard() -> Result<Vec<f32>, String> {
     let mut heard = Vec::new();
@@ -223,4 +232,18 @@ fn clean(models: &Path, with: Cleaner) -> Result<(), String> {
     std::io::stdout()
         .write_all(&cleaned)
         .map_err(|why| format!("writing what was cleaned: {why}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    #[test]
+    fn the_ready_line_says_how_long_the_start_took_in_whole_ms() {
+        assert_eq!(
+            super::ready(Duration::from_micros(1_065_900)),
+            "ready in 1065 ms",
+            "the ready line isn't in the shape health times a restart to"
+        );
+    }
 }

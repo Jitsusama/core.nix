@@ -10,13 +10,14 @@
 //! gives silence until a cycle and a frame are cleaned, a cushion against a
 //! frame that cleans late, and gives silence again for any it's short of.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread::Thread;
+use std::time::Instant;
 
 use pipewire as pw;
 use pw::context::ContextRc;
@@ -26,6 +27,7 @@ use pw::spa;
 use pw::spa::param::audio::{AudioFormat, AudioInfoRaw, MAX_CHANNELS};
 use pw::spa::pod::Pod;
 use pw::spa::utils::dict::DictRef;
+use pw::spa::utils::result::AsyncSeq;
 use pw::stream::{StreamFlags, StreamListener, StreamRc};
 use pw::types::ObjectType;
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -102,6 +104,7 @@ fn ends(id: u32, res: i32) -> bool {
 /// is started again on its own (modules/noise-cancelled/home.nix).
 /// Errors about one object are said and served past.
 pub fn serve(models: &Path, chosen: Chosen, offers: Offers) -> Result<(), String> {
+    let started = Instant::now();
     pw::init();
     let main_loop = MainLoopRc::new(None).map_err(|why| format!("PipeWire's loop: {why}"))?;
     let context =
@@ -194,6 +197,7 @@ pub fn serve(models: &Path, chosen: Chosen, offers: Offers) -> Result<(), String
             }
         })
         .register();
+    let _ready = says_ready(&core, started)?;
 
     main_loop.run();
     let went = went.borrow_mut().take();
@@ -201,6 +205,31 @@ pub fn serve(models: &Path, chosen: Chosen, offers: Offers) -> Result<(), String
         "PipeWire went away: {}",
         went.as_deref().unwrap_or("its loop ended")
     ))
+}
+
+/// Says the ready line health times a restart to once PipeWire answers a
+/// sync, asked once the registry is followed: it answers after every
+/// object it had is announced, so every microphone it had is offered by
+/// then. Answers what hears the answer, kept while serving.
+fn says_ready(core: &pw::core::CoreRc, started: Instant) -> Result<pw::core::Listener, String> {
+    let synced: Rc<Cell<Option<AsyncSeq>>> = Rc::default();
+    let listener = core
+        .add_listener_local()
+        .done({
+            let synced = Rc::clone(&synced);
+            move |id, seq| {
+                if id == pw::core::PW_ID_CORE && synced.get() == Some(seq) {
+                    synced.set(None);
+                    eprintln!("noise-cancelled: {}", crate::ready(started.elapsed()));
+                }
+            }
+        })
+        .register();
+    let asked = core
+        .sync(0)
+        .map_err(|why| format!("asking PipeWire to sync: {why}"))?;
+    synced.set(Some(asked));
+    Ok(listener)
 }
 
 /// Follows calls that record from a microphone itself (plain.rs), telling

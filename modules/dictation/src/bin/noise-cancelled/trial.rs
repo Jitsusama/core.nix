@@ -725,6 +725,7 @@ pub fn shuffled(seed: u64) -> [usize; 4] {
 
 /// Answers the launcher until systemd stops it.
 pub fn serve(socket: &Path, models: &Path, running: Chosen, refusals: &Path) -> Result<(), String> {
+    let started = std::time::Instant::now();
     let refusals = Refusal::read(refusals)?;
     eprintln!(
         "noise-cancelled: choosing by ear, {} running",
@@ -741,6 +742,9 @@ pub fn serve(socket: &Path, models: &Path, running: Chosen, refusals: &Path) -> 
         let trial = Arc::clone(&trial);
         std::thread::spawn(move || daemon::answer_all(&trial, &listener));
     }
+    // Its ready line, which health times a restart to (modules/health's
+    // launches.rs), said once it answers the launcher.
+    eprintln!("noise-cancelled: {}", crate::ready(started.elapsed()));
     loop {
         std::thread::sleep(Duration::from_secs(10));
         trial.lock().forgotten();
