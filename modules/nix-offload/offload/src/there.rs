@@ -1031,7 +1031,9 @@ impl Uncopied {
     /// builder that refused its pinned key is lost too, since its lender
     /// may have handed its name to another.
     fn of(why: String, copying: &Copying) -> Self {
-        let Heard { lost, cut, refused } = copying.heard();
+        let Heard {
+            lost, cut, refused, ..
+        } = copying.heard();
         if refused {
             Self {
                 why: format!("{why}, since ssh couldn't verify the host key it showed"),
@@ -1062,12 +1064,24 @@ struct Copying {
 
 /// What a copy's standard error said of ssh: that it lost the builder,
 /// that its keepalive went unanswered, and that the builder's host key
-/// wasn't the one pinned.
-#[derive(Clone, Copy, Default)]
+/// wasn't the one pinned; and which store paths Nix said it copied.
+#[derive(Clone, Default)]
 struct Heard {
     lost: bool,
     cut: bool,
     refused: bool,
+    copied: Vec<String>,
+}
+
+/// The store path a line of `nix copy`'s standard error says it is
+/// copying up, as `copying path '/nix/store/…' to 'ssh-ng://…'...`, or
+/// none for any other line. Nix says it of each path it sends: a copy of
+/// 278 paths to an empty binary cache on 4 December said it of each.
+/// That it says it of none the other store holds already, since it
+/// sends only those missing there, is read from Nix, not tested.
+fn copying_said(line: &str) -> Option<&str> {
+    let (path, rest) = line.strip_prefix("copying path '")?.split_once('\'')?;
+    (path.starts_with("/nix/store/") && rest.starts_with(" to '")).then_some(path)
 }
 
 /// How many of a run's copies up went unanswered by ssh's keepalive, so
@@ -1147,6 +1161,9 @@ impl Copying {
                     heard.lost |= LOST_SAID.iter().any(|said| line.contains(said));
                     heard.cut |= line.contains(CUT_SAID);
                     heard.refused |= line.contains(REFUSED_SAID);
+                    if let Some(path) = copying_said(&line) {
+                        heard.copied.push(path.to_owned());
+                    }
                     eprintln!("{line}");
                 }
                 let _ = said.send(heard);
@@ -1223,14 +1240,17 @@ fn sent_up(
     .map_err(|error| Uncopied::failed(format!("couldn't run {nix}: {error}")))?;
     match finished_within(&mut copying.child, within) {
         Some(status) if status.success() => {
-            // Read once they're here, as any fetched first now are. It's
-            // the whole closure, of which the builder may hold some
-            // already, so it counts at most what went.
-            copied_up(stored_size(
-                Command::new(nix)
-                    .args(["path-info", "--json", "--recursive"])
-                    .args(sent),
-            ));
+            // Only the paths Nix said it sent count, none the builder held
+            // already or fetched from a cache itself: their stored size,
+            // as ssh's count of Nix's own ssh can't be read.
+            let copied = copying.heard().copied;
+            if !copied.is_empty() {
+                copied_up(stored_size(
+                    Command::new(nix)
+                        .args(["path-info", "--json"])
+                        .args(&copied),
+                ));
+            }
             Ok(())
         }
         _ => Err(Uncopied::of(
@@ -7171,6 +7191,10 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
+    /// A run's counts are the process's, and libtest runs tests on threads
+    /// of one process, so each test that reads them holds them alone.
+    static RUN_COUNTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     /// The turns these tests take on a machine nearby: two, rather than
     /// the one [`super::NEARBY_AT_ONCE`] gives a run, so they can show a
     /// run passing over one turn for another, and waiting on all of them.
@@ -10948,10 +10972,7 @@ mod tests {
     /// that gzip can't shrink: under the 10 MB a tarball may be, and four
     /// of it past a run's 30 MB, of first sends or of resends.
     fn tarball_tried(tries: &str, already: u64) -> (Ran, usize) {
-        // The run's counts are the process's, and libtest runs tests on
-        // threads of one process, so each run of this holds them alone.
-        static ALONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _alone = ALONE
+        let _alone = RUN_COUNTS
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let folder = tempfile::tempdir().unwrap();
@@ -12346,31 +12367,41 @@ mod tests {
 
     #[test]
     fn what_a_copy_up_carried_is_journalled_on_the_next_line_alone() {
+        // The count is the process's, as `tarball_tried`'s are.
+        let _alone = RUN_COUNTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        COPIED_UP.store(0, std::sync::atomic::Ordering::SeqCst);
         let folder = tempfile::tempdir().unwrap();
+        // Asked of its whole closure, path-info says the dependency's
+        // size too, so a count of it would be 1300.
         let stand_in = |name: &str, copy: &str| {
             let nix = folder.path().join(name);
             crate::testing::executable(
                 &nix,
                 &format!(
-                    "#!/bin/sh\ncase \"$1\" in\n  copy) exit {copy} ;;\n  path-info) echo \
-                     '{{\"/nix/store/aaa-a\":{{\"narSize\":1200}},\
-                     \"/nix/store/bbb-b\":{{\"narSize\":100}}}}' ;;\nesac\n"
+                    "#!/bin/sh\ncase \"$1\" in\n  copy) {copy} ;;\n  path-info) case \"$*\" in\n    \
+                     *--recursive*) echo '{{\"/nix/store/aaa-a\":{{\"narSize\":1200}},\
+                     \"/nix/store/bbb-b\":{{\"narSize\":100}}}}' ;;\n    \
+                     *) echo '{{\"/nix/store/aaa-a\":{{\"narSize\":1200}}}}' ;;\n  esac ;;\nesac\n"
                 ),
             );
             nix.display().to_string()
         };
-        let (copies, fails) = (stand_in("nix", "0"), stand_in("failing", "1"));
+        let said = "echo \"copying path '/nix/store/aaa-a' to 'ssh-ng://far'...\" >&2";
+        let copies = stand_in("nix", &format!("{said}; exit 0"));
+        let held = stand_in("held", "exit 0");
+        let fails = stand_in("failing", &format!("{said}; exit 1"));
         let lent = builder("ssh-ng://far").expect("a builder");
         let within = std::time::Duration::from_secs(30);
         let sent = words("/nix/store/aaa-a");
-        assert!(
-            sent_up(&sent, &lent, &copies, within, COPY_ALIVE).is_ok(),
-            "the copy went"
-        );
-        assert!(
-            sent_up(&sent, &lent, &fails, within, COPY_ALIVE).is_err(),
-            "the failing copy failed"
-        );
+        for (nix, went) in [(&copies, true), (&held, true), (&fails, false)] {
+            assert_eq!(
+                sent_up(&sent, &lent, nix, within, COPY_ALIVE).is_ok(),
+                went,
+                "{nix} ended otherwise than it was made to"
+            );
+        }
         let asked = asked(&words("github:o/r/abc checks.x.a")).unwrap();
         let ran = Ran::nearby("far", 0, Some(4321));
         let journal = folder.path().join("there.jsonl");
@@ -12382,8 +12413,9 @@ mod tests {
             .map(|line| serde_json::from_str(line).unwrap())
             .collect();
         assert_eq!(
-            lines[0]["copied"], 1300,
-            "the copy's closure counts on the line after it, and the failed copy's not at all"
+            lines[0]["copied"], 1200,
+            "only the path Nix said it sent counts, and nothing of a copy that sent none or \
+             failed"
         );
         assert_eq!(lines[0]["sent"], 4321, "ssh's own count stays its own");
         assert!(
