@@ -178,9 +178,9 @@ fn list(ours: &Block<'_>, theirs: &Block<'_>, here: &str, there: &str) -> Option
         }
         if same_machine(&entry.machine, there) {
             kept.extend(other.map(|other| other.lines));
-        } else if same_machine(&entry.machine, here) {
-            kept.push(entry.lines);
-        } else if other.is_some_and(|other| other.lines == entry.lines) {
+        } else if same_machine(&entry.machine, here)
+            || other.is_some_and(|other| other.lines == entry.lines)
+        {
             kept.push(entry.lines);
         } else {
             return None;
