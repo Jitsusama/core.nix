@@ -4,12 +4,16 @@
 //! it cut into the README's front matter, so two machines writing at once
 //! differ there and nowhere else. Two such copies merge entry by entry:
 //! each entry names the machine it belongs to (`hostId` in a session's
-//! `process`, `host` on a tree), and that machine's copy decides it, so a
-//! session detached or a tree released there stays gone. An entry of a
-//! third machine, or of none, is kept from either copy, this end's first.
-//! `updated` takes the later day. Any other difference, in the body or the
-//! rest of the front matter, is not merged, and the copies are kept apart
-//! as before.
+//! `process`, `host` on a tree), known by its name up to its first dot in
+//! any case, and that machine's copy decides it, so a session detached or
+//! a tree released there stays gone; a list one copy lacks is an empty
+//! one. `updated` takes the later day. Anything neither copy can decide
+//! is not merged, and the copies are kept apart as before: an entry
+//! naming no machine, one the two copies place on different machines, as
+//! a session carried between them is, and a third machine's entry the
+//! copies differ on, since neither can tell which is that machine's
+//! latest. So is any other difference, in the body or the rest of the
+//! front matter.
 
 /// The README both ends' entries make, from this end's copy `ours` and
 /// the other end's `theirs`, where this end is machine `here` and the
@@ -29,16 +33,24 @@ pub fn merged(ours: &str, theirs: &str, here: &str, there: &str) -> Option<Strin
     let theirs_of = |key: &str| theirs_blocks.iter().find(|block| block.key == key);
     let mut text = String::from(FENCE);
     for block in &ours_blocks {
-        match theirs_of(block.key) {
-            Some(other) if JOINED.contains(&block.key) => {
-                text.push_str(&joined(block, other, here, there)?);
+        let other = theirs_of(block.key);
+        let joined = match (block.key, other) {
+            ("updated", Some(other)) => updated(block, other)?,
+            ("sessions" | "trees", _) => {
+                let empty = Block::empty(block.key);
+                list(block, other.unwrap_or(&empty), here, there)?
             }
-            _ => text.push_str(&block.lines.concat()),
-        }
+            _ => block.lines.concat(),
+        };
+        text.push_str(&joined);
     }
     for block in &theirs_blocks {
         if !ours_blocks.iter().any(|ours| ours.key == block.key) {
-            text.push_str(&block.lines.concat());
+            let joined = match block.key {
+                "sessions" | "trees" => list(&Block::empty(block.key), block, here, there)?,
+                _ => block.lines.concat(),
+            };
+            text.push_str(&joined);
         }
     }
     text.push_str(FENCE);
@@ -57,6 +69,16 @@ const JOINED: [&str; 3] = ["sessions", "trees", "updated"];
 struct Block<'a> {
     key: &'a str,
     lines: Vec<&'a str>,
+}
+
+impl<'a> Block<'a> {
+    /// An empty list under `key`, as a copy lacking it holds.
+    fn empty(key: &'a str) -> Self {
+        Self {
+            key,
+            lines: vec![": []"],
+        }
+    }
 }
 
 /// The lines of every block but those two copies join, in order.
@@ -109,36 +131,69 @@ fn blocks(front: &str) -> Option<Vec<Block<'_>>> {
     Some(blocks)
 }
 
-/// Block `ours` joined with the other end's `theirs` of the same key.
-fn joined(ours: &Block<'_>, theirs: &Block<'_>, here: &str, there: &str) -> Option<String> {
-    if ours.key == "updated" {
-        let later = day(ours)?.max(day(theirs)?);
-        return Some(format!("updated: {later}\n"));
-    }
+/// The later of two `updated` blocks' days.
+fn updated(ours: &Block<'_>, theirs: &Block<'_>) -> Option<String> {
+    let later = day(ours)?.max(day(theirs)?);
+    Some(format!("updated: {later}\n"))
+}
+
+/// Whether machine names `one` and `other` are the same machine's: equal
+/// up to their first dot in any case, as a link may name skiff.local the
+/// machine a README names skiff.
+fn same_machine(one: &str, other: &str) -> bool {
+    short(one) == short(other)
+}
+
+/// A machine's name up to its first dot, in lower case.
+fn short(name: &str) -> String {
+    name.split('.').next().unwrap_or(name).to_ascii_lowercase()
+}
+
+/// An item of a list, with the key it is known by and the machine it names.
+struct Entry<'a, 'b> {
+    key: String,
+    machine: String,
+    lines: &'b [&'a str],
+}
+
+/// The list `ours` joined with the other end's `theirs` of the same key;
+/// `None` where an entry is one neither end can decide.
+fn list(ours: &Block<'_>, theirs: &Block<'_>, here: &str, there: &str) -> Option<String> {
     let ours_items = items(ours)?;
     let theirs_items = items(theirs)?;
-    let entry = |item: &[&str]| entry_of(ours.key, item);
+    let entries = |items: &[Vec<&str>]| -> Option<Vec<(String, String)>> {
+        items.iter().map(|item| entry_of(ours.key, item)).collect()
+    };
+    let ours_entries = entries(&ours_items)?;
+    let theirs_entries = entries(&theirs_items)?;
+    let ours_list: Vec<Entry<'_, '_>> = joined_entries(&ours_items, ours_entries);
+    let theirs_list: Vec<Entry<'_, '_>> = joined_entries(&theirs_items, theirs_entries);
     let mut kept: Vec<&[&str]> = Vec::new();
-    for item in &ours_items {
-        let (key, machine) = entry(item)?;
-        if machine == there {
-            if let Some(theirs) = theirs_items
-                .iter()
-                .find(|other| entry(other).is_some_and(|(other, _)| other == key))
-            {
-                kept.push(theirs);
-            }
+    for entry in &ours_list {
+        let other = theirs_list.iter().find(|other| other.key == entry.key);
+        if let Some(other) = other
+            && !same_machine(&entry.machine, &other.machine)
+        {
+            return None;
+        }
+        if same_machine(&entry.machine, there) {
+            kept.extend(other.map(|other| other.lines));
+        } else if same_machine(&entry.machine, here) {
+            kept.push(entry.lines);
+        } else if other.is_some_and(|other| other.lines == entry.lines) {
+            kept.push(entry.lines);
         } else {
-            kept.push(item);
+            return None;
         }
     }
-    for item in &theirs_items {
-        let (key, machine) = entry(item)?;
-        let ours_too = ours_items
-            .iter()
-            .any(|other| entry(other).is_some_and(|(other, _)| other == key));
-        if !ours_too && machine != here {
-            kept.push(item);
+    for entry in &theirs_list {
+        if ours_list.iter().any(|ours| ours.key == entry.key) {
+            continue;
+        }
+        if same_machine(&entry.machine, there) {
+            kept.push(entry.lines);
+        } else if !same_machine(&entry.machine, here) {
+            return None;
         }
     }
     Some(if kept.is_empty() {
@@ -173,24 +228,69 @@ fn items<'a>(block: &Block<'a>) -> Option<Vec<Vec<&'a str>>> {
     Some(items)
 }
 
-/// An item's key and the machine it names: a session's `id` and the
-/// `hostId` it runs under, or a tree's machine and path and that machine;
-/// `None` where the item names none, or no machine, so it can't be joined.
-fn entry_of(list: &str, item: &[&str]) -> Option<(String, String)> {
-    let field = |name: &str| {
-        item.iter().find_map(|line| {
-            let line = line.trim_start();
-            let line = line.strip_prefix("- ").unwrap_or(line);
-            line.strip_prefix(name)?
-                .strip_prefix(':')
-                .map(|value| value.trim().trim_matches('"').to_owned())
+/// Each item's lines with the key and machine [`entry_of`] found of it.
+fn joined_entries<'a, 'b>(
+    items: &'b [Vec<&'a str>],
+    entries: Vec<(String, String)>,
+) -> Vec<Entry<'a, 'b>> {
+    items
+        .iter()
+        .zip(entries)
+        .map(|(lines, (key, machine))| Entry {
+            key,
+            machine,
+            lines,
         })
+        .collect()
+}
+
+/// An item's lines as fields, each with how deep it sits: its first
+/// line's past the `- ` that opens it, as deep as the item's others.
+fn fields<'a>(item: &[&'a str]) -> Vec<(usize, &'a str)> {
+    item.iter()
+        .enumerate()
+        .map(|(at, line)| {
+            let text = line.trim_start();
+            let depth = line.len() - text.len();
+            match text.strip_prefix("- ") {
+                Some(field) if at == 0 => (depth + 2, field.trim_end()),
+                _ => (depth, text.trim_end()),
+            }
+        })
+        .collect()
+}
+
+/// The value `text` gives field `name`, where it is that field's line.
+fn value_of(text: &str, name: &str) -> Option<String> {
+    text.strip_prefix(name)?
+        .strip_prefix(':')
+        .map(|value| value.trim().trim_matches('"').to_owned())
+}
+
+/// An item's key and the machine it names: a session's `id` and the
+/// `hostId` of its `process`, or a tree's machine and path and that
+/// machine; `None` where the item names none, or no machine, so it can't
+/// be joined.
+fn entry_of(list: &str, item: &[&str]) -> Option<(String, String)> {
+    let fields = fields(item);
+    let top = fields.first()?.0;
+    let field = |name: &str| {
+        fields
+            .iter()
+            .find_map(|(depth, text)| (*depth == top).then(|| value_of(text, name))?)
     };
     if list == "sessions" {
-        Some((field("id")?, field("hostId")?))
+        let process = fields
+            .iter()
+            .position(|(depth, text)| *depth == top && *text == "process:")?;
+        let machine = fields[process + 1..]
+            .iter()
+            .take_while(|(depth, _)| *depth > top)
+            .find_map(|(depth, text)| (*depth == top + 2).then(|| value_of(text, "hostId"))?)?;
+        Some((field("id")?, machine))
     } else {
         let machine = field("host")?;
-        Some((format!("{machine}\n{}", field("path")?), machine))
+        Some((format!("{}\n{}", short(&machine), field("path")?), machine))
     }
 }
 
@@ -294,12 +394,7 @@ mod tests {
 
     #[test]
     fn a_third_machines_session_merges_only_where_the_copies_agree() {
-        let both = readme(
-            "2026-12-03",
-            &[session("c", "tern", "active")],
-            &[],
-            BODY,
-        );
+        let both = readme("2026-12-03", &[session("c", "tern", "active")], &[], BODY);
         let skiffs = readme(
             "2026-12-03",
             &[
@@ -316,12 +411,7 @@ mod tests {
         );
         // tern detached c, and the word reached skiff but not kestrel:
         // neither end can tell which copy is tern's latest.
-        let detached = readme(
-            "2026-12-03",
-            &[session("b", "skiff", "active")],
-            &[],
-            BODY,
-        );
+        let detached = readme("2026-12-03", &[session("b", "skiff", "active")], &[], BODY);
         assert_eq!(
             merged(&both, &detached, "kestrel", "skiff"),
             None,

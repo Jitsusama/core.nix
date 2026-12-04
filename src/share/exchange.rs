@@ -3242,9 +3242,12 @@ impl Exchange {
                         journey::merged(held.ledger.journey.as_deref(), &ours_text, &theirs_text)
                     }
                     Merge::Log => log::merged(&ours_text, &theirs_text),
-                    Merge::Readme => readme_merged
-                        .take()
-                        .unwrap_or_else(|| ours_text.to_string()),
+                    // Settled as merged only with its merge in hand
+                    // (`readme_settled`), so none is never written as
+                    // though both copies were seen.
+                    Merge::Readme => readme_merged.take().ok_or_else(|| {
+                        io::Error::other(format!("{key} of {id} settled as merged with no merge"))
+                    })?,
                 };
                 // Both ends' entries are kept, and so is this end's mode.
                 let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
