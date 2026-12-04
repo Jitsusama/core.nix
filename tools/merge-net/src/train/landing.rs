@@ -18,10 +18,14 @@ pub(super) enum Landing {
     /// What GitHub merged wasn't what the train tested, for `why`, so it
     /// reverted its merges, the newest first: each rider's head beside
     /// the pull request that reverted it, and, when a revert failed, the
-    /// heads of the merges it couldn't revert, left on main.
+    /// heads of the merges it couldn't revert, left on main. Where GitHub
+    /// couldn't say whether it merged a rider the train reverts nothing:
+    /// the merges made stay, and that rider's head is `unsure`, as its
+    /// merge may never have been made.
     Reverted {
         reverted: Vec<(String, u64)>,
         kept: Vec<String>,
+        unsure: Option<String>,
         why: String,
     },
     /// GitHub refused the rider at `refused`, for `why`, after merging the
@@ -308,11 +312,10 @@ fn through(
             Merge::Unknown(why) => {
                 let why = format!("GitHub can't say whether #{} merged: {why}", merging.number);
                 println!("merge-net: {why}, so the train reverted none of its merges");
-                let mut kept: Vec<String> = made.iter().map(|(at, _)| at.head.clone()).collect();
-                kept.push(merging.head.clone());
                 return Landing::Reverted {
                     reverted: Vec::new(),
-                    kept,
+                    kept: made.iter().map(|(at, _)| at.head.clone()).collect(),
+                    unsure: Some(merging.head.clone()),
                     why,
                 };
             }
@@ -421,6 +424,7 @@ fn reverted(hub: &dyn Hub, made: &[(&Merging, String)], mut why: String) -> Land
     Landing::Reverted {
         reverted,
         kept,
+        unsure: None,
         why,
     }
 }

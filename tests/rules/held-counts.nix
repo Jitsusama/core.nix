@@ -23,7 +23,10 @@
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
 # orphans probe, whose forEarsOnly repeats floor.js's, since a probe can
-# import nothing.
+# import nothing, then raised by 8 on 4 December for the spawn decider's
+# case taking the node stand-in's tell from Watch.js: its imports and root
+# then open it as they open the hosted reopen's case, and QML shares no
+# import block.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and the flake gives both
@@ -32,12 +35,12 @@
 # raise here leaves behind.
 {
   held = {
-    duplicated-lines = 10762;
+    duplicated-lines = 10770;
     suppressions = 564;
     vm-test-lines = 45699;
   };
   setOn = {
-    duplicated-lines = "2026-12-02";
+    duplicated-lines = "2026-12-04";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-04";
   };

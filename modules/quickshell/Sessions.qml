@@ -491,8 +491,9 @@ Singleton {
         root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
     }
     // Each fresh one its spawn decider gave back to open in a window, by
-    // id, to when, which lets the walk past the mark the ask set
-    // (Reopening.walkBegins), and that alone. Told as decidedWindow too,
+    // id, to the mark the ask set, which lets the walk past that mark
+    // (Reopening.givenBack), and that alone, until the walk takes it off
+    // its queue, begun or not, and it goes. Told as decidedWindow too,
     // which the cases hear.
     property var handedBack: ({})
     signal decidedWindow(string id)
@@ -945,7 +946,8 @@ Singleton {
     }
     // A pi begun that ended since, never having said it runs, may be begun
     // again at once (Reopening.seenEnded).
-    onEndingChanged: root.begunAt = Reopening.seenEnded(root.begunAt, root.ending)
+    onEndingChanged: root.begunAt = Reopening.seenEnded(root.begunAt, root.ending,
+        root.handedBack)
     // Joel going away lets a moved session's kept viewer open (viewKept).
     Connections {
         target: Away
@@ -1782,7 +1784,8 @@ Singleton {
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;
-            reopening.queue = Reopening.queuedOnce(reopening.queue, queue, reopening.begun);
+            reopening.queue = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
+                { begun: root.begunAt, handedBack: root.handedBack });
             // Settled again once these are placed too, beside the rest.
             reopening.settling = false;
             reopenSettling.stop();
@@ -1881,7 +1884,7 @@ Singleton {
             return;
         root.lookedFor(one.id);
         root.markBegun(one.id);
-        deciding.createObject(root, { one, gone });
+        deciding.createObject(root, { one, gone, askedMark: root.begunAt[one.id] });
     }
 
     // What asks whether a session the harness starts afresh runs in one of
@@ -2027,6 +2030,8 @@ Singleton {
 
             required property var one
             required property var gone
+            // The mark its ask set, the one alone it may hand back.
+            required property var askedMark
             property bool opening: false
             property bool settled: false
             property string last: ""
@@ -2048,8 +2053,11 @@ Singleton {
                         : way === "late" ? "said nothing in time" : "failed"));
                 // Its mark stays as its decider gives it back, so a second
                 // hand-over before the walk begins it leaves it alone, and
-                // only the walk is let past it.
-                root.handedBack = Object.assign({}, root.handedBack, { [one.id]: Date.now() });
+                // only the walk is let past it (Reopening.handingBack).
+                const given = Reopening.handingBack({ begun: root.begunAt,
+                    handedBack: root.handedBack }, one.id, askedMark, Date.now());
+                root.begunAt = given.begun;
+                root.handedBack = given.handedBack;
                 root.decidedWindow(one.id);
                 root.reopenAll([Object.assign({}, one, stayed)], gone);
             }
@@ -2102,6 +2110,11 @@ Singleton {
             return;
         }
         reopening.queue = reopening.queue.slice(1);
+        // Its give-back, if any, is judged as it stood and spent as the
+        // walk takes it up, begun or not, so none outlasts its turn.
+        const turnHeld = { begun: root.begunAt, handedBack: root.handedBack };
+        if (next.one.id in root.handedBack)
+            root.handedBack = Reopening.without(root.handedBack, [next.one.id]);
         if (next.one.hosted === true) {
             reopenViewer(next);
             return;
@@ -2123,8 +2136,7 @@ Singleton {
             reopenNext();
             return;
         }
-        if (!Reopening.walkBegins(next.one, { begun: root.begunAt, handedBack: root.handedBack },
-            Date.now())) {
+        if (!Reopening.walkBegins(next.one, turnHeld, Date.now())) {
             root.leftAlone(next.one.id, "reopened");
             reopenNext();
             return;

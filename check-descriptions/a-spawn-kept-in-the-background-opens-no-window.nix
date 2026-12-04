@@ -4,6 +4,7 @@
   opens, one it fails on opens as before, and a saved one opens at once, never asked; one handed
   over twice is asked once, as is one handed over again as its decider gives it back, which only
   the walk then begins, one begun moments ago is begun again by neither a row's Reopen, which
-  says its window was asked for, nor a resume, and of two Reopens within one look only the first
-  begins it
+  says its window was asked for, nor a resume, of two Reopens within one look only the first
+  begins it, and one given back as the node says its pi runs here is passed by, its give-back
+  spent all the same
 ''

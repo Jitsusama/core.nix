@@ -167,6 +167,55 @@ fn rider(head: &str, at: u64) -> Rider {
     }
 }
 
+/// A run of the `merged` heads, begun at the epoch, whose riders' pull
+/// requests aren't told.
+fn run(merged: &[String]) -> Run<'_> {
+    Run::of(&[], merged, 0)
+}
+
+/// What the record keeps of a rider that fell: its head, its pull
+/// request, who opened it and what became of its merge, a slot each.
+type Fallen = (Value, Value, Value, Value);
+
+/// Each line of the record under `root` that says a rider fell, in the
+/// order they were kept.
+fn fell_lines(root: &Path) -> Vec<Fallen> {
+    fs::read_to_string(folder(root).join("landed.jsonl"))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|line| !line["fell"].is_null())
+        .map(|line| {
+            (
+                line["fell"].clone(),
+                line["pulls"].clone(),
+                line["authors"].clone(),
+                line["merged"].clone(),
+            )
+        })
+        .collect()
+}
+
+/// The line of a rider that fell as `head`, its pull request `pull`
+/// opened by `author`, its merge left as `merged`, each none where the
+/// record can't tell.
+fn fallen(head: &str, pull: Option<u64>, author: Option<&str>, merged: Option<&str>) -> Fallen {
+    (
+        json!([head]),
+        json!([pull]),
+        json!([author]),
+        json!([merged]),
+    )
+}
+
+/// The rider at `head` of pull request `number`, opened by `author`.
+fn opened(head: &str, number: u64, author: &str) -> Merging {
+    Merging {
+        author: Some(author.to_owned()),
+        ..merging(head, number)
+    }
+}
+
 #[test]
 fn a_gate_no_builder_took_says_nothing_of_its_riders() {
     assert_eq!(gated(Some(0), ""), Gated::Passed, "a gate that passed");
@@ -303,13 +352,43 @@ fn a_train_that_gives_up_makes_every_rider_fall_saying_why() {
     }
     let mut splitting = Splitting::default();
     let log = Path::new("/state/train/c.log");
-    red(&root, "c1", log, &["a1".to_owned()], &mut splitting);
-    assert_eq!(
-        riders(&root).len(),
-        2,
+    let known = [
+        opened("a1", 7997, "someone"),
+        opened("b2", 8020, "another"),
+        opened("c3", 8030, "a-third"),
+    ];
+    // Each turn asks GitHub of every rider aboard and its run takes what
+    // the search leaves it, as the ride does, every candidate red: the
+    // review of #8079, 4 December, found the last run's riders alone
+    // were named, though the turn had asked of each.
+    let mut fell_alone = 0;
+    for candidate in ["c1", "c2", "c3", "c4", "c5", "c6"] {
+        let waiting = riders(&root);
+        let aboard: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
+        if aboard.is_empty() {
+            break;
+        }
+        splitting.aboard(&aboard);
+        let asked: Vec<Merging> = known
+            .iter()
+            .filter(|merging| aboard.contains(&merging.head))
+            .cloned()
+            .collect();
+        let (mergings, _) = this_run(&root, &waiting, asked.clone(), &mut splitting);
+        let merged: Vec<String> = mergings
+            .iter()
+            .map(|merging| merging.head.clone())
+            .collect();
+        let run = Run::of(&mergings, &merged, 0).knowing(&asked);
+        red(&root, candidate, log, &run, &mut splitting);
+        if riders(&root).len() == 2 {
+            fell_alone += 1;
+        }
+    }
+    assert!(
+        fell_alone > 0,
         "the first rider to fail alone didn't fall by itself"
     );
-    red(&root, "c2", log, &["b2".to_owned()], &mut splitting);
     assert!(
         riders(&root).is_empty(),
         "riders still rode a train that gave up"
@@ -318,6 +397,16 @@ fn a_train_that_gives_up_makes_every_rider_fall_saying_why() {
     assert!(
         why.starts_with("the train gave up") && why.contains("c.log"),
         "a rider that never rode alone wasn't told the train gave up, and where: {why}"
+    );
+    assert_eq!(
+        fell_lines(&root),
+        [
+            fallen("a1", Some(7997), Some("someone"), None),
+            fallen("b2", Some(8020), Some("another"), None),
+            fallen("c3", Some(8030), Some("a-third"), None),
+        ],
+        "a rider a train that gave up shed didn't keep its pull request and who opened \
+         it, though it rode none of the last candidate"
     );
     fs::remove_dir_all(&root).unwrap();
 }
@@ -341,7 +430,7 @@ fn a_partial_landing_keeps_the_landed_drops_the_refused_and_seats_the_rest() {
         refused: "b2".to_owned(),
         why: "GitHub refused #2: it is a draft".to_owned(),
     };
-    after_landing(&root, landing, &merged, 0, &mut Splitting::default());
+    after_landing(&root, landing, &run(&merged), &mut Splitting::default());
     assert_eq!(
         riders(&root),
         vec![rider("c3", 30)],
@@ -394,7 +483,7 @@ fn a_rider_that_steps_off_keeps_its_wait_once_and_one_not_aboard_none() {
     board(&root, &rider("a1", 10)).unwrap();
     leave(&root, "a1", Left::Off);
     leave(&root, "a1", Left::Off);
-    leave(&root, "never", Left::Fell);
+    leave(&root, "never", Left::Fell(Fell::of(&[])));
     let kept = fs::read_to_string(folder(&root).join("landed.jsonl")).unwrap();
     let lines: Vec<Value> = kept
         .lines()
@@ -423,8 +512,7 @@ fn a_landing_keeps_when_each_rider_boarded_in_its_heads_order() {
     after_landing(
         &root,
         Landing::Landed("m1".to_owned()),
-        &merged,
-        0,
+        &run(&merged),
         &mut Splitting::default(),
     );
     let kept = fs::read_to_string(folder(&root).join("landed.jsonl")).unwrap();
@@ -435,6 +523,358 @@ fn a_landing_keeps_when_each_rider_boarded_in_its_heads_order() {
         "the boarding times weren't kept in the heads' order: {line}"
     );
     assert!(riders(&root).is_empty(), "the landed riders stayed aboard");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// Cadence charged the train's owner for #7997, #8020 and #8030 on
+// 4 December: a landing's line named heads alone, so nothing on it said
+// whose change each was.
+#[test]
+fn a_landing_keeps_each_riders_pull_request_and_who_opened_it() {
+    let root = root("who");
+    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    // Cut in another order than they merged, one more than merged, and
+    // one GitHub named no author for.
+    let mergings = [
+        opened("a1", 7997, "someone"),
+        opened("unmerged", 8001, "neither"),
+        merging("b2", 8020),
+        opened("c3", 8030, "another"),
+    ];
+    let landing = Landing::Partly {
+        landed: "m1".to_owned(),
+        kept: heads(&["b2", "a1"]),
+        refused: "c3".to_owned(),
+        why: "GitHub refused #8030: it is a draft".to_owned(),
+    };
+    let merged = heads(&["b2", "a1", "c3"]);
+    let partly = Run::of(&mergings, &merged, 0);
+    after_landing(&root, landing, &partly, &mut Splitting::default());
+    assert_eq!(
+        fell_lines(&root),
+        [fallen("c3", Some(8030), Some("another"), None)],
+        "the rider a landing refused didn't keep its pull request and who opened it"
+    );
+    board(&root, &rider("c3", 30)).unwrap();
+    let merged = heads(&["c3", "gone"]);
+    let whole = Run::of(&mergings, &merged, 0);
+    after_landing(
+        &root,
+        Landing::Landed("m2".to_owned()),
+        &whole,
+        &mut Splitting::default(),
+    );
+    let kept = fs::read_to_string(folder(&root).join("landed.jsonl")).unwrap();
+    let landed: Vec<Value> = kept
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .filter(|line: &Value| !line["landed"].is_null())
+        .collect();
+    assert_eq!(
+        landed
+            .iter()
+            .map(|line| (&line["heads"], &line["pulls"], &line["authors"]))
+            .collect::<Vec<_>>(),
+        [
+            (
+                &json!(["b2", "a1"]),
+                &json!([8020, 7997]),
+                &json!([null, "someone"])
+            ),
+            (
+                &json!(["c3", "gone"]),
+                &json!([8030, null]),
+                &json!(["another", null])
+            ),
+        ],
+        "a landing didn't keep each head's pull request and who opened it, in its heads' \
+         order, none where it can't be told: {kept}"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The review of #8068, 4 December: a merge the train couldn't revert
+// stands on main though no gate ran that tree, and its line named
+// neither its pull request nor who opened it.
+#[test]
+fn a_rider_that_falls_after_a_landing_keeps_its_pull_request_and_who_opened_it() {
+    let root = root("fell-who");
+    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30), ("d4", 40)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    let mergings = [opened("a1", 7997, "someone"), merging("b2", 8020)];
+    // One reverted, one left on main, and one the run never cut.
+    let merged = heads(&["a1", "b2", "c3"]);
+    let landing = Landing::Reverted {
+        reverted: vec![("a1".to_owned(), 9001)],
+        kept: heads(&["b2"]),
+        unsure: None,
+        why: "main moved under it".to_owned(),
+    };
+    let reverted = Run::of(&mergings, &merged, 0);
+    after_landing(&root, landing, &reverted, &mut Splitting::default());
+    // A rider whose run could cut none keeps its slots, each none.
+    fall(&root, "d4", "it conflicts with main", Fell::of(&[])).unwrap();
+    // The review of #8079, 4 December: a merge GitHub couldn't say it
+    // made read as standing on main, so a count of the trees no gate
+    // ran charged its author for one that may never have landed.
+    for (head, at) in [("e5", 50), ("f6", 60)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    let mergings = [merging("e5", 8040), merging("f6", 8050)];
+    let merged = heads(&["e5", "f6"]);
+    let landing = Landing::Reverted {
+        reverted: vec![],
+        kept: heads(&["e5"]),
+        unsure: Some("f6".to_owned()),
+        why: "GitHub can't say whether #8050 merged".to_owned(),
+    };
+    let unsaid = Run::of(&mergings, &merged, 0);
+    after_landing(&root, landing, &unsaid, &mut Splitting::default());
+    assert_eq!(
+        fell_lines(&root),
+        [
+            fallen("a1", Some(7997), Some("someone"), Some("reverted")),
+            fallen("b2", Some(8020), None, Some("stands")),
+            fallen("c3", None, None, None),
+            fallen("d4", None, None, None),
+            fallen("e5", Some(8040), None, Some("stands")),
+            fallen("f6", Some(8050), None, Some("unknown")),
+        ],
+        "a rider that fell after a landing didn't keep its pull request, who opened it \
+         and what became of its merge, none where the run can't tell"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The review of #8074, 4 December: only a reverted landing's falls were
+// checked for whose they were, so a rider GitHub refused could lose its
+// pull request and author with every test green.
+#[test]
+fn a_rider_a_landing_sheds_unmerged_keeps_its_pull_request_and_who_opened_it() {
+    let root = root("shed-who");
+    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    let mergings = [
+        opened("a1", 7997, "someone"),
+        opened("b2", 8020, "another"),
+        opened("c3", 8030, "a-third"),
+    ];
+    let turned = |refused: &str| Landing::Turned {
+        refused: refused.to_owned(),
+        why: format!("GitHub refused {refused}: 403"),
+    };
+    let mut splitting = Splitting::default();
+    // A first rider refused falls alone, a second in a row sheds its
+    // run, the rider behind it too, and so does a landing that can't
+    // reach main.
+    let merged = heads(&["a1", "b2", "c3"]);
+    let first = Run::of(&mergings, &merged, 0);
+    after_landing(&root, turned("a1"), &first, &mut splitting);
+    let merged = heads(&["b2", "c3"]);
+    let second = Run::of(&mergings, &merged, 0);
+    after_landing(&root, turned("b2"), &second, &mut splitting);
+    board(&root, &rider("d4", 40)).unwrap();
+    let mergings = [opened("d4", 8040, "a-fourth")];
+    let merged = heads(&["d4"]);
+    let unreached = Run::of(&mergings, &merged, 0);
+    let landing = Landing::Refused("main is protected".to_owned());
+    after_landing(&root, landing, &unreached, &mut splitting);
+    assert_eq!(
+        fell_lines(&root),
+        [
+            fallen("a1", Some(7997), Some("someone"), None),
+            fallen("b2", Some(8020), Some("another"), None),
+            fallen("c3", Some(8030), Some("a-third"), None),
+            fallen("d4", Some(8040), Some("a-fourth"), None),
+        ],
+        "a rider a landing shed unmerged didn't keep its pull request and who opened it"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The review of #8074, 4 December: the falls before a landing is tried
+// had their run's riders in hand and named nobody, though they are the
+// commonest: a rider that broke the candidate, or conflicted.
+#[test]
+fn a_rider_shed_before_a_landing_keeps_its_pull_request_and_who_opened_it() {
+    let root = root("early-who");
+    for (head, at) in [("r9", 10), ("a1", 20), ("b2", 30), ("c3", 40)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    let mergings = [
+        opened("r9", 9001, "a-reverter"),
+        opened("a1", 7997, "someone"),
+        opened("b2", 8020, "another"),
+        opened("c3", 8030, "a-third"),
+    ];
+    let log = Path::new("/state/train/c.log");
+    let mut splitting = Splitting::default();
+    // An urgent rider that failed ahead of a search,
+    let merged = heads(&["r9"]);
+    let ahead = Run::of(&mergings, &merged, 0);
+    fall_ahead(&root, "c1", log, &ahead, &mut splitting);
+    // a rider that failed built alone,
+    let red = flaky::Red {
+        checkout: Path::new("/state/train/checkout"),
+        base: "m0",
+        candidate: "c2",
+        log,
+    };
+    let breaking = [("a1".to_owned(), PathBuf::from("/state/train/a1.log"))];
+    let merged = heads(&["a1", "b2"]);
+    fall_breaking(
+        &root,
+        &red,
+        Run::of(&mergings, &merged, 0).fell(),
+        &breaking,
+    );
+    // and the riders of a candidate no builder took.
+    let merged = heads(&["b2", "c3"]);
+    let untaken = Run::of(&mergings, &merged, 0);
+    let mut given_up = Splitting::default();
+    assert!(given_up.untaken(0), "the first untaken candidate gave up");
+    assert!(
+        !unsent(&root, "c3", log, &untaken, &mut given_up, UNTAKEN_FOR),
+        "the train never gave up on a candidate no builder took"
+    );
+    assert_eq!(
+        fell_lines(&root),
+        [
+            fallen("r9", Some(9001), Some("a-reverter"), None),
+            fallen("a1", Some(7997), Some("someone"), None),
+            fallen("b2", Some(8020), Some("another"), None),
+            fallen("c3", Some(8030), Some("a-third"), None),
+        ],
+        "a rider shed before a landing didn't keep its pull request and who opened it"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The review of #8074, 4 December: a reason that couldn't be written, as
+// on a full disk, ended the fall before the rider left, so no line was
+// kept and it later read as stepped off, naming nobody, though its merge
+// stood on main. The review of #8079 the same day: nothing held what
+// the fall returns, that its asker is still told, what became of its
+// merge, or that a `ready` of it then boards.
+#[test]
+fn a_rider_whose_reason_cant_be_written_still_falls_and_keeps_its_line() {
+    let root = root("unwritten");
+    let mut asked = rider("a1", 10);
+    asked.tell = Some("cgfuht".to_owned());
+    board(&root, &asked).unwrap();
+    board(&root, &rider("b2", 20)).unwrap();
+    // A file where the folder of reasons goes, so none can be written.
+    fs::write(fell_folder(&root), "").unwrap();
+    let mergings = [merging("a1", 7997), opened("b2", 8020, "another")];
+    let merged = heads(&["a1"]);
+    let landing = Landing::Reverted {
+        reverted: vec![],
+        kept: heads(&["a1"]),
+        unsure: None,
+        why: "main moved under it".to_owned(),
+    };
+    let reverted = Run::of(&mergings, &merged, 0);
+    after_landing(&root, landing, &reverted, &mut Splitting::default());
+    assert!(
+        fall(&root, "b2", "it conflicts with main", reverted.fell()).is_err(),
+        "a fall whose reason couldn't be written didn't say so"
+    );
+    assert!(
+        riders(&root).is_empty(),
+        "a rider whose reason couldn't be written stayed aboard"
+    );
+    assert_eq!(
+        fell_lines(&root),
+        [
+            fallen("a1", Some(7997), None, Some("stands")),
+            fallen("b2", Some(8020), Some("another"), None),
+        ],
+        "a rider whose reason couldn't be written kept no line of its fall, or not whose \
+         it was and what became of its merge"
+    );
+    assert_eq!(
+        told(&root).first().map(|(to, _)| to.as_str()),
+        Some("cgfuht"),
+        "the asker of a rider whose reason couldn't be written wasn't told it fell"
+    );
+    assert_eq!(
+        seat(false, fell(&root, "a1")),
+        Seat::Board,
+        "a rider whose reason couldn't be written didn't board again"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The review of #8079, 4 December: a full disk lets the reason's file be
+// made and stops its words, and the empty file read as a reason, so the
+// head was held off the train for one nobody could read while the
+// train's log said it boards again.
+#[test]
+fn a_reason_with_nothing_in_it_holds_no_rider_off_the_train() {
+    let root = root("blank-reason");
+    fs::create_dir_all(fell_folder(&root)).unwrap();
+    fs::write(fell_folder(&root).join("a1"), "").unwrap();
+    fs::write(fell_folder(&root).join("b2"), "\n").unwrap();
+    assert_eq!(
+        (
+            seat(false, fell(&root, "a1")),
+            seat(false, fell(&root, "b2"))
+        ),
+        (Seat::Board, Seat::Board),
+        "a reason with nothing in it held its rider off the train"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The review of #8068, 4 December: the record's doc said a line is only
+// ever added whole, but a write stopped short, by a full disk or a
+// machine going down, left a part line that the next was joined to, so
+// neither read.
+#[test]
+fn a_line_added_after_a_write_stopped_short_starts_on_its_own() {
+    let root = root("short");
+    fs::create_dir_all(folder(&root)).unwrap();
+    let record = folder(&root).join("landed.jsonl");
+    fs::write(&record, "{\"at\":1,\"landed\":\"m1\"}\n{\"at\":2,\"lan").unwrap();
+    for (head, at) in [("a1", 10), ("b2", 20)] {
+        board(&root, &rider(head, at)).unwrap();
+    }
+    leave(&root, "a1", Left::Off);
+    leave(&root, "b2", Left::Fell(Fell::of(&[])));
+    let kept = fs::read_to_string(&record).unwrap();
+    let lines: Vec<Option<Value>> = kept
+        .lines()
+        .map(|line| serde_json::from_str(line).ok())
+        .collect();
+    assert_eq!(
+        lines
+            .iter()
+            .map(|line| line
+                .as_ref()
+                .map(|line| (&line["landed"], &line["off"], &line["fell"])))
+            .collect::<Vec<_>>(),
+        [
+            Some((&json!("m1"), &Value::Null, &Value::Null)),
+            None,
+            Some((&Value::Null, &json!(["a1"]), &Value::Null)),
+            Some((&Value::Null, &Value::Null, &json!(["b2"]))),
+        ],
+        "a line added after a part line didn't start on a line of its own, or a line \
+         after a whole one was set apart: {kept:?}"
+    );
+    // A record that's there and empty is added to as one not there.
+    fs::write(&record, "").unwrap();
+    board(&root, &rider("c3", 30)).unwrap();
+    leave(&root, "c3", Left::Off);
+    let kept = fs::read_to_string(&record).unwrap();
+    assert!(
+        kept.starts_with('{') && kept.lines().count() == 1,
+        "a line added to an empty record didn't start it: {kept:?}"
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -455,11 +895,10 @@ fn each_rider_with_an_asker_is_told_it_landed_or_fell_and_one_without_isnt() {
     after_landing(
         &root,
         Landing::Landed("m1".to_owned()),
-        &merged,
-        0,
+        &run(&merged),
         &mut Splitting::default(),
     );
-    fall(&root, "c3", "it conflicts with main").unwrap();
+    fall(&root, "c3", "it conflicts with main", Fell::of(&[])).unwrap();
     assert_eq!(
         told(&root),
         [
@@ -488,7 +927,7 @@ fn a_first_rider_github_refuses_falls_alone() {
         refused: "a1".to_owned(),
         why: "GitHub refused #1: it is a draft".to_owned(),
     };
-    after_landing(&root, landing, &merged, 0, &mut Splitting::default());
+    after_landing(&root, landing, &run(&merged), &mut Splitting::default());
     assert_eq!(
         riders(&root),
         vec![rider("b2", 20)],
@@ -556,7 +995,7 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
         why: format!("GitHub refused {refused}: 403"),
     };
     let riding: Vec<String> = ["a1", "b2"].map(str::to_owned).into();
-    after_landing(&root, turned("a1"), &riding, 0, &mut splitting);
+    after_landing(&root, turned("a1"), &run(&riding), &mut splitting);
     assert_eq!(
         splitting.take(),
         1,
@@ -566,7 +1005,7 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
     let boarding = heads(&["b2", "r9"]);
     let ahead = splitting.ahead(&heads(&["r9"]), &boarding);
     assert_eq!(ahead.as_deref(), Some("r9"), "the revert didn't ride ahead");
-    after_landing(&root, turned("r9"), &heads(&["r9"]), 0, &mut splitting);
+    after_landing(&root, turned("r9"), &run(&heads(&["r9"])), &mut splitting);
     assert_eq!(
         splitting.take(),
         1,
@@ -578,7 +1017,7 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
         None,
         "no urgent rider waits"
     );
-    after_landing(&root, turned("b2"), &riding, 0, &mut splitting);
+    after_landing(&root, turned("b2"), &run(&riding), &mut splitting);
     let why = fell(&root, "b2").unwrap_or_default();
     assert!(
         why.contains("refused the train's first rider before"),
@@ -611,7 +1050,7 @@ fn a_candidate_no_builder_took_keeps_its_riders_and_search_until_it_gives_up() {
     let mut now = 1000;
     while now < 1000 + UNTAKEN_FOR {
         assert!(
-            unsent(&root, "u1", log, &riding, &mut splitting, now),
+            unsent(&root, "u1", log, &run(&riding), &mut splitting, now),
             "the train gave up {} s into candidates no builder took",
             now - 1000
         );
@@ -628,7 +1067,7 @@ fn a_candidate_no_builder_took_keeps_its_riders_and_search_until_it_gives_up() {
         now += 5;
     }
     assert!(
-        !unsent(&root, "u1", log, &riding, &mut splitting, now),
+        !unsent(&root, "u1", log, &run(&riding), &mut splitting, now),
         "the train never gave up on candidates no builder took"
     );
     let left: Vec<String> = riders(&root).into_iter().map(|rider| rider.head).collect();
@@ -677,7 +1116,7 @@ fn a_run_a_builder_took_counts_the_untaken_afresh() {
 fn a_rider_that_fell_rides_no_more_and_runs_again_alone() {
     let root = root("fell");
     board(&root, &rider("a1", 10)).unwrap();
-    fall(&root, "a1", "it conflicts with main").unwrap();
+    fall(&root, "a1", "it conflicts with main", Fell::of(&[])).unwrap();
     assert!(riders(&root).is_empty(), "a rider that fell still rode");
     assert_eq!(
         seat(false, fell(&root, "a1")),
@@ -909,6 +1348,7 @@ pub(super) fn merging(head: &str, number: u64) -> Merging {
         head: head.to_owned(),
         subject: subject(number, "o", head),
         title: format!("change {number}"),
+        author: None,
     }
 }
 
@@ -959,7 +1399,15 @@ fn a_rider_that_clashes_only_with_a_rider_before_it_falls_saying_so() {
         merging(&refused, 3),
     ];
     let done = cut(&git, &mains, &riding).unwrap();
-    super::fall_conflicting(&root, &git, &done.conflicted, &mains);
+    super::fall_conflicting(&root, &git, &riding, &done.conflicted, &mains);
+    assert_eq!(
+        fell_lines(&root),
+        [
+            fallen(&second, Some(2), None, None),
+            fallen(&refused, Some(3), None, None),
+        ],
+        "a rider that conflicted didn't keep its pull request"
+    );
     let short = crate::state::short(&mains);
     assert_eq!(
         seat(false, fell(&root, &second)),

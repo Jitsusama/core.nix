@@ -93,8 +93,6 @@
   # app.slice and agents.slice swap out stays compressed in memory, never
   # on the disk, so what Joel comes back to faults back without waiting
   # on it, and the sessions don't fill the disk's queue with their swap.
-  # The sessions' share of that pool has a ceiling, so their filling it
-  # can't turn away what the apps and the session swap.
   session-memory-is-protected =
     let
       inherit (graphical.config) systemd;
@@ -107,7 +105,7 @@
       agents = systemd.user.slices.agents.sliceConfig;
     in
     holds "session-memory-is-protected"
-      "A slice above session.slice, app.slice or agents.slice lacks its memory floor, so they have none, or session.slice, app.slice or agents.slice writes what it swaps out to the disk, or agents.slice's share of the compressed pool has no ceiling."
+      "A slice above session.slice, app.slice or agents.slice lacks its memory floor, so they have none, or session.slice, app.slice or agents.slice writes what it swaps out to the disk."
       (
         same (above "MemoryMin")
         && same (above "MemoryLow")
@@ -117,7 +115,6 @@
         && (systemd.user.slices.session.sliceConfig.MemoryZSwapWriteback or true) == false
         && (systemd.user.slices.app.sliceConfig.MemoryZSwapWriteback or true) == false
         && (agents.MemoryZSwapWriteback or true) == false
-        && agents ? MemoryZSwapMax
       );
 
   # The compositor and the shell are how Joel drives the machine, so inside

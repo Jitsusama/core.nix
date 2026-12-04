@@ -1370,8 +1370,8 @@ onLinux {
         "A realm's node isn't told to pace its shares, or one told to pace none still is."
         false
     else
-      # Kept in Nix because each line holds a file Nix wrote against the
-      # settings Nix expects of it, so the script is only their glue.
+      # Kept in Nix because it holds four files Nix wrote against the
+      # settings Nix expects of each, so the script is only their glue.
       pkgs.runCommandLocal "mycelium-paces-its-shares" { } ''
         same() {
           ${lib.getExe pkgs.jq} -e --argjson want "$2" '. == $want' "$1" > /dev/null \
