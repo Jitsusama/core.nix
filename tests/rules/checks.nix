@@ -1013,7 +1013,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # pass. A level it can't reach is said as well, where neither its options
   # nor a line that starts it would be held: a stand-in command lists, under
   # a name, a word that answers no help and a level that lists itself
-  # without end.
+  # without end, and with no name another that does.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1141,6 +1141,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       lost = [
         "stand-in deep x gone --help answers no help of its own"
         "stand-in deep x deep x deep x deep x deep x lists commands deeper than the check walks"
+        "stand-in far far far far far far far far far lists commands deeper than the check walks"
       ];
       # The lines that have each of these words in a failed build's log.
       says = failed: words: ''
