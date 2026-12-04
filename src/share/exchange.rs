@@ -8293,9 +8293,11 @@ mod tests {
             talk(&mut near, &mut far);
         }
         assert!(shares(&skiff), "one kestrel changed since is taken up");
+        a_quest_reopened_where_its_readme_once_changed_is_taken_up();
     }
 
-    // The council that read the kept version: a machine that changed the
+    // Part of the test above, as main refused no reopener and so passes
+    // each of these alone. The council that read the kept version: a machine that changed the
     // README before, heard the end and shares the quest no longer starts
     // its ledger anew as it reopens it, so its README comes at its own
     // first change, older than the version kept here, and the reopened
@@ -8303,7 +8305,6 @@ mod tests {
     // end, whose README under another hash is one changed since, and a
     // quest shared again starts its README from what was kept there.
     // Either alone lets it through.
-    #[test]
     fn a_quest_reopened_where_its_readme_once_changed_is_taken_up() {
         type Forgets<'a> = &'a dyn Fn(&Machine, &Machine);
         let kept = |machine: &Machine| {
@@ -8360,6 +8361,90 @@ mod tests {
                 "{case}: skiff takes the reopened quest up"
             );
         }
+    }
+
+    // The council that read who held the end: a machine that held it,
+    // kept nothing and took an older copy up from a third named the
+    // quest live under that copy, and was let through as one that changed
+    // it since. Only a README whose changes are all that machine's own is
+    // one its ledger began anew; any other is held to the version kept.
+    #[test]
+    fn an_older_copy_passed_on_by_a_machine_that_held_the_end_brings_nothing_back() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let osprey = Machine::new("osprey");
+        let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
+        let talks = |one: &Machine, other: &Machine| {
+            let (mut near, mut far) = (one.exchange(other), other.exchange(one));
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+        };
+        skiff.write("README.md", &shared_readme("active"));
+        share(&skiff, QUEST);
+        talks(&skiff, &kestrel);
+        let changed = format!("{}kestrel's line\n", shared_readme("active"));
+        kestrel.write("README.md", &changed);
+        talks(&skiff, &kestrel);
+        talks(&kestrel, &osprey);
+        assert_eq!(osprey.read("README.md"), Some(changed.clone()), "taken");
+
+        // Osprey is away as the quest ends, and kestrel keeps nothing.
+        let ended = format!("{}kestrel's line\n", shared_readme("concluded"));
+        skiff.write("README.md", &ended);
+        talks(&skiff, &kestrel);
+        assert!(!shares(&skiff) && !shares(&kestrel), "ended at both");
+        let kept = kestrel.places.state.join("shared");
+        let _ = fs::remove_file(kept.join(format!("{QUEST}.stopped")));
+        talks(&kestrel, &osprey);
+        assert_eq!(
+            (shares(&kestrel), kestrel.read("README.md")),
+            (true, Some(changed)),
+            "kestrel, with nothing kept, takes osprey's older copy up"
+        );
+
+        talks(&skiff, &kestrel);
+        assert_eq!(
+            (skiff.read("README.md"), shares(&skiff)),
+            (Some(ended), false),
+            "which brings nothing back where the end was kept"
+        );
+    }
+
+    // The same council: a second stop of a quest, as two links make or an
+    // unshare typed twice, found no ledger and took what the first kept
+    // away, and a quest shared again only for one under it began its
+    // README at nothing, so any older copy was newer.
+    #[test]
+    fn what_a_quest_stopped_at_outlasts_a_second_stop_and_starts_it_as_a_parent() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
+        let ledgers = skiff.places.ledgers();
+        let readme = |ledgers: &Ledgers| {
+            let ledger = ledgers.read(top).expect("read");
+            ledger.files.get(README).map(Entry::state)
+        };
+        written(&skiff, top, "---\nparent: null\n---\n# Top\n");
+        skiff.places.offer(top, &[]).expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        near.look().expect("looked");
+        written(&skiff, top, "---\nparent: null\n---\n# Top, later\n");
+        near.watch.hear_anything();
+        near.look().expect("looked again");
+        let stood = readme(&ledgers);
+        assert!(stood.is_some(), "its README is in its ledger");
+
+        ledgers.stop(top).expect("stopped");
+        ledgers.stop(top).expect("stopped again");
+        let under = format!("---\nparent: {top}\n---\n# Child\n");
+        written(&skiff, child, &under);
+        skiff.places.offer(child, &[]).expect("shared");
+        assert_eq!(
+            readme(&ledgers),
+            stood,
+            "shared again for the quest under it, it starts from what it stopped at"
+        );
     }
 
     #[test]
