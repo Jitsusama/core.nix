@@ -876,7 +876,10 @@ fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
 }
 
 /// Refuses `--here` and `--here-when-idle` under `--lent-only`, which
-/// builds on a lent builder alone.
+/// builds on a lent builder alone. The two words contradict each other on
+/// any machine, so it's refused on one that builds for itself as well,
+/// though that machine's own word then has the build run here
+/// (`changed/itself.rs`).
 fn here_refused(asked: &there::Asked) -> Option<Failure> {
     (there::lent_only() && asked.builds_here())
         .then(|| ended::usage("--lent-only builds on a lent builder alone, so it takes no --here"))
@@ -2296,7 +2299,8 @@ fn ran_here(sending: &there::Sending) -> Option<i32> {
         .ok()
 }
 
-/// `there --run`: a command run on a lent builder, in a checkout of the
+/// `there --run`: a command run on a lent builder, or here on a machine
+/// that builds for itself, in a checkout of the
 /// commit here, ending with its status (`command.rs` says why). With no
 /// builder standing it waits for one as `waiting` says, and with none it
 /// exits `NOT_TAKEN`, having run nothing, here or anywhere. A run that
@@ -2407,7 +2411,8 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
     }
     match status {
         Some(status) => ended::status(status, || {
-            format!("{} failed on a lent builder", asked.words.join(" "))
+            let place = if here { "here" } else { "on a lent builder" };
+            format!("{} failed {place}", asked.words.join(" "))
         }),
         None if here => Err(not_run("this machine couldn't start it")),
         None => Err(not_run("no lent builder took it")),
@@ -3474,7 +3479,7 @@ impl Sent<'_> {
         vm_apart: bool,
     ) -> Option<Finished> {
         if changed::itself::builds_itself(&config()) {
-            return Some(self.here(arguments));
+            return self.here(arguments);
         }
         self.away(arguments, lenders, vm, vm_apart)
     }
@@ -3627,16 +3632,17 @@ impl Sent<'_> {
     }
 
     /// The run here, on a machine that builds for itself, as a lent
-    /// builder's shell would have run it.
-    fn here(&self, arguments: &[String]) -> Finished {
+    /// builder's shell would have run it, or none when it couldn't be
+    /// started: nothing ran, so it ends as a run nothing took, as `--run`
+    /// does, never as checks that failed.
+    fn here(&self, arguments: &[String]) -> Option<Finished> {
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
-        match changed::itself::run(&self.sending(arguments)) {
-            Ok((status, printed)) => Finished::of(status, Some(printed)),
-            Err(error) => {
+        changed::itself::run(&self.sending(arguments))
+            .map(|(status, printed)| Finished::of(status, Some(printed)))
+            .map_err(|error| {
                 eprintln!("nix-offload: changed-checks couldn't be run here: {error}");
-                Finished::of(1, None)
-            }
-        }
+            })
+            .ok()
     }
 
     /// `somewhere`, but a run that builds for a system no lent builder

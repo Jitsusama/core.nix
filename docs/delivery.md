@@ -111,6 +111,11 @@ filled them was runs that told nobody anything new.
   would. Until 4 December such a machine's gate ended 75 with no
   builder lent it, and `changed-checks --here` kept no pass, so its
   changes merged only once the machine that lends had run the gate again.
+  The file is made by hand (`touch ~/.config/nix-offload/builds-itself`)
+  and outranks `--lent-only`, since such a machine is the builder. What
+  it runs there runs as the account that asked, so it goes only on a
+  machine whose every session is trusted with that account, never one a
+  person's things rest on.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6
