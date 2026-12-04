@@ -596,7 +596,9 @@ pub struct Sprouted {
     pub cut: Option<PathBuf>,
     /// The machine it was judged on, whose folders work naming it was
     /// asked in, so only work naming this machine stays in the folder it
-    /// was asked to begin in ([`Rather::here`]); empty where none was.
+    /// was asked to begin in ([`Rather::here`]); empty where none was, as
+    /// in a start [`start`] alone builds, whose work naming any machine is
+    /// then left as asked, since naming this one can't be told apart.
     pub here: String,
 }
 
@@ -1039,12 +1041,10 @@ pub fn prefers_as_declared(
     left_out: &mut Vec<String>,
     disk: &impl Disk,
 ) -> Option<PathBuf> {
-    if start
-        .work
-        .needs
-        .iter()
-        .any(|need| matches!(need, Need::Machine(machine) if machine == asking.here))
-    {
+    if start.work.needs.iter().any(|need| {
+        matches!(need, Need::Machine(machine)
+                if asking.here.is_empty() || machine == asking.here)
+    }) {
         return None;
     }
     let (rule, moved) = moved_by(start, asking, home, rules, disk)?;
@@ -1974,7 +1974,7 @@ pub(crate) mod tests {
 
     /// `start` once this machine's `rules` of what work would rather are
     /// applied, asked in `words` by someone whose home is `/home/kestrel`,
-    /// naming its own folder where `named`, on `disk`.
+    /// naming its own folder where `named`, on `disk`, judged on skiff.
     fn rather(
         mut start: Start,
         words: &str,
@@ -2286,7 +2286,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_start_that_names_its_machine_is_left_as_asked() {
+    fn a_start_naming_this_machine_is_left_as_asked() {
         let seed = Seed::of(&["tidy".to_owned()]);
         let on = |machine| {
             start(
@@ -2301,7 +2301,26 @@ pub(crate) mod tests {
         assert_eq!(
             preferring(on("skiff"), "tidy", &shared()),
             on("skiff"),
-            "named on this machine, it goes nowhere else"
+            "named on this machine, skiff, it goes nowhere else"
+        );
+        let mut unknown = on("tern");
+        let _ = prefers_as_declared(
+            &mut unknown,
+            Rather {
+                words: &["tidy".to_owned()],
+                named_folder: false,
+                kept_here: false,
+                here: "",
+            },
+            Path::new("/home/kestrel"),
+            &shared(),
+            &mut Vec::new(),
+            &holding_trees(),
+        );
+        assert_eq!(
+            unknown,
+            on("tern"),
+            "where this machine isn't known, naming any is left as asked"
         );
         let elsewhere = preferring(on("tern"), "tidy", &shared());
         assert_eq!(
@@ -2332,30 +2351,49 @@ pub(crate) mod tests {
     fn work_named_on_another_machine_begins_where_a_rule_says() {
         let home = Path::new("/home/kestrel");
         let disk = holding_trees();
-        let on = |machine| {
-            let asked = sprouting("tidy the rows", Some("repo/trees/trunk"), Some(machine));
+        let judged = |asked: Sprout| {
             let mut sprouted = starting(&asked, home, home, "osprey", &disk).expect("it starts");
             let said = as_declared(&mut sprouted, &asked, home, (&[], &shared()), &disk);
             (sprouted.start, said)
         };
-        let (start, said) = on("tern");
-        assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
-        assert_eq!(
-            start.work.needs,
-            [Need::Machine("tern".to_owned())],
-            "still on the machine it names"
-        );
-        let said = said.expect("the move is said, for the node's log");
-        assert!(
-            said.contains("~/repo/trees rather than ~/repo/trees/trunk"),
-            "{said}"
-        );
-        let (start, said) = on("osprey");
-        assert_eq!(
-            (start.folder, said),
-            (Some(PathBuf::from("repo/trees/trunk")), None),
-            "named on this machine, it stays as asked"
-        );
+        let on = |machine| {
+            judged(sprouting(
+                "tidy the rows",
+                Some("repo/trees/trunk"),
+                Some(machine),
+            ))
+        };
+        // As `--need machine=`, the way the room was named, rather than `--on`.
+        let needing = |machine: &str| {
+            let mut asked = sprouting("tidy the rows", Some("repo/trees/trunk"), None);
+            asked.needs.push(Need::Machine(machine.to_owned()));
+            judged(asked)
+        };
+        for (start, said) in [on("tern"), needing("tern")] {
+            assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
+            assert_eq!(
+                start.work.needs,
+                [Need::Machine("tern".to_owned())],
+                "still on the machine it names"
+            );
+            assert_eq!(
+                start.work.prefers,
+                [Need::Machine("tern".to_owned()), Need::Cloud],
+                "and would rather what the rule says, which no need gives way to"
+            );
+            let said = said.expect("the move is said, for the node's log");
+            assert!(
+                said.contains("~/repo/trees rather than ~/repo/trees/trunk"),
+                "{said}"
+            );
+        }
+        for (start, said) in [on("osprey"), needing("osprey")] {
+            assert_eq!(
+                (start.folder, said),
+                (Some(PathBuf::from("repo/trees/trunk")), None),
+                "named on this machine, it stays as asked"
+            );
+        }
     }
 
     #[test]

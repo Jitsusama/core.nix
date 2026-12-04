@@ -2636,8 +2636,11 @@ takes, so `prefers_in` moves none there. A preference never narrows
 where work may go: where
 no machine it would rather takes it, it goes where placement
 chooses, or waits or is refused as it would have been anyway. A
-sprout naming a machine is started as asked; one asking needs of its
-own gains them too. A rule not in the shape this build reads is left
+sprout naming the judging machine is started as asked. One naming
+another, by `--on` or `--need machine=`, has no more of this
+machine's folders than one placed, so its rule moves it as it would a
+placed one, and it stays on the machine it names; one asking needs of
+its own gains them too. A rule not in the shape this build reads is left
 out, as with `needs_in`.
 Where given, `trees` says how a start here cuts a tree of its own for
 the zone it carries (a start's `zone` below), as `{"cut":
