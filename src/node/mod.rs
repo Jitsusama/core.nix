@@ -35790,12 +35790,15 @@ esac
         let cutting = words(zoned(Some("areas/rows"))).await;
         // Each run of it goes within these, the first and every one
         // after a park, whatever command pi names for its next.
-        let within = cutting
-            .iter()
-            .position(|word| word == "--within")
-            .and_then(|at| cutting.get(at + 1))
-            .unwrap_or_else(|| panic!("it runs within a launcher: {cutting:?}"));
-        let within: Vec<String> = serde_json::from_str(within).expect("a launcher's words");
+        let within_of = |words: &[String]| -> Vec<String> {
+            let within = words
+                .iter()
+                .position(|word| word == "--within")
+                .and_then(|at| words.get(at + 1))
+                .unwrap_or_else(|| panic!("it runs within a launcher: {words:?}"));
+            serde_json::from_str(within).expect("a launcher's words")
+        };
+        let within = within_of(&cutting);
         let cut_at = within
             .iter()
             .position(|word| *word == cut.display().to_string())
@@ -35836,7 +35839,23 @@ esac
         // Held alike but for its holder's id, another start differs
         // only in the tree it names, so no two share one.
         let another = words(zoned(Some("areas/rows"))).await;
-        assert_ne!(another, cutting, "each start names a tree of its own");
+        let (mine, theirs) = (&within[cut_at + 1], &within_of(&another)[cut_at + 1]);
+        assert!(
+            theirs.starts_with("sprout-") && theirs != mine,
+            "each start names a tree of its own: {mine} {theirs}"
+        );
+        let as_mine: Vec<_> = another
+            .iter()
+            .map(|word| word.replace(theirs, mine))
+            .collect();
+        assert_eq!(as_mine, cutting, "and is held alike but for it");
+        // The cut's words end the launcher's, so what follows them at a
+        // run is the command the wrapper goes on to.
+        let last = cut::begun_in_a_tree_cut(&cut, mine, Path::new("areas/rows"), &[]);
+        assert!(
+            within.ends_with(&last),
+            "the cut's words come last: {within:?}"
+        );
     }
 
     // Where pi fences itself no launcher runs a start, so it runs as the
