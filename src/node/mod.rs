@@ -1190,16 +1190,32 @@ fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
     start
 }
 
+/// `asked`'s work as this node places it: where it carries a zone a cut
+/// may be given ([`cut::is_a_zone`]), rather a machine that cuts trees
+/// ([`Need::Trees`]), after all it prefers itself, so a start never goes
+/// to one it didn't choose for that alone, and still goes where none
+/// cuts one. Only this node weighs that; none it asks hears it.
+fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
+    let zoned = asked.zone.as_deref().is_some_and(cut::is_a_zone);
+    if !zoned || asked.work.prefers.contains(&Need::Trees) {
+        return std::borrow::Cow::Borrowed(&asked.work);
+    }
+    let mut work = asked.work.clone();
+    work.prefers.push(Need::Trees);
+    std::borrow::Cow::Owned(work)
+}
+
 /// `asked`, the person's start past room, as it is asked of the cloud:
 /// needing it, and strict where it names a folder, so a machine lacking
 /// that refuses it rather than beginning it at home; and the work as
 /// judged there, lasting at least [`PAST_ROOM_LASTS_LEAST`], so
-/// open-ended work isn't begun on a machine about to leave.
+/// open-ended work isn't begun on a machine about to leave, and rather
+/// one cutting trees as this node places any start ([`placed_as`]).
 fn asked_of_the_cloud(asked: &Start) -> (Start, Work) {
     let mut cloud = asked.clone();
     cloud.work.needs.push(Need::Cloud);
     cloud.strict |= cloud.folder.is_some();
-    let mut judged = cloud.work.clone();
+    let mut judged = placed_as(&cloud).into_owned();
     judged.lasts = Some(judged.lasts.map_or(PAST_ROOM_LASTS_LEAST, |lasts| {
         lasts.max(PAST_ROOM_LASTS_LEAST)
     }));
@@ -12112,7 +12128,7 @@ impl<S: Store> Shared<S> {
             let fence = fence_of(*by);
             let unfenced = self.unfenced_asking(*by, one.work.fence).await;
             let screen = held_or_run(unfenced.is_some(), *by);
-            answer = match self.place(&one.work, Counts::Never, fence, screen, &admits) {
+            answer = match self.place(&placed_as(one), Counts::Never, fence, screen, &admits) {
                 placed @ Placement::Placed { .. } => Ok(Response::Placement(placed)),
                 Placement::Pending { misses } => return Err(nowhere_now(&misses)),
                 Placement::Refused { misses } => {
@@ -12206,7 +12222,8 @@ impl<S: Store> Shared<S> {
         self.awaits_redial((&asked, at), fence, screen).await;
         let admits = self.admits().await;
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
-        let (decision, weighed) = self.decided(&asked.work, Counts::Always, fence, screen, &admits);
+        let (decision, weighed) =
+            self.decided(&placed_as(&asked), Counts::Always, fence, screen, &admits);
         // A start naming its machine is pinned there, past room or not.
         let names = |need: &Need| matches!(need, Need::Machine(_));
         let past_room = !reopens
@@ -12341,7 +12358,9 @@ impl<S: Store> Shared<S> {
             return Err(format!("nowhere: {}, and {why}", placement::said(misses)));
         }
         let who = self.asker_of_a_make().await;
-        let offer = self.offer_to_make(&asked.work, misses, fence).await?;
+        let offer = self
+            .offer_to_make(&placed_as(&asked), misses, fence)
+            .await?;
         self.start_made_of(asked, &offer, &who, fence).await
     }
 
@@ -12540,11 +12559,12 @@ impl<S: Store> Shared<S> {
             .cloned()
             .collect();
         let machines = self.machines();
-        if let Ok(offer) = placement::to_make(&asked.work, &free, &machines) {
+        let judged = placed_as(&asked).into_owned();
+        if let Ok(offer) = placement::to_make(&judged, &free, &machines) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;
         }
-        match placement::to_make(&asked.work, &offers, &machines) {
+        match placement::to_make(&judged, &offers, &machines) {
             Ok(costs) => Err(format!(
                 "{nowhere}; and {} from {} would, but costs {} {} an hour, so say it may cost",
                 costs.shape, costs.provider, costs.costs.hourly, costs.costs.currency
