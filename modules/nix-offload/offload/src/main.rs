@@ -1320,13 +1320,14 @@ fn past_unless_exempt(marker: &Path, asks: bool, exempt: bool) -> Result<(), Fai
         return Ok(());
     }
     if !asks {
-        return match switching::holds(marker, switching::STALE) {
-            Some(why) => Err(Failure::new(
+        if let Some(why) = switching::holds(marker, switching::STALE) {
+            return Err(Failure::new(
                 Exit::TryAgain,
                 format!("{why}, and --never-ask waits for nothing, so nothing was sent"),
-            )),
-            None => past(),
-        };
+            ));
+        }
+        past();
+        return Ok(());
     }
     let waited = switching::waits_out(marker, switching::EVERY, switching::STALE, |why| {
         eprintln!(
@@ -1344,14 +1345,14 @@ fn past_unless_exempt(marker: &Path, asks: bool, exempt: bool) -> Result<(), Fai
             switching::STALE.as_secs() / 3600
         ),
     }
-    past()
+    past();
+    Ok(())
 }
 
 /// Marks each `there` this run starts again as past the hold (`again`),
 /// rather than changing this process's environment under any thread it runs.
-fn past() -> Result<(), Failure> {
+fn past() {
     PAST.store(true, Ordering::Relaxed);
-    Ok(())
 }
 
 /// Whether this run is past a switch's hold, so what it starts again is.

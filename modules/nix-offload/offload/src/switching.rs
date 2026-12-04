@@ -21,7 +21,7 @@ use std::time::{Duration, SystemTime};
 /// How old a marker may be before it's taken as left behind: a switch
 /// takes about 15 minutes, and waiting out its running lends about an hour
 /// more at worst.
-pub const STALE: Duration = Duration::from_secs(2 * 60 * 60);
+pub const STALE: Duration = Duration::from_hours(2);
 
 /// How often a held run looks again.
 pub const EVERY: Duration = Duration::from_secs(15);
@@ -144,7 +144,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("a temporary folder is made");
         let marker = folder.path().join("held");
         fs::write(&marker, "\n  a switch that died  \n").expect("the marker is written");
-        let three_hours_ago = SystemTime::now() - Duration::from_secs(3 * 60 * 60);
+        let three_hours_ago = SystemTime::now() - Duration::from_hours(3);
         fs::File::options()
             .write(true)
             .open(&marker)
