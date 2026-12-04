@@ -84,9 +84,10 @@ pub fn held_to_a_fix(key: &str, axis: &str) -> bool {
 /// switch hold's also closes, its fix named, once its hold is forgotten.
 pub(super) fn closes_by(key: &str) -> String {
     let done = causes::shell_quoted(key);
-    let or_forgotten = match key.strip_prefix("hour:") {
-        Some(super::HELD_BY_A_HOLD) => format!(", or, its fix named, {}", hold_forgotten_by()),
-        _ => String::new(),
+    let or_forgotten = if hold_holder(key).is_some() {
+        format!(", or, its fix named, {}", hold_forgotten_by())
+    } else {
+        String::new()
     };
     format!(
         "It closes once you name its fix and it's back in{or_forgotten}: run `cadence owe \
@@ -98,14 +99,34 @@ pub(super) fn closes_by(key: &str) -> String {
 
 /// When a switch hold's ask, its fix named, closes on the hold forgotten,
 /// as its holder is told: the first hour past `LIFTED_FOR` after its lift,
-/// the lift being the first hour that found its file gone.
+/// the switch carrying core past it or failing one the first hour that
+/// found its file gone, as `Hold::lifted` is; or the hour another's hold
+/// file replaces it, which leaves its holder no line.
 #[must_use]
 pub fn hold_forgotten_by() -> String {
     format!(
-        "once its hold is lifted and forgotten, the first hour past {} hours after the hour \
-         that found its file gone",
+        "once its hold is forgotten: the first hour past {} hours after it lifted, by a switch \
+         carrying core past it or, failing one, the hour that found its file gone, or the hour \
+         another's hold replaces it",
         crate::hour::measures::LIFTED_FOR / 3600
     )
+}
+
+/// The holder a switch hold's ask filed as `key`, with its `hour:` or
+/// without, is their own, or none when `key` is no such ask.
+#[must_use]
+pub fn hold_holder(key: &str) -> Option<&str> {
+    key.strip_prefix("hour:")
+        .unwrap_or(key)
+        .strip_prefix(super::HELD_BY_A_HOLD)?
+        .strip_prefix(':')
+}
+
+/// The switch hold line `holder` holds among `measures`, if any.
+pub(super) fn holders_line<'m>(holder: &str, measures: &'m [Measure]) -> Option<&'m Measure> {
+    measures
+        .iter()
+        .find(|m| m.key == super::HELD_BY_A_HOLD && m.owner == holder)
 }
 
 /// The question `text` asks of the line filed as `key`, held to a fix
@@ -139,10 +160,14 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
     if super::back_in(key, measures) {
         return Back::In;
     }
-    let key = key.strip_prefix("hour:").unwrap_or(key);
-    let fallen = measures
-        .iter()
-        .any(|m| m.key == key && m.target.is_some() && m.past().is_some());
+    let read_past = |m: &Measure| m.target.is_some() && m.past().is_some();
+    let fallen = match hold_holder(key) {
+        Some(holder) => holders_line(holder, measures).is_some_and(read_past),
+        None => {
+            let key = key.strip_prefix("hour:").unwrap_or(key);
+            measures.iter().any(|m| m.key == key && read_past(m))
+        }
+    };
     if fallen { Back::Fallen } else { Back::Unread }
 }
 
@@ -255,7 +280,7 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
             })
         );
     // A switch hold's line is gone once its hold is forgotten, at once.
-    if key == super::HELD_BY_A_HOLD {
+    if hold_holder(key).is_some() {
         return named && super::hold_forgotten(entry, measures);
     }
     named

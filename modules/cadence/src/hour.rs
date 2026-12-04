@@ -67,7 +67,7 @@ use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
 use owing::{ask_claims, file_asking};
-pub use owing::{closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by};
+pub use owing::{closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder};
 use records::{RECORD_READ, aboard, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's

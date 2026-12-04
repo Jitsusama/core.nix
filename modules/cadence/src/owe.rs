@@ -216,11 +216,10 @@ fn drags(kind: &str) -> bool {
 /// a switch hold's once its hold is forgotten, as no day after it was last
 /// red closes it while the hour remembers the hold.
 fn closes_fixed_else(key: &str) -> String {
-    match key.strip_prefix("hour:") {
-        Some(hour::measures::HELD_BY_A_HOLD) => hour::hold_forgotten_by(),
-        _ => {
-            "carries it no more once it reads its source or a day after it was last red".to_owned()
-        }
+    if hour::hold_holder(key).is_some() {
+        hour::hold_forgotten_by()
+    } else {
+        "carries it no more once it reads its source or a day after it was last red".to_owned()
     }
 }
 
@@ -494,7 +493,7 @@ mod tests {
     /// hold is forgotten, not a day after it was last red.
     #[test]
     fn a_holder_naming_a_fix_is_told_it_closes_once_its_hold_is_forgotten() {
-        let key = format!("hour:{}", hour::measures::HELD_BY_A_HOLD);
+        let key = format!("hour:{}:16V6F4", hour::measures::HELD_BY_A_HOLD);
         let mut ledger = Vec::new();
         owe(
             &mut ledger,
@@ -513,8 +512,9 @@ mod tests {
             (
                 Ok(format!(
                     "cadence: {key} is fixed by core #6000, closing once an hour finds it \
-                     back in, or once its hold is lifted and forgotten, the first hour past \
-                     {hours} hours after the hour that found its file gone"
+                     back in, or once its hold is forgotten: the first hour past {hours} hours \
+                     after it lifted, by a switch carrying core past it or, failing one, the \
+                     hour that found its file gone, or the hour another's hold replaces it"
                 )),
                 true
             ),

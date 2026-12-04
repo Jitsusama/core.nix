@@ -18,7 +18,7 @@ use crate::tracking::Tracking;
 
 pub mod shown;
 
-pub use shown::{held_to_a_fix, hold_forgotten_by};
+pub use shown::{held_to_a_fix, hold_forgotten_by, hold_holder};
 
 use super::lines::figure;
 use super::measures::queues::{self, QUEUE};
@@ -447,8 +447,16 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
             })
             .collect();
     }
+    // A switch hold's ask is its holder's own, keyed by them, so the next
+    // holder's is another, asked afresh, and nothing the last said or was
+    // asked reaches it.
+    let key = if m.key == HELD_BY_A_HOLD {
+        format!("hour:{}:{}", m.key, m.owner)
+    } else {
+        format!("hour:{}", m.key)
+    };
     vec![Filed {
-        key: format!("hour:{}", m.key),
+        key,
         owner: m.owner.clone(),
         names: Vec::new(),
         text: format!(
@@ -881,6 +889,17 @@ fn unproven_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
     )
 }
 
+/// Whether the switch hold's ask filed as `key`, an hour's key with its
+/// `hour:` taken off, is back in, or none when `key` is no such ask: its
+/// holder's own line read and within its target, whoever else holds now.
+fn hold_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
+    let holder = shown::hold_holder(key)?;
+    Some(
+        shown::holders_line(holder, measures)
+            .is_some_and(|m| m.target.is_some() && m.past().is_none()),
+    )
+}
+
 /// Whether the drag filed as `key` is back in: its miss no longer open,
 /// or its measure read and within its target; a drag filed for each line's
 /// owner carries that owner after its measure's key, and a cells one is
@@ -918,10 +937,10 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
             .map(|(owner, date)| format!("{date} · {owner}"));
         return m.target.is_some() && line.is_none_or(|line| !m.behind.contains(&line));
     }
-    if let Some(back) = claim_back_in(key, measures) {
-        return back;
-    }
-    if let Some(back) = unproven_back_in(key, measures) {
+    if let Some(back) = claim_back_in(key, measures)
+        .or_else(|| unproven_back_in(key, measures))
+        .or_else(|| hold_back_in(key, measures))
+    {
         return back;
     }
     if gone(key, measures) {
@@ -1031,7 +1050,7 @@ fn gone(key: &str, measures: &[Measure]) -> bool {
 /// a finding) is left to that rule, and a switch hold's holder's line to
 /// [`hold_forgotten`].
 fn vanished(key: &str, entry: &Entry, measures: &[Measure]) -> bool {
-    if key == HELD_BY_A_HOLD {
+    if shown::hold_holder(key).is_some() {
         return hold_forgotten(entry, measures);
     }
     let owner = entry.owner.as_deref();
@@ -1049,16 +1068,13 @@ fn vanished(key: &str, entry: &Entry, measures: &[Measure]) -> bool {
 /// Whether the switch hold `entry` asked its holder of is forgotten. The
 /// hour measures a holder's line every hour their hold is remembered,
 /// charged or not, so one with no line of theirs, none or only another
-/// holder's, has forgotten it. Its holder is its owner, since an ask the
-/// hour files is never put to a hub. A line owned by no one says the hour
-/// couldn't read the hold it last kept, and forgets none; and one past its
-/// target, whoever holds it, keeps the ask, which passes to that holder
-/// this hour rather than closing and holding their filing a day.
+/// holder's, has forgotten it. Its holder is the one its key names, as
+/// each holder's ask is their own. A line owned by no one says the hour
+/// couldn't read the hold it last kept, and forgets none.
 pub(super) fn hold_forgotten(entry: &Entry, measures: &[Measure]) -> bool {
-    let holder = entry.owner.as_deref();
+    let holder = shown::hold_holder(&entry.key);
     !measures.iter().any(|m| {
-        m.key == HELD_BY_A_HOLD
-            && (m.owner.is_empty() || holder == Some(m.owner.as_str()) || m.past().is_some())
+        m.key == HELD_BY_A_HOLD && (m.owner.is_empty() || holder == Some(m.owner.as_str()))
     })
 }
 
@@ -1555,7 +1571,7 @@ pub fn file_asking(
             e.names
                 .extend(one.names.into_iter().map(|name| (name, now)));
             if owner_moved {
-                moved_on(e, &key, now);
+                moved_on(e, now);
             }
         }
         let text = if held_to_a_fix(&key, m.class.name()) {
@@ -1571,18 +1587,11 @@ pub fn file_asking(
 
 /// An ask moved to a new owner `now` takes a fresh day, as its new date
 /// says, and goes late, should it, from its new owner, not round the old
-/// one's holders. A switch hold's ask moves to the next holder, whose own
-/// hold it is: the last holder's fix named, and the questions they
-/// answered it in, are theirs alone.
-fn moved_on(e: &mut Entry, key: &str, now: i64) {
+/// one's holders.
+fn moved_on(e: &mut Entry, now: i64) {
     e.moved = Some(now);
     e.hub = None;
     e.put_to.clear();
-    if key == format!("hour:{HELD_BY_A_HOLD}") {
-        e.shown.word = None;
-        e.back = None;
-        e.asked.clear();
-    }
 }
 
 /// What an ask the hour files from `m` says of who filed it: the hour,
@@ -2412,10 +2421,12 @@ mod tests {
     }
 
     /// A hold forgotten with no hold line left at all closes its holder's
-    /// ask, counted fixed if a fix was named; but one whose fix is named
-    /// stands while another holder's hold is charged past its target, a day
-    /// on or not, and passes to them that hour, without the fix the last
-    /// holder named, rather than holding their ask a day or closing on it.
+    /// ask, counted fixed if a fix was named. The next holder's hold is
+    /// asked of them afresh, the hour it is charged, under a key of their
+    /// own, whether the last holder's ask closed hours before, stands open
+    /// a day or was marked back: nothing the last holder named, or was
+    /// asked, is theirs, and the last holder's ask is judged by their own
+    /// line alone.
     #[test]
     fn a_holders_ask_closes_with_no_hold_line_and_passes_to_one_charged_after() {
         let charged = [measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0))];
@@ -2434,45 +2445,61 @@ mod tests {
         );
         let mut theirs = charged.clone();
         theirs[0].owner = "THEIRS".to_owned();
+        let mut within = measure(HELD_BY_A_HOLD, Class::Ship, 10.0, Some(18.0));
+        within.owner = "THEIRS".to_owned();
+        // The next holder's ask, at its asking: open, never reopened, with
+        // no word and no question but its own, and whether they were told.
+        let passed = |ledger: &mut Vec<Entry>, at: i64| {
+            let told = file(ledger, &theirs, "2026-12-04", at);
+            let fresh = ledger.iter().any(|e| {
+                e.key == format!("hour:{HELD_BY_A_HOLD}:THEIRS")
+                    && e.open
+                    && e.reopened == 0
+                    && e.shown.word.is_none()
+                    && e.asked.is_empty()
+            });
+            (fresh, told.iter().any(|(to, _)| to == "THEIRS"))
+        };
         let mut handed = Vec::new();
         file(&mut handed, &charged, "2026-12-04", 1000);
         name_fix(&mut handed, "hour:", 2000);
-        let mut later = Vec::new();
-        file(&mut later, &charged, "2026-12-04", 1000);
-        name_fix(&mut later, "hour:", 2000);
-        let passed = |ledger: &mut Vec<Entry>, at: i64| {
-            let told = file(ledger, &theirs, "2026-12-04", at);
-            let e = &ledger[0];
-            (
-                e.open && e.reopened == 0 && e.shown.word.is_none(),
-                told.iter().any(|(to, _)| to == "THEIRS"),
-            )
-        };
+        let mut later = handed.clone();
+        let mut closed_first = handed.clone();
+        file(&mut closed_first, &[within.clone()], "2026-12-04", 5600);
+        // Marked back on its own line, then asked of, before another holds.
+        let mut back = Vec::new();
+        file(&mut back, &charged, "2026-12-04", 1000);
+        back[0].asked.push("q-of-OWNER".to_owned());
+        let own = [measure(HELD_BY_A_HOLD, Class::Ship, 10.0, Some(18.0))];
+        file(&mut back, &own, "2026-12-04", 4600);
+        file(&mut back, &[within], "2026-12-04", 8200);
         assert_eq!(
             [
                 passed(&mut handed, 5600),
-                passed(&mut later, 1000 + DAY + 3600)
+                passed(&mut later, 1000 + DAY + 3600),
+                passed(&mut closed_first, 9200),
+                passed(&mut back, 11_800),
             ],
-            [(true, true); 2],
-            "a holder's ask closed while another's hold was charged past its target, kept \
-             their named fix, or left the next holder unasked"
+            [(true, true); 4],
+            "the next holder charged went unasked, or their ask carried the last holder's \
+             word, questions or reopening"
         );
-        let lifted_for = crate::hour::measures::LIFTED_FOR;
-        let mut within = measure(HELD_BY_A_HOLD, Class::Ship, 10.0, Some(18.0));
-        within.owner = "THEIRS".to_owned();
-        file(&mut handed, &[within], "2026-12-04", 9200);
-        file(&mut handed, &other, "2026-12-05", 9200 + lifted_for + 3600);
-        assert_ne!(
-            handed[0].shown.ended.map(|e| e.how),
-            Some(crate::findings::shown::How::Fixed),
-            "the next holder's ask closed fixed on the fix the last holder named"
+        assert_eq!(
+            [&handed, &closed_first].map(|l| l[0].shown.ended.map(|e| e.how)),
+            [Some(crate::findings::shown::How::Fixed); 2],
+            "the last holder's named fix went uncounted once another held core"
         );
-        let closes = shown::closes_by(&format!("hour:{HELD_BY_A_HOLD}"));
+        assert_eq!(
+            (back[0].open, back[0].back.is_some(), back[0].reopened),
+            (true, true, 0),
+            "the last holder's ask was judged by another holder's figure"
+        );
+        let closes = shown::closes_by(&format!("hour:{HELD_BY_A_HOLD}:THEIRS"));
         assert!(
             closes.contains(&format!(
-                "back in, or, its fix named, once its hold is lifted and forgotten, the first \
-                 hour past {} hours",
-                lifted_for / 3600
+                "back in, or, its fix named, once its hold is forgotten: the first hour past {} \
+                 hours after it lifted, by a switch",
+                crate::hour::measures::LIFTED_FOR / 3600
             )),
             "a holder wasn't told their ask closes once its hold is forgotten: {closes}"
         );
