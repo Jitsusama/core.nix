@@ -30,6 +30,7 @@ import shlex
 import time
 from typing import TYPE_CHECKING, Any
 
+import vm_helpers
 from desktop_session import (
     ARRANGED,
     KEPT_PLACES,
@@ -45,6 +46,14 @@ if TYPE_CHECKING:
 
 # How long every window of a list may take to come back where it sat, on a loaded builder.
 BACK = 240
+# How long the node's watch may take to tell the shell a session the node lists: a watch sends
+# no sooner than a second after its last send, so while records change steadily a change may
+# reach it up to two seconds after it was made (mycelium's PROTOCOL.md). The shell's `pi sorts`
+# counts what it has heard but not which sessions it holds as running, and the node sends
+# nothing while nothing changes, so no count can be waited on: it is waited, with a second
+# more for the shell to take in what it is told, stretched on a loaded host as every wait is
+# (vm_helpers.pace).
+WATCH_TELLS = dt.timedelta(seconds=3)
 # Where a window sits: its workspace's number, its column and its tile in that column.
 Sits = tuple[int, int, int]
 
@@ -190,6 +199,7 @@ def test_two_orchestrations_come_back_each_where_it_sat(desktop: Desktop) -> Non
         "01d1-b-two": (2, 3, 1),
     }
     desktop.as_account("touch $XDG_RUNTIME_DIR/pi-stays && mkdir -p ~/reef")
+    since = desktop.mark()
     reopen_all = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
     try:
         kept_before(desktop, listed)
@@ -222,6 +232,25 @@ def test_two_orchestrations_come_back_each_where_it_sat(desktop: Desktop) -> Non
                 break
             assert time.monotonic() < deadline, f"not each where it sat: {back}"
             time.sleep(0.2)
+        # LEADBB's two run here once the node lists them and its watch has
+        # told the shell (WATCH_TELLS): handed over before that, the shell
+        # has yet to hear they run, and begins them again. Reopen Them All
+        # settles first, so its moves don't hold the shell meanwhile.
+        desktop.machine.wait_until_succeeds(
+            desktop.in_session(
+                "journalctl --user --unit=quickshell --no-pager --output=cat"
+                f" --after-cursor={shlex.quote(since)} | grep -qF 'sessions: reopening settled'"
+            ),
+            timeout=dt.timedelta(seconds=BACK),
+        )
+        for each in ("01d1-b-one", "01d1-b-two"):
+            desktop.machine.wait_until_succeeds(
+                desktop.in_session(
+                    f"mycelium --realm harbour sessions | grep -qF {shlex.quote(each)}"
+                ),
+                timeout=dt.timedelta(seconds=60),
+            )
+        desktop.machine.sleep(WATCH_TELLS * vm_helpers.pace(vm_helpers.busyness()))
         since = desktop.mark()
         handing(
             desktop,

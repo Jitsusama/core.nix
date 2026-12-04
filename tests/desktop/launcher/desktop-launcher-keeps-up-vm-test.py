@@ -26,6 +26,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
 import pytest
+import vm_helpers
 from desktop_session import LAUNCHER_OPEN, PI_PRESENCE, retry
 
 if TYPE_CHECKING:
@@ -49,13 +50,18 @@ KEYS = 90
 TURNS = 4
 # What the stand-ins wrote just before they froze reached the shell up to 2.5 s after, so a
 # frozen turn's arrows were blamed for the rows it made: 40 of Agents' at 2 and 220 at 1.5 (a
-# whole run and a diagnostic one, 2026-11-09). A frozen turn begins once the shell has sorted
-# pi's sessions no more for longer than that, and gives up after so many looks.
-UNHEARD = 3.0
+# whole run and a diagnostic one, 2026-11-09), while the node told a watch every quarter second.
+# Now it may tell a steady change up to two seconds after it was made (mycelium's PROTOCOL.md),
+# so a frozen turn begins once the shell has sorted pi's sessions no more for the two together,
+# 2.5 s and 2 s: a bound, not a measure, as the 2.5 s held some of the old pace. It is stretched
+# on a loaded host as every wait is (vm_helpers.pace), and gives up after so many looks.
+UNHEARD = 4.5
 LOOKS = 10
 # As many sessions as a busy day of Joel's, a few changing each beat as his do (2026-11-08: his
 # openings heard Agents change 27 to 75 times in their first three seconds), and as many people
-# as his People knows, said anew each round as Slack's answers say them.
+# as his People knows, said anew each round as Slack's answers say them. The node tells the
+# shell of the sessions' changes no sooner than a second after its last telling (mycelium's
+# PROTOCOL.md), so a turn hears a few large changes of them rather than one each beat.
 SESSIONS = 300
 CHANGING = 10
 BEAT = 0.3
@@ -218,13 +224,15 @@ class Turns:
     def settle(self) -> None:
         """Wait until the shell has heard the last of what the stand-ins wrote before freezing."""
         heard = sorts(self.desktop)["heard"]
+        began = time.monotonic()
         for _ in range(LOOKS):
-            time.sleep(UNHEARD)
+            time.sleep(UNHEARD * vm_helpers.pace(vm_helpers.busyness()))
             now = sorts(self.desktop)["heard"]
             if now == heard:
                 return
             heard = now
-        pytest.fail(f"the shell went on sorting pi's sessions {LOOKS * UNHEARD} s after a freeze")
+        waited = round(time.monotonic() - began)
+        pytest.fail(f"the shell went on sorting pi's sessions {waited} s after a freeze")
 
     def keys(self, rows: int) -> list[str]:
         """Give a turn's keys, down and up the band, turning before an end a key couldn't pass."""
@@ -406,7 +414,8 @@ def test_a_shut_launcher_takes_no_step_only_it_shows(desktop: Desktop) -> None:
     desktop.as_account(f"systemd-run --user --collect --quiet --unit=working-sessions {working}")
     try:
         # Every session is heard of before counting, since a new one is taken as it comes: they're
-        # all written before the first step, and the node tells of them within a beat or two.
+        # all written before the first step, and the node tells of them within a second or two
+        # (mycelium's PROTOCOL.md).
         retry(lambda _: stepped(desktop) >= STEPS, REACHING)
         before = sorts(desktop)
         at = stepped(desktop)
