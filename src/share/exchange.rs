@@ -11082,9 +11082,69 @@ mod tests {
             "not asked at each say while its ask is out, its answer refused"
         );
         let lapsed = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(
+            asked(&lapsed),
+            [(QUEST, grown)],
+            "but again as that ask lapses, as one whose pieces cross on isn't"
+        );
+    }
+
+    // The council on #729 round 9 F: a lapsed ask said again took its own
+    // turn straight back, its key sorting first, so eight files that stay
+    // refused and keep changing held every turn of their quest. It waits
+    // behind those already waiting and is asked as a turn next frees, once:
+    // lapsing again with nothing said of it since, it is asked no more.
+    #[test]
+    fn a_lapsed_ask_said_again_waits_behind_those_waiting() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let says = |near: &mut Exchange, key: &str, body: &[u8]| {
+            let wants = near
+                .hear(Say::Holds {
+                    quest: QUEST.to_owned(),
+                    files: BTreeMap::from([(key.to_owned(), holding(body))]),
+                })
+                .expect("skiff hears what tern holds");
+            asked(&wants).len()
+        };
+        let first = "record/attachments/a.md";
+        assert_eq!(says(&mut near, first, b"one\n"), 1, "asked");
+        assert_eq!(says(&mut near, first, b"two\n"), 0, "not again while asked");
+        // Fifteen more: seven take the turns left and eight wait.
+        let rest = (0..15).map(|n| format!("record/attachments/b{n:02}.md"));
+        let taken: usize = rest.map(|key| says(&mut near, &key, b"more\n")).sum();
+        assert_eq!(taken, ASKED_AT_ONCE - 1, "the turns left are taken");
+
+        let lapsed = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        let lapsed = asked(&lapsed);
+        assert_eq!(lapsed.len(), ASKED_AT_ONCE, "those waiting: {lapsed:?}");
         assert!(
-            asked(&lapsed).contains(&(QUEST, grown)),
-            "but again as that ask lapses, said again since: {lapsed:?}"
+            !lapsed.contains(&(QUEST, first)),
+            "take their turns ahead of the one said again: {lapsed:?}"
+        );
+        let next = near
+            .hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: lapsed[0].1.to_owned(),
+                state: holding(b"more\n"),
+                body: Some(STANDARD.encode("more\n")),
+                mode: None,
+            })
+            .expect("an answer taken");
+        assert!(
+            asked(&next).contains(&(QUEST, first)),
+            "which is asked as a turn frees: {next:?}"
+        );
+        let later = near.ask_in_turn_at(Instant::now() + 2 * ANSWERED_WITHIN);
+        assert!(
+            !asked(&later).contains(&(QUEST, first)),
+            "and no more once that lapses, not said since: {later:?}"
         );
     }
 
