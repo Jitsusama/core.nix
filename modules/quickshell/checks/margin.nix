@@ -152,7 +152,9 @@
 
   # Every piece that can show a line in Now has a way into more, as
   # tests/now-pieces-have-a-way-in.sh says, since a piece saying a state with
-  # nothing to engage is the miss Joel found on the Work Network.
+  # nothing to engage is the miss Joel found on the Work Network; and each of
+  # its acts that goes to a place of the launcher's own says which, so the
+  # launcher steps into it with the card up.
   every-piece-in-now-has-a-way-in = pkgs.runCommandLocal "every-piece-in-now-has-a-way-in" { } ''
     ${lib.getExe pkgs.bash} ${../tests/now-pieces-have-a-way-in.sh} ${../pieces}
     touch $out
