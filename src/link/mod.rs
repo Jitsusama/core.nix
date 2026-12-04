@@ -68,6 +68,8 @@ mod stubs;
 mod takeover;
 pub mod tally;
 mod usable;
+#[cfg(test)]
+mod waiting;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -10618,6 +10620,66 @@ mod tests {
                 .and_then(|body| body["text"].as_str().map(str::to_owned)),
             Some("ours".to_owned()),
             "nor is a message skiff holds written over"
+        );
+    }
+
+    // A worker's node read a fenced session as ended for the moment
+    // between its harness's write of its presence and the node's own,
+    // said so, and said the session again at its next reading. A message
+    // of that session's judged in between named a sender with no presence
+    // through the worker, and was let go for good: 126 of them in 14
+    // minutes on 4 December 2026, and a worker says a message once.
+    #[tokio::test]
+    async fn a_workers_message_between_its_sessions_presences_waits_for_the_next() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (before, between) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let nobodys = recent(0, "NOBODY", 3);
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                present("sak9fz"),
+                message(&before, "SAK9FZ"),
+                Frame::Ended {
+                    session: "sak9fz".to_owned(),
+                },
+                message(&between, "SAK9FZ"),
+                message(&nobodys, "NOBODY"),
+                present("sak9fz"),
+            ],
+        )
+        .await;
+
+        until(&skiff, |store| store.message(&between).is_some()).await;
+        let kept = skiff.message(&between).expect("kept");
+        assert_eq!(
+            (kept["text"].as_str(), kept["worker"].as_str()),
+            (Some("[said on tern, a worker machine] done"), Some("tern")),
+            "one that waited is kept as any of a worker's is"
+        );
+        assert!(
+            skiff.message(&before).is_some(),
+            "one said while its session stood is kept as it came"
+        );
+        assert!(
+            skiff.message(&nobodys).is_none(),
+            "one whose sender holds no presence still isn't taken"
         );
     }
 
