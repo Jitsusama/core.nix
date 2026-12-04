@@ -14,7 +14,9 @@
 # for the gone-node read's control without the check's setting, for
 # waiting on the check's own next run, so neither test passes whatever the
 # setting or the journal did, and for the check run again on a restart
-# systemd makes itself, and repeated lines lowered on 2 December to the
+# systemd makes itself, and by 8 on 4 December for the shaper kept off
+# through a switch's restart, which only systemd's start condition and
+# the link's queues show together, and repeated lines lowered on 2 December to the
 # 10756 that main counted then, below the figure it was held at, then
 # set to 10762: main's 10752 at 1563b50d and 10 for the orphans probe,
 # whose forEarsOnly repeats floor.js's, since a probe can import nothing.
@@ -28,11 +30,11 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 45657;
+    vm-test-lines = 45665;
   };
   setOn = {
     duplicated-lines = "2026-12-02";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-03";
+    vm-test-lines = "2026-12-04";
   };
 }
