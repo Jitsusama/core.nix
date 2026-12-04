@@ -684,6 +684,7 @@ const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
 /// would is, so the first words, told it, stand rather than a seed that
 /// never says it; what it says then is why, for [`LeftOut`] to say once
 /// its session has started.
+#[must_use]
 fn tell_too(command: &mut Vec<String>, more: &str) -> Option<String> {
     if let Some(first) = command.iter_mut().find(|word| word.starts_with(FIRST_TEXT)) {
         first.push(' ');
