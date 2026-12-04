@@ -10998,9 +10998,8 @@ mod tests {
             },
             None,
         );
-        let (plain, written) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let (plain, after) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 5));
         let (answering, machines) = (recent(0, "SAK9FZ", 3), recent(0, "WCJQSG", 4));
-        let after = recent(0, "SAK9FZ", 5);
         let message = |id: &str, said: Value| {
             let mut body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"});
             if let (Some(body), Value::Object(said)) = (body.as_object_mut(), said) {
@@ -11020,21 +11019,30 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 message(&plain, json!({})),
-                message(&written, json!({})),
                 message(&answering, json!({"intent": "fyi", "re": machines})),
                 present("another"),
             ],
         )
         .await;
-        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
-        until(&skiff, another).await;
+        let standing = |session: &'static str| {
+            move |store: &Memory| store.presences().iter().any(|one| one.session == session)
+        };
+        until(&skiff, standing("another")).await;
 
-        // As they wait, skiff comes to hold one's id, and what another
-        // answers comes to be the whole machine's.
-        skiff.send_here(
-            &written,
-            json!({"id": written, "to": ["@SAK9FZ"], "text": "ours"}),
+        // Our second round (F74): one no presence names is judged by
+        // that alone, so what waits costs the store no read at each of
+        // the worker's presences.
+        let read = skiff.messages_read();
+        says(&mut far_writing, &[present("someone")]).await;
+        until(&skiff, standing("someone")).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what still waits is read from the store as another's presence comes"
         );
+
+        // As they wait, what one answers comes to be the whole
+        // machine's.
         skiff.send_here(
             &machines,
             json!({"id": machines, "to": ["#machine"], "intent": "hold", "text": "a reboot"}),
@@ -11049,13 +11057,6 @@ mod tests {
             skiff.message(&plain).is_some(),
             "one that waited isn't taken as its presence comes"
         );
-        assert_eq!(
-            skiff
-                .message(&written)
-                .and_then(|body| body["text"].as_str().map(str::to_owned)),
-            Some("ours".to_owned()),
-            "one that waited wrote over a message skiff came to hold"
-        );
         assert!(
             skiff.message(&answering).is_none(),
             "one that waited answers what came to be the whole machine's"
@@ -11065,8 +11066,11 @@ mod tests {
     // The same finding: a name free as a message signed with it came may
     // be a session's elsewhere by the time the worker's presence lists
     // it, and the session kept without it learns its words went nowhere
-    // only if the second judgement is the whole one.
-    #[tokio::test]
+    // only if the second judgement is the whole one. The clock stands
+    // still, so no look judges what waits before the presence does: a
+    // look would let it go while no session was yet kept without the
+    // name, and tell nobody.
+    #[tokio::test(start_paused = true)]
     async fn one_that_waited_as_a_name_since_taken_elsewhere_is_let_go_and_told() {
         let skiff = Memory::default();
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
