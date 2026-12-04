@@ -338,7 +338,7 @@ impl Outbox {
         let now = Instant::now();
         let mut at = 0;
         while let Some(ask) = self.unheard.get_mut(at) {
-            if ask.asking.is_finished() && now < ask.until {
+            if ask.asking.is_finished() {
                 let answered = (&mut ask.asking).await;
                 let ask = self.unheard.swap_remove(at);
                 if let Err(failed) = answered {
