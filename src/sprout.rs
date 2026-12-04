@@ -594,6 +594,10 @@ pub struct Sprouted {
     /// ([`prefers_as_declared`]), so its asker is told where within the
     /// tree it works in its session is told to work.
     pub cut: Option<PathBuf>,
+    /// The machine it was judged on, whose folders work naming it was
+    /// asked in, so only work naming this machine stays in the folder it
+    /// was asked to begin in ([`Rather::here`]); empty where none was.
+    pub here: String,
 }
 
 /// What a sprout's seed leaves out, kept to be said once its start has
@@ -849,6 +853,7 @@ pub fn starting(
         &sprout_id(),
     );
     sprouted.kept_here = kept_here;
+    here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
     Ok(sprouted)
 }
@@ -927,6 +932,7 @@ pub fn as_declared(
         words: &asked.words,
         named_folder: asked.folder.is_some(),
         kept_here: sprouted.kept_here,
+        here: &sprouted.here,
     };
     let start = &mut sprouted.start;
     let placed = start.work.needs.is_empty();
@@ -971,6 +977,9 @@ pub struct Rather<'a> {
     /// Whether it's kept on this machine only because the folder it
     /// begins in is this machine's alone ([`Sprouted::kept_here`]).
     pub kept_here: bool,
+    /// The machine it was asked on ([`Sprouted::here`]): work naming it
+    /// is asked in its folders, and stays in the one it was asked in.
+    pub here: &'a str,
 }
 
 /// `start` no longer kept on this machine, where it was kept here only by
@@ -1011,8 +1020,10 @@ pub fn freed_as_declared(
 /// names instead where [`moved_by`] says, its session told where it was
 /// asked to begin, and told what the rule tells it. Only a start
 /// placement chooses the machine for is touched, with needs of its own
-/// or none, since a preference never narrows where it may go; one that
-/// names a machine or stays here is left as asked. Judged after the
+/// or none, since a preference never narrows where it may go, or one
+/// naming another machine than this, which has no more of this one's
+/// folders than one placement chose; one that names this machine or
+/// stays here is left as asked. Judged after the
 /// needs declared, on the folder it was asked to begin in. Where it
 /// moves work out of a checkout within the rule's folders
 /// ([`within_its_checkout`]), its session is told, after the rule's
@@ -1032,7 +1043,7 @@ pub fn prefers_as_declared(
         .work
         .needs
         .iter()
-        .any(|need| matches!(need, Need::Machine(_)))
+        .any(|need| matches!(need, Need::Machine(machine) if machine == asking.here))
     {
         return None;
     }
@@ -1363,6 +1374,7 @@ pub fn start(
         },
         kept_here: false,
         cut: None,
+        here: String::new(),
     }
 }
 
@@ -1977,6 +1989,7 @@ pub(crate) mod tests {
                 words: &words,
                 named_folder: named,
                 kept_here: false,
+                here: "skiff",
             },
             Path::new("/home/kestrel"),
             rules,
@@ -2285,13 +2298,20 @@ pub(crate) mod tests {
             )
             .start
         };
-        for machine in ["skiff", "tern"] {
-            assert_eq!(
-                preferring(on(machine), "tidy", &shared()),
-                on(machine),
-                "named on {machine}, it goes nowhere else"
-            );
-        }
+        assert_eq!(
+            preferring(on("skiff"), "tidy", &shared()),
+            on("skiff"),
+            "named on this machine, it goes nowhere else"
+        );
+        let elsewhere = preferring(on("tern"), "tidy", &shared());
+        assert_eq!(
+            (elsewhere.work.needs, elsewhere.folder),
+            (
+                vec![Need::Machine("tern".to_owned())],
+                Some(PathBuf::from("repo/trees"))
+            ),
+            "named on another, it stays there and begins where the rule says"
+        );
         let mut asking = placed_in("repo/trees/trunk");
         asking.work.needs.push(Need::Cloud);
         let asking = preferring(asking, "tidy", &shared());
