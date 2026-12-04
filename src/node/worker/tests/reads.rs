@@ -4,7 +4,6 @@
 //! started looser than strict; its own machine's cells alone from any
 //! other.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::BufReader;
 use std::os::unix::fs::PermissionsExt as _;
@@ -16,7 +15,6 @@ use tokio::sync::mpsc;
 
 use super::super::super::Shared;
 use super::{Client, own_uid, presence, whole_for_its_own_alone, worker_within};
-use crate::declared::Kind;
 use crate::link::membership::{Membership as _, Realm};
 use crate::mesh;
 use crate::store::Store as _;
@@ -58,7 +56,12 @@ fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Me
     store
         .put_presence("02f9", "tern", &far)
         .expect("a session of tern's is kept");
-    let given = worker_within(dir, program);
+    let mut given = worker_within(dir, program);
+    // As a node makes it, whatever this run's mask leaves a new folder.
+    fs::set_permissions(&given.held, fs::Permissions::from_mode(0o700))
+        .expect("the folder of holds is the node's alone");
+    // A build's sandbox shows root as nobody, 65534.
+    given.runs.declarers = vec![0, 65534];
     started(dir, 500);
     if let Some(said) = said {
         fs::write(given.held.join("5e551011.fenced"), said).expect("its fence is said");
@@ -355,23 +358,29 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
 }
 
 // The fence a hold started in is the least it runs in: a session may
-// switch its fence on after its pi began, so one that says it runs
-// strict, or was seen to, reads as a strict hold does (council on #778).
+// switch its fence on after its pi began. The second council on #778
+// found the first fix looked for the hold in a field the node strips
+// from every presence sent here, so it never fired on a room: what a
+// session tells the node of its fence, in the presence it sends from
+// its hold, is what the node holds it to, whether or not that presence
+// is still here, and a fence the node can't read counts as strict.
 #[tokio::test]
 async fn a_hold_whose_session_has_run_strict_since_reads_as_a_strict_one() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let says = room(dir.path(), Some("\"fence\""));
-    let mut own = presence("01a1", "4UHC5Q");
-    own[mesh::HELD_AS] = json!("5e551011");
-    own["fence"] = json!("strict");
-    says.store.start_here("01a1", own, true);
-    says.read_sessions();
-    reads_its_own_machine_alone(&says, "5e551011's session").await;
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let seen = room(dir.path(), Some("\"fence\""));
-    seen.fences
-        .raise(&BTreeMap::from([("01a1".to_owned(), Kind::Strict)]));
-    reads_its_own_machine_alone(&seen, "5e551011's session").await;
+    for word in ["strict", "tight"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), Some("\"fence\""));
+        let mut present = client_of(&room);
+        let mut says = presence("01c3", "NEW001");
+        says["fence"] = json!(word);
+        let said = tokio::task::spawn_blocking(move || {
+            // Its connection goes with it, and its presence with that.
+            present.ask(&json!({"Presence": {"presence": says}}))
+        })
+        .await
+        .expect("the session's run");
+        assert_eq!(said, json!({"Ok": "Present"}), "it is present: {word}");
+        reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+    }
 }
 
 // Who asks is the process the kernel names and the hold it runs below,
@@ -438,7 +447,7 @@ async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     let room = room(dir.path(), Some("\"fence\""));
     let open = fs::Permissions::from_mode(0o777);
     fs::set_permissions(dir.path().join("held"), open).expect("the folder is opened");
-    reads_its_own_machine_alone(&room, "may be changed by others").await;
+    reads_its_own_machine_alone(&room, "may be changed by another account").await;
 }
 
 // A read of this machine's cells says how far its hold reads, so the
