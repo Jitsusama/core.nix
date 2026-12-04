@@ -209,11 +209,13 @@ ShellRoot {
     // That walk ends without beginning it again; then the node tells of its
     // pi, held in the window it opened in, its told moved as a new
     // session's is, so a shut launcher takes it.
+    // A second start is judged as niri is asked it, since the walk then
+    // waits on a window that never comes.
     function again() {
-        if (!walkedAgain || Sessions.reopening !== null)
-            return;
         expect("handed over again before its pi says it runs, it isn't begun a second time",
             handedStarts().length === 1, handedStarts().join("\n"));
+        if (!walkedAgain || Sessions.reopening !== null)
+            return;
         stage = "seen";
         tell({ changed: [Object.assign(root.session("s-handed", "HANDED", "5"),
             { told: "0000000000000002" })] });
