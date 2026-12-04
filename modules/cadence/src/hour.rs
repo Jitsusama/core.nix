@@ -806,9 +806,9 @@ fn merge_to_on(
         }
     }
     let mut measured = measures::merge_to_on(card, NET_RULES, kept.core_held.as_ref(), at);
-    let switched = measures::card_median(card, "Merge to on").is_some();
+    let shown = measures::card_median(card, "Merge to on").is_some();
     if let Some(seen) = kept.core_held.as_mut() {
-        seen.carried |= switched && seen.carried_by(at);
+        seen.carried |= shown && seen.carried_by(at);
     }
     kept.core_held = kept
         .core_held
