@@ -1012,8 +1012,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # refused in words that name what to leave out, where an empty read would
   # pass. A level it can't reach is said as well, where neither its options
   # nor a line that starts it would be held: a stand-in command lists, under
-  # a name, a word that answers no help and a level that lists itself
-  # without end, and with no name another that does.
+  # a name, a word that answers no help, or its level's, and a level that
+  # lists itself without end, and with no name another that does.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1126,20 +1126,23 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       unreached = pkgs.testers.testBuildFailure (
         self.lib.commandsAgree pkgs {
           name = "unreached-levels-agree";
-          # A crate by the stand-in's name, so the check takes it as a
-          # command.
+          # A crate by each of the stand-in's names, so the check takes it
+          # as two commands.
           src = pkgs.runCommandLocal "stand-in-source" { } ''
-            mkdir -p $out/stand-in/src
-            printf '[package]\nname = "stand-in"\n' > $out/stand-in/Cargo.toml
-            touch $out/stand-in/src/main.rs
+            for name in stand-in stand-by; do
+              mkdir -p $out/$name/src
+              printf '[package]\nname = "%s"\n' $name > $out/$name/Cargo.toml
+              touch $out/$name/src/main.rs
+            done
           '';
-          commands.stand-in = pkgs.writeShellScriptBin "stand-in" (
-            builtins.readFile ./commands-agree-stand-in.sh
+          commands = lib.genAttrs [ "stand-in" "stand-by" ] (
+            name: pkgs.writeShellScriptBin name (builtins.readFile ./commands-agree-stand-in.sh)
           );
         }
       );
       lost = [
         "stand-in deep x gone --help answers no help of its own"
+        "stand-by deep x gone --help answers no help of its own"
         "stand-in deep x deep x deep x deep x deep x lists commands deeper than the check walks"
         "stand-in far far far far far far far far far lists commands deeper than the check walks"
       ];
