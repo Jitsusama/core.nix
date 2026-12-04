@@ -401,6 +401,25 @@ mod tests {
     }
 
     #[test]
+    fn a_change_to_the_launcher_runs_the_desktops_pace_first() {
+        // On 4 December a change to the launcher's own files named no VM
+        // test, merged on a green gate, and took stepping into Programs
+        // under load from 90 ms to 225: the net said so an hour on, fifty
+        // minutes before a switch would have carried it.
+        let known = words("vm-boot-asks-in-the-theme vm-desktop-keeps-pace vm-desktop-looks");
+        for file in [
+            "modules/quickshell/Launcher.qml",
+            "modules/quickshell/launcher/Now.qml",
+            "modules/quickshell/Notifications.qml",
+            "modules/quickshell/shell.qml",
+            "tests/desktop/keeps_pace.py",
+        ] {
+            let needs = needs(&areas(), &words(file), Some(&known));
+            assert_eq!(needs.tests, words("vm-desktop-keeps-pace"), "{file}");
+        }
+    }
+
+    #[test]
     fn a_change_elsewhere_needs_nothing_first() {
         let needs = needs(&areas(), &words("modules/kitty/home.nix"), None);
         assert_eq!(needs, Needs::default());

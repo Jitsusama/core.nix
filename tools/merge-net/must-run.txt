@@ -9,6 +9,14 @@
 # the change itself, end to end. A path opening `check:` is a check whose
 # derivation moved, rather than a file: what moves a machine's initrd can
 # be anything it builds from, as the kit was for #4513.
+#
+# The desktop's pace is here though a revert mends it, since a person
+# feels it at the next switch and the net says so only an hour on: on
+# 4 December #8078, a change to the launcher's own files, named no VM
+# test, merged on a green gate, and took stepping into Programs under
+# load from 90 ms to 225, found fifty minutes before a switch would have
+# carried it. It's a test of timing, so the machine that runs it before a
+# merge runs nothing beside it.
 boot: modules/plymouth/* modules/console/* modules/kmscon/* modules/systemd/* tests/vm/boot/plymouth* tests/vm/boot/shutdown* => vm-boot-* vm-reboot-cannot-hang
 a machine's initrd: check:example-*-initrd => vm-boot-* vm-hibernation-*
 initrd: modules/bluetooth-disk-prompt/* tests/vm/boot/bluetooth-disk-prompt* => vm-boot-* vm-bluetooth-types-at-the-disk-prompt
@@ -18,5 +26,6 @@ tpm: modules/tpm/* modules/tpm-signing/* modules/ssh-tpm-agent/* modules/signing
 secure boot: modules/lanzaboote/* => vm-secure-boot-installs vm-boot-*
 install: modules/guide/* tests/vm/guide/* => vm-guide-* vm-secure-boot-installs
 greeter and lock: modules/greetd/* modules/swayidle/* modules/quickshell/Lock.qml tests/vm/boot/greeter* modules/quickshell/tests/sessions-behind-the-lock* => vm-greeter-signs-in vm-desktop-locks-and-asks
+desktop pace: modules/quickshell/* tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps* => vm-desktop-keeps-pace
 flake.lock: flake.lock => vm-*
 nix-offload: modules/nix-offload/* => vm-* there
