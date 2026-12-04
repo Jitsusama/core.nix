@@ -408,18 +408,76 @@ pub const CHROME_CALL_THREADS: [&str; 6] = [
 /// thread pool, unnamed, so this is the one name a call alone gives.
 const CHROME_IN_A_CALL: &str = "AudioInputDevic";
 
-/// A process's threads, by name and schedstat path.
-pub fn tasks(process: &Path) -> Vec<(String, PathBuf)> {
-    fs::read_dir(process.join("task"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|task| {
-            let name = text(&task.path().join("comm"));
-            let name = name.strip_suffix('\n').unwrap_or(&name);
-            (!name.is_empty()).then(|| (name.to_string(), task.path().join("schedstat")))
+/// Threads by name and schedstat path, as `tasks` gives them.
+type Listed = Vec<(String, PathBuf)>;
+
+/// A process's threads, by name and schedstat path, from two listings of
+/// its `task/` (see `listed_twice`), saying on stderr those the second
+/// alone gave (`told`).
+pub fn tasks(process: &Path) -> Listed {
+    let (found, missed) = listed_twice(|| {
+        fs::read_dir(process.join("task"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|task| {
+                let name = text(&task.path().join("comm"));
+                let name = name.strip_suffix('\n').unwrap_or(&name);
+                (!name.is_empty()).then(|| (name.to_string(), task.path().join("schedstat")))
+            })
+            .collect()
+    });
+    if let Some(line) = told(process, &missed) {
+        eprintln!("{line}");
+    }
+    found
+}
+
+/// What lag-watch says of the threads a second listing of `process` alone
+/// gave, each by tid and name, or nothing when it gave none. Each was
+/// skipped by the first listing or born between the two, which no listing
+/// tells apart, so the journal holds the most the second listing saved,
+/// not what it did. Names go out escaped (`{:?}`), since a thread names
+/// itself and a name holding a newline would start a line of its own.
+fn told(process: &Path, missed: &[(String, PathBuf)]) -> Option<String> {
+    if missed.is_empty() {
+        return None;
+    }
+    let each: Vec<(&str, &str)> = missed
+        .iter()
+        .map(|(name, path)| {
+            let tid = path.parent().and_then(Path::file_name);
+            (tid.and_then(|t| t.to_str()).unwrap_or("?"), name.as_str())
         })
-        .collect()
+        .collect();
+    Some(format!(
+        "lag-watch: a second listing of {} gave threads the first didn't, each skipped \
+         or born between: {each:?}",
+        process.display()
+    ))
+}
+
+/// Each thread either of two calls of `list` gives, once by its path and
+/// under the name the second gave, since a thread starts under its
+/// creator's name and names itself after; with those only the second gave.
+/// By the kernel's `proc_task_readdir` as read (untested),
+/// a thread exiting as `task/` is listed can end the listing early or skip
+/// the threads after it. A call's threads are looked for only once a
+/// minute, and Tuple's or Chrome's go unread whole when their one call
+/// thread is missed, so one short listing would lose a minute of a call.
+/// A second listing is unlikely to be cut short at the same place.
+fn listed_twice(list: impl Fn() -> Listed) -> (Listed, Listed) {
+    let mut found = list();
+    let mut missed = Vec::new();
+    for (name, path) in list() {
+        if let Some(seen) = found.iter_mut().find(|(_, seen)| *seen == path) {
+            seen.0 = name;
+        } else {
+            missed.push((name.clone(), path.clone()));
+            found.push((name, path));
+        }
+    }
+    (found, missed)
 }
 
 /// Every thread of Tuple's daemon, the processes of its unit's cgroup,

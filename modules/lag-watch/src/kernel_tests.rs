@@ -543,6 +543,83 @@ fn a_stand_in_s_named_threads_are_read_from_the_kernel() {
     );
 }
 
+/// Two listings each cut short at a different thread, as the kernel's can
+/// be when a thread exits mid-listing, together give each thread once by
+/// its path: one of a name another thread shares too, and one that named
+/// itself between them under the name it took.
+#[test]
+fn a_thread_one_listing_misses_is_found_by_the_other() {
+    let task = |tid: &str, name: &str| {
+        (
+            name.to_string(),
+            PathBuf::from(format!("/proc/60/task/{tid}/schedstat")),
+        )
+    };
+    let lists = [
+        vec![
+            task("60", ".tuple-wrapped"),
+            task("61", "Signaling"),
+            task("63", "data-loop"),
+            task("64", ".tuple-wrapped"),
+        ],
+        vec![
+            task("60", ".tuple-wrapped"),
+            task("62", "AudioEncoder"),
+            task("64", "AudioDeviceBuff"),
+            task("65", "data-loop"),
+        ],
+    ];
+    let calls = std::cell::Cell::new(0);
+    let (mut found, missed) = listed_twice(|| {
+        let n = calls.get();
+        calls.set(n + 1);
+        lists[n.min(1)].clone()
+    });
+    found.sort_by(|a, b| a.1.cmp(&b.1));
+    assert_eq!(
+        found,
+        [
+            task("60", ".tuple-wrapped"),
+            task("61", "Signaling"),
+            task("62", "AudioEncoder"),
+            task("63", "data-loop"),
+            task("64", "AudioDeviceBuff"),
+            task("65", "data-loop"),
+        ],
+        "a thread one listing missed was lost, one was kept twice or by its name alone, or \
+         one that named itself between them kept the name it started with"
+    );
+    assert_eq!(
+        missed,
+        [task("62", "AudioEncoder"), task("65", "data-loop")],
+        "what the second listing alone found was said wrongly"
+    );
+    assert_eq!(calls.get(), 2, "the threads weren't listed exactly twice");
+}
+
+#[test]
+fn what_a_second_listing_alone_gave_is_told_by_tid_and_only_when_it_gave_any() {
+    let process = Path::new("/proc/60");
+    assert_eq!(
+        told(process, &[]),
+        None,
+        "a second listing that gave nothing new was told, so each minute would be"
+    );
+    let missed = [(
+        "Audio\nEncoder".to_string(),
+        PathBuf::from("/proc/60/task/62/schedstat"),
+    )];
+    assert_eq!(
+        told(process, &missed).as_deref(),
+        Some(
+            "lag-watch: a second listing of /proc/60 gave threads the first didn't, each \
+             skipped or born between: [(\"62\", \"Audio\\nEncoder\")]"
+        ),
+        "a thread the second listing alone gave wasn't told by its tid and escaped name, or \
+         was told as a sure skip"
+    );
+}
+
 #[test]
 fn a_cgroup_is_read_whole_or_not_at_all() {
     let root = std::env::temp_dir().join(format!("lag-watch-cg-{}", std::process::id()));
