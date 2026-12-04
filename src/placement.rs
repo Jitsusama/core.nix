@@ -1360,10 +1360,12 @@ fn placement(work: &Work, mut judged: Vec<Judged>, chosen: Option<usize>) -> Pla
 /// The offer to make a machine of for `work`, where no machine of the
 /// realm takes it, judged by the facts each promises: of those that would
 /// take it, the one no taint would rather not have, then that meets the
-/// most preferences, earliest most, then the cheapest an hour, any that
-/// costs nothing as cheap as any other, then, where the work carries a
-/// zone it would rather a tree cut for (`zoned`), one cutting trees, then
-/// by name, so one ask answers the same as the next. A tree the work
+/// most preferences, earliest most, then the cheapest an hour, one that
+/// costs nothing before any that costs, whatever currency each names,
+/// and two that cost by their currency's code before their amounts, then,
+/// where the node placing the work would rather a machine cutting trees
+/// for it (`rather_cuts`), one cutting trees, then by name, so one ask
+/// answers the same as the next. A tree the work
 /// prefers itself is weighed among its preferences, where it names it.
 /// Otherwise each offer with why not, named as its shape from its
 /// provider.
@@ -1377,7 +1379,7 @@ fn placement(work: &Work, mut judged: Vec<Judged>, chosen: Option<usize>) -> Pla
 /// network none of the person's own `machines` reach.
 pub fn to_make<'a>(
     work: &Work,
-    zoned: bool,
+    rather_cuts: bool,
     offers: &'a [Offer],
     machines: &[Machine],
 ) -> Result<&'a Offer, Vec<Miss>> {
@@ -1393,8 +1395,10 @@ pub fn to_make<'a>(
         })
         .collect();
     // A zone's tree is rather had only at no greater price, so it never
-    // buys a dearer machine; offers costing nothing are one price, as no
-    // rate between two currencies is known here.
+    // buys a dearer machine in the same currency; offers costing nothing
+    // are one price, below any that costs, as no rate between two
+    // currencies is known here, and the currency's code still decides
+    // between two that cost.
     let chosen = judged
         .iter()
         .filter(|(one, _)| one.hard.is_empty())
@@ -1408,7 +1412,7 @@ pub fn to_make<'a>(
                 !one.rather_not.is_empty(),
                 Reverse(one.preferred.clone()),
                 (!offer.costs.free()).then(|| offer.costs.order()),
-                Reverse(zoned && cuts),
+                Reverse(rather_cuts && cuts),
                 one.name.clone(),
             )
         });
@@ -4689,6 +4693,30 @@ pub(crate) mod tests {
             to_make(&work, true, &even, &[]).map(|chosen| chosen.shape.as_str()),
             Ok("the-cutter"),
             "at the same price, the one cutting its tree"
+        );
+        // #775 round 2 F1, F7 and F12: only where the node would rather.
+        assert_eq!(
+            to_make(&work, false, &even, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("a-plain"),
+            "where the node wouldn't rather one, a cutter is as any other at its price"
+        );
+        // #775 round 2 F2, F6, F11 and F15: an offer costing nothing is
+        // cheaper than any that costs, whatever currency each names.
+        let mut paid = offer("a-paid", "0.50", None, &["work"]);
+        paid.costs.currency = "EUR".to_owned();
+        let free = [paid, offer("the-free", "0", None, &["work"])];
+        assert_eq!(
+            to_make(&work, false, &free, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("the-free"),
+            "one costing nothing, though a currency sorting earlier costs"
+        );
+        let mut paid = cutting("a-cutter", "3.00");
+        paid.costs.currency = "EUR".to_owned();
+        let free = [paid, offer("the-plain", "0.00", None, &["work"])];
+        assert_eq!(
+            to_make(&work, true, &free, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("the-plain"),
+            "nor a cutter that costs for a zone a free machine takes"
         );
     }
 }

@@ -1205,9 +1205,10 @@ fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
 }
 
 /// Whether this node would rather `asked` went to a machine cutting
-/// trees than it prefers itself: where it carries a zone a cut may be
-/// given and doesn't prefer one already, which it weighs where it names
-/// it. Among offers to make that is weighed after the price
+/// trees, beyond what `asked` prefers itself: where `asked` carries a
+/// zone a cut may be given and doesn't prefer such a machine already,
+/// which this node weighs where `asked` names it. Among offers to make,
+/// what this node would rather is weighed after the price
 /// ([`placement::to_make`]).
 fn rather_a_cutter(asked: &Start) -> bool {
     asked.zone.as_deref().is_some_and(cut::is_a_zone) && !asked.work.prefers.contains(&Need::Trees)
@@ -12374,7 +12375,8 @@ impl<S: Store> Shared<S> {
 
     /// The cheapest offer a machine may be made of for `work`, asked in
     /// the fence `fence`, which `misses` say no machine of the realm
-    /// takes, one cutting trees where `zoned` and at no greater price.
+    /// takes, one cutting trees where `rather_cuts` and at no greater
+    /// price.
     ///
     /// # Errors
     ///
@@ -12382,7 +12384,7 @@ impl<S: Store> Shared<S> {
     async fn offer_to_make(
         &self,
         work: &Work,
-        zoned: bool,
+        rather_cuts: bool,
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
     ) -> Result<Offer, String> {
@@ -12392,7 +12394,7 @@ impl<S: Store> Shared<S> {
         offers.offers = self
             .offered_on_ground(offers.offers, fence)
             .map_err(|why| format!("nowhere: {}, and {why}", placement::said(misses)))?;
-        placement::to_make(work, zoned, &offers.offers, &self.machines())
+        placement::to_make(work, rather_cuts, &offers.offers, &self.machines())
             .map_err(|offered| nothing_offered(misses, &offered, &offers.unanswered))
             .cloned()
     }
@@ -12568,12 +12570,12 @@ impl<S: Store> Shared<S> {
             .cloned()
             .collect();
         let machines = self.machines();
-        let zoned = rather_a_cutter(&asked);
-        if let Ok(offer) = placement::to_make(&asked.work, zoned, &free, &machines) {
+        let rather_cuts = rather_a_cutter(&asked);
+        if let Ok(offer) = placement::to_make(&asked.work, rather_cuts, &free, &machines) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;
         }
-        match placement::to_make(&asked.work, zoned, &offers, &machines) {
+        match placement::to_make(&asked.work, rather_cuts, &offers, &machines) {
             Ok(costs) => Err(format!(
                 "{nowhere}; and {} from {} would, but costs {} {} an hour, so say it may cost",
                 costs.shape, costs.provider, costs.costs.hourly, costs.costs.currency
@@ -41796,64 +41798,56 @@ esac
         assert_eq!(senders(), ["github@skiff", "github@skiff", "slack@skiff"]);
     }
 
-    /// The shape a node alone makes for the person's start carrying a zone,
-    /// which only a machine made reaching basin takes, where its provider
-    /// offers one at `plain` an hour and one cutting trees at `cutter`, and
-    /// its make writes the shape it is asked for and fails, so nothing
-    /// links.
-    async fn made_for_a_zoned_start(plain: &str, cutter: &str, may_cost: bool) -> String {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let told = dir.path().join("told");
-        let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
-        asks_as_person(&socket);
-        let shape = |name: &str, hourly: &str, trees: Option<Value>| {
-            let mut declared = json!({"reach": ["basin"], "outlives": [], "costs_money": false,
-                                      "taints": [], "fence": shut_fences()});
-            if let Some(trees) = trees {
-                declared["trees"] = trees;
-            }
-            json!({"shape": name, "costs": {"hourly": hourly, "currency": "USD"},
-                   "lasts": 600, "facts": {"declared": declared}})
-            .to_string()
-        };
-        let cuts = json!({"cut": "/nix/store/cut/bin/room-world-tree"});
-        crate::stand_in::program(
-            &socket.with_file_name("provider"),
-            &format!(
-                "#!/bin/sh\ncase \"$1\" in\noffers) printf '%s\\n' '{}' '{}' ;;\nmake) printf '%s\\n' \"$2\" > '{}'; exit 1 ;;\nesac\n",
-                shape("a-plain", plain, None),
-                shape("the-cutter", cutter, Some(cuts)),
-                told.display()
-            ),
-        );
-        let mut asked = zoned(Some("areas/rows"), Vec::new());
-        asked.may_cost = may_cost;
-        let started = ask(socket.clone(), Request::Start(asked)).await;
-        assert!(started.is_err(), "the stand-in makes nothing: {started:?}");
-        fs::read_to_string(told).expect("the provider was asked to make one")
-    }
-
     // #774 round 2 F17, F22, F18, F23 and F26: a zoned start no linked
     // machine takes is made one cutting its tree among free offers, and
     // among offers that cost, one cutting it only at no greater price.
     #[tokio::test]
     async fn a_zoned_start_made_a_machine_is_made_a_cutter_at_no_greater_price() {
+        let pair = |plain: &str, cutter: &str| {
+            [
+                offered("a-plain", plain, "USD", &["basin"], false),
+                offered("the-cutter", cutter, "USD", &["basin"], true),
+            ]
+        };
+        let asked = |zone: Option<&str>, may_cost: bool| Start {
+            may_cost,
+            ..zoned(zone, Vec::new())
+        };
+        let rows = Some("areas/rows");
         assert_eq!(
-            made_for_a_zoned_start("0", "0", false).await,
+            made_of(asked(rows, false), &pair("0", "0")).await,
             "the-cutter\n",
             "of free offers, the one cutting its tree"
         );
         assert_eq!(
-            made_for_a_zoned_start("0.50", "3.00", true).await,
+            made_of(asked(rows, true), &pair("0.50", "3.00")).await,
             "a-plain\n",
             "never a dearer machine for its tree"
         );
         assert_eq!(
-            made_for_a_zoned_start("0.50", "0.50", true).await,
+            made_of(asked(rows, true), &pair("0.50", "0.50")).await,
             "the-cutter\n",
             "at the same price, the one cutting its tree"
         );
+        // #775 round 2 F1, F7 and F12: only a zone a cut may be given
+        // would rather a cutter, so any other start is made by name.
+        for none in [None, Some("../rows")] {
+            assert_eq!(
+                made_of(asked(none, true), &pair("0.50", "0.50")).await,
+                "a-plain\n",
+                "a start carrying {none:?} is made a cutter as any other at its price"
+            );
+        }
+        // #775 round 2 F8: the offer a start that never said it may cost
+        // is told would do is the one it would be made of.
+        for (zone, would) in [(rows, "the-cutter from "), (None, "a-plain from ")] {
+            let (refused, made) = asked_of(asked(zone, false), &pair("0.50", "0.50")).await;
+            assert_eq!(made, "", "nothing that costs is made unasked: {refused}");
+            assert!(
+                refused.contains(would) && refused.contains("so say it may cost"),
+                "a start carrying {zone:?} is told which would do: {refused}"
+            );
+        }
     }
 
     /// An offer of `shape` at `hourly` in `currency`, reaching `reach`,
@@ -41869,9 +41863,10 @@ esac
         .to_string()
     }
 
-    /// The shape a node alone asks its provider to make for `asked`, of
-    /// `offers`.
-    async fn made_of(asked: Start, offers: &[String]) -> String {
+    /// What a node alone answers `asked`, whose provider offers `offers`,
+    /// and each shape that provider is asked to make, a line each, where
+    /// every make fails, so nothing links.
+    async fn asked_of(asked: Start, offers: &[String]) -> (String, String) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let told = dir.path().join("told");
@@ -41881,14 +41876,26 @@ esac
         crate::stand_in::program(
             &socket.with_file_name("provider"),
             &format!(
-                "#!/bin/sh\ncase \"$1\" in\noffers) printf '%s\\n' {} ;;\nmake) printf '%s\\n' \"$2\" > '{}'; exit 1 ;;\nesac\n",
+                "#!/bin/sh\ncase \"$1\" in\noffers) printf '%s\\n' {} ;;\nmake) printf '%s\\n' \"$2\" >> '{}'; exit 1 ;;\nesac\n",
                 printed.join(" "),
                 told.display()
             ),
         );
-        let started = ask(socket.clone(), Request::Start(asked)).await;
-        assert!(started.is_err(), "the stand-in makes nothing: {started:?}");
-        fs::read_to_string(told).expect("the provider was asked to make one")
+        let refused = ask(socket.clone(), Request::Start(asked))
+            .await
+            .expect_err("the stand-in makes nothing");
+        (refused, fs::read_to_string(told).unwrap_or_default())
+    }
+
+    /// The shape a node alone asks its provider to make for `asked`, of
+    /// `offers`, asked once, its answer saying that make ended.
+    async fn made_of(asked: Start, offers: &[String]) -> String {
+        let (refused, made) = asked_of(asked, offers).await;
+        assert!(
+            refused.contains(&format!("make {} ended", made.trim_end())),
+            "the provider's make ended: {refused}, having made {made:?}"
+        );
+        made
     }
 
     // #775 F2, F7, F10, F14, F4 and F6: a tree a start prefers itself is

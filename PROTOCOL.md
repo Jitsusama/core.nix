@@ -3043,8 +3043,8 @@ it as a request it doesn't know, which refuses the carry too, saying
 this machine's node is too old.
 
 `"Start"` places `work` as `"PlaceToStart"` does (as `"Place"`,
-an agent's start held to `runs` too, and one carrying a `zone` rather
-a machine cutting its tree, below) and starts `command` held
+an agent's start held to `runs` too, and one carrying a `zone` would
+rather a machine cutting its tree, below) and starts `command` held
 there through the person's login shell (`$SHELL -lic`), so it has their
 environment rather than the node's, and the realm's kit's tools first on
 its path where its node is given a kit (`--kit`) and carries it, having
@@ -3230,7 +3230,8 @@ the person's own start that names a machine or needs `"cloud"`, since
 he pays for what he names; a start that doesn't is refused, saying
 which offer would have done and what it
 costs, and nothing is made. Of those that would take the work, it makes
-one of the cheapest an hour, after taints and preferences, as
+one of the cheapest an hour, one costing nothing before any that
+costs, after taints and preferences, as
 `PROGRAM make SHAPE --lasting SECONDS`: the work's
 `lasts` and ten minutes to hand over, though no longer than the offer
 lives, or as long as the offer lives where the work doesn't say. It
@@ -3736,9 +3737,13 @@ before. The node placing a start carrying such a zone would rather a
 machine declaring `trees`, after every preference the start names and
 below its tier, so it still goes where none declares one; among offers
 to make, only at no greater price, offers costing nothing being one
-price whatever currency each names. A start preferring `"trees"` itself
-has it weighed where it names it, above the price, as any preference.
-It weighs what a machine declares,
+price whatever currency each names, below any that costs. Prices are
+compared within one currency: between two offers that cost in different
+currencies the currency's code decides, as no rate is known, so a
+machine cutting trees may be made, or passed over, at either's price. A
+start preferring `"trees"` itself has it weighed where it names it,
+above the price, as any preference.
+The node weighs what a machine declares,
 so one running the start with no launcher still begins it where it
 would have. The start asked of the machine chosen doesn't carry that
 preference, and `"Place"` and `"PlaceToStart"`, which carry no zone,
