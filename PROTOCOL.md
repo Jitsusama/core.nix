@@ -49,10 +49,17 @@ a hold before skiff reboots means nothing to the Mac's sessions.
 A machine has one mesh, so it belongs to one realm, recorded in
 `~/.local/state/mycelium/realm` the first time a node or one of the
 machine's own commands runs there. A link from another machine settles
-none: it joins only the realm already recorded, and is refused where none
-is, an empty record included, since its key pins a realm of the dialler's
-choosing. Another realm is refused, so nothing of one realm reaches
-another but the text a flow lets across (see Realm Flows).
+none, since its key pins a realm of the dialler's choosing: it joins only
+the realm already recorded. Where none is, an empty record included, it
+waits up to twenty seconds for this machine's node to record one, since
+a room's link can come in before its node has started and a link refused
+before its hello is dialled again up to ten minutes apart, and is refused
+if none is by then. A link that waited, and was given no name, waits out
+the rest of the twenty for the name its node records just after its
+realm, and goes by the system's name if none is recorded by then, as a
+link that never waited does. Another realm is refused at once, so nothing
+of one realm reaches another but the text a flow lets across (see Realm
+Flows).
 
 ## The Store
 

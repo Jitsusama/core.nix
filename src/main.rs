@@ -2480,7 +2480,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     }
     let ran = match action {
         Action::Node(node) => run_node(*node, realm, named.as_deref()),
-        Action::Link { here } => run_link(here, realm, socket, None),
+        Action::Link { here } => run_link(here, realm, socket, None, REALM_AWAITED),
         Action::Ssh {
             here,
             from: Some(from),
@@ -3407,13 +3407,18 @@ fn bound_where_it_serves(socket: &Path, former: Option<&Path>) -> io::Result<nod
 /// session, and writing the steers it carries into this machine's inboxes.
 /// It carries what that node asks of the other machine too, asked of the
 /// node over its socket. A link let in by a machine's key admits only that
-/// machine, `far`.
-fn run_link(here: Here, realm: String, socket: PathBuf, far: Option<String>) -> io::Result<()> {
+/// machine, `far`. It waits as `awaited` says for this machine's node to
+/// settle its realm.
+fn run_link(
+    here: Here,
+    realm: String,
+    socket: PathBuf,
+    far: Option<String>,
+    awaited: (std::time::Duration, std::time::Duration),
+) -> io::Result<()> {
     let held = place::held(&realm);
     let steers = here.steer.clone().unwrap_or_else(place::steer);
-    // A link is let in under a key that pins its realm, so it joins only
-    // the realm this machine's node settled and never settles one itself.
-    let (store, membership, shares) = open_as(here, realm, place::joined_realm)?;
+    let (store, membership, shares) = open_dialled(here, realm, awaited)?;
     let starting = link::starts::Starting {
         node: socket,
         held,
@@ -3511,7 +3516,9 @@ fn serve_link(
 fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Result<ExitCode> {
     let original = std::env::var("SSH_ORIGINAL_COMMAND").ok();
     match mycelium::ssh::asked(original.as_deref(), &realm) {
-        Ok(KeyAsked::Link) => run_link(here, realm, socket, Some(from)).map(|()| ExitCode::SUCCESS),
+        Ok(KeyAsked::Link) => {
+            run_link(here, realm, socket, Some(from), REALM_AWAITED).map(|()| ExitCode::SUCCESS)
+        }
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
@@ -3549,12 +3556,83 @@ fn open(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
     open_as(here, realm, place::settle_realm)
 }
 
+/// How long a dialled link waits for this machine's node to settle its
+/// realm, and how often it looks: under the thirty seconds its dialler
+/// waits on a hello, which began before SSH connected, so a link that
+/// joins in time is heard.
+const REALM_AWAITED: (std::time::Duration, std::time::Duration) = (
+    std::time::Duration::from_secs(20),
+    std::time::Duration::from_millis(250),
+);
+const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_secs());
+
+/// Opens the realm's store for a dialled link. A link is let in under a
+/// key that pins its realm, so it joins only the realm this machine's node
+/// settled and never settles one itself. Where none is settled yet it
+/// waits as `awaited` says for its node ([`node_awaited`]), since a
+/// room's link can come in before its node has started, and a link
+/// refused before its hello is dialled again as one unheard, up to ten
+/// minutes apart.
+fn open_dialled(
+    here: Here,
+    realm: String,
+    awaited: (std::time::Duration, std::time::Duration),
+) -> io::Result<(Folders, Realm, Places)> {
+    let given = here.machine.clone();
+    open_as(here, realm, |state, realm| {
+        node_awaited(
+            awaited,
+            || place::joined_realm(state, realm),
+            || match &given {
+                Some(given) => Ok(Some(given.clone())),
+                None => place::recorded_machine(state),
+            },
+        )
+    })
+}
+
+/// Waits `within` for this machine's node on a dialled link's behalf,
+/// looking again `every` so often, as many times as fit. While `joined`
+/// says no realm is settled (`NotFound`) it looks again, and says what it
+/// last answered: another realm is refused at once, as nothing would
+/// settle it. A link that had to wait then waits out the looks it has
+/// left for `named` to give the name it goes by: the one it was given,
+/// else the one its node records just after its realm, rather than say
+/// hello under the system's name. With none left it goes by that name,
+/// as a link that never waited does.
+fn node_awaited(
+    (within, every): (std::time::Duration, std::time::Duration),
+    mut joined: impl FnMut() -> io::Result<()>,
+    mut named: impl FnMut() -> io::Result<Option<String>>,
+) -> io::Result<()> {
+    let looks = within.as_millis() / every.as_millis().max(1);
+    let mut left = looks;
+    loop {
+        match joined() {
+            Err(error) if error.kind() == io::ErrorKind::NotFound && left > 0 => {
+                left -= 1;
+                std::thread::sleep(every);
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound && looks > 0 => {
+                let waited = format!("{error}, though this link waited {within:?} for its node");
+                return Err(io::Error::new(error.kind(), waited));
+            }
+            joined => break joined?,
+        }
+    }
+    while left < looks && left > 0 && named()?.is_none() {
+        left -= 1;
+        std::thread::sleep(every);
+    }
+    Ok(())
+}
+
 /// Opens the realm's store once `joins` lets `realm` in: settling it, or
 /// only checking it against what is settled.
 fn open_as(
     here: Here,
     realm: String,
-    joins: fn(&Path, &str) -> io::Result<()>,
+    joins: impl FnOnce(&Path, &str) -> io::Result<()>,
 ) -> io::Result<(Folders, Realm, Places)> {
     let state = here.state.unwrap_or_else(place::state);
     joins(&state, &realm)?;
@@ -5291,6 +5369,177 @@ mod tests {
     use std::path::Path;
 
     use mycelium::wire::Request;
+
+    /// Where a link's machine keeps its records, and what `mycelium link`
+    /// is given there: the name `machine`, or none, as SSH gives none.
+    fn dialled(dir: &Path, machine: Option<&str>) -> super::Here {
+        super::Here {
+            mesh: Some(dir.join("mesh")),
+            steer: None,
+            waiting: None,
+            machine: machine.map(str::to_owned),
+            state: Some(dir.to_owned()),
+        }
+    }
+
+    // A link is let in under a key that pins its realm, so run as a link is
+    // on a machine with no realm settled, it is refused and the record
+    // stays as it was. Yet a room's link can come in before its node has
+    // started, and a link refused before its hello is dialled again as
+    // unheard, up to ten minutes apart: so it waits a while for the node.
+    #[test]
+    fn a_link_dialled_before_its_node_settles_the_realm_waits_for_it() {
+        use std::io::ErrorKind;
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (state, record) = (dir.path(), dir.path().join("realm"));
+        let run = || {
+            let socket = state.join("work.sock");
+            let here = dialled(state, Some("skiff"));
+            super::run_link(
+                here,
+                "work".to_owned(),
+                socket,
+                None,
+                (Duration::from_millis(2), Duration::from_millis(1)),
+            )
+            .expect_err("no realm is settled, so the link is refused once it has waited")
+        };
+        let refused = run();
+        assert_eq!(refused.kind(), ErrorKind::NotFound, "{refused}");
+        assert!(refused.to_string().contains("waited 2ms for its node"));
+        assert!(!record.exists(), "it settled no realm itself");
+        assert!(!state.join("mesh").exists(), "and opened no store");
+        std::fs::write(&record, "").expect("a cut write left the record empty");
+        assert_eq!(run().kind(), ErrorKind::NotFound, "nor does an empty one");
+        assert_eq!(
+            std::fs::read(&record).expect("it reads"),
+            b"",
+            "which stays empty"
+        );
+
+        // The node settles its realm as the link looks a third time.
+        let waits = (Duration::from_millis(9), Duration::from_millis(1));
+        let mut looks = 0;
+        let joined = super::node_awaited(
+            waits,
+            || {
+                looks += 1;
+                if looks == 3 {
+                    mycelium::place::settle_realm(state, "work")?;
+                }
+                mycelium::place::joined_realm(state, "work")
+            },
+            || Ok(Some("skiff".to_owned())),
+        );
+        assert_eq!(
+            (joined.ok(), looks),
+            (Some(()), 3),
+            "the node settled its realm while the link waited, so it joins"
+        );
+        let open = |realm: &str| {
+            super::open_dialled(dialled(state, Some("skiff")), realm.to_owned(), waits)
+                .map(|(_, membership, _)| membership.name)
+                .map_err(|error| error.kind())
+        };
+        assert_eq!(open("work"), Ok("work".to_owned()));
+        let mut looks = 0;
+        let other = super::node_awaited(
+            waits,
+            || {
+                looks += 1;
+                mycelium::place::joined_realm(state, "personal")
+            },
+            || Ok(None),
+        );
+        assert_eq!(
+            (other.map_err(|error| error.kind()), looks),
+            (Err(ErrorKind::PermissionDenied), 1),
+            "another realm is refused at once, since nothing would settle it"
+        );
+        assert_eq!(open("personal"), Err(ErrorKind::PermissionDenied));
+    }
+
+    // A node records its machine's name just after it settles its realm,
+    // and a link SSH starts is given no name, so it goes by that record: one
+    // that was waiting on the realm would join between the two and say
+    // hello under the system's name.
+    #[test]
+    fn a_link_that_waited_for_its_node_goes_by_the_name_the_node_records() {
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        let waits = (Duration::from_millis(9), Duration::from_millis(1));
+        let (mut looks, mut names) = (0, 0);
+        let joined = super::node_awaited(
+            waits,
+            || {
+                looks += 1;
+                if looks == 2 {
+                    mycelium::place::settle_realm(state, "work")?;
+                }
+                mycelium::place::joined_realm(state, "work")
+            },
+            || {
+                names += 1;
+                if names == 2 {
+                    mycelium::place::record_machine(state, "osprey")?;
+                }
+                mycelium::place::recorded_machine(state)
+            },
+        );
+        assert_eq!(
+            (joined.ok(), looks, names),
+            (Some(()), 2, 2),
+            "it waits on for the name once the realm is settled"
+        );
+        let (_, membership, _) =
+            super::open_dialled(dialled(state, None), "work".to_owned(), waits)
+                .expect("the realm is settled, so it joins");
+        assert_eq!(
+            membership.machine, "osprey",
+            "and goes by the name recorded"
+        );
+
+        // A link that found the realm settled waits for no name: a
+        // machine whose node has yet to run this build records none.
+        let mut names = 0;
+        let joined = super::node_awaited(
+            waits,
+            || mycelium::place::joined_realm(state, "work"),
+            || {
+                names += 1;
+                Ok(None)
+            },
+        );
+        assert_eq!((joined.ok(), names), (Some(()), 0));
+
+        // Nor does a node that records no name hold a link that waited
+        // past its wait: it joins by the system's name, as it would have.
+        let unnamed = tempfile::tempdir().expect("a temporary folder");
+        let (mut looks, mut names) = (0, 0);
+        let joined = super::node_awaited(
+            waits,
+            || {
+                looks += 1;
+                if looks == 2 {
+                    mycelium::place::settle_realm(unnamed.path(), "work")?;
+                }
+                mycelium::place::joined_realm(unnamed.path(), "work")
+            },
+            || {
+                names += 1;
+                mycelium::place::recorded_machine(unnamed.path())
+            },
+        );
+        assert_eq!(
+            (joined.ok(), looks, names),
+            (Some(()), 2, 8),
+            "its nine looks after the first were one for the realm and eight for a name"
+        );
+    }
 
     #[test]
     fn the_realm_is_read_through_the_worker_socket_only_where_no_node_socket_is() {
