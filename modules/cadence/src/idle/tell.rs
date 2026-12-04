@@ -176,12 +176,19 @@ pub(super) fn set_aside(
 
 /// Whether `word`, a session or quest id another machine may have
 /// written, can be put in the command the two-hour line names: letters,
-/// digits and hyphens only, so it can't carry an ask of its own. A seat
-/// whose carrier or sidequest reads otherwise is woken, as if carried by
-/// nobody.
+/// digits and hyphens only, opening with a letter or digit so it can't
+/// read as an option, and no longer than `SAYABLE_AT_MOST`, so it can't
+/// carry an ask of its own. A seat whose carrier or sidequest reads
+/// otherwise is woken, as if carried by nobody.
 fn sayable(word: &str) -> bool {
-    !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    word.len() <= SAYABLE_AT_MOST
+        && word.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
+
+/// The longest id the two-hour line names: a session's id is 36
+/// characters and a quest's 20, so this leaves room for either to grow.
+const SAYABLE_AT_MOST: usize = 64;
 
 /// The sessions of `presences` that run on a machine other than `here`,
 /// mirrored from it, and carry work there, by their address: each there
@@ -362,6 +369,31 @@ mod tests {
             "owner": {"pid": pid, "startedAt": started_ms, "bootId": "b"},
         }))
         .expect("a presence")
+    }
+
+    #[test]
+    fn only_a_short_id_of_letters_digits_and_hyphens_is_said() {
+        let long = "a".repeat(SAYABLE_AT_MOST + 1);
+        let said = [
+            "QEST-20261116-AAAAAA",
+            "01a1be5c-2cf5-76c4-8c06-586103bb54df",
+            "a",
+        ];
+        let unsaid = [
+            "", "--all", "-f", "a`b", "a;b", "a$(b)", "a|b", "a#b", "a.b", "a_b", "a b", "é",
+        ];
+        for word in said {
+            assert!(
+                sayable(word),
+                "{word:?} is an id, so the line should name it"
+            );
+        }
+        for word in unsaid.iter().copied().chain([long.as_str()]) {
+            assert!(
+                !sayable(word),
+                "{word:?} isn't an id, so the line shouldn't name it"
+            );
+        }
     }
 
     #[test]
