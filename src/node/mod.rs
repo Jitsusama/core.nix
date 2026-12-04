@@ -26368,6 +26368,76 @@ esac
         serde_json::from_str(&said).expect("what a lend answers")
     }
 
+    /// What the node at `socket` answers the one line `asked`, as JSON,
+    /// so an ask is said as PROTOCOL.md writes it.
+    async fn answers_the_line(socket: &Path, asked: &str) -> Value {
+        use tokio::io::AsyncWriteExt as _;
+        let stream = UnixStream::connect(socket).await.expect("the node answers");
+        let (reading, mut writing) = stream.into_split();
+        writing
+            .write_all(format!("{asked}\n").as_bytes())
+            .await
+            .expect("the line is asked");
+        let mut lines = BufReader::new(reading).lines();
+        let said = tokio::time::timeout(PATIENCE, lines.next_line())
+            .await
+            .expect("the node answers in time")
+            .expect("the node's answer reads")
+            .expect("the node answers a line");
+        serde_json::from_str(&said).expect("the node answers in JSON")
+    }
+
+    #[tokio::test]
+    async fn a_node_says_where_it_keeps_its_folders() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let given = Given {
+            steers: dir.path().join("told").join("steer"),
+            waiting: dir.path().join("told").join("waiting"),
+            ..given_beside(&socket, None, Some(sharing))
+        };
+        let parked = given.parked.clone();
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert_eq!(
+            said,
+            json!({"Ok": {"Keeps": {
+                "steers": dir.path().join("told").join("steer"),
+                "waiting": dir.path().join("told").join("waiting"),
+                "parked": parked,
+                "shares": {
+                    "quests": places.join("quests"),
+                    "scratch": places.join("scratch"),
+                    "home": places.join("home"),
+                    "state": places.join("state"),
+                },
+            }}}),
+            "a node says the folders it was started with, not its asker's"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_sharing_no_quests_says_no_share_places() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let given = given_beside(&socket, None, None);
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        let keeps = &said["Ok"]["Keeps"];
+        assert!(keeps["steers"].is_string(), "{said}");
+        assert!(
+            keeps.get("shares").is_none(),
+            "a node sharing nothing names no place it shares from: {said}"
+        );
+    }
+
     #[tokio::test]
     async fn a_node_that_borrows_from_no_lender_refuses_a_lend() {
         let dir = tempfile::tempdir().expect("a temporary folder");
