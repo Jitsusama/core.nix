@@ -25,6 +25,7 @@ fn quiet(idle: i64) -> Quiet {
         working: false,
         alone: false,
         spared: false,
+        handed: None,
         starts: None,
     }
 }

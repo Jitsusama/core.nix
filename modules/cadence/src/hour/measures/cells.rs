@@ -345,9 +345,9 @@ pub fn cells(
 /// A step that names Joel waits on him, which no orchestrator can move; a
 /// quest that routes is idle by design, and one that rests was parked there
 /// by its cell save while its dated step is due; and a step dated ahead counts
-/// its idle time from its start, as idle.rs wakes it. A quest a live cell
-/// carries on a sidequest beneath it (see `carried`) is that cell's to
-/// move: at 00:47 on 4 December GRR1VG's old seat was counted idle and
+/// its idle time from its start, as idle.rs wakes it. A quest that another
+/// machine's working cell carries on a sidequest beneath it (see `carried`
+/// and `succeeds`) is that cell's to move: at 00:47 on 4 December GRR1VG's old seat was counted idle and
 /// woken after it had handed its work to a room successor beneath it.
 fn idle(
     all: &[Cell],
@@ -364,7 +364,8 @@ fn idle(
             let starts = dated::starts(next, now, zone);
             let quest = c.quest.and_then(|q| readme.get(q));
             let rests = |q: &Quest| resting(&q.priority, &q.status) && !step_due(starts, now);
-            let handed = |q: &Quest| carried(q, quests, &|s| running(s, all, now), CARRIED_DEPTH);
+            let handed =
+                |q: &Quest| carried(q, quests, &|s| succeeds(c, s, all, now), CARRIED_DEPTH);
             if quest.is_some_and(|q| q.routes || rests(q) || handed(q)) {
                 return None;
             }
@@ -480,6 +481,23 @@ fn running(q: &Quest, all: &[Cell], now: i64) -> bool {
     all.iter().any(|c| c.on(q) && c.runs(now))
 }
 
+/// Whether a cell of `all` other than `seat`, on `sidequest`, takes up its
+/// work at `now`: it runs, works or names a step of its own, and runs on
+/// a machine the node names and `seat` doesn't, as a seat's successor in
+/// a room does. A helper's tangent on the seat's own machine, the seat's
+/// own attachment, or a successor idle with no step holds nothing, so
+/// the seat's step is still counted.
+fn succeeds(seat: &Cell, sidequest: &Quest, all: &[Cell], now: i64) -> bool {
+    all.iter().any(|c| {
+        c.address != seat.address
+            && c.on(sidequest)
+            && c.runs(now)
+            && (c.state == "busy" || c.next.is_some())
+            && c.machine.is_some()
+            && c.machine != seat.machine
+    })
+}
+
 /// How many sidequests deep a live cell still carries a quest: a chain of
 /// successors rarely passes two, and a bound keeps a parent cycle finite.
 const CARRIED_DEPTH: usize = 8;
@@ -515,15 +533,20 @@ fn carried(quest: &Quest, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth
 
 /// Whether `quest`, of `quests` as their READMEs say them, is carried (see
 /// `carried`) by a sidequest beneath it to which a session other than
-/// `session` is attached: the work idle.rs leaves to a room successor
-/// when it reads only this machine's presences, a relayed one naming no
-/// quest.
+/// `session` is attached that `takes_up` (a live one on another machine,
+/// as idle.rs reads it): the work idle.rs leaves to a room successor,
+/// whose relayed presence names no quest.
 #[must_use]
-pub fn handed_on(quest: &Quest, quests: &[Quest], session: &str) -> bool {
+pub fn handed_on(
+    quest: &Quest,
+    quests: &[Quest],
+    session: &str,
+    takes_up: &dyn Fn(&str) -> bool,
+) -> bool {
     carried(
         quest,
         quests,
-        &|s| s.attached.iter().any(|a| a != session),
+        &|s| s.attached.iter().any(|a| a != session && takes_up(a)),
         CARRIED_DEPTH,
     )
 }
@@ -953,18 +976,28 @@ pub(super) mod tests {
             c["at"] = json!(at(90));
             c["doing"] = json!({"next": "hand over the rest"});
             c["orchestrated_by"] = json!("ORCH");
+            c["machine"] = json!(HERE);
             c
         };
-        let parked = {
-            let mut c = cell("QQQQQQ", "idle", "QQQQQQ");
-            c["presence"]["state"] = json!("parked");
+        let on = |address: &str, state: &str, machine: &str| {
+            let mut c = cell(address, state, address);
+            c["machine"] = json!(machine);
             c
         };
+        let mut parked = on("QQQQQQ", "idle", "room");
+        parked["presence"]["state"] = json!("parked");
+        let mut own = seat("EEEEEE");
+        own["id"] = json!("e");
         let answers = [answer(&[
             seat("AAAAAA"),
-            cell("SSSSSS", "busy", "SSSSSS"),
+            on("SSSSSS", "busy", "room"),
             seat("BBBBBB"),
-            cell("UUUUUU", "busy", "UUUUUU"),
+            on("UUUUUU", "busy", "room"),
+            seat("CCCCCC"),
+            on("TTTTTT", "idle", "room"),
+            seat("DDDDDD"),
+            on("HHHHHH", "busy", HERE),
+            own,
             seat("PPPPPP"),
             parked,
         ])];
@@ -979,6 +1012,15 @@ pub(super) mod tests {
             under("SSSSSS", "AAAAAA", true),
             quest_of("BBBBBB", "active", "driving", None),
             under("UUUUUU", "BBBBBB", false),
+            quest_of("CCCCCC", "active", "driving", None),
+            under("TTTTTT", "CCCCCC", true),
+            quest_of("DDDDDD", "active", "driving", None),
+            under("HHHHHH", "DDDDDD", true),
+            quest_of("EEEEEE", "active", "driving", None),
+            Quest {
+                attached: vec!["e".to_owned()],
+                ..under("KKKKKK", "EEEEEE", true)
+            },
             quest_of("PPPPPP", "active", "driving", None),
             under("QQQQQQ", "PPPPPP", true),
         ];
@@ -987,10 +1029,14 @@ pub(super) mod tests {
             measure(&all, "cells-idle").behind,
             [
                 "BBBBBB idle 90 min: hand over the rest · ORCH",
+                "CCCCCC idle 90 min: hand over the rest · ORCH",
+                "DDDDDD idle 90 min: hand over the rest · ORCH",
+                "EEEEEE idle 90 min: hand over the rest · ORCH",
                 "PPPPPP idle 90 min: hand over the rest · ORCH",
             ],
-            "an old seat a live sidequest's cell carries counted idle, or one a subquest's \
-             or a parked successor's cell runs beside didn't"
+            "an old seat a working successor elsewhere carries counted idle, or one beside a \
+             subquest's cell, a successor idle with no step, a helper on its own machine, its \
+             own attachment or a parked successor didn't"
         );
     }
 

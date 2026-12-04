@@ -107,19 +107,34 @@ fn departed(read: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<String
 /// the holder. At 07:36 on 3 December three helpers of ISXEG8's unloaded
 /// its quest at its word, and the tick woke each of them to it all
 /// morning. A session is spared too whose quest, among `quests`, another
-/// session carries on a sidequest beneath it (see `handed_on`): at 00:47
-/// on 4 December GRR1VG's old seat was woken after it handed its work to
-/// a room successor.
+/// session of `elsewhere` carries on a sidequest beneath it (see
+/// `handed_on`), named in `handed` by its address: at 00:47 on 4 December
+/// GRR1VG's old seat was woken after it handed its work to a room
+/// successor.
 pub(super) fn set_aside(
     sessions: Vec<Quiet>,
     gone: &BTreeMap<String, BTreeSet<String>>,
     quests: &[Quest],
+    elsewhere: &BTreeMap<String, String>,
 ) -> Vec<Quiet> {
-    let handed = |q: &Quiet| {
-        q.quest
+    let handed = |q: &Quiet| -> Option<String> {
+        let quest = q
+            .quest
             .as_deref()
-            .and_then(|id| quests.iter().find(|quest| quest.id == id))
-            .is_some_and(|quest| handed_on(quest, quests, &q.session))
+            .and_then(|id| quests.iter().find(|quest| quest.id == id))?;
+        let by = std::cell::RefCell::new(None);
+        let takes_up = |session: &str| {
+            let address = elsewhere.get(session);
+            if let Some(address) = address {
+                by.borrow_mut().get_or_insert_with(|| address.clone());
+            }
+            address.is_some()
+        };
+        if handed_on(quest, quests, &q.session, &takes_up) {
+            by.into_inner()
+        } else {
+            None
+        }
     };
     let left = |q: &Quiet| {
         q.quest
@@ -136,8 +151,30 @@ pub(super) fn set_aside(
         .into_iter()
         .map(|q| {
             let helper = q.stepless && q.quest.as_ref().is_some_and(|id| stepped.contains(id));
-            let spared = left(&q) || helper || handed(&q);
-            Quiet { spared, ..q }
+            let handed = if left(&q) || helper { None } else { handed(&q) };
+            let spared = left(&q) || helper || handed.is_some();
+            Quiet {
+                spared,
+                handed,
+                ..q
+            }
+        })
+        .collect()
+}
+
+/// The sessions of `presences` that run on another machine, mirrored here
+/// from it, by their address: each neither parked nor ended, so a seat's
+/// successor in a room is one, and a helper on this machine, or one gone
+/// or parked, isn't.
+fn elsewhere(mesh: &Mesh, presences: &[Presence]) -> BTreeMap<String, String> {
+    presences
+        .iter()
+        .filter(|p| p.machine.is_some())
+        .filter(|p| !matches!(p.state.as_str(), "parked" | "ended"))
+        .filter(|p| !mesh.is_parked(&p.session))
+        .map(|p| {
+            let address = p.addresses.first().unwrap_or(&p.session);
+            (p.session.clone(), address.clone())
         })
         .collect()
 }
@@ -239,8 +276,8 @@ pub fn tell_idle(
     let read = quests_read(quests);
     let alone = left_alone(&read);
     let zone = TimeZone::system();
-    let each: Vec<Quiet> = mesh
-        .all()
+    let presences = mesh.all();
+    let each: Vec<Quiet> = presences
         .iter()
         .filter_map(|p| {
             Quiet::from(
@@ -254,7 +291,12 @@ pub fn tell_idle(
         })
         .collect();
     let quests: Vec<Quest> = read.values().filter_map(|readme| quest(readme)).collect();
-    let sessions = set_aside(each, &departed(&read), &quests);
+    let sessions = set_aside(
+        each,
+        &departed(&read),
+        &quests,
+        &elsewhere(&mesh, &presences),
+    );
     let tells = said(&sessions, &mut told, now, paused);
     let mut failed = None;
     for tell in &tells {
@@ -361,6 +403,7 @@ mod tests {
             working: false,
             alone: false,
             spared: false,
+            handed: None,
             starts: None,
         }
     }
@@ -453,6 +496,7 @@ mod tests {
             ],
             &gone,
             &[],
+            &BTreeMap::new(),
         );
         assert_eq!(
             spared(&aside),
@@ -482,6 +526,7 @@ mod tests {
             ],
             &none,
             &[],
+            &BTreeMap::new(),
         );
         assert_eq!(
             spared(&aside),
@@ -512,6 +557,7 @@ mod tests {
             ],
             &gone,
             &[],
+            &BTreeMap::new(),
         );
         assert_eq!(
             spared(&aside),
@@ -543,24 +589,71 @@ mod tests {
                 "QEST-5",
                 "  - id: seat5\n    status: active\n",
             ),
+            readme("QEST-7", "quest", "null", ""),
+            readme(
+                "QEST-8",
+                "sidequest",
+                "QEST-7",
+                "  - id: parked\n    status: active\n",
+            ),
         ]
         .iter()
         .filter_map(|r| quest(r))
         .collect();
+        let elsewhere = BTreeMap::from([("successor".to_owned(), "SUCCES".to_owned())]);
         let aside = set_aside(
             vec![
                 on("seat1", "QEST-1", Some("hand over the rest"), false),
                 on("seat3", "QEST-3", Some("hand over the rest"), false),
                 on("seat5", "QEST-5", Some("hand over the rest"), false),
+                on("seat7", "QEST-7", Some("hand over the rest"), false),
             ],
             &BTreeMap::new(),
             &quests,
+            &elsewhere,
         );
         assert_eq!(
             spared(&aside),
-            [("seat1", true), ("seat3", false), ("seat5", false)],
-            "a seat a sidequest's other session carries woken, or one a subquest or its own \
-             attachment beneath carries spared"
+            [
+                ("seat1", true),
+                ("seat3", false),
+                ("seat5", false),
+                ("seat7", false)
+            ],
+            "a seat a live session elsewhere carries on a sidequest woken, or one a subquest, \
+             its own attachment or a session not live elsewhere carries spared"
+        );
+        assert_eq!(
+            aside[0].handed.as_deref(),
+            Some("SUCCES"),
+            "a seat spared as handed on didn't name who carries its quest"
+        );
+    }
+
+    /// A seat spared as handed on is told of at two hours by who carries
+    /// its quest, so its orchestrator can ask that session, not look for
+    /// a detachment that isn't there.
+    #[test]
+    fn a_seat_spared_as_handed_on_is_told_of_by_who_carries_it() {
+        let s = Quiet {
+            spared: true,
+            handed: Some("SUCCES".to_owned()),
+            turned: Some(0),
+            since: Some(0),
+            ..on("seat1", "QEST-1", None, true)
+        };
+        let mut told = Told::default();
+        let late = crate::idle::due(std::slice::from_ref(&s), &mut told, IDLE_FOR, |at| {
+            at.to_string()
+        });
+        assert!(
+            late.len() == 1
+                && late[0].text.contains(
+                    "It wasn't woken, as SUCCES, on another machine, is attached to a \
+                     sidequest beneath its quest"
+                )
+                && !late[0].text.contains("lists it detached"),
+            "a seat spared as handed on was told of with another reason, or not at all: {late:?}"
         );
     }
 
