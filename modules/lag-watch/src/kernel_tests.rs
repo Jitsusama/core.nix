@@ -479,6 +479,11 @@ fn a_call_s_threads_count_only_while_one_carrying_it_is_read() {
     assert_eq!(labels, ["chrome", "niri"]);
 }
 
+/// How many times the stand-in's threads are read, each a walk of /proc,
+/// before its encoder counts as missed: enough reads, a millisecond
+/// apart, to outlast the other tests' threads ending around it.
+const STAND_IN_READS: usize = 50;
+
 // A stand-in for Tuple's daemon: this test's own process, whose thread
 // names itself as WebRTC's encoder does (prctl's PR_SET_NAME, which
 // std's thread names are set by), read from the kernel's own /proc.
@@ -500,17 +505,42 @@ fn a_stand_in_s_named_threads_are_read_from_the_kernel() {
         })
         .unwrap();
     go.recv().unwrap();
-    let found = seen(Path::new("/proc"), None, &root.join("tuple.service"));
-    let carrying = found
-        .iter()
-        .find(|t| t.label == "tuple" && t.name == "AudioEncoder")
-        .expect("the encoder is found by its name");
+    // This process runs the other tests' threads beside it, and by the
+    // kernel's proc_task_readdir a thread exiting as `task/` is listed can
+    // end the listing early or skip the threads after it: on 4 December the
+    // merge train at 581326e1 missed the encoder once and found it on a
+    // rebuild. So it is read until found, up to `STAND_IN_READS` times,
+    // saying how many reads it took when one wasn't enough.
+    let read_once = || seen(Path::new("/proc"), None, &root.join("tuple.service"));
+    let is_encoder = |t: &Thread| t.label == "tuple" && t.name == "AudioEncoder";
+    let reads = (1..=STAND_IN_READS).find_map(|n| {
+        if n > 1 {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let found = read_once();
+        let carrying = found.iter().find(|t| is_encoder(t))?.clone();
+        Some((n, found, carrying))
+    });
+    let own = || tasks(&Path::new("/proc").join(std::process::id().to_string()));
+    let (n, found, carrying) = reads.unwrap_or_else(|| {
+        panic!(
+            "the encoder wasn't found by its name in {STAND_IN_READS} reads; the kernel \
+             names this process's threads {:?}",
+            own().into_iter().map(|(name, _)| name).collect::<Vec<_>>()
+        )
+    });
+    if n > 1 {
+        eprintln!("the stand-in's encoder was found on read {n}");
+    }
     let read = sched(&text(&carrying.schedstat));
     stop.send(()).unwrap();
     encoder.join().unwrap();
-    assert!(carrying.call);
+    assert!(carrying.call, "the encoder carries no call: {carrying:?}");
     assert!(read.is_some_and(|s| s.slices > 0), "{read:?}");
-    assert!(found.iter().filter(|t| t.label == "tuple").count() > 1);
+    assert!(
+        found.iter().filter(|t| t.label == "tuple").count() > 1,
+        "the stand-in's other threads weren't read: {found:?}"
+    );
 }
 
 #[test]
