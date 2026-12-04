@@ -42,26 +42,7 @@ impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
         let state = &places.state;
         let memory_path = state.join("memory.json");
-        let mut damaged = false;
-        let mut memory: Memory = match state::load(&memory_path) {
-            Ok(memory) => memory.unwrap_or_default(),
-            // Begun afresh, and set aside at the first save for whoever
-            // wants to know why, so a plan that never saves changes nothing.
-            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
-                damaged = true;
-                Memory::default()
-            }
-            Err(error) => return Err(error),
-        };
-        // A measure the last guard didn't finish took no time yet, and is
-        // measured again at once, as before any was kept.
-        if memory
-            .holders_measured
-            .as_ref()
-            .is_some_and(|measure| measure.took <= 0.0)
-        {
-            memory.holders_measured = None;
-        }
+        let (memory, damaged) = memory_kept(&memory_path)?;
         let predicates = predicates(&config);
         let status_path = places.status.clone().filter(|_| config.status_file);
         let listing_path = state.join("garbage.json");
@@ -439,6 +420,27 @@ fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, wo
             && !(rest.emptied && woken)
             && matches!(decision, Decision::Reach(band) if band <= rest.band)
     })
+}
+
+/// What the last guard remembered at `path`, and whether it was damaged:
+/// begun afresh then, and set aside at the first save for whoever wants to
+/// know why, so a plan that never saves changes nothing.
+fn memory_kept(path: &Path) -> io::Result<(Memory, bool)> {
+    let (mut memory, damaged) = match state::load(path) {
+        Ok(memory) => (memory.unwrap_or_default(), false),
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => (Memory::default(), true),
+        Err(error) => return Err(error),
+    };
+    // A measure the last guard didn't finish took no time yet, and is
+    // measured again at once, as before any was kept.
+    if memory
+        .holders_measured
+        .as_ref()
+        .is_some_and(|measure| measure.took <= 0.0)
+    {
+        memory.holders_measured = None;
+    }
+    Ok((memory, damaged))
 }
 
 /// The targets the marks' walks found, as the last guard saved them in
