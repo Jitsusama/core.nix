@@ -834,16 +834,28 @@ fn merge_to_on(
         );
     }
     // A hold remembered that charged nothing this hour still holds its
-    // holder's ask open, unjudged, rather than letting it close, and so
-    // does one the hour couldn't read it kept, each saying what it couldn't
-    // read.
-    if !measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD) {
-        let applies = kept.core_held.as_ref().filter(|hold| hold.applies(now));
-        match (applies, kept.unread.as_deref()) {
-            (Some(seen), _) => measured.push(seen.unjudged(!card.is_empty(), unread.is_none())),
-            (None, Some(why)) => measured.push(measures::hold_unread(why)),
-            (None, None) => {}
+    // holder's ask open, unjudged, rather than letting it close; one
+    // charged says on its own line, which the card always prints, that its
+    // file didn't read. An hour that couldn't read the hold it kept says so
+    // beside any holder's line, so no ask closes on it.
+    let charged = measured.iter().any(|m| m.key == measures::HELD_BY_A_HOLD);
+    match kept.core_held.as_ref().filter(|hold| hold.applies(now)) {
+        Some(seen) if !charged => {
+            measured.push(seen.unjudged(!card.is_empty(), unread.is_none()));
         }
+        _ if unread.is_some() => {
+            for m in measured
+                .iter_mut()
+                .filter(|m| m.key == measures::HELD_BY_A_HOLD)
+            {
+                m.says
+                    .push_str("; its hold file unread, so the hold last seen stands");
+            }
+        }
+        _ => {}
+    }
+    if kept.unread.is_some() {
+        measured.push(measures::hold_unread(kept.left));
     }
     measured
 }
@@ -2066,20 +2078,36 @@ mod tests {
             )],
             "a quiet hour whose hold file didn't read said nothing of it"
         );
-        let mut lost = Kept {
+        let lost = || Kept {
             unread: Some("torn".to_owned()),
             ..Kept::default()
         };
+        let lost_line = line("", &measures::hold_unread(false).says);
         let nothing = tempfile::tempdir().expect("a folder for the test");
-        let unread = merge_to_on(nothing.path(), "", HELD_AT, "", &mut lost, HELD_AT);
+        let mut left = Kept {
+            left: true,
+            ..lost()
+        };
+        let unread = merge_to_on(nothing.path(), "", HELD_AT, "", &mut left, HELD_AT);
         assert_eq!(
             lines(&unread),
-            [line(
-                "",
-                "a switch hold the last hour kept, if any, unread this hour, as the hour's \
-                 kept file didn't read (torn)"
-            )],
-            "an hour that couldn't read the hold it kept took it for forgotten, or didn't say why"
+            [line("", &measures::hold_unread(true).says)],
+            "an hour that couldn't read the hold it kept took it for forgotten, or misread how"
+        );
+        // Another hold standing doesn't let the hold kept be taken as gone.
+        write_hold(&file, "w");
+        let beside = merge_to_on(dir.path(), quiet, HELD_AT, "", &mut lost(), HELD_AT + 180);
+        assert_eq!(
+            lines(&beside),
+            [
+                line(
+                    "16V6F4",
+                    "a switch hold by 16V6F4 on core 48cbfcc2, remembered: holding no wait the \
+                     card names this hour"
+                ),
+                lost_line
+            ],
+            "a hold standing kept an hour that couldn't read the hold it kept from saying so"
         );
     }
 
@@ -2107,9 +2135,12 @@ mod tests {
             torn[0]
                 .behind
                 .first()
-                .is_some_and(|line| line.contains("can't be read")),
-            "merge to on didn't say the hold's file couldn't be read: {:?}",
-            torn[0].behind
+                .is_some_and(|line| line.contains("can't be read"))
+                && torn[1]
+                    .says
+                    .ends_with("; its hold file unread, so the hold last seen stands"),
+            "merge to on, or the holder's own line, didn't say the hold's file couldn't be \
+             read: {torn:?}"
         );
         assert_eq!(
             (torn.len(), lifted(&kept)),

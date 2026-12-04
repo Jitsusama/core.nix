@@ -2397,6 +2397,44 @@ mod tests {
         );
     }
 
+    /// A hold forgotten with no hold line left at all closes its holder's
+    /// ask, counted fixed if a fix was named; but one whose fix is named
+    /// stands while another holder's hold is charged past its target, and
+    /// passes to them that hour rather than holding their ask a day.
+    #[test]
+    fn a_holders_ask_closes_with_no_hold_line_and_passes_to_one_charged_after() {
+        let charged = [measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0))];
+        let other = [measure("commit-to-merge", Class::Ship, 1.0, Some(20.0))];
+        let mut unnamed = Vec::new();
+        file(&mut unnamed, &charged, "2026-12-04", 1000);
+        file(&mut unnamed, &other, "2026-12-05", 1000 + DAY + 3600);
+        let mut named = Vec::new();
+        file(&mut named, &charged, "2026-12-04", 1000);
+        name_fix(&mut named, "hour:", 2000);
+        file(&mut named, &other, "2026-12-04", 5600);
+        assert_eq!(
+            (unnamed[0].open, named[0].shown.ended.map(|e| e.how)),
+            (false, Some(crate::findings::shown::How::Fixed)),
+            "a holder's ask stayed open, or its named fix went uncounted, with no hold line left"
+        );
+        let mut theirs = charged.clone();
+        theirs[0].owner = "THEIRS".to_owned();
+        let mut handed = Vec::new();
+        file(&mut handed, &charged, "2026-12-04", 1000);
+        name_fix(&mut handed, "hour:", 2000);
+        let told = file(&mut handed, &theirs, "2026-12-04", 5600);
+        assert!(
+            handed[0].open && told.iter().any(|(to, _)| to == "THEIRS"),
+            "a holder's named fix closed its ask while another's hold was charged past its \
+             target, leaving them unasked: {told:?}"
+        );
+        let closes = shown::closes_by(&format!("hour:{HELD_BY_A_HOLD}"));
+        assert!(
+            closes.contains("back in, or once its hold is lifted and forgotten, six hours"),
+            "a holder wasn't told their ask closes once its hold is forgotten: {closes}"
+        );
+    }
+
     #[test]
     fn a_measure_hovering_at_its_line_is_asked_once_in_the_day_it_was_given() {
         let mut ledger = Vec::new();

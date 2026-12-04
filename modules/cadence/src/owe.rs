@@ -212,6 +212,18 @@ fn drags(kind: &str) -> bool {
     kind == "drag"
 }
 
+/// How a line filed as `key` with its fix named closes other than back in:
+/// a switch hold's once its hold is forgotten, as no day after it was last
+/// red closes it while the hour remembers the hold.
+fn closes_fixed_else(key: &str) -> &'static str {
+    match key.strip_prefix("hour:") {
+        Some(hour::measures::HELD_BY_A_HOLD) => {
+            "once its hold is lifted and forgotten, six hours after its lift"
+        }
+        _ => "carries it no more once it reads its source or a day after it was last red",
+    }
+}
+
 /// Closes the must filed as `key` at `now`, or says the finding filed as
 /// `key` was fixed by `fix`, saying which; a finding with no fix said is
 /// refused, since its figure gone quiet shows no fix. A drag closed this
@@ -249,8 +261,8 @@ pub(crate) fn done(
                 at: now,
             });
             return Ok(format!(
-                "cadence: {key} is fixed by {fix}, closing once an hour finds it back in, or \
-                 carries it no more once it reads its source or a day after it was last red"
+                "cadence: {key} is fixed by {fix}, closing once an hour finds it back in, or {}",
+                closes_fixed_else(key)
             ));
         }
         let drag = close(entry, fix, now);
@@ -476,6 +488,21 @@ mod tests {
 
     fn asked(words: &[&str]) -> Result<Asked, String> {
         parse(words.iter().map(|w| (*w).to_owned()), &TimeZone::UTC)
+    }
+
+    /// A switch hold's holder, naming its fix, is told it closes once the
+    /// hold is forgotten, not a day after it was last red.
+    #[test]
+    fn a_holder_naming_a_fix_is_told_it_closes_once_its_hold_is_forgotten() {
+        let hold = format!("hour:{}", hour::measures::HELD_BY_A_HOLD);
+        assert_eq!(
+            [closes_fixed_else(&hold), closes_fixed_else("hour:ship")],
+            [
+                "once its hold is lifted and forgotten, six hours after its lift",
+                "carries it no more once it reads its source or a day after it was last red"
+            ],
+            "a holder naming a fix was told it closes a day after it was last red"
+        );
     }
 
     fn owed(key: &str, due: i64) -> Owed {

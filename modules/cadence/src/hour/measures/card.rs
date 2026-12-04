@@ -200,8 +200,7 @@ impl Hold {
     /// the holder's ask neither closes nor comes back in, and goes only once
     /// the hold is forgotten. Its sentence names the holder, the rev as its
     /// file's line does, whether it lifted and what the hour couldn't read,
-    /// since the card prints an unjudged line's sentence and nothing behind
-    /// it.
+    /// since the card prints an unjudged hold line's sentence alone.
     #[must_use]
     pub fn unjudged(&self, card_read: bool, file_read: bool) -> Measure {
         let what = match (file_read, card_read) {
@@ -231,19 +230,24 @@ impl Hold {
 }
 
 /// The holder's line of an hour that couldn't read the hold the last hour
-/// kept, if it kept one, its kept file unread for `why`: owned by no one
-/// and unjudged, so no holder's ask closes on the hold taken for
-/// forgotten. While the kept file stays unread, as one the disk won't give,
-/// every holder's ask stays open, the side to err on.
+/// kept, if it kept one: owned by no one and unjudged, so no holder's ask
+/// closes on the hold taken for forgotten. It says which way the kept file
+/// failed, as one the disk wouldn't give is `left` and so stays unread,
+/// every holder's ask open, the side to err on, while one that didn't
+/// parse is written anew this hour; the journal says why.
 #[must_use]
-pub fn hold_unread(why: &str) -> Measure {
-    let why = why.replace(char::is_control, " ");
+pub fn hold_unread(left: bool) -> Measure {
+    let how = if left {
+        "the disk wouldn't give the hour's kept file, so it stands till it reads"
+    } else {
+        "the hour's kept file didn't parse, so this hour writes it anew"
+    };
     Measure {
         key: HELD_BY_A_HOLD.to_owned(),
         class: Class::Ship,
         says: format!(
-            "a switch hold the last hour kept, if any, unread this hour, as the hour's kept \
-             file didn't read ({why})"
+            "a switch hold the last hour kept, if any, unread this hour, as {how}; the \
+             journal says why"
         ),
         now: 0.0,
         target: None,

@@ -80,14 +80,21 @@ pub fn held_to_a_fix(key: &str, axis: &str) -> bool {
 }
 
 /// What an owner is told of how a line filed as `key` closes, naming the
-/// key as `cadence owe` reads it, quoted so the shell reads all of it.
+/// key as `cadence owe` reads it, quoted so the shell reads all of it. A
+/// switch hold's also closes, its fix named, once its hold is forgotten.
 pub(super) fn closes_by(key: &str) -> String {
     let done = causes::shell_quoted(key);
+    let or_forgotten = match key.strip_prefix("hour:") {
+        Some(super::HELD_BY_A_HOLD) => {
+            ", or once its hold is lifted and forgotten, six hours after its lift"
+        }
+        _ => "",
+    };
     format!(
-        "It closes once you name its fix and it's back in: run `cadence owe --done {done} \
-         'FIX'`, or answer opening with the change that fixed it, as `core #123`, or with \
-         `Fixed:` and the change, which counts once it runs here if it merged after this line \
-         was filed; answer `None:` and why if it needs no fix."
+        "It closes once you name its fix and it's back in{or_forgotten}: run `cadence owe \
+         --done {done} 'FIX'`, or answer opening with the change that fixed it, as `core \
+         #123`, or with `Fixed:` and the change, which counts once it runs here if it merged \
+         after this line was filed; answer `None:` and why if it needs no fix."
     )
 }
 
@@ -237,9 +244,13 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
                 ..
             })
         );
-    // A switch hold's line is gone once its hold is forgotten, at once.
+    // A switch hold's line is gone once its hold is forgotten, at once,
+    // unless another holder's is charged past its target: the ask stands,
+    // and passes to them this hour rather than holding their filing a day.
     if key == super::HELD_BY_A_HOLD {
-        return named && super::hold_forgotten(entry, measures);
+        return named
+            && super::hold_forgotten(entry, measures)
+            && !measures.iter().any(|m| m.key == key && m.past().is_some());
     }
     named
         && !measures.iter().any(carried)

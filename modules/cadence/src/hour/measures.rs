@@ -1157,22 +1157,28 @@ mod tests {
             ],
             "the unjudged line didn't name its holder, rev and lift, or what went unread"
         );
-        let unread = hold_unread("torn\nhere");
+        let unread = hold_unread(true);
         assert_eq!(
             (
                 unread.key.as_str(),
                 unread.target,
                 unread.owner.as_str(),
-                unread.says.as_str()
+                [unread.says.as_str(), hold_unread(false).says.as_str()]
             ),
             (
                 HELD_BY_A_HOLD,
                 None,
                 "",
-                "a switch hold the last hour kept, if any, unread this hour, as the hour's kept \
-                 file didn't read (torn here)"
+                [
+                    "a switch hold the last hour kept, if any, unread this hour, as the disk \
+                     wouldn't give the hour's kept file, so it stands till it reads; the journal \
+                     says why",
+                    "a switch hold the last hour kept, if any, unread this hour, as the hour's \
+                     kept file didn't parse, so this hour writes it anew; the journal says why"
+                ]
             ),
-            "the line of an hour that couldn't read its hold was judged, someone's or unexplained"
+            "the line of an hour that couldn't read its hold was judged, someone's, or didn't \
+             say which way its kept file failed"
         );
     }
 
