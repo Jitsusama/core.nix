@@ -17,10 +17,13 @@
 # systemd makes itself, and by 13 on 4 December for the shaper kept off
 # through a switch's restart, shaped first and skipped by its condition,
 # which only systemd's start condition and the link's queues show
-# together, and repeated lines lowered on 2 December to the
-# 10756 that main counted then, below the figure it was held at, then
-# set to 10762: main's 10752 at 1563b50d and 10 for the orphans probe,
-# whose forEarsOnly repeats floor.js's, since a probe can import nothing.
+# together, and by 29 more that day for mycelium's watch telling a change
+# once a second, which the reopen, burst and keeps-up tests wait out, as
+# only a VM's node and shell show it, and repeated lines lowered on 2
+# December to the 10756 that main counted then, below the figure it was
+# held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
+# orphans probe, whose forEarsOnly repeats floor.js's, since a probe can
+# import nothing.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and the flake gives both
@@ -31,7 +34,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 45670;
+    vm-test-lines = 45699;
   };
   setOn = {
     duplicated-lines = "2026-12-02";
