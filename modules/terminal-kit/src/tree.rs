@@ -12,6 +12,8 @@
 //! Long because each way a line can be mistyped, at each depth and beside
 //! a name, has a case here.
 
+use std::collections::HashSet;
+
 use crate::environment::Environment;
 use crate::failure::{Exit, Failure};
 use crate::flags;
@@ -419,20 +421,27 @@ fn leads_unsaid(from: &Help, words: &[String]) -> bool {
         .map(String::as_str)
         .take_while(|word| *word != "--")
         .collect();
-    reaches_unsaid(from, &before)
+    reaches_unsaid(from, &before, &mut HashSet::new())
 }
 
 /// Whether `words`, read from `level`, could reach a level that keeps
 /// its words unsaid. A word that names a subcommand, whole, by an alias
 /// or cut short to it alone, goes down to it. Any other may be a name or
 /// a value, so it's passed over; but it may be a subcommand mistyped,
-/// as `secrte` is `secret`, so the words after it are read from each one
-/// it's near too.
-fn reaches_unsaid(level: &Help, words: &[&str]) -> bool {
+/// as `secrte` is `secret`, or cut short to several, so the words after
+/// it are read from each one it's near or begins too.
+///
+/// `read` holds each level and count of words left already read. One
+/// that reached a marked level ended the reading at once, so one read
+/// again can only answer no; without it a line of many such words would
+/// be read once for every way through them, which doubles with each.
+fn reaches_unsaid(level: &Help, words: &[&str], read: &mut HashSet<(*const Help, usize)>) -> bool {
     let Some((word, rest)) = words.split_first() else {
         return false;
     };
-    let down = |sub: &Help| !sub.says_words || reaches_unsaid(sub, rest);
+    if !read.insert((std::ptr::from_ref(level), words.len())) {
+        return false;
+    }
     let answers = |sub: &&Help| sub.name == *word || sub.aliases.iter().any(|alias| alias == word);
     let begun: Vec<&Help> = level
         .subs
@@ -444,12 +453,21 @@ fn reaches_unsaid(level: &Help, words: &[&str]) -> bool {
         _ => None,
     });
     if let Some(sub) = placed {
-        return down(sub);
+        return !sub.says_words || reaches_unsaid(sub, rest, read);
+    }
+    if reaches_unsaid(level, rest, read) {
+        return true;
     }
     let mistyped = |sub: &&Help| {
         flags::near(word, &sub.name) || sub.aliases.iter().any(|alias| flags::near(word, alias))
     };
-    reaches_unsaid(level, rest) || level.subs.iter().filter(mistyped).any(down)
+    let unplaced: Vec<&Help> = begun
+        .into_iter()
+        .chain(level.subs.iter().filter(mistyped))
+        .collect();
+    unplaced
+        .into_iter()
+        .any(|sub| !sub.says_words || reaches_unsaid(sub, rest, read))
 }
 
 /// Whether a level, or one under it, hands its words on to a program.
@@ -1311,14 +1329,18 @@ mod tests {
                     .subcommand(Help::new("show", "shows one").argument("<item>", "the item"))
                     .words_unsaid(),
             )
-            .subcommand(Help::new("list", "every vault").argument("[name]", "one vault"));
-        // Whole, cut short, by its alias, or itself mistyped, since a word
-        // placed nowhere may be any level here.
+            .subcommand(Help::new("list", "every vault").argument("[name]", "one vault"))
+            .subcommand(Help::new("verify", "checks every vault"));
+        // Whole, cut short, by its alias, it or its alias mistyped, or cut
+        // short to it and another, since a word placed nowhere may be any level
+        // here.
         for line in [
             "statsu vault show Hidden",
             "statsu va show Hidden",
             "statsu safe show Hidden",
             "statsu vualt show Hidden",
+            "statsu safr show Hidden",
+            "statsu v show Hidden",
         ] {
             let failure = walk(&help, &words(line)).expect_err("no such command");
             let said = format!("{failure:?}");
@@ -1333,6 +1355,32 @@ mod tests {
             failure.then.as_deref(),
             Some("asks status list Open"),
             "a line that leads nowhere marked wasn't put right whole"
+        );
+    }
+
+    #[test]
+    fn a_long_line_of_mistyped_words_is_read_in_its_time() {
+        // Each `ac` is near the one level under where it was typed, and
+        // may be passed over too, so reading every way through forty of
+        // them would take about 2^40 reads; only the way that takes each
+        // reaches the marked level at the bottom.
+        let (said, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut level = Help::new("ab", "the deepest").words_unsaid();
+            for _ in 1..40 {
+                level = Help::new("ab", "one level").subcommand(level);
+            }
+            let root = Help::new("deep", "levels in levels").subcommand(level);
+            let line = vec!["ac"; 40].join(" ");
+            said.send(leads_unsaid(&root, &words(&line)))
+                .expect("the test waits for the answer");
+        });
+        let reached = heard
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("forty mistyped words weren't read in 5 seconds");
+        assert!(
+            reached,
+            "forty mistyped words didn't reach the marked level they're near"
         );
     }
 
