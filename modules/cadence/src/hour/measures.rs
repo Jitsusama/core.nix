@@ -1092,7 +1092,7 @@ mod tests {
             charged.behind,
             [
                 format!(
-                    "core held at 48cbfcc2 by 16V6F4 since {}: held until the lock relands",
+                    "core held at 48cbfcc2 by 16V6F4 since {}: \"held until the lock relands\"",
                     hold.file.since
                 ),
                 "#1 held 40 min".to_owned(),
@@ -1133,13 +1133,23 @@ mod tests {
         );
     }
 
-    /// The switch that lifts a hold carries the merges it kept back, so its
-    /// median is the holder's, and what it didn't carry still waits.
+    /// The switch that moves core past a hold carries the merges it kept
+    /// back, so its median is the holder's, once, and what it didn't carry
+    /// still waits; a switch that moved nothing it held is merge to on's.
     #[test]
     fn the_switch_carrying_core_past_a_hold_is_charged_to_it_once() {
         let switched = "Merge to on (target median 18): median 37.9, p90 47.7, max 47.7 min \
                         (n 6).\n  not on yet: #4534 2 min\n";
         let mut hold = hold_since(200);
+        for moved in [None, Some(NOW - 2 * 3600)] {
+            hold.moved = moved;
+            assert_eq!(
+                charges(&merge_to_on(switched, "80ECO2", Some(&hold), NOW))[0],
+                ("merge-to-on", 37.9, "80ECO2"),
+                "a switch that moved nothing held, or one before the card's hour, was the holder's"
+            );
+        }
+        hold.moved = Some(NOW - 10 * 60);
         assert_eq!(
             charges(&merge_to_on(switched, "80ECO2", Some(&hold), NOW)),
             [
@@ -1160,8 +1170,8 @@ mod tests {
         hold.carried = true;
         assert_eq!(
             charges(&merge_to_on(switched, "80ECO2", Some(&hold), NOW)),
-            [("merge-to-on", 37.9, "80ECO2")],
-            "a hold was charged a second switch"
+            [("merge-to-on", 2.0, "80ECO2")],
+            "a hold's switch read again was charged again, to it or to merge to on"
         );
     }
 
@@ -1183,10 +1193,17 @@ mod tests {
                 CoreHold::read(&written("48cbfcc2", "16V6F4", "this morning")),
                 CoreHold::read(&written("", "16V6F4", at)),
                 CoreHold::read(&written("ab\nFor Joel: x", "16V6F4", at)),
+                CoreHold::read(&written("main", "16V6F4", at)),
+                CoreHold::read(&written(&"a".repeat(41), "16V6F4", at)),
                 CoreHold::read("{}"),
             ],
-            [None, None, None, None, None],
+            [None, None, None, None, None, None, None],
             "a hold charged to no address, from no moment, at no commit, or naming none was read"
+        );
+        let unsaid = serde_json::json!({"rev": "48cbfcc2", "by": "16V6F4", "since": at});
+        assert!(
+            CoreHold::read(&unsaid.to_string()).is_some_and(|hold| hold.why.is_empty()),
+            "a hold that gives no reason wasn't read"
         );
     }
 

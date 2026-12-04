@@ -15,12 +15,16 @@ pub const HELD_BY_A_HOLD: &str = "held-by-a-switch-hold";
 const WHY_AT_MOST: usize = 120;
 
 /// A hold on core's switches, as the switches' owner writes it while it
-/// stands: core kept at `rev` on purpose by `by`, for `why`, since
-/// `since` in RFC 3339.
+/// stands, as one JSON object: core kept at `rev` on purpose by `by`, for
+/// `why`, since `since` in RFC 3339, such as `{"rev": "48cbfcc2", "by":
+/// "16V6F4", "why": "held until #8037 relands it", "since":
+/// "2026-12-04T04:47:29-05:00"}`. Removing the file lifts it, and so does
+/// a switch moving core off `rev`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CoreHold {
     pub rev: String,
     pub by: String,
+    #[serde(default)]
     pub why: String,
     pub since: String,
 }
@@ -46,6 +50,36 @@ impl CoreHold {
         None
     }
 
+    /// Whether `other` is this hold written again, perhaps with another
+    /// reason or its start in another offset, so what was charged to it
+    /// stands.
+    #[must_use]
+    pub fn same(&self, other: &Self) -> bool {
+        self.rev.eq_ignore_ascii_case(&other.rev)
+            && self.by == other.by
+            && self.since_at() == other.since_at()
+    }
+
+    /// When a switch the `switches` journal names first moved core off
+    /// `rev` since the hold began, in seconds: the switch that carried core
+    /// past it. A switch from before it began, or one that kept core at
+    /// `rev`, moved nothing it held.
+    #[must_use]
+    pub fn moved(&self, switches: &str) -> Option<i64> {
+        let since = self.since_at()?;
+        let rev = self.rev.to_ascii_lowercase();
+        switches
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter_map(|switch| {
+                let core = switch["revs"]["core"].as_str()?.to_ascii_lowercase();
+                let moment = switch["at"].as_str()?.parse::<jiff::Timestamp>().ok()?;
+                let kept = core.is_empty() || core.starts_with(&rev) || rev.starts_with(&core);
+                Some(moment.as_second()).filter(|at| !kept && *at >= since)
+            })
+            .min()
+    }
+
     /// When it began, in seconds.
     fn since_at(&self) -> Option<i64> {
         self.since
@@ -67,7 +101,7 @@ impl CoreHold {
             .take(WHY_AT_MOST)
             .collect();
         format!(
-            "core held at {} by {} since {}: {why}",
+            "core held at {} by {} since {}: \"{why}\"",
             self.rev.chars().take(12).collect::<String>(),
             self.by,
             self.since
@@ -83,6 +117,9 @@ const REV_AT_MOST: usize = 40;
 /// drawn later holds no merge the hold kept back.
 pub const LIFTED_FOR: i64 = 75 * 60;
 
+/// How far back the card's merge to on reads: the merges of its hour.
+const CARD_HOUR: i64 = 60 * 60;
+
 /// A hold on core's switches as the hour remembers it from one hour to
 /// the next, so the switch that carries core past it is charged to it
 /// whether that switch lands before its file goes or within the hour
@@ -91,12 +128,16 @@ pub const LIFTED_FOR: i64 = 75 * 60;
 pub struct Hold {
     /// The hold as its file last said it.
     pub file: CoreHold,
-    /// When the hour first found its file gone, in seconds, or none while
-    /// it stands.
+    /// When it was lifted, in seconds: the switch that moved core off its
+    /// `rev`, or failing one the hour that first found its file gone; none
+    /// while it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifted: Option<i64>,
-    /// Whether a switch's median has been charged to it, so no later
-    /// switch is.
+    /// When the switch that moved core off its `rev` landed, in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<i64>,
+    /// Whether that switch's median has been charged to it, so no later
+    /// switch is, nor it again.
     #[serde(default)]
     pub carried: bool,
 }
@@ -108,8 +149,25 @@ impl Hold {
         Self {
             file,
             lifted: None,
+            moved: None,
             carried: false,
         }
+    }
+
+    /// Whether the switch that moved core off its `rev` landed within the
+    /// hour the card drawn at `at` reads.
+    fn moved_within(&self, at: i64) -> bool {
+        self.moved
+            .is_some_and(|moved| (0..=CARD_HOUR).contains(&(at - moved)))
+    }
+
+    /// Whether the median the card drawn at `at` shows is the switch that
+    /// carried core past this hold, not yet charged to it. A median from
+    /// before it began, or of a switch that kept core where it was held,
+    /// isn't.
+    #[must_use]
+    pub fn carried_by(&self, at: i64) -> bool {
+        !self.carried && self.applies(at) && self.moved_within(at)
     }
 
     /// Whether a card drawn at `at` may still hold merges it kept back:
@@ -205,13 +263,14 @@ fn waits(card: &str) -> Vec<(&str, f64)> {
 /// A `hold` on core's switches, while it applies to the card drawn at
 /// `at`, is charged to its holder, not to `owner`, as [`HELD_BY_A_HOLD`]:
 /// each wait's minutes between the hold's start and its lift are held,
-/// and merge to on reads only the rest. The first switch the card shows
-/// while it applies is the one that carried core past it, so its median
-/// is the holder's too, once; it may take in merges made after the lift
-/// within the card's hour. From 04:47 to past 08:00 on 4 December core
-/// was held at 48cbfcc2 until mycelium's lock relanded, and merge to on
-/// read 75 against 18, asked of the net's owner, whose train had merged
-/// on time.
+/// and merge to on reads only the rest. The switch that moved core off
+/// the held rev carried core past it, so its median, while the card's
+/// hour holds it, is the holder's too, once, and read again by a second
+/// run it is no one's; it may take in other merges on within the card's
+/// hour. A switch from before the hold began is merge to on's. From 04:47
+/// to past 08:00 on 4 December core was held at 48cbfcc2 until mycelium's
+/// lock relanded, and merge to on read 75 against 18, asked of the net's
+/// owner, whose train had merged on time.
 #[must_use]
 pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec<Measure> {
     let label = "Merge to on";
@@ -222,6 +281,7 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec
         return Vec::new();
     };
     let waits = waits(card);
+    let remembered = hold;
     let hold = hold.filter(|hold| hold.applies(at));
     // A wait runs from its merge to the card, and the hold from its start
     // to its lift: the minutes the two share are the holder's.
@@ -247,7 +307,10 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec
     };
     let switched = card_median(card, label).map(|(switch, _)| switch);
     let (on, carried_held) = match (switched, hold) {
-        (Some(switch), Some(hold)) if !hold.carried => (None, Some(switch)),
+        (Some(switch), Some(hold)) if hold.carried_by(at) => (None, Some(switch)),
+        (Some(_), _) if remembered.is_some_and(|seen| seen.carried && seen.moved_within(at)) => {
+            (None, None)
+        }
         (on, _) => (on, None),
     };
     let mut measures = Vec::new();
