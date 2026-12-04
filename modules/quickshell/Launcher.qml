@@ -12994,6 +12994,13 @@ Scope {
         openLap("marking");
         prompt.take();
         openLap("taking");
+        // What waits to be told comes with the card, under the keys just
+        // taken, as an opening made whole says it: said at the fill, a Go
+        // To's why drawn kept stood a frame behind Agents, and a close
+        // before the fill kept it for a later opening (toldHere).
+        if (toldOnOpen.length > 0)
+            sayTold();
+        openLap("telling");
         if (openAsked >= 0) {
             openWorkDone();
             // A copy, and the laps let go, so nothing taken later writes
