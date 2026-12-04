@@ -126,6 +126,9 @@ fn help() -> Help {
         "reports the sent bytes of INTERFACE, or of the one sent there by, each second, \
          signed with the key in FILE",
     )
+    // Its unit starts it with the key, so help lists it as an option too,
+    // where the commands check reads what a unit may pass.
+    .option("--key FILE", "the house's key, which signs each report")
     .example(
         "house-report --key /etc/house.key 192.0.2.3:47110",
         "what a machine beside a shaped one runs",
