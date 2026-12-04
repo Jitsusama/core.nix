@@ -4810,7 +4810,7 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
     fs::set_permissions(changed.folder.path(), alone).unwrap();
     let turns = changed.folder.path().join("nix-offload-there");
     fs::create_dir_all(&turns).unwrap();
-    let held: Vec<fs::File> = (1..=4)
+    let mut held: Vec<fs::File> = (1..=4)
         .map(|turn| {
             let file = fs::File::create(turns.join(format!("changed_here-{turn}"))).unwrap();
             file.lock().unwrap();
@@ -4818,11 +4818,12 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
         })
         .collect();
     let given = changed.bin.join("here-was-given");
-    let began = std::time::Instant::now();
+    let began = test_pace::Timed::start();
     let (ran, _) = changed.run(&GATE_KEPT);
     assert!(
-        began.elapsed() < Duration::from_secs(5),
-        "a fifth run here waited: {ran:?}"
+        began.within(Duration::from_secs(5)),
+        "a fifth run here waited, and {}: {ran:?}",
+        began.said(Duration::from_secs(5))
     );
     assert_eq!(ran.status.code(), Some(75), "{ran:?}");
     assert!(!given.exists(), "a fifth run here began beside the four");
@@ -4855,6 +4856,32 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
             .contains("doesn't wait: take it to the second gate seat\n"),
         "the machine's own word of where wasn't said: {ran:?}"
     );
+
+    // One kept to this machine, as the merge train's and its run again's
+    // are, has no session to take it elsewhere: turned away, a candidate
+    // fell after half an hour and a run again was written down as a gate
+    // that failed. It waits, and runs on the turn one of the four lets go.
+    std::thread::scope(|scope| {
+        let kept = scope.spawn(|| changed.run_after(&["--lent-only"], &GATE_KEPT));
+        // Three seconds in which the kept run, turned away, would have
+        // ended: no event says a run still waits, only that none came.
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(
+            !kept.is_finished() && !given.exists(),
+            "a run kept to this machine didn't wait for a turn here"
+        );
+        held.pop();
+        let (ran, _) = kept.join().unwrap();
+        assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        assert!(
+            String::from_utf8_lossy(&ran.stderr).contains(
+                "this machine already runs 4 changed-checks runs of its own, and this one is \
+                 kept to it, so this waits its turn\n"
+            ),
+            "a run that waited didn't say so: {ran:?}"
+        );
+        assert!(given.exists(), "a run that waited its turn never ran");
+    });
 
     // With one of the four gone it runs.
     drop(held);

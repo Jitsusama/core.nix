@@ -29,8 +29,8 @@
 //! variables that point git at a repository, which a caller run from a
 //! hook carries; a folder of the run's own for its checkout, since the
 //! sessions of one machine share `/tmp` and each may count its processes
-//! from 1; and output read as bytes. One isn't yet: the run takes no
-//! turn at evaluating, so as many evaluate at once as are asked.
+//! from 1; and output read as bytes. A fourth is its caller's to take: a
+//! turn at evaluating, of the machine's four (`turns.rs`).
 //!
 //! A lent builder's sshd ended the shell's session when the link went,
 //! and its sweep took the checkout. Here a process of the run's own
@@ -50,6 +50,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use terminal_kit::Failure;
+
+use crate::ended::usage;
 use crate::there::{self, Sending};
 
 /// The file under XDG's config folder whose being there says this
@@ -100,6 +103,8 @@ pub fn builds_itself(config: &Path) -> bool {
 /// build for themselves. Its words are said to a person, so they're cut
 /// to a line of what prints.
 pub fn elsewhere(config: &Path) -> Option<String> {
+    // No file read is no word of where, and the caller says the words a
+    // machine that names none is given.
     let words = fs::read_to_string(config.join(NAMED)).ok()?;
     let line: String = words
         .lines()
@@ -312,13 +317,37 @@ fn ends(group: i32, ending: Duration) {
 /// once for `now`, and for `hollow` once the folder holds no file or
 /// `HOLLOWING` has passed. It ignores the signals a session's end sends,
 /// since that end is what it's for.
-pub fn ends_with(arguments: &[String]) {
+///
+/// # Errors
+///
+/// When it isn't given a folder a run here made and how it's taken away,
+/// or is given an option, of which it has none: its run then reads a
+/// closed pipe and says so, rather than going on with no ender.
+pub fn ends_with(arguments: &[String]) -> Result<(), Failure> {
+    if let Some(option) = arguments.iter().find(|word| word.starts_with('-')) {
+        return Err(usage(format!(
+            "ends-with takes no option, and {option} is one"
+        )));
+    }
     let [folder, how] = arguments else {
-        return;
+        return Err(usage(
+            "ends-with takes a run's folder and how it's taken away",
+        ));
     };
+    if ![Gone::Now.word(), Gone::Hollow.word()].contains(&how.as_str()) {
+        return Err(usage(format!(
+            "ends-with takes a folder away {} or {}, not {how}",
+            Gone::Now.word(),
+            Gone::Hollow.word()
+        )));
+    }
     let folder = Path::new(folder);
     if !ours(folder) {
-        return;
+        return Err(usage(format!(
+            "ends-with takes away only a folder a run here made, named by its whole path, and \
+             {} isn't one",
+            folder.display()
+        )));
     }
     for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGPIPE] {
         // SAFETY: ignoring a signal has no preconditions.
@@ -330,7 +359,7 @@ pub fn ends_with(arguments: &[String]) {
         .and_then(|number| number.trim().parse::<i32>().ok())
         .filter(|number| *number > 1);
     if told.next().is_some_and(|word| word.trim() == DONE) {
-        return;
+        return Ok(());
     }
     if let Some(shell) = shell {
         ends(shell, ENDING);
@@ -339,6 +368,7 @@ pub fn ends_with(arguments: &[String]) {
         waits(HOLLOWING, Duration::from_secs(1), || hollow(folder));
     }
     let _ = fs::remove_dir_all(folder);
+    Ok(())
 }
 
 /// A run's shell, not yet started, with the folder its checkout goes

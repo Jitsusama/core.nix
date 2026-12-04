@@ -401,6 +401,71 @@ mod tests {
     }
 
     #[test]
+    fn a_change_to_the_launcher_runs_the_desktops_pace_first() {
+        // On 4 December a change to the launcher's own files named no VM
+        // test, merged on a green gate, and took stepping into Programs
+        // under load from 90 ms to 225: the net said so an hour on, fifty
+        // minutes before a switch would have carried it.
+        let known = words("vm-boot-asks-in-the-theme vm-desktop-keeps-pace vm-desktop-looks");
+        // The shell's own files, what isn't a view among them; a page of
+        // each module the test steps into or lists by the hundred, and
+        // the `.js` it works its rows out in; the files that set the
+        // weights of the slices the test loads; and the test's own files
+        // and stand-ins: one for every pattern the area holds, so none
+        // can be taken off unseen.
+        for file in [
+            "modules/quickshell/Launcher.qml",
+            "modules/quickshell/launcher/Now.qml",
+            "modules/quickshell/Notifications.qml",
+            "modules/quickshell/shell.qml",
+            "modules/quickshell/launcher/ActForms.js",
+            "modules/quickshell/home.nix",
+            "modules/chrome/ChromeProgram.qml",
+            "modules/chrome/ChromeDownloads.js",
+            "modules/inkscape/InkscapeProgram.qml",
+            "modules/inkscape/Inkscape.js",
+            "modules/neovim/NeovimProgram.qml",
+            "modules/neovim/NeovimOpening.js",
+            "modules/passwords/Passwords.qml",
+            "modules/passwords/Passwords.js",
+            "modules/people/People.qml",
+            "modules/people/Person.js",
+            "modules/reader/ReaderProgram.qml",
+            "modules/reader/Reader.js",
+            "modules/slices/tiers.nix",
+            "modules/slices/nixos.nix",
+            "modules/nix-daemon/nixos.nix",
+            "tests/desktop/desktop.nix",
+            "tests/desktop/desktop_session.py",
+            "tests/desktop/desktop-keeps-pace-vm-test.py",
+            "tests/desktop/keeps_pace.py",
+            "tests/desktop/stand-ins/keyboard.py",
+            "tests/desktop/stand-ins/window-storm.py",
+        ] {
+            let needs = needs(&areas(), &words(file), Some(&known));
+            assert_eq!(needs.tests, words("vm-desktop-keeps-pace"), "{file}");
+        }
+        // What is neither a page of those modules nor its `.js`, what
+        // sorts work into the slices rather than weighs them, the test
+        // of the pace's own sums, and another desktop test's file name
+        // nothing: the run is a whole VM test alone on a machine.
+        for file in [
+            "modules/chrome/home.nix",
+            "modules/inkscape/drawings.sh",
+            "modules/neovim/init.lua",
+            "modules/passwords/Cargo.toml",
+            "modules/reader/home.nix",
+            "modules/slices/jobs-sorter/src/oom.rs",
+            "modules/nix-daemon/darwin.nix",
+            "tests/desktop/keeps-pace-test.py",
+            "tests/desktop/desktop-takes-calls-vm-test.py",
+        ] {
+            let needs = needs(&areas(), &words(file), Some(&known));
+            assert_eq!(needs, Needs::default(), "{file}");
+        }
+    }
+
+    #[test]
     fn a_change_elsewhere_needs_nothing_first() {
         let needs = needs(&areas(), &words("modules/kitty/home.nix"), None);
         assert_eq!(needs, Needs::default());
