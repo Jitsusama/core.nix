@@ -358,6 +358,14 @@ pub struct Start {
     /// so it proves nothing, unlike the starter the node finds itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
+    /// The zone its work is in, within the checkout it was asked from,
+    /// as `home/someone/dotfiles`, where a rule moved it out of that
+    /// checkout ([`crate::sprout::Sprouted::cut`]): a machine declaring
+    /// how to cut a tree ([`crate::declared::Trees`]) cuts one with that
+    /// zone and begins it there. A node that knows no zone passes over
+    /// it, and begins it where it would have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<PathBuf>,
 }
 
 /// The longest title a start may name, in characters, so a cell's name
@@ -998,6 +1006,34 @@ mod tests {
             serde_json::from_str::<Start>(&written).expect("a titled start reads"),
             titled,
             "the title and owner cross whole, as a relay carries them"
+        );
+    }
+
+    // A start carries the zone its work is in to the machine that
+    // begins it, and an older end, knowing none, reads it as before.
+    #[test]
+    fn a_start_carries_its_zone_and_one_with_none_says_nothing_of_it() {
+        let said = r#"{"work":{},"command":["pi"]}"#;
+        let start = serde_json::from_str::<Start>(said).expect("a start from an older end reads");
+        assert_eq!(start.zone, None, "one that doesn't say has no zone");
+        let written = serde_json::to_string(&start).expect("a start writes");
+        assert!(
+            !written.contains("zone"),
+            "so an older end reads it: {written}"
+        );
+        let zoned = Start {
+            zone: Some(PathBuf::from("home/someone/dotfiles")),
+            ..start
+        };
+        let written = serde_json::to_string(&zoned).expect("a start writes");
+        assert!(
+            written.contains(r#""zone":"home/someone/dotfiles""#),
+            "{written}"
+        );
+        assert_eq!(
+            serde_json::from_str::<Start>(&written).expect("a zoned start reads"),
+            zoned,
+            "the zone crosses whole, as a relay carries it"
         );
     }
 

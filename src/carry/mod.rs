@@ -1424,6 +1424,7 @@ pub(crate) fn arriving(
         may_cost: false,
         carries: false,
         once: Some(arrival_name(quest, to, one)),
+        zone: None,
     }
 }
 

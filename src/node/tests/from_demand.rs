@@ -966,6 +966,7 @@ async fn no_machine_is_made_while_the_taints_file_was_never_read() {
         carries: false,
         once: None,
         strict: false,
+        zone: None,
     };
     for refused in [
         shared

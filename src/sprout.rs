@@ -1033,6 +1033,12 @@ pub fn prefers_as_declared(
     if !told.is_empty() {
         tell_too(&mut start.command, &told.join(" "));
     }
+    // A zone below its checkout's top goes with the start too, so a
+    // machine that cuts trees cuts one with it checked out.
+    start.zone = within
+        .as_ref()
+        .map(|(_, zone)| zone.clone())
+        .filter(|zone| !zone.as_os_str().is_empty());
     within.map(|(_, zone)| zone)
 }
 
@@ -1306,6 +1312,7 @@ pub fn start(
         may_cost: false,
         carries: false,
         once: None,
+        zone: None,
     };
     Sprouted {
         start,
@@ -1985,6 +1992,36 @@ pub(crate) mod tests {
             &["/home/kestrel/repo/trees", "/home/kestrel/repo/trees/trunk"],
             &["/home/kestrel/repo/trees/trunk"],
         )
+    }
+
+    // A room cuts a tree for the zone a start carries, so a sprout a rule
+    // moves out of a zone of its checkout carries that zone, and one at
+    // its checkout's top, or from no checkout, carries none.
+    #[test]
+    fn work_moved_out_of_a_zone_of_its_checkout_carries_that_zone() {
+        let start = rather(
+            placed_in("repo/trees/trunk/areas/rows"),
+            "tidy",
+            false,
+            &shared(),
+            &holding_the_trunk(),
+        );
+        assert_eq!(start.zone, Some(PathBuf::from("areas/rows")), "its zone");
+        for (folder, disk) in [
+            ("repo/trees/trunk", holding_the_trunk()),
+            ("repo/trees/trunk/areas/rows", holding_trees()),
+        ] {
+            let start = rather(placed_in(folder), "tidy", false, &shared(), &disk);
+            assert_eq!(start.zone, None, "{folder}: none");
+        }
+        let kept = rather(
+            placed_in("repo/trees/trunk/areas/rows"),
+            "tidy",
+            false,
+            &[],
+            &holding_the_trunk(),
+        );
+        assert_eq!(kept.zone, None, "nor work no rule moved");
     }
 
     #[test]

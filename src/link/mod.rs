@@ -7937,6 +7937,7 @@ mod tests {
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         };
         let newer = realm("kestrel").hello();
         let older = Hello {

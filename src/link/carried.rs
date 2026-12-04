@@ -607,6 +607,7 @@ mod tests {
             may_cost: false,
             carries: false,
             once: None,
+            zone: None,
         }
     }
 
