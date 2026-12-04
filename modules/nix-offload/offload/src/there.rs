@@ -1932,6 +1932,18 @@ fn in_the_nets(cgroup: &str) -> bool {
         .any(|path| path.split('/').any(|unit| THE_NETS.contains(&unit)))
 }
 
+/// The unit a process whose `/proc/self/cgroup` reads `cgroup` runs in:
+/// the innermost service or scope its path names.
+fn started_by(cgroup: &str) -> Option<String> {
+    cgroup
+        .lines()
+        .filter_map(|line| line.split_once("::").map(|(_, path)| path))
+        .flat_map(|path| path.rsplit('/'))
+        // A unit's kind is case-sensitive: systemd names none `.Service`.
+        .find(|unit| matches!(unit.rsplit_once('.'), Some((_, "service" | "scope"))))
+        .map(str::to_owned)
+}
+
 /// Whether this copy is the net's: a run sent first, or one from either
 /// of the net's units. Where there's no `/proc`, as on a Mac, only a run
 /// sent first is.
@@ -2858,6 +2870,60 @@ const UNIGNORED: &[&str] = &[
     "--exclude-standard",
 ];
 
+/// The most a folder's tarball carries up from here, unless the run is
+/// started with [`BIG_FOLDER`]: 10 MB, twice a checkout of this
+/// repository. Each goes up the home line, and on 4 December two runs of
+/// one check of a `path:.` folder sent 20 MB each within two seconds.
+pub const FOLDER_AT_MOST: u64 = 10_000_000;
+
+/// Set to send a folder's tarball past [`FOLDER_AT_MOST`], by a run that
+/// means to.
+pub const BIG_FOLDER: (&str, &str) = ("NIX_OFFLOAD_BIG_FOLDER", "1");
+
+fn big_folder() -> bool {
+    std::env::var_os(BIG_FOLDER.0).is_some_and(|value| value == BIG_FOLDER.1)
+}
+
+/// The most all of one run's folder tarballs carry up from here together,
+/// unless it's started with [`BIG_FOLDER`]: each of a run's parts, and each
+/// retry of one, packs and sends a copy of its own, so the cap on one
+/// alone let a run of many parts send it many times over. Three copies'
+/// worth still lets a 6 MB folder go up for five parts.
+pub const RUN_FOLDERS_AT_MOST: u64 = 3 * FOLDER_AT_MOST;
+
+/// What this run's folder tarballs have sent up so far, across the threads
+/// its parts go in.
+static FOLDERS_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Why a folder's tarball of `size` mustn't go up beside the `sent` this
+/// run's tarballs already carried, or nothing where it may. A size that
+/// couldn't be read is refused rather than taken as nothing, which would
+/// send a tarball of any size.
+fn over_the_line(size: Option<u64>, sent: u64, big: bool) -> Option<String> {
+    let Some(size) = size else {
+        return Some("its tarball's size couldn't be read".to_owned());
+    };
+    if big {
+        None
+    } else if size > FOLDER_AT_MOST {
+        Some(format!(
+            "it packs to {}, over the {} a folder may send up from here",
+            sized(size),
+            sized(FOLDER_AT_MOST)
+        ))
+    } else if sent.saturating_add(size) > RUN_FOLDERS_AT_MOST {
+        Some(format!(
+            "it packs to {}, past the {} a run's folders may send up from here \
+             beside the {} this run's already did",
+            sized(size),
+            sized(RUN_FOLDERS_AT_MOST),
+            sized(sent)
+        ))
+    } else {
+        None
+    }
+}
+
 /// A flake that's a folder here, sent to the builder as a tarball and
 /// built there as a `path:` flake, its inputs fetched there: `whole`, the
 /// folder as `path:` reads it, but its git history, any result links and
@@ -2903,7 +2969,27 @@ fn packed(folder: &Path, asked: &Asked, scratch: &Path, whole: bool) -> Result<S
             folder.display()
         )));
     }
-    let size = fs::metadata(&tarball).map_or(0, |file| file.len());
+    let size = fs::metadata(&tarball).ok().map(|file| file.len());
+    // Counted before it's judged, so two parts packing at once can't both
+    // pass beside a total neither has added to yet.
+    let sent = FOLDERS_SENT.fetch_add(size.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
+    if let Some(why) = over_the_line(size, sent, big_folder()) {
+        FOLDERS_SENT.fetch_sub(size.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
+        let _ = fs::remove_file(&tarball);
+        let instead = if whole {
+            "give it as its git tree, `.` rather than `path:.`, to send its commits and changes, \
+             or "
+        } else {
+            ""
+        };
+        return Err(Untaken::Stays(format!(
+            "{} stays here: {why}; {instead}set {}={} to send it whole",
+            folder.display(),
+            BIG_FOLDER.0,
+            BIG_FOLDER.1
+        )));
+    }
+    let size = size.unwrap_or(0);
     eprintln!(
         "nix-offload: sending {} as a tarball of {}",
         folder.display(),
@@ -6696,6 +6782,19 @@ pub fn note(
         "status": ran.status,
         "sent": ran.sent,
     });
+    // A folder's run names the folder and the unit that started it, which
+    // `path:.` names neither of: on 4 December 40 MB that two such runs sent
+    // up the home line couldn't be traced to who sent it.
+    if let Some(folder) = folder_of(&asked.flake) {
+        let folder = fs::canonicalize(&folder).unwrap_or(folder);
+        line["folder"] = folder.display().to_string().into();
+        // No cgroup file to read, as on a Mac, names no unit, so the line
+        // is written without "by" rather than with a guess.
+        let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+        if let Some(unit) = started_by(&cgroup) {
+            line["by"] = unit.into();
+        }
+    }
     if let Some(waited) = waited {
         line["waited"] = waited.into();
     }
@@ -7999,6 +8098,46 @@ mod tests {
             "80eco2-rerun-merge-net.service",
         ] {
             assert!(!in_the_nets(&at(other)), "{other} was taken as the net's");
+        }
+    }
+
+    // A run is journalled with the innermost unit its cgroup names, and
+    // with none where there's no cgroup to read, as on a Mac.
+    #[test]
+    fn a_run_names_the_unit_that_started_it() {
+        let at = |unit: &str| format!("0::/user.slice/user@1000.service/app.slice/{unit}\n");
+        assert_eq!(
+            started_by(&at("run-p1406149-i148059149.scope")).as_deref(),
+            Some("run-p1406149-i148059149.scope"),
+            "a command's scope"
+        );
+        assert_eq!(
+            started_by(&at("80eco2-p341.service")).as_deref(),
+            Some("80eco2-p341.service"),
+            "a transient service"
+        );
+        assert_eq!(started_by(""), None, "no cgroup read");
+    }
+
+    // A folder's tarball goes up only while it and all this run's others
+    // keep under their caps, or when the run asks to send it whole; one
+    // whose size can't be read never goes, even when asked.
+    #[test]
+    fn a_folder_goes_up_only_under_its_caps() {
+        let at_most = Some(FOLDER_AT_MOST);
+        let over = Some(FOLDER_AT_MOST + 1);
+        let (two, run) = (2 * FOLDER_AT_MOST, RUN_FOLDERS_AT_MOST);
+        for (size, sent, big, goes, case) in [
+            (at_most, 0, false, true, "one at its cap"),
+            (over, 0, false, false, "one over its cap"),
+            (over, 0, true, true, "one over its cap, asked for"),
+            (None, 0, false, false, "one unread"),
+            (None, 0, true, false, "one unread, asked for"),
+            (at_most, two, false, true, "the last of a run's at its cap"),
+            (Some(1), run, false, false, "one past a run's cap"),
+            (Some(1), run, true, true, "one past a run's cap, asked for"),
+        ] {
+            assert_eq!(over_the_line(size, sent, big).is_none(), goes, "{case}");
         }
     }
 

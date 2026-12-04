@@ -1839,6 +1839,74 @@ fn a_folders_ignored_files_stay_here_and_its_size_is_said() {
     assert!(!listed.contains("target"), "{listed}");
 }
 
+// On 4 December two runs of one `path:.` check sent 20 MB each up the home
+// line. A folder packing past 10 MB stays here unless the run asks to send
+// it whole, and each run's line names the folder it read.
+#[test]
+fn a_big_folder_stays_here_unless_asked_for() {
+    let folder = tempfile::tempdir().unwrap();
+    let bin = folder.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    for (name, script) in [("ssh", NEARBY_SSH), ("nix", NEARBY_NIX)] {
+        executable(&bin.join(name), script);
+    }
+    fs::write(bin.join("status"), "0").unwrap();
+    let config = folder.path().join("gitconfig");
+    fs::write(&config, "[user]\n  name = t\n  email = t@t\n").unwrap();
+    let tree = folder.path().join("tree");
+    fs::create_dir(&tree).unwrap();
+    git(&tree, &config, &["init", "-q"]);
+    fs::write(tree.join("flake.nix"), "{ }").unwrap();
+    git(&tree, &config, &["add", "."]);
+    git(&tree, &config, &["commit", "-qm", "one"]);
+    // Bytes gzip can't shrink, untracked as the 4 December folder's were.
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let noise: Vec<u8> = (0..11_000_000)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state.to_le_bytes()[0]
+        })
+        .collect();
+    fs::write(tree.join("noise"), noise).unwrap();
+    let offload = folder.path().join("offload");
+    fs::create_dir(&offload).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    let flake = format!("path:{}", tree.display());
+    let ran = there_command(&bin, &offload, folder.path())
+        .args([&flake, "checks.x.a"])
+        .env("GIT_CONFIG_GLOBAL", &config)
+        .env_remove("NIX_OFFLOAD_BIG_FOLDER")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(64), "{said}");
+    assert!(
+        said.contains("over the 10.0 MB a folder may send up from here"),
+        "{said}"
+    );
+    assert!(!bin.join("received").exists(), "the folder was sent");
+    let ran = there_command(&bin, &offload, folder.path())
+        .args([&flake, "checks.x.a"])
+        .env("GIT_CONFIG_GLOBAL", &config)
+        .env("NIX_OFFLOAD_BIG_FOLDER", "1")
+        .output()
+        .unwrap();
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        bin.join("received").exists(),
+        "the folder asked for wasn't sent"
+    );
+    let journal = fs::read_to_string(folder.path().join("nix-offload/there.jsonl")).unwrap();
+    let line: serde_json::Value = serde_json::from_str(journal.lines().last().unwrap()).unwrap();
+    assert_eq!(
+        line["folder"],
+        fs::canonicalize(&tree).unwrap().display().to_string(),
+        "the folder it sent isn't journalled"
+    );
+}
+
 #[test]
 fn a_folder_with_inputs_only_here_builds_here_and_shows_its_log() {
     let folder = tempfile::tempdir().unwrap();
