@@ -226,6 +226,10 @@ fn a_record_no_holder_kept_stops_counting_once_old() {
     );
 }
 
+// A lend's folder opens through openat2, which Linux alone has, so
+// elsewhere it is refused before a lend is journalled at all: on 4
+// December a Mac's update failed on this test.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_lend_is_journalled_with_its_quest_id_and_worker_even_refused() {
     let dir = tempfile::tempdir().expect("a folder");
