@@ -1,0 +1,835 @@
+//! How fast this machine's links send quests' files while the person is
+//! at the machine, so a share leaves room on the line they work over.
+//!
+//! Long because the pace, the person's presence it asks and the tests
+//! that drive both by hand are one concern, and split they would each
+//! need the others' fakes.
+//!
+//! A share sends a file a piece to a frame as the other end asks, as fast
+//! as the link takes them. From a person's machine at home that is the
+//! line their calls and their own work go over: on 4 December 2026 a
+//! quest's 67 MB handover went up to a cloud machine unpaced, 106 MB in
+//! three minutes, on a line carrying about 11 Mbit/s up. So where the node
+//! is given a pace (`mycelium node --pace-shares`), every link it keeps
+//! sends a file's bytes only as one allowance across all of them earns
+//! them: `bytesPerMinute` while the person is there, and while they are
+//! away `awayBytesPerMinute`, so agents' own sends keep room overnight,
+//! or as fast as the line takes them where it names none.
+//!
+//! The person is there while a mark file is, as an idle watcher keeps one
+//! while someone is at the machine; while the last minute a record of
+//! their minutes names is within `afterSeconds`; and while a call program
+//! says a call is on by exiting 0. One that won't start, answers anything
+//! else or takes past [`CALL_ANSWERS_WITHIN`] counts as a call, so a probe
+//! that can't tell keeps the line theirs. So does a mark that can't be
+//! looked at, and a record whose last line isn't a minute.
+//!
+//! A send is counted as it goes and never waits on its own bytes, only on
+//! what was sent before it, so the first after a quiet second or a change
+//! of rate goes at once, a frame of at most a piece's 64 KiB.
+//!
+//! Only what carries a file's bytes waits: a [`Say::Piece`], or a
+//! [`Say::File`] with a body, by that body's length as it crosses. Every
+//! other word goes at once, and a link waiting on its pace still says its
+//! machine each keep, so the other end never takes it for gone.
+//!
+//! The allowance is the node process's, set once as it starts, since its
+//! links are tasks of that one process and the line is one line. A link
+//! another machine dialled runs in a process SSH starts, which is given no
+//! pace, so it sends unpaced: only the links this node keeps are paced.
+
+use std::fs;
+use std::io;
+use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{Mutex, OnceLock};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use rustix::process::{Pid, Signal};
+use serde::Deserialize;
+
+use crate::share::exchange::Say;
+
+/// How often the pace asks whether the person is at the machine.
+pub const ASKED_EVERY: Duration = Duration::from_secs(1);
+
+/// How often the call program is asked while nothing cheaper says the
+/// person is there.
+const CALL_ASKED_EVERY: Duration = Duration::from_secs(30);
+
+/// How long the call program may take before it counts as a call and is
+/// stopped.
+pub const CALL_ANSWERS_WITHIN: Duration = Duration::from_secs(10);
+
+/// How often a call program still running is looked at.
+const CALL_LOOKED_AT_EVERY: Duration = Duration::from_millis(50);
+
+/// The most an allowance holds unspent: what a second earns, so a link
+/// quiet for an hour can't send a minute's worth at once.
+const MOST_HELD: Duration = Duration::from_secs(1);
+
+/// How long after the record of the person's minutes last saw them they
+/// still count as there, where the settings name none.
+const AFTER: u64 = 600;
+
+/// A minute, in milliseconds, which rates are said per.
+const MINUTE_MS: u128 = 60_000;
+
+/// How the node's settings say shares are paced, as `--pace-shares`
+/// names them in JSON.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Settings {
+    /// The most every link together sends of files in a minute while the
+    /// person is at the machine.
+    pub bytes_per_minute: u64,
+    /// The most they send in a minute while the person is away; none
+    /// sends them unpaced then.
+    #[serde(default)]
+    pub away_bytes_per_minute: Option<u64>,
+    /// How long after the record of their minutes last saw them they
+    /// still count as there, in seconds.
+    #[serde(default = "after")]
+    pub after_seconds: u64,
+    /// A file there while someone is at the machine.
+    #[serde(default)]
+    pub mark: Option<PathBuf>,
+    /// The record of the person's minutes at the machine: a line a
+    /// minute, the last the latest, in seconds since 1970.
+    #[serde(default)]
+    pub seen: Option<PathBuf>,
+    /// A program and its words, exiting 0 while a call is on and 1 while
+    /// none is. Empty asks about no call.
+    #[serde(default)]
+    pub call: Vec<String>,
+}
+
+/// [`AFTER`], as serde asks for a default.
+const fn after() -> u64 {
+    AFTER
+}
+
+impl Settings {
+    /// The settings `file` holds.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be read, isn't the JSON these settings are, or names
+    /// no rate, since a pace of nothing would send nothing at all.
+    pub fn read(file: &Path) -> io::Result<Self> {
+        let invalid = |why: String| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{} paces no share: {why}", file.display()),
+            )
+        };
+        let text = fs::read_to_string(file).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("{} paces no share: {error}", file.display()),
+            )
+        })?;
+        let settings: Self =
+            serde_json::from_str(&text).map_err(|error| invalid(error.to_string()))?;
+        if settings.bytes_per_minute == 0 {
+            return Err(invalid("bytesPerMinute is 0".to_owned()));
+        }
+        if settings.away_bytes_per_minute == Some(0) {
+            return Err(invalid("awayBytesPerMinute is 0".to_owned()));
+        }
+        Ok(settings)
+    }
+
+    /// The rates these settings pace at.
+    #[must_use]
+    pub fn rates(&self) -> Rates {
+        Rates {
+            here: self.bytes_per_minute,
+            away: self.away_bytes_per_minute,
+        }
+    }
+
+    /// Whether the person is at the machine, as these settings tell.
+    #[must_use]
+    pub fn presence(&self) -> AtTheMachine {
+        AtTheMachine {
+            settings: self.clone(),
+            call_asked: None,
+            call_on: false,
+        }
+    }
+}
+
+/// Whether the person is at the machine now.
+pub trait Presence: Send {
+    /// Whether they are.
+    fn here(&mut self) -> bool;
+}
+
+/// The person at the machine, by the mark, the record of their minutes
+/// and the calls.
+pub struct AtTheMachine {
+    settings: Settings,
+    call_asked: Option<Instant>,
+    call_on: bool,
+}
+
+impl Presence for AtTheMachine {
+    fn here(&mut self) -> bool {
+        // A mark that can't be looked at can't say the person is away.
+        if self
+            .settings
+            .mark
+            .as_ref()
+            .is_some_and(|mark| mark.try_exists().unwrap_or(true))
+            || self.seen_lately()
+        {
+            return true;
+        }
+        if self.settings.call.is_empty() {
+            return false;
+        }
+        if self
+            .call_asked
+            .is_none_or(|asked| asked.elapsed() >= CALL_ASKED_EVERY)
+        {
+            self.call_on = call_on(&self.settings.call);
+            self.call_asked = Some(Instant::now());
+        }
+        self.call_on
+    }
+}
+
+impl AtTheMachine {
+    /// Whether the last minute the record names is within `after`, or the
+    /// record is there and can't say.
+    fn seen_lately(&self) -> bool {
+        let Some(seen) = &self.settings.seen else {
+            return false;
+        };
+        let text = match fs::read_to_string(seen) {
+            Ok(text) => text,
+            // A record not kept yet says nothing of the person, and the
+            // mark and the calls still do.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return false,
+            // One there but unreadable can't tell, so the line stays the
+            // person's.
+            Err(_) => return true,
+        };
+        // A last line half written, or none, can't tell, so the line stays
+        // the person's.
+        let Some(last) = text
+            .lines()
+            .last()
+            .and_then(|line| line.trim().parse::<u64>().ok())
+        else {
+            return true;
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        now.saturating_sub(last) <= self.settings.after_seconds
+    }
+}
+
+/// Whether the call program says a call is on: anything but a plain no
+/// counts as one.
+fn call_on(call: &[String]) -> bool {
+    let Some((program, words)) = call.split_first() else {
+        return false;
+    };
+    let Ok(mut child) = Command::new(program)
+        .args(words)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+    else {
+        return true;
+    };
+    // A process id past an i32 can't be a group to stop, and the child is
+    // still stopped alone.
+    let group = i32::try_from(child.id()).ok().and_then(Pid::from_raw);
+    let asked = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                // What it started and left behind goes with it; a group
+                // already empty has nothing to stop.
+                if let Some(group) = group {
+                    let _ = rustix::process::kill_process_group(group, Signal::KILL);
+                }
+                return status.code() != Some(1);
+            }
+            Ok(None) if asked.elapsed() < CALL_ANSWERS_WITHIN => {
+                thread::sleep(CALL_LOOKED_AT_EVERY);
+            }
+            _ => {
+                // A call program that hangs is stopped, with all it
+                // started, and counts as a call; one gone by the kill has
+                // nothing left to stop, and its wait then reaps it.
+                if let Some(group) = group {
+                    let _ = rustix::process::kill_process_group(group, Signal::KILL);
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                return true;
+            }
+        }
+    }
+}
+
+/// What every link may send of files: earned at a rate, held up to what a
+/// second earns, and spent as each send is counted, owing what it spends
+/// past it, so the send after waits until the debt is paid.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Allowance {
+    per_minute: u64,
+    held: i128,
+    filled_at: Duration,
+}
+
+impl Allowance {
+    /// An allowance of `per_minute`, empty at `now`.
+    #[must_use]
+    pub fn new(per_minute: u64, now: Duration) -> Self {
+        Self {
+            per_minute: per_minute.max(1),
+            held: 0,
+            filled_at: now,
+        }
+    }
+
+    /// How long a send of `bytes` at `now` waits before it goes. It is
+    /// counted at once, so a send asked after it waits behind it.
+    pub fn take(&mut self, bytes: u64, now: Duration) -> Duration {
+        self.fill(now);
+        let owed = if self.held >= 0 {
+            Duration::ZERO
+        } else {
+            self.time_for(self.held.unsigned_abs())
+        };
+        self.held -= i128::from(bytes);
+        owed
+    }
+
+    /// The most it holds unspent: what [`MOST_HELD`] earns, a byte at
+    /// least.
+    fn most(&self) -> i128 {
+        let most = u128::from(self.per_minute) * MOST_HELD.as_millis() / MINUTE_MS;
+        i128::try_from(most).unwrap_or(i128::MAX).max(1)
+    }
+
+    /// Grows what it holds by what the time since it last grew earned.
+    fn fill(&mut self, now: Duration) {
+        let elapsed = now.saturating_sub(self.filled_at).as_millis();
+        let earned = u128::from(self.per_minute) * elapsed / MINUTE_MS;
+        if earned > 0 {
+            let earned = i128::try_from(earned).unwrap_or(i128::MAX);
+            self.held = self.held.saturating_add(earned).min(self.most());
+            self.filled_at = now;
+        }
+    }
+
+    /// How long the rate takes to earn `bytes`, to the millisecond above.
+    fn time_for(&self, bytes: u128) -> Duration {
+        let ms = bytes
+            .saturating_mul(MINUTE_MS)
+            .div_ceil(u128::from(self.per_minute));
+        Duration::from_millis(u64::try_from(ms).unwrap_or(u64::MAX))
+    }
+}
+
+/// The most every link together sends of files in a minute: while the
+/// person is at the machine, and while they are away, where `away` is
+/// none when nothing paces them then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rates {
+    /// While the person is there.
+    pub here: u64,
+    /// While they are away.
+    pub away: Option<u64>,
+}
+
+impl Rates {
+    /// The rate while the person is there or not, as `here` says.
+    fn of(self, here: bool) -> Option<u64> {
+        if here { Some(self.here) } else { self.away }
+    }
+}
+
+/// The pace every link of this process sends files at: one allowance at a
+/// time, the person's while they are there and the one for while they are
+/// away otherwise, each begun afresh as they come or go.
+pub struct Pace {
+    began: Instant,
+    rates: Rates,
+    /// Behind a lock of its own, so a call program taking its time holds
+    /// up only the link that asked it, and the rest go on the last answer.
+    presence: Mutex<Box<dyn Presence>>,
+    state: Mutex<State>,
+}
+
+/// A pace's state, behind its lock.
+struct State {
+    allowance: Option<Allowance>,
+    asked_at: Option<Duration>,
+    here: bool,
+}
+
+impl Pace {
+    /// Sends paced to `rates` as `presence` says the person is at the
+    /// machine or away.
+    #[must_use]
+    pub fn new(rates: Rates, presence: Box<dyn Presence>) -> Self {
+        Self {
+            began: Instant::now(),
+            rates,
+            presence: Mutex::new(presence),
+            state: Mutex::new(State {
+                allowance: rates
+                    .away
+                    .map(|per_minute| Allowance::new(per_minute, Duration::ZERO)),
+                asked_at: None,
+                here: false,
+            }),
+        }
+    }
+
+    /// The state, as a link that panicked holding it left it: a count, not
+    /// a lie, so the next takes it as it stands.
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// How long a link waits before it sends `bytes` of a file now. It may
+    /// run the call program, so a link asks it away from its own work.
+    pub fn owed(&self, bytes: u64) -> Duration {
+        self.owed_at(bytes, self.began.elapsed())
+    }
+
+    /// How long a send of `bytes` at `now`, since the pace began, waits.
+    fn owed_at(&self, bytes: u64, now: Duration) -> Duration {
+        // The link that finds the person due to be asked claims the asking,
+        // and asks with the state let go, so the others send meanwhile on
+        // the last answer rather than wait on a call program.
+        let due = {
+            let mut state = self.state();
+            let due = state
+                .asked_at
+                .is_none_or(|asked| now.saturating_sub(asked) >= ASKED_EVERY);
+            if due {
+                state.asked_at = Some(now);
+            }
+            due
+        };
+        let here = due.then(|| {
+            // A link that panicked while asking left the presence as it
+            // was, so the next asks it as it stands.
+            self.presence
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .here()
+        });
+        let mut state = self.state();
+        if let Some(here) = here {
+            // What one rate owed is let go as the other begins, so the
+            // person coming back waits on nothing sent while away.
+            if here != state.here {
+                state.here = here;
+                state.allowance = self
+                    .rates
+                    .of(here)
+                    .map(|per_minute| Allowance::new(per_minute, now));
+            }
+        }
+        state
+            .allowance
+            .as_mut()
+            .map_or(Duration::ZERO, |allowance| allowance.take(bytes, now))
+    }
+}
+
+/// The pace this process's links send files at, once given.
+static GIVEN: OnceLock<Pace> = OnceLock::new();
+
+/// Gives this process's links `pace`, as the node does as it starts.
+/// Whether it took: a pace is given once.
+pub fn give(pace: Pace) -> bool {
+    GIVEN.set(pace).is_ok()
+}
+
+/// The pace this process's links send files at, if one was given.
+#[must_use]
+pub fn given() -> Option<&'static Pace> {
+    GIVEN.get()
+}
+
+/// How many bytes of a file `say` carries, as they cross: its body's
+/// length, or none for what carries no file.
+#[must_use]
+pub fn carried(say: &Say) -> u64 {
+    let (Say::Piece { body, .. }
+    | Say::File {
+        body: Some(body), ..
+    }) = say
+    else {
+        return 0;
+    };
+    u64::try_from(body.len()).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    use super::*;
+
+    /// Six thousand bytes a minute: a hundred a second.
+    const RATE: u64 = 6_000;
+
+    fn at(seconds: u64) -> Duration {
+        Duration::from_secs(seconds)
+    }
+
+    /// A person there while `here` says, counting each time they are
+    /// asked.
+    struct Told {
+        here: Arc<AtomicBool>,
+        asked: Arc<AtomicUsize>,
+    }
+
+    impl Presence for Told {
+        fn here(&mut self) -> bool {
+            self.asked.fetch_add(1, Ordering::SeqCst);
+            self.here.load(Ordering::SeqCst)
+        }
+    }
+
+    /// A pace at [`RATE`] while the person is there and `away` while not,
+    /// with a person there as long as the flag it hands back says.
+    fn told(here: bool, away: Option<u64>) -> (Pace, Arc<AtomicBool>, Arc<AtomicUsize>) {
+        let (flag, asked) = (
+            Arc::new(AtomicBool::new(here)),
+            Arc::new(AtomicUsize::new(0)),
+        );
+        let presence = Told {
+            here: Arc::clone(&flag),
+            asked: Arc::clone(&asked),
+        };
+        let rates = Rates { here: RATE, away };
+        (Pace::new(rates, Box::new(presence)), flag, asked)
+    }
+
+    #[test]
+    fn a_send_within_what_is_held_goes_at_once() {
+        let mut allowance = Allowance::new(RATE, at(0));
+        assert_eq!(allowance.take(100, at(1)), Duration::ZERO);
+    }
+
+    #[test]
+    fn a_send_past_what_is_held_waits_out_the_debt_before_it() {
+        let mut allowance = Allowance::new(RATE, at(0));
+        // A second earns 100; two of 100 spend it and owe 100 more.
+        assert_eq!(allowance.take(100, at(1)), Duration::ZERO);
+        assert_eq!(allowance.take(100, at(1)), Duration::ZERO);
+        assert_eq!(allowance.take(1, at(1)), at(1));
+    }
+
+    #[test]
+    fn a_debt_is_paid_as_time_goes() {
+        let mut allowance = Allowance::new(RATE, at(0));
+        assert_eq!(allowance.take(500, at(0)), Duration::ZERO);
+        assert_eq!(allowance.take(1, at(0)), at(5));
+        assert_eq!(allowance.take(1, at(6)), Duration::ZERO);
+    }
+
+    #[test]
+    fn a_quiet_hour_earns_a_second_and_no_more() {
+        let mut allowance = Allowance::new(RATE, at(0));
+        let waits: Vec<Duration> = (0..7).map(|_| allowance.take(100, at(3_600))).collect();
+        // A second's 100 sends the first, the next goes on it, and the
+        // seventh waits for five sends' worth, as a link never quiet
+        // would.
+        assert_eq!(waits[0], Duration::ZERO);
+        assert_eq!(waits[1], Duration::ZERO);
+        assert_eq!(waits[6], at(5));
+    }
+
+    #[test]
+    fn nothing_waits_while_the_person_is_away_and_nothing_is_owed_after() {
+        let (pace, flag, _) = told(false, None);
+        assert_eq!(pace.owed_at(10_000_000, at(0)), Duration::ZERO);
+        assert_eq!(pace.owed_at(10_000_000, at(0)), Duration::ZERO);
+        flag.store(true, Ordering::SeqCst);
+        // What went while away is owed for nothing once they're back: the
+        // person's allowance begins empty as they come, and the send past
+        // their first waits for that first's 200 alone.
+        assert_eq!(pace.owed_at(200, at(1)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(1)), at(2));
+    }
+
+    #[test]
+    fn sends_wait_on_the_away_rate_while_the_person_is_away() {
+        let (pace, flag, _) = told(false, Some(12 * RATE));
+        assert_eq!(pace.owed_at(12 * RATE, at(0)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(0)), at(60));
+        flag.store(true, Ordering::SeqCst);
+        // Coming back, the away rate's debt is let go for the person's.
+        assert_eq!(pace.owed_at(RATE, at(1)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(1)), at(60));
+    }
+
+    #[test]
+    fn sends_wait_while_the_person_is_there() {
+        let (pace, _, _) = told(true, Some(12 * RATE));
+        assert_eq!(pace.owed_at(6_000, at(0)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(0)), at(60));
+    }
+
+    #[test]
+    fn the_person_is_asked_no_oftener_than_a_second() {
+        let (pace, _, asked) = told(true, None);
+        for millis in [0, 200, 400, 999] {
+            pace.owed_at(1, Duration::from_millis(millis));
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        pace.owed_at(1, Duration::from_millis(1_000));
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn only_what_carries_a_files_bytes_counts() {
+        let state = crate::share::settle::State::default();
+        let piece = Say::Piece {
+            quest: "q".to_owned(),
+            file: "f".to_owned(),
+            state: state.clone(),
+            at: 0,
+            len: 9,
+            body: "abcd".to_owned(),
+            mode: None,
+        };
+        let file = Say::File {
+            quest: "q".to_owned(),
+            file: "f".to_owned(),
+            state: state.clone(),
+            body: Some("abcdef".to_owned()),
+            mode: None,
+        };
+        let deleted = Say::File {
+            quest: "q".to_owned(),
+            file: "f".to_owned(),
+            state,
+            body: None,
+            mode: None,
+        };
+        let want = Say::Want {
+            quest: "q".to_owned(),
+            file: "f".to_owned(),
+            at: Some(0),
+        };
+        let holds = Say::Holds {
+            quest: "q".to_owned(),
+            files: BTreeMap::new(),
+        };
+        assert_eq!(
+            [&piece, &file, &deleted, &want, &holds].map(carried),
+            [4, 6, 0, 0, 0]
+        );
+    }
+
+    fn settings(text: &str) -> io::Result<Settings> {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("pace.json");
+        fs::write(&file, text).expect("written");
+        Settings::read(&file)
+    }
+
+    #[test]
+    fn settings_are_read_as_the_flag_names_them() {
+        let read = settings(
+            r#"{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000, "mark": "/run/mark",
+                "seen": "/s", "call": ["c", "--x"]}"#,
+        )
+        .expect("settings");
+        assert_eq!(
+            read.rates(),
+            Rates {
+                here: 6_000_000,
+                away: Some(40_000_000)
+            }
+        );
+        assert_eq!(
+            read,
+            Settings {
+                bytes_per_minute: 6_000_000,
+                away_bytes_per_minute: Some(40_000_000),
+                after_seconds: AFTER,
+                mark: Some(PathBuf::from("/run/mark")),
+                seen: Some(PathBuf::from("/s")),
+                call: vec!["c".to_owned(), "--x".to_owned()],
+            }
+        );
+    }
+
+    #[test]
+    fn settings_of_no_rate_or_an_unknown_word_are_refused() {
+        for text in [
+            r#"{"bytesPerMinute": 0}"#,
+            r#"{"bytesPerMinute": 6000, "awayBytesPerMinute": 0}"#,
+            r#"{"bytesPerMinute": 6000, "pace": 1}"#,
+            "{}",
+        ] {
+            let refused = settings(text).expect_err(text);
+            assert_eq!(refused.kind(), io::ErrorKind::InvalidInput, "{text}");
+        }
+    }
+
+    /// Settings naming no mark, no record and the call `words`.
+    fn calling(words: &[&str]) -> AtTheMachine {
+        Settings {
+            bytes_per_minute: RATE,
+            away_bytes_per_minute: None,
+            after_seconds: AFTER,
+            mark: None,
+            seen: None,
+            call: words.iter().map(|word| (*word).to_owned()).collect(),
+        }
+        .presence()
+    }
+
+    fn shell() -> String {
+        std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned())
+    }
+
+    #[test]
+    fn a_call_program_saying_no_leaves_the_person_away() {
+        let shell = shell();
+        assert!(!calling(&[shell.as_str(), "-c", "exit 1"]).here());
+    }
+
+    #[test]
+    fn a_call_on_or_a_program_that_cannot_tell_keeps_the_person_there() {
+        let shell = shell();
+        assert!(calling(&[shell.as_str(), "-c", "exit 0"]).here());
+        assert!(calling(&[shell.as_str(), "-c", "exit 3"]).here());
+        assert!(calling(&["/nonexistent/call-program"]).here());
+    }
+
+    #[test]
+    fn the_mark_or_a_recent_minute_says_the_person_is_there() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (mark, seen) = (dir.path().join("mark"), dir.path().join("seen"));
+        let mut presence = Settings {
+            bytes_per_minute: RATE,
+            away_bytes_per_minute: None,
+            after_seconds: AFTER,
+            mark: Some(mark.clone()),
+            seen: Some(seen.clone()),
+            call: Vec::new(),
+        }
+        .presence();
+        assert!(!presence.here(), "with neither there");
+        fs::write(&mark, "").expect("marked");
+        assert!(presence.here(), "with the mark there");
+        fs::remove_file(&mark).expect("unmarked");
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("after 1970")
+            .as_secs();
+        fs::write(&seen, format!("{}\n{}\n", now - 7_200, now - 60)).expect("seen");
+        assert!(presence.here(), "seen a minute ago");
+        fs::write(&seen, format!("{}\n", now - 7_200)).expect("seen");
+        assert!(!presence.here(), "seen two hours ago");
+        fs::write(&seen, format!("{}\n17", now - 7_200)).expect("seen");
+        assert!(!presence.here(), "its last minute long ago");
+        fs::write(&seen, format!("{}\nhalf", now - 7_200)).expect("seen");
+        assert!(
+            presence.here(),
+            "a last line that isn't a minute can't tell"
+        );
+        fs::write(&seen, "").expect("seen");
+        assert!(presence.here(), "a record of no minutes can't tell");
+    }
+
+    #[test]
+    fn sends_wait_on_the_away_rate_once_the_person_leaves() {
+        let (pace, flag, _) = told(true, Some(12 * RATE));
+        assert_eq!(pace.owed_at(RATE, at(0)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(0)), at(60));
+        flag.store(false, Ordering::SeqCst);
+        // Leaving, the person's debt is let go for the away rate's.
+        assert_eq!(pace.owed_at(12 * RATE, at(1)), Duration::ZERO);
+        assert_eq!(pace.owed_at(1, at(1)), at(60));
+    }
+
+    /// A person asked who answers only once let to, saying first that
+    /// they were asked.
+    struct Slow {
+        asked: std::sync::mpsc::Sender<()>,
+        answer: std::sync::mpsc::Receiver<bool>,
+    }
+
+    impl Presence for Slow {
+        fn here(&mut self) -> bool {
+            self.asked.send(()).expect("the test waits on the asking");
+            // A test gone before it answers has nothing left to judge.
+            self.answer.recv().unwrap_or(true)
+        }
+    }
+
+    #[test]
+    fn a_link_sends_on_the_last_answer_while_another_asks_the_person() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        let first = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(1, at(0))
+        });
+        asking.recv().expect("the first link asks");
+        // While the first is still asking, a second goes on the answer
+        // before it, away and so unpaced. The bound is a guard against a
+        // hang, not a time judged.
+        let (said, saying) = mpsc::channel();
+        thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || said.send(pace.owed_at(1_000_000, at(0)))
+        });
+        let second = saying.recv_timeout(Duration::from_mins(1));
+        answer
+            .send(true)
+            .expect("the first link waits on its answer");
+        assert_eq!(first.join().expect("the first link"), Duration::ZERO);
+        assert_eq!(second, Ok(Duration::ZERO));
+    }
+
+    #[test]
+    fn a_pace_file_not_there_is_refused_by_its_name() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("pace.json");
+        let refused = Settings::read(&file).expect_err("no file");
+        assert_eq!(refused.kind(), io::ErrorKind::NotFound);
+        assert!(
+            refused.to_string().contains(&file.display().to_string()),
+            "it names the file: {refused}"
+        );
+    }
+}
