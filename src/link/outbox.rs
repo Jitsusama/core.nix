@@ -1000,6 +1000,148 @@ mod tests {
         );
     }
 
+    // Round judge-20261204T211339094-000018: a file that went with an
+    // ask before its pace was asked at all was kept for this link's next
+    // file, which the other end might never ask for, so it went
+    // uncounted by the door beside the two just closed.
+    #[tokio::test(start_paused = true)]
+    async fn a_file_gone_with_an_ask_before_its_pace_was_asked_is_counted_at_once() {
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(There)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        outbox.keep(update(1));
+        assert_eq!(
+            given(&mut outbox),
+            Some(Next::Goes(piece("a", 0, "abcd"))),
+            "a piece an ask waits behind goes without its pace"
+        );
+        assert_eq!(given(&mut outbox), Some(Next::Goes(update(1))));
+
+        // With nothing more to send, the pace counts the piece all the
+        // same, and once.
+        counted_by(&pace).await;
+        assert_eq!(given(&mut outbox), None, "nothing waits to go");
+        assert!(
+            pace.owed_unasked(0) <= Duration::from_secs(4 * 60),
+            "the piece that went with the ask is counted once"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            Vec::<String>::new(),
+            "a pace that answered isn't given up on"
+        );
+    }
+
+    // The same round: counted without asking after the person instead,
+    // a link sending only such files would never learn they had come
+    // back, and go on at the rate of their being away. The pace is asked
+    // afresh, and given up on in its time like any ask.
+    #[tokio::test(start_paused = true)]
+    async fn a_file_gone_with_an_ask_unasked_has_the_person_asked_after_and_is_given_up_on() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_test, ended) = std::sync::mpsc::channel();
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let person = NeverAnswers { asked, ended };
+        let pace = Arc::new(Pace::new(rates, Box::new(person)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        outbox.keep(update(1));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(piece("a", 0, "abcd"))));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(update(1))));
+        asking
+            .recv_timeout(GUARD)
+            .expect("the pace asks after the person, though the piece has gone");
+
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        assert_eq!(given(&mut outbox), None, "nothing waits to go");
+        let counted = pace.owed_unasked(0);
+        assert!(
+            (Duration::from_secs(2 * 60)..=Duration::from_secs(4 * 60)).contains(&counted),
+            "the piece is counted once, its ask given up on: {counted:?}"
+        );
+        let said = crate::lines::said();
+        assert!(
+            matches!(said.as_slice(), [line] if line.starts_with("the link to skiff wasn't told")),
+            "the one line said of it names the link: {said:?}"
+        );
+    }
+
+    // Round judge-20261204T211339094-000018: a link that ended with an
+    // ask of the pace still out let go of it, so where that ask never
+    // answered the file it was for went uncounted.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_ended_with_an_ask_that_never_answers_has_its_file_counted() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_test, ended) = std::sync::mpsc::channel();
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let person = NeverAnswers { asked, ended };
+        let pace = Arc::new(Pace::new(rates, Box::new(person)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        gone_with_an_ask(&mut outbox, &asking);
+        drop(outbox);
+
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        counted_by(&pace).await;
+        let counted = pace.owed_unasked(0);
+        assert!(
+            counted <= Duration::from_secs(4 * 60),
+            "the piece is counted once: {counted:?}"
+        );
+        let said = crate::lines::said();
+        assert!(
+            matches!(said.as_slice(), [line] if line.starts_with("the link to skiff wasn't told")),
+            "the one line said of it names the link that was: {said:?}"
+        );
+    }
+
+    // The same round: nor did anything count the file of an ask that
+    // failed once its link had ended.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_ended_with_an_ask_that_then_fails_has_its_file_counted() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (test, ended) = std::sync::mpsc::channel();
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let person = Fails { asked, ended };
+        let pace = Arc::new(Pace::new(rates, Box::new(person)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        gone_with_an_ask(&mut outbox, &asking);
+        drop(outbox);
+        test.send(()).expect("the person is still asked after");
+
+        counted_by(&pace).await;
+        let counted = pace.owed_unasked(0);
+        assert!(
+            counted <= Duration::from_secs(4 * 60),
+            "the piece is counted once: {counted:?}"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            Vec::<String>::new(),
+            "a pace that failed isn't said to be given up on"
+        );
+    }
+
     // Round judge-20261204T190917618-000012: nothing failed were a pace
     // given up on though its answer had come, as where the link's loop
     // comes back round to it only once the time to give up has passed.
