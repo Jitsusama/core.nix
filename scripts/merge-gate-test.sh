@@ -543,6 +543,36 @@ for merge in "${other}" "${other}^1"; do
 done
 git push -q origin --delete "train/${other:0:12}"
 
+# Where the checkout signs its commits, each merge of a train is signed
+# too. A stand-in for ssh-keygen writes what git takes for a signature:
+# git names the file to sign last, and reads the signature beside it.
+{
+  echo "#!${BASH}"
+  cat << 'SIGNER'
+printf '%s\n' '-----BEGIN SSH SIGNATURE-----' stand-in \
+  '-----END SSH SIGNATURE-----' > "${!#}.sig"
+SIGNER
+} > "${work}/signer"
+chmod +x "${work}/signer"
+touch "${work}/key.pub"
+git config commit.gpgsign true
+git config gpg.format ssh
+git config gpg.ssh.program "${work}/signer"
+git config user.signingkey "${work}/key.pub"
+rode goes "riding ${south:0:12} ${north:0:12};" \
+  "a train made where commits are signed" make "${south}" "${north}"
+signed=$(made)
+for merge in "${signed}" "${signed}^1"; do
+  written=$(git cat-file -p "${merge}")
+  if [[ ${written} != *$'\ngpgsig -----BEGIN SSH SIGNATURE-----\n'* ]]; then
+    echo "FAIL each merge of a train is signed where its checkout signs" \
+      "commits: ${written}" >&2
+    failed=1
+  fi
+done
+git push -q origin --delete "train/${signed:0:12}"
+git config --unset commit.gpgsign
+
 rode refuses "nothing kept in ${MERGE_GATE_PASSED} says" \
   "a train nothing passed at doesn't land" land "${tip}"
 points refs/heads/main "${base}" "a train refused leaves main where it was"
