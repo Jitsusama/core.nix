@@ -356,7 +356,9 @@ fn receptor_cell(record: &Value) -> Option<Cell> {
 }
 
 /// Reads the mycelium from the node at `socket` in the daemon interface,
-/// giving up on any read or write taking longer than `within`.
+/// giving up on any read or write taking longer than `within`. A worker
+/// socket speaks it for these kinds to a room's session its node lets
+/// read the realm, and hangs up on one it doesn't.
 ///
 /// # Errors
 ///
@@ -401,8 +403,8 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
 }
 
 /// Reads the mycelium of this machine alone through the worker socket
-/// at `socket`, as a session the node holds on a room may, which can't
-/// open the node's own socket: the node's sessions on this machine and
+/// at `socket`, as every session the node holds on a room may, one it
+/// refuses the realm included, which can't open the node's own socket: the node's sessions on this machine and
 /// the machine itself, with no teams, receptors, builders or ties.
 ///
 /// # Errors
