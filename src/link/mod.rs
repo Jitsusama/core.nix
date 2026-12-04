@@ -13337,14 +13337,35 @@ mod tests {
         }
     }
 
+    /// What `work` comes to, or nothing once [`PATIENCE`] has gone by on
+    /// the machine's own clock. A guard against a hang where the link's
+    /// clock stands still: that clock can't move while an ask after the
+    /// person is out, so no wait kept on it ends while a test holds the
+    /// person's answer. A thread keeps this one, let go as the work ends.
+    async fn within_patience<T>(work: impl Future<Output = T>) -> Option<T> {
+        let (_ended, working) = std::sync::mpsc::channel::<()>();
+        let (late, guard) = oneshot::channel();
+        std::thread::spawn(move || {
+            if working.recv_timeout(PATIENCE) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                let _ = late.send(());
+            }
+        });
+        tokio::select! {
+            biased;
+            done = work => Some(done),
+            _ = guard => None,
+        }
+    }
+
     /// The frames the other end says over `lines`, up to and with the first
-    /// `last` takes.
+    /// `last` takes. Its wait is held to [`PATIENCE`] on the link's clock
+    /// and on the machine's, whichever is the one moving.
     async fn heard_until(
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
         last: impl Fn(&Frame) -> bool,
     ) -> Vec<Frame> {
         let mut heard = Vec::new();
-        let waited = tokio::time::timeout(PATIENCE, async {
+        let waited = within_patience(tokio::time::timeout(PATIENCE, async {
             while let Some(line) = lines.next_line().await.expect("the pipe reads") {
                 let frame = serde_json::from_str::<Frame>(&line).expect("a frame");
                 let done = last(&frame);
@@ -13353,9 +13374,12 @@ mod tests {
                     return;
                 }
             }
-        })
+        }))
         .await;
-        assert!(waited.is_ok(), "the other end never said it: {heard:?}");
+        assert!(
+            matches!(waited, Some(Ok(()))),
+            "the other end never said it: {heard:?}"
+        );
         heard
     }
 
@@ -13499,6 +13523,8 @@ mod tests {
     // holds the person's answer: it moves only while nothing is left to
     // do and no ask after the person is out, so the pace is never given
     // up on while the test holds its answer, however slow the machine.
+    // A wait made while the answer is held is so guarded against a hang
+    // by the machine's clock (`within_patience`).
     // It is stopped in the test's first line, since `red-first.sh` can't
     // judge a change that touches a test's attribute.
     #[tokio::test]
@@ -13705,7 +13731,9 @@ mod tests {
             checked: false,
         };
         let mut steering = std::pin::pin!(asks.steer("tern", steer));
-        let refused = tokio::time::timeout(PATIENCE, async {
+        // The person's answer is held, so the link's clock can't end
+        // this wait: the machine's does.
+        let refused = within_patience(async {
             tokio::select! {
                 biased;
                 reply = &mut steering => panic!("tern answered no steer: {reply:?}"),
