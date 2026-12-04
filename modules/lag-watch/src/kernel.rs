@@ -408,10 +408,14 @@ pub const CHROME_CALL_THREADS: [&str; 6] = [
 /// thread pool, unnamed, so this is the one name a call alone gives.
 const CHROME_IN_A_CALL: &str = "AudioInputDevic";
 
+/// Threads by name and schedstat path, as `tasks` gives them.
+type Listed = Vec<(String, PathBuf)>;
+
 /// A process's threads, by name and schedstat path, from two listings of
-/// its `task/` (see `listed_twice`).
+/// its `task/` (see `listed_twice`), saying on stderr each the second alone
+/// found, so whether the second listing earns its read shows in the journal.
 pub fn tasks(process: &Path) -> Vec<(String, PathBuf)> {
-    listed_twice(|| {
+    let (found, missed) = listed_twice(|| {
         fs::read_dir(process.join("task"))
             .into_iter()
             .flatten()
@@ -422,24 +426,37 @@ pub fn tasks(process: &Path) -> Vec<(String, PathBuf)> {
                 (!name.is_empty()).then(|| (name.to_string(), task.path().join("schedstat")))
             })
             .collect()
-    })
+    });
+    if !missed.is_empty() {
+        eprintln!(
+            "lag-watch: a second listing of {} found {missed:?}",
+            process.display()
+        );
+    }
+    found
 }
 
-/// What `list` gives once, in its order, with what only a second listing
-/// gives after it. By the kernel's `proc_task_readdir` as read (untested),
+/// Each thread either of two calls of `list` gives, once by its path and
+/// under the name the second gave, since a thread starts under its
+/// creator's name and names itself after; with the names of those only the
+/// second gave. By the kernel's `proc_task_readdir` as read (untested),
 /// a thread exiting as `task/` is listed can end the listing early or skip
 /// the threads after it. A call's threads are looked for only once a
 /// minute, and Tuple's or Chrome's go unread whole when their one call
 /// thread is missed, so one short listing would lose a minute of a call.
 /// A second listing is unlikely to be cut short at the same place.
-fn listed_twice(list: impl Fn() -> Vec<(String, PathBuf)>) -> Vec<(String, PathBuf)> {
+fn listed_twice(list: impl Fn() -> Listed) -> (Listed, Vec<String>) {
     let mut found = list();
-    let again: Vec<(String, PathBuf)> = list()
-        .into_iter()
-        .filter(|(_, path)| found.iter().all(|(_, seen)| seen != path))
-        .collect();
-    found.extend(again);
-    found
+    let mut missed = Vec::new();
+    for (name, path) in list() {
+        if let Some(seen) = found.iter_mut().find(|(_, seen)| *seen == path) {
+            seen.0 = name;
+        } else {
+            missed.push(name.clone());
+            found.push((name, path));
+        }
+    }
+    (found, missed)
 }
 
 /// Every thread of Tuple's daemon, the processes of its unit's cgroup,
