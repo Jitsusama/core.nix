@@ -758,16 +758,17 @@ pub(super) mod tests {
         }
     }
 
-    #[test]
-    fn a_live_cell_on_a_sidequest_beneath_carries_its_quest_and_a_subquest_doesnt() {
-        // At 16:11 on 3 December KP0L6A's quest read as every cell ended
-        // while its room successor worked on a sidequest beneath it.
+    /// The cells of the quests and sidequests in
+    /// `a_live_cell_on_a_sidequest_beneath_carries_its_quest_and_a_subquest_doesnt`:
+    /// each quest's own cell ended, and each sidequest's live, idle or
+    /// parked.
+    fn carrying_cells() -> (String, String) {
         let ended = |address: &str| {
             let mut c = cell(address, "ended", address);
             c["orchestrated_by"] = json!("ORCH");
             c
         };
-        let answers = [answer(&[
+        answer(&[
             ended("AAAAAA"),
             cell("SSSSSS", "busy", "SSSSSS"),
             ended("BBBBBB"),
@@ -794,7 +795,14 @@ pub(super) mod tests {
                 c["presence"]["state"] = json!("parked");
                 c
             },
-        ])];
+        ])
+    }
+
+    #[test]
+    fn a_live_cell_on_a_sidequest_beneath_carries_its_quest_and_a_subquest_doesnt() {
+        // At 16:11 on 3 December KP0L6A's quest read as every cell ended
+        // while its room successor worked on a sidequest beneath it.
+        let answers = [carrying_cells()];
         let under = |short: &str, parent: &str, sidequest: bool| {
             let mut q = quest_of(short, "active", "active", None);
             q.parent = Some(format!("QEST-20261116-{parent}"));
