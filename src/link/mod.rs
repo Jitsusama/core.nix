@@ -6893,6 +6893,23 @@ mod tests {
         );
         until(&kestrel, |store| store.message(&answered).is_some()).await;
 
+        // Our round on it (F4, F12, F22): each word is kept at home as
+        // its worker's, judged there as any is, and the stub names the
+        // address the send went to.
+        for (id, worker) in [(&asked, "kestrel"), (&answered, "wren")] {
+            let kept = skiff.message(id).expect("kept at home");
+            assert_eq!(
+                kept["worker"].as_str(),
+                Some(worker),
+                "a word between workers isn't kept at home as its worker's: {kept}"
+            );
+        }
+        assert_eq!(
+            told.body["addresses"],
+            json!(["W1W1W1"]),
+            "the stub doesn't carry the session's address: {}",
+            told.body
+        );
         assert!(
             stubs::read_by_the_mesh(&told.body),
             "the mesh reads the other worker's session as nobody: {}",

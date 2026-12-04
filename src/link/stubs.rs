@@ -515,12 +515,12 @@ mod tests {
         );
     }
 
-    // A worker hears of other workers' sessions too, and many rooms hold
-    // more lanes than a link is told in all: what a worker was told
-    // before any of them, a peer's sessions, keeps its place ahead of
-    // theirs, whatever the ids.
     #[test]
     fn a_worker_is_told_a_peers_sessions_ahead_of_other_workers_at_the_cap() {
+        // A worker hears of other workers' sessions too, and many rooms
+        // hold more lanes than a link is told in all: a peer's sessions,
+        // which a worker heard of before any of theirs, keep their place
+        // ahead of them, whatever the ids and whoever was told first.
         let presences: Vec<Presence> = (0..5)
             .flat_map(|machine| {
                 (0..MOST_FROM).map(move |n| {
@@ -551,6 +551,22 @@ mod tests {
             (0..3).all(|n| to_wren.stubs.contains_key(&format!("z{n}"))),
             "with each of a peer's among them, though their ids sort last"
         );
+
+        // Our round on it (F1, F10, F11, F17, F24): a link whose 256 were
+        // other workers' already left a peer's new session unsaid for as
+        // long as they lived, so a room never heard of a laptop's lane.
+        let to_wren = told(
+            &presences,
+            "wren",
+            true,
+            |machine| machine.starts_with("kestrel") || machine == "wren",
+            |session| session.starts_with('m'),
+        );
+        assert!(
+            (0..3).all(|n| to_wren.stubs.contains_key(&format!("z{n}"))),
+            "a peer's new sessions are told though other workers' filled the cap first"
+        );
+        assert_eq!(to_wren.stubs.len(), MOST, "and the cap still holds");
     }
 
     #[test]
