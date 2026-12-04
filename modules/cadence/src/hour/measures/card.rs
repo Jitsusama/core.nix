@@ -30,10 +30,20 @@ impl CoreHold {
     /// holder doesn't read as an address or whose start doesn't read as a
     /// moment, since its time would be charged to nobody, or from nowhere.
     /// The merges then keep their whole wait, as before holds were read.
+    /// Its holder is read as the mesh reads an address, with any `@` and
+    /// spaces around it dropped; its `rev` must be a commit's hex, so it
+    /// can't carry a line of its own into the card.
     #[must_use]
     pub fn read(text: &str) -> Option<Self> {
-        let hold: Self = serde_json::from_str(text).ok()?;
-        (crate::hour::owing::address(&hold.by) && hold.since_at().is_some()).then_some(hold)
+        let mut hold: Self = serde_json::from_str(text).ok()?;
+        hold.by = hold.by.trim().trim_start_matches('@').to_owned();
+        let rev = !hold.rev.is_empty()
+            && hold.rev.len() <= REV_AT_MOST
+            && hold.rev.chars().all(|c| c.is_ascii_hexdigit());
+        if rev && crate::hour::owing::address(&hold.by) && hold.since_at().is_some() {
+            return Some(hold);
+        }
+        None
     }
 
     /// When it began, in seconds.
@@ -48,6 +58,7 @@ impl CoreHold {
     fn said(&self) -> String {
         let why: String = self
             .why
+            .replace(char::is_control, " ")
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")
@@ -64,16 +75,53 @@ impl CoreHold {
     }
 }
 
-/// The hold on core's switches as the hour sees it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hold<'a> {
-    /// None stands, and none ended since the last hour.
-    None,
-    /// One stands now.
-    Standing(&'a CoreHold),
-    /// One stood at the last hour and has lifted since, at the switch that
-    /// carried core past it.
-    Ended(&'a CoreHold),
+/// The longest `rev` a hold names: a whole commit id.
+const REV_AT_MOST: usize = 40;
+
+/// How long past its lift a hold may still be behind the card: the card
+/// reads merges of the last hour, and may be a quarter hour old, so a card
+/// drawn later holds no merge the hold kept back.
+pub const LIFTED_FOR: i64 = 75 * 60;
+
+/// A hold on core's switches as the hour remembers it from one hour to
+/// the next, so the switch that carries core past it is charged to it
+/// whether that switch lands before its file goes or within the hour
+/// after.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hold {
+    pub hold: CoreHold,
+    /// When the hour first found its file gone, in seconds, or none while
+    /// it stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifted: Option<i64>,
+    /// Whether a switch's median has been charged to it, so no later
+    /// switch is.
+    #[serde(default)]
+    pub carried: bool,
+}
+
+impl Hold {
+    /// A hold standing now.
+    #[must_use]
+    pub fn standing(hold: CoreHold) -> Self {
+        Self {
+            hold,
+            lifted: None,
+            carried: false,
+        }
+    }
+
+    /// Whether a card drawn at `at` may still hold merges it kept back:
+    /// while it stands, and for `LIFTED_FOR` past its lift.
+    #[must_use]
+    pub fn applies(&self, at: i64) -> bool {
+        self.lifted.is_none_or(|lifted| at - lifted <= LIFTED_FOR)
+    }
+}
+
+/// Whole minutes in `seconds`, none when it is negative.
+fn minutes(seconds: i64) -> f64 {
+    f64::from(i32::try_from((seconds / 60).max(0)).unwrap_or(i32::MAX))
 }
 
 /// How long a card stays the truth: three of the tick's five-minute runs.
@@ -129,29 +177,9 @@ fn card_number(line: &str, after: &str) -> Option<f64> {
     rest[..end].parse().ok()
 }
 
-/// Merge to on from the card, as a measure owned by `owner`: the card's
-/// median where a switch landed in its hour, else the median of the merges
-/// not on yet, each at its wait so far, which each has taken at least; so
-/// an hour with no switch reads its waits rather than nothing. The three
-/// longest waits are named behind it either way.
-///
-/// A `hold` on core's switches is charged to its holder, not to `owner`,
-/// as [`HELD_BY_A_HOLD`]: while one stands, each wait's minutes since it
-/// began are held, and merge to on reads only the rest. Where the switch
-/// that ended one landed in the hour, the card's median is of merges that
-/// hold kept back, so it is the holder's, and merge to on reads the waits
-/// still left. From 04:47 to past 08:00 on 4 December core was held at
-/// 48cbfcc2 until mycelium's lock relanded, and merge to on read 75
-/// against 18, asked of the net's owner, whose train had merged on time.
-#[must_use]
-pub fn merge_to_on(card: &str, owner: &str, hold: Hold<'_>, now: i64) -> Vec<Measure> {
-    let label = "Merge to on";
-    let Some(line) = card.lines().find(|line| line.starts_with(label)) else {
-        return Vec::new();
-    };
-    let Some(target) = card_number(line, "target median ") else {
-        return Vec::new();
-    };
+/// The merges the card names not on yet, each by its number and its wait
+/// so far in minutes, longest first.
+fn waits(card: &str) -> Vec<(&str, f64)> {
     // The card prints `#4534 2 min, #4533 14 min, ...`, shortest first.
     let mut waits: Vec<(&str, f64)> = card
         .lines()
@@ -164,35 +192,68 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Hold<'_>, now: i64) -> Vec<Mea
         })
         .collect();
     waits.sort_by(|a, b| b.1.total_cmp(&a.1));
-    // Each wait's minutes since a standing hold began are the holder's.
-    let held_for = match hold {
-        Hold::Standing(hold) => hold.since_at().map_or(0.0, |since| {
-            f64::from(i32::try_from((now - since) / 60).unwrap_or(i32::MAX).max(0))
-        }),
-        Hold::None | Hold::Ended(_) => 0.0,
+    waits
+}
+
+/// Merge to on from the card, as a measure owned by `owner`: the card's
+/// median where a switch landed in its hour, else the median of the merges
+/// not on yet, each at its wait so far, which each has taken at least; so
+/// an hour with no switch reads its waits rather than nothing. The three
+/// longest waits are named behind it either way.
+///
+/// A `hold` on core's switches, while it applies to the card drawn at
+/// `at`, is charged to its holder, not to `owner`, as [`HELD_BY_A_HOLD`]:
+/// each wait's minutes between the hold's start and its lift are held,
+/// and merge to on reads only the rest. The first switch the card shows
+/// while it applies is the one that carried core past it, so its median
+/// is the holder's too, once; it may take in merges made after the lift
+/// within the card's hour. From 04:47 to past 08:00 on 4 December core
+/// was held at 48cbfcc2 until mycelium's lock relanded, and merge to on
+/// read 75 against 18, asked of the net's owner, whose train had merged
+/// on time.
+#[must_use]
+pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec<Measure> {
+    let label = "Merge to on";
+    let Some(line) = card.lines().find(|line| line.starts_with(label)) else {
+        return Vec::new();
     };
-    let kept_back: Vec<(&str, f64)> = waits.iter().map(|(pr, m)| (*pr, m.min(held_for))).collect();
+    let Some(target) = card_number(line, "target median ") else {
+        return Vec::new();
+    };
+    let waits = waits(card);
+    let hold = hold.filter(|hold| hold.applies(at));
+    // A wait runs from its merge to the card, and the hold from its start
+    // to its lift: the minutes the two share are the holder's.
+    let (since, lift) = hold
+        .and_then(|hold| Some((hold.hold.since_at()?, hold.lifted.unwrap_or(at))))
+        .map_or((0.0, 0.0), |(since, lifted)| {
+            (minutes(at - since), minutes(at - lifted))
+        });
+    let kept_back: Vec<(&str, f64)> = waits
+        .iter()
+        .map(|(pr, m)| (*pr, (m.min(since) - lift).max(0.0)))
+        .collect();
     let mut rest: Vec<(&str, f64)> = waits
         .iter()
-        .map(|(pr, m)| (*pr, m - m.min(held_for)))
+        .zip(&kept_back)
+        .map(|((pr, m), (_, share))| (*pr, m - share))
         .collect();
     rest.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let median_of = |waits: &[(&str, f64)]| {
-        let mut minutes: Vec<f64> = waits.iter().map(|(_, m)| *m).collect();
-        minutes.sort_by(f64::total_cmp);
-        median(&minutes)
+    let middle = |waits: &[(&str, f64)]| {
+        let mut sorted: Vec<f64> = waits.iter().map(|(_, m)| *m).collect();
+        sorted.sort_by(f64::total_cmp);
+        median(&sorted)
     };
-    let switched = card_median(card, label).map(|(median_on, _)| median_on);
+    let switched = card_median(card, label).map(|(switch, _)| switch);
     let (on, carried_held) = match (switched, hold) {
-        (Some(median_on), Hold::Ended(_)) => (None, Some(median_on)),
-        (Some(median_on), _) => (Some(median_on), None),
-        (None, _) => (None, None),
+        (Some(switch), Some(hold)) if !hold.carried => (None, Some(switch)),
+        (on, _) => (on, None),
     };
     let mut measures = Vec::new();
     let now_on = match on {
-        Some(median_on) => Some(median_on),
+        Some(switch) => Some(switch),
         None if rest.is_empty() => None,
-        None => Some(median_of(&rest)),
+        None => Some(middle(&rest)),
     };
     if let Some(now_on) = now_on {
         measures.push(Measure {
@@ -211,26 +272,30 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Hold<'_>, now: i64) -> Vec<Mea
                 .collect(),
         });
     }
+    let mut most_held: Vec<(&str, f64)> = kept_back
+        .iter()
+        .copied()
+        .filter(|(_, share)| *share > 0.0)
+        .collect();
     let holder = match hold {
-        Hold::Standing(hold) if held_for > 0.0 && !waits.is_empty() => hold,
-        Hold::Ended(hold) if carried_held.is_some() => hold,
+        Some(hold) if carried_held.is_some() || !most_held.is_empty() => &hold.hold,
         _ => return measures,
     };
-    // Only a standing hold's waits are split; the switch ending one is
-    // charged its median whole.
-    let mut most_held = if carried_held.is_some() {
-        Vec::new()
-    } else {
-        kept_back.clone()
-    };
     most_held.sort_by(|a, b| b.1.total_cmp(&a.1));
+    // Merge to on's owner sees what was moved off it, and to whom.
+    if let Some(on) = measures.first_mut() {
+        on.behind.push(format!(
+            "less what {}'s hold kept back, charged to them as {HELD_BY_A_HOLD}",
+            holder.by
+        ));
+    }
     measures.push(Measure {
         key: HELD_BY_A_HOLD.to_owned(),
         class: Class::Ship,
         says: "median minutes merges not on yet waited while a switch hold stood, or those \
-               the switch ending one carried"
+               of the switch carrying core past it"
             .to_owned(),
-        now: carried_held.unwrap_or_else(|| median_of(&kept_back)),
+        now: carried_held.unwrap_or_else(|| middle(&most_held)),
         target: Some(target),
         owner: holder.by.clone(),
         behind: std::iter::once(holder.said())

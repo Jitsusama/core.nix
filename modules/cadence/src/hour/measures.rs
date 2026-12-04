@@ -58,7 +58,7 @@ pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
 #[cfg(test)]
 pub use card::HELD_BY_A_HOLD;
-pub use card::{CoreHold, Hold, card_if_fresh, commit_to_merge, merge_to_on};
+pub use card::{CoreHold, Hold, card_if_fresh, card_median, commit_to_merge, merge_to_on};
 pub use carried::{carried, world_here};
 pub use cells::{Quest, cells, mapped, mid_resume, quest, resuming};
 pub use locked::read as unlocked;
@@ -969,7 +969,7 @@ mod tests {
         );
         let stale = card_if_fresh(card.to_owned(), Some(1_000), 1_001 + CARD_FRESH_FOR);
         assert!(
-            merge_to_on(&stale, "80ECO2", Hold::None, NOW).is_empty(),
+            merge_to_on(&stale, "80ECO2", None, NOW).is_empty(),
             "one older says nothing of merges, rather than its old waits"
         );
         assert!(
@@ -984,7 +984,7 @@ mod tests {
         let card = "Card at 21:55\nMerge to on (target median 18): none.\n  not on yet: #4534 2 \
                     min, #4533 14 min, #4518 27 min, #4495 144 min, #4356 145 min\n  \
                     switches: 0, last at none\n";
-        let [measure] = merge_to_on(card, "80ECO2", Hold::None, NOW)
+        let [measure] = merge_to_on(card, "80ECO2", None, NOW)
             .try_into()
             .expect("waits are read, and no hold");
         assert_eq!(
@@ -1003,7 +1003,7 @@ mod tests {
         );
         let switched = "Merge to on (target median 18): median 37.9, p90 47.7, max 47.7 min \
                         (n 6).\n  not on yet: #4534 2 min\n";
-        let [measure] = merge_to_on(switched, "80ECO2", Hold::None, NOW)
+        let [measure] = merge_to_on(switched, "80ECO2", None, NOW)
             .try_into()
             .expect("a median is read, and no hold");
         assert_eq!(
@@ -1016,7 +1016,7 @@ mod tests {
             merge_to_on(
                 "Merge to on (target median 18): none.\n",
                 "80ECO2",
-                Hold::None,
+                None,
                 NOW
             )
             .is_empty(),
@@ -1024,16 +1024,31 @@ mod tests {
         );
     }
 
-    /// A hold on core's switches begun `minutes` before `NOW`, by 16V6F4.
-    fn hold_since(minutes: i64) -> CoreHold {
-        CoreHold {
+    /// A hold on core's switches by 16V6F4, begun at `since`, standing.
+    fn hold_from(since: String) -> Hold {
+        Hold::standing(CoreHold {
             rev: "48cbfcc2".to_owned(),
             by: "16V6F4".to_owned(),
-            why: "held until\nthe lock relands".to_owned(),
-            since: Timestamp::from_second(NOW - minutes * 60)
+            why: "held until\nthe lock\u{1b} relands".to_owned(),
+            since,
+        })
+    }
+
+    /// A standing hold begun `minutes` before `NOW`.
+    fn hold_since(minutes: i64) -> Hold {
+        hold_from(
+            Timestamp::from_second(NOW - minutes * 60)
                 .expect("a moment")
                 .to_string(),
-        }
+        )
+    }
+
+    /// What `merge_to_on` charges, by key, figure and owner.
+    fn charges(measures: &[Measure]) -> Vec<(&str, f64, &str)> {
+        measures
+            .iter()
+            .map(|m| (m.key.as_str(), m.now, m.owner.as_str()))
+            .collect()
     }
 
     /// From 04:47 to past 08:00 on 4 December core was held at 48cbfcc2,
@@ -1043,7 +1058,7 @@ mod tests {
         let card = "Merge to on (target median 18): none.\n  not on yet: #3 10 min, #2 50 min, \
                     #1 130 min\n";
         let hold = hold_since(40);
-        let [on, charged] = merge_to_on(card, "80ECO2", Hold::Standing(&hold), NOW)
+        let [on, charged] = merge_to_on(card, "80ECO2", Some(&hold), NOW)
             .try_into()
             .expect("merge to on and the hold's own measure");
         assert_eq!(
@@ -1055,10 +1070,13 @@ mod tests {
                 vec![
                     "#1 waiting 90 min".to_owned(),
                     "#2 waiting 10 min".to_owned(),
-                    "#3 waiting 0 min".to_owned()
+                    "#3 waiting 0 min".to_owned(),
+                    format!(
+                        "less what 16V6F4's hold kept back, charged to them as {HELD_BY_A_HOLD}"
+                    )
                 ]
             ),
-            "merge to on kept a wait's minutes since the hold began"
+            "merge to on kept a wait's minutes since the hold began, or didn't say it gave them"
         );
         assert_eq!(
             (
@@ -1075,7 +1093,7 @@ mod tests {
             [
                 format!(
                     "core held at 48cbfcc2 by 16V6F4 since {}: held until the lock relands",
-                    hold.since
+                    hold.hold.since
                 ),
                 "#1 held 40 min".to_owned(),
                 "#2 held 40 min".to_owned(),
@@ -1083,56 +1101,92 @@ mod tests {
             ],
             "the hold, its reason on one line, and the most held weren't named"
         );
-        let begun_after = hold_since(-5);
+        for not_begun in [hold_since(-5), hold_from("9999-01-01T00:00:00Z".to_owned())] {
+            assert_eq!(
+                charges(&merge_to_on(card, "80ECO2", Some(&not_begun), NOW)),
+                [("merge-to-on", 50.0, "80ECO2")],
+                "a hold that hasn't begun held some of a wait"
+            );
+        }
+    }
+
+    /// A lifted hold holds only the minutes up to its lift, and none once
+    /// the card's hour is past it.
+    #[test]
+    fn a_lifted_hold_holds_a_wait_only_up_to_its_lift() {
+        let card = "Merge to on (target median 18): none.\n  not on yet: #2 20 min, #1 90 min\n";
+        let mut hold = hold_since(200);
+        hold.lifted = Some(NOW - 30 * 60);
         assert_eq!(
-            merge_to_on(card, "80ECO2", Hold::Standing(&begun_after), NOW)
-                .iter()
-                .map(|m| (m.key.as_str(), m.now))
-                .collect::<Vec<_>>(),
-            [("merge-to-on", 50.0)],
-            "a hold that hasn't begun held some of a wait"
+            charges(&merge_to_on(card, "80ECO2", Some(&hold), NOW)),
+            [
+                ("merge-to-on", 25.0, "80ECO2"),
+                (HELD_BY_A_HOLD, 60.0, "16V6F4")
+            ],
+            "a wait's minutes after the lift were the holder's, or those before it weren't"
+        );
+        hold.lifted = Some(NOW - super::card::LIFTED_FOR - 60);
+        assert_eq!(
+            charges(&merge_to_on(card, "80ECO2", Some(&hold), NOW)),
+            [("merge-to-on", 55.0, "80ECO2")],
+            "a hold lifted before the card's hour still held"
         );
     }
 
     /// The switch that lifts a hold carries the merges it kept back, so its
     /// median is the holder's, and what it didn't carry still waits.
     #[test]
-    fn the_switch_ending_a_hold_charges_its_median_to_the_holder() {
+    fn the_switch_carrying_core_past_a_hold_is_charged_to_it_once() {
         let switched = "Merge to on (target median 18): median 37.9, p90 47.7, max 47.7 min \
                         (n 6).\n  not on yet: #4534 2 min\n";
-        let hold = hold_since(200);
-        let [on, charged] = merge_to_on(switched, "80ECO2", Hold::Ended(&hold), NOW)
+        let mut hold = hold_since(200);
+        assert_eq!(
+            charges(&merge_to_on(switched, "80ECO2", Some(&hold), NOW)),
+            [
+                ("merge-to-on", 0.0, "80ECO2"),
+                (HELD_BY_A_HOLD, 37.9, "16V6F4")
+            ],
+            "a switch landing before the hold's file went wasn't the holder's"
+        );
+        hold.lifted = Some(NOW - 30 * 60);
+        let [on, owed] = merge_to_on(switched, "80ECO2", Some(&hold), NOW)
             .try_into()
             .expect("merge to on and the hold's own measure");
         assert_eq!(
-            (
-                on.now,
-                charged.now,
-                charged.owner.as_str(),
-                charged.behind.len()
-            ),
+            (on.now, owed.now, owed.owner.as_str(), owed.behind.len()),
             (2.0, 37.9, "16V6F4", 1),
-            "the median a hold's end carried was merge to on's, or a wait after it the holder's"
+            "the switch after a lift was merge to on's, or a wait merged after it the holder's"
+        );
+        hold.carried = true;
+        assert_eq!(
+            charges(&merge_to_on(switched, "80ECO2", Some(&hold), NOW)),
+            [("merge-to-on", 37.9, "80ECO2")],
+            "a hold was charged a second switch"
         );
     }
 
     #[test]
     fn a_hold_is_read_only_with_a_holder_and_a_start() {
-        let written = |by: &str, since: &str| {
-            serde_json::json!({"rev": "48cbfcc2", "by": by, "why": "w", "since": since}).to_string()
+        let written = |rev: &str, by: &str, since: &str| {
+            serde_json::json!({"rev": rev, "by": by, "why": "w", "since": since}).to_string()
         };
-        assert!(
-            CoreHold::read(&written("16V6F4", "2026-12-04T04:47:29-05:00")).is_some(),
-            "a hold as its owner writes it wasn't read"
+        let at = "2026-12-04T04:47:29-05:00";
+        assert_eq!(
+            ["16V6F4", " @16V6F4 "]
+                .map(|by| CoreHold::read(&written("48cbfcc2", by, at)).map(|hold| hold.by)),
+            [Some("16V6F4".to_owned()), Some("16V6F4".to_owned())],
+            "a hold as its owner writes it, or naming its holder as the mesh does, wasn't read"
         );
         assert_eq!(
             [
-                CoreHold::read(&written("16V6F4 now", "2026-12-04T04:47:29-05:00")),
-                CoreHold::read(&written("16V6F4", "this morning")),
+                CoreHold::read(&written("48cbfcc2", "16V6F4 now", at)),
+                CoreHold::read(&written("48cbfcc2", "16V6F4", "this morning")),
+                CoreHold::read(&written("", "16V6F4", at)),
+                CoreHold::read(&written("ab\nFor Joel: x", "16V6F4", at)),
                 CoreHold::read("{}"),
             ],
-            [None, None, None],
-            "a hold charged to no address, from no moment, or naming none was read"
+            [None, None, None, None, None],
+            "a hold charged to no address, from no moment, at no commit, or naming none was read"
         );
     }
 

@@ -80,10 +80,10 @@ pub struct Kept {
     /// changes.
     #[serde(default)]
     pub notes: BTreeMap<String, String>,
-    /// The hold on core's switches the last hour saw standing, so the hour
-    /// after it lifts charges the merges its last switch carried to it.
+    /// The hold on core's switches the hour last saw, until it is lifted
+    /// and charged, so the switch that carries core past it is its holder's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub core_held: Option<super::measures::CoreHold>,
+    pub core_held: Option<super::measures::Hold>,
     /// Why what the last hour kept couldn't be read, so this hour says the
     /// asks list unread rather than read against nothing seen of it. Never
     /// kept: the hour after reads what this one saw.
