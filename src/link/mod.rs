@@ -10916,11 +10916,26 @@ mod tests {
             },
             None,
         );
-        let (large, small) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
-        let after = recent(0, "SAK9FZ", 3);
-        let message = |id: &str, text: String| Frame::Message {
-            id: id.to_owned(),
-            body: json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text}),
+        let (large, most) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let (standing, after) = (recent(0, "SAK9FZ", 3), recent(0, "SAK9FZ", 4));
+        // Our round on #795 (F34): each is as many bytes as it is
+        // written, to the byte, with what a count by characters or by
+        // its text alone would get wrong: a quote and a line's end, each
+        // written as two, a letter of two bytes, and a part within it.
+        let message = |id: &str, bytes: usize| {
+            let body = |text: String| {
+                json!({
+                    "id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text,
+                    "quoted": {"said": "a \"na\u{ef}ve\"\nword"},
+                })
+            };
+            let written = |body: &Value| serde_json::to_string(body).map_or(0, |all| all.len());
+            let body = body("x".repeat(bytes - written(&body(String::new()))));
+            assert_eq!(written(&body), bytes, "the body is as large as asked");
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
         };
         says(
             &mut far_writing,
@@ -10930,21 +10945,93 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
-                message(&large, "x".repeat(64 * 1024)),
-                message(&small, "x".repeat(60 * 1024)),
+                message(&large, 65537),
+                message(&most, 65536),
+            ],
+        )
+        .await;
+        // F33: it is let go as it comes, before any presence is said,
+        // rather than held until it would be taken, and the log says
+        // so in a line no longer than a line.
+        let line = said_holding("more than the 65536 bytes").await;
+        assert!(line.contains(&large), "it names the one let go: {line}");
+        assert!(line.len() < 400, "it says what was too large whole: {line}");
+        // F39: only one that waits is bounded, so one as large from a
+        // session that stands is taken as it was.
+        says(
+            &mut far_writing,
+            &[
                 present("sak9fz"),
-                message(&after, "done".to_owned()),
+                message(&standing, 65537),
+                message(&after, 300),
             ],
         )
         .await;
         until(&skiff, |store| store.message(&after).is_some()).await;
         assert!(
-            skiff.message(&small).is_some(),
-            "one within the bound didn't wait for its presence"
+            skiff.message(&most).is_some(),
+            "one of just the bound didn't wait for its presence"
         );
         assert!(
             skiff.message(&large).is_none(),
-            "one past the bound waited for its presence"
+            "one a byte past the bound waited for its presence"
+        );
+        assert!(
+            skiff.message(&standing).is_some(),
+            "one past the bound from a session that stands isn't taken"
+        );
+    }
+
+    // Our round on #795 (F32): a frame's id has no bound of its own and
+    // only the body was measured, so a small body under an id of any
+    // size still waited, and the bound by size bounded nothing. One
+    // whose body doesn't name its id is refused as it is taken, so it
+    // never waits, and the body's bound is the id's too.
+    #[tokio::test]
+    async fn a_workers_message_under_an_id_its_body_doesnt_name_never_waits() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (long, waits) = ("m".repeat(70 * 1024), recent(0, "SAK9FZ", 1));
+        let message = |id: &str, body: Value| Frame::Message {
+            id: id.to_owned(),
+            body,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(
+                    &long,
+                    json!({"from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"}),
+                ),
+                message(
+                    &waits,
+                    json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "go"}),
+                ),
+            ],
+        )
+        .await;
+        let line = said_holding("isn't the id its body names").await;
+        assert!(line.len() < 400, "it says the id whole: {line}");
+        // The link ends naming what waited: the one whose body names it,
+        // alone.
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let line = said_holding("of its messages waiting for a presence").await;
+        assert!(
+            line.contains("with 1 of") && line.contains(&waits),
+            "what waited as the link ended: {line}"
         );
     }
 
@@ -11142,6 +11229,9 @@ mod tests {
         )
         .await;
         until(&skiff, |store| store.message(&after).is_some()).await;
+        // Our round on #795 (F35): the store would keep the first by
+        // itself, so what the link says of it is what pins the link.
+        said_holding(&format!("said {written} again")).await;
         assert!(
             skiff.message(&plain).is_some(),
             "one that waited isn't taken as its presence comes"
