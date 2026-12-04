@@ -79,17 +79,23 @@ SLOWEST_BUILDER = 1.5
 # The file a guest's memory lies in, as QEMU's memory backend names it and the builder's
 # numa_maps prints it; the names of its other files, its screen's among them, differ.
 GUEST_MEMORY = "/memfd:memory-backend-memfd"
-# The policy numa_maps prints for memory given none, which a balancing builder may move.
-UNPLACED = "default"
+# What numa_maps prints for the policy the area's machine asks of QEMU, node 0 preferred, as an
+# older kernel words it and as one that can prefer several nodes does. Anything else fails,
+# the default among it, and so does the policy of the task that started QEMU, which the kernel
+# prints for a mapping that has none of its own.
+PLACED = ("prefer:0", "prefer (many):0")
 # A count of pages on one of the builder's nodes, among a numa_maps line's fields.
-ON_A_NODE = re.compile(r"\bN\d+=(\d+)")
+ON_A_NODE = re.compile(r"\b(N\d+)=(\d+)")
 
 
 class Mapped(NamedTuple):
-    """A mapping of a guest's memory: the builder's policy for it, and the pages it holds."""
+    """A mapping of a guest's memory: the builder's policy for it, and its pages by node.
+
+    The nodes are kept apart, so a run's log shows memory that spilt past a full node 0.
+    """
 
     policy: str
-    pages: int
+    pages: dict[str, int]
 
 
 def guest_memory(maps: str) -> list[Mapped]:
@@ -105,8 +111,8 @@ def guest_memory(maps: str) -> list[Mapped]:
     mapped: list[Mapped] = []
     for line in maps.split("\n"):
         head, found, fields = line.partition(f" file={GUEST_MEMORY}")
-        pages = sum(int(count) for count in ON_A_NODE.findall(fields))
-        if found and pages:
+        pages = {node: int(count) for node, count in ON_A_NODE.findall(fields)}
+        if found and any(pages.values()):
             mapped.append(Mapped(head.partition(" ")[2], pages))
     return mapped
 
@@ -164,13 +170,23 @@ def balancing(proc: Path) -> str:
         return "unreadable"
 
 
-def unplaced(mapped: dict[str, list[Mapped]]) -> dict[str, list[Mapped]]:
-    """Give the processes mapping memory of the guest's under no policy, with all they map."""
-    return {
+def misplaced(mapped: dict[str, list[Mapped]]) -> str | None:
+    """Say what's wrong with where a VM's memory lies, or nothing when all of it is placed.
+
+    No memory found is wrong too, since a builder that says nothing, or a QEMU that names its
+    memory otherwise, has shown no policy. A process is named with all it maps when any of it
+    is under another policy than the one asked for.
+    """
+    if not mapped:
+        return "the builder's numa_maps show none of the VM's processes holding its memory"
+    wrong = {
         process: found
         for process, found in mapped.items()
-        if any(mapping.policy == UNPLACED for mapping in found)
+        if any(mapping.policy not in PLACED for mapping in found)
     }
+    if wrong:
+        return f"the machine's memory isn't under the policy asked for, {PLACED[0]}: {wrong}"
+    return None
 
 
 def builders_share(under: tuple[int, int], frozen: tuple[int, int]) -> float | None:

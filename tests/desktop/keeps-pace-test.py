@@ -16,7 +16,6 @@ from keeps_pace import (
     LOOPED,
     PROCESSORS,
     SLOWEST_BUILDER,
-    UNPLACED,
     Gauge,
     Ledger,
     Mapped,
@@ -27,10 +26,10 @@ from keeps_pace import (
     holdable,
     looped,
     memory_of,
+    misplaced,
     started_by,
     stretched_bar,
     ticks,
-    unplaced,
 )
 
 if TYPE_CHECKING:
@@ -70,8 +69,8 @@ SLOW_LOOPS = (156.0, 122.0, 145.0, 109.0, 240.0, 171.0, 127.0)
 SLOWED = 145 / BUILDER_LOOP
 # What a builder of two nodes said of QEMU's mappings on 4 December, in /proc/<pid>/numa_maps:
 # the area's memory under its policy, beside nixpkgs' backend, which QEMU maps and never uses.
-PLACED = "prefer (many):0"
-PLACED_PAGES = 666953
+PREFERRED = "prefer (many):0"
+PLACED_PAGES = {"N0": 666953}
 UNUSED_BACKEND = "7ffee7fff000 default file=/memfd:memory-backend-memfd\\040(deleted)"
 PLACED_MAPS = (
     "7ffde7ffe000 prefer (many):0 file=/memfd:memory-backend-memfd\\040(deleted) dirty=666953"
@@ -79,7 +78,8 @@ PLACED_MAPS = (
     f"{UNUSED_BACKEND}\n"
 )
 # And the same machine's with no policy named, nine of its pages on the second node.
-UNPLACED_PAGES = 659539 + 9
+UNPLACED = "default"
+UNPLACED_PAGES = {"N0": 659539, "N1": 9}
 UNPLACED_MAPS = (
     "7ffee7fff000 default file=/memfd:memory-backend-memfd\\040(deleted) dirty=659548"
     " mapmax=4 active=0 N0=659539 N1=9 kernelpagesize_kB=4\n"
@@ -97,7 +97,7 @@ FLAGGED_MAPS = (
     "7ffde7ffe000 bind=static:0 file=/memfd:memory-backend-memfd\\040(deleted) dirty=5 N0=5\n"
 )
 # The virtiofsd beside it, which maps the same file and so reads under the same policy.
-SERVED_PAGES = 276347
+SERVED_PAGES = {"N0": 276347}
 SERVED_MAPS = (
     "7ffee8000000 prefer (many):0 file=/memfd:memory-backend-memfd\\040(deleted) dirty=276347"
     " mapmax=4 active=0 N0=276347 kernelpagesize_kB=4\n"
@@ -370,7 +370,7 @@ def test_the_ledger_says_no_share_for_a_turn_it_never_counted() -> None:
 def test_a_guests_memory_says_its_policy_and_its_pages() -> None:
     """The machine's memory under its policy reads as that policy, with every page it holds."""
     mapped = guest_memory(PLACED_MAPS)
-    assert mapped == [Mapped(PLACED, PLACED_PAGES)], f"placed memory read as {mapped}"
+    assert mapped == [Mapped(PREFERRED, PLACED_PAGES)], f"placed memory read as {mapped}"
 
 
 def test_memory_given_no_policy_reads_as_unplaced() -> None:
@@ -394,7 +394,7 @@ def test_a_process_mapping_none_of_a_guests_memory_gives_none() -> None:
 def test_a_policy_with_a_flag_is_read_whole() -> None:
     """A policy printed with an equals sign of its own is kept up to the file, not cut at it."""
     mapped = guest_memory(FLAGGED_MAPS)
-    assert mapped == [Mapped("bind=static:0", 5)], f"a flagged policy read as {mapped}"
+    assert mapped == [Mapped("bind=static:0", {"N0": 5})], f"a flagged policy read as {mapped}"
 
 
 def planted(proc: Path, pid: int, name: str, parent: int) -> Path:
@@ -434,19 +434,52 @@ def test_a_vms_memory_is_read_from_each_process_mapping_it(proc: Path) -> None:
     """Each process mapping the guest's memory says its policy; one mapping none isn't named."""
     mapped = memory_of(proc, STARTER)
     assert mapped == {
-        f"qemu-system-x86 ({QEMU})": [Mapped(PLACED, PLACED_PAGES)],
-        f"virtiofsd ({SERVER})": [Mapped(PLACED, SERVED_PAGES)],
+        f"qemu-system-x86 ({QEMU})": [Mapped(PREFERRED, PLACED_PAGES)],
+        f"virtiofsd ({SERVER})": [Mapped(PREFERRED, SERVED_PAGES)],
     }, f"the VM's memory read as {mapped}"
-    assert unplaced(mapped) == {}, f"placed memory read as unplaced: {unplaced(mapped)}"
+    wrong = misplaced(mapped)
+    assert wrong is None, f"memory under the policy asked for was faulted: {wrong}"
 
 
 def test_memory_under_no_policy_names_the_process_mapping_it(proc: Path) -> None:
-    """A VM whose memory was given no policy is named, as the test must fail on one."""
+    """A VM whose memory was given no policy is faulted by its process and what it maps."""
     mapped = memory_of(proc, STRANGER)
-    loose = unplaced(mapped)
-    assert loose == {f"qemu-system-x86 ({STRANGER})": [Mapped(UNPLACED, UNPLACED_PAGES)]}, (
-        f"memory under no policy read as {loose}, of {mapped}"
+    wrong = misplaced(mapped)
+    named = f"{{'qemu-system-x86 ({STRANGER})': [{Mapped(UNPLACED, UNPLACED_PAGES)!r}]}}"
+    assert wrong == f"the machine's memory isn't under the policy asked for, prefer:0: {named}", (
+        f"memory under no policy was said as {wrong!r}, of {mapped}"
     )
+
+
+def test_each_wording_of_the_policy_asked_for_passes() -> None:
+    """An older kernel's prefer:0 and a newer one's prefer (many):0 are both the policy."""
+    for worded in ("prefer:0", PREFERRED):
+        wrong = misplaced({"qemu": [Mapped(worded, PLACED_PAGES)]})
+        assert wrong is None, f"the policy worded {worded!r} was faulted: {wrong}"
+
+
+def test_any_other_policy_is_faulted() -> None:
+    """Another node, a policy balancing may move, the starter's own and no word all fail."""
+    for worded in ("prefer:1", "bind=balancing:0", "interleave:0-1", ""):
+        wrong = misplaced({"qemu": [Mapped(worded, PLACED_PAGES)]})
+        assert wrong, f"memory under {worded!r} wasn't faulted"
+
+
+def test_one_mapping_misplaced_beside_one_placed_is_faulted() -> None:
+    """A process holding pages under the policy and others under none is named with both."""
+    both = [Mapped(PREFERRED, PLACED_PAGES), Mapped(UNPLACED, UNPLACED_PAGES)]
+    wrong = misplaced({"qemu": both, "virtiofsd": [Mapped(PREFERRED, SERVED_PAGES)]})
+    assert wrong, "a mapping under no policy beside a placed one wasn't faulted"
+    assert "'qemu'" in wrong, f"the process holding both wasn't named: {wrong}"
+    assert "virtiofsd" not in wrong, f"a process holding placed memory alone was named: {wrong}"
+
+
+def test_no_memory_found_is_faulted() -> None:
+    """Nothing read is no policy shown, so it fails rather than passing with nothing wrong."""
+    wrong = misplaced({})
+    assert wrong == (
+        "the builder's numa_maps show none of the VM's processes holding its memory"
+    ), f"no memory found was said as {wrong!r}"
 
 
 def test_a_builder_saying_nothing_of_nodes_gives_no_memory(proc: Path) -> None:

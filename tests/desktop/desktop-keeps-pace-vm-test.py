@@ -7,9 +7,9 @@ it, both on the machine's one clock. Keys come in turns with the load running an
 those under load are held against the others, so the builder's own load slows both alike, and
 each test says how much of its time the guest counted stolen in each turn, which a last test
 proves it can count, and how long a fixed loop took as each turn ended, so a run that fails
-shows whether the builder took the time or ran slow. Neither shows a builder that moves
-the guest's memory between its nodes, so a first test fails unless the builder says the
-machine's is under a policy that keeps it there. That text a program types at once is
+shows whether the builder took the time or ran slow. Neither shows what a builder
+moving the guest's memory costs it, so a first test, and each load as it starts, fails unless
+the builder says the machine's lies under the policy asked for. That text a program types at once is
 searched once, and a Return among it acts on what it found, is proven on a nested niri, in
 modules/quickshell/tests/launcher-on-niri-test.py. Long because its keys, steps and openings
 are each timed against the same loaded desktop, and a split would boot it again.
@@ -51,9 +51,9 @@ from keeps_pace import (
     holdable,
     looped,
     memory_of,
+    misplaced,
     started_by,
     stretched_bar,
-    unplaced,
 )
 
 if TYPE_CHECKING:
@@ -249,6 +249,7 @@ def keyboard(desktop: Desktop) -> Iterator[None]:
 @pytest.fixture
 def loaded(desktop: Desktop) -> Iterator[None]:
     """Load every core in jobs.slice and in build.slice, as agents and builds do, until done."""
+    placed(desktop)
     machine = desktop.machine
     # The share the builder splits between the VM's processors is read as at most their count.
     processors = int(machine.succeed("nproc --all").strip())
@@ -771,23 +772,24 @@ def slowed_drawers(drawn: dict[bool, dict[str, list[Drawn]]]) -> list[str]:
     return slowed
 
 
-def test_the_builder_keeps_the_machines_memory_where_it_lies(desktop: Desktop) -> None:
-    """The builder says the machine's memory is under a policy, which its balancing leaves be.
+def placed(desktop: Desktop) -> None:
+    """Fail unless the builder says the machine's memory lies under the policy asked for it.
 
-    Without one a builder balancing memory between its nodes slowed the guest at random, as no
-    count of the guest's sees (keeps_pace.py). First, so a machine that lost its policy fails
-    as that, rather than as a slow launcher or not at all.
+    Without it the timed turns ran long at random on a builder of two nodes (keeps_pace.py).
+    Asked as each load starts too, so a subtest run by name fails as this, not as a slow key.
     """
     started = desktop.machine.pid
     assert started, "the VM has no process whose memory to read"
     mapped = memory_of(Path("/proc"), started)
-    print(
-        "the builder's policy for the machine's memory and the pages under it, by process:"
-        f" {mapped}, its kernel.numa_balancing {balancing(Path('/proc'))}"
-    )
-    assert mapped, "the builder's numa_maps show none of the VM's processes holding its memory"
-    loose = unplaced(mapped)
-    assert not loose, f"the machine's memory has no policy, so a builder may move it: {loose}"
+    turned = f"its kernel.numa_balancing {balancing(Path('/proc'))}"
+    print(f"the builder's policy for the machine's memory, its pages by node: {mapped}, {turned}")
+    wrong = misplaced(mapped)
+    assert not wrong, wrong
+
+
+def test_the_builder_keeps_the_machines_memory_under_its_policy(desktop: Desktop) -> None:
+    """The builder says the machine's memory is under the policy asked for, on node 0 first."""
+    placed(desktop)
 
 
 @pytest.fixture
