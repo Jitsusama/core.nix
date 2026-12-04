@@ -57,6 +57,47 @@ const GRACE: Duration = Duration::from_secs(5);
 /// call of his that began meanwhile at most 20 s more of the test's load.
 pub const UNSURE: usize = 3;
 
+/// The file in Joel's runtime folder that names this run's process while
+/// its media flows, so jobs-sorter brakes builds and jobs for it as for a
+/// call of his, though its door holds and paces nothing for it
+/// (modules/slices/jobs-sorter's src/calls.rs, `--test-call`).
+/// The figures are then what his calls see of the machine: PipeWire hears
+/// no microphone in this call, since both Chromiums use their own fakes.
+/// Named apart from the run's `call-under-load-` folders, which a sweep
+/// takes.
+pub const HELD_AS_A_CALL: &str = "test-call";
+
+/// The test call held as a call from its offer until it ends, however it
+/// ends: the file is taken away as this drops.
+struct Held(PathBuf);
+
+impl Held {
+    /// Names this process in `runtime`'s file, written whole through a
+    /// rename so the sorter never reads half of it. A file that can't be
+    /// written leaves the call unbraked, which is said and not a fault:
+    /// its figures are still a call's, only under more load.
+    fn on(runtime: &Path) -> Held {
+        let file = runtime.join(HELD_AS_A_CALL);
+        let new = runtime.join(format!("{HELD_AS_A_CALL}.new"));
+        let written = fs::write(&new, format!("{}\n", std::process::id()))
+            .and_then(|()| fs::rename(&new, &file));
+        if let Err(error) = written {
+            eprintln!(
+                "call-under-load: couldn't write {}, so builds and jobs aren't braked for this \
+                 call: {error}",
+                file.display()
+            );
+        }
+        Held(file)
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
 /// The folders Chrome maps writable and keeps writing, kept in memory and
 /// linked from the profile on disk, as Joel's own Chrome has them.
 const MAPPED: [&str; 4] = [
@@ -438,6 +479,9 @@ fn steps(
         browser.call("Page.navigate", json!({"url": url}), WAIT)?;
         loaded(browser, watch)?;
     }
+    // Held from the offer, which opens the fake camera and microphone, as
+    // a call of Joel's is from his microphone going on.
+    let _held = Held::on(folders.runtime);
     let offered = near.eval(&format!("offer({})", sends()), WAIT)?;
     fake(&offered, "near")?;
     watch.stop()?;

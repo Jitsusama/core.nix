@@ -175,6 +175,27 @@
       "Agents' sessions don't sit beside the apps: ${lib.concatStringsSep "; " broken}."
       (broken == [ ]);
 
+  # The hourly test call brakes builds and jobs as a call does only while
+  # the file it writes is the one the sorter reads. A name that differs
+  # would brake nothing, and nothing would say so: the test call would
+  # still run, measuring a machine none of Joel's calls sees.
+  the-test-call-brakes-as-a-call =
+    let
+      given = "${graphical.config.systemd.user.services.jobs-sorter.serviceConfig.ExecStart} ";
+      # Read a line at a time, since a regular expression's dot doesn't
+      # match a newline on every platform Nix runs on.
+      written = lib.concatMap (
+        line:
+        let
+          name = builtins.match ''pub const HELD_AS_A_CALL: &str = "([^"]+)";'' line;
+        in
+        if name == null then [ ] else name
+      ) (lib.splitString "\n" (builtins.readFile ../call-under-load/src/call.rs));
+    in
+    holds "the-test-call-brakes-as-a-call"
+      "The sorter doesn't read the file the test call writes: ${toString written} against ${given}"
+      (lib.length written == 1 && lib.hasInfix " --test-call %t/${lib.head written} " given);
+
   # Under every core's load, the processor's one power budget holds each
   # near the same clock, so one of Joel's threads ran no faster on a
   # performance core than on an efficient one. A machine that names its

@@ -59,6 +59,7 @@
 //! With `--door`, a new Nix evaluation or build under a cgroup waits while
 //! memory is short, and through a call `--calls`' pw-dump hears, as
 //! `src/door.rs` and `src/calls.rs` say why and how. Through such a call,
+//! or the hourly test call `--test-call` names,
 //! build.slice and jobs.slice are held to a quarter of the processors, as
 //! `src/brake.rs` says why and how, and through a call on another of the
 //! person's machines too, which `--calls-elsewhere`' mycelium hears, as
@@ -178,6 +179,8 @@ struct Settings {
     /// The slices whose wait on memory brings that ceiling down.
     spare: Vec<String>,
     calls: Option<PathBuf>,
+    /// Where the hourly test call names its process while it's on.
+    test_call: Option<PathBuf>,
     /// The folder of mycelium nodes' sockets, and the mycelium to ask them.
     calls_elsewhere: Option<(PathBuf, PathBuf)>,
     niri: Option<PathBuf>,
@@ -2975,40 +2978,7 @@ fn returned(
 
 fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure> {
     let wrongly = |why: &str| cli::wrongly("jobs-sorter", why);
-    let mut settings = Settings {
-        under: Vec::new(),
-        homes: Vec::new(),
-        keep: Vec::new(),
-        jobs: "jobs.slice/jobs.service".into(),
-        busy_ms: 500,
-        ticks: 2,
-        every: Duration::from_millis(1000),
-        split: Vec::new(),
-        no_real_time: Vec::new(),
-        quick: Vec::new(),
-        quick_names: Vec::new(),
-        by_quest: Vec::new(),
-        quests: None,
-        tiers: None,
-        parents: None,
-        tier_order: tiers::Order::default(),
-        background: None,
-        low_weight: 10,
-        weigh: Vec::new(),
-        revive: None,
-        orchestrators: None,
-        door: None,
-        ceiling: None,
-        spare: Vec::new(),
-        calls: None,
-        calls_elsewhere: None,
-        niri: None,
-        hosts: None,
-        conversations: None,
-        slots: None,
-        sessions: None,
-        sends: Vec::new(),
-    };
+    let mut settings = unset();
     while let Some(flag) = args.next() {
         let mut value = || {
             args.next()
@@ -3045,6 +3015,7 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
             "--calls" => settings.calls = Some(PathBuf::from(value()?)),
+            "--test-call" => settings.test_call = Some(PathBuf::from(value()?)),
             "--calls-elsewhere" => settings.calls_elsewhere = Some(elsewhere_from(&value()?)?),
             "--niri" => settings.niri = Some(PathBuf::from(value()?)),
             "--hosts" => settings.hosts = Some(value()?),
@@ -3075,6 +3046,45 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
     paired(settings)
 }
 
+/// The settings before any flag is read.
+fn unset() -> Settings {
+    Settings {
+        under: Vec::new(),
+        homes: Vec::new(),
+        keep: Vec::new(),
+        jobs: "jobs.slice/jobs.service".into(),
+        busy_ms: 500,
+        ticks: 2,
+        every: Duration::from_millis(1000),
+        split: Vec::new(),
+        no_real_time: Vec::new(),
+        quick: Vec::new(),
+        quick_names: Vec::new(),
+        by_quest: Vec::new(),
+        quests: None,
+        tiers: None,
+        parents: None,
+        tier_order: tiers::Order::default(),
+        background: None,
+        low_weight: 10,
+        weigh: Vec::new(),
+        revive: None,
+        orchestrators: None,
+        door: None,
+        ceiling: None,
+        spare: Vec::new(),
+        calls: None,
+        test_call: None,
+        calls_elsewhere: None,
+        niri: None,
+        hosts: None,
+        conversations: None,
+        slots: None,
+        sessions: None,
+        sends: Vec::new(),
+    }
+}
+
 /// The settings, refused when a flag is given without the one it needs.
 fn paired(settings: Settings) -> Result<Settings, Failure> {
     let wrongly = |why: &str| cli::wrongly("jobs-sorter", why);
@@ -3101,6 +3111,13 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
     {
         return Err(wrongly(
             "--conversations ranks a host's conversations' units beside --hosts, by --slots",
+        ));
+    }
+    // The test call is heard beside the calls pw-dump hears, and alone
+    // would brake nothing, unseen.
+    if settings.test_call.is_some() && settings.calls.is_none() {
+        return Err(wrongly(
+            "--test-call is heard beside --calls' pw-dump, and none is given",
         ));
     }
     // A ceiling that nothing's wait could bring down would only ever rise.
@@ -3170,7 +3187,8 @@ fn number<T: std::str::FromStr>(value: &str, what: &str) -> Result<T, Failure> {
 
 #[cfg(test)]
 mod settings_tests {
-    use super::settings;
+    use super::{braked_for, settings};
+    use std::path::Path;
 
     fn given(words: &str) -> Vec<String> {
         settings(words.split_whitespace().map(str::to_owned))
@@ -3218,6 +3236,38 @@ mod settings_tests {
         ] {
             assert!(parsed(wrong).is_err(), "{wrong} was taken");
         }
+    }
+
+    #[test]
+    fn the_test_calls_brake_is_said_as_its_own() {
+        assert_eq!(
+            braked_for(false, true, false),
+            "Braked builds and jobs, the hourly test call on"
+        );
+        assert_eq!(
+            braked_for(true, true, false),
+            "Braked builds and jobs, a call on",
+            "a call of Joel's beside the test call was said as the test call"
+        );
+        assert_eq!(
+            braked_for(false, false, false),
+            "Let go of builds and jobs, no call on"
+        );
+    }
+
+    #[test]
+    fn the_test_call_is_heard_only_beside_the_calls() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let got = parsed("--calls /bin/pw-dump --test-call /run/user/1000/test-call")
+            .expect("the test call beside the calls");
+        assert_eq!(
+            got.test_call.as_deref(),
+            Some(Path::new("/run/user/1000/test-call"))
+        );
+        assert!(
+            parsed("--test-call /run/user/1000/test-call").is_err(),
+            "the test call was taken with no calls to hear it beside"
+        );
     }
 
     #[test]
@@ -3700,7 +3750,7 @@ fn run(settings: &Settings) -> Result<(), String> {
 /// other machines, with the brake found where an earlier run left it
 /// under `root`, the account's manager's cgroup.
 fn doorway_from(settings: &Settings, root: &Path) -> Doorway {
-    let mut doorway = Doorway::new(settings.calls.as_deref());
+    let mut doorway = Doorway::new(settings.calls.as_deref(), settings.test_call.as_deref());
     doorway.elsewhere = settings
         .calls_elsewhere
         .as_ref()
@@ -3750,11 +3800,12 @@ enum CeilingRead {
 }
 
 impl Doorway {
-    /// A door that hears calls through `pw_dump`, when there's one.
-    fn new(pw_dump: Option<&Path>) -> Doorway {
+    /// A door that hears calls through `pw_dump`, when there's one, and
+    /// the hourly test call through `test_call`.
+    fn new(pw_dump: Option<&Path>, test_call: Option<&Path>) -> Doorway {
         Doorway {
             door: door::Door::default(),
-            calls: pw_dump.map(calls::Calls::follow),
+            calls: pw_dump.map(|pw_dump| calls::Calls::follow(pw_dump, test_call)),
             elsewhere: None,
             brake: brake::Brake::default(),
             ceiling: ceiling::Ceiling::default(),
@@ -3767,14 +3818,16 @@ impl Doorway {
 }
 
 /// Holds builds and jobs to a quarter of the processors while a call is
-/// on, here or on another of the person's machines (src/elsewhere.rs), and
-/// lets them go once it ends, as src/brake.rs says. A slice that
+/// on, here or on another of the person's machines (src/elsewhere.rs), or
+/// the hourly test call is (src/calls.rs), and lets them go once it ends,
+/// as src/brake.rs says. A slice that
 /// couldn't be set is tried again once it has waited, and one found let go
 /// mid-call is set again; `account` is the account's manager's cgroup.
 fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let now = std::time::Instant::now();
     let (here, there) = calling(doorway, now);
-    let calling = here || there;
+    let testing = doorway.calls.as_ref().is_some_and(calls::Calls::testing);
+    let calling = here || testing || there;
     let processors = std::thread::available_parallelism().map_or(1, usize::from);
     let lost = if calling {
         let read = |place| braked_cpu_max(place, account);
@@ -3827,16 +3880,22 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
         }
     }
     if doorway.brake.stands(calling) {
-        eprintln!(
-            "{}.",
-            if here {
-                "Braked builds and jobs, a call on"
-            } else if there {
-                "Braked builds and jobs, a call on another machine"
-            } else {
-                "Let go of builds and jobs, no call on"
-            }
-        );
+        eprintln!("{}.", braked_for(here, testing, there));
+    }
+}
+
+/// What the journal says of the brake as it comes to stand, a call `here`,
+/// the hourly test call `testing` or a call `there` on, so a test call's
+/// brake is never read as one of Joel's calls.
+fn braked_for(here: bool, testing: bool, there: bool) -> &'static str {
+    if here {
+        "Braked builds and jobs, a call on"
+    } else if there {
+        "Braked builds and jobs, a call on another machine"
+    } else if testing {
+        "Braked builds and jobs, the hourly test call on"
+    } else {
+        "Let go of builds and jobs, no call on"
     }
 }
 
@@ -4929,6 +4988,7 @@ mod tests {
             ceiling: None,
             spare: Vec::new(),
             calls: None,
+            test_call: None,
             calls_elsewhere: None,
             niri: None,
             hosts: None,
