@@ -785,6 +785,42 @@ fn a_measure_of_what_holds_the_disks_journals_what_it_read() {
     }
 }
 
+#[test]
+fn a_guard_started_again_measures_what_holds_the_disks_only_when_one_is_due() {
+    // On 3 December each switch's restart measured anew, reading 24 to 34
+    // GB over 12 to 30 minutes with the person at the desk. Nothing to
+    // clear, since a clear measures again at once.
+    let home = Home::new();
+    let config = home.config("100%", "100%");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut at = 0.0;
+    {
+        let mut guard = home.guard(config.clone());
+        while walks(&home, "holders").is_empty() && std::time::Instant::now() < deadline {
+            guard.step(&tick_at(at), &CALM).unwrap();
+            at += 5.0;
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+    assert_eq!(
+        walks(&home, "holders").len(),
+        1,
+        "the first guard didn't measure"
+    );
+    let mut guard = home.guard(config);
+    for _ in 0..5 {
+        guard.step(&tick_at(at), &CALM).unwrap();
+        at += 5.0;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let walked = walks(&home, "holders");
+    assert_eq!(
+        walked.len(),
+        1,
+        "a guard started a minute after a measure measured again: {walked:?}"
+    );
+}
+
 /// Senses a disk and memory stalling half the time, as a machine building
 /// all day does.
 fn busy() -> Senses {

@@ -466,6 +466,16 @@ fn a_first_measure_is_due_at_once() {
 }
 
 #[test]
+fn a_measure_kept_from_ahead_of_now_is_due_at_once() {
+    // `last` began at 0.0, so a clock set back an hour reads it as an hour
+    // ahead, which would otherwise wait out that hour and the spacing.
+    assert!(
+        due(Some(&last()), -HOUR, &used(&[(1, 500 * GIB)])),
+        "a measure from ahead of now held the next"
+    );
+}
+
+#[test]
 fn no_measure_is_taken_within_half_an_hour_of_the_last_however_the_disk_moves() {
     assert!(
         !due(Some(&last()), 0.4 * HOUR, &used(&[(1, 600 * GIB)])),

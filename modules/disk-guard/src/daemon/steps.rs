@@ -127,7 +127,7 @@ impl Guard {
             uses: Arc::new(Mutex::new(uses)),
             uses_path,
             opens: None,
-            marks: crate::marks::Marks::default(),
+            marks: loaded(&state.join(crate::marks::FILE)),
             listening: Arc::new(AtomicBool::new(false)),
             min_free: None,
             home,
@@ -143,7 +143,6 @@ impl Guard {
             remeasure: false,
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
-            began: None,
         })
     }
 
@@ -337,6 +336,10 @@ impl Guard {
                 .clone();
             state::save(&self.uses_path, &uses)?;
             state::save(&self.answers_path, &self.answers)?;
+            // Only a head start, so one unsaved costs a walk, not the step.
+            if let Err(error) = state::save(&self.state().join(crate::marks::FILE), &self.marks) {
+                say!("disk-guard: keeping the marks' targets: {error}");
+            }
             self.saved_at = Some(tick.wall);
         }
         self.write_status(tick.wall)

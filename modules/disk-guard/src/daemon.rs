@@ -359,9 +359,6 @@ pub struct Guard {
     /// The thread measuring them, while it does, giving how long it took
     /// and what it read from disk.
     measuring: Option<std::thread::JoinHandle<Walked>>,
-    /// When the last measure began, how full each disk was then, and how
-    /// long it took once it's done.
-    began: Option<crate::holders::LastMeasure>,
 }
 
 /// What holds the disks, as a thread of its own measured it.

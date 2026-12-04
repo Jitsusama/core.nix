@@ -103,10 +103,12 @@ impl Guard {
         {
             // Stamped when it began, as every other walk is, so it sorts
             // beside the pass it ran with rather than at this later step.
-            let at = self.began.as_mut().map_or(now, |began| {
+            let at = self.memory.holders_measured.as_mut().map_or(now, |began| {
                 began.took = walked.seconds;
                 began.at
             });
+            // Saved at this step, since how long it took spaces the next.
+            self.saved_at = None;
             self.journal_walk(at, "holders", walked, None);
         }
         let budget = self.config.budget;
@@ -126,15 +128,19 @@ impl Guard {
                 Some((*disk, space.total.saturating_sub(space.free)))
             })
             .collect();
-        if !pressed || !(self.remeasure || crate::holders::due(self.began.as_ref(), now, &used)) {
+        let last = self.memory.holders_measured.as_ref();
+        if !pressed || !(self.remeasure || crate::holders::due(last, now, &used)) {
             return;
         }
         self.remeasure = false;
-        self.began = Some(crate::holders::LastMeasure {
+        self.memory.holders_measured = Some(crate::holders::LastMeasure {
             at: now,
             used,
             took: 0.0,
         });
+        // Saved at this step, so a guard restarted while it measures
+        // doesn't measure again at once.
+        self.saved_at = None;
         let places = crate::holders::places(&self.config);
         let measured = Arc::clone(&self.measured);
         let state = self.state().to_owned();
