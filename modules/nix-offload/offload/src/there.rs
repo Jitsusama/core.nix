@@ -4620,6 +4620,19 @@ pub fn to_second(first: Option<f64>, second: &Second) -> bool {
     })
 }
 
+/// Whether a build goes to the second builder while the first's CPUs have
+/// room but its slots are all taken, so the build would wait there for a
+/// slot: on 3 December 20 to 25 runs shared a first that builds 16 at
+/// once, its tasks waiting for a CPU 4% of the time, while the second
+/// stood idle. One unlent is asked for, and one standing goes while its
+/// CPUs have room; one that can't be read keeps the build on the first.
+pub fn slots_spill(second: &Second) -> bool {
+    match second {
+        Second::Unlent => true,
+        Second::Stands(second) => second.is_some_and(|second| second < FULL),
+    }
+}
+
 /// Whether both lent builders are full, so what isn't a VM test may go
 /// to an idle VM builder: the first full and the second standing at least
 /// as full as [`FULL`]. One unlent is asked for instead, and one that
@@ -11477,6 +11490,26 @@ mod tests {
         );
         assert_eq!(spill_order(1).count(), 0, "a lone lane is kept for VM runs");
         assert_eq!(spill_order(0).count(), 0, "no lanes, no spill");
+    }
+
+    #[test]
+    fn a_first_with_every_slot_taken_spills_to_a_second_with_room() {
+        assert!(
+            slots_spill(&Second::Unlent),
+            "none stands, so one is asked for"
+        );
+        assert!(
+            slots_spill(&Second::Stands(Some(FULL - 1.0))),
+            "one standing with CPUs to spare takes it"
+        );
+        assert!(
+            !slots_spill(&Second::Stands(Some(FULL))),
+            "one as full keeps nothing better"
+        );
+        assert!(
+            !slots_spill(&Second::Stands(None)),
+            "one that can't be read keeps it on the first"
+        );
     }
 
     #[test]
