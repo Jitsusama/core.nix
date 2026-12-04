@@ -2633,12 +2633,12 @@ def test_return_on_a_piece_steps_into_its_place_with_the_card_up(shell: Shell) -
 
 
 def test_a_pieces_step_goes_into_its_place_as_return_does(shell: Shell) -> None:
-    """The right arrow then Return on Now's AI spend steps into Spend too, the card still up.
+    """Tab then Return on Now's AI spend steps into Spend too, the card still up.
 
     A way into a place is a move, not a setting: a setting's step leads with an act that does it
-    and closes, so marked as one the right arrow then Return shut the card (#8012's round).
+    and closes, so marked as one, Tab into its step then Return shut the card (#8012's round).
     """
-    said = into_spend_from_now(shell, ["right", "ret"])
+    said = into_spend_from_now(shell, ["tab", "ret"])
     assert "closing" not in said, f"its step shut the card to step into Spend: {said}"
 
 
