@@ -3823,12 +3823,12 @@ zone or the folder it begins in instead, the seed's `told`, a string,
 holds the same sentences, since a harness writes a seeded session's
 first words from the seed: it says them after the work, and one from
 before `told` leaves them out, as it leaves any key it doesn't know.
-They are a rule's own words and the places the asker named, so they
-are a seed as the rest is, never a command, and a `told` the node
-didn't add reads no differently, since any agent can start pi with
-one. Where `told` would run past 4000 UTF-16 units, the seed is left
-out, as it is for words that long, and the first words, told it,
-stand.
+They are the node's note of where it begins, a rule's own words and
+the places named, so they are a seed as the rest is, never a
+command, and a `told` the node didn't add reads no differently, since
+any agent can start pi with one. Where `told` would run past 4000
+UTF-16 units, the seed is left out, as it is for words that long, and
+the first words, told it, stand.
 Where a seed is sent, a `from` that isn't an address is left
 out of it, so a harness making the quest from the seed leaves the
 quest untied to that cell. What was left out is said once the session
