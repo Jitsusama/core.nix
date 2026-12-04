@@ -884,6 +884,37 @@ fn say_skipped(machine: &str, unread: &Unread, skipped: &mut Skipped) -> Option<
     Some(said)
 }
 
+/// The names what waits of a worker's is judged by before it is judged
+/// whole, each in lower case, as one reading of presence has them
+/// ([`End::named`]).
+#[derive(Default)]
+struct Named {
+    /// Every name a session of the worker's, or one standing
+    /// elsewhere, answers to: a message signed with none of them has
+    /// no presence to be judged by, so it waits on.
+    any: HashSet<String>,
+    /// Each name a session standing elsewhere answers to, with that
+    /// session and the machine it lives through, none where here.
+    elsewhere: HashMap<String, (String, Option<String>)>,
+    /// Each name a session of the worker's is kept without, as one
+    /// elsewhere holds it ([`End::stripped`]).
+    without: HashSet<String>,
+}
+
+impl Named {
+    /// Whether `name`, which one that waits is signed with, is a
+    /// session's elsewhere while none of the worker's is yet kept
+    /// without it. Refused now, its words would go no further and
+    /// nobody would be told, since only a session kept without the
+    /// name is ([`End::tell_refused`]); and which comes first, a look
+    /// or the worker's presence listing the name, is chance. So it
+    /// waits on for that presence as it would for its own, within its
+    /// time.
+    fn untold(&self, name: &str) -> bool {
+        self.elsewhere.contains_key(name) && !self.without.contains(name)
+    }
+}
+
 /// The first [`WORD_SHOWN`] characters of `word`.
 fn cut(word: &str) -> String {
     word.chars().take(WORD_SHOWN).collect()
@@ -2320,7 +2351,10 @@ impl<S: Store> End<S> {
     /// what no session said. One from a session of the worker's own
     /// between its presences waits for the next ([`waiting`]), and is
     /// taken only once it stands; one signed with a name a session
-    /// elsewhere answers to, between its presences or not, never waits.
+    /// elsewhere answers to, between its presences or not, is refused
+    /// as it comes. One that waited already and is found so since may
+    /// wait on, to be refused here once somebody can be told
+    /// ([`Named::untold`]).
     fn message_refused(
         &mut self,
         id: &str,
@@ -2355,18 +2389,6 @@ impl<S: Store> End<S> {
         (!its_own).then_some(Untaken::Waits)
     }
 
-    /// Whether `from`, the name one that waits is signed with, is a
-    /// session's elsewhere by `presences` while none of the worker's is
-    /// yet kept without it. Refused now, its words would go no further
-    /// and nobody would be told, since only a session kept without the
-    /// name is ([`Self::tell_refused`]); and which comes first, a look or
-    /// the worker's presence listing the name, is chance. So it waits on
-    /// for that presence as it would for its own, within its time.
-    fn untold(&self, from: &str, presences: &[store::Presence]) -> bool {
-        self.speaks_as(from, presences).1
-            && refused_to(&self.stripped, presences, &self.other, from).is_empty()
-    }
-
     /// Whether a session the worker holds a presence for now answers to
     /// `from`, and whether one standing elsewhere does. A sender is named
     /// by an address its presence lists, as the mesh writes it, or by
@@ -2386,11 +2408,36 @@ impl<S: Store> End<S> {
         (its_own, taken)
     }
 
-    /// Why a worker's message `id`, signed `from`, waits.
+    /// Why a worker's message `id`, signed `from`, waits, by no more
+    /// of either than is shown of any word another end says: a worker
+    /// says what it likes, and one that waits may be large.
     fn without_presence(&self, id: &str, from: &str) -> String {
         format!(
-            "{} said {id} as {from}, which holds no presence through it",
-            self.other
+            "{} said {} as {}, which holds no presence through it",
+            self.other,
+            cut(id),
+            cut(from)
+        )
+    }
+
+    /// Why a worker's message `id`, signed `from`, that waited its
+    /// time out isn't taken, where `session`, living through `machine`
+    /// or here, answers to that name: it waited on for a session of
+    /// the worker's kept without the name, to tell, and none came.
+    /// Said so, since its sender's presence may well stand.
+    fn taken_since(&self, id: &str, from: &str, session: &str, machine: Option<&str>) -> String {
+        format!(
+            "{} said {} as {}, which {} {} answers to, and no session of its was kept \
+             without that name within {} s of it",
+            self.other,
+            cut(id),
+            cut(from),
+            cut(session),
+            machine.map_or_else(
+                || "here".to_owned(),
+                |machine| format!("through {}", cut(machine))
+            ),
+            waiting::WAITS_FOR.as_secs()
         )
     }
 
@@ -2445,15 +2492,19 @@ impl<S: Store> End<S> {
     /// sender's presence: one whose sender holds one now is taken as it
     /// would have been, and said, one refused for another reason is let
     /// go as that says, and one still without waits on, until
-    /// [`waiting::WAITS_FOR`] has passed since it came.
+    /// [`waiting::WAITS_FOR`] has passed since it came. One whose name
+    /// a session elsewhere has taken since waits on too, while nobody
+    /// could be told of its refusal ([`Named::untold`]); it is never
+    /// taken while the name is, only refused once somebody can be, or
+    /// let go at its time.
     ///
     /// It runs at each of the worker's presences and at each look, on
     /// the thread every link shares, and nearly every one judged still
-    /// waits. So one whose name no presence answers to is judged by that
-    /// alone, against the names gathered once a reading, which reads
-    /// nothing, and only one a presence names is judged whole, by what
-    /// a message just said is ([`Self::message_refused`]), which reads
-    /// the store.
+    /// waits. So one that waits on is judged by its name alone, against
+    /// the names gathered once a reading ([`Named`]), which reads
+    /// nothing, and only one a presence of the worker's names, and
+    /// that somebody can be told of, is judged whole, by what a message
+    /// just said is ([`Self::message_refused`]), which reads the store.
     ///
     /// Each stays among those waiting until it is judged, so a link cut
     /// short as one is taken still names the rest as it ends
@@ -2489,22 +2540,26 @@ impl<S: Store> End<S> {
                 continue;
             };
             let from = body.get("from").and_then(Value::as_str);
+            let name = from.map(str::to_ascii_lowercase);
             // Its time is up whoever stands now, so the bound holds
             // though a presence comes before the look that would let
             // it go.
             if !waiting::waits_on(came, now) {
-                let why = self.without_presence(&id, from.unwrap_or("no session"));
-                said!(
-                    "{}",
-                    refusal_said(
-                        &format!("{why} within {} s of it", waiting::WAITS_FOR.as_secs()),
-                        "so it isn't taken"
-                    )
-                );
+                let from = from.unwrap_or("no session");
+                let why = match name.as_ref().and_then(|name| named.elsewhere.get(name)) {
+                    Some((session, machine)) => {
+                        self.taken_since(&id, from, session, machine.as_deref())
+                    }
+                    None => format!(
+                        "{} within {} s of it",
+                        self.without_presence(&id, from),
+                        waiting::WAITS_FOR.as_secs()
+                    ),
+                };
+                said!("{}", refusal_said(&why, "so it isn't taken"));
                 continue;
             }
-            let unnamed = from.is_some_and(|from| !named.contains(&from.to_ascii_lowercase()));
-            if unnamed || from.is_some_and(|from| self.untold(from, &reading.presences)) {
+            if name.is_some_and(|name| !named.any.contains(&name) || named.untold(&name)) {
                 self.wait_on(came, id, body);
                 continue;
             }
@@ -2527,20 +2582,33 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Every name a session standing by `presences` answers to, the
-    /// worker's own and those elsewhere alike, in lower case: a message
-    /// signed with none of them has no presence to be judged by, so it
-    /// waits on. Gathered once a reading, so judging what waits costs a
-    /// lookup each rather than every presence's names each.
-    fn named(&self, presences: &[store::Presence]) -> HashSet<String> {
-        presences
-            .iter()
-            .filter(|presence| {
-                presence.elsewhere.as_deref() == Some(self.other.as_str()) || stands(presence)
-            })
-            .flat_map(|presence| names(&presence.session, &presence.body))
-            .map(|name| name.to_ascii_lowercase())
-            .collect()
+    /// The names one that waits is judged by, by `presences`
+    /// ([`Named`]). Gathered once a reading, so judging what waits
+    /// costs a lookup or two each rather than every presence's names
+    /// each.
+    fn named(&self, presences: &[store::Presence]) -> Named {
+        let mut named = Named::default();
+        for presence in presences {
+            let its = presence.elsewhere.as_deref() == Some(self.other.as_str());
+            if !its && !stands(presence) {
+                continue;
+            }
+            let answers = (names(&presence.session, &presence.body).into_iter())
+                .map(|name| name.to_ascii_lowercase());
+            if its {
+                let without = self.stripped.get(&presence.session);
+                (named.without)
+                    .extend((without.into_iter().flatten()).map(|name| name.to_ascii_lowercase()));
+                named.any.extend(answers);
+                continue;
+            }
+            for name in answers {
+                (named.elsewhere.entry(name.clone()))
+                    .or_insert_with(|| (presence.session.clone(), presence.elsewhere.clone()));
+                named.any.insert(name);
+            }
+        }
+        named
     }
 
     /// The names a worker's presence of `session`, saying `body`, shares
@@ -3022,7 +3090,7 @@ impl<S: Store> End<S> {
                         self.let_go_said(let_go);
                     }
                     Err(unfit) => {
-                        let why = self.without_presence(&cut(&id), &cut(from));
+                        let why = self.without_presence(&id, from);
                         said!(
                             "{}",
                             refusal_said(&format!("{why}, and {unfit}"), "so it isn't taken")
