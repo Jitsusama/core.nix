@@ -995,13 +995,22 @@ mod tests {
                 most: 853,
                 short_since: Some(1_794_700_000),
             },
+            core_held: Some(super::super::measures::Hold::standing(
+                super::super::measures::CoreHold {
+                    rev: "48cbfcc2".to_owned(),
+                    by: "16V6F4".to_owned(),
+                    why: String::new(),
+                    since: "2026-12-04T04:47:29-05:00".to_owned(),
+                },
+            )),
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none(), "");
         assert_eq!(
-            next.asks, kept.asks,
-            "the hour forgot what it saw of the asks"
+            (&next.asks, &next.core_held),
+            (&kept.asks, &kept.core_held),
+            "the hour forgot what it saw of the asks, or of a hold on core's switches"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");

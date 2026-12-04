@@ -36,13 +36,14 @@ impl CoreHold {
     /// The merges then keep their whole wait, as before holds were read.
     /// Its holder is read as the mesh reads an address, with any `@` and
     /// spaces around it dropped; its `rev` must be a commit's hex, so it
-    /// can't carry a line of its own into the card.
+    /// can't carry a line of its own into the card, and at least as long
+    /// as git abbreviates one, so a switch to some other commit sharing its
+    /// first letters isn't read as keeping core where it was held.
     #[must_use]
     pub fn read(text: &str) -> Option<Self> {
         let mut hold: Self = serde_json::from_str(text).ok()?;
         hold.by = hold.by.trim().trim_start_matches('@').to_owned();
-        let rev = !hold.rev.is_empty()
-            && hold.rev.len() <= REV_AT_MOST
+        let rev = (REV_AT_LEAST..=REV_AT_MOST).contains(&hold.rev.len())
             && hold.rev.chars().all(|c| c.is_ascii_hexdigit());
         if rev && crate::hour::owing::address(&hold.by) && hold.since_at().is_some() {
             return Some(hold);
@@ -112,6 +113,9 @@ impl CoreHold {
 /// The longest `rev` a hold names: a whole commit id.
 const REV_AT_MOST: usize = 40;
 
+/// The shortest `rev` a hold names: git's shortest abbreviation.
+const REV_AT_LEAST: usize = 7;
+
 /// How long past its lift a hold may still be behind the card: the card
 /// reads merges of the last hour, and may be a quarter hour old, so a card
 /// drawn later holds no merge the hold kept back.
@@ -133,7 +137,9 @@ pub struct Hold {
     /// while it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifted: Option<i64>,
-    /// When the switch that moved core off its `rev` landed, in seconds.
+    /// When the switch that moved core off its `rev` landed, in seconds,
+    /// kept once seen, so an hour that reads the journal as empty doesn't
+    /// stand the hold again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved: Option<i64>,
     /// Whether that switch's median has been charged to it, so no later
@@ -175,6 +181,18 @@ impl Hold {
     #[must_use]
     pub fn applies(&self, at: i64) -> bool {
         self.lifted.is_none_or(|lifted| at - lifted <= LIFTED_FOR)
+    }
+
+    /// Whether the hour must still remember it at `now`: while a card may
+    /// hold merges it kept back, and while a card still fresh may show the
+    /// switch that carried core past it, so that switch, charged to it, is
+    /// charged to no one else.
+    #[must_use]
+    pub fn remembered_at(&self, now: i64) -> bool {
+        self.applies(now)
+            || self
+                .moved
+                .is_some_and(|moved| now - moved <= CARD_HOUR + CARD_FRESH_FOR)
     }
 }
 

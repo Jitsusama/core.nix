@@ -1141,12 +1141,12 @@ mod tests {
         let switched = "Merge to on (target median 18): median 37.9, p90 47.7, max 47.7 min \
                         (n 6).\n  not on yet: #4534 2 min\n";
         let mut hold = hold_since(200);
-        for moved in [None, Some(NOW - 2 * 3600)] {
+        for moved in [None, Some(NOW - 2 * 3600), Some(NOW + 120)] {
             hold.moved = moved;
             assert_eq!(
                 charges(&merge_to_on(switched, "80ECO2", Some(&hold), NOW))[0],
                 ("merge-to-on", 37.9, "80ECO2"),
-                "a switch that moved nothing held, or one before the card's hour, was the holder's"
+                "a switch that moved nothing held, or one outside the card's hour, was the holder's"
             );
         }
         hold.moved = Some(NOW - 10 * 60);
@@ -1192,12 +1192,13 @@ mod tests {
                 CoreHold::read(&written("48cbfcc2", "16V6F4 now", at)),
                 CoreHold::read(&written("48cbfcc2", "16V6F4", "this morning")),
                 CoreHold::read(&written("", "16V6F4", at)),
+                CoreHold::read(&written("48cbfc", "16V6F4", at)),
                 CoreHold::read(&written("ab\nFor Joel: x", "16V6F4", at)),
                 CoreHold::read(&written("main", "16V6F4", at)),
                 CoreHold::read(&written(&"a".repeat(41), "16V6F4", at)),
                 CoreHold::read("{}"),
             ],
-            [None, None, None, None, None, None, None],
+            [None, None, None, None, None, None, None, None],
             "a hold charged to no address, from no moment, at no commit, or naming none was read"
         );
         let unsaid = serde_json::json!({"rev": "48cbfcc2", "by": "16V6F4", "since": at});
