@@ -1981,6 +1981,35 @@ mod tests {
         assert!(!presence.join("s-w.json").exists(), "its own is let go");
     }
 
+    // On a machine whose sessions run fenced, a session's harness writes
+    // its presence file into this folder before it tells the node, which
+    // then writes its own over it. The harness names its own process as
+    // its fence numbers it, which is no process the node sees, so read
+    // between the two the session was ended, and told so to every link.
+    #[test]
+    fn a_session_the_node_holds_isnt_ended_by_a_file_written_over_its_presence() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        folders.put_own_presence("s-w", &said).expect("kept");
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-w");
+        let held = found().expect("it stands");
+        let over = json!({"session": "s-w", "title": "its harness's", "owner": {
+            // Past any machine's highest process id, so never running.
+            "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
+        }});
+        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+        let read = found().expect("it still stands");
+        assert!(read.lives, "a session the node holds reads as ended");
+        assert_eq!(read.body, held.body, "it is read as the node wrote it");
+
+        // Once the node lets it go, the file is read as it stands.
+        folders.remove_own_presence("s-w").expect("let go");
+        let left = found().expect("another's file is left");
+        assert!(!left.lives, "a session the node let go still lives");
+        assert_eq!(left.body["title"], json!("its harness's"));
+    }
+
     #[test]
     fn a_presence_is_read_again_only_once_its_file_changes_and_forgotten_once_gone() {
         let (dir, folders) = store();
