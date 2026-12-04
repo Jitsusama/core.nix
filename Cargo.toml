@@ -101,7 +101,7 @@ unicode-segmentation = "=1.13.3"
 # script on a terminal that draws by them. Pinned exactly, since three
 # places hold this release's widths: carry's refusal.rs counts what it
 # gives no cell as drawn in the cell before, and keeps an emoji's
-# selector only where it gives the emoji two; the swarm's
+# selector or tone only where it gives the emoji two; the swarm's
 # `starts_a_cluster` keeps its rules for joining an emoji to the one
 # before it, which a cut settles by too; and the joiner cap in
 # `forage::one_line`, which PROTOCOL's

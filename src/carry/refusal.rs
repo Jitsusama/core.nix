@@ -106,9 +106,11 @@ pub(super) fn one_line(said: &str) -> String {
 ///   mark of it that is kept in its turn, as the virama after Bengali's
 ///   joined ra is;
 /// - a letter Unicode joins to what follows it, as Malayalam's dot reph
-///   is, before a letter of its own script that doesn't join on itself;
-/// - an emoji's tone straight after the emoji, a selector after one
-///   that already takes two cells, and a joiner between two emoji.
+///   is, between letters of its own script: after one and its marks,
+///   since a terminal gives it no cell, and before one that doesn't
+///   join on itself;
+/// - an emoji's tone or selector straight after an emoji that already
+///   takes two cells, and a joiner between two emoji.
 ///
 /// Any other mark, joiner, selector, tone or joining letter goes as its
 /// code, since it would ride or join what is ours or draw nothing a
@@ -117,8 +119,9 @@ pub(super) fn one_line(said: &str) -> String {
 /// a mark identifiers don't hold, as one drawn round its letter or a
 /// scholar's accent drawn as two ticks is; one script's mark on
 /// another's letter; a mark on a space, a stop, an apostrophe, an ASCII
-/// letter or a code; a selector on an emoji of one cell, which it would
-/// widen onto what follows. The rest go as [`escaped`] writes them, a
+/// letter or a code; a selector or tone on an emoji of one cell, which
+/// it would widen onto what follows; the selector for a text drawing,
+/// which spells nothing. The rest go as [`escaped`] writes them, a
 /// quote of any kind we know before all of this.
 fn written(each: &[char], at: usize, bears: Bears) -> Written {
     let now = each[at];
@@ -153,24 +156,27 @@ fn written(each: &[char], at: usize, bears: Bears) -> Written {
         return if spells { kept(bears, true) } else { coded() };
     }
     if matches!(now, '\u{FE0E}' | '\u{FE0F}' | '\u{1F3FB}'..='\u{1F3FF}') {
-        // A selector picks the emoji's wide drawing, which a terminal
-        // that gave the emoji one cell draws over the cell after it.
+        // A selector or a tone picks the emoji's wide drawing, which a
+        // terminal that gave the emoji one cell draws over the cell after
+        // it; the selector for a text drawing takes a cell away instead.
         let emoji = at.checked_sub(1).map(|before| each[before]);
-        let widens = matches!(now, '\u{FE0E}' | '\u{FE0F}')
-            && emoji.and_then(unicode_width::UnicodeWidthChar::width) != Some(2);
+        let wide = emoji.and_then(unicode_width::UnicodeWidthChar::width) == Some(2);
         return match bears {
-            Bears::Emoji { settled: false } if !widens => {
+            Bears::Emoji { settled: false } if wide && now != '\u{FE0E}' => {
                 kept(Bears::Emoji { settled: true }, false)
             }
             _ => coded(),
         };
     }
     // Asked before what joins back, since a terminal gives one that joins
-    // on no cell either, and at a refusal's end it is our quote it joins.
+    // on no cell either: it is drawn in the cell before it, so that is a
+    // letter of its script's, and at a refusal's end it is our quote it
+    // joins.
     if joins_on(now) {
         let own = spelt(now);
+        let borne = matches!(bears, Bears::Letter(script, _) if Some(script) == own);
         let joined = after.filter(|after| !joins_on(*after)).and_then(letter);
-        return if own.is_some() && joined == own {
+        return if borne && joined == own {
             kept(Bears::Nothing, true)
         } else {
             coded()
