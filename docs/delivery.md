@@ -113,7 +113,10 @@ filled them was runs that told nobody anything new.
   14 to 33 beside three more. A fifth isn't run and doesn't wait: it
   ends 75 at once, saying where to take it, which is the first line of
   the machine's file where it has one, so the load is spread rather
-  than queued. What changed-checks keeps of each run's time joins the
+  than queued. One asked `--lent-only` waits its turn instead, as the
+  merge train's candidate and `merge-net ready`'s run again are: no
+  session reads their words to take them elsewhere, and sessions' runs
+  don't wait, so the next turn let go is theirs. What changed-checks keeps of each run's time joins the
   runs brought home from builders, for the daily read. A run it starts
   ends with it, however it ends, and takes its checkout with it.
   Until 4 December such a machine's gate ended 75 with no

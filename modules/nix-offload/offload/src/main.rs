@@ -515,8 +515,7 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
         Some("lend") => return gate::lend::lend(&arguments[1..], &state()),
         Some("holds-lend") => return gate::lend::holds(&arguments[1..], &state()),
         Some(changed::itself::ENDS_WITH) => {
-            changed::itself::ends_with(&arguments[1..]);
-            return Ok(());
+            return changed::itself::ends_with(&arguments[1..]);
         }
         Some("outside") => return outside::outside(&arguments[1..]),
         Some("scoped") => return gate::fence::scoped(&arguments[1..]),
@@ -3658,12 +3657,14 @@ impl Sent<'_> {
     /// does, never as checks that failed. It takes a turn at it first,
     /// held until it ends (`changed/turns.rs`), so only so many evaluate
     /// here at once; with none free it's nowhere too, saying where the
-    /// machine's file sends it, rather than waiting. What changed-checks
+    /// machine's file sends it, rather than waiting, unless it's kept to
+    /// this machine (`--lent-only`), when it waits. What changed-checks
     /// keeps of the run joins the runs brought home from builders
     /// (`changed/runs.rs`).
     fn here(&self, arguments: &[String]) -> Option<Finished> {
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
-        let turn = there::turns_folder().map(|turns| changed::turns::here(&turns));
+        let turn =
+            there::turns_folder().map(|turns| changed::turns::here(&turns, there::lent_only()));
         if matches!(turn, Some(changed::turns::Turn::Full)) {
             let elsewhere = changed::itself::elsewhere(&config())
                 .unwrap_or_else(|| "another machine that builds for itself".to_owned());
