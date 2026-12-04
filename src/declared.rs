@@ -1917,6 +1917,11 @@ mod tests {
                 serde_json::from_str::<serde_json::Value>(said).expect("json"),
                 "and is said again as it was"
             );
+            assert_eq!(
+                ceiling_read(said).1,
+                Vec::<String>::new(),
+                "and {said} is said on no line"
+            );
         }
         // A misshapen part reads the strict way and is said on the log,
         // never spoiling the rest of the ceiling or the declaration.
@@ -2018,6 +2023,15 @@ mod tests {
             said.len() == 1 && said[0].contains("memory_ful"),
             "it is said by name: {said:?}"
         );
+        // However many parts it doesn't read, a read says them in one line.
+        let (_, said) = ceiling_read(r#"{"cpu": 28, "memory_ful": 3, "io_ful": 4, "cpus": 5}"#);
+        assert!(
+            said.len() == 1
+                && ["memory_ful", "io_ful", "cpus"]
+                    .iter()
+                    .all(|part| said[0].contains(part)),
+            "each is named in one line: {said:?}"
+        );
     }
 
     // A quote is cut after it is escaped, so the most it quotes holds
@@ -2029,6 +2043,17 @@ mod tests {
             said.len() <= QUOTED + "…".len() && !said.contains('\u{202e}'),
             "{} bytes: {said}",
             said.len()
+        );
+        // An escape the cut would fall within is left out whole.
+        let cut = quoted(&format!(
+            "{}\u{202e}{}",
+            "a".repeat(QUOTED - 5),
+            "b".repeat(9)
+        ));
+        assert_eq!(
+            cut,
+            format!("{}…", "a".repeat(QUOTED - 5)),
+            "never half an escape"
         );
     }
 

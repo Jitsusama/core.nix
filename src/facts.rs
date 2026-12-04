@@ -1702,20 +1702,7 @@ mod tests {
         let home = tempfile::tempdir().expect("a temporary folder");
         let sources = disks_stalling(home.path());
         let declared = home.path().join("declared.json");
-        let io_with = |lively: &str| {
-            std::fs::write(
-                &declared,
-                format!(
-                    r#"{{"reach": [], "outlives": [], "costs_money": false,
-                        "taints": [], "kept_lively": {lively}}}"#
-                ),
-            )
-            .expect("declared");
-            measure("skiff", &sources)
-                .room
-                .expect("its queue says its room")
-                .io_full_minute
-        };
+        let io_with = |lively: &str| io_full_declaring(&sources, lively);
         let before = crate::lines::said().len();
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice"]}"#),
@@ -1755,11 +1742,14 @@ mod tests {
                 Some(minute),
                 "{groups} reads the worst of the machine's and the rest"
             );
+            let said_now = crate::lines::said();
+            let lines: Vec<&String> = said_now[before..]
+                .iter()
+                .filter(|line| line.contains(said))
+                .collect();
             assert!(
-                crate::lines::said()[before..]
-                    .iter()
-                    .any(|line| line.contains(said)),
-                "{groups} is said on the log as one that {said}"
+                lines.len() == 1 && lines[0].contains(&declared.display().to_string()),
+                "{groups} is said once on the log as one that {said}, naming its file: {lines:?}"
             );
             assert!(
                 !crate::lines::said()[before..]
@@ -1768,6 +1758,33 @@ mod tests {
                 "{groups} is said as written, never as a group naming none"
             );
         }
+    }
+
+    /// The disk minute `sources`' machine reads, its ceiling declared as
+    /// `lively`.
+    fn io_full_declaring(sources: &Sources, lively: &str) -> Option<f64> {
+        std::fs::write(
+            sources.declared.as_ref().expect("it declares"),
+            format!(
+                r#"{{"reach": [], "outlives": [], "costs_money": false,
+                    "taints": [], "kept_lively": {lively}}}"#
+            ),
+        )
+        .expect("declared");
+        measure("skiff", sources)
+            .room
+            .expect("its queue says its room")
+            .io_full_minute
+    }
+
+    // Where the machine says no disk minute, a disk ceiling whose groups
+    // say none either holds nothing, and its line says so; one with no
+    // disk part says nothing of its groups, which matter to no part.
+    #[test]
+    fn a_disk_ceiling_with_no_minute_to_read_says_it_holds_nothing() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let sources = disks_stalling(home.path());
+        let io_with = |lively: &str| io_full_declaring(&sources, lively);
         std::fs::remove_file(sources.procs.join("pressure").join("io")).expect("removed");
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice", "gone.slice"]}"#),
@@ -1787,6 +1804,29 @@ mod tests {
                 .iter()
                 .any(|line| line.contains("\"gone.slice\"") && line.contains("says none either")),
             "said as holding nothing here, not as reading the machine's"
+        );
+        // As is one whose groups aren't names at all.
+        let before = crate::lines::said().len();
+        assert_eq!(
+            io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": [1, ""]}"#),
+            None,
+            "no minute from groups that aren't names"
+        );
+        assert!(
+            crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("holds nothing")),
+            "said as holding nothing: {:?}",
+            &crate::lines::said()[before..]
+        );
+        // A ceiling with no disk part says nothing of the groups it names.
+        let before = crate::lines::said().len();
+        io_with(r#"{"cpu": 28, "io_full_from": ["gone.slice"]}"#);
+        assert!(
+            !crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("gone.slice")),
+            "its groups matter to no part"
         );
     }
 
