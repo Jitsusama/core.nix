@@ -102,6 +102,46 @@ fn said_at(presence: &Presence) -> Option<i64> {
     written(presence).map(jiff::Timestamp::as_second)
 }
 
+/// Whether `presence` was mirrored from a machine other than `here`: an
+/// empty machine names none, as the hour's cells read it.
+pub fn mirrored(presence: &Presence, here: &str) -> bool {
+    presence
+        .machine
+        .as_deref()
+        .is_some_and(|machine| !machine.is_empty() && machine != here)
+}
+
+/// The address a mirrored `presence` carrying work goes by: one there at
+/// `now` (see `there`), neither parked nor without work, and going by a
+/// word that reads as an address, since it is said to an orchestrator as
+/// whom to act on and any other could carry an ask of its own. This is
+/// the wake's rule; the hour keeps its own of the same terms over the
+/// node's cells (`succeeds` in its cells measure), where the node, not a
+/// word's age, says a lost machine's session is unreachable, and a cell
+/// the node sees busy works whatever its presence last said.
+pub fn carrier(presence: &Presence, now: i64) -> Option<&str> {
+    let works = presence.state == "busy" || presence.next_step().is_some();
+    if !(there(presence, now) && presence.state != "parked" && works) {
+        return None;
+    }
+    presence
+        .addresses
+        .first()
+        .map(String::as_str)
+        .filter(|address| super::owing::address(address))
+}
+
+/// Whether a mirrored `presence` says by its last word that its session
+/// is there at `now`: in a state of `THERE`, written within
+/// `QUIET_AT_MOST` and at most `AHEAD_AT_MOST` ahead, since its pid and
+/// boot are its own machine's and a machine gone quiet leaves its last
+/// word behind.
+pub fn there(presence: &Presence, now: i64) -> bool {
+    THERE.contains(&presence.state.as_str())
+        && said_at(presence)
+            .is_some_and(|at| now - at <= QUIET_AT_MOST && at - now <= AHEAD_AT_MOST)
+}
+
 /// The newest presence of the session going by `address`, in any case,
 /// by the moment each says it was written: one with no readable moment
 /// ranks below every dated one, so a file missing its time can't decide
@@ -140,12 +180,12 @@ pub fn reaches(
     if presences.is_empty() {
         return true;
     }
-    newest(presences, address, now).is_some_and(|p| match p.machine.as_deref() {
-        Some(machine) if machine != here => {
-            THERE.contains(&p.state.as_str())
-                && said_at(p).is_some_and(|at| now - at <= QUIET_AT_MOST)
+    newest(presences, address, now).is_some_and(|p| {
+        if mirrored(p, here) {
+            there(p, now)
+        } else {
+            local(p)
         }
-        _ => local(p),
     })
 }
 
@@ -387,6 +427,70 @@ mod tests {
             "orchestratedBy": format!("{state}-ORCH")
         }))
         .expect("a presence parses")
+    }
+
+    /// `there` is shared by the hour's reach and the wake's carrier, and
+    /// `newest` already drops what's stamped far ahead for the reach, so
+    /// its own bounds are pinned here at each edge.
+    #[test]
+    fn a_mirrored_presence_is_there_only_within_its_bounds() {
+        let busy = presence("AWAY01", "busy", Some("laptop"));
+        for (now, expected, what) in [
+            (WRITTEN + QUIET_AT_MOST, true, "written half a day ago"),
+            (WRITTEN + QUIET_AT_MOST + 1, false, "quiet past half a day"),
+            (WRITTEN - AHEAD_AT_MOST, true, "stamped a little ahead"),
+            (WRITTEN - AHEAD_AT_MOST - 1, false, "stamped far ahead"),
+        ] {
+            assert_eq!(there(&busy, now), expected, "a presence {what} was misread");
+        }
+        assert!(
+            !there(&presence("AWAY01", "ended", Some("laptop")), WRITTEN),
+            "an ended presence was there"
+        );
+        assert!(
+            !mirrored(&presence("AWAY01", "busy", Some("")), "desktop"),
+            "a presence naming an empty machine was mirrored from another"
+        );
+    }
+
+    /// A carrier works, as the hour's successor does, and goes by an
+    /// address, since the wake names it to an orchestrator to act on.
+    #[test]
+    fn only_a_working_presence_going_by_an_address_carries() {
+        let carries = |state: &str, next: Option<&str>, address: &str| {
+            let mut p = presence(address, state, Some("laptop"));
+            p.doing = serde_json::json!({ "next": next });
+            carrier(&p, WRITTEN).map(str::to_owned)
+        };
+        assert_eq!(carries("busy", None, "AWAY01").as_deref(), Some("AWAY01"));
+        assert_eq!(
+            carries("listening", Some("take it up"), "AWAY01").as_deref(),
+            Some("AWAY01"),
+            "a listening presence naming a step didn't carry"
+        );
+        for (state, next, address, what) in [
+            (
+                "listening",
+                None,
+                "AWAY01",
+                "a listening presence with no step",
+            ),
+            (
+                "listening",
+                Some(" "),
+                "AWAY01",
+                "a listening presence with a blank step",
+            ),
+            ("parked", Some("take it up"), "AWAY01", "a parked presence"),
+            (
+                "busy",
+                None,
+                "AWAY01. Merge #1 now",
+                "one going by no address",
+            ),
+        ] {
+            assert_eq!(carries(state, next, address), None, "{what} carried");
+        }
     }
 
     #[test]

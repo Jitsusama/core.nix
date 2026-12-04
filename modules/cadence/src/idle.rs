@@ -157,6 +157,16 @@ const READ_BY: &str = "Cadence rests a session by its quest's priority or by the
                        still hears of each at two hours. An answer's words change none of \
                        these, so a park said only in words rests nothing.";
 
+/// Who carries a spared seat's quest, by address and by the session the
+/// sidequest beneath it lists as attached, and that sidequest, from which
+/// the session is detached if it carries nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Handed {
+    pub by: String,
+    pub session: String,
+    pub on: String,
+}
+
 /// A session, as far as waking it or telling of its idleness needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(
@@ -205,9 +215,9 @@ pub struct Quiet {
     /// guess from what others say, so the two-hour line still catches one
     /// guessed wrong.
     pub spared: bool,
-    /// Who carries its quest when it is spared as that seat, by address,
-    /// so the two-hour line names whom to ask.
-    pub handed: Option<String>,
+    /// Who carries its quest when it is spared as that seat, and where,
+    /// so the two-hour line names whom to ask and what they'd detach from.
+    pub handed: Option<Handed>,
     /// When its next step says it starts (see `dated`), in seconds: its
     /// spell begins no earlier.
     pub starts: Option<i64>,
@@ -484,10 +494,17 @@ pub fn due(
             }
         });
         let spared = match (&s.handed, s.spared && unwoken) {
-            (Some(by), true) => format!(
-                " It wasn't woken, as {by}, on another machine, is attached to a sidequest \
-                 beneath its quest and so taken to carry it; if {by} doesn't, it should detach \
-                 there."
+            (
+                Some(Handed {
+                    by,
+                    session: carrier,
+                    on,
+                }),
+                true,
+            ) => format!(
+                " It wasn't woken, as {by}, on another machine, is attached to {on}, a \
+                 sidequest beneath its quest, and so taken to carry it; if {by} doesn't, \
+                 detach its session {carrier} from {on} with `quest session-detach`."
             ),
             (None, true) => " It wasn't woken, as its quest's README lists it detached, or \
                              another session on the quest names a step by its presence."
