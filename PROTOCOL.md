@@ -3015,8 +3015,9 @@ it as a request it doesn't know, which refuses the carry too, saying
 this machine's node is too old.
 
 `"Start"` places `work` as `"PlaceToStart"` does (as `"Place"`,
-an agent's start held to `runs` too, and one carrying a `zone` would
-rather a machine cutting its tree, below) and starts `command` held
+an agent's start held to `runs` too, and one carrying a `zone` a cut may
+be given, not preferring `"trees"` itself, would rather a machine cutting
+its tree, below) and starts `command` held
 there through the person's login shell (`$SHELL -lic`), so it has their
 environment rather than the node's, and the realm's kit's tools first on
 its path where its node is given a kit (`--kit`) and carries it, having
@@ -3202,8 +3203,10 @@ the person's own start that names a machine or needs `"cloud"`, since
 he pays for what he names; a start that doesn't is refused, saying
 which offer would have done and what it
 costs, and nothing is made. Of those that would take the work, it makes
-one of the cheapest an hour, one costing nothing before any that
-costs, after taints and preferences, as
+one of the cheapest an hour within a currency, one costing nothing
+before any that costs and a currency's code deciding between two that
+cost in different ones, as no rate is known, after taints and
+preferences, as
 `PROGRAM make SHAPE --lasting SECONDS`: the work's
 `lasts` and ten minutes to hand over, though no longer than the offer
 lives, or as long as the offer lives where the work doesn't say. It
