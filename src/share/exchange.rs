@@ -8598,6 +8598,58 @@ mod tests {
         assert_eq!(lines, 1, "and only the stray is said withheld");
     }
 
+    // A handover keeps every carry ever made through it, and on 4 December
+    // the whole of one crossed to a room given its quest to read, where
+    // only the carry then being made was wanted. A worker is sent the
+    // large files of a carry only until its session starts: one whose
+    // done file is newer than the mark its start left, as a carry taken
+    // again writes it afresh, whatever it says.
+    #[test]
+    fn a_worker_is_sent_a_large_file_only_of_a_carry_yet_to_start() {
+        const BUNDLE: &str = "old.bundle";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        let handover = handover.join("skiff");
+        fs::create_dir_all(&handover).expect("made");
+        let file = fs::File::create(handover.join(BUNDLE)).expect("made");
+        file.set_len(WORKER_LARGEST + 1).expect("sized");
+        let done = handover.join("old.done.json");
+        let says = r#"{"session":"old","trees":[{"bundle":"old.bundle"}]}"#;
+        fs::write(&done, says).expect("written");
+        let mark = handover.join("old.started");
+        fs::write(&mark, "old\n").expect("marked");
+        // Each at a time of its own, long enough past to stand as read.
+        let long_since = std::time::SystemTime::now() - Duration::from_secs(3600);
+        let written_at = |path: &Path, after: u64| {
+            let file = fs::File::options().write(true).open(path).expect("opened");
+            file.set_modified(long_since + Duration::from_secs(after))
+                .expect("timed");
+        };
+        written_at(&done, 0);
+        written_at(&mark, 1);
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = format!("scratch/{HANDOVER}/skiff/{BUNDLE}");
+
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&format!("scratch/{HANDOVER}/skiff/old.done.json")),
+            "its done file is said, as any small file: {said:?}"
+        );
+        assert!(
+            !said.contains(&key),
+            "but no large file of a carry that started: {said:?}"
+        );
+        // Taken again, saying what it said before.
+        fs::write(&done, says).expect("written afresh");
+        written_at(&done, 2);
+        let said = holds_said(&mut near);
+        assert!(said.contains(&key), "one taken again is sent: {said:?}");
+    }
+
     #[test]
     fn what_is_written_of_a_workers_largest_scratch_file_is_what_the_node_holds() {
         let protocol = include_str!("../../PROTOCOL.md");
