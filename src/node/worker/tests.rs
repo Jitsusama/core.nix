@@ -45,8 +45,10 @@ fn message(now: i64, to: &[&str], intent: &str) -> Value {
 
 const NOW: i64 = 1_795_000_000_000;
 
-/// The sending session's process, as the worker socket's peer names it.
-const PID: i32 = 4242;
+/// The sending session's process, as the worker socket's peer names it:
+/// never the `4242` a message here says of itself, in its id and its
+/// `pid`, so a body that kept its own word fails what reads this.
+const PID: i32 = 3189;
 
 #[test]
 fn a_worker_reaches_its_own_quest_and_peers_by_address() {
@@ -73,10 +75,10 @@ fn a_fenced_lanes_message_names_the_process_the_kernel_knows_it_by() {
     let mut fenced = message(NOW, &["@P9R1KI"], "question");
     fenced["id"] = json!(format!("{NOW}-7WRKR1-1-ab12cd"));
     fenced["pid"] = json!(1);
-    let (id, body) = rebuilt(&fenced, &holding(), 3189, NOW).expect("a fenced lane's question");
+    let (id, body) = rebuilt(&fenced, &holding(), PID, NOW).expect("a fenced lane's question");
     assert_eq!(id, format!("{NOW}-7WRKR1-1-ab12cd"), "its id kept");
     assert_eq!(
-        body["pid"], 3189,
+        body["pid"], PID,
         "the connection's process, not its own word"
     );
 }
