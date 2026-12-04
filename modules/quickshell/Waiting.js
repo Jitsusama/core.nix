@@ -375,10 +375,10 @@ function reachable(session, answers) {
 // Which addresses moved between two lists of those left off what waits on Joel, each a string
 // of addresses split by spaces as Sessions.qml's `unreached` is: `left`, those newly off it,
 // and `back`, those no longer, so the journal says only what moved as a machine flaps.
-function moved(before, now) {
-    const listed = said => (said === "" ? [] : said.split(" "));
+function moved(before, after) {
+    const listed = addresses => (addresses === "" ? [] : addresses.split(" "));
     const was = listed(before);
-    const is = listed(now);
+    const is = listed(after);
     return {
         left: is.filter(address => !was.includes(address)),
         back: was.filter(address => !is.includes(address))
