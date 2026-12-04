@@ -673,6 +673,20 @@ mod tests {
         }
     }
 
+    /// Has `outbox` ask its pace of the piece that waits first, until it
+    /// is told how long that waits. The guard is against a hang.
+    async fn told_how_long(outbox: &mut Outbox) {
+        let guard = std::time::Instant::now() + GUARD;
+        while !matches!(outbox.first, First::Goes(_)) {
+            assert_eq!(given(outbox), None, "the piece waits on its pace");
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never said how long the piece waits"
+            );
+            tokio::task::yield_now().await;
+        }
+    }
+
     // Round council-20261204T185414317-000010: an ask kept in its place
     // behind a file waited out that file's pace, which every link of the
     // node runs up and nothing bounds, so a run or what stops one went
@@ -685,7 +699,8 @@ mod tests {
             here: 1,
             away: None,
         };
-        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(There)))), OTHER);
+        let pace = Arc::new(Pace::new(rates, Box::new(There)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
         let said = [
             piece("a", 0, "abcd"),
             piece("a", 4, "efgh"),
@@ -707,18 +722,31 @@ mod tests {
         );
         assert_eq!(given(&mut outbox), Some(ask), "the ask goes in its place");
 
-        // The first piece the pace is asked of after them is told their
-        // bytes with its own, so the one after it waits all twelve out.
-        assert_eq!(given_once_answered(&mut outbox).await, third);
+        // The pace is asked of their bytes as they go, so the piece
+        // after them waits all eight out. Round
+        // judge-20261204T211339094-000018: it went free of them, their
+        // bytes told only with its own. The guard is against a hang.
         let guard = std::time::Instant::now() + GUARD;
-        while !matches!(outbox.first, First::Goes(_)) {
-            assert_eq!(given(&mut outbox), None, "the last piece waits on its pace");
+        while pace.owed_unasked(0) < Duration::from_secs(8 * 60) {
             assert!(
                 std::time::Instant::now() < guard,
-                "the pace never said how long the last piece waits"
+                "the pace never counted the pieces that went with the ask"
             );
             tokio::task::yield_now().await;
         }
+        told_how_long(&mut outbox).await;
+        tokio::time::advance(Duration::from_secs(7 * 60)).await;
+        assert_eq!(
+            given(&mut outbox),
+            None,
+            "the piece after waits out the bytes that went with the ask"
+        );
+        tokio::time::advance(Duration::from_secs(2 * 60)).await;
+        assert_eq!(given(&mut outbox), Some(third));
+
+        // The pace goes by the machine's clock, which the stopped one
+        // never moves, so the last piece waits all twelve out.
+        told_how_long(&mut outbox).await;
         tokio::time::advance(Duration::from_secs(11 * 60)).await;
         assert_eq!(
             given(&mut outbox),
