@@ -2316,9 +2316,10 @@ mod tests {
     }
 
     // A prefers_in rule telling more than a sprout's seed holds is read,
-    // and said on reading, since every sprout it moves loses its seed.
+    // and said only of each sprout it unseeds, never on reading, since a
+    // declaration is read again each round and from other machines.
     #[test]
-    fn a_rule_telling_past_what_a_seed_holds_is_said_on_reading() {
+    fn a_rule_telling_past_what_a_seed_holds_is_read_without_a_word() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
         let rule = |told: &str| {
@@ -2328,17 +2329,11 @@ mod tests {
                     "prefers": ["cloud"], "told": "{told}"}}]}}"#
             )
         };
-        fs::write(&file, rule(&"t".repeat(4000))).expect("written");
-        read(&file).expect("it reads");
-        assert!(crate::lines::said().is_empty(), "one a seed holds is quiet");
         fs::write(&file, rule(&"t".repeat(4001))).expect("written");
         let declared = read(&file).expect("it reads");
         assert_eq!(declared.prefers_in.len(), 1, "one longer is still read");
         let said = crate::lines::said();
-        assert!(
-            said.len() == 1 && said[0].contains("4001 UTF-16 units"),
-            "and said, with how long: {said:?}"
-        );
+        assert!(said.is_empty(), "and nothing said: {said:?}");
     }
 
     #[test]

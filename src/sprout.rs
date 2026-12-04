@@ -3377,7 +3377,10 @@ pub(crate) mod tests {
             "a telling as long as a seed holds stays in it"
         );
         let past = format!("{most}w");
+        let before = crate::lines::said().len();
         let over = started(&past);
+        let judged = crate::lines::said();
+        assert_eq!(judged.len(), before, "judging it says nothing: {judged:?}");
         assert_eq!(seed_of(&over.start), None, "one longer leaves the seed out");
         assert!(
             first_text(&over.start).ends_with(&format!(" {past}")),
