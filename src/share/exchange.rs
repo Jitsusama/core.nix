@@ -10480,6 +10480,60 @@ mod tests {
         );
     }
 
+    // WCJQSG 6de3ba73 (2), 17:24Z Fri: a room's Journey line, written while
+    // this machine wrote the journey too, landed as JOURNEY.md.from-ROOM
+    // in about ten quests, since a worker's copy not built on this end's
+    // latest went beside, though both ends only added entries. A worker's
+    // journey folds in by entry, its entries added and none of this end's
+    // taken out, and a file it only appended to is taken, with no copy.
+    #[test]
+    fn a_workers_journey_and_appends_fold_in_with_no_copy() {
+        const NOTES: &str = "attachments/notes.md";
+        const HEADING: &str = "# Journey\n\n";
+        let began = "- **2026-12-03**: began\n";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "---\nparent: null\n---\n");
+        skiff.write("JOURNEY.md", &format!("{HEADING}{began}"));
+        skiff.write(NOTES, "one\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+
+        let home = "- **2026-12-04**: written at home\n";
+        let room = "- **2026-12-04**: written in the room\n";
+        skiff.write("JOURNEY.md", &format!("{HEADING}{home}{began}"));
+        // The worker takes out what this end began with, which it may not.
+        kestrel.write("JOURNEY.md", &format!("{HEADING}{room}"));
+        skiff.write(NOTES, "one\ntwo\n");
+        kestrel.write(NOTES, "one\ntwo\nthree\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md"),
+            Some(format!("{HEADING}{room}{home}{began}")),
+            "the worker's entry is added, and none of skiff's taken out"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("JOURNEY.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+        assert_eq!(
+            (
+                skiff.read(NOTES),
+                skiff.read(&theirs_beside(NOTES, "kestrel"))
+            ),
+            (Some("one\ntwo\nthree\n".to_owned()), None),
+            "what the worker only appended to is taken, with no copy"
+        );
+    }
+
     // A worker's copy naming both its own home and this machine's crosses
     // with only its own marked, so marked again here it doesn't hash as it
     // crossed and a new link asks for it; coming again, it is known beside
