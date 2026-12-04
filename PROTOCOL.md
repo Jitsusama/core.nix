@@ -5045,13 +5045,16 @@ taken again once it ends. As the node starts a hold it writes the fence
 it started it in to `<id>.fenced` beside the hold's record, `"none"`,
 `"fence"` or `"strict"`, and it reads that back only where it is the
 node's word alone: where its sessions run as an account of their own,
-UID being another than the node's, the file is the node's account's,
-and the folder of holds and every folder above it is the node's
-account's or the system's and no other account may write it, but for
-one above that keeps each account to what it made, as `/tmp` does.
-There a hold started in no fence, or in the agent fence, reads the
-realm, unless a session whose presence says it runs in that hold says
-it runs strict, or was seen to since. A strict hold, which reads
+UID being another than the node's, and the file, the folder of holds
+and each folder and link on the way to it from the root belong to the
+node's account or one trusted to declare the machine's fences and let
+no other account write, but for a folder that keeps each account to
+what it made, as `/tmp` does. There a hold started in no fence, or in
+the agent fence, reads the realm. A presence sent from a hold that
+says its session runs strict, or names a fence the node can't read,
+has the node write `"strict"` there, so a hold reads no looser from
+then on than any session in it has said, whether or not that session
+is still present. A strict hold, which reads
 strangers' text; a hold whose fence the node never said, as one held
 since before nodes said it; and every hold where sessions run as the
 node's own account are refused in one line saying why, `{"Err": "why"}`
@@ -5064,7 +5067,9 @@ and reads for as long as that connection stays. Every fence on a room
 runs as the one worker account, so code a strict hold gets a fenced
 hold's program to run reads as the fenced hold does. The node's log
 says which hold read and what it first asked, and why one was refused,
-never what it held.
+each once for as long as it is among the last few said, never what it
+held; where the fence's file isn't the node's word alone the log says
+which path and how, and the hold is told only that it isn't.
 
 `mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`
 and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET` names where
