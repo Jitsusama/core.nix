@@ -93,10 +93,13 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
         assert_eq!(start.get("carries"), None, "and no carry: {handed}");
         carrying.say(&started_there(&handed));
         let lent = borrowing.join().expect("the worker's ask");
+        // How to attach is this node's own way to osprey, filled in as for
+        // any start it asked, so only what osprey said is asserted.
+        let started = &lent["Ok"]["Started"];
         assert_eq!(
-            lent["Ok"]["Started"],
-            json!({"machine": "osprey", "held": "lend-0123456789ab", "folder": "", "attach": []}),
-            "it answers as osprey started it"
+            (&started["machine"], &started["held"]),
+            (&json!("osprey"), &json!("lend-0123456789ab")),
+            "it answers as osprey started it: {lent}"
         );
 
         let mut lending = Client::connect(&worker);
