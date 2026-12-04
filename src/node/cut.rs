@@ -42,8 +42,10 @@ pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
 /// began. The folder is entered where it ends, never by a link on the
 /// way, as a sprout's is, and the zone is said as given, never read for
 /// escapes as some `echo`s do. The program reads nothing from the
-/// session's terminal, where nobody may be to answer what it asks.
-const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ -n \"$here\" ] && cd -P -- \"$here\" \
+/// session's terminal, where nobody may be to answer what it asks, and
+/// only a whole folder it prints is entered, never one found through
+/// `CDPATH`.
+const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${here#/}\" != \"$here\" ] && cd -P -- \"$here\" \
      || printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \"$PWD\" >&2; \
      shift 3; exec \"$@\"";
 
@@ -54,9 +56,9 @@ const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ -n \
 /// ([`begun_in_a_tree_cut`]). Every run goes within them, the first and
 /// each after a park, so the command pi names for its next begins in the
 /// tree too, the cut taking up the tree it cut before by its name. Only
-/// a start `launched` within this machine's launcher cuts one: any other,
-/// one pi fences itself among them, runs as the node's own account,
-/// which a cut must never run as.
+/// a start `launched` within this machine's launcher cuts one, so the cut
+/// runs in the fence that launcher keeps; any other, one pi fences
+/// itself among them, runs its first words in none.
 pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     zone: Option<&Path>,
@@ -97,7 +99,10 @@ pub(super) fn begun_in_a_tree_cut(
 /// checkout, of plain parts, none of which reads as an option or holds a
 /// control character.
 pub(super) fn is_a_zone(zone: &Path) -> bool {
+    // Spelled as its parts are, so the cut is given what was judged.
+    let spelled = zone.components().collect::<std::path::PathBuf>();
     zone.components().next().is_some()
+        && spelled.as_os_str() == zone.as_os_str()
         && zone.components().all(|part| {
             let Component::Normal(part) = part else {
                 return false;

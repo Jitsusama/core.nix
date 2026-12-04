@@ -2612,12 +2612,12 @@ of its command: the first and every one after a park, so a command
 the program names for its next begins in the tree too. It cuts a tree
 called `NAME`, a name the node makes afresh for the start and gives
 each run alike, with `ZONE` checked out, or takes up the one it cut
-before by that name, adding `ZONE`, and prints alone the folder to
-begin in; the command then begins there, where the folder ends, not by
+before by that name, adding `ZONE`, and prints alone the whole folder
+to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
 and the command begins where it would have. A start no launcher runs,
-as the node's own account, cuts none. A `trees` not in this shape, or
+one pi fences itself among them, cuts none. A `trees` not in this shape, or
 whose `cut` is no whole path, is left out, and the machine cuts none.
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a
@@ -3657,7 +3657,8 @@ words telling its session that zone. A start relayed carries it whole.
 A machine declaring `trees` begins a start carrying one in a tree cut
 for it, within the launcher that runs it, where the zone is a path of
 plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
-opening with `-`; any other, or a start no launcher runs, starts as
+opening with `-`, spelled as its parts are, with no `.` part, doubled
+or ending `/`; any other, or a start no launcher runs, starts as
 before. A sprout
 carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
