@@ -93,6 +93,11 @@ pub enum Request {
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
+    /// The folders this node was started with, for a process that runs
+    /// apart from it, as the end of a link another machine dialled does,
+    /// to read and write where its node does whatever its own login's
+    /// environment says: answered with [`Response::Keeps`].
+    Keeps {},
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -581,6 +586,42 @@ pub struct Started {
     pub attach: Vec<String>,
 }
 
+/// The folders a node was started with, as it reads and writes them,
+/// each a whole path from the root. A later node may say more, and an
+/// asker passes over what it doesn't know.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Keeps {
+    /// Its machine's sessions' steer inboxes.
+    pub steers: PathBuf,
+    /// The quests' waiting files.
+    pub waiting: PathBuf,
+    /// Where the harness marks each session it parks there.
+    pub parked: PathBuf,
+    /// Its realm's folder of held sessions.
+    pub held: PathBuf,
+    /// The mesh's own store, where the realm's messages and presences
+    /// are kept.
+    pub mesh: PathBuf,
+    /// Mycelium's own folder, where its realm, its claims and its
+    /// ledgers are kept.
+    pub state: PathBuf,
+    /// Where it keeps the quests it shares; left out by a node sharing
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shares: Option<Shares>,
+}
+
+/// Where a node keeps the quests it shares.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shares {
+    /// The quest store: a folder a quest.
+    pub quests: PathBuf,
+    /// The quests' scratch folders: one a quest, by its id.
+    pub scratch: PathBuf,
+    /// The account's home folder.
+    pub home: PathBuf,
+}
+
 /// A message as a client writes it; the node gives it its id and time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draft {
@@ -656,6 +697,9 @@ pub enum Response {
     Offers(Offers),
     /// The places work can begin in ([`crate::places::on`]).
     Places(Vec<crate::places::Place>),
+    /// The folders the node was started with, boxed since they are larger
+    /// than any answer but a machine.
+    Keeps(Box<Keeps>),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started.

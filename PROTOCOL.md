@@ -2210,6 +2210,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Takes": {"starts", "ordered"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
+| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -4029,6 +4030,41 @@ out, and only then `checkOut` says the command that checks it out
 prints it. A node from before
 `"Sprout"` answers `not a request: unknown variant` naming it, and
 `mycelium sprout` then asks for the `"Start"` it judged.
+
+`"Keeps"` says the folders the node was started with, each a whole
+path, for a process that runs apart from it, in a login whose
+environment needn't be the node's, to read and write where its node
+does: `steers`, the sessions' steer inboxes (`--steer`); `waiting`,
+the quests' waiting files (`--waiting`); `parked`, where the harness
+marks each session it parks; `held`, its realm's folder of held
+sessions; `mesh`, the mesh's own store (`--mesh`); `state`,
+mycelium's own folder (`--state`), where its realm, claims and
+ledgers are kept; and `shares`, where it keeps the quests it shares,
+as `{"quests", "scratch", "home"}`: the quest store, the quests'
+scratch folders and the account's home, left out by a node sharing
+none. A folder the node was told from where it stands is said from
+the root, as the node reads it, with no link followed, since its
+asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
+which no line holds, refuses the ask in a line naming it and what it
+holds, which the node's log says as it starts too, each such folder
+named. One such folder refuses them all, since an asker told some
+would work the rest out for itself. The folders are worked out once,
+as the node starts. One folder is said as `state`: a node whose
+shares keep their ledgers in another refuses the ask the same way,
+naming both. Every node that answers says each of the six folders
+before `shares`, so an answer lacking one doesn't read, and `shares`
+where it shares; an asker told no `shares` shares nothing, and works
+no place to share from out for itself. A later node may say more,
+which an asker passes over and must do without. It says paths
+alone and nothing kept in them, so it is answered to whoever reaches
+the node's socket: any process of the node's own account, an agent's
+in a fence among them, which learns where the folders are and gains
+nothing its fence withholds. A node from before it answers `not a
+request: unknown variant` naming it; any other refusal is of a node
+that knows the ask and can't answer, which gives its asker no leave
+to work the folders out for itself. Nor does a node that is reached
+and answers nothing, as one still reading its sessions as it starts
+answers nothing until it has.
 
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id

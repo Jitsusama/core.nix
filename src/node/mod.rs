@@ -1741,7 +1741,9 @@ pub struct Given {
     /// opened on it.
     pub mesh: PathBuf,
     /// Mycelium's own folder on this machine, where its realm, its
-    /// claims and its ledgers are kept.
+    /// claims and its ledgers are kept: the very folder its shares keep
+    /// their ledgers in, where it shares, or it says no folder at all
+    /// ([`folders_said`]).
     pub state: PathBuf,
     /// Where the machine tells who runs its processes, which says whether
     /// a client asking to steer as the person is an agent's.
@@ -3403,6 +3405,92 @@ fn runs_in(
     }
 }
 
+/// `folder`, which a node keeps its `kind` in, as it says it to a
+/// process standing elsewhere: whole, from the root, as this node reads
+/// it from where it stands, with no link followed.
+///
+/// # Errors
+///
+/// When it can't be made whole, or its name isn't UTF-8, which no line
+/// holds, naming its kind and the folder as nearly as a line can.
+fn said_whole(kind: &str, folder: &Path) -> Result<PathBuf, String> {
+    let whole = std::path::absolute(folder).map_err(|error| {
+        format!(
+            "its folder of {kind}, \"{}\", can't be said whole: {error}",
+            folder.display()
+        )
+    })?;
+    if whole.to_str().is_none() {
+        return Err(format!(
+            "its folder of {kind}, {}, isn't named in UTF-8, so no line says it",
+            whole.display()
+        ));
+    }
+    Ok(whole)
+}
+
+/// [`said_whole`], or nothing where it can't be said, `unsaid` then
+/// holding why.
+fn whole_or_unsaid(unsaid: &mut Vec<String>, kind: &str, folder: &Path) -> PathBuf {
+    said_whole(kind, folder).unwrap_or_else(|why| {
+        unsaid.push(why);
+        PathBuf::new()
+    })
+}
+
+/// The folders a node `given` these says it keeps ([`Shared::keeps`]),
+/// worked out once as it starts: each is said from where the node stood
+/// then, wherever it stands when asked, and one that can't be said is
+/// in the node's own log from its start, not only in what a later asker
+/// is refused. One folder is said as its state, where its realm and
+/// claims are kept and its shares keep their ledgers.
+///
+/// # Errors
+///
+/// When a folder can't be said whole or in a line ([`said_whole`]), or
+/// its shares keep their ledgers in another folder than its state, each
+/// such folder named. One refuses them all: an asker given some would
+/// work the rest out from its own environment, which is what asking is
+/// for it not to do.
+fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
+    let mut unsaid = Vec::new();
+    let state = whole_or_unsaid(&mut unsaid, "its own state", &given.state);
+    let shares = given.sharing.as_ref().map(|places| {
+        // One folder told for both, as a node run from its flags is, is
+        // said, or goes unsaid, once.
+        if places.state != given.state {
+            let ledgers = whole_or_unsaid(&mut unsaid, "its shares' ledgers", &places.state);
+            if unsaid.is_empty() && ledgers != state {
+                unsaid.push(format!(
+                    "its shares keep their ledgers in {}, not in its own state folder, {}, \
+                     and one folder is said for both",
+                    ledgers.display(),
+                    state.display()
+                ));
+            }
+        }
+        crate::wire::Shares {
+            quests: whole_or_unsaid(&mut unsaid, "shared quests", &places.quests),
+            scratch: whole_or_unsaid(&mut unsaid, "quests' scratch", &places.scratch),
+            home: whole_or_unsaid(&mut unsaid, "the account's home", &places.home),
+        }
+    });
+    let keeps = crate::wire::Keeps {
+        steers: whole_or_unsaid(&mut unsaid, "steer inboxes", &given.steers),
+        waiting: whole_or_unsaid(&mut unsaid, "waiting files", &given.waiting),
+        parked: whole_or_unsaid(&mut unsaid, "parked sessions", &given.parked),
+        held: whole_or_unsaid(&mut unsaid, "held sessions", &given.held),
+        mesh: whole_or_unsaid(&mut unsaid, "the mesh's store", &given.mesh),
+        state,
+        shares,
+    };
+    if unsaid.is_empty() {
+        Ok(keeps)
+    } else {
+        Err(unsaid.join("; "))
+    }
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -3421,6 +3509,10 @@ struct Shared<S> {
     boot: Arc<standing::Boot>,
     /// This machine's sessions' steer inboxes.
     steers: PathBuf,
+    /// The quests' waiting files, the mesh's store and mycelium's own
+    /// folder, which it only says, with its other folders
+    /// ([`Self::keeps`]).
+    keeps: Arc<Result<crate::wire::Keeps, String>>,
     /// Where the machine tells who runs its processes, which says who asks
     /// to steer.
     processes: Arc<Processes>,
@@ -3738,6 +3830,7 @@ impl<S: Clone> Clone for Shared<S> {
             parked: self.parked.clone(),
             boot: self.boot.clone(),
             steers: self.steers.clone(),
+            keeps: self.keeps.clone(),
             processes: self.processes.clone(),
             client: self.client,
             client_started: self.client_started,
@@ -5290,6 +5383,10 @@ impl<S: Store> Shared<S> {
         given: Given,
         to_dial: mpsc::UnboundedSender<(Made, Arc<Notify>)>,
     ) -> (Self, Kept) {
+        let keeps = folders_said(&given);
+        if let Err(why) = &keeps {
+            said!("this node will refuse to say where it keeps its folders, since {why}");
+        }
         let Given {
             sharing,
             starter,
@@ -5307,8 +5404,6 @@ impl<S: Store> Shared<S> {
             flows,
             parked,
             held: held_here,
-            // Held only by the store opened on it, and by the folders
-            // kept under it, each given here by its own name.
             mesh: _,
             state: _,
             processes,
@@ -5412,6 +5507,7 @@ impl<S: Store> Shared<S> {
             parked,
             boot: Arc::new(standing::Boot::this()),
             steers,
+            keeps: Arc::new(keeps),
             updater,
             store,
             inner,
@@ -7382,6 +7478,18 @@ impl<S: Store> Shared<S> {
         (record, now)
     }
 
+    /// The folders this node was started with, for a process running
+    /// apart from it to read and write where it does: paths alone and
+    /// nothing kept in them, so said to whoever asks, as they were worked
+    /// out when it started ([`folders_said`]).
+    ///
+    /// # Errors
+    ///
+    /// When one couldn't be said whole or in a line, naming it.
+    fn keeps(&self) -> Result<crate::wire::Keeps, String> {
+        (*self.keeps).clone()
+    }
+
     fn answer(&self, request: Request) -> Reply {
         match request {
             Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
@@ -7425,6 +7533,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
+            Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
@@ -26544,6 +26653,7 @@ esac
             waiting: told("waiting"),
             parked: told("parked"),
             held: told("held"),
+            mesh: told("mesh"),
             ..given_beside(&socket, None, Some(sharing))
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
