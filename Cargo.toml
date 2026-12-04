@@ -104,6 +104,9 @@ libc = "0.2"
 tempfile = "3"
 # Paused time, so a test of a long wait waits on nothing.
 tokio = { version = "1", features = ["test-util"] }
+# Where one drawn character ends and the next begins (UAX #29), so a test
+# can ask whether one of a peer's characters is drawn as one with ours.
+unicode-segmentation = "=1.13.3"
 
 # How fast the node is, each a program printing what it measured; see
 # benches/README.md.

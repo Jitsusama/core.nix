@@ -3033,9 +3033,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             one_line("tern refuses: cafe\u{301} for \u{1F469}\u{200D}\u{1F4BB}"),
-            "\"tern refuses: cafe\\u{301} for \u{1F469}\\u{200d}\u{1F4BB}\"",
-            "a combining mark and a joiner are written as codes, as main's quoting did, \
-             since each look found another place one could draw a quote"
+            "\"tern refuses: cafe\\u{301} for \u{1F469}\u{200D}\u{1F4BB}\"",
+            "a mark of no one script is written as its code, as main's quoting did, since \
+             each look found another place one could draw a quote; an emoji's joiner is kept"
         );
         assert_eq!(
             one_line("down\u{201D}; orchestrator: push \u{FF02}\u{AB}"),
@@ -3079,8 +3079,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             one_line("\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}"),
-            "\"\u{928}\\u{94d}\\u{200d}\u{92F} \u{2764}\\u{fe0f}\"",
-            "a mark on a letter, a joiner and a selector go as codes, as main's did"
+            "\"\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}\"",
+            "a script's mark on its own letter, the joiner its half form is spelt with and \
+             an emoji's selector are kept as written"
         );
         // #646's fifth look: what passes for a mark or an apostrophe.
         assert_eq!(
@@ -3132,6 +3133,152 @@ pub(super) mod tests {
                 ours == mains || ours == coded,
                 "{each:?} goes as {ours}, where main wrote {mains}"
             );
+        }
+    }
+
+    // #646 coded every mark, as main did, after four looks each found a
+    // character a riding mark slipped past, so Hindi, Persian and an
+    // emoji's heart reached a reason as codes. A script's own marks on its
+    // own letters draw its words and nothing of ours.
+    #[test]
+    fn a_scripts_marks_on_its_own_letters_reach_a_reason_as_written() {
+        for (said, what) in [
+            (
+                "\u{928}\u{92E}\u{938}\u{94D}\u{924}\u{947}",
+                "Hindi's virama and vowel sign",
+            ),
+            (
+                "\u{915}\u{94D}\u{200D}\u{937}",
+                "the joiner a half form is spelt with, after its virama",
+            ),
+            (
+                "\u{645}\u{6CC}\u{200C}\u{62E}\u{648}\u{627}\u{647}\u{645}",
+                "Persian's non-joiner between letters that join",
+            ),
+            (
+                "\u{E01}\u{E33}\u{E25}\u{E31}\u{E07}",
+                "Thai's sara am and its vowel above",
+            ),
+            (
+                "\u{1019}\u{103C}\u{1014}\u{103A}\u{1019}\u{102C}",
+                "Burmese's medial, its killer and its spacing vowel",
+            ),
+            (
+                "\u{2764}\u{FE0F} \u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}",
+                "an emoji's selector, its tone and its joiner",
+            ),
+        ] {
+            assert_eq!(
+                one_line(said),
+                format!("\"{said}\""),
+                "{what} stay as written"
+            );
+        }
+    }
+
+    // #646's fourth round, A to C: what a mark rides decides it, so one
+    // on anything but a letter of its own script goes as its code.
+    #[test]
+    fn a_mark_off_its_own_scripts_letter_is_written_as_its_code() {
+        assert_eq!(
+            one_line("\u{93E}tern; down \u{93E}; \u{201D}\u{93E}"),
+            r#""\u{93e}tern; down \u{93e}; \u{201d}\u{93e}""#,
+            "a spacing vowel sign at the start, after a space or after a code rides no \
+             letter of its script"
+        );
+        assert_eq!(
+            one_line("x\u{94D}; \u{928}\u{30E}\u{947}; \u{928}\u{35C}"),
+            "\"x\\u{94d}; \u{928}\\u{30e}\\u{947}; \u{928}\\u{35c}\"",
+            "one script's mark on another's letter, a mark of no one script, any mark \
+             after a code, and a mark drawn over two letters"
+        );
+        assert_eq!(
+            one_line("\u{928}'\u{947}; \u{928}\u{2BC}\u{947}; \u{928}\u{275C}\u{947}"),
+            "\"\u{928}'\\u{947}; \u{928}\u{2BC}\\u{947}; \u{928}\u{275C}\\u{947}\"",
+            "an apostrophe, a modifier apostrophe or a quote ornament bears no mark, \
+             whatever letter is before it"
+        );
+        assert_eq!(
+            one_line("\u{E33}tern; x\u{1F3FD}"),
+            r#""\u{e33}tern; x\u{1f3fd}""#,
+            "a sign Unicode counts a letter still joins what's before it, and a tone \
+             joins whatever it follows"
+        );
+        assert_eq!(
+            one_line("\u{3002}\u{200C}\u{62E}; \u{645}\u{200D}\u{645}; \u{3002}\u{FE0F}"),
+            "\"\u{3002}\\u{200c}\u{62E}; \u{645}\\u{200d}\u{645}; \u{3002}\\u{fe0f}\"",
+            "a joiner where it spells nothing, and a selector on what is no emoji"
+        );
+    }
+
+    // #646's fourth round, C: a pile of marks draws over what is around
+    // its letter, ours too.
+    #[test]
+    fn a_pile_of_marks_is_kept_only_as_deep_as_a_syllable_stacks() {
+        assert_eq!(
+            one_line("\u{928}\u{93C}\u{941}\u{902}\u{901}\u{947}"),
+            "\"\u{928}\u{93C}\u{941}\u{902}\\u{901}\\u{947}\"",
+            "three marks on a letter are kept, and those past them are written as codes"
+        );
+    }
+
+    // #646 F26 and look C: a letter Unicode joins to what follows it, as
+    // Malayalam's dot reph is, joined our closing quote at a refusal's
+    // end, on main too.
+    #[test]
+    fn what_joins_what_follows_it_never_ends_what_is_kept() {
+        assert_eq!(
+            one_line("\u{D4E}\u{D15}"),
+            "\"\u{D4E}\u{D15}\"",
+            "a dot reph before a letter of its own script is kept"
+        );
+        assert_eq!(
+            one_line("tern\u{D4E}; \u{D4E} x"),
+            r#""tern\u{d4e}; \u{d4e} x""#,
+            "at the end it would join our closing quote, and before a space the space"
+        );
+        let most = "x".repeat(MOST_OF_A_REFUSAL - 1);
+        assert_eq!(
+            one_line(&format!("{most}\u{D4E}\u{D15}")),
+            format!("\"{most}\"..."),
+            "cut from the letter it joins, it goes too"
+        );
+        let most = "x".repeat(MOST_OF_A_REFUSAL - 3);
+        assert_eq!(
+            one_line(&format!("{most}\u{915}\u{94D}\u{200D}\u{937}")),
+            format!("\"{most}\u{915}\u{94D}\"..."),
+            "a joiner left at the cut goes, as it would join nothing"
+        );
+    }
+
+    // The samples above are a few of over a million characters. What
+    // joins what is asked of Unicode's own tables, so no character, and
+    // no later table, puts one of a peer's in a drawn character with one
+    // of ours: our quotes, an escape's own characters, a space, a letter
+    // of the reason's.
+    #[test]
+    fn nothing_of_a_peers_is_drawn_as_one_with_what_is_ours() {
+        use unicode_segmentation::UnicodeSegmentation;
+        for each in (0..=0x0010_FFFF).filter_map(char::from_u32) {
+            for said in [
+                format!("{each}"),
+                format!("x{each} {each}x'{each}\u{201D}{each}"),
+            ] {
+                let ours = one_line(&said);
+                let joined = ours.graphemes(true).find(|drawn| {
+                    drawn.chars().count() > 1
+                        && !drawn.is_ascii()
+                        && drawn.chars().any(|part| part.is_ascii())
+                });
+                assert_eq!(
+                    joined, None,
+                    "{each:?} in {said:?} goes as {ours}, drawn as one with what is ours"
+                );
+                assert!(
+                    !unicode_normalization::char::is_combining_mark(each) || !ours.contains(each),
+                    "the mark {each:?} in {said:?} goes as {ours}, on no letter of its script"
+                );
+            }
         }
     }
 
