@@ -257,9 +257,14 @@ function seenEnded(begun, ending) {
         entry.presence?.session === id && startedSince(entry.presence, begun[id]))));
 }
 
-// Whether the process `presence` names started at `at` or after.
+// Whether the pi `presence` names started at `at` or after: one held in
+// pi's host by when its host opened the conversation, since its owner is
+// the host, which started long before; any other by its own process's
+// start. A hosted presence that names no opening falls back to its owner,
+// so it keeps its mark.
 function startedSince(presence, at) {
-    const started = presence?.owner?.startedAt;
+    const opened = presence?.hosted?.openedAt;
+    const started = Number.isInteger(opened) ? opened : presence?.owner?.startedAt;
     return Number.isInteger(started) && started >= at;
 }
 

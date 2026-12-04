@@ -1122,6 +1122,18 @@ QtObject {
         expect("one whose presence names no start keeps its mark",
             Reopening.seenEnded(begunOnes, [{ presence: { session: "s-a" } }]) === begunOnes,
             true);
+        // One in pi's host names the host as its owner, which started long
+        // before, so its pi's start is when the host opened the conversation.
+        const hostOwner = { host: "work-background", pid: 4200, startedAt: 500 };
+        const closedHosted = opened => [{ presence: { session: "s-a", owner: hostOwner,
+            hosted: Object.assign({ host: "work-background", conversation: "s-a" },
+                opened === undefined ? {} : { openedAt: opened }) }, changed: 1300 }];
+        expect("a hosted one whose host opened it since it was begun and ended goes",
+            Reopening.seenEnded(begunOnes, closedHosted(1200)), { "s-b": 2000 });
+        expect("one its host opened before it was begun stays",
+            Reopening.seenEnded(begunOnes, closedHosted(900)) === begunOnes, true);
+        expect("one naming no opening keeps its mark, its host started before it",
+            Reopening.seenEnded(begunOnes, closedHosted(undefined)) === begunOnes, true);
         // An ask to begin one meets what's begun and being begun: the walk's
         // own is only the one whose folder it looks for, since it's marked
         // once found, so one it began that has since run or ended may be
