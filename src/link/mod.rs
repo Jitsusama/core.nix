@@ -68,7 +68,6 @@ mod stubs;
 mod takeover;
 pub mod tally;
 mod usable;
-#[cfg(test)]
 mod waiting;
 
 use std::cell::Cell;
@@ -558,6 +557,7 @@ async fn run_paced(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        waiting: waiting::Waiting::default(),
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         told_refused: HashSet::new(),
@@ -1545,6 +1545,10 @@ struct End<S> {
     /// it changes, so each is put again as the sessions the store holds
     /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// A worker's messages whose senders held no presence through it as
+    /// they came, each judged again as its presences come and at each
+    /// look, and let go once it has waited long enough ([`waiting`]).
+    waiting: waiting::Waiting,
     /// The names each of a worker's sessions was kept without, as another
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
@@ -2269,8 +2273,9 @@ impl<S: Store> End<S> {
     /// machine already holds isn't written over, nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
-    /// no words in the mouth of a session another machine holds, nor of
-    /// one between presences, nor say what no session said.
+    /// no words in the mouth of a session another machine holds, nor say
+    /// what no session said. One from a session between presences waits
+    /// for the next ([`waiting`]), and is taken only once it stands.
     fn message_refused(
         &mut self,
         id: &str,
@@ -2315,10 +2320,66 @@ impl<S: Store> End<S> {
             return Some(Refused::Dropped(why));
         }
         (!its_own).then(|| {
-            Refused::Dropped(format!(
-                "{other} said {id} as {from}, which holds no presence through it, so a worker can't"
+            Refused::Waits(format!(
+                "{other} said {id} as {from}, which holds no presence through it"
             ))
         })
+    }
+
+    /// Holds a worker's message `id`, which came at `came`, until its
+    /// sender holds a presence through it, and says the oldest let go for
+    /// it where too many wait.
+    fn wait(&mut self, came: tokio::time::Instant, id: String, body: Value) {
+        if let Some(let_go) = self.waiting.hold(came, id, body) {
+            said!(
+                "{}",
+                refusal_said(
+                    &format!(
+                        "{} said {let_go}, which waited for its sender's presence behind {} more",
+                        self.other,
+                        waiting::MOST
+                    ),
+                    "so it isn't taken"
+                )
+            );
+        }
+    }
+
+    /// Judges again each of a worker's messages that wait for their
+    /// sender's presence: one whose sender holds one now is taken as it
+    /// would have been, one refused for another reason is let go as that
+    /// says, and one still without waits on, until
+    /// [`waiting::WAITS_FOR`] has passed since it came.
+    async fn take_waiting(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.waiting.is_empty() {
+            return Ok(());
+        }
+        // Where presence can't be read they wait for the next look.
+        let Ok(reading) = self.reading().await else {
+            return Ok(());
+        };
+        let now = tokio::time::Instant::now();
+        for (came, id, body) in self.waiting.take() {
+            match self.message_refused(&id, &body, &reading.presences) {
+                None => self.take_message(&id, body, writing).await?,
+                Some(Refused::Waits(_)) if waiting::waits_on(came, now) => {
+                    self.wait(came, id, body);
+                }
+                Some(Refused::Waits(why)) => said!(
+                    "{}",
+                    refusal_said(&format!("{why}, so a worker can't"), "so it isn't taken")
+                ),
+                Some(Refused::Dropped(why)) => {
+                    said!("{}", refusal_said(&why, "so it isn't taken"));
+                }
+                // A message is refused in no other way.
+                Some(Refused::Answered(_) | Refused::HeldBack(_) | Refused::Renamed(..)) => {}
+            }
+        }
+        Ok(())
     }
 
     /// The names a worker's presence of `session`, saying `body`, shares
@@ -2690,6 +2751,13 @@ impl<S: Store> End<S> {
                     refusal_said(&why, "so it is held back until it can be judged")
                 );
                 self.hold_back(frame);
+                Ok(())
+            }
+            Refused::Waits(why) => {
+                if let Frame::Message { id, body } = frame {
+                    said!("{}", refusal_said(&why, "so it waits for one"));
+                    self.wait(tokio::time::Instant::now(), id, body);
+                }
                 Ok(())
             }
         }
@@ -3149,6 +3217,7 @@ impl<S: Store> End<S> {
         {
             self.put_unkept().await;
         }
+        self.take_waiting(writing).await?;
         self.share(Exchange::look, writing).await?;
         let Some(mut following) = self.following.take() else {
             return Ok(());
@@ -4038,6 +4107,7 @@ impl<S: Store> End<S> {
             self.routes.insert(session.to_owned(), routed);
         }
         self.hear_presence(session, body, leases, held, started_by);
+        self.take_waiting(writing).await?;
         self.send_held_back(moved, writing).await
     }
 
@@ -4787,6 +4857,9 @@ enum Refused {
     /// A presence that can't be judged yet, kept among the unkept to be
     /// judged again, and said here.
     HeldBack(String),
+    /// A message whose sender holds no presence through the worker now,
+    /// kept to be judged again as one comes ([`waiting`]), and said here.
+    Waits(String),
     /// A presence taken as this one, without the names it shares with a
     /// session living elsewhere, and said here.
     Renamed(Box<Frame>, String),

@@ -795,8 +795,14 @@ Three seams shape a link:
   it, as does a quest it began. A message of its is kept only when it
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
-  parked here or through another link answers to that name. When one is
-  refused for that name, each session there kept without it is told,
+  parked here or through another link answers to that name. One whose
+  sender holds no presence through it waits, up to half a minute, and
+  is judged again as each of its presences comes: a worker's node can
+  say a session ended and say it again a moment later, and a worker
+  says a message once. At most 64 wait for one link, the oldest let go
+  for the next. When one is
+  refused for a name another session answers to, each session there
+  kept without it is told,
   once for each such name while the link stands: a finding from
   `mycelium@<machine>` to the address it is still heard by, naming the
   message but not who sent it, which a message doesn't say, so its

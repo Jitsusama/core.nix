@@ -43,16 +43,25 @@ pub(super) struct Waiting {
 impl Waiting {
     /// Whether none waits.
     pub(super) fn is_empty(&self) -> bool {
-        true
+        self.held.is_empty()
     }
 
     /// Holds the message `id`, which came at `came`, unless it waits
     /// already. Where [`MOST`] wait, the oldest is let go for it, and its
     /// id returned to be said.
     pub(super) fn hold(&mut self, came: Instant, id: String, body: Value) -> Option<String> {
-        // None waits yet: each is let go as it comes.
-        let _ = (&mut self.held, came, id, body);
-        None
+        if self.held.iter().any(|(_, held, _)| *held == id) {
+            return None;
+        }
+        let let_go = if self.held.len() >= MOST {
+            self.held.pop_front().map(|(_, id, _)| id)
+        } else {
+            None
+        };
+        // Kept oldest first, though one judged again is held anew.
+        let at = self.held.partition_point(|(held, _, _)| *held <= came);
+        self.held.insert(at, (came, id, body));
+        let_go
     }
 
     /// Every message that waits, oldest first, to be judged again: none
@@ -64,8 +73,7 @@ impl Waiting {
 
 /// Whether a message that came at `came` may wait on at `now`.
 pub(super) fn waits_on(came: Instant, now: Instant) -> bool {
-    let _ = (came, now);
-    false
+    now.saturating_duration_since(came) < WAITS_FOR
 }
 
 #[cfg(test)]
