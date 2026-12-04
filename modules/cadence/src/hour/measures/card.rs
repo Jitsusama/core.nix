@@ -117,10 +117,11 @@ const REV_AT_MOST: usize = 40;
 const REV_AT_LEAST: usize = 7;
 
 /// How long past its lift a hold may still be behind the card: the card
-/// names a merge not on yet for six hours after it lands, so a merge the
-/// hold kept back that a switch past it didn't carry still waits there,
-/// its share the holder's, until then.
-pub const LIFTED_FOR: i64 = 6 * 60 * 60;
+/// names a merge not on yet for [`crate::card::NOT_ON_FOR`] after it
+/// lands, so a merge the hold kept back that a switch past it didn't
+/// carry still waits there, its share the holder's, until then. A merge
+/// it kept back landed by its lift, so this is the most it can be.
+pub const LIFTED_FOR: i64 = crate::card::NOT_ON_FOR;
 
 /// How far back the card's merge to on reads: the merges of its hour.
 const CARD_HOUR: i64 = 60 * 60;

@@ -1139,11 +1139,24 @@ mod tests {
             ],
             "a hold lifted two hours since gave its share of a wait still not on to merge to on"
         );
-        hold.lifted = Some(NOW - super::card::LIFTED_FOR - 60);
+        // The card names a merge not on yet for six hours, and a hold lifted
+        // as long ago holds nothing more of it.
+        let older = "Merge to on (target median 18): none.\n  not on yet: #1 400 min\n";
+        let mut long = hold_since(500);
+        long.lifted = Some(NOW - 359 * 60);
         assert_eq!(
-            charges(&merge_to_on(card, "80ECO2", Some(&hold), NOW)),
-            [("merge-to-on", 55.0, "80ECO2")],
-            "a hold lifted before the card's hour still held"
+            charges(&merge_to_on(older, "80ECO2", Some(&long), NOW)),
+            [
+                ("merge-to-on", 359.0, "80ECO2"),
+                (HELD_BY_A_HOLD, 41.0, "16V6F4")
+            ],
+            "a hold lifted just under six hours since held none of a wait it kept back"
+        );
+        long.lifted = Some(NOW - 361 * 60);
+        assert_eq!(
+            charges(&merge_to_on(older, "80ECO2", Some(&long), NOW)),
+            [("merge-to-on", 400.0, "80ECO2")],
+            "a hold lifted over six hours since still held"
         );
     }
 

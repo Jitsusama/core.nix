@@ -400,6 +400,8 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
         "We keep to Joel's rule.",
         "We did it for Joel's wish.",
         "We kept it shut, for Joel said so.",
+        "We kept it shut \u{2014} for Joel said so.",
+        "We kept it shut \u{2013} for Joel says so.",
         "For Joel said so, we kept it shut.",
         "I kept the gate shut for Joel wants it shut.",
         "The fix Sam asked for Joel wants merged today.",

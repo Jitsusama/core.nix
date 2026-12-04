@@ -1028,13 +1028,17 @@ fn gone(key: &str, measures: &[Measure]) -> bool {
 /// is a source of its own, as one cadence stopped making, which its owner
 /// closes with `cadence owe --done`. A key with a rule of its own for an
 /// hour that couldn't look (rounds, a date told late, his apps, a miss or
-/// a finding) is left to that rule. A switch hold's holder's line has no
-/// source beside it to say it was read: none carries it once the hold
-/// lifts and the waits it kept back are on, so it closes a day on too,
-/// which an hour whose card was too old to read doesn't bring forward.
+/// a finding) is left to that rule. A switch hold's holder's line is read
+/// off the card beside merge to on or commit to merge, one of which a card
+/// read this hour makes, so it closes a day after its ask once a card read
+/// carries none: the hold lifted and the waits it kept back on. An hour
+/// whose card was too old to read makes none of them, and closes nothing.
 fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
     if key == HELD_BY_A_HOLD {
-        return !measures.iter().any(|m| m.key == key);
+        let card_read = measures
+            .iter()
+            .any(|m| matches!(m.key.as_str(), "merge-to-on" | "commit-to-merge"));
+        return card_read && !measures.iter().any(|m| m.key == key);
     }
     let own_rule = [
         rounds::FRUITLESS,
@@ -2319,14 +2323,28 @@ mod tests {
             (true, 0),
             "a hold still charged to its holder closed their ask"
         );
+        // A day on, an hour whose card was too old to read closes nothing,
+        // so the hold still charged the hour after isn't asked again.
+        asked(&mut standing, &[], 1000 + DAY + 3600);
+        asked(
+            &mut standing,
+            std::slice::from_ref(&held),
+            1000 + DAY + 7200,
+        );
+        assert_eq!(
+            (standing[0].open, standing[0].reopened),
+            (true, 0),
+            "an hour with no card closed a holder's ask, a day on"
+        );
+        let read = [measure("commit-to-merge", Class::Ship, 1.0, Some(20.0))];
         let mut lifted = Vec::new();
         asked(&mut lifted, std::slice::from_ref(&held), 1000);
         assert!(
-            asked(&mut lifted, &[], 4600),
-            "a holder's ask closed within its day, as an hour with no card would"
+            asked(&mut lifted, &read, 4600),
+            "a holder's ask closed within its day"
         );
         assert!(
-            !asked(&mut lifted, &[], 1000 + DAY),
+            !asked(&mut lifted, &read, 1000 + DAY),
             "a holder's ask stayed open a day after no hold was charged to them"
         );
     }

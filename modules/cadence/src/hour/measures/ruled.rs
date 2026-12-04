@@ -1054,17 +1054,20 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
 /// Whether a claim of his saying, one of [`NOTE_SAYS`], follows a word of
 /// [`TO_WHOM`], as "the note to Joel says whether it's live": he is who
 /// the note goes to, and the note says it. The word must follow another
-/// with no stop or comma between, as "note" or a named one, as "`a.md`"
-/// or "(T6E7X6)", there: a "for" set off by one opens a clause of his
-/// saying, as "I held it, for Joel said so", and claims it. A note says;
-/// it doesn't want or rule, so "the fix I asked for Joel wants merged"
-/// still claims, as does his possessive, as "we keep to Joel's rule".
+/// with no stop, comma or dash between, as "note" or a named one, as
+/// "`a.md`" or "(T6E7X6)", there: a "for" set off by one opens a clause
+/// of his saying, as "I held it, for Joel said so", and claims it. A
+/// "for" set off by nothing, as "I held it for Joel said so", reads as a
+/// note's, its words those of "the draft for Joel said", and is missed.
+/// A note says; it doesn't want or rule, so "the fix I asked for Joel
+/// wants merged" still claims, as does his possessive, as "we keep to
+/// Joel's rule".
 fn addressed(before: &str, phrase: &str) -> bool {
     let mut last = before.split_whitespace().rev();
     let to_whom = last.next().is_some_and(|word| TO_WHOM.contains(&word));
-    let follows = last
-        .next()
-        .is_some_and(|word| !word.ends_with(['.', ',', ';', ':', '!', '?', '-']));
+    let follows = last.next().is_some_and(|word| {
+        !word.ends_with(['.', ',', ';', ':', '!', '?', '-', '\u{2013}', '\u{2014}'])
+    });
     NOTE_SAYS.contains(&phrase) && to_whom && follows
 }
 

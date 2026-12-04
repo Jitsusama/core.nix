@@ -1937,6 +1937,9 @@ mod tests {
 
     const HELD_AT: i64 = 1_796_400_000;
     const WAITING: &str = "Merge to on (target median 18): none.\n  not on yet: #1 90 min\n";
+    /// A merge waiting from before a hold lifted longer ago than the card
+    /// names one, so a hold still applied would hold some of it.
+    const KEPT_LONG: &str = "Merge to on (target median 18): none.\n  not on yet: #1 400 min\n";
     const SWITCHED: &str = "Merge to on (target median 18): median 40, p90 40, max 40 min (n 1).\n";
 
     /// A scratch state folder with 16V6F4's hold on core's switches at
@@ -2046,8 +2049,8 @@ mod tests {
         an_hour(dir.path(), WAITING, "", &mut kept, (HELD_AT, HELD_AT + 600));
         let past = HELD_AT + 600 + measures::LIFTED_FOR + 60;
         assert_eq!(
-            an_hour(dir.path(), WAITING, "", &mut kept, (past, past)),
-            [owed("merge-to-on", 90.0, NET_RULES)],
+            an_hour(dir.path(), KEPT_LONG, "", &mut kept, (past, past)),
+            [owed("merge-to-on", 400.0, NET_RULES)],
             "a hold whose file went with no switch still held past what the card can hold"
         );
     }
@@ -2153,13 +2156,13 @@ mod tests {
         );
         let past = 300 + measures::LIFTED_FOR + 60;
         assert_eq!(
-            an_hour(dir.path(), WAITING, &switches, &mut kept, at(past)),
-            [owed("merge-to-on", 90.0, NET_RULES)],
+            an_hour(dir.path(), KEPT_LONG, &switches, &mut kept, at(past)),
+            [owed("merge-to-on", 400.0, NET_RULES)],
             "a hold whose file stood after a switch moved core past it still held"
         );
         assert_eq!(
-            an_hour(dir.path(), WAITING, "", &mut kept, at(past)),
-            [owed("merge-to-on", 90.0, NET_RULES)],
+            an_hour(dir.path(), KEPT_LONG, "", &mut kept, at(past)),
+            [owed("merge-to-on", 400.0, NET_RULES)],
             "a journal read as empty stood again a hold whose file outlived its switch"
         );
     }
