@@ -10687,6 +10687,8 @@ mod tests {
             !asked(&again),
             "the copy it was asked under isn't asked again: {again:?}"
         );
+        let (another, _) = heard_holding(&mut near, &["page.html"], b"another page\n");
+        assert!(asked(&another), "another copy is asked: {another:?}");
     }
 
     // #771 round 8 F145: a file sent bodiless under what isn't a hash, once
@@ -10730,10 +10732,74 @@ mod tests {
             });
         }
         assert!(far.is_untrue(&(QUEST.to_owned(), key.clone()), &holding(b"the sums\n")));
+        let file = (QUEST.to_owned(), key.clone());
+        assert!(far.told_untrue.contains(&file), "its miss was told");
+        far.beside_as.insert(file, holding(b"the sums\n").hash);
         let ledgers = heron.places.ledgers();
         far.stop(&ledgers, QUEST, "stopped").expect("stopped");
         let of_it = |(quest, _): &(String, String)| quest == QUEST;
         assert!(!far.untrue.keys().any(of_it), "its doubts go");
         assert!(!far.told_untrue.iter().any(of_it), "and what was told");
+        assert!(!far.beside_as.keys().any(of_it), "and what was put beside");
+    }
+
+    /// Whether skiff, asking tern, its worker, for an outbox page, asks for
+    /// the copy it was asked under again once tern sends `sent` of it.
+    fn outbox_asked_again_after(sent: impl FnOnce(String) -> Say) -> bool {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = format!("scratch/{HANDOVER}/outbox/page.html");
+        let asked = |says: &[Say]| {
+            says.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key))
+        };
+        let (first, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert!(asked(&first), "skiff asks for the page: {first:?}");
+        let _ = near.hear(sent(key.clone())).expect("heard");
+        let (again, _) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        asked(&again)
+    }
+
+    // #776 round F1/F4: an outbox file whose body won't decode, whole or
+    // in a piece, keeps the copy it was asked under failed.
+    #[test]
+    fn an_outbox_body_that_wont_decode_is_asked_no_more() {
+        let whole = outbox_asked_again_after(|file| Say::File {
+            quest: QUEST.to_owned(),
+            file,
+            state: holding(b"a page\n"),
+            body: Some("%%% not base64 %%%".to_owned()),
+            mode: None,
+        });
+        assert!(!whole, "a whole one isn't asked again");
+        let piece = outbox_asked_again_after(|file| Say::Piece {
+            quest: QUEST.to_owned(),
+            file,
+            state: holding(b"a page\n"),
+            at: 0,
+            len: 3 * PIECE,
+            body: "%%% not base64 %%%".to_owned(),
+            mode: None,
+        });
+        assert!(!piece, "nor is one in pieces");
+    }
+
+    // #776 round F2: an outbox file sent bodiless under what isn't a hash
+    // let its ask go, keeping nothing failed, so it was asked again at the
+    // worker's next words.
+    #[test]
+    fn a_bodiless_outbox_file_under_what_isnt_a_hash_is_asked_no_more() {
+        let again = outbox_asked_again_after(|file| Say::File {
+            quest: QUEST.to_owned(),
+            file,
+            state: State {
+                hash: Some("NOT-A-HASH".to_owned()),
+                version: Version::default(),
+            },
+            body: None,
+            mode: None,
+        });
+        assert!(!again, "it isn't asked again");
     }
 }
