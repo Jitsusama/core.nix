@@ -55,6 +55,7 @@ pub mod hands;
 mod held_once;
 mod interest;
 pub mod membership;
+mod outbox;
 mod paced;
 mod patch;
 pub mod refused;
@@ -542,7 +543,7 @@ async fn run_paced(
             }
         }),
         gates,
-        pace,
+        outbox: outbox::Outbox::new(pace),
         other: other.machine.clone(),
         said: other,
         reach,
@@ -604,6 +605,10 @@ async fn run_paced(
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
                 }
+                share = end.outbox.next() => match share {
+                    Ok(say) => send(&mut writing, &Frame::Share(say)).await,
+                    Err(error) => Err(error),
+                },
                 gathered = changes.gathered() => match gathered {
                     Some(gathered) => end.changed_all(gathered, &mut writing).await,
                     None => break Ok(Ending::Left),
@@ -1580,9 +1585,10 @@ struct End<S> {
     /// its to say, and that the log was told of.
     refusals: Refusals,
     exchange: Option<Exchange>,
-    /// The pace this end sends quests' files at, one for every link of
-    /// its node; none sends them as fast as the link takes them.
-    pace: Option<Arc<share_pace::Pace>>,
+    /// What this end has still to say of the quests it shares, each
+    /// waiting on the pace its node's links send files at; an end given
+    /// no pace keeps nothing there.
+    outbox: outbox::Outbox,
     /// This machine's own health, as its node keeps it, which a word
     /// moving has said again at once rather than with the next minute's
     /// keep.
@@ -3771,6 +3777,11 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.share(Exchange::look, writing).await?;
+        // Said only once every share before it has gone: while some still
+        // wait on the pace, a later keep says it.
+        if !self.outbox.is_empty() {
+            return Ok(());
+        }
         send(writing, &Frame::HandedOver).await
     }
 
@@ -3863,9 +3874,15 @@ impl<S: Store> End<S> {
         self.exchange = Some(exchange);
         match says {
             Ok(says) => {
+                // What the pace has wait, and what was said after it, is
+                // kept for the link's loop to send as the pace lets it,
+                // so the link's other work goes on meanwhile.
                 for say in says {
-                    self.wait_on_pace(&say, &mut keeping, writing).await?;
-                    send(writing, &Frame::Share(say)).await?;
+                    if self.outbox.keeps(&say) {
+                        self.outbox.keep(say);
+                    } else {
+                        send(writing, &Frame::Share(say)).await?;
+                    }
                 }
             }
             Err(error) => said!(
@@ -3875,42 +3892,6 @@ impl<S: Store> End<S> {
             ),
         }
         Ok(())
-    }
-
-    /// Waits as the node's pace has a file's bytes wait while the person
-    /// is at the machine, saying this machine each keep meanwhile so the
-    /// other end doesn't take the link as gone ([`share_pace`]). Nothing
-    /// waits where no pace was given or `say` carries no file.
-    async fn wait_on_pace(
-        &mut self,
-        say: &Say,
-        keeping: &mut tokio::time::Interval,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let bytes = share_pace::carried(say);
-        let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
-            return Ok(());
-        };
-        // The pace may ask the call program, which can take seconds, so it
-        // is asked apart and the link keeps meanwhile.
-        let mut asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
-        let owed = loop {
-            tokio::select! {
-                owed = &mut asking => break owed.map_err(io::Error::other)?,
-                _ = keeping.tick() => self.send_machine(writing).await?,
-            }
-        };
-        if owed.is_zero() {
-            return Ok(());
-        }
-        let waited = tokio::time::sleep(owed);
-        tokio::pin!(waited);
-        loop {
-            tokio::select! {
-                () = &mut waited => return Ok(()),
-                _ = keeping.tick() => self.send_machine(writing).await?,
-            }
-        }
     }
 
     /// Keeps what this link has sent so far in the store, for health to

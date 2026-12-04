@@ -22,16 +22,30 @@
 //! says a call is on by exiting 0. One that won't start, answers anything
 //! else or takes past [`CALL_ANSWERS_WITHIN`] counts as a call, so a probe
 //! that can't tell keeps the line theirs. So does a mark that can't be
-//! looked at, and a record whose last line isn't a minute.
+//! looked at, and a record whose last line isn't a minute. A call on is
+//! taken as on for half a minute, and a no is asked again within
+//! seconds, so a call begun since is soon seen. And where a link asking
+//! after the person hasn't come back, as one reading a record on a disk
+//! that hangs wouldn't, the last answer holds only [`ANSWER_HOLDS_FOR`]:
+//! past it the person is taken as there until an answer comes.
 //!
 //! A send is counted as it goes and never waits on its own bytes, only on
 //! what was sent before it, so the first after a quiet second or a change
 //! of rate goes at once, a frame of at most a piece's 64 KiB.
 //!
-//! Only what carries a file's bytes waits: a [`Say::Piece`], or a
-//! [`Say::File`] with a body, by that body's length as it crosses. Every
-//! other word goes at once, and a link waiting on its pace still says its
-//! machine each keep, so the other end never takes it for gone.
+//! Only what carries a file's bytes is counted: a [`Say::Piece`], or a
+//! [`Say::File`] with a body, by that body's length as it crosses. What
+//! waits is kept in its link's outbox (`link::outbox`) and sent by the
+//! link's loop once the pace lets it go, so the link's other words, its
+//! messages, its answers and its machine each keep, go meanwhile. A
+//! share that carries no file goes at once, but for one said after a
+//! file still waiting, which keeps its place behind it.
+//!
+//! A file crosses a piece to a frame because the other end asks for it
+//! by place. An end from before pieces asks for a file with no place,
+//! and is sent it whole in one frame, whatever its size: the frame is
+//! counted, so what follows waits out its bytes, but it isn't split, so
+//! it goes as fast as the link takes it. Every end since asks by place.
 //!
 //! The allowance is the node process's, set once as it starts, since its
 //! links are tasks of that one process and the line is one line. A link
@@ -55,9 +69,19 @@ use crate::share::exchange::Say;
 /// How often the pace asks whether the person is at the machine.
 pub const ASKED_EVERY: Duration = Duration::from_secs(1);
 
-/// How often the call program is asked while nothing cheaper says the
-/// person is there.
+/// How often the call program is asked while it says a call is on and
+/// nothing cheaper says the person is there.
 const CALL_ASKED_EVERY: Duration = Duration::from_secs(30);
+
+/// How often it is asked while it says no call is on: sooner, since a
+/// call begun since meets sends at the away rate until it is asked again.
+const NO_CALL_ASKED_EVERY: Duration = Duration::from_secs(5);
+
+/// How long the last answer holds while a link asking after the person
+/// hasn't come back: past the second between asks and the ten the call
+/// program is given, an ask still out can't tell, so the line is kept
+/// the person's.
+pub const ANSWER_HOLDS_FOR: Duration = Duration::from_secs(15);
 
 /// How long the call program may take before it counts as a call and is
 /// stopped.
@@ -198,9 +222,14 @@ impl AtTheMachine {
         if self.settings.call.is_empty() {
             return false;
         }
+        let every = if self.call_on {
+            CALL_ASKED_EVERY
+        } else {
+            NO_CALL_ASKED_EVERY
+        };
         if self
             .call_asked
-            .is_none_or(|asked| now.saturating_duration_since(asked) >= CALL_ASKED_EVERY)
+            .is_none_or(|asked| now.saturating_duration_since(asked) >= every)
         {
             self.call_on = call_on(&self.settings.call, |waited| waited >= CALL_ANSWERS_WITHIN);
             self.call_asked = Some(now);
@@ -384,6 +413,9 @@ pub struct Pace {
 struct State {
     allowance: Option<Allowance>,
     asked_at: Option<Duration>,
+    /// When the ask that gave the last answer began; the pace's own
+    /// beginning until one has.
+    answered_at: Duration,
     here: bool,
 }
 
@@ -401,6 +433,7 @@ impl Pace {
             state: Mutex::new(State {
                 allowance: Some(Allowance::new(rates.here, Duration::ZERO)),
                 asked_at: None,
+                answered_at: Duration::ZERO,
                 here: true,
             }),
         }
@@ -435,7 +468,7 @@ impl Pace {
             }
             due
         };
-        let here = if due {
+        let answer = if due {
             match self.presence.try_lock() {
                 Ok(mut presence) => Some(presence.here()),
                 // A link that panicked while asking left the presence as it
@@ -451,6 +484,17 @@ impl Pace {
             None
         };
         let mut state = self.state();
+        let here = match answer {
+            Some(here) => {
+                state.answered_at = now;
+                Some(here)
+            }
+            // The link asking has been out past any answer a probe is
+            // given, so it can't tell, and the line is kept the person's
+            // until an answer comes.
+            None if due && now.saturating_sub(state.answered_at) >= ANSWER_HOLDS_FOR => Some(true),
+            None => None,
+        };
         if let Some(here) = here {
             // What one rate owed is let go as the other begins, so the
             // person coming back waits on nothing sent while away.
@@ -829,7 +873,7 @@ mod tests {
             let pace = Arc::clone(&pace);
             move || said.send((pace.owed_at(RATE, at(2)), pace.owed_at(1, at(2))))
         });
-        let second = saying.recv_timeout(Duration::from_mins(1));
+        let second = saying.recv_timeout(Duration::from_secs(60));
         answer
             .send(false)
             .expect("the first link waits on its answer");
