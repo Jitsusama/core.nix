@@ -61,7 +61,6 @@ mod command;
 mod comments;
 mod earlier;
 mod gated;
-mod heard;
 mod holds;
 mod kit;
 mod lists;
@@ -329,7 +328,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
         // is, by its own run first. Main's rules for which VM tests run
         // may have moved past its base: whether what needs said of it
         // still speaks for them is judged where needs is heard
-        // (`heard.rs`), by the list that answered, not by the base. On 4
+        // (`rules/heard.rs`), by the list that answered, not by the base. On 4
         // December a head whose base lacked the newest change to the
         // rules was refused here outright, and five open changes whose
         // files the new area didn't name each took main in and ran their
@@ -427,12 +426,12 @@ fn mark_skipped_macs(commit: &str, passes: &[&str]) {
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of
 /// `passes` or at an earlier commit of the same change, with an answer
-/// that speaks for main's rules as they are now (`heard.rs`). On 15
+/// that speaks for main's rules as they are now (`rules/heard.rs`). On 15
 /// November #4653 merged at a rebase onto #4770, which added the rule
 /// that its initrd moved, after needs had been asked only at commits
 /// whose base lacked it.
 fn needs_heard(commit: &str, main: &str, passes: &[&str], files: &[String]) -> bool {
-    let judge = heard::Judge::at(main, files);
+    let judge = rules::heard::Judge::at(main, files);
     let speaks = |head: &str, list: Option<&str>| judge.speaks(head, list);
     let mut asked: Vec<&str> = passes.to_vec();
     asked.push(commit);

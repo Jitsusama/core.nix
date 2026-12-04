@@ -183,8 +183,14 @@ mod tests {
     #[test]
     fn a_list_that_doesnt_read_agrees_only_with_itself() {
         let sweep = files(&["modules/pi/timers/sweep-room.sh"]);
-        assert!(names_no_more("not a list", "not a list", &sweep));
-        assert!(!names_no_more("not a list", HEARD, &sweep));
-        assert!(!names_no_more(HEARD, "not a list", &sweep));
+        assert_eq!(
+            [
+                names_no_more("not a list", "not a list", &sweep),
+                names_no_more("not a list", HEARD, &sweep),
+                names_no_more(HEARD, "not a list", &sweep),
+            ],
+            [true, false, false],
+            "with itself, as main's against a list that reads, as the one that answered"
+        );
     }
 }

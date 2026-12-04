@@ -1,8 +1,11 @@
 //! Which changes run their VM tests before they merge: `must-run.txt`
 //! names each area, the paths that are it and the tests it runs. Beside
-//! it, which lock changes may leave the lock's area untouched (`lock`).
+//! it, which lock changes may leave the lock's area untouched (`lock`),
+//! and whether a `needs` that was asked still speaks for a change once
+//! main's lists have moved (`heard`, `agree`).
 
 pub mod agree;
+pub mod heard;
 pub mod lock;
 
 use crate::watch::Changed;

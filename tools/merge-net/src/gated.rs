@@ -28,7 +28,7 @@
 //! asked changed-checks (`changed`) or asked nothing (`none`), so the card
 //! can say what `needs` costs, and the list of areas its program was
 //! built with, as git names it, so `ready` knows what the answer knew
-//! (`heard.rs`).
+//! (`rules/heard.rs`).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -144,7 +144,13 @@ pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, list: Option<&str>)
 pub fn keep(head: &str, began: u64, asked: Asked) {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
-    let list = crate::heard::answered_from();
+    let list = crate::rules::heard::answered_from();
+    if list.is_none() {
+        eprintln!(
+            "merge-net: git gave this build's list of areas no name, so this needs is kept \
+             naming no list and speaks for no merge: ask again where git runs"
+        );
+    }
     let kept = line(now, head, now.saturating_sub(began), asked, list.as_deref());
     if let Err(error) = keep_in(&root, &kept) {
         eprintln!(
