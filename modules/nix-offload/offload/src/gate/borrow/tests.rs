@@ -117,23 +117,73 @@ fn a_lends_id_is_forty_lowercase_hex_digits_and_new_each_time() {
 // A session on a lent machine has no node socket, so its first borrow on
 // 4 December asked a start nothing could carry; it's told its worker
 // socket instead, and asks there.
+/// What a borrow is told on a lent machine whose session has `socket`
+/// and `workspaces`, configured to gate on kestrel and with a home of its
+/// own.
+fn told(socket: Option<&str>, workspaces: Option<&str>) -> Told {
+    Told {
+        socket: socket.map(OsString::from),
+        workspaces: workspaces.map(OsString::from),
+        configured: Some("kestrel".to_owned()),
+        scratches: Some(PathBuf::from("/home/worker/.cache/quests")),
+    }
+}
+
 #[test]
-fn a_session_told_an_absolute_worker_socket_asks_there() {
-    for (told, socket) in [
-        (
-            Some("/var/lib/node/worker.sock"),
-            Some("/var/lib/node/worker.sock"),
+fn a_session_told_an_absolute_worker_socket_asks_there_in_its_node_s_scratch() {
+    assert_eq!(
+        road(
+            None,
+            told(Some("/run/node/worker.sock"), Some("/world/quests"))
         ),
-        (Some("node/worker.sock"), None),
-        (Some(""), None),
-        (None, None),
-    ] {
+        Ok(Road::Worker {
+            socket: PathBuf::from("/run/node/worker.sock"),
+            scratches: PathBuf::from("/world/quests"),
+        }),
+        "a session on a lent machine didn't ask its node, or left its request at home"
+    );
+}
+
+#[test]
+fn a_session_with_no_absolute_worker_socket_keeps_its_own_road_and_scratch() {
+    for socket in [Some("node/worker.sock"), Some(""), None] {
         assert_eq!(
-            worker_socket(told.map(OsString::from)),
-            socket.map(PathBuf::from),
-            "a worker socket told as {told:?} chose the wrong road"
+            road(None, told(socket, Some("/world/quests"))),
+            Ok(Road::Node {
+                on: "kestrel".to_owned(),
+                scratches: PathBuf::from("/home/worker/.cache/quests"),
+            }),
+            "a worker socket told as {socket:?} moved the borrow off its own road"
         );
     }
+}
+
+// Its request would never cross, and it would wait 40 minutes for nothing.
+#[test]
+fn a_worker_s_session_with_no_shared_scratch_is_refused_at_once() {
+    for workspaces in [Some("quests"), Some(""), None] {
+        let refused = road(None, told(Some("/run/node/worker.sock"), workspaces));
+        assert_eq!(
+            refused.as_ref().map_err(Failure::code),
+            Err(Exit::Config.code()),
+            "a shared scratch told as {workspaces:?} wasn't refused: {refused:?}"
+        );
+    }
+}
+
+// Its node asks only the machine that made it, so --on would name a
+// machine never asked.
+#[test]
+fn a_worker_s_session_naming_a_lender_is_refused() {
+    let refused = road(
+        Some("osprey".to_owned()),
+        told(Some("/run/node/worker.sock"), Some("/world/quests")),
+    );
+    assert_eq!(
+        refused.as_ref().map_err(Failure::code),
+        Err(Exit::Usage.code()),
+        "a lent machine's borrow naming osprey wasn't refused: {refused:?}"
+    );
 }
 
 /// A stand-in worker socket in `dir` that answers the one ask it takes

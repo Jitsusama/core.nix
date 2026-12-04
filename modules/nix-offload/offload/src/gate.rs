@@ -335,29 +335,16 @@ pub fn forge() -> String {
 }
 
 /// The folder each quest's scratch is in on this machine: the one
-/// `NIX_OFFLOAD_QUEST_SCRATCH` names, as a test asks, or the harness's:
-/// where `PI_QUEST_WORKSPACES` says, as a session on a lent machine is
-/// told the scratch its node shares, else under XDG's cache folder, found
-/// as elsewhere finds it. None where there's no cache, rather than one
-/// found from wherever this runs.
+/// `NIX_OFFLOAD_QUEST_SCRATCH` names, as a test asks, or the harness's,
+/// under XDG's cache folder, found as elsewhere finds it. None where
+/// there's no cache, rather than one found from wherever this runs. A
+/// borrow on a lent machine leaves its request elsewhere (`borrow.rs`).
 #[must_use]
 pub fn scratches() -> Option<PathBuf> {
     if let Some(folder) = env::var_os("NIX_OFFLOAD_QUEST_SCRATCH") {
         return Some(PathBuf::from(folder));
     }
-    harness_scratches(
-        env::var_os("PI_QUEST_WORKSPACES"),
-        xdg("XDG_CACHE_HOME", ".cache"),
-    )
-}
-
-/// The harness's scratches: `told`, where it's absolute, else under
-/// `cache`. A session's home on a lent machine is its own memory, so the
-/// cache there holds nothing its node shares.
-fn harness_scratches(told: Option<OsString>, cache: Option<PathBuf>) -> Option<PathBuf> {
-    told.map(PathBuf::from)
-        .filter(|folder| folder.is_absolute())
-        .or_else(|| cache.map(|cache| cache.join("pi/agentic-harness.pi/quest-workspace")))
+    xdg("XDG_CACHE_HOME", ".cache").map(|cache| cache.join("pi/agentic-harness.pi/quest-workspace"))
 }
 
 /// The folder XDG's `variable` names, else `fallback` in the home: a
@@ -641,29 +628,6 @@ mod tests {
                 ),
                 cache.map(PathBuf::from),
                 "a folder of {named:?} and a home of {home:?} found the wrong cache"
-            );
-        }
-    }
-
-    #[test]
-    fn the_harness_s_told_scratch_comes_before_the_cache_s() {
-        let under_cache = "/h/.cache/pi/agentic-harness.pi/quest-workspace";
-        for (told, cache, scratches) in [
-            (
-                Some("/node/scratch"),
-                Some("/h/.cache"),
-                Some("/node/scratch"),
-            ),
-            (Some("/node/scratch"), None, Some("/node/scratch")),
-            (Some("rel/scratch"), Some("/h/.cache"), Some(under_cache)),
-            (Some(""), Some("/h/.cache"), Some(under_cache)),
-            (None, Some("/h/.cache"), Some(under_cache)),
-            (None, None, None),
-        ] {
-            assert_eq!(
-                harness_scratches(told.map(OsString::from), cache.map(PathBuf::from)),
-                scratches.map(PathBuf::from),
-                "a told scratch of {told:?} and a cache of {cache:?} found the wrong scratches"
             );
         }
     }

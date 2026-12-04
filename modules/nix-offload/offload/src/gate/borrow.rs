@@ -11,7 +11,9 @@
 //! waits for `result.json` to come back beside it (`lend.rs`). A session
 //! on a lent machine, which is told `MYCELIUM_WORKER_SOCKET` and has no
 //! node socket of its own, asks its node there instead, which relays the
-//! lend to the machine that made it, already holding the quest. With a
+//! lend to the machine that made it, already holding the quest; it leaves
+//! its request in the scratch that node shares, `PI_QUEST_WORKSPACES`,
+//! and is refused at once without one, and with `--on`. With a
 //! builder lent, COMMAND runs with `NIX_CONFIG` naming it as a builder,
 //! and `NIX_OFFLOAD_BORROWED` as a store to build on directly, for a Nix
 //! whose daemon doesn't take this account's builders. The key goes when
@@ -44,8 +46,8 @@ const LOOKING: Duration = Duration::from_secs(5);
 /// How long a worker's node may take to answer a lend it relays: its
 /// link waits 90 s for the machine that made it, and a little past that.
 const WORKER_ANSWERS_WITHIN: Duration = Duration::from_mins(3);
-/// What a lend asked of a worker's node names as the lender where neither
-/// `--on` nor the configuration names one: its node knows it.
+/// What a lend asked of a worker's node names as its lender: the node
+/// knows which machine that is, and asks no other.
 const MAKER: &str = "the machine that made this one";
 /// What a call asked wrongly is told to type.
 const HELP: &str = "nix-offload borrow --help";
@@ -211,11 +213,105 @@ fn lending(quest: &str, on: &str, id: &str, folder: &Path) -> Vec<String> {
     starting(on, folder, &["nix-offload", "lend", quest, id])
 }
 
-/// The worker socket `told` names, where it names an absolute one: a
-/// session on a lent machine is told it, and asks its node there.
-fn worker_socket(told: Option<OsString>) -> Option<PathBuf> {
-    told.map(PathBuf::from)
-        .filter(|socket| socket.is_absolute())
+/// Which way a borrow asks for its lend, and where it leaves its request.
+#[derive(Debug, PartialEq, Eq)]
+enum Road {
+    /// Through this machine's node, of the machine `on`, the request in
+    /// this machine's `scratches`, shared with the quest.
+    Node { on: String, scratches: PathBuf },
+    /// Through the worker's node at `socket`, of the machine that made
+    /// this one, the request in `scratches`, the scratch that node shares.
+    Worker { socket: PathBuf, scratches: PathBuf },
+}
+
+impl Road {
+    /// The machine asked to lend, as a message names it.
+    fn lender(&self) -> &str {
+        match self {
+            Self::Node { on, .. } => on,
+            Self::Worker { .. } => MAKER,
+        }
+    }
+
+    /// The folder each quest's scratch is in, on this road.
+    fn scratches(&self) -> &Path {
+        match self {
+            Self::Node { scratches, .. } | Self::Worker { scratches, .. } => scratches,
+        }
+    }
+}
+
+/// What a borrow is told of where it runs, besides its arguments.
+struct Told {
+    /// `MYCELIUM_WORKER_SOCKET`, which a session on a lent machine is told.
+    socket: Option<OsString>,
+    /// `PI_QUEST_WORKSPACES`, the scratch that session's node shares.
+    workspaces: Option<OsString>,
+    /// The machine `nix-offload/gates-on` names.
+    configured: Option<String>,
+    /// This machine's own scratches, as every other command keeps them.
+    scratches: Option<PathBuf>,
+}
+
+impl Told {
+    /// What this process is told.
+    fn here() -> Self {
+        Self {
+            socket: env::var_os("MYCELIUM_WORKER_SOCKET"),
+            workspaces: env::var_os("PI_QUEST_WORKSPACES"),
+            configured: configured_machine(),
+            scratches: super::scratches(),
+        }
+    }
+}
+
+/// The absolute path `told` names, if it names one.
+fn absolute(told: Option<OsString>) -> Option<PathBuf> {
+    told.map(PathBuf::from).filter(|path| path.is_absolute())
+}
+
+/// The road a borrow asked with `on` takes, as `told` says, or why none.
+/// A session told an absolute worker socket has no node socket, so it
+/// asks there, of the machine that made this one alone, and needs the
+/// scratch its node shares: a request left anywhere else never crosses,
+/// and the borrow would wait its whole 40 minutes for nothing. Every
+/// other borrow asks the machine `--on` or the configuration names.
+fn road(on: Option<String>, told: Told) -> Result<Road, Failure> {
+    if let Some(socket) = absolute(told.socket) {
+        if let Some(on) = on {
+            return Err(crate::ended::usage(format!(
+                "--on names {on}, but a session on a lent machine borrows from the machine that \
+                 made it alone"
+            ))
+            .try_this(HELP));
+        }
+        let Some(scratches) = absolute(told.workspaces) else {
+            return Err(failed(
+                Exit::Config,
+                "borrow has nowhere its node shares to leave its request",
+                "PI_QUEST_WORKSPACES names no absolute folder, so the request would never cross",
+                "Start the session as its machine's node starts one, which names it.",
+            ));
+        };
+        return Ok(Road::Worker { socket, scratches });
+    }
+    let Some(on) = on.or(told.configured) else {
+        return Err(failed(
+            Exit::Config,
+            "borrow doesn't know which machine lends",
+            "neither --on nor nix-offload/gates-on names one",
+            "Name it with --on, or set jitsusama.nix-offload.gatesOn in the machine's home.",
+        ));
+    };
+    let Some(scratches) = told.scratches else {
+        return Err(failed(
+            Exit::Config,
+            "borrow has nowhere to leave its request",
+            super::NO_SCRATCH,
+            "Set HOME, or XDG_CACHE_HOME, to an absolute folder.",
+        ));
+    };
+    Ok(Road::Node { on, scratches })
 }
 
 /// Lend `id` of `quest` asked of the worker's node at `socket`, which
@@ -237,23 +333,11 @@ fn asked_of_worker(socket: &Path, quest: &str, id: &str) -> Result<(), Said> {
     judged(false, &said, "the worker socket hung up without an answer")
 }
 
-/// The builder `asked` wants, lent by `on`, asked of the worker's node at
-/// `worker` where there is one, or why not, already said.
-fn borrowed(
-    asked: &Asked,
-    (on, worker): (&str, Option<&Path>),
-    id: &str,
-    key: String,
-) -> Result<Lent, Failure> {
-    let Some(folder) = super::scratches().map(|root| root.join(&asked.quest).join(LENDS).join(id))
-    else {
-        return Err(failed(
-            Exit::Config,
-            "borrow has nowhere to leave its request",
-            super::NO_SCRATCH,
-            "Set HOME, or XDG_CACHE_HOME, to an absolute folder.",
-        ));
-    };
+/// The builder `asked` wants, asked for by `road`, or why not, already
+/// said.
+fn borrowed(asked: &Asked, road: &Road, id: &str, key: String) -> Result<Lent, Failure> {
+    let folder = road.scratches().join(&asked.quest).join(LENDS).join(id);
+    let on = road.lender();
     let loan = Loan {
         size: asked.size,
         hours: asked.hours,
@@ -272,18 +356,20 @@ fn borrowed(
             )
         })?;
     let what = "borrow couldn't ask for a builder";
-    match worker {
+    match road {
         // Its node relays the lend to the machine that made this one,
         // which gave it the quest, so nothing is shared, and the start
         // names no folder, since that machine's gate refuses one.
-        Some(socket) => asked_of_worker(socket, &asked.quest, id).map_err(|said| {
-            failed_by(
-                said,
-                what,
-                "Check `mycelium machines` reaches the machine that made this one.",
-            )
-        })?,
-        None => started_in(
+        Road::Worker { socket, .. } => {
+            asked_of_worker(socket, &asked.quest, id).map_err(|said| {
+                failed_by(
+                    said,
+                    what,
+                    "Check `mycelium machines` reaches the machine that made this one.",
+                )
+            })?
+        }
+        Road::Node { .. } => started_in(
             &asked.quest,
             on,
             &folder,
@@ -323,25 +409,13 @@ pub fn borrow(arguments: &[String]) -> Result<(), Failure> {
     })?;
     // The machine that gates is the one that lends: both need the keys a
     // worker hasn't.
-    let worker = worker_socket(env::var_os("MYCELIUM_WORKER_SOCKET"));
-    let on = asked
-        .on
-        .clone()
-        .or_else(configured_machine)
-        .or_else(|| worker.as_ref().map(|_| MAKER.to_owned()));
-    let Some(on) = on else {
-        return Err(failed(
-            Exit::Config,
-            "borrow doesn't know which machine lends",
-            "neither --on nor nix-offload/gates-on names one",
-            "Name it with --on, or set jitsusama.nix-offload.gatesOn in the machine's home.",
-        ));
-    };
+    let road = road(asked.on.clone(), Told::here())?;
+    let on = road.lender();
     let id =
         new_id().map_err(|why| Failure::new(Exit::Bug, "borrow can't make an id").because(why))?;
     let (keys, public) = Keys::made(&id)
         .map_err(|why| Failure::new(Exit::Bug, "borrow can't make a key").because(why))?;
-    let lent = borrowed(&asked, (&on, worker.as_deref()), &id, public)?;
+    let lent = borrowed(&asked, &road, &id, public)?;
     let (Some(line), Some(store)) = (
         machines_line(&lent, &keys.private()),
         store(&lent, &keys.private()),
