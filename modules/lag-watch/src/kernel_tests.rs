@@ -591,10 +591,33 @@ fn a_thread_one_listing_misses_is_found_by_the_other() {
     );
     assert_eq!(
         missed,
-        ["AudioEncoder", "data-loop"],
+        [task("62", "AudioEncoder"), task("65", "data-loop")],
         "what the second listing alone found was said wrongly"
     );
     assert_eq!(calls.get(), 2, "the threads weren't listed exactly twice");
+}
+
+#[test]
+fn what_a_second_listing_alone_gave_is_told_by_tid_and_only_when_it_gave_any() {
+    let process = Path::new("/proc/60");
+    assert_eq!(
+        told(process, &[]),
+        None,
+        "a second listing that gave nothing new was told, so each minute would be"
+    );
+    let missed = [(
+        "Audio\nEncoder".to_string(),
+        PathBuf::from("/proc/60/task/62/schedstat"),
+    )];
+    assert_eq!(
+        told(process, &missed).as_deref(),
+        Some(
+            "lag-watch: a second listing of /proc/60 gave threads the first didn't, each \
+             skipped or born between: [(\"62\", \"Audio\\nEncoder\")]"
+        ),
+        "a thread the second listing alone gave wasn't told by its tid and escaped name, or \
+         was told as a sure skip"
+    );
 }
 
 #[test]
