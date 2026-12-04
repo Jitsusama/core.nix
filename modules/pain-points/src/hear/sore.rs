@@ -1411,6 +1411,10 @@ mod tests {
                 "a swear at a thing at hand was spared: {hurt}"
             );
         }
+    }
+
+    #[test]
+    fn a_swear_at_an_agent_s_work_that_denying_words_let_through_hurts() {
         // Swears at an agent's work that each spare let through while it
         // guarded by denying words rather than allowing them.
         for hurt in [
@@ -1515,6 +1519,12 @@ mod tests {
                 "damage was our stuff: {hurt}"
             );
         }
+    }
+
+    #[test]
+    fn each_word_of_the_spares_lists_beyond_stuff_is_said() {
+        let none: Vec<&str> = Vec::new();
+        let swore = vec!["swore"];
         for sharpened in SHARPENED {
             let said = format!("let's validate the shit out of {sharpened}");
             assert_eq!(kinds(&said, AT, &[]), none, "sharpened nothing: {said}");
@@ -1618,17 +1628,6 @@ mod tests {
             Vec::<&str>::new(),
             "a repeat adding a new ask was heard as said again"
         );
-        let merged = vec![(AT - 60_000, "merge pr 11 into main".to_owned())];
-        let next = "merge pr 12 into main";
-        assert!(
-            alike("merge pr 11 into main", next) > ALIKE,
-            "the next ask no longer reads as alike, so it tests nothing"
-        );
-        assert_eq!(
-            kinds(next, AT, &merged),
-            Vec::<&str>::new(),
-            "an ask naming another number was heard as the first said again"
-        );
         for again in [
             "deploy the latest to staging now",
             "i asked you to deploy the latest to staging",
@@ -1668,6 +1667,21 @@ mod tests {
                 "a short word, or a repeat of none of its own words, made it new: {again}"
             );
         }
+    }
+
+    #[test]
+    fn an_ask_naming_another_number_is_no_repeat() {
+        let merged = vec![(AT - 60_000, "merge pr 11 into main".to_owned())];
+        let next = "merge pr 12 into main";
+        assert!(
+            alike("merge pr 11 into main", next) > ALIKE,
+            "the next ask no longer reads as alike, so it tests nothing"
+        );
+        assert_eq!(
+            kinds(next, AT, &merged),
+            Vec::<&str>::new(),
+            "an ask naming another number was heard as the first said again"
+        );
     }
 
     #[test]
