@@ -11436,6 +11436,117 @@ mod tests {
         until(&skiff, |store| store.message(&waits).is_some()).await;
     }
 
+    // A worker says a message once to a link, and its next link says
+    // again only what it sent in its last minute. So one that waited
+    // longer than that as its link dropped was lost with most of its
+    // two minutes left, though its sender's presence came at once over
+    // the next link. What waits is kept for the worker's next link,
+    // which takes it unsaid, by the time it first came; and one no
+    // link comes for in its time is let go and said, once, as its own
+    // time comes and no sooner.
+    #[tokio::test(start_paused = true)]
+    async fn one_that_waited_as_its_link_dropped_is_judged_by_the_next_unsaid() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let standing = |session: &'static str| {
+            move |store: &Memory| store.presences().iter().any(|one| one.session == session)
+        };
+        let (waits, lost) = (recent(0, "SAK9FZ", 1), recent(0, "NOBODY", 2));
+        let (later, after) = (recent(0, "NOBODY", 3), recent(0, "NOBODY", 4));
+        let began = tokio::time::Instant::now();
+
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(
+            &mut far_writing,
+            &[
+                message(&waits, "SAK9FZ"),
+                message(&lost, "NOBODY"),
+                present("another"),
+            ],
+        )
+        .await;
+        until(&skiff, standing("another")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        // Half a minute on the worker links again and says neither
+        // again: its sender's presence takes the one. Another comes
+        // from the session that never stands.
+        let at = |secs: u64| {
+            tokio::time::advance((began + Duration::from_secs(secs)) - tokio::time::Instant::now())
+        };
+        at(30).await;
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(
+            &mut far_writing,
+            &[present("sak9fz"), message(&later, "NOBODY")],
+        )
+        .await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+        said_holding(&format!("said {later} as NOBODY")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        // The first waited through both links and no link stands as its
+        // time comes, counted from when it first came: it is let go and
+        // said once, though two links ended with it waiting. The one
+        // that came half a minute on has that long left, and goes then.
+        let let_go = || {
+            let said = crate::lines::said();
+            let said = said.into_iter();
+            said.filter(|line| line.contains("and no link with it stood"))
+                .collect::<Vec<_>>()
+        };
+        at(waiting::WAITS_FOR.as_secs() + 5).await;
+        let line = said_holding("and no link with it stood").await;
+        assert!(
+            line.contains(&lost) && !line.contains(&waits) && !line.contains(&later),
+            "what was let go with no link: {line}"
+        );
+        at(waiting::WAITS_FOR.as_secs() + 35).await;
+        for _ in 0..100 {
+            if let_go().len() > 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let said = let_go();
+        assert!(
+            said.len() == 2 && said[1].contains(&later) && !said[1].contains(&lost),
+            "the later one goes as its own time comes: {said:?}"
+        );
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(
+            &mut far_writing,
+            &[present("nobody"), message(&after, "NOBODY")],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&lost).is_none(),
+            "one whose time ran out between links is taken by a later one"
+        );
+        assert!(skiff.message(&later).is_none(), "and so is the later one");
+        assert_eq!(let_go().len(), 2, "one went twice: {:?}", let_go());
+    }
+
     // Our round on #789 (F28): nothing let a waiting message go, so the
     // bound dropped, or counted from each judgement, passed every test;
     // and only a presence said over the link took one, so the look's own
