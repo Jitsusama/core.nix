@@ -741,7 +741,7 @@ mod tests {
     // node runs up and nothing bounds, so a run or what stops one went
     // minutes after its asker had given up on it.
     #[tokio::test(start_paused = true)]
-    async fn a_file_an_ask_waits_behind_goes_with_it_and_is_counted_after() {
+    async fn a_file_an_ask_waits_behind_goes_with_it_and_is_counted_as_it_goes() {
         // A byte a minute: a piece of four bytes owes the next four
         // minutes.
         let rates = Rates {
@@ -1101,9 +1101,20 @@ mod tests {
         assert_eq!(given(&mut outbox), Some(Next::Goes(update(1))));
 
         // With nothing more to send, the pace counts the piece all the
-        // same, and once.
+        // same, and once. Round judge-20261204T215531671-000020: the
+        // one look after might come before the ask read as answered, so
+        // the link is looked at until it keeps the ask no longer. The
+        // guard is against a hang.
         counted_by(&pace).await;
-        assert_eq!(given(&mut outbox), None, "nothing waits to go");
+        let guard = std::time::Instant::now() + GUARD;
+        while !outbox.unheard.is_empty() {
+            assert_eq!(given(&mut outbox), None, "nothing waits to go");
+            assert!(
+                std::time::Instant::now() < guard,
+                "an ask of the pace that answered is still kept"
+            );
+            tokio::task::yield_now().await;
+        }
         assert!(
             pace.owed_unasked(0) <= Duration::from_secs(4 * 60),
             "the piece that went with the ask is counted once"
@@ -1216,6 +1227,96 @@ mod tests {
             crate::lines::said(),
             Vec::<String>::new(),
             "a pace that failed isn't said to be given up on"
+        );
+    }
+
+    // Round judge-20261204T215531671-000020: no test let such an ask
+    // answer once its link had ended, so what it was left to could have
+    // counted every ask it was left, answered or not, and passed.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_ended_with_an_ask_that_then_answers_has_its_file_counted_once() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (test, ended) = std::sync::mpsc::channel();
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let person = NeverAnswers { asked, ended };
+        let pace = Arc::new(Pace::new(rates, Box::new(person)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        gone_with_an_ask(&mut outbox, &asking);
+        drop(outbox);
+        test.send(()).expect("the person is still asked after");
+
+        // What the ask was left to holds the pace until it has done
+        // with the ask. The guard is against a hang.
+        let guard = std::time::Instant::now() + GUARD;
+        while Arc::strong_count(&pace) > 1 {
+            assert!(
+                std::time::Instant::now() < guard,
+                "the ask the link left was never done with"
+            );
+            tokio::task::yield_now().await;
+        }
+        let counted = pace.owed_unasked(0);
+        assert!(
+            (Duration::from_secs(2 * 60)..=Duration::from_secs(4 * 60)).contains(&counted),
+            "the piece is counted once, by its ask: {counted:?}"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            Vec::<String>::new(),
+            "a pace that answered isn't given up on"
+        );
+    }
+
+    // The same round: nor did anything fail were an ask that answered
+    // given up on all the same, its time having passed before the link
+    // next looked at it.
+    #[tokio::test(start_paused = true)]
+    async fn a_file_gone_with_an_ask_whose_pace_answered_is_not_given_up_on_after() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (test, ended) = std::sync::mpsc::channel();
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let person = NeverAnswers { asked, ended };
+        let pace = Arc::new(Pace::new(rates, Box::new(person)));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        gone_with_an_ask(&mut outbox, &asking);
+        assert_eq!(outbox.unheard.len(), 1, "the ask of the pace is kept");
+        test.send(()).expect("the person is still asked after");
+
+        // The ask answers, and only then does its time pass, before the
+        // link looks at it again. The guard is against a hang.
+        let guard = std::time::Instant::now() + GUARD;
+        while !outbox.unheard.iter().all(|ask| ask.asking.is_finished()) {
+            assert!(
+                std::time::Instant::now() < guard,
+                "the ask of the pace never answered"
+            );
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        assert_eq!(given(&mut outbox), None, "nothing waits to go");
+        assert!(
+            outbox.unheard.is_empty(),
+            "an ask that answered is kept no longer"
+        );
+        let counted = pace.owed_unasked(0);
+        assert!(
+            (Duration::from_secs(2 * 60)..=Duration::from_secs(4 * 60)).contains(&counted),
+            "the piece is counted once, by its ask: {counted:?}"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            Vec::<String>::new(),
+            "a pace that answered isn't given up on"
         );
     }
 
