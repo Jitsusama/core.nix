@@ -1,6 +1,7 @@
 //! Turns at sending a `there --changed` run to a builder: so many from
 //! this machine at once, and fewer to any one builder, the rest waiting
-//! here for one.
+//! here for one. A machine that builds for itself takes its runs' turns
+//! here too ([`here`]), as a builder would have.
 //!
 //! On 14 November, from 20:00, sessions started runs faster than the lent
 //! builders ran them: 24 at once at most, against 9 to 17 earlier in the
@@ -46,6 +47,27 @@ pub fn sending(turns: &Path, host: &str, moves: bool, counted: bool) -> Turn {
         eprintln!("nix-offload: couldn't wait for a turn at sending this: {error}");
         Turn::Had(Vec::new())
     })
+}
+
+/// What the turns of runs on a machine that builds for itself are named
+/// by: no builder's, each of which is named `changed-` and its host.
+const HERE: &str = "changed_here";
+
+/// A turn at running a run here, on a machine that builds for itself,
+/// its files under `turns`: one of [`EACH`], as a lent builder takes of
+/// one machine's, waited for, since it has nowhere else to go. Until 4
+/// December it took none, so as many evaluated at once as were asked: a
+/// gate that took nine minutes alone took 14 to 33 beside three more.
+/// One that can't be had is said, and the run goes on without it.
+pub fn here(turns: &Path) -> Vec<fs::File> {
+    let full = format!("this machine already runs {EACH} changed-checks runs of its own");
+    fs::create_dir_all(turns)
+        .and_then(|()| turn_of(turns, (HERE, EACH), false, &full))
+        .map_err(|error| {
+            eprintln!("nix-offload: couldn't wait for a turn at running this here: {error}");
+        })
+        .map(|turn| turn.into_iter().collect())
+        .unwrap_or_default()
 }
 
 /// [`sending`]'s turn, or why it couldn't be had.
@@ -271,6 +293,38 @@ mod tests {
         assert_eq!(busiest, EACH, "runs sent to one builder at once");
         assert_eq!(most, EACH, "runs sent at once");
         assert_eq!(ran, 6, "every run had its turn in the end");
+    }
+
+    #[test]
+    fn runs_here_go_four_at_a_time_beside_whatever_goes_to_builders() {
+        let turns = tempfile::tempdir().unwrap();
+        let mut held: Vec<_> = (0..EACH).map(|_| here(turns.path())).collect();
+        assert!(
+            held.iter().all(|turn| turn.len() == 1),
+            "a run here among four held no turn"
+        );
+        assert!(
+            matches!(sending(turns.path(), "here", true, true), Turn::Had(_)),
+            "a builder's turns were taken by this machine's own"
+        );
+        let folder = turns.path().to_owned();
+        let (said, hears) = std::sync::mpsc::channel();
+        let fifth = thread::spawn(move || {
+            let turn = here(&folder);
+            said.send(turn.len()).unwrap();
+            turn
+        });
+        assert!(
+            hears.recv_timeout(Duration::from_millis(1200)).is_err(),
+            "a fifth run here didn't wait for one of the four"
+        );
+        held.pop();
+        assert_eq!(
+            hears.recv_timeout(Duration::from_secs(10)),
+            Ok(1),
+            "a fifth run here wasn't given the turn one let go"
+        );
+        drop(fifth.join().unwrap());
     }
 
     #[test]

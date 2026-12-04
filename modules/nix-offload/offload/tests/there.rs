@@ -4604,6 +4604,58 @@ fn a_machine_that_builds_for_itself_runs_its_changed_checks_here_and_keeps_the_p
     );
 }
 
+#[test]
+fn a_changed_run_here_waits_its_turn_behind_four_of_this_machines_own() {
+    // #8062's review, F3 and F30: a run here took no turn,
+    // so as many evaluated at once as were asked, where a lent builder
+    // took four of one machine's. A gate that took nine minutes alone
+    // took 14 to 33 beside three more.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    // A runtime folder is used only when it's this account's alone, and
+    // a temp folder under one with a default ACL is made open to a group.
+    let alone = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+    fs::set_permissions(changed.folder.path(), alone).unwrap();
+    let turns = changed.folder.path().join("nix-offload-there");
+    fs::create_dir_all(&turns).unwrap();
+    let held: Vec<fs::File> = (1..=4)
+        .map(|turn| {
+            let file = fs::File::create(turns.join(format!("changed_here-{turn}"))).unwrap();
+            file.lock().unwrap();
+            file
+        })
+        .collect();
+    let given = changed.bin.join("here-was-given");
+    let letting_go = std::thread::spawn(move || {
+        // Long enough for the run to reach its turn, well under a second.
+        std::thread::sleep(Duration::from_secs(3));
+        let began = given.exists();
+        drop(held);
+        began
+    });
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert!(
+        !letting_go.join().unwrap(),
+        "a fifth run here began beside the four: {ran:?}"
+    );
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains(
+            "this machine already runs 4 changed-checks runs of its own, so this waits its turn"
+        ),
+        "its wait wasn't said: {ran:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&ran.stdout).contains("changed  a"),
+        "it never ran once a turn was free: {ran:?}"
+    );
+}
+
 /// sh as a machine that builds for itself runs it, with work under way:
 /// it makes a checkout under the folder it was given, which it names in
 /// `here-under-path`, starts a sleep whose number it keeps in

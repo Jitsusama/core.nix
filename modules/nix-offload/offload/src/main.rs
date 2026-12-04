@@ -3638,9 +3638,12 @@ impl Sent<'_> {
     /// The run here, on a machine that builds for itself, as a lent
     /// builder's shell would have run it, or none when it couldn't be
     /// started: nothing ran, so it ends as a run nothing took, as `--run`
-    /// does, never as checks that failed.
+    /// does, never as checks that failed. It takes a turn at it first,
+    /// held until it ends (`changed/turns.rs`), so only so many evaluate
+    /// here at once.
     fn here(&self, arguments: &[String]) -> Option<Finished> {
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
+        let _turn = there::turns_folder().map(|turns| changed::turns::here(&turns));
         changed::itself::run(&self.sending(arguments))
             .map(|(status, printed)| Finished::of(status, Some(printed)))
             .map_err(|error| {
