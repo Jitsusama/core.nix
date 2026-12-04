@@ -73,6 +73,35 @@ const SLOW_AFTER: [&str; 11] = [
 /// The starts of words that are swears.
 const SWEARS: [&str; 6] = ["fuck", "shit", "crap", "wtf", "ffs", "damn"];
 
+/// The openings of a sentence that plans the work ahead, as "we need to
+/// make sure to cover services that do git shit" did on 3 December: a
+/// "shit" in one, said as "stuff" of the work, swears at nothing done.
+const PLANS: [&[&str]; 5] = [
+    &["we", "need"],
+    &["we'll"],
+    &["we", "will"],
+    &["let's"],
+    &["we", "should"],
+];
+
+/// The words that point a "shit" at a thing at hand, so "we need to fix
+/// this shit" still swears in a sentence that plans, while "verify shit"
+/// and "commits and shit" name the work's stuff.
+const POINTING: [&str; 13] = [
+    "this", "that", "these", "those", "the", "your", "you", "my", "what", "such", "holy", "oh",
+    "no",
+];
+
+/// The words that make a "pain in the ass" a thing that may be, as
+/// "having fixed targets can be a pain in the ass for many environments"
+/// weighed a design on 4 December; "this is a pain in the ass" still hurts.
+const MAY_BE: [&str; 6] = ["can", "could", "would", "might", "may", "will"];
+
+/// The words of thanks a swear may run into, as "oh fuck, thanks for
+/// steering that message to the right place" did on 3 December, swearing
+/// at his own slip; "thanks for nothing" thanks nobody.
+const THANKS: [&str; 2] = ["thanks", "thank"];
+
 /// Phrases that tell an agent all is well, each matched as whole words: a
 /// swear said with one is his ease, as on 24 November when he swore while
 /// saying a hang "is bound to happen" and to carry on, not a hurt. One
@@ -209,6 +238,9 @@ struct Sentence<'a> {
     asked: Vec<bool>,
     /// For each word, whether its clause warns of what might come.
     warned: Vec<bool>,
+    /// For each word, whether a clause at or before it opens by planning
+    /// the work ahead (`PLANS`).
+    planned: Vec<bool>,
 }
 
 /// The word that opens a warning of what might come: "make sure it is
@@ -362,9 +394,11 @@ fn sentence(piece: &str) -> Sentence<'_> {
         exclaimed: Vec::new(),
         asked: Vec::new(),
         warned: Vec::new(),
+        planned: Vec::new(),
     };
     let mut clause_of = Vec::new();
     let mut opening = false;
+    let mut plans = false;
     for (n, (clause, opens_next)) in clauses(piece).into_iter().enumerate() {
         let each = words_of(clause);
         let count = each.len();
@@ -372,6 +406,8 @@ fn sentence(piece: &str) -> Sentence<'_> {
         said.opens.extend((0..count).map(|k| k == 0 && opening));
         clause_of.extend(std::iter::repeat_n(n, count));
         said.warned.extend(std::iter::repeat_n(warns(&each), count));
+        plans |= PLANS.iter().any(|plan| each.starts_with(plan));
+        said.planned.extend(std::iter::repeat_n(plans, count));
         said.words.extend(each);
         if clause.ends_with('\n') {
             opening = opens_next;
@@ -419,10 +455,43 @@ fn asking(said: &[Sentence]) -> bool {
     })
 }
 
+/// Whether the swear at `at` names no fault of anything done, read from
+/// what he said on 1, 3 and 4 December, each closed as no hurt by its
+/// owner: "the shit out of" sharpens a verb ("validate the shit out of
+/// them"); a "shit" no word points at, in a sentence that plans, is the
+/// work's stuff ("formally verify shit", "commits and shit", "git
+/// shit"); a "pain in the ass" a thing may be weighs a design; and one
+/// running into thanks swears at his own slip. `next` is the word after
+/// it, which may open the next sentence.
+fn at_nothing(sentence: &Sentence, at: usize, next: Option<&&str>) -> bool {
+    let words = &sentence.words;
+    let w = words[at];
+    let before = at.checked_sub(1).map(|k| words[k]);
+    let sharpening = w.starts_with("shit")
+        && before == Some("the")
+        && words.get(at + 1..at + 3) == Some(&["out", "of"][..]);
+    let stuff = sentence.planned[at]
+        && FILLERS.contains(&w)
+        && before.is_some_and(|b| !POINTING.contains(&b));
+    let clause_start = (0..at)
+        .rev()
+        .find(|&k| sentence.closes[k])
+        .map_or(0, |k| k + 1);
+    let may_be = w == "ass"
+        && at >= 3
+        && words[at - 3..at] == ["pain", "in", "the"]
+        && words[clause_start..at - 3]
+            .iter()
+            .any(|k| MAY_BE.contains(k));
+    let thanked = next.is_some_and(|n| THANKS.contains(n))
+        && words.get(at + 1..at + 4) != Some(&["thanks", "for", "nothing"][..]);
+    sharpening || stuff || may_be || thanked
+}
+
 /// Each swear a message says at what it's about, as whether it's said in
 /// a sentence that asks: a swear not in a clause warning of what might
-/// come, not before a word of praise, the next
-/// sentence's first word for one ending its own, nor one closing a list
+/// come, not one naming no fault (`at_nothing`), not before praise, the
+/// next sentence's first word for one ending its own, nor one closing a list
 /// in a message that asks for something unless it's exclaimed in its own
 /// clause, since "it broke and shit!" is said in anger and "add the costs
 /// and shit, thanks!" isn't.
@@ -437,6 +506,7 @@ fn swearing(said: &[Sentence]) -> Vec<bool> {
                 .or_else(|| said[n + 1..].iter().find_map(|later| later.words.first()));
             if (SWEARS.iter().any(|s| w.starts_with(s)) || *w == "ass")
                 && !sentence.warned[at]
+                && !at_nothing(sentence, at, next)
                 && !next.is_some_and(|next| PRAISE.contains(next))
                 && (sentence.exclaimed[at] || !asks || !filler(sentence, at))
             {
@@ -477,6 +547,30 @@ pub const AGAIN_MS: i64 = 30 * 60_000;
 
 /// A message shorter than this is too short to be heard as said again.
 const AGAIN_LEAST: usize = 20;
+
+/// How much of a message's own words an earlier one must hold for it to
+/// be that one said again. Letter pairs alone call any two long messages
+/// alike: on 4 December his 00:32 rulings on a page were heard as his
+/// 00:24 questions on it said again, as on 3 December a deploy question
+/// asked again with a new ask, for every change since the last deploy,
+/// was heard as a hurt. A repeat adding a word or two holds most of its
+/// own.
+const AGAIN_HELD: f64 = 0.7;
+
+/// The share of `said`'s distinct words that `earlier` holds too.
+fn held_in(earlier: &str, said: &str) -> f64 {
+    let words = |text: &str| -> std::collections::BTreeSet<String> {
+        let low = text.to_lowercase().replace('\u{2019}', "'");
+        words_of(&low).into_iter().map(str::to_owned).collect()
+    };
+    let (then, now) = (words(earlier), words(said));
+    if now.is_empty() {
+        return 0.0;
+    }
+    let held = now.intersection(&then).count();
+    f64::from(u32::try_from(held).unwrap_or(u32::MAX))
+        / f64::from(u32::try_from(now.len()).unwrap_or(u32::MAX))
+}
 
 /// Whether `fault` is said among a message's words, as whole words, so
 /// "against" holds no "again". A word of it ending in `*` takes any
@@ -538,9 +632,9 @@ pub fn kinds(words: &str, at: i64, earlier: &[(i64, String)]) -> Vec<&'static st
         kinds.push("held up");
     }
     if words.len() >= AGAIN_LEAST
-        && earlier
-            .iter()
-            .any(|(then, said)| at - then < AGAIN_MS && alike(said, words) > ALIKE)
+        && earlier.iter().any(|(then, said)| {
+            at - then < AGAIN_MS && alike(said, words) > ALIKE && held_in(said, words) >= AGAIN_HELD
+        })
     {
         kinds.push("said again");
     }
@@ -997,6 +1091,111 @@ mod tests {
                 "a swear at what came, or outside the warning, was spared: {hurt}"
             );
         }
+    }
+
+    #[test]
+    fn a_swear_naming_no_fault_hurts_nothing_and_one_pointed_at_a_thing_still_does() {
+        let none: Vec<&str> = Vec::new();
+        // His words as heard on 1, 3 and 4 December, each closed as no
+        // hurt by the session it was sent to, with the names of people,
+        // pages, channels and tools changed.
+        for said in [
+            "reading \"the guest filesystem, weighed\"; we need to do this where performance \
+             is as close to  disk as possible, where security is insanely good, where we can \
+             formally verify shit as much as possible, and where we can have extreme \
+             confidence in it. I am very much worried about the VMM barrier being tight. we \
+             need to make sure we have a clean solution to allow the repository's git shim to work \
+             on top and allow commits and shit to happen.",
+            "sent the slightly modified messsage, and also forwarded it to the team's channel. \
+             we'll have to wait on the founder for the constitution change, but let's stack on top \
+             those other performance savings and validate the shit out of them and get them \
+             ready for review.",
+            "we need to mmmake sure to cover services that do git shit in their.",
+            "oh fuck, thanks for steering that message to the right place. what are you \
+             waiting on me for?",
+            "i am tempted to only support --api-url, though it is longer. i don't know, having \
+             fixed targets can be a pain in the ass for many environments, so i don't think we \
+             should only match fixed ones.",
+        ] {
+            assert_eq!(kinds(said, AT, &[]), none, "heard a hurt in: {said}");
+        }
+        for hurt in [
+            "we need to fix this shit",
+            "we need to fix your shit",
+            "you wrecked shit, we need to fix it",
+            "this is a pain in the ass",
+            "fuck, thanks for nothing",
+            "the shit hit the fan",
+            "let's be clear, this fucking thing broke",
+        ] {
+            assert_eq!(
+                kinds(hurt, AT, &[]),
+                vec!["swore"],
+                "a swear at a thing at hand was spared: {hurt}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_message_adding_its_own_words_to_an_alike_one_is_no_repeat() {
+        // At 00:32 on 4 December he ruled on a page he'd asked questions
+        // of at 00:24, and was heard as saying them again: their letter
+        // pairs are alike past `ALIKE`, though the rulings share under
+        // half their words with the questions. The tool's name is changed.
+        let questions = "reading the cli page; is there a reason for the tool to have an auth \
+            command since mint is involved? help me understand what value it provides. i'm \
+            fine if it does provide value, but i want to ensure it does. is --no-input a \
+            standard opt arg for not asking a question? I'm wondering if --target is the best \
+            option, not saying it isn't, but is there a better option? also, why have target \
+            and api-url, it seems we should just have one or the other. --config, what config \
+            does a user have? does --network allow it to be specified more than once? is a \
+            network name enough for permutations we may encounter? we will want to \
+            disambiguate and only have --mount as soon as --world is replicated into it, but \
+            we will want to coordinate with christian and his agents on deleting the old one \
+            first. --no-wait will have to rely on provisional responses, right? how would we \
+            signal that. also, is default for a closure wise? shouldn't we \"default\" to a \
+            better qualified closure? is it common for shell/exec/run to not all require -i \
+            or -t or make them optional in some way? why pass --run to delete? that does not \
+            make sense. how would we know the more specific name? is this even useful? are we \
+            using a lot of standard exit codes, and for custom ones, using ones accepted from \
+            a custom range? our json objects should be a .v2, right?";
+        let rulings = "i only want auth login or logout commands if they functionally do \
+            something of worth that would not already happen. status seems valuable just for \
+            someone who wants to ensure mint integration is working correctly. i am tempted to \
+            only support --api-url, though it is longer. i don't know, having fixed targets \
+            can be a pain in the ass for many environments, so i don't think we should only \
+            match fixed ones. --config seems redundant, but i can accept it if you can provide \
+            a good use case for having config. --network feels very weak in design, \
+            particularly with how refined --mount is. i'm worried it will be too restrictive. \
+            i think --run on delete is complicated and confusing. i would rather not have it. \
+            if we need to disambiguate we should handle it like docker and accept the short \
+            name or fully qualified UUID.";
+        assert!(
+            alike(questions, rulings) > ALIKE,
+            "the case no longer reads as alike, so it tests nothing"
+        );
+        let earlier = vec![(AT - 8 * 60_000, questions.to_owned())];
+        assert_eq!(
+            kinds(rulings, AT, &earlier),
+            Vec::<&str>::new(),
+            "rulings on the page's questions were heard as the questions said again"
+        );
+        let asked = vec![(AT - 60_000, "deploy the latest to staging".to_owned())];
+        let more = "deploy the latest to staging and list the changes";
+        assert!(
+            alike("deploy the latest to staging", more) > ALIKE,
+            "the new ask no longer reads as alike, so it tests nothing"
+        );
+        assert_eq!(
+            kinds(more, AT, &asked),
+            Vec::<&str>::new(),
+            "a repeat adding a new ask was heard as said again"
+        );
+        assert_eq!(
+            kinds("deploy the latest to staging now", AT, &asked),
+            vec!["said again"],
+            "a repeat adding a word wasn't heard as said again"
+        );
     }
 
     #[test]
