@@ -605,14 +605,54 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         zathura-next-document = pkgs.callPackage ../../modules/zathura/next-document/package.nix { };
       };
     waiting = waitingLists.points ./commands-agree-waiting;
-    # The example laptop imports every module Linux has, so its units are
-    # every line a machine starts a command with, but for the words a
-    # unit passes only where a machine sets them: each of those is set
-    # here, so the line that carries it is read too.
+    # The units read are the example laptop's: its system's, its users'
+    # and its account's. It imports neither nix-offload nor house-report,
+    # so they are brought in here, and a unit passes some words only where
+    # a machine sets them, so each such setting found is set here: the
+    # line that carries it is read too. A line no setting here brings out
+    # is not read, and neither is a Mac's agent, which no NixOS machine
+    # has.
     machine = exampleLaptop.extendModules {
       modules = [
+        self.nixosModules.nix-offload
+        self.nixosModules.house-report
         {
+          jitsusama = {
+            shaper = {
+              vpns = [ "wg0" ];
+              networks.home.up = 12000;
+            };
+            nix-offload.account = "joel";
+            house-report = {
+              to = "192.0.2.3";
+              keyFile = "/etc/house.key";
+              interface = "wlan0";
+            };
+          };
+          home-manager.users.joel.imports = [ self.homeModules.nix-offload ];
           home-manager.users.joel.jitsusama = {
+            nix-offload = {
+              helper = "/run/current-system/sw/bin/false";
+              prefix = "example-offload-";
+              rate = "0.68";
+              vmTests = {
+                prefix = "example-offload-vm-";
+                builds = 6;
+                more.prefix = "example-offload-vm2-";
+              };
+              gateRepos = [ "github:joel/core.nix" ];
+            };
+            night-shift.jobs.example = {
+              description = "A job with every bar set";
+              command = [ "/run/current-system/sw/bin/true" ];
+              stopIo = 40;
+              waitsAtMost = 4;
+              runsAtMost = 2;
+              memoryHigh = "4G";
+              memoryMax = "6G";
+              swapMax = "1G";
+              readsAtMost."/dev/nvme0n1" = "50M";
+            };
             cadence = {
               watcher = "W";
               orchestrator = "O";

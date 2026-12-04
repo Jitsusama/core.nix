@@ -31,11 +31,13 @@
   # `exits` it names, as 1 where it says something differs.
   # Each is set at the widths its help is, and has to fit as help does.
   views ? { },
-  # An evaluated NixOS machine, whose units start the commands: its
-  # system's, its users' and each Home Manager account's. Every option a
-  # unit's line passes a command given here has to be one the help of the
-  # level it starts lists, so a command that holds its leaves to their
-  # help can't refuse its own unit. With none, no unit is read.
+  # An evaluated NixOS machine, whose systemd units start the commands:
+  # its system's, its users' and each Home Manager account's. Every option
+  # such a unit's line passes a command given here has to be one the help
+  # of the level it starts lists, so a command that holds its leaves to
+  # their help can't refuse a unit read here. Only the lines this machine
+  # has as it's set are read, and no launchd agent. With none, no unit is
+  # read.
   machine ? null,
   name ? "commands-agree",
 }:

@@ -559,7 +559,8 @@ each put right in the change that makes its rule true:
   the rest refuse it in their own, or the line for another reason, until
   each has read its leaves against its help and says so, when the kit
   holds every leaf to its help unasked. A command says so only once each
-  option its units pass is in its help, which the same point holds.
+  option its units pass is in its help, which the same point holds of
+  the units it reads and of no other.
   And a command whose words its help doesn't declare, as one
   that only lists its commands, still refuses an option in its own words;
 - [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
@@ -1419,12 +1420,16 @@ reads every program a crate builds, and holds it to thirteen points:
   that name nothing, in a home and a runtime folder that hold nothing.
   And each option a unit starts a command with, on the machine the check
   is given, is one the help of the level it starts lists, so a command
-  that has the kit hold its leaves to their help can't refuse its own
-  unit. Core gives its example laptop, with each word a unit passes only
-  where a machine sets it set, as cadence's owners and realm are, so the
-  line that carries it is read too. Only a line that runs a command on
-  the kit is read: not one a script inside the unit runs, nor a script's
-  own, which refuses nothing through the kit;
+  that has the kit hold its leaves to their help can't refuse a unit the
+  check reads. Those are the machine's systemd units: its system's, its
+  users' and each Home Manager account's. Core gives its example laptop
+  with nix-offload and house-report brought in, which it doesn't import,
+  and with the settings found that add a word to a line set: cadence's
+  owners and realm, shaper's VPNs and networks, a night job's bars and a
+  site's reader among them. A line that only another setting brings out
+  isn't read, and neither is a Mac's launchd agent, so an option only
+  those pass is held by nothing yet. Nor is a line a script inside a
+  unit runs, or a script's own, which refuses nothing through the kit;
 - **tables:** its own code pads no word to a width by hand, as `{:<10}`
   or `{name:>width$}` do, since columns padded so line up only while
   their words stay short and never fit the terminal: the kit's tables
