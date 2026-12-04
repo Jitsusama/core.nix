@@ -2431,7 +2431,18 @@ mod tests {
             said: Said::Unneeded("held on purpose.".to_owned()),
             at: 2000,
         });
-        asked(&mut unneeded, &forgotten, 5600);
+        asked(&mut unneeded, &remembered, 1000 + 2 * DAY);
+        assert!(
+            unneeded[0].shown.ended.is_none(),
+            "a None: answer closed a holder's ask while its hold was remembered"
+        );
+        asked(&mut unneeded, &charged, 1000 + 2 * DAY + 3600);
+        assert_eq!(
+            (unneeded[0].open, unneeded[0].shown.ended.map(|e| e.how)),
+            (true, None),
+            "a None: answer closed a holder's ask while its hold was charged"
+        );
+        asked(&mut unneeded, &forgotten, 1000 + 2 * DAY + 7200);
         assert_eq!(
             unneeded[0].shown.ended.map(|e| e.how),
             Some(crate::findings::shown::How::Unneeded),
@@ -2499,6 +2510,16 @@ mod tests {
         let mut later = handed.clone();
         let mut closed_first = handed.clone();
         file(&mut closed_first, &[within.clone()], "2026-12-04", 5600);
+        // Never back, another holder's figure within its target marks it
+        // no more back than a line of its own would.
+        let mut fallen = Vec::new();
+        file(&mut fallen, &charged, "2026-12-04", 1000);
+        file(&mut fallen, &[within.clone()], "2026-12-04", 4600);
+        assert_eq!(
+            (fallen[0].open, fallen[0].back.is_some()),
+            (true, false),
+            "another holder's figure within its target marked the last holder's ask back"
+        );
         // Marked back on its own line, then asked of, before another holds.
         let mut back = Vec::new();
         file(&mut back, &charged, "2026-12-04", 1000);
