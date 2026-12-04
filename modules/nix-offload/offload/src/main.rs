@@ -1930,12 +1930,10 @@ fn more_than(
         Some(waits) if waits >= there::FULL => {
             let second = second();
             let full = there::both_full(Some(waits), &second);
-            let read = Some(there::Pressures {
-                first: Some(waits),
-                second: there::Pressures::of_second(&second),
-                first_slots_full: false,
-                second_slot_free: None,
-            });
+            let read = Some(there::Pressures::by_cpu(
+                Some(waits),
+                there::Pressures::of_second(&second),
+            ));
             if there::to_second(Some(waits), &second) {
                 eprintln!(
                     "nix-offload: the lent builder's tasks wait {waits:.0}% of the time for its \
@@ -1947,12 +1945,10 @@ fn more_than(
         }
         None => {
             let second = second();
-            let read = Some(there::Pressures {
-                first: None,
-                second: there::Pressures::of_second(&second),
-                first_slots_full: false,
-                second_slot_free: None,
-            });
+            let read = Some(there::Pressures::by_cpu(
+                None,
+                there::Pressures::of_second(&second),
+            ));
             if there::to_second(None, &second) {
                 eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
                 return (more.to_owned(), false, read);
@@ -1964,18 +1960,19 @@ fn more_than(
         Some(waits) if there::full_slots(&stands, scratch, "ssh").is_some() => {
             let second = second();
             // Kept as read, so the journal tells a stay from a spill.
-            let mut second_slot_free = None;
+            let mut second_slots = None;
             let spills = there::slots_spill(&second, || {
-                let free =
-                    standing(more).is_some_and(|store| there::free_slot(&store, scratch, "ssh"));
-                second_slot_free = Some(free);
-                free
+                let slots = standing(more).map_or(there::Slots::Unread, |store| {
+                    there::slots_on(&store, scratch, "ssh")
+                });
+                second_slots = Some(slots);
+                slots == there::Slots::Free
             });
             let read = Some(there::Pressures {
                 first: Some(waits),
                 second: there::Pressures::of_second(&second),
                 first_slots_full: true,
-                second_slot_free,
+                second_slots,
             });
             if spills {
                 eprintln!(
@@ -1989,12 +1986,7 @@ fn more_than(
         Some(waits) => (
             first.to_owned(),
             false,
-            Some(there::Pressures {
-                first: Some(waits),
-                second: None,
-                first_slots_full: false,
-                second_slot_free: None,
-            }),
+            Some(there::Pressures::by_cpu(Some(waits), None)),
         ),
     }
 }

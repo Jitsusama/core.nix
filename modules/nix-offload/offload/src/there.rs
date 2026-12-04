@@ -4627,7 +4627,7 @@ pub fn to_second(first: Option<f64>, second: &Second) -> bool {
 /// stood idle. One unlent is asked for, so the run that finds the first's
 /// slots taken may wait for it to stand, as one finding its CPUs full
 /// does. One standing goes while its CPUs have room and, read only then,
-/// `second_slot_free` says it has a slot free too: a second whose slots
+/// `second_slot_free` says its slots have one free too: a second whose slots
 /// are taken would make the build wait there instead. One whose CPUs or
 /// slots can't be read keeps the build on the first.
 pub fn slots_spill(second: &Second, second_slot_free: impl FnOnce() -> bool) -> bool {
@@ -4665,13 +4665,43 @@ pub struct Pressures {
     pub second: Option<f64>,
     /// Whether the first ran as many builds as it takes at once.
     pub first_slots_full: bool,
-    /// Whether the second was read with a slot free, read only once the
-    /// first's slots are full and the second's CPUs have room: false too
-    /// when its slots couldn't be read.
-    pub second_slot_free: Option<bool>,
+    /// What the second's slots were read as, read only once the first's
+    /// slots are full and the second's CPUs have room.
+    pub second_slots: Option<Slots>,
+}
+
+/// What a builder's slots were read as: one free, all taken, or not read,
+/// journalled apart so a second that couldn't be reached isn't taken for
+/// a full one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slots {
+    Free,
+    Full,
+    Unread,
+}
+
+impl Slots {
+    /// As the journal writes it.
+    pub fn said(self) -> &'static str {
+        match self {
+            Self::Free => "free",
+            Self::Full => "full",
+            Self::Unread => "unread",
+        }
+    }
 }
 
 impl Pressures {
+    /// The builders' CPU pressures alone, as a choice made by CPU found
+    /// them, no slots read.
+    pub fn by_cpu(first: Option<f64>, second: Option<f64>) -> Self {
+        Self {
+            first,
+            second,
+            ..Self::default()
+        }
+    }
+
     /// The second's, as a build going there found it.
     pub fn of_second(second: &Second) -> Option<f64> {
         match second {
@@ -4701,37 +4731,37 @@ pub const SLOTS_READ: &str = "running=$(ps -eo uid= 2>/dev/null | awk '$1 >= 872
 /// 1671 s to build, while an idle VM builder built 27 in 202 s. Slots
 /// that can't be read, or a `max-jobs` of none, are no full ones.
 pub fn slots_full(printed: &str) -> bool {
-    let mut words = printed.split_whitespace().map(str::parse::<u32>);
-    matches!(
-        (words.next(), words.next()),
-        (Some(Ok(running)), Some(Ok(most))) if most > 0 && running >= most
-    )
+    slots_of(printed) == Slots::Full
 }
 
-/// Whether a builder's slots, as [`SLOTS_READ`] printed them, have one
-/// free: fewer builds than its `max-jobs`, or a `max-jobs` of none. Slots
-/// that can't be read have none, so a second whose read failed takes no
-/// build from a first it can't be shown to beat.
-pub fn slot_free(printed: &str) -> bool {
+/// A builder's slots, as [`SLOTS_READ`] printed them: free with fewer
+/// builds than its `max-jobs`, or a `max-jobs` of none, and unread when
+/// either count can't be parsed. Only a free one takes a build, so a
+/// second whose read failed takes none from a first it can't be shown to
+/// beat.
+pub fn slots_of(printed: &str) -> Slots {
     let mut words = printed.split_whitespace().map(str::parse::<u32>);
-    matches!(
-        (words.next(), words.next()),
-        (Some(Ok(running)), Some(Ok(most))) if most == 0 || running < most
-    )
+    match (words.next(), words.next()) {
+        (Some(Ok(running)), Some(Ok(most))) if most == 0 || running < most => Slots::Free,
+        (Some(Ok(_)), Some(Ok(_))) => Slots::Full,
+        _ => Slots::Unread,
+    }
 }
 
-/// Whether the builder a store names has a slot free, read there, as
-/// [`slot_free`] judges it; false when it can't be read.
-pub fn free_slot(store: &str, scratch: &Path, ssh: &str) -> bool {
+/// The slots of the builder a store names, read there, as [`slots_of`]
+/// judges them; unread when they can't be.
+pub fn slots_on(store: &str, scratch: &Path, ssh: &str) -> Slots {
     let Some(builder) = store.lines().next().and_then(|line| builder(line.trim())) else {
-        return false;
+        return Slots::Unread;
     };
     let reading = Sending {
         command: SLOTS_READ.to_owned(),
         bundle: None,
     };
-    printed_on(&builder, &reading, scratch, ssh)
-        .is_ok_and(|(ran, printed)| ran.status == 0 && slot_free(&printed))
+    match printed_on(&builder, &reading, scratch, ssh) {
+        Ok((ran, printed)) if ran.status == 0 => slots_of(&printed),
+        _ => Slots::Unread,
+    }
 }
 
 /// The host of the builder a store names when it runs as many builds as
@@ -6744,7 +6774,7 @@ pub fn note(
         first,
         second,
         first_slots_full,
-        second_slot_free,
+        second_slots,
     }) = pressures
     {
         line["pressures"] = serde_json::json!({ "first": first, "second": second });
@@ -6752,8 +6782,8 @@ pub fn note(
         if first_slots_full {
             line["pressures"]["first_slots_full"] = true.into();
         }
-        if let Some(free) = second_slot_free {
-            line["pressures"]["second_slot_free"] = free.into();
+        if let Some(slots) = second_slots {
+            line["pressures"]["second_slots"] = slots.said().into();
         }
     }
     // One write of the whole line: `writeln!` on a file writes each piece
@@ -11395,17 +11425,19 @@ mod tests {
 
     #[test]
     fn a_builder_running_its_max_jobs_has_its_slots_full() {
-        assert!(slots_full("32 32\n"), "as many as it runs at once is full");
-        assert!(slots_full("33 32\n"), "more than that is full too");
-        assert!(!slots_full("31 32\n"), "one free slot is room");
-        assert!(!slots_full("4 0\n"), "a max-jobs of none is no bound");
-        assert!(!slots_full("4 \n"), "a max-jobs unread is no full one");
-        assert!(!slots_full(""), "nothing printed is no full one");
-        assert!(slot_free("31 32\n"), "one free slot is room");
-        assert!(slot_free("4 0\n"), "a max-jobs of none bounds nothing");
-        assert!(!slot_free("32 32\n"), "as many as it runs at once has none");
-        assert!(!slot_free("4 \n"), "a max-jobs unread shows no free slot");
-        assert!(!slot_free(""), "nothing printed shows no free slot");
+        // A max-jobs of none bounds nothing; one unread, or nothing
+        // printed, is neither free nor full.
+        for (printed, slots) in [
+            ("32 32\n", Slots::Full),
+            ("33 32\n", Slots::Full),
+            ("31 32\n", Slots::Free),
+            ("4 0\n", Slots::Free),
+            ("4 \n", Slots::Unread),
+            ("", Slots::Unread),
+        ] {
+            assert_eq!(slots_of(printed), slots, "{printed:?}");
+            assert_eq!(slots_full(printed), slots == Slots::Full, "{printed:?}");
+        }
     }
 
     #[test]
