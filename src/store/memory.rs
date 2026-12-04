@@ -47,6 +47,9 @@ struct Held {
     told_unread: bool,
     /// How many reads of one machine's carries told have failed.
     told_failed: usize,
+    /// How removing a machine's presence fails, while it does, as a
+    /// folder the account can't write does.
+    removes_fail: Option<io::ErrorKind>,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
@@ -262,6 +265,12 @@ impl Memory {
         for machine in machines {
             held.tell(&Change::Carries(machine));
         }
+    }
+
+    /// Has every removal of a machine's presence fail, or work again,
+    /// as `failing` says.
+    pub fn fail_removes(&self, failing: bool) {
+        self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
     }
 
     /// Has the carries told read again with no change told, as a failure
@@ -769,6 +778,9 @@ impl Store for Memory {
 
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()> {
         let mut held = self.held();
+        if let Some(kind) = held.removes_fail {
+            return Err(io::Error::new(kind, "the presence can't be removed"));
+        }
         if held.carries(session, machine) {
             if let Some(presence) = held.presences.remove(session) {
                 // The latest of each session a machine ran, as Folders
