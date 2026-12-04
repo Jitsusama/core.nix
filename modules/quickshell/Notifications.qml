@@ -188,14 +188,11 @@ Scope {
     // One arriving is said to show, unless the daemon held it, as one is while notices are
     // (Quiet.qml) or when its sender's level never shows it; then it rests from the start,
     // never shown but keeping its actions. Which one the line shows is the daemon's front.
-    // Shown or held, the launcher is told one came, so the rows Super+N would open on are
-    // laid ahead of it (Launcher.qml's ledCame).
     Connections {
         target: Notices
 
         function onCame(notification, notice) {
             Report.say(`${notice.held ? "held" : "shows card"} ${notification.summary}`);
-            root.launcher?.ledCame();
         }
     }
 
