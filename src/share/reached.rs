@@ -126,6 +126,8 @@ pub trait Watching {
     /// Whether the link withholds the quests above a shared one from
     /// `machine`, as it does from a worker, or from a machine that
     /// declares nothing of itself, so a wait counts none of their READMEs.
+    /// Where this machine's own node couldn't be asked, what it last
+    /// said, and before it has said anything, that it withholds none.
     fn withholds_above(&mut self, machine: &str) -> bool;
     /// How long since the wait began.
     fn waited(&self) -> Duration;
@@ -454,6 +456,9 @@ fn unshared(places: &Places, quest: &str, machine: &str) -> Option<(Reason, Stri
 pub struct Node {
     socket: PathBuf,
     begun: Instant,
+    /// Whether the node last said the quests above are withheld from
+    /// the machine waited on, if it has said.
+    withheld: Option<bool>,
 }
 
 impl Node {
@@ -463,6 +468,7 @@ impl Node {
         Self {
             socket,
             begun: Instant::now(),
+            withheld: None,
         }
     }
 }
@@ -499,11 +505,19 @@ impl Watching for Node {
     }
 
     fn withholds_above(&mut self, machine: &str) -> bool {
-        let answer = self.machines();
+        // A node that doesn't answer says nothing of it, so what it last
+        // said stands, and until it has said anything nothing is
+        // withheld: a wait then counts the quests above, and never says
+        // a machine holds a quest for want of an answer.
+        let Ok(Ok(Response::Machines(machines))) = self.machines() else {
+            return self.withheld.unwrap_or(false);
+        };
         // As the link judges it: unknown, or a worker, is withheld.
-        !matches!(answer, Ok(Ok(Response::Machines(machines)))
-            if machines.iter().skip(1).any(|one| one.name == machine
-                && one.declared.as_ref().is_some_and(|said| !said.is_worker())))
+        let withheld = !machines.iter().skip(1).any(|one| {
+            one.name == machine && one.declared.as_ref().is_some_and(|said| !said.is_worker())
+        });
+        self.withheld = Some(withheld);
+        withheld
     }
 
     fn waited(&self) -> Duration {
