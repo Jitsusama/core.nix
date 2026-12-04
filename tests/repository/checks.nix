@@ -756,6 +756,16 @@
           ++ map stale [ "gone/v.js" ];
       };
       written = name: lines: pkgs.writeText name (lib.concatLines lines);
+      # The made-up tree's files, in the order the check takes them.
+      madeUpFiles = lib.concatStringsSep " " [
+        (written "made-up-must-run" madeUp.mustRun)
+        "/dev/null"
+        "/dev/null"
+        (written "made-up" madeUp.paths)
+        (written "made-up-checks" madeUp.checks)
+        (written "made-up-left-out" (leftOut "t.nix" madeUp.script))
+        (written "made-up-lock-after" madeUp.lockAfter)
+      ];
     in
     # A reading that found nothing would pass every tree.
     assert lib.assertMsg (here != [ ]) (
@@ -780,10 +790,7 @@
         ${written "unread" formatterExcludes} ${written "paths" paths} \
         ${written "checks" (lib.attrNames self.checks.x86_64-linux)} \
         ${written "left-out" here} ${../../tools/merge-net/lock-after.txt}
-      if ${check} ${written "made-up-must-run" madeUp.mustRun} /dev/null /dev/null \
-        ${written "made-up" madeUp.paths} ${written "made-up-checks" madeUp.checks} \
-        ${written "made-up-left-out" (leftOut "t.nix" madeUp.script)} \
-        ${written "made-up-lock-after" madeUp.lockAfter} 2>said; then
+      if ${check} ${madeUpFiles} 2>said; then
         echo "It passed a made-up tree's patterns that name nothing." >&2; exit 1
       fi
       diff ${written "said" madeUp.said} said
