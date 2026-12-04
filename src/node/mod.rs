@@ -41786,4 +41786,64 @@ esac
         shared.feed_once(&receptors, &both).await;
         assert_eq!(senders(), ["github@skiff", "github@skiff", "slack@skiff"]);
     }
+
+    /// The shape a node alone makes for the person's start carrying a zone,
+    /// which only a machine made reaching basin takes, where its provider
+    /// offers one at `plain` an hour and one cutting trees at `cutter`, and
+    /// its make writes the shape it is asked for and fails, so nothing
+    /// links.
+    async fn made_for_a_zoned_start(plain: &str, cutter: &str, may_cost: bool) -> String {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let told = dir.path().join("told");
+        let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+        asks_as_person(&socket);
+        let shape = |name: &str, hourly: &str, trees: Option<Value>| {
+            let mut declared = json!({"reach": ["basin"], "outlives": [], "costs_money": false,
+                                      "taints": [], "fence": shut_fences()});
+            if let Some(trees) = trees {
+                declared["trees"] = trees;
+            }
+            json!({"shape": name, "costs": {"hourly": hourly, "currency": "USD"},
+                   "lasts": 600, "facts": {"declared": declared}})
+            .to_string()
+        };
+        let cuts = json!({"cut": "/nix/store/cut/bin/room-world-tree"});
+        crate::stand_in::program(
+            &socket.with_file_name("provider"),
+            &format!(
+                "#!/bin/sh\ncase \"$1\" in\noffers) printf '%s\\n' '{}' '{}' ;;\nmake) printf '%s\\n' \"$2\" > '{}'; exit 1 ;;\nesac\n",
+                shape("a-plain", plain, None),
+                shape("the-cutter", cutter, Some(cuts)),
+                told.display()
+            ),
+        );
+        let mut asked = zoned(Some("areas/rows"), Vec::new());
+        asked.may_cost = may_cost;
+        let started = ask(socket.clone(), Request::Start(asked)).await;
+        assert!(started.is_err(), "the stand-in makes nothing: {started:?}");
+        fs::read_to_string(told).expect("the provider was asked to make one")
+    }
+
+    // #774 round 2 F17, F22, F18, F23 and F26: a zoned start no linked
+    // machine takes is made one cutting its tree among free offers, and
+    // among offers that cost, one cutting it only at no greater price.
+    #[tokio::test]
+    async fn a_zoned_start_made_a_machine_is_made_a_cutter_at_no_greater_price() {
+        assert_eq!(
+            made_for_a_zoned_start("0", "0", false).await,
+            "the-cutter\n",
+            "of free offers, the one cutting its tree"
+        );
+        assert_eq!(
+            made_for_a_zoned_start("0.50", "3.00", true).await,
+            "a-plain\n",
+            "never a dearer machine for its tree"
+        );
+        assert_eq!(
+            made_for_a_zoned_start("0.50", "0.50", true).await,
+            "the-cutter\n",
+            "at the same price, the one cutting its tree"
+        );
+    }
 }

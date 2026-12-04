@@ -4641,4 +4641,38 @@ pub(crate) mod tests {
             "a network declared outright needs no probe"
         );
     }
+
+    // #774 round 2 F18, F23 and F26: among offers to make, a machine
+    // cutting trees is rather had only at no greater price, so the
+    // preference never buys a dearer machine.
+    #[test]
+    fn an_offer_cutting_trees_is_made_only_at_no_greater_price() {
+        let cutting = |shape: &str, hourly: &str| {
+            let mut one = offer(shape, hourly, None, &["work"]);
+            one.facts.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees {
+                cut: std::path::PathBuf::from("/nix/store/cut/bin/room-world-tree"),
+            });
+            one
+        };
+        let mut work = needing(vec![Need::Reach("work".to_owned())]);
+        work.prefers.push(Need::Trees);
+        let dearer = [
+            offer("a-plain", "0.50", None, &["work"]),
+            cutting("the-cutter", "3.00"),
+        ];
+        assert_eq!(
+            to_make(&work, &dearer, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("a-plain"),
+            "never a dearer machine for its tree"
+        );
+        let even = [
+            offer("a-plain", "0.50", None, &["work"]),
+            cutting("the-cutter", "0.50"),
+        ];
+        assert_eq!(
+            to_make(&work, &even, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("the-cutter"),
+            "at the same price, the one cutting its tree"
+        );
+    }
 }
