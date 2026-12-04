@@ -4690,5 +4690,29 @@ pub(crate) mod tests {
             Ok("the-cutter"),
             "at the same price, the one cutting its tree"
         );
+        // #775 round 2 F1, F7 and F12: only where the node would rather.
+        assert_eq!(
+            to_make(&work, false, &even, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("a-plain"),
+            "where the node wouldn't rather one, a cutter is as any other at its price"
+        );
+        // #775 round 2 F2, F6, F11 and F15: an offer costing nothing is
+        // cheaper than any that costs, whatever currency each names.
+        let mut paid = offer("a-paid", "0.50", None, &["work"]);
+        paid.costs.currency = "EUR".to_owned();
+        let free = [paid, offer("the-free", "0", None, &["work"])];
+        assert_eq!(
+            to_make(&work, false, &free, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("the-free"),
+            "one costing nothing, though a currency sorting earlier costs"
+        );
+        let mut paid = cutting("a-cutter", "3.00");
+        paid.costs.currency = "EUR".to_owned();
+        let free = [paid, offer("the-plain", "0.00", None, &["work"])];
+        assert_eq!(
+            to_make(&work, true, &free, &[]).map(|chosen| chosen.shape.as_str()),
+            Ok("the-plain"),
+            "nor a cutter that costs for a zone a free machine takes"
+        );
     }
 }
