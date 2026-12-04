@@ -619,6 +619,12 @@ pub struct Exchange {
     /// quests above kept from being heard, by the quest's id, heard again
     /// once the hold lifts ([`Self::keep_back`]).
     held_back: BTreeMap<String, BTreeMap<String, State>>,
+    /// What the other end, a worker, said it holds of each quest this
+    /// machine shares but hadn't given it, heard once the quest is given
+    /// ([`Self::hear_ungiven_holds`]): a worker already holding a quest
+    /// says nothing new of it once given, so its count of what it holds
+    /// would never be entered otherwise.
+    ungiven_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// The quests whose whole record was last said, rather than their
     /// README alone ([`Self::whole`]).
     whole: BTreeSet<String>,
@@ -828,6 +834,7 @@ impl Exchange {
             worker: false,
             above: Above::Carried,
             held_back: BTreeMap::new(),
+            ungiven_holds: BTreeMap::new(),
             whole: BTreeSet::new(),
             passed_over: BTreeSet::new(),
             gates: None,
@@ -1697,10 +1704,13 @@ impl Exchange {
     ///
     /// Where the look fails and no file was asked for in its turn.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
+        // What a worker said of a quest given it since is asked for with
+        // the turns, so a look that fails loses none of it.
+        let mut turns = self.hear_ungiven_holds();
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
-        let mut turns = self.ask_in_turn();
+        turns.extend(self.ask_in_turn());
         turns.extend(self.outbox_again());
         match looked {
             Ok(mut says) => {
@@ -1838,6 +1848,57 @@ impl Exchange {
             }
         }
         self.owed.extend(wants);
+    }
+
+    /// Keeps what a worker says it holds of quest `id`, which this machine
+    /// shares but hasn't given it, to hear once it is given
+    /// ([`Exchange::ungiven_holds`]), up to [`MOST_FILES`] files a quest:
+    /// what a worker holds of a quest this machine doesn't share is never
+    /// asked of it.
+    fn keep_ungiven(&mut self, id: String, files: BTreeMap<String, State>) {
+        if !self.places.ledgers().shares(&id) {
+            self.ungiven_holds.remove(&id);
+            return;
+        }
+        let kept = self.ungiven_holds.entry(id).or_default();
+        for (file, state) in files {
+            let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
+            if full && !kept.contains_key(&file) {
+                continue;
+            }
+            kept.insert(file, state);
+        }
+    }
+
+    /// Hears what a worker said it holds of each quest given it since
+    /// ([`Exchange::ungiven_holds`]), as a live Holds is, answering what
+    /// this end asks for of them. One whose hearing fails is kept for the
+    /// next look, since that Holds isn't said again until it changes.
+    fn hear_ungiven_holds(&mut self) -> Vec<Say> {
+        let given: Vec<String> = self
+            .ungiven_holds
+            .keys()
+            .filter(|id| self.serves(id))
+            .cloned()
+            .collect();
+        let mut wants = Vec::new();
+        for quest in given {
+            let Some(files) = self.ungiven_holds.remove(&quest) else {
+                continue;
+            };
+            let holds = Say::Holds {
+                quest: quest.clone(),
+                files: files.clone(),
+            };
+            match self.hear(holds) {
+                Ok(said) => wants.extend(said),
+                Err(error) => {
+                    said!("hearing what {} holds of {quest}: {error}", self.other);
+                    self.ungiven_holds.insert(quest, files);
+                }
+            }
+        }
+        wants
     }
 
     /// Takes up again, once a look, the quests refused here whose wait is
@@ -2040,6 +2101,7 @@ impl Exchange {
         self.held_back.remove(id);
         self.refused.remove(id);
         self.refused_holds.remove(id);
+        self.ungiven_holds.remove(id);
         self.owed.retain(|say| say.quest() != Some(id));
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
@@ -2141,6 +2203,10 @@ impl Exchange {
                 self.drop_unnamed();
                 self.take_up_theirs();
                 Ok(std::mem::take(&mut self.owed))
+            }
+            Say::Holds { quest, files } if self.worker && !self.serves(&quest) => {
+                self.keep_ungiven(quest, files);
+                Ok(Vec::new())
             }
             Say::Holds { quest, .. } | Say::Piece { quest, .. } | Say::File { quest, .. }
                 if !self.takes(&quest) =>

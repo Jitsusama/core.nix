@@ -1087,7 +1087,10 @@ What a worker says it holds of a quest it was given is kept apart, as
 runs into this machine's trees. Only a file the worker holds by the same
 hash as this end is kept, as this end's own state, and a worker holding
 none is dropped. A quest this end no longer shares isn't shared again
-by a worker speaking of it.
+by a worker speaking of it. What a worker says it holds of a quest this
+end shares but hasn't given it, as a link opens before the give, is
+kept on the link, up to 10,000 files a quest, and heard once the quest
+is given: a worker already holding it says nothing new of it then.
 
 `mycelium share QEST-... --to <machine> --wait` returns only once that
 machine's node holds the quest, so a session started there after finds
