@@ -508,7 +508,7 @@ const SEED_VERSION: u8 = 1;
 /// harness counts a string and the most it reads. Past it the seed is
 /// left out, so the first words alone stand rather than a seed the
 /// session would drop whole.
-const SEED_MOST: usize = 4000;
+pub(crate) const SEED_MOST: usize = 4000;
 
 /// A sprout's seed as it goes to its session, and what it leaves out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -572,7 +572,7 @@ pub fn seeded(seed: &Seed, from: Option<&str>, id: &str) -> Seeded {
 
 /// Whether `said` runs past the most a session reads, [`SEED_MOST`],
 /// counted in UTF-16 units as the harness counts a string.
-fn too_long(said: &str) -> bool {
+pub(crate) fn too_long(said: &str) -> bool {
     said.encode_utf16().count() > SEED_MOST
 }
 
@@ -712,6 +712,16 @@ fn tell_too(command: &mut Vec<String>, more: &str) -> Option<String> {
     data.insert("told".to_owned(), told.into());
     command[at] = format!("{SEED_VARIABLE}={}", serde_json::Value::Object(data));
     None
+}
+
+/// Tells `command`'s session `more` as [`tell_too`] does, keeping in
+/// `left_out` what its seed leaves out. Where that leaves the seed out
+/// whole, why is all `left_out` says, since what the seed left out
+/// before went with it.
+fn told_too(command: &mut Vec<String>, more: &str, left_out: &mut Vec<String>) {
+    if let Some(gone) = tell_too(command, more) {
+        *left_out = vec![gone];
+    }
 }
 
 /// The command a sprout starts: pi, told its first words and given its
@@ -1062,7 +1072,7 @@ pub fn prefers_as_declared(
         ));
     }
     if !told.is_empty() {
-        left_out.extend(tell_too(&mut start.command, &told.join(" ")));
+        told_too(&mut start.command, &told.join(" "), left_out);
     }
     // A zone below its checkout's top goes with the start too, so a
     // machine that cuts trees cuts one with it checked out.
@@ -1341,7 +1351,7 @@ pub fn start(
         zone: None,
     };
     if let Some(note) = note {
-        left_out.extend(tell_too(&mut start.command, note));
+        told_too(&mut start.command, note, &mut left_out);
     }
     Sprouted {
         start,

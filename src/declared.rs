@@ -565,7 +565,18 @@ fn rules_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<NeedsIn>,
 /// The rules of what work would rather as declared, each read as
 /// [`rules_read`] reads one of what work needs.
 fn preferences_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<PrefersIn>, D::Error> {
-    listed(said, "prefers_in")
+    let rules: Vec<PrefersIn> = listed(said, "prefers_in")?;
+    for told in rules.iter().filter_map(|rule| rule.told.as_deref()) {
+        if crate::sprout::too_long(told) {
+            said!(
+                "a prefers_in rule tells {} UTF-16 units, past the {} a sprout's seed \
+                 holds, so each sprout it moves begins with its seed left out",
+                told.encode_utf16().count(),
+                crate::sprout::SEED_MOST
+            );
+        }
+    }
+    Ok(rules)
 }
 
 /// What a rule of what work would rather prefers, read only where it
