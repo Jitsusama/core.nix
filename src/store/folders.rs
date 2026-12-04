@@ -2161,6 +2161,59 @@ mod tests {
         assert_eq!(later.body["title"], json!("a worker's next"));
     }
 
+    // Refused a put because another process holds the session's file,
+    // the node kept the presence it wrote before, and that came back into
+    // the reading, unjudged, the moment the other's file stood no more,
+    // with names another session may have taken in between.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_session_the_node_was_refused_is_read_by_its_file_alone() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        folders.put_own_presence("s-w", &said).expect("kept");
+        let over = |body: &Value| {
+            fs::write(presence.join("s-w.json"), body.to_string()).expect("written over");
+            let read = folders.presences().into_iter().find(|p| p.session == "s-w");
+            read.expect("it stands")
+        };
+        let harness = json!({"session": "s-w", "title": "its harness's", "owner": {
+            // Past any machine's highest process id, so never running.
+            "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
+        }});
+        assert!(
+            over(&harness).lives,
+            "a session the node holds reads as ended"
+        );
+
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .expect("a child starts");
+        let pid = child.id().cast_signed();
+        over(
+            &json!({"session": "s-w", "title": "a living process's", "owner": {
+                "pid": pid, "bootId": boot_id(), "startTicks": start_ticks(pid),
+            }}),
+        );
+        let next = json!({"session": "s-w", "title": "a worker's next"});
+        let refused = folders.put_own_presence("s-w", &next);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "the node wrote over a session another process holds"
+        );
+
+        let left = over(&harness);
+        assert!(
+            !left.lives,
+            "what the node kept before it was refused lives"
+        );
+        assert_eq!(left.body["title"], json!("its harness's"));
+    }
+
     // Judged by the file alone, a session the node holds was any other
     // machine's to take while its harness's file stood over it: that
     // machine's presence was written, and stood, so the node's next was
