@@ -971,7 +971,13 @@ a link a process on this machine makes between that check and the read
 or write isn't caught. A folder once named stays shared. The
 scratch's `handover/` crosses whenever it is there as the quest is
 shared, named or not, under the same limits, since a carry or a spawn
-leaves there what the other machine needs to start. Sharing a quest
+leaves there what the other machine needs to start. A worker is sent no
+scratch file over 16 MiB but one a carry names: a file in
+`handover/<machine>/` that a done file beside it, `<session>.done.json`,
+says is its session's file or the bundle or patch of one of its trees.
+One withheld so is said once in the node's log, never said to the
+worker nor sent it if asked, and is said to it once a carry names it.
+Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1305,7 +1311,10 @@ reads it:
 - held, exiting 0: `{"quest", "machine", "held": true, "files",
   "holding", "scratch", "waited"}`, `files` counting what this end
   holds, `holding` what the machine holds of it, `scratch` the folders
-  shared and `waited` its seconds;
+  shared and `waited` its seconds. A wait for a worker counts no
+  scratch file withheld from it for its size, in `files` or as lacking,
+  and names up to 20 of them as `withheld`, with the size they pass, in
+  bytes, as `larger_than`;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared or the
