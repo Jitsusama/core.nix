@@ -7,8 +7,9 @@
 //! Each file is kept by content, with a [`version::Version`] saying which
 //! machines' changes it has seen. A newer version replaces a file whole;
 //! two written apart are both kept and said to be ([`settle`]), except where a file's
-//! own shape lets the two be merged, as a quest's journey's ([`journey`])
-//! and its harness log's ([`log`]) do.
+//! own shape lets the two be merged, as a quest's journey's ([`journey`]),
+//! its harness log's ([`log`]) and, where only its sessions and trees
+//! differ, its README's ([`readme`]) do.
 
 pub mod aside;
 pub mod clones;
@@ -21,6 +22,7 @@ pub mod ledger;
 pub mod log;
 pub mod pieces;
 pub mod reached;
+pub mod readme;
 pub mod settle;
 pub mod tree;
 pub mod version;

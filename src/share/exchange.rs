@@ -33,7 +33,7 @@ use super::settle::{Merge, Settled, State, settle, theirs_beside};
 use super::tree::{Place, Quest, Shared, content, may_name};
 use super::version::Version;
 use super::watch::Watch;
-use super::{journey, log};
+use super::{journey, log, readme};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
 use crate::record::Intent;
@@ -3137,6 +3137,33 @@ impl Exchange {
         }
     }
 
+    /// How a file settled as a README merge settles on this end, with the
+    /// README both copies make: merged where only their sessions and trees
+    /// differ, and otherwise put beside, as any other file written apart.
+    /// Anything else settles as it did, making none.
+    fn readme_settled(
+        &self,
+        settled: Settled,
+        quest: &Quest,
+        shared: &Shared,
+        body: Option<&[u8]>,
+    ) -> io::Result<(Settled, Option<String>)> {
+        if settled != Settled::Merge(Merge::Readme) || !self.settles() {
+            return Ok((settled, None));
+        }
+        let ours = quest.read(shared)?.unwrap_or_default();
+        let merged = readme::merged(
+            &String::from_utf8_lossy(&ours),
+            &String::from_utf8_lossy(body.unwrap_or_default()),
+            &self.machine,
+            &self.other,
+        );
+        Ok(match merged {
+            Some(merged) => (settled, Some(merged)),
+            None => (Settled::Beside, None),
+        })
+    }
+
     /// Takes a whole file as [`Self::take_file`] does, asking for nothing.
     fn take_whole(
         &mut self,
@@ -3188,6 +3215,7 @@ impl Exchange {
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
         let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
+        let (settled, mut readme_merged) = self.readme_settled(settled, &quest, &shared, body)?;
         let entry = match settled {
             Settled::Keep => None,
             Settled::Merge(_) | Settled::Beside if !self.settles() => None,
@@ -3214,6 +3242,12 @@ impl Exchange {
                         journey::merged(held.ledger.journey.as_deref(), &ours_text, &theirs_text)
                     }
                     Merge::Log => log::merged(&ours_text, &theirs_text),
+                    // Settled as merged only with its merge in hand
+                    // (`readme_settled`), so none is never written as
+                    // though both copies were seen.
+                    Merge::Readme => readme_merged.take().ok_or_else(|| {
+                        io::Error::other(format!("{key} of {id} settled as merged with no merge"))
+                    })?,
                 };
                 // Both ends' entries are kept, and so is this end's mode.
                 let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
@@ -6354,6 +6388,52 @@ mod tests {
             kestrel.read("JOURNEY.md"),
             Some(journey),
             "both ends hold the same"
+        );
+    }
+
+    #[test]
+    fn a_readme_written_on_both_ends_keeps_each_machines_sessions() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let session = |id: &str, machine: &str| {
+            format!("  - id: {id}\n    status: active\n    process:\n      hostId: {machine}\n")
+        };
+        let readme = |sessions: &str| {
+            format!("---\nid: {QUEST}\nupdated: 2026-12-03\nsessions:\n{sessions}---\n# A Quest\n")
+        };
+        skiff.write("README.md", &readme(&session("old", "kestrel")));
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+
+        // kestrel detaches its old session; skiff starts one of its own.
+        kestrel.write("README.md", &readme(&session("there", "kestrel")));
+        skiff.write(
+            "README.md",
+            &readme(&[session("old", "kestrel"), session("here", "skiff")].concat()),
+        );
+        talk(&mut near, &mut far);
+
+        let joined = kestrel.read("README.md").expect("a README");
+        assert_eq!(
+            joined,
+            readme(&[session("there", "kestrel"), session("here", "skiff")].concat()),
+            "each machine's sessions stand, and the detach stays"
+        );
+        assert_eq!(
+            skiff.read("README.md"),
+            Some(joined),
+            "both ends hold the same"
+        );
+        let beside = |machine: &Machine| {
+            fs::read_dir(machine.places.quests.join(QUEST))
+                .expect("a folder")
+                .filter_map(Result::ok)
+                .any(|entry| entry.file_name().to_string_lossy().contains(".from-"))
+        };
+        assert!(
+            !beside(&kestrel) && !beside(&skiff),
+            "no copy is put beside"
         );
     }
 

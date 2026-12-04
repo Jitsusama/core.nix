@@ -3,7 +3,8 @@
 //!
 //! The newer version wins whole, a deletion as much as a write. Two
 //! written apart are settled here: a journey or a harness log is merged,
-//! since both ends add to it all the time; a deletion gives way to a
+//! since both ends add to it all the time, and so is a README differing
+//! only in the sessions and trees each machine writes; a deletion gives way to a
 //! write, so nothing either end wrote is lost; anything else keeps this
 //! end's and puts the other's beside it, for whoever works on the quest
 //! to settle, and is said to be.
@@ -44,6 +45,9 @@ pub enum Merge {
     Journey,
     /// A quest's harness log, by line.
     Log,
+    /// A quest's README, by session and tree where nothing else differs;
+    /// otherwise kept beside, as any other file.
+    Readme,
 }
 
 /// What to do with this end's file, `ours`, on hearing `theirs`.
@@ -74,6 +78,7 @@ fn merge_for(shared: &Shared) -> Option<Merge> {
     match (shared.place, shared.path.as_str()) {
         (Place::Record, "JOURNEY.md") => Some(Merge::Journey),
         (Place::Record, "harness.log") => Some(Merge::Log),
+        (Place::Record, "README.md") => Some(Merge::Readme),
         _ => None,
     }
 }
@@ -103,6 +108,20 @@ mod tests {
         let here = shared.changed_on("skiff");
         let there = shared.changed_on("kestrel");
         (shared, here, there)
+    }
+
+    #[test]
+    fn a_readme_written_apart_is_merged_by_its_entries() {
+        let (_, here, there) = versions();
+        assert_eq!(
+            settle(
+                &record("README.md"),
+                &state(Some("a"), &here),
+                &state(Some("b"), &there)
+            ),
+            Settled::Merge(Merge::Readme),
+            "a README written apart is merged where only its entries differ"
+        );
     }
 
     #[test]
