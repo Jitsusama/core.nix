@@ -36,7 +36,7 @@ mod moved;
 mod net;
 mod owing;
 mod parted;
-mod put;
+pub(crate) mod put;
 mod quarantine;
 mod records;
 mod reviews;

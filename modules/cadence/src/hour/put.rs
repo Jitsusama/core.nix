@@ -102,6 +102,25 @@ fn said_at(presence: &Presence) -> Option<i64> {
     written(presence).map(jiff::Timestamp::as_second)
 }
 
+/// Whether `presence` was mirrored from a machine other than `here`.
+pub fn mirrored(presence: &Presence, here: &str) -> bool {
+    presence
+        .machine
+        .as_deref()
+        .is_some_and(|machine| machine != here)
+}
+
+/// Whether a mirrored `presence` says by its last word that its session
+/// is there at `now`: in a state of `THERE`, written within
+/// `QUIET_AT_MOST` and at most `AHEAD_AT_MOST` ahead, since its pid and
+/// boot are its own machine's and a machine gone quiet leaves its last
+/// word behind.
+pub fn there(presence: &Presence, now: i64) -> bool {
+    THERE.contains(&presence.state.as_str())
+        && said_at(presence)
+            .is_some_and(|at| now - at <= QUIET_AT_MOST && at - now <= AHEAD_AT_MOST)
+}
+
 /// The newest presence of the session going by `address`, in any case,
 /// by the moment each says it was written: one with no readable moment
 /// ranks below every dated one, so a file missing its time can't decide
@@ -140,12 +159,12 @@ pub fn reaches(
     if presences.is_empty() {
         return true;
     }
-    newest(presences, address, now).is_some_and(|p| match p.machine.as_deref() {
-        Some(machine) if machine != here => {
-            THERE.contains(&p.state.as_str())
-                && said_at(p).is_some_and(|at| now - at <= QUIET_AT_MOST)
+    newest(presences, address, now).is_some_and(|p| {
+        if mirrored(p, here) {
+            there(p, now)
+        } else {
+            local(p)
         }
-        _ => local(p),
     })
 }
 

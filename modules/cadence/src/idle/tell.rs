@@ -11,9 +11,10 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use super::{Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch};
+use super::{Handed, Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch};
 use crate::asking::To;
 use crate::hour::measures::{Quest, handed_on, quest};
+use crate::hour::put;
 use crate::mesh::{self, Mesh, Presence};
 use crate::paused::Pause;
 use crate::{clock, message, start, write_whole};
@@ -111,7 +112,8 @@ fn departed(read: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<String
 /// its quest at its word, and the tick woke each of them to it all
 /// morning. A session is spared too whose quest, among `quests`, another
 /// session of `elsewhere` carries on a sidequest beneath it (see
-/// `handed_on`), named in `handed` by its address: at 00:47 on 4 December
+/// `handed_on`), named in `handed` by its address and that sidequest: at
+/// 00:47 on 4 December
 /// GRR1VG's old seat was woken after it handed its work to a room
 /// successor.
 pub(super) fn set_aside(
@@ -120,16 +122,19 @@ pub(super) fn set_aside(
     quests: &[Quest],
     elsewhere: &BTreeMap<String, String>,
 ) -> Vec<Quiet> {
-    let handed = |q: &Quiet| -> Option<String> {
+    let handed = |q: &Quiet| -> Option<Handed> {
         let quest = q
             .quest
             .as_deref()
             .and_then(|id| quests.iter().find(|quest| quest.id == id))?;
         let by = std::cell::RefCell::new(None);
-        let takes_up = |session: &str| {
+        let takes_up = |session: &str, sidequest: &Quest| {
             let address = elsewhere.get(session);
             if let Some(address) = address {
-                by.borrow_mut().get_or_insert_with(|| address.clone());
+                by.borrow_mut().get_or_insert_with(|| Handed {
+                    by: address.clone(),
+                    on: sidequest.id.clone(),
+                });
             }
             address.is_some()
         };
@@ -165,15 +170,23 @@ pub(super) fn set_aside(
         .collect()
 }
 
-/// The sessions of `presences` that run on another machine, mirrored here
-/// from it, by their address: each neither parked nor ended, so a seat's
-/// successor in a room is one, and a helper on this machine, or one gone
-/// or parked, isn't.
-fn elsewhere(mesh: &Mesh, presences: &[Presence]) -> BTreeMap<String, String> {
+/// The sessions of `presences` that run on a machine other than `here`,
+/// mirrored from it, by their address: each there at `now` by its last
+/// word, as the hour reaches one (see `put::there`), and neither parked
+/// there nor here. So a seat's successor in a room is one, and a helper
+/// on this machine, even one whose presence names it, isn't; nor is one
+/// parked, or one whose machine went quiet with its last word saying it
+/// works, which would otherwise spare the seat for good.
+fn elsewhere(
+    mesh: &Mesh,
+    presences: &[Presence],
+    here: &str,
+    now: i64,
+) -> BTreeMap<String, String> {
     presences
         .iter()
-        .filter(|p| p.machine.is_some())
-        .filter(|p| !matches!(p.state.as_str(), "parked" | "ended"))
+        .filter(|p| put::mirrored(p, here) && put::there(p, now))
+        .filter(|p| p.state != "parked")
         .filter(|p| !mesh.is_parked(&p.session))
         .map(|p| {
             let address = p.addresses.first().unwrap_or(&p.session);
@@ -298,7 +311,7 @@ pub fn tell_idle(
         each,
         &departed(&read),
         &quests,
-        &elsewhere(mesh, &presences),
+        &elsewhere(mesh, &presences, &terminal_kit::environment::machine(), now),
     );
     let tells = said(&sessions, &mut told, now, paused);
     let mut failed = None;
@@ -330,6 +343,7 @@ pub fn tell_idle(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::findings::gone::QUIET_AT_MOST;
     use crate::idle::IDLE_FOR;
 
     fn presence(pid: u32, started_ms: i64) -> Presence {
@@ -418,11 +432,20 @@ mod tests {
             .collect()
     }
 
-    /// Only a session mirrored from another machine, neither parked nor
-    /// ended, can carry a seat's quest: a helper here, a successor parked
-    /// in its presence or by its holder, and one gone carry nothing.
+    /// Only a session mirrored from another machine, there by a word
+    /// written lately and neither parked nor ended, can carry a seat's
+    /// quest: a helper here, even one naming this machine, a successor
+    /// parked in its presence or by its holder, one gone, and one whose
+    /// machine went quiet, or whose word is undated or stamped far ahead,
+    /// carry nothing.
     #[test]
     fn only_a_live_session_on_another_machine_takes_up_a_seats_work() {
+        const NOW: i64 = 1_800_000_000;
+        let stamp = |at: i64| {
+            jiff::Timestamp::from_second(at)
+                .expect("a moment")
+                .to_string()
+        };
         let root = tempfile::tempdir().expect("a scratch folder");
         let mesh = Mesh {
             root: root.path().to_path_buf(),
@@ -430,7 +453,7 @@ mod tests {
         let presences = mesh.root.join("mesh-workflow/presence");
         fs::create_dir_all(&presences).expect("the presences");
         fs::create_dir_all(mesh.root.join("park-workflow/parked")).expect("the parked");
-        let say = |session: &str, state: &str, machine: Option<&str>| {
+        let say = |session: &str, state: &str, machine: Option<&str>, at: Option<i64>| {
             fs::write(
                 presences.join(format!("{session}.json")),
                 serde_json::json!({
@@ -438,23 +461,38 @@ mod tests {
                     "addresses": [session.to_ascii_uppercase()],
                     "state": state,
                     "machine": machine,
+                    "at": at.map(stamp),
                 })
                 .to_string(),
             )
             .expect("a presence");
         };
-        say("room", "busy", Some("yonder"));
-        say("here", "busy", None);
-        say("resting", "parked", Some("yonder"));
-        say("gone", "ended", Some("yonder"));
-        say("held", "listening", Some("yonder"));
+        let lately = Some(NOW - 60);
+        say("room", "busy", Some("yonder"), lately);
+        say("between", "listening", Some("yonder"), lately);
+        say("here", "busy", None, lately);
+        say("named", "busy", Some("desk"), lately);
+        say("resting", "parked", Some("yonder"), lately);
+        say("gone", "ended", Some("yonder"), lately);
+        say("held", "listening", Some("yonder"), lately);
+        say(
+            "quiet",
+            "busy",
+            Some("yonder"),
+            Some(NOW - QUIET_AT_MOST - 1),
+        );
+        say("undated", "busy", Some("yonder"), None);
+        say("ahead", "busy", Some("yonder"), Some(NOW + 3600));
         fs::write(mesh.root.join("park-workflow/parked/held.json"), "{}").expect("a park");
         let presences = mesh.all();
         assert_eq!(
-            elsewhere(&mesh, &presences),
-            BTreeMap::from([("room".to_owned(), "ROOM".to_owned())]),
-            "a session here, parked or ended was taken to carry a seat's work, or one live \
-             elsewhere wasn't"
+            elsewhere(&mesh, &presences, "desk", NOW),
+            BTreeMap::from([
+                ("between".to_owned(), "BETWEEN".to_owned()),
+                ("room".to_owned(), "ROOM".to_owned()),
+            ]),
+            "a session here, parked, ended or gone quiet was taken to carry a seat's work, \
+             or one live elsewhere wasn't"
         );
     }
 
@@ -672,20 +710,28 @@ mod tests {
              its own attachment or a session not live elsewhere carries spared"
         );
         assert_eq!(
-            aside[0].handed.as_deref(),
-            Some("SUCCES"),
-            "a seat spared as handed on didn't name who carries its quest"
+            aside[0].handed,
+            Some(Handed {
+                by: "SUCCES".to_owned(),
+                on: "QEST-2".to_owned()
+            }),
+            "a seat spared as handed on didn't name who carries its quest, or where"
         );
     }
 
     /// A seat spared as handed on is told of at two hours by who carries
-    /// its quest, so its orchestrator can ask that session, not look for
-    /// a detachment that isn't there.
+    /// its quest and where, so its orchestrator can ask that session, not
+    /// look for a detachment that isn't there, and, if it carries nothing,
+    /// detach it from that sidequest rather than detach the seat, which
+    /// would spare the seat still.
     #[test]
     fn a_seat_spared_as_handed_on_is_told_of_by_who_carries_it() {
         let s = Quiet {
             spared: true,
-            handed: Some("SUCCES".to_owned()),
+            handed: Some(Handed {
+                by: "SUCCES".to_owned(),
+                on: "QEST-2".to_owned(),
+            }),
             turned: Some(0),
             since: Some(0),
             ..on("seat1", "QEST-1", None, true)
@@ -697,8 +743,9 @@ mod tests {
         assert!(
             late.len() == 1
                 && late[0].text.contains(
-                    "It wasn't woken, as SUCCES, on another machine, is attached to a \
-                     sidequest beneath its quest"
+                    "It wasn't woken, as SUCCES, on another machine, is attached to QEST-2, \
+                     a sidequest beneath its quest, and so taken to carry it; if SUCCES \
+                     doesn't, have SUCCES detach from QEST-2."
                 )
                 && !late[0].text.contains("lists it detached"),
             "a seat spared as handed on was told of with another reason, or not at all: {late:?}"

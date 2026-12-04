@@ -365,8 +365,15 @@ fn idle(
             let starts = dated::starts(next, now, zone);
             let quest = c.quest.and_then(|q| readme.get(q));
             let rests = |q: &Quest| resting(&q.priority, &q.status) && !step_due(starts, now);
-            let handed =
-                |q: &Quest| carried(q, quests, &|s| succeeds(c, s, all, now), CARRIED_DEPTH);
+            let seat_on = c.machine.unwrap_or(here);
+            let handed = |q: &Quest| {
+                carried(
+                    q,
+                    quests,
+                    &|s| succeeds(seat_on, s, all, now),
+                    CARRIED_DEPTH,
+                )
+            };
             if quest.is_some_and(|q| q.routes || rests(q) || handed(q)) {
                 return None;
             }
@@ -482,20 +489,20 @@ fn running(q: &Quest, all: &[Cell], now: i64) -> bool {
     all.iter().any(|c| c.on(q) && c.runs(now))
 }
 
-/// Whether a cell of `all` on `sidequest` takes up `seat`'s work at
-/// `now`: it runs, works or names a step of its own, and runs on a
-/// machine the node names and `seat` doesn't, as a seat's successor in a
-/// room does. A helper's tangent on the seat's own machine, or a
-/// successor idle with no step, holds nothing, so the seat's step is
-/// still counted; the seat's own attachment never carries, since the
-/// seat runs on its own machine.
-fn succeeds(seat: &Cell, sidequest: &Quest, all: &[Cell], now: i64) -> bool {
+/// Whether a cell of `all` on `sidequest` takes up the work of a seat on
+/// machine `seat_on` at `now`: it runs, works or names a step of its own,
+/// and runs on a machine the node names other than `seat_on`, as a seat's
+/// successor in a room does. A helper's tangent on the seat's own
+/// machine, or a successor idle with no step, holds nothing, so the
+/// seat's step is still counted; the seat's own attachment never carries,
+/// since the seat runs on its own machine. A seat the node names no
+/// machine for is on this one, as `idle` says it.
+fn succeeds(seat_on: &str, sidequest: &Quest, all: &[Cell], now: i64) -> bool {
     all.iter().any(|c| {
         c.on(sidequest)
             && c.runs(now)
             && (c.state == "busy" || c.next.is_some())
-            && c.machine.is_some()
-            && c.machine != seat.machine
+            && c.machine.is_some_and(|m| m != seat_on)
     })
 }
 
@@ -534,20 +541,20 @@ fn carried(quest: &Quest, quests: &[Quest], runs: &dyn Fn(&Quest) -> bool, depth
 
 /// Whether `quest`, of `quests` as their READMEs say them, is carried (see
 /// `carried`) by a sidequest beneath it to which a session other than
-/// `session` is attached that `takes_up` (a live one on another machine,
-/// as idle.rs reads it): the work idle.rs leaves to a room successor,
-/// whose relayed presence names no quest.
+/// `session` is attached that `takes_up` there (a live one on another
+/// machine, as idle.rs reads it): the work idle.rs leaves to a room
+/// successor, whose relayed presence names no quest.
 #[must_use]
 pub fn handed_on(
     quest: &Quest,
     quests: &[Quest],
     session: &str,
-    takes_up: &dyn Fn(&str) -> bool,
+    takes_up: &dyn Fn(&str, &Quest) -> bool,
 ) -> bool {
     carried(
         quest,
         quests,
-        &|s| s.attached.iter().any(|a| a != session && takes_up(a)),
+        &|s| s.attached.iter().any(|a| a != session && takes_up(a, s)),
         CARRIED_DEPTH,
     )
 }
@@ -992,6 +999,10 @@ pub(super) mod tests {
         parked["doing"] = json!({"next": "take it up"});
         let mut own = seat("EEEEEE");
         own["id"] = json!("e");
+        let mut between = on("JJJJJJ", "idle", "room");
+        between["doing"] = json!({"next": "take it up"});
+        let mut unnamed = seat("NNNNNN");
+        unnamed["machine"] = json!(null);
         let answers = [answer(&[
             seat("AAAAAA"),
             on("SSSSSS", "busy", "room"),
@@ -1004,6 +1015,10 @@ pub(super) mod tests {
             own,
             seat("FFFFFF"),
             cell("GGGGGG", "busy", "GGGGGG"),
+            seat("IIIIII"),
+            between,
+            unnamed,
+            on("MMMMMM", "busy", HERE),
             seat("PPPPPP"),
             parked,
         ])];
@@ -1025,6 +1040,10 @@ pub(super) mod tests {
             },
             quest_of("FFFFFF", "active", "driving", None),
             under("GGGGGG", "FFFFFF", true),
+            quest_of("IIIIII", "active", "driving", None),
+            under("JJJJJJ", "IIIIII", true),
+            quest_of("NNNNNN", "active", "driving", None),
+            under("MMMMMM", "NNNNNN", true),
         ];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
         assert_eq!(
@@ -1035,11 +1054,13 @@ pub(super) mod tests {
                 "DDDDDD idle 90 min: hand over the rest · ORCH",
                 "EEEEEE idle 90 min: hand over the rest · ORCH",
                 "FFFFFF idle 90 min: hand over the rest · ORCH",
+                "NNNNNN idle 90 min: hand over the rest · ORCH",
                 "PPPPPP idle 90 min: hand over the rest · ORCH",
             ],
-            "an old seat a working successor elsewhere carries counted idle, or one beside a \
-             subquest's cell, a successor idle with no step, a helper on its own machine or on \
-             none named, its own attachment or a parked successor didn't"
+            "an old seat a successor elsewhere carries by working or naming a step counted \
+             idle, or one beside a subquest's cell, a successor idle with no step, a helper on \
+             its own machine or on none named, its own attachment or a parked successor \
+             didn't; a seat the node names no machine for is on this one"
         );
     }
 
