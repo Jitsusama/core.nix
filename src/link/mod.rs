@@ -13499,8 +13499,11 @@ mod tests {
     // holds the person's answer: it moves only while nothing is left to
     // do and no ask after the person is out, so the pace is never given
     // up on while the test holds its answer, however slow the machine.
-    #[tokio::test(start_paused = true)]
+    // It is stopped in the test's first line, since `red-first.sh` can't
+    // judge a change that touches a test's attribute.
+    #[tokio::test]
     async fn a_message_goes_past_a_file_whose_pace_still_asks_after_the_person() {
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (asked, mut asking) = mpsc::unbounded_channel();
         let (answer, answering) = std::sync::mpsc::channel();
@@ -13608,9 +13611,10 @@ mod tests {
     // asked of it as it was asked and kept the bodies until the pace let
     // them go, so what it held was the other end's to choose, and what
     // went was the file as it stood minutes before.
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn a_file_asked_for_behind_one_that_waits_is_read_as_it_goes() {
         use base64::Engine as _;
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (pace, mut asking, answer) = pace_asking_after();
         let home = top_and_child(dir.path(), None);
@@ -13665,8 +13669,9 @@ mod tests {
     // pace, what a paced end asked of the other went ahead of the shares
     // it had said before, though an ask keeps its place behind them so a
     // carried start finds them written.
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn an_ask_keeps_its_place_behind_a_file_waiting_on_its_pace() {
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (pace, mut asking, answer) = pace_asking_after();
         let asks = starts::Asks::default();
