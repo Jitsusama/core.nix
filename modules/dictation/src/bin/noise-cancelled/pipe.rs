@@ -207,29 +207,63 @@ pub fn serve(models: &Path, chosen: Chosen, offers: Offers) -> Result<(), String
     ))
 }
 
-/// Says the ready line health times a restart to once PipeWire answers a
-/// sync, asked once the registry is followed: it answers after every
-/// object it had is announced, so every microphone it had is offered by
-/// then. Answers what hears the answer, kept while serving.
+/// Says the ready line health times a restart to once every microphone
+/// PipeWire had is offered, in two syncs. PipeWire answers the first, asked
+/// once the registry is followed, after announcing every object it had,
+/// and the twin of each microphone among them is asked for as it's
+/// announced. It answers the second, asked from the first's answer, after
+/// every one of those asks, so each twin is made by then. Answers what
+/// hears the answers, kept while serving.
 fn says_ready(core: &pw::core::CoreRc, started: Instant) -> Result<pw::core::Listener, String> {
-    let synced: Rc<Cell<Option<AsyncSeq>>> = Rc::default();
+    let synced: Rc<Cell<Synced>> = Rc::new(Cell::new(Synced::Idle));
     let listener = core
         .add_listener_local()
         .done({
-            let synced = Rc::clone(&synced);
+            let (core, synced) = (core.clone(), Rc::clone(&synced));
             move |id, seq| {
-                if id == pw::core::PW_ID_CORE && synced.get() == Some(seq) {
-                    synced.set(None);
+                if id != pw::core::PW_ID_CORE {
+                    return;
+                }
+                let next = synced.get().answered(seq, || core.sync(0).ok());
+                if next == Synced::Ready {
                     eprintln!("noise-cancelled: {}", crate::ready(started.elapsed()));
                 }
+                synced.set(next);
             }
         })
         .register();
     let asked = core
         .sync(0)
         .map_err(|why| format!("asking PipeWire to sync: {why}"))?;
-    synced.set(Some(asked));
+    synced.set(Synced::Announced(asked));
     Ok(listener)
+}
+
+/// Where the two syncs that time the ready line stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Synced {
+    /// Nothing asked yet, or the ready line said: answers are let go.
+    Idle,
+    /// Waiting on the sync that follows every object being announced.
+    Announced(AsyncSeq),
+    /// Waiting on the sync that follows every twin being asked for.
+    Made(AsyncSeq),
+    /// The ready line is due now.
+    Ready,
+}
+
+impl Synced {
+    /// Where they stand once PipeWire answers sync `seq`, asking the second
+    /// with `ask` when the first is answered. A second sync PipeWire won't
+    /// take says ready at once, rather than never.
+    fn answered(self, seq: AsyncSeq, ask: impl FnOnce() -> Option<AsyncSeq>) -> Self {
+        match self {
+            Self::Announced(waited) if waited == seq => ask().map_or(Self::Ready, Self::Made),
+            Self::Made(waited) if waited == seq => Self::Ready,
+            Self::Ready => Self::Idle,
+            other => other,
+        }
+    }
 }
 
 /// Follows calls that record from a microphone itself (plain.rs), telling

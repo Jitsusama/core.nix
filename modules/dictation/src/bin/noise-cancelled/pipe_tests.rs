@@ -128,3 +128,60 @@ fn a_microphone_of_no_rank_gives_its_twin_none() {
     assert_eq!(rank(None, &chosen), None);
     assert_eq!(rank(Some("loud"), &chosen), None);
 }
+
+/// The sync numbered `seq`, as PipeWire answers it.
+fn sync(seq: i32) -> AsyncSeq {
+    AsyncSeq::from_seq(seq)
+}
+
+#[test]
+fn ready_waits_for_the_sync_asked_after_every_object_is_announced() {
+    let mut asked = 0;
+    let after_announcing = Synced::Announced(sync(1)).answered(sync(1), || {
+        asked += 1;
+        Some(sync(2))
+    });
+    assert_eq!(
+        (after_announcing, asked),
+        (Synced::Made(sync(2)), 1),
+        "ready was said before the twins asked for while announcing were made"
+    );
+    assert_eq!(
+        after_announcing.answered(sync(2), || panic!("a third sync was asked")),
+        Synced::Ready,
+        "the second sync's answer didn't make ready due"
+    );
+}
+
+#[test]
+fn another_syncs_answer_moves_nothing() {
+    for waiting in [
+        Synced::Announced(sync(1)),
+        Synced::Made(sync(2)),
+        Synced::Idle,
+    ] {
+        assert_eq!(
+            waiting.answered(sync(7), || panic!("a sync was asked")),
+            waiting,
+            "another sync's answer moved {waiting:?}"
+        );
+    }
+}
+
+#[test]
+fn ready_is_said_once() {
+    assert_eq!(
+        Synced::Ready.answered(sync(2), || panic!("a sync was asked")),
+        Synced::Idle,
+        "ready stays due past the answer that said it, so it's said again"
+    );
+}
+
+#[test]
+fn a_second_sync_pipewire_wont_take_says_ready_at_once() {
+    assert_eq!(
+        Synced::Announced(sync(1)).answered(sync(1), || None),
+        Synced::Ready,
+        "a refused second sync left ready never said"
+    );
+}
