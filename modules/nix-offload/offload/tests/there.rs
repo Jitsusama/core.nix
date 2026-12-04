@@ -8412,6 +8412,55 @@ fn a_run_refuses_a_tree_whose_git_folder_is_another_repositorys() {
     );
 }
 
+#[test]
+fn a_machine_that_builds_for_itself_runs_a_command_here_and_keeps_that_it_ran() {
+    // The net asks each evaluation of `there --run`, and on a machine
+    // with no builder lent it every one ended 75, having run nothing.
+    let run = RunTree::new();
+    fs::remove_file(run.offload.join("store")).unwrap();
+    executable(&run.bin.join("sh"), SH);
+    let given = run.bin.join("here-was-given");
+    let kept = || {
+        fs::read_to_string(run.folder.path().join("nix-offload/passed").join(&run.head))
+            .unwrap_or_default()
+    };
+
+    // A machine that doesn't say so runs nothing here, as before.
+    let ran = run.there(&["--run", "--", "pnpm", "test"], &[]);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "it ran here unasked");
+
+    // One that does runs what a builder's shell would have been sent, in
+    // a checkout of the commit, which GitHub lacks, from its bundle.
+    let config = run.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let ran = run.there(&["--run", "--", "pnpm", "test"], &[]);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(!run.bin.join("ssh-was-given").exists(), "it was sent");
+    let ran_here = fs::read_to_string(&given).unwrap();
+    for part in [
+        format!("checkout -q -B nix-offload-changed {}", run.head),
+        "pnpm test".to_owned(),
+    ] {
+        assert!(ran_here.contains(&part), "{part} in {ran_here}");
+    }
+    let fed = fs::read(run.bin.join("here-was-fed")).unwrap();
+    assert!(fed.starts_with(b"# v"), "no bundle came on its input");
+    assert!(
+        kept().contains(r#""ran":["pnpm","test"]"#),
+        "that it ran is kept: {}",
+        kept()
+    );
+
+    // A command that fails here fails, and nothing more is kept.
+    let before = kept();
+    fs::write(run.bin.join("status"), "3").unwrap();
+    let ran = run.there(&["--run", "--", "pnpm", "lint"], &[]);
+    assert_eq!(ran.status.code(), Some(3), "{ran:?}");
+    assert_eq!(kept(), before, "a failed run was kept");
+}
+
 // A gitlink a session commits names another repository's commit, and the
 // run carries that name alone: the hidden commit and what it holds stay
 // behind, since the builder never fetches a submodule.

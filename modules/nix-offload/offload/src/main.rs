@@ -2294,11 +2294,15 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
     let dir = env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from(DIR), PathBuf::from);
     let more = more_dir();
     let lenders = [dir.as_path(), more.as_path()];
+    // A machine that builds for itself runs it here, as a lent builder's
+    // shell would (`changed/itself.rs`).
+    let here = changed::itself::builds_itself(&config());
     // Before packing, which for a tree off GitHub gzips its whole cone
     // here, only to be thrown away when nothing could take it.
-    if !lenders
-        .iter()
-        .any(|lender| standing(lender).is_some() || there::lends(lender))
+    if !here
+        && !lenders
+            .iter()
+            .any(|lender| standing(lender).is_some() || there::lends(lender))
     {
         return Err(not_run("no builder is lent"));
     }
@@ -2339,11 +2343,19 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
         }
         status
     };
-    let mut status = changed::in_turn(lenders, std::process::id())
-        .iter()
-        .filter_map(|lender| standing(lender))
-        .find_map(|store| on(&store));
+    let mut status = if here {
+        eprintln!("nix-offload: this machine builds for itself, so the command runs here");
+        changed::itself::ran(&sending)
+            .map_err(|error| eprintln!("nix-offload: the command couldn't be run here: {error}"))
+            .ok()
+    } else {
+        changed::in_turn(lenders, std::process::id())
+            .iter()
+            .filter_map(|lender| standing(lender))
+            .find_map(|store| on(&store))
+    };
     if status.is_none()
+        && !here
         && let Some(lender) = lenders.into_iter().find(|lender| there::lends(lender))
     {
         eprintln!(
@@ -2384,6 +2396,7 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
         Some(status) => ended::status(status, || {
             format!("{} failed on a lent builder", asked.words.join(" "))
         }),
+        None if here => Err(not_run("this machine couldn't start it")),
         None => Err(not_run("no lent builder took it")),
     }
 }

@@ -1,7 +1,7 @@
-//! A machine that builds for itself runs `there --changed` here: it
-//! evaluates and builds what it would have sent, in a checkout of the
-//! commit apart from the tree, as a lent builder's shell does, and the
-//! pass is kept as one sent is.
+//! A machine that builds for itself runs `there --changed` and `there
+//! --run` here: it evaluates and builds what it would have sent, or runs
+//! the command, in a checkout of the commit apart from the tree, as a
+//! lent builder's shell does, and the pass is kept as one sent is.
 //!
 //! A machine in the cloud has cores and memory of its own and nobody
 //! sitting at it, so nothing it runs has to leave it. Until 4 December
@@ -35,22 +35,33 @@ pub fn builds_itself(config: &Path) -> bool {
     config.join(NAMED).exists()
 }
 
-/// Runs what `sending` would have a builder's shell run, here, its bundle
-/// on its standard input, passing on each line it prints as it comes, and
-/// gives its status and what it printed. It ends with this process, so
+/// The shell that runs what `sending` would have a builder's shell run,
+/// here, its bundle on its standard input. It ends with this process, so
 /// the checkout it made goes with it.
-pub fn run(sending: &Sending) -> io::Result<(i32, String)> {
+fn shell(sending: &Sending) -> io::Result<Command> {
     let mut command = Command::new(SHELL);
-    command
-        .arg("-c")
-        .arg(&sending.command)
-        .stdout(Stdio::piped());
+    command.arg("-c").arg(&sending.command);
     match &sending.bundle {
         Some(bundle) => command.stdin(fs::File::open(bundle)?),
         None => command.stdin(Stdio::null()),
     };
     there::dies_with_run(&mut command);
-    let mut running = command.spawn()?;
+    Ok(command)
+}
+
+/// Runs what `sending` would have a builder's shell run, here, what it
+/// says going where this process's goes, and gives its status.
+pub fn ran(sending: &Sending) -> io::Result<i32> {
+    // A shell a signal ended ran nothing it can vouch for.
+    Ok(shell(sending)?.status()?.code().unwrap_or(1))
+}
+
+/// Runs what `sending` would have a builder's shell run, here, passing on
+/// each line it prints as it comes, and gives its status and what it
+/// printed.
+pub fn run(sending: &Sending) -> io::Result<(i32, String)> {
+    let mut command = shell(sending)?;
+    let mut running = command.stdout(Stdio::piped()).spawn()?;
     let mut printed = String::new();
     if let Some(out) = running.stdout.take() {
         let mut here = io::stdout();
