@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -425,14 +425,29 @@ impl<S: Store> Present<'_, S> {
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
             .filter(|other| other.lives || parked(&other.body))
-            .flat_map(|other| names(&other.session, &other.body))
-            .find(|name| {
-                holding
-                    .names
-                    .iter()
-                    .any(|said| said.eq_ignore_ascii_case(name))
+            .find_map(|other| {
+                let name = names(&other.session, &other.body)
+                    .into_iter()
+                    .find(|name| {
+                        holding
+                            .names
+                            .iter()
+                            .any(|said| said.eq_ignore_ascii_case(name))
+                    })?;
+                Some((name, ours(&other.session).then_some(other.session)))
             });
-        if let Some(name) = taken {
+        if let Some((name, its_own)) = taken {
+            if let Some(session) = its_own {
+                // The session it holds reads as another machine's, so
+                // the node no longer agrees this connection is it. The
+                // store lets go first, so no other connection's presence
+                // of it, taken once the hold ends, is let go for this.
+                if let Err(error) = self.shared.store.remove_own_presence(&session) {
+                    said!("a worker's presence of {session} couldn't be let go: {error}");
+                }
+                self.holdings.restore(self.id, None);
+                said!("a worker's hold of {session} ended: it reads as another machine's");
+            }
             return Err(format!(
                 "{name} is a session living or parked here or elsewhere, so a worker can't be it"
             ));
@@ -459,8 +474,23 @@ impl<S: Store> Present<'_, S> {
         let session = holding.session.clone();
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
-            // What it held stays held, as its file still says.
-            self.holdings.restore(self.id, was);
+            let anothers = crate::store::anothers(&error);
+            if anothers && was.as_ref().is_some_and(|was| was.session == session) {
+                // Its file says the session is another's, so the node no
+                // longer agrees this connection is it: the hold ends as
+                // it would with the connection, and its next presence is
+                // judged as a first one. The store let go of what it
+                // kept as it refused, so the two end together. A refusal
+                // of the same kind that isn't this verdict, as a folder
+                // the account may not write gives, ends nothing.
+                self.holdings.restore(self.id, None);
+                said!("a worker's hold of {session} ended: {error}");
+            } else {
+                // Any other refusal says nothing of whose the session
+                // is, and one of a session it didn't hold ends no hold:
+                // what it held stays held, as its file still says.
+                self.holdings.restore(self.id, was);
+            }
             return Err(format!("the presence of {session} isn't kept: {error}"));
         }
         if let Some(was) = was.filter(|was| was.session != session)
@@ -549,133 +579,12 @@ fn parked(body: &Value) -> bool {
     body.get("state").and_then(Value::as_str) == Some("parked")
 }
 
-/// The mesh's id `id` in its parts, when it is of the mesh's shape
-/// `<millis>-<from>-<pid>-<tail>`: its time, its sender and its process.
-fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
-    let (rest, tail) = id.rsplit_once('-')?;
-    let (rest, pid) = rest.rsplit_once('-')?;
-    let (millis, from) = rest.split_once('-')?;
-    let alphanumeric = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    if !alphanumeric || from.is_empty() {
-        return None;
-    }
-    Some((millis.parse().ok()?, from, pid.parse().ok()?))
-}
-
-/// `message`, as a worker's session `holding` sent it at `now` (in
-/// milliseconds), written again by the node with only the fields the mesh
-/// reads, each judged: its id of the mesh's shape, naming its sender and
-/// stamped within a minute of the node's clock at its time to the
-/// millisecond; its sender one of the session's names; every group it
-/// goes to within the worker's reach; and no intent but news, a question
-/// or a finding. Anything else in it is let go. Its process is `pid`, the
-/// connection's as this machine's kernel names it, not the one its id
-/// gives: a fenced session runs in a process namespace of its own, where
-/// every one is 1, and the harness hands a peer only what a process
-/// other than its own wrote, so lanes on rooms dropped each other's words
-/// as their own (2 December, room to room).
-fn rebuilt(
-    message: &Value,
-    holding: &Holding,
-    pid: i32,
-    now: i64,
-) -> Result<(String, Value), String> {
-    let words = |field: &str| -> Result<Option<&str>, String> {
-        match message.get(field) {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::String(said)) => Ok(Some(said)),
-            Some(_) => Err(format!("its {field} isn't words")),
-        }
-    };
-    let id = words("id")?.ok_or("a message has an id")?;
-    let (millis, named, _) =
-        id_parts(id).ok_or_else(|| format!("{id} isn't of the mesh's shape"))?;
-    if (now - millis).abs() > SENT_WITHIN {
-        return Err(format!(
-            "{id} was stamped more than a minute from the node's clock"
-        ));
-    }
-    let at = words("at")?.ok_or("a message says when it was sent")?;
-    let stamped = at
-        .parse::<jiff::Timestamp>()
-        .map_err(|error| format!("its time {at:?}: {error}"))?;
-    if stamped.as_millisecond() != millis {
-        return Err(format!("its time {at} isn't its id's"));
-    }
-    let from = words("from")?.ok_or("a message names its sender")?;
-    if from != named {
-        return Err(format!("{id} names {named} as its sender, not {from}"));
-    }
-    if !holding
-        .names
-        .iter()
-        .any(|name| name.eq_ignore_ascii_case(from))
-    {
-        return Err(format!(
-            "{from} isn't a name of {}, present here",
-            holding.session
-        ));
-    }
-    let to = targets(message.get("to"), holding)?;
-    let text = words("text")?.ok_or("a message says something")?;
-    let mut body = json!({
-        "v": 1, "id": id, "at": at, "from": from, "to": to, "text": text, "pid": pid,
-    });
-    match words("intent")? {
-        None => {}
-        Some(intent @ ("fyi" | "question" | "finding")) => body["intent"] = json!(intent),
-        Some(intent) => return Err(format!("a worker can't say a {intent}")),
-    }
-    if message.get("endsHold").and_then(Value::as_bool) == Some(true) {
-        return Err("a worker can't end a hold".to_owned());
-    }
-    for field in ["re", "supersedes"] {
-        if let Some(said) = words(field)? {
-            body[field] = json!(said);
-        }
-    }
-    if message.get("hosted").and_then(Value::as_bool) == Some(true) {
-        body["hosted"] = json!(true);
-    }
-    if let Some(invite) = words("invite")? {
-        if !own_quest(invite, holding) {
-            return Err(format!(
-                "a worker invites only to its own quest, not {invite}"
-            ));
-        }
-        body["invite"] = json!(invite);
-    }
-    Ok((id.to_owned(), body))
-}
-
-/// The groups `to` names, as the mesh writes them, when each is within
-/// `holding`'s reach: a peer by address, or its own quest.
-fn targets(to: Option<&Value>, holding: &Holding) -> Result<Vec<String>, String> {
-    let to = to
-        .and_then(Value::as_array)
-        .filter(|to| !to.is_empty())
-        .ok_or("a message goes to a list of groups")?;
-    to.iter()
-        .map(|target| {
-            let target = target.as_str().ok_or("each group it goes to is words")?;
-            let peer = target.strip_prefix('@').is_some_and(|address| {
-                !address.is_empty() && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
-            });
-            if peer || own_quest(target, holding) {
-                Ok(target.to_owned())
-            } else {
-                Err(format!(
-                    "{target} is beyond a worker's reach: its own quest and peers by address"
-                ))
-            }
-        })
-        .collect()
-}
-
-/// Whether `target` is `holding`'s own quest's group.
-fn own_quest(target: &str, holding: &Holding) -> bool {
-    holding.quest.is_some() && mesh::group_for(target) == holding.quest
-}
+// Declared where its code stood, apart from the modules below, which
+// main changes as this does.
+mod message;
+#[cfg(test)]
+use message::id_parts;
+use message::rebuilt;
 
 /// A watch of the messages within a worker's session's reach.
 struct Watch {

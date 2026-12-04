@@ -944,17 +944,22 @@ impl Store for Folders {
         // this boot still stands here, for its holder to start again, and
         // so does one its pi host here woke, for its pi to name itself.
         // A session the node holds under a file that gives way to its own
-        // stands here as much, whatever that file says.
+        // stands here as much, whatever that file says, and so does one
+        // it holds with no file that reads: the mesh rewrites these files
+        // as it runs, and a claim refused is put again at each change.
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
-        if let Some((held, was)) = read_facts(&presence, &file)
-            && held.machine.as_deref() != Some(machine)
-            && (self.stands(&held, &was, boot.as_deref())
+        let whose = match (read_facts(&presence, &file), mine) {
+            (Some((held, _)), _) if held.machine.as_deref() == Some(machine) => None,
+            (Some((held, was)), mine) => (self.stands(&held, &was, boot.as_deref())
                 || mine
                     .is_some_and(|(mine, _)| self.gives_way(&mine, &held, &was, boot.as_deref())))
-        {
-            let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
+            .then_some(held.machine),
+            (None, mine) => mine.map(|_| None),
+        };
+        if let Some(whose) = whose {
+            let whose = whose.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session of {whose}'s, not {machine}'s"),
@@ -1086,12 +1091,17 @@ impl Store for Folders {
         {
             // What the node wrote before is no longer its word of the
             // session, so it never stands in once this file stands no
-            // more: the names it said may be another's by then.
+            // more: the names it said may be another's by then. The
+            // node's hold of it ends with this, so the two never part.
             self.own_presences().remove(session);
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                format!("{session:?} is a session another process or machine holds"),
-            ));
+            let whose = match (&held.machine, &held.owner) {
+                (Some(machine), _) => format!("the machine {machine:?}"),
+                (None, Some(owner)) => format!("the process {}", owner.pid),
+                (None, None) => "a pi host here".to_owned(),
+            };
+            return Err(super::refused_as_anothers(format!(
+                "{session:?} is a session {whose} holds"
+            )));
         }
         // A worker says none of what the node keeps of a session out of
         // reach, since only the node judges that.
@@ -1106,12 +1116,19 @@ impl Store for Folders {
                 "startTicks": mine.start_ticks,
             }),
         );
+        // One whose facts don't read would be read as no session, so it
+        // isn't written. That says nothing of whose the session is, so
+        // what was kept before it stands.
+        let facts = Facts::deserialize(&body).map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("the presence of {session:?} doesn't read: {error}"),
+            )
+        })?;
         let written = write_in(&presence, &file, &body);
         // Kept before the reading moves, so none made after reads the
         // session from a file written over this one.
-        if written.is_ok()
-            && let Ok(facts) = Facts::deserialize(&body)
-        {
+        if written.is_ok() {
             self.own_presences()
                 .insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
         }
@@ -1937,6 +1954,15 @@ mod tests {
         (dir, folders)
     }
 
+    /// Writes `body` over the presence of `session` in the `presence`
+    /// folder as a session's harness does, staged and renamed in, so it
+    /// is a new file whatever its length and the tick it lands in.
+    fn write_over(presence: &Path, session: &str, body: &Value) {
+        let staged = presence.join(format!(".{session}.json.tmp"));
+        fs::write(&staged, body.to_string()).expect("staged");
+        fs::rename(&staged, presence.join(format!("{session}.json"))).expect("written over");
+    }
+
     fn me() -> Owner {
         let pid = std::process::id().cast_signed();
         Owner {
@@ -2068,7 +2094,7 @@ mod tests {
             // Past any machine's highest process id, so never running.
             "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
         }});
-        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+        write_over(&presence, "s-w", &over);
         let read = found().expect("it still stands");
         assert!(read.lives, "a session the node holds reads as ended");
         assert_eq!(read.body, held.body, "it is read as the node wrote it");
@@ -2094,7 +2120,7 @@ mod tests {
             // Past any machine's highest process id, so never running.
             "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
         }});
-        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+        write_over(&presence, "s-w", &over);
         // Watched only from here, so the write over it is no change told.
         let mut changes = store.changes().expect("the store tells its changes");
         let lives = || store.presences().iter().any(|one| one.lives);
@@ -2122,7 +2148,7 @@ mod tests {
         let said = json!({"session": "s-w", "title": "a worker's"});
         folders.put_own_presence("s-w", &said).expect("kept");
         let over = |body: &Value| {
-            fs::write(presence.join("s-w.json"), body.to_string()).expect("written over");
+            write_over(&presence, "s-w", body);
             let read = folders.presences().into_iter().find(|p| p.session == "s-w");
             read.expect("it stands")
         };
@@ -2154,6 +2180,15 @@ mod tests {
         assert_eq!(far.elsewhere.as_deref(), Some("tern"), "another machine's");
         assert_eq!(far.body["title"], json!("tern's"));
 
+        // As a pi host writes a session it woke, before its pi names
+        // itself.
+        let woken = over(&json!({
+            "session": "s-w", "title": "a woken one's", "state": "listening",
+            "boot": boot_id(), "at": jiff::Timestamp::now().to_string(),
+            "hosted": {"host": "lent", "conversation": "s-w"},
+        }));
+        assert_eq!(woken.body["title"], json!("a woken one's"));
+
         let again = over(&json!({"session": "s-w", "title": "its harness's", "owner": gone}));
         assert!(again.lives, "a session the node holds reads as ended");
         assert_eq!(again.body["title"], json!("a worker's"));
@@ -2178,7 +2213,7 @@ mod tests {
         let said = json!({"session": "s-w", "title": "a worker's"});
         folders.put_own_presence("s-w", &said).expect("kept");
         let over = |body: &Value| {
-            fs::write(presence.join("s-w.json"), body.to_string()).expect("written over");
+            write_over(&presence, "s-w", body);
             let read = folders.presences().into_iter().find(|p| p.session == "s-w");
             read.expect("it stands")
         };
@@ -2233,7 +2268,7 @@ mod tests {
             // Past any machine's highest process id, so never running.
             "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
         }});
-        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+        write_over(&presence, "s-w", &over);
 
         let far = json!({"session": "s-w", "title": "tern's"});
         let taken = folders.put_presence("s-w", "tern", &far);
@@ -2252,11 +2287,97 @@ mod tests {
 
         // Once the node lets it go, what is left is ended, and any
         // machine's to take.
-        fs::write(presence.join("s-w.json"), over.to_string()).expect("written over");
+        write_over(&presence, "s-w", &over);
         folders.remove_own_presence("s-w").expect("let go");
         folders.put_presence("s-w", "tern", &far).expect("taken");
         let read = found().expect("it stands");
         assert_eq!(read.elsewhere.as_deref(), Some("tern"));
+    }
+
+    // The hold was judged only where a file of the session read, so with
+    // its file half-written, or gone, another machine's presence was
+    // written over a session the node holds, and the node's next refused.
+    #[test]
+    fn a_session_the_node_holds_is_no_other_machines_though_no_file_of_it_reads() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        folders.put_own_presence("s-w", &said).expect("kept");
+        let far = json!({"session": "s-w", "title": "tern's"});
+        let taken = || {
+            let taken = folders.put_presence("s-w", "tern", &far);
+            taken.map_err(|error| error.kind())
+        };
+
+        fs::write(presence.join("s-w.json"), "{\"session\": \"s-w\", \"ti").expect("half-written");
+        assert_eq!(
+            taken(),
+            Err(io::ErrorKind::PermissionDenied),
+            "another machine took a session the node holds, its file half-written"
+        );
+        fs::remove_file(presence.join("s-w.json")).expect("gone");
+        assert_eq!(
+            taken(),
+            Err(io::ErrorKind::PermissionDenied),
+            "another machine took a session the node holds, its file gone"
+        );
+        folders
+            .put_own_presence("s-w", &said)
+            .expect("the node's next");
+
+        // Our round on the change (F28): the one way past the refusal
+        // had no test while the node holds the session. A file naming
+        // that machine stands over it, as a link running apart from the
+        // node writes one, and that machine says it again.
+        let theirs = json!({"session": "s-w", "machine": "tern", "title": "tern's"});
+        write_over(&presence, "s-w", &theirs);
+        assert_eq!(
+            taken(),
+            Ok(()),
+            "the machine a held session's file names can't say it again"
+        );
+        folders
+            .put_own_presence("s-w", &said)
+            .expect_err("the node kept a session another machine's file stands over");
+        fs::remove_file(presence.join("s-w.json")).expect("gone");
+        folders
+            .put_own_presence("s-w", &said)
+            .expect("the node's next once that machine's is gone");
+
+        // Once the node lets it go, it is any machine's to take.
+        folders.remove_own_presence("s-w").expect("let go");
+        assert_eq!(taken(), Ok(()), "a session let go is still held");
+    }
+
+    // A presence whose facts don't read was written all the same, and
+    // read as no session, so a session the node holds was gone from the
+    // reading until its next. Refused, it says nothing of whose the
+    // session is, so the one kept before it stands, and stands in.
+    #[test]
+    fn a_presence_refused_for_facts_that_dont_read_leaves_the_one_before_standing_in() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        folders.put_own_presence("s-w", &said).expect("kept");
+        let unread = json!({"session": "s-w", "title": "its next", "state": 7});
+        let refused = folders.put_own_presence("s-w", &unread);
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::InvalidData),
+            "the node wrote a presence that reads as no session"
+        );
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-w");
+        let read = found().expect("the one before it stands");
+        assert_eq!(read.body["title"], json!("a worker's"));
+
+        let over = json!({"session": "s-w", "title": "its harness's", "owner": {
+            // Past any machine's highest process id, so never running.
+            "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
+        }});
+        write_over(&presence, "s-w", &over);
+        let read = found().expect("it still stands");
+        assert!(read.lives, "a session the node holds reads as ended");
+        assert_eq!(read.body["title"], json!("a worker's"));
     }
 
     #[test]

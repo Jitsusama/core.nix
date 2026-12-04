@@ -3,6 +3,9 @@
 The worker socket's tests past those in `../tests.rs`, one file to an
 area, each a module of `tests.rs` that shares its helpers:
 
+- `hold.rs`: a hold a refused presence ends. Once the store reads the
+  session as another's, the node's holding of it goes too, and the
+  connection's next presence is judged as a first one.
 - `lend.rs`: a builder a worker's session borrows of the machine that
   made it. The node relays exactly the start that machine's gate admits,
   over the link it dialled, answers as it started it, and refuses a lend

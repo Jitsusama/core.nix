@@ -35,6 +35,37 @@ use tokio::sync::mpsc;
 use crate::facts::{Machine, Readiness, Stopped};
 use crate::link::tally::Tally;
 
+/// Why [`Store::put_own_presence`] refused a presence whose session is
+/// another's: carried inside the error, so the node tells that verdict
+/// from any other refusal of the same kind, as a folder or a file its
+/// account may not write gives.
+#[derive(Debug)]
+struct Anothers(String);
+
+impl std::fmt::Display for Anothers {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Anothers {}
+
+/// The refusal of a presence the node would keep as its own, for `why`,
+/// which says whose its session is instead.
+#[must_use]
+pub fn refused_as_anothers(why: String) -> io::Error {
+    io::Error::new(io::ErrorKind::PermissionDenied, Anothers(why))
+}
+
+/// Whether `error` is the refusal of a presence whose session is
+/// another's ([`refused_as_anothers`]), and no other refusal.
+#[must_use]
+pub fn anothers(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Anothers>)
+}
+
 /// A session's presence, as the store holds it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Presence {
@@ -293,8 +324,14 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// present through its worker socket: its owner is the node's own
     /// process, so it stands while the node runs and is judged ended once
     /// the node is gone. Refused where the id names another machine's
-    /// session, or one of this machine's another process holds, living or
-    /// parked.
+    /// session, or one of this machine's another process holds, living,
+    /// parked or woken: that refusal alone is [`refused_as_anothers`],
+    /// which the node ends its hold of the session on, and with it the
+    /// store keeps nothing of what the node said of the session before.
+    /// One whose facts don't read is refused as invalid data before
+    /// anything is written, and any other refusal is the write's own;
+    /// neither says whose the session is, so what was kept before
+    /// stands.
     fn put_own_presence(&self, session: &str, body: &Value) -> io::Result<()>;
 
     /// Lets go of the presence of `session` where the node's own process

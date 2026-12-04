@@ -1,0 +1,159 @@
+//! A hold a refused presence ends: once the store reads the session as
+//! another's, the node's holding of it goes with the store's, and the
+//! connection's next presence is judged as a first one.
+
+use serde_json::{Value, json};
+
+use super::super::super::tests::alone_with;
+use super::{Client, message, own_uid, presence, worker_beside};
+use crate::store::Store;
+use crate::store::memory::Memory;
+
+// Refused a presence because the session's file said it was another's,
+// a connection went on holding the session, and speaking as it, though
+// the store no longer stood in for it: the node's holding and the
+// store's had parted. The refusal ends the hold, as the connection's
+// close would, and its next presence is judged as a first one.
+#[tokio::test]
+async fn a_presence_refused_as_anothers_ends_the_hold_until_its_next_is_taken() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let said = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        let mut said_so_far = 0;
+        let mut send = |present: &mut Client| {
+            said_so_far += 1;
+            let now = jiff::Timestamp::now().as_millisecond() + said_so_far;
+            present.ask(&json!({"Send": {"message": message(now, &["@P9R1KI"], "fyi")}}))
+        };
+        assert!(send(&mut present)["Ok"].is_object(), "it speaks while held");
+
+        // Our round on the change (F23, F25): only the arm that ends the
+        // hold was run, and a folder the account may not write refuses
+        // as a session another holds does. A refusal that says nothing
+        // of whose the session is leaves it held: facts that don't read,
+        // a write that fails, and another session it may not be.
+        let unkept = |refused: Value| {
+            assert!(
+                refused["Err"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("isn't kept")),
+                "{refused}"
+            );
+        };
+        let mut unread = presence("01b2", "7WRKR1");
+        unread["state"] = json!(7);
+        unkept(present.ask(&json!({"Presence": {"presence": unread}})));
+        assert!(
+            send(&mut present)["Ok"].is_object(),
+            "a presence whose facts don't read ended its hold"
+        );
+        held.refuse_own_presence(std::io::ErrorKind::PermissionDenied);
+        unkept(present.ask(&said));
+        assert!(
+            send(&mut present)["Ok"].is_object(),
+            "a presence the store couldn't write ended its hold"
+        );
+        let woken = json!({"session": "01c3", "addresses": ["7WRKR3"], "hosted": {}});
+        held.start_here("01c3", woken, false);
+        unkept(present.ask(&json!({"Presence": {"presence": presence("01c3", "7WRKR3")}})));
+        assert!(
+            send(&mut present)["Ok"].is_object(),
+            "refused another session, it lost the one it holds"
+        );
+
+        // Another process's file stands over the session.
+        let mut anothers = presence("01b2", "7WRKR1");
+        anothers["owner"] = json!({"pid": 1});
+        held.start_here("01b2", anothers.clone(), true);
+        let refused = present.ask(&said);
+        assert!(
+            refused["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("isn't kept")),
+            "{refused}"
+        );
+        let unheld = send(&mut present);
+        assert!(
+            unheld["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("no presence is held")),
+            "a session refused as another's still speaks: {unheld}"
+        );
+        let again = present.ask(&said);
+        assert!(
+            again["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("living or parked")),
+            "its next is judged as a first one while the file stands: {again}"
+        );
+
+        // The other's file stands for none now, so its next is taken.
+        held.start_here("01b2", anothers, false);
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        assert!(send(&mut present)["Ok"].is_object(), "it speaks once held");
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our round on the change (F24): under another machine's file the
+// presence was refused by the name check, before the store was asked,
+// so the hold stood and the connection went on speaking as a session
+// the realm read as that machine's.
+#[tokio::test]
+async fn a_presence_refused_under_another_machines_file_ends_the_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let said = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        let mut said_so_far = 0;
+        let mut send = |present: &mut Client| {
+            said_so_far += 1;
+            let now = jiff::Timestamp::now().as_millisecond() + said_so_far;
+            present.ask(&json!({"Send": {"message": message(now, &["@P9R1KI"], "fyi")}}))
+        };
+        assert!(send(&mut present)["Ok"].is_object(), "it speaks while held");
+
+        // Another machine's file stands over the session, as a link
+        // running apart from the node writes one.
+        held.start_elsewhere("01b2", "tern", presence("01b2", "7WRKR1"));
+        let refused = present.ask(&said);
+        assert!(
+            refused["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("living or parked")),
+            "{refused}"
+        );
+        let unheld = send(&mut present);
+        assert!(
+            unheld["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("no presence is held")),
+            "a session that reads as another machine's still speaks: {unheld}"
+        );
+
+        // That machine's is let go, so its next is taken.
+        held.remove_presence("01b2", "tern").expect("let go");
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        assert!(send(&mut present)["Ok"].is_object(), "it speaks once held");
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
