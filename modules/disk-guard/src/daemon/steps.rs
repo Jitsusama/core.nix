@@ -43,7 +43,7 @@ impl Guard {
         let state = &places.state;
         let memory_path = state.join("memory.json");
         let mut damaged = false;
-        let memory = match state::load(&memory_path) {
+        let mut memory: Memory = match state::load(&memory_path) {
             Ok(memory) => memory.unwrap_or_default(),
             // Begun afresh, and set aside at the first save for whoever
             // wants to know why, so a plan that never saves changes nothing.
@@ -53,6 +53,15 @@ impl Guard {
             }
             Err(error) => return Err(error),
         };
+        // A measure the last guard didn't finish took no time yet, and is
+        // measured again at once, as before any was kept.
+        if memory
+            .holders_measured
+            .as_ref()
+            .is_some_and(|measure| measure.took <= 0.0)
+        {
+            memory.holders_measured = None;
+        }
         let predicates = predicates(&config);
         let status_path = places.status.clone().filter(|_| config.status_file);
         let listing_path = state.join("garbage.json");
@@ -127,7 +136,7 @@ impl Guard {
             uses: Arc::new(Mutex::new(uses)),
             uses_path,
             opens: None,
-            marks: loaded(&state.join(crate::marks::FILE)),
+            marks: marks_kept(state),
             listening: Arc::new(AtomicBool::new(false)),
             min_free: None,
             home,
@@ -430,6 +439,18 @@ fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, wo
             && !(rest.emptied && woken)
             && matches!(decision, Decision::Reach(band) if band <= rest.band)
     })
+}
+
+/// The targets the marks' walks found, as the last guard saved them in
+/// `state`, or none, said, when they won't read, so a guard walking every
+/// root at its start says why.
+fn marks_kept(state: &Path) -> crate::marks::Marks {
+    state::load(&state.join(crate::marks::FILE))
+        .unwrap_or_else(|error| {
+            say!("disk-guard: reading the marks' targets, so every root is walked: {error}");
+            None
+        })
+        .unwrap_or_default()
 }
 
 fn user_home(config: &Config) -> Option<PathBuf> {

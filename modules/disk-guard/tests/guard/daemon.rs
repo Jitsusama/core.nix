@@ -807,17 +807,43 @@ fn a_guard_started_again_measures_what_holds_the_disks_only_when_one_is_due() {
         1,
         "the first guard didn't measure"
     );
+    let began = home.memory()["holders_measured"]["at"].clone();
+    assert!(began.is_f64(), "the measure wasn't kept");
     let mut guard = home.guard(config);
     for _ in 0..5 {
         guard.step(&tick_at(at), &CALM).unwrap();
         at += 5.0;
-        std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    let walked = walks(&home, "holders");
+    // A measure begun is kept as it starts, so this reads one that began
+    // whether or not it has finished.
     assert_eq!(
-        walked.len(),
-        1,
-        "a guard started a minute after a measure measured again: {walked:?}"
+        home.memory()["holders_measured"]["at"],
+        began,
+        "a guard started a minute after a measure measured again"
+    );
+}
+
+#[test]
+fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once() {
+    // Stopped while measuring, it kept a measure that took no time yet,
+    // which would otherwise read as finished and hold the next for hours.
+    let home = Home::new();
+    let unfinished = wall() - 60.0;
+    let memory = disk_guard::state::Memory {
+        holders_measured: Some(disk_guard::holders::LastMeasure {
+            at: unfinished,
+            used: std::collections::BTreeMap::new(),
+            took: 0.0,
+        }),
+        ..Default::default()
+    };
+    disk_guard::state::save(&home.root.join("state/memory.json"), &memory).unwrap();
+    let mut guard = home.guard(home.config("100%", "100%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    let began = home.memory()["holders_measured"]["at"].as_f64();
+    assert!(
+        began > Some(unfinished),
+        "an unfinished measure held the next: began {began:?}"
     );
 }
 

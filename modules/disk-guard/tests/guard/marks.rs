@@ -65,6 +65,29 @@ fn hears_build(guard: &Guard, deps: &std::path::Path) -> bool {
 }
 
 #[test]
+fn a_walk_stamped_with_no_number_is_left_out_of_what_is_saved() {
+    // A root changed within the settling time is stamped NaN, which JSON
+    // writes as null and won't read back, losing every walk saved with it.
+    let mut marks = disk_guard::marks::Marks::default();
+    let (kept, changing) = (PathBuf::from("/kept"), PathBuf::from("/changing"));
+    let target = vec![PathBuf::from("/kept/target")];
+    marks
+        .targets
+        .keep_paths((&kept, None), (1.0, 100.0), target.clone());
+    marks
+        .targets
+        .keep_paths((&changing, None), (f64::NAN, 100.0), Vec::new());
+    let saved = serde_json::to_string(&marks).unwrap();
+    let loaded: disk_guard::marks::Marks = serde_json::from_str(&saved)
+        .unwrap_or_else(|error| panic!("what was saved won't read back: {error}: {saved}"));
+    assert_eq!(
+        loaded.targets.fresh((&kept, None), 1.0, 160.0),
+        Some(target.as_slice()),
+        "the walk with a stamp wasn't kept: {saved}"
+    );
+}
+
+#[test]
 fn a_guard_started_again_marks_an_unchanged_root_without_a_walk() {
     // On 3 December each switch's restart walked every root again,
     // reading 7 GB to find the targets the last guard had.
