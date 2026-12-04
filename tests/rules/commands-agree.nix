@@ -36,9 +36,16 @@
   # such a unit's line passes a command given here has to be one the help
   # of the level it starts lists, so a command that holds its leaves to
   # their help can't refuse a unit read here. Only the lines this machine
-  # has as it's set are read, and no launchd agent. With none, no unit is
-  # read.
+  # has as it's set are read, and of those only the ones that start a
+  # command given here, so a change to any other unit leaves the check as
+  # built. With none, no unit is read; one whose units start none of the
+  # commands is refused, since nothing of it would be held.
   machine ? null,
+  # An evaluated nix-darwin machine, whose launchd jobs start the commands:
+  # its daemons, its agents and each Home Manager account's agents. Their
+  # lines are held as a unit's are, to the help of the commands as built
+  # here, and one that starts none of the commands is refused as well.
+  mac ? null,
   name ? "commands-agree",
 }:
 let
@@ -57,21 +64,87 @@ let
       "ExecStop"
       "ExecStopPost"
     ];
-  named = whose: lib.mapAttrs' (unit: service: lib.nameValuePair "${whose}${unit}.service" service);
-  starts = lib.optionalAttrs (machine != null) (
-    lib.mapAttrs (_: service: lines service.serviceConfig) (
-      let
-        inherit (machine.config.systemd) services user;
-      in
-      named "" services // named "a user's " user.services
-    )
-    // lib.concatMapAttrs (
-      who: account:
-      lib.mapAttrs (_: service: lines (service.Service or { })) (
-        named "${who}'s " account.systemd.user.services
+  # The line a launchd job runs: its words, each as a shell reads it back.
+  # Where sh only waits before it hands over to the program, for the store
+  # as nix-darwin's own daemons do or for the program itself, the line is
+  # the one it ends on with `exec`.
+  spoken =
+    job:
+    let
+      words = map said (
+        if (job.ProgramArguments or null) != null then
+          job.ProgramArguments
+        else
+          lib.optional ((job.Program or null) != null) job.Program
+      );
+      waited = builtins.match "(.*[;&] )?exec ([^;&|]+)" (lib.last words);
+    in
+    if
+      lib.length words == 3
+      &&
+        lib.take 2 words == [
+          "/bin/sh"
+          "-c"
+        ]
+      && waited != null
+    then
+      [ (lib.last waited) ]
+    else
+      lib.optional (words != [ ]) (lib.escapeShellArgs words);
+  # Whether a line starts a command given: its program is its first word,
+  # the marks systemd reads before one and a quote around it aside.
+  ours =
+    line:
+    let
+      program = builtins.match "[-@:+!|]*[\"']?([^\"']+)[\"']?" (
+        builtins.head (builtins.split "[ \t\n]" line)
+      );
+    in
+    program != null && commands ? ${baseNameOf (builtins.head program)};
+  # What a machine's lines start of the commands, by what runs each line;
+  # one that starts none of them isn't read at all, whatever was meant.
+  held =
+    whose: read:
+    let
+      kept = lib.filterAttrs (_: kept: kept != [ ]) (lib.mapAttrs (_: lib.filter ours) read);
+    in
+    if kept == { } then
+      throw "${name} is given ${whose} that start none of its commands, so none would be held."
+    else
+      kept;
+  named = name: lines: lib.mapAttrs' (unit: said: lib.nameValuePair (name unit) (lines said));
+  starts =
+    lib.optionalAttrs (machine != null) (
+      held "a machine's units" (
+        let
+          inherit (machine.config.systemd) services user;
+          service = whose: named (unit: "${whose} unit ${unit}.service");
+        in
+        service "its" (service: lines service.serviceConfig) services
+        // service "a user's" (service: lines service.serviceConfig) user.services
+        // lib.concatMapAttrs (
+          who: account:
+          service "${who}'s" (service: lines (service.Service or { })) account.systemd.user.services
+        ) (machine.config.home-manager.users or { })
       )
-    ) (machine.config.home-manager.users or { })
-  );
+    )
+    // lib.optionalAttrs (mac != null) (
+      held "a Mac's jobs" (
+        let
+          inherit (mac.config.launchd) daemons agents user;
+          job = what: named (job: "a Mac's ${what} ${job}") (job: spoken job.serviceConfig);
+        in
+        job "daemon" daemons
+        // job "agent" agents
+        // job "user agent" user.agents
+        // lib.concatMapAttrs (
+          who: account:
+          named (agent: "${who}'s agent ${agent} on a Mac") (agent: spoken agent.config) (
+            lib.filterAttrs (_: agent: agent.enable) (account.launchd.agents or { })
+          )
+        ) (mac.config.home-manager.users or { })
+      )
+    );
 in
 runCommandLocal name { } ''
   ${lib.getExe python3} ${./commands-agree.py} ${src} \

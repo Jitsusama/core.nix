@@ -55,6 +55,7 @@ let
     };
     onLinux = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux");
     exampleLaptop = throw "it reads an evaluated machine";
+    nix-darwin = throw "it reads an evaluated Mac";
     treefmtSettings = throw "it reads treefmt's settings";
   };
 

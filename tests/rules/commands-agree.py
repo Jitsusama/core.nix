@@ -53,10 +53,10 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
   passes unproven, and a leaf that fails has started, with a word typed
   for each argument, in a home that holds nothing. A word listed under a
   name that answers no help of its own breaks the point too, since nothing
-  of it would be held. And each option a unit starts the command with is
-  one the help of the level it starts lists, a leaf under a name among
-  them, so no command that holds its leaves to their help refuses its own
-  unit (docs/commands.md, A Wrong Word);
+  of it would be held. And each option a unit or a Mac's job starts the
+  command with is one the help of the level it starts lists, a leaf under
+  a name among them, so no command that holds its leaves to their help
+  refuses its own unit (docs/commands.md, A Wrong Word);
 - tables: its source pads no word to a width by hand, as `{:<10}` or
   `{name:>width$}` do, since columns padded so line up only while what's
   in them stays short and never fit the terminal; the kit's tables align
@@ -86,9 +86,10 @@ command breaking a point it doesn't wait on fails, as does one waiting on a
 point it now keeps, so the list only shrinks. VIEWS is JSON naming, for a
 command given to run, the views to set: each its words after the program,
 and the folder of stand-in state it reads, if any. STARTS is JSON naming,
-for each unit of a machine, the lines it starts, stops and reloads with,
-as its ExecStart: one whose program is a command given to run is read for
-its options. That folder's config,
+for each unit of a machine that starts a command given to run, by what's
+said of it in a failure, as "its unit shaper.service", the lines it
+starts, stops and reloads it with, as its ExecStart, each read for its
+options. That folder's config,
 state, cache, data and runtime folders are the XDG folders the view is run
 with, copied so it may write; a file in them named X.in is written as X,
 each @NOW@ in it the time it's set, in seconds since the epoch, and each
@@ -1096,9 +1097,7 @@ def unlisted(
     helps = [(place.typed, place.answer) for place in reached]
     for unit, given in starts:
         if given is None:
-            wrong.append(
-                f"its unit {unit} starts {name} with a line that can't be parted into words"
-            )
+            wrong.append(f"{unit} starts {name} with a line that can't be parted into words")
             continue
         words, flags = parted(given[: given.index("--")] if "--" in given else given, helps)
         place = max(
@@ -1110,7 +1109,7 @@ def unlisted(
             continue
         typed = " ".join((name, *(word or "NAME" for word in place.shape)))
         wrong.extend(
-            f"its unit {unit} starts {typed} with {flag}, which {typed} --help doesn't list"
+            f"{unit} starts {typed} with {flag}, which {typed} --help doesn't list"
             for flag in dict.fromkeys(flags)
             if OPTION.fullmatch(flag) and flag not in place.its
         )

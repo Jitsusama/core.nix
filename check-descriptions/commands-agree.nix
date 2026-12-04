@@ -18,9 +18,11 @@
   its help lists, those under a level that takes a name among them and those that hand their
   words on aside, ends 64 typed with an option that only another level of its command
   declares, whether for that option or for another fault of the line, and each option a
-  systemd unit starts a command with, of the units the example laptop has once checks.nix
-  brings in nix-offload and house-report and sets what it lists, which leaves a Mac's agents
-  and any line another setting brings out unread, is in the help of the level it starts; and no
+  systemd unit or a Mac's launchd job starts a command with, of the units the example laptop
+  has once checks.nix brings in nix-offload and house-report and sets what it lists and of
+  the jobs the example Mac has with house-report's key set, which leaves any line another
+  setting brings out unread, is in the help of the level it starts, a leaf under a name
+  among them; and no
   command's
   source pads a column to a width by
   hand rather than through the kit's tables; but the points each still waits on
