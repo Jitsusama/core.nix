@@ -66,7 +66,7 @@
 //! read here in order; its parts that stand alone are modules below.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::Duration;
@@ -202,12 +202,16 @@ pub fn rider_at(root: &Path, head: &str) -> Option<Rider> {
     riders(root).into_iter().find(|rider| rider.head == head)
 }
 
-/// Why the rider at `head` fell off, if it did.
+/// Why the rider at `head` fell off, if it did. A reason with nothing in
+/// it is none: a write stopped short, as on a full disk, leaves one, and
+/// its rider boards again rather than being held off the train for a
+/// reason nobody can read.
 #[must_use]
 pub fn fell(root: &Path, head: &str) -> Option<String> {
     fs::read_to_string(fell_folder(root).join(head))
         .ok()
         .map(|why| why.trim().to_owned())
+        .filter(|why| !why.is_empty())
 }
 
 /// Take the rider at `head` off the train, saying whether it was on it.
@@ -228,22 +232,22 @@ fn leave(root: &Path, head: &str, how: Left) {
 
 /// Take the rider at `head` off the train for `why`, so `ready` runs it
 /// again alone, the record keeping what its run knew of it (`fell`). It
-/// leaves and its line is kept though its reason can't be written, as on
-/// a full disk: left aboard it rode the next run too, and once its pull
-/// request closed it read as stepped off, naming nobody.
+/// leaves, its line is kept and its asker is told though its reason
+/// can't be written, as on a full disk: left aboard it rode the next run
+/// too, and once its pull request closed it read as stepped off, naming
+/// nobody. A reason not kept whole is taken away, and is said with its
+/// words last of all, written rather than printed: a full disk under the
+/// train's log would panic `eprintln` before the rider left.
 ///
 /// # Errors
 ///
 /// When its reason can't be written, so a `ready` of it boards again.
 fn fall(root: &Path, head: &str, why: &str, fell: Fell) -> io::Result<()> {
-    let reasons = fell_folder(root);
-    let written = fs::create_dir_all(&reasons)
-        .and_then(|()| fs::write(reasons.join(head), format!("{why}\n")));
-    if let Err(error) = &written {
-        eprintln!(
-            "merge-net: why the rider {head} fell wasn't kept, so a ready of it boards \
-             again: {error}"
-        );
+    let reason = fell_folder(root).join(head);
+    let written =
+        fs::create_dir_all(fell_folder(root)).and_then(|()| fs::write(&reason, format!("{why}\n")));
+    if written.is_err() {
+        let _ = fs::remove_file(&reason);
     }
     // Read before leaving, which takes the rider's file.
     let rider = rider_at(root, head);
@@ -251,6 +255,13 @@ fn fall(root: &Path, head: &str, why: &str, fell: Fell) -> io::Result<()> {
     if let Some(rider) = rider {
         let word = told::fell_word(head, &rider.branch, why);
         told::tell(root, rider.tell.as_deref(), &word);
+    }
+    if let Err(error) = &written {
+        let _ = writeln!(
+            io::stderr(),
+            "merge-net: why the rider {head} fell wasn't kept, so a ready of it boards \
+             again: {error}; it fell as {why}"
+        );
     }
     written
 }
@@ -685,7 +696,8 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
         splitting.aboard(&heads);
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
-        let (mergings, ahead) = this_run(&root, &waiting, aboard.mergings, &mut splitting);
+        let known = aboard.mergings;
+        let (mergings, ahead) = this_run(&root, &waiting, known.clone(), &mut splitting);
         if mergings.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
@@ -701,7 +713,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
-        let run = Run::of(&mergings, &done.merged, began);
+        let run = Run::of(&mergings, &done.merged, began).knowing(&known);
         if splitting.clear() {
             open_the_run(&root, began, &log);
         }
@@ -824,7 +836,7 @@ fn fall_ahead(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &m
             short(candidate),
             log.display()
         );
-        let _ = fall(root, head, &said, Fell::of(run.mergings));
+        let _ = fall(root, head, &said, run.fell());
     }
 }
 
@@ -841,22 +853,78 @@ fn red_is_excused(
 }
 
 /// A run as its landing leaves it: the riders it could cut, the heads of
-/// those its candidate merged, and when it began, in seconds since the
-/// epoch.
+/// those its candidate merged, when it began, in seconds since the
+/// epoch, and every rider its turn of the ride could cut (`known`), more
+/// than it took where a search narrowed it or an urgent rider rode ahead.
 struct Run<'a> {
     mergings: &'a [Merging],
     merged: &'a [String],
     began: u64,
+    known: &'a [Merging],
 }
 
 impl<'a> Run<'a> {
-    /// The run begun at `began` that cut `mergings` and merged `merged`.
-    fn of(mergings: &'a [Merging], merged: &'a [String], began: u64) -> Self {
+    /// The run begun at `began` that cut `mergings` and merged `merged`,
+    /// of a turn that could cut no more than those.
+    const fn of(mergings: &'a [Merging], merged: &'a [String], began: u64) -> Self {
         Self {
             mergings,
             merged,
             began,
+            known: mergings,
         }
+    }
+
+    /// The same run, of a turn that could cut `known`.
+    const fn knowing(self, known: &'a [Merging]) -> Self {
+        Self { known, ..self }
+    }
+
+    /// What the record keeps of a rider this run lets fall unmerged: its
+    /// pull request and who opened it, as the turn knew them. A train
+    /// that gives up sheds riders its last run left behind, which the
+    /// turn had asked GitHub of all the same.
+    const fn fell(&self) -> Fell<'a> {
+        Fell::of(self.known)
+    }
+}
+
+/// What a landing the train took back for `why` left of its merges: the
+/// heads it reverted, each with its revert's pull request, those it left
+/// on main, and the one GitHub couldn't say it merged.
+struct TakenBack<'a> {
+    reverted: &'a [(String, u64)],
+    kept: &'a [String],
+    unsure: Option<&'a str>,
+    why: &'a str,
+}
+
+/// Let fall each of `merged`, the riders of a landing the train took
+/// `back`, each keeping what became of its merge beside what its run
+/// knew of it (`fell`).
+fn fall_taken_back(root: &Path, merged: &[String], fell: Fell, back: &TakenBack) {
+    let why = back.why;
+    let stands = format!(
+        "its merge may stand on main though no gate ran that tree, as {why}; its pull \
+         request says whether it merged"
+    );
+    for head in merged {
+        let (said, fell) =
+            if let Some((_, revert)) = back.reverted.iter().find(|(at, _)| at == head) {
+                let said = format!(
+                    "the train reverted its merge, as {why}; its pull request reads merged, \
+                 so it lands again only through a revert of #{revert}, GitHub's revert"
+                );
+                (said, fell.merged(Merged::Reverted))
+            } else if back.unsure == Some(head.as_str()) {
+                (stands.clone(), fell.merged(Merged::Unknown))
+            } else if back.kept.contains(head) {
+                (stands.clone(), fell.merged(Merged::Stands))
+            } else {
+                let said = format!("the train stopped before merging it, as {why}");
+                (said, fell)
+            };
+        let _ = fall(root, head, &said, fell);
     }
 }
 
@@ -865,7 +933,7 @@ impl<'a> Run<'a> {
 /// `splitting` go on from there.
 fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Splitting) {
     let (merged, began) = (run.merged, run.began);
-    let fell = Fell::of(run.mergings);
+    let fell = run.fell();
     let falls = |why: &str| {
         for head in merged {
             let _ = fall(root, head, why, fell);
@@ -945,29 +1013,16 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
         Landing::Reverted {
             reverted,
             kept,
+            unsure,
             why,
         } => {
-            for head in merged {
-                let (said, fell) = if let Some((_, revert)) =
-                    reverted.iter().find(|(at, _)| at == head)
-                {
-                    let said = format!(
-                        "the train reverted its merge, as {why}; its pull request reads merged, \
-                         so it lands again only through a revert of #{revert}, GitHub's revert"
-                    );
-                    (said, fell.merged(Merged::Reverted))
-                } else if kept.contains(head) {
-                    let said = format!(
-                        "its merge may stand on main though no gate ran that tree, as {why}; \
-                         its pull request says whether it merged"
-                    );
-                    (said, fell.merged(Merged::Stands))
-                } else {
-                    let said = format!("the train stopped before merging it, as {why}");
-                    (said, fell)
-                };
-                let _ = fall(root, head, &said, fell);
-            }
+            let back = TakenBack {
+                reverted: &reverted,
+                kept: &kept,
+                unsure: unsure.as_deref(),
+                why: &why,
+            };
+            fall_taken_back(root, merged, fell, &back);
         }
         Landing::Refused(why) => falls(&format!("the train couldn't reach main: {why}")),
     }
@@ -1006,7 +1061,7 @@ fn unsent(
     );
     println!("merge-net: {why}, so the riders of that candidate fall");
     for head in run.merged {
-        let _ = fall(root, head, &why, Fell::of(run.mergings));
+        let _ = fall(root, head, &why, run.fell());
     }
     false
 }
@@ -1038,7 +1093,7 @@ fn after_red(
         listed: &listed,
         until: std::time::Instant::now() + apart::MOST_TIME,
     };
-    if !splitting.searching() && told_apart(root, &riders, git) {
+    if !splitting.searching() && told_apart(root, &riders, run.fell(), git) {
         return;
     }
     red(root, gated.candidate, gated.log, run, splitting);
@@ -1046,11 +1101,12 @@ fn after_red(
 
 /// After the candidate of `riders` failed, under the net's state `root`:
 /// whether building them apart, through `git` in the train's checkout,
-/// told the riders that broke it, who fall, the rest boarding the next
-/// candidate whole.
+/// told the riders that broke it, who fall keeping what their run knew
+/// of them (`fell`), the rest boarding the next candidate whole.
 fn told_apart(
     root: &Path,
     riders: &apart::Riders<'_>,
+    fell: Fell,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> bool {
     let red = riders.red;
@@ -1073,21 +1129,17 @@ fn told_apart(
         riders.riding.len(),
         short(red.base)
     );
-    fall_breaking(root, red, riders.riding, &breaking);
+    fall_breaking(root, red, fell, &breaking);
     // Nothing landed, so a rider that fell alone before, or a refusal of
     // the front, still leaves the train one red from emptying; and no
     // search was under way, as building apart waits on none.
     true
 }
 
-/// Let fall each of `breaking`, riders of the `red` candidate's `riding`
-/// that failed it built alone, each with the log of its build.
-fn fall_breaking(
-    root: &Path,
-    red: &flaky::Red<'_>,
-    riding: &[Merging],
-    breaking: &[(String, PathBuf)],
-) {
+/// Let fall each of `breaking`, riders of the `red` candidate that
+/// failed it built alone, each with the log of its build and keeping
+/// what its run knew of it (`fell`).
+fn fall_breaking(root: &Path, red: &flaky::Red<'_>, fell: Fell, breaking: &[(String, PathBuf)]) {
     for (head, built) in breaking {
         let said = format!(
             "the train's candidate {} failed changed-checks, and this rider, built alone on \
@@ -1097,7 +1149,7 @@ fn fall_breaking(
             built.display(),
             red.log.display()
         );
-        let _ = fall(root, head, &said, Fell::of(riding));
+        let _ = fall(root, head, &said, fell);
     }
 }
 
@@ -1136,7 +1188,7 @@ fn red(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &mut Spli
             short(candidate),
             log.display()
         );
-        let _ = fall(root, head, &said, Fell::of(run.mergings));
+        let _ = fall(root, head, &said, run.fell());
     }
 }
 

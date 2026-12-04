@@ -89,14 +89,19 @@ pub(super) fn keep_landed(root: &Path, landed: &str, heads: &[String], rode: &Ro
 pub(super) enum Merged {
     /// The train reverted it.
     Reverted,
-    /// It may stand, though no gate ran that tree: the train couldn't
-    /// revert it.
+    /// It stands, though no gate ran that tree: the train couldn't
+    /// revert it, or reverted none once GitHub couldn't say whether it
+    /// merged a later rider.
     Stands,
+    /// GitHub couldn't say whether it merged it, so it may stand or may
+    /// never have been made, and the train reverted nothing.
+    Unknown,
 }
 
 /// What the record keeps of a rider that fell, beside its wait: the
-/// riders its run could cut, which name its pull request and who opened
-/// it, and what became of its merge where the train merged it.
+/// riders its turn of the ride could cut, which name its pull request
+/// and who opened it, and what became of its merge where the train
+/// merged it.
 #[derive(Clone, Copy)]
 pub(super) struct Fell<'a> {
     mergings: &'a [Merging],
@@ -135,9 +140,10 @@ pub(super) enum Left<'a> {
 /// `how`, so its wait counts though it never landed: a train that sheds
 /// riders would otherwise read better than it is. One that fell keeps
 /// its pull request and who opened it as a landing does, none where its
-/// run can't tell, and whether its merge was reverted or stands on main,
-/// none where the train never merged it: a head alone says neither whose
-/// it was nor that main holds a tree no gate ran.
+/// turn of the ride can't tell, and whether its merge was reverted,
+/// stands on main or is unknown to GitHub, none where the train never
+/// merged it: a head alone says neither whose it was nor that main holds
+/// a tree no gate ran.
 pub(super) fn keep_left(root: &Path, head: &str, boarded: &[Option<u64>], how: Left) {
     let mut line = json!({
         "at": crate::state::now(),
@@ -153,6 +159,7 @@ pub(super) fn keep_left(root: &Path, head: &str, boarded: &[Option<u64>], how: L
             line["merged"] = json!([fell.merged.map(|merged| match merged {
                 Merged::Reverted => "reverted",
                 Merged::Stands => "stands",
+                Merged::Unknown => "unknown",
             })]);
         }
     }
@@ -174,26 +181,30 @@ fn ends_short(path: &Path) -> bool {
 /// Add `line` to the record, on a line of its own whatever the last write
 /// left, saying `what` wasn't kept where it can't be, and that a line
 /// before it was lost where the record ends part way through one: the
-/// part line is the only trace of a landing or a fall with no line.
+/// part line is the only trace of a landing or a fall with no line. Both
+/// are said once the line is added, written rather than printed: a full
+/// disk under the train's log, which is what stops a write short, would
+/// panic `eprintln` before the line was tried.
 fn keep(root: &Path, line: &serde_json::Value, what: &str) {
     let record = folder(root).join("landed.jsonl");
-    let apart = if ends_short(&record) {
-        eprintln!(
+    let short = ends_short(&record);
+    let apart = if short { "\n" } else { "" };
+    let kept = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&record)
+        .and_then(|mut file| file.write_all(format!("{apart}{line}\n").as_bytes()));
+    let mut said = std::io::stderr();
+    if short {
+        let _ = writeln!(
+            said,
             "merge-net: the train's record {} ended part way through a line, as a write \
              stopped short leaves it, so that line is lost and the {what} starts on one of \
              its own",
             record.display()
         );
-        "\n"
-    } else {
-        ""
-    };
-    let kept = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(record)
-        .and_then(|mut file| file.write_all(format!("{apart}{line}\n").as_bytes()));
+    }
     if let Err(error) = kept {
-        eprintln!("merge-net: the train's {what} wasn't kept: {error}");
+        let _ = writeln!(said, "merge-net: the train's {what} wasn't kept: {error}");
     }
 }

@@ -133,13 +133,15 @@ fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
 /// author read as two by which lookup found the pull request otherwise,
 /// and no account's login holds a slash. `gh pr list` marks with `app/`
 /// any author it has no user id for, so one since deleted reads `app/`
-/// alone, which names nobody.
+/// alone, which names nobody; the commit's own answer gives such a one
+/// as `ghost`, GitHub's stand-in for an account that is gone, which
+/// names nobody either.
 fn author_of(login: &Value) -> Option<String> {
     let login = login.as_str()?;
     let (name, bot) = login
         .strip_prefix("app/")
         .map_or((login, ""), |name| (name, "[bot]"));
-    (!name.is_empty()).then(|| format!("{name}{bot}"))
+    (!name.is_empty() && login != "ghost").then(|| format!("{name}{bot}"))
 }
 
 /// GitHub's answer `listed` as the list it is, or why it isn't one.
@@ -548,13 +550,15 @@ mod tests {
 
     #[test]
     fn a_pull_request_github_names_no_author_for_is_still_found() {
-        // The last is what `gh pr list` writes for an account since
-        // deleted: its mark for no user id before an empty login.
+        // The last two are an account since deleted: what `gh pr list`
+        // writes for it, its mark for no user id before an empty login,
+        // and the stand-in the commit's own answer names.
         for author in [
             json!(null),
             json!({}),
             json!({"login": ""}),
             json!({"is_bot": true, "login": "app/"}),
+            json!({"login": "ghost"}),
         ] {
             let by_branch = pull_in(&listed_by(&author), "owner", "ours")
                 .unwrap()
