@@ -4801,49 +4801,41 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
     // beside three more. A fifth doesn't wait either: a gate queued is
     // the queue the load was to be spread to end.
     let changed = Changed::new();
-    fs::remove_file(changed.offload.join("store")).unwrap();
-    executable(&changed.bin.join("sh"), SH);
-    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
-    let config = changed.folder.path().join("nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(config.join("builds-itself"), "").unwrap();
-    // A runtime folder is used only when it's this account's alone, and
-    // a temp folder under one with a default ACL is made open to a group.
-    let alone = std::os::unix::fs::PermissionsExt::from_mode(0o700);
-    fs::set_permissions(changed.folder.path(), alone).unwrap();
-    let turns = changed.folder.path().join("nix-offload-there");
-    fs::create_dir_all(&turns).unwrap();
-    let mut held: Vec<fs::File> = (1..=4)
-        .map(|turn| {
-            let file = fs::File::create(turns.join(format!("changed_here-{turn}"))).unwrap();
-            file.lock().unwrap();
-            file
-        })
-        .collect();
+    let (held, config) = four_held_here(&changed);
     let given = changed.bin.join("here-was-given");
-    let began = test_pace::Timed::start();
-    let (ran, _) = changed.run(&GATE_KEPT);
-    assert!(
-        began.within(Duration::from_secs(5)),
-        "a fifth run here waited, and {}: {ran:?}",
-        began.said(Duration::from_secs(5))
-    );
-    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
-    assert!(!given.exists(), "a fifth run here began beside the four");
-    assert!(
-        String::from_utf8_lossy(&ran.stderr).contains(
-            "this machine already runs 4 changed-checks runs of its own, so this one isn't run \
-             here and doesn't wait: take it to another machine that builds for itself\n"
-        ),
-        "where it goes wasn't said: {ran:?}"
-    );
+    // One kept to the lent builders is a session's too, as a fenced
+    // session's and the home gate's are: until 5 December it waited, so
+    // those queued unheard where they were to be told where to go.
+    for before in [&[][..], &["--lent-only"]] {
+        let began = test_pace::Timed::start();
+        let (ran, _) = changed.run_after(before, &GATE_KEPT);
+        assert!(
+            began.within(Duration::from_secs(5)),
+            "a fifth run here, after {before:?}, waited, and {}: {ran:?}",
+            began.said(Duration::from_secs(5))
+        );
+        assert_eq!(ran.status.code(), Some(75), "after {before:?}: {ran:?}");
+        assert!(!given.exists(), "a fifth run here began beside the four");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            said.contains(
+                "this machine already runs 4 changed-checks runs of its own, so this one isn't \
+                 run here and doesn't wait: take it to another machine that builds for itself\n"
+            ),
+            "where it goes wasn't said after {before:?}: {ran:?}"
+        );
+        assert!(
+            !said.contains("so changed-checks runs here"),
+            "a run turned away said that it runs here: {ran:?}"
+        );
+        assert!(
+            !said.contains("no builder or evaluator answered"),
+            "a run turned away blamed builders nobody asked: {ran:?}"
+        );
+    }
     assert!(
         changed.kept_at(&changed.head).is_empty(),
         "a run turned away was kept as passed"
-    );
-    assert!(
-        !String::from_utf8_lossy(&ran.stderr).contains("no builder or evaluator answered"),
-        "a run turned away blamed builders nobody asked: {ran:?}"
     );
 
     // The machine's own file names where, in its first line.
@@ -4860,33 +4852,7 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
         "the machine's own word of where wasn't said: {ran:?}"
     );
 
-    // One kept to this machine, as the merge train's and its run again's
-    // are, has no session to take it elsewhere: turned away, a candidate
-    // fell after half an hour and a run again was written down as a gate
-    // that failed. It waits, and runs on the turn one of the four lets go.
-    std::thread::scope(|scope| {
-        let kept = scope.spawn(|| changed.run_after(&["--lent-only"], &GATE_KEPT));
-        // Three seconds in which the kept run, turned away, would have
-        // ended: no event says a run still waits, only that none came.
-        std::thread::sleep(Duration::from_secs(3));
-        assert!(
-            !kept.is_finished() && !given.exists(),
-            "a run kept to this machine didn't wait for a turn here"
-        );
-        held.pop();
-        let (ran, _) = kept.join().unwrap();
-        assert_eq!(ran.status.code(), Some(0), "{ran:?}");
-        assert!(
-            String::from_utf8_lossy(&ran.stderr).contains(
-                "this machine already runs 4 changed-checks runs of its own, and this one is \
-                 kept to it, so this waits its turn\n"
-            ),
-            "a run that waited didn't say so: {ran:?}"
-        );
-        assert!(given.exists(), "a run that waited its turn never ran");
-    });
-
-    // With one of the four gone it runs.
+    // With the four gone it runs.
     drop(held);
     let (ran, _) = changed.run(&GATE_KEPT);
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
@@ -4894,6 +4860,117 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
         String::from_utf8_lossy(&ran.stdout).contains("changed  a"),
         "it didn't run once a turn was free: {ran:?}"
     );
+}
+
+/// Makes `changed`'s machine one that builds for itself with its four
+/// turns here held, each naming this test's process as the run holding
+/// it, as a run here writes it: the turns, and the folder its marks are
+/// in.
+fn four_held_here(changed: &Changed) -> (Vec<fs::File>, PathBuf) {
+    use std::io::Write;
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    // A runtime folder is used only when it's this account's alone, and
+    // a temp folder under one with a default ACL is made open to a group.
+    let alone = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+    fs::set_permissions(changed.folder.path(), alone).unwrap();
+    let turns = changed.folder.path().join("nix-offload-there");
+    fs::create_dir_all(&turns).unwrap();
+    let held = (1..=4)
+        .map(|turn| {
+            let mut file = fs::File::create(turns.join(format!("changed_here-{turn}"))).unwrap();
+            file.lock().unwrap();
+            let pid = std::process::id();
+            writeln!(file, "pid {pid}, a changed-checks run here from 1000").unwrap();
+            file
+        })
+        .collect();
+    (held, config)
+}
+
+/// What has a changed-checks run wait for its turn here, as merge-net's
+/// gates and main's keeper set it.
+const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
+
+#[test]
+fn a_changed_run_that_asks_to_wait_here_has_the_turn_one_of_the_four_lets_go() {
+    // The merge train's run and its run again have no session to take
+    // them elsewhere: turned away, a candidate fell after half an hour
+    // and a run again was written down as a gate that failed. Such a
+    // run asks to wait, says who holds the turns (#8091's second round,
+    // F38 and F57: a wait behind four runs that hang named none of
+    // them), and runs on the turn one of the four lets go.
+    let changed = Changed::new();
+    let (mut held, _) = four_held_here(&changed);
+    let given = changed.bin.join("here-was-given");
+    std::thread::scope(|scope| {
+        let kept =
+            scope.spawn(|| changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[WAITS_HERE]));
+        // Three seconds in which the run, turned away, would have ended:
+        // no event says a run still waits, only that none came.
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(
+            !kept.is_finished() && !given.exists(),
+            "a run that asked to wait didn't wait for a turn here"
+        );
+        held.pop();
+        let (ran, _) = kept.join().unwrap();
+        assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let waits = "this machine already runs 4 changed-checks runs of its own, and this one \
+                     is kept to it, so this waits its turn\n";
+        let holders = format!("the turns are held by pid {} for ", std::process::id());
+        let runs = "this machine builds for itself, so changed-checks runs here\n";
+        assert!(
+            said.contains(waits),
+            "a run that waited didn't say so: {ran:?}"
+        );
+        assert!(
+            said.contains(&holders),
+            "a run that waited didn't name the runs holding the turns: {ran:?}"
+        );
+        assert!(
+            said.find(waits) < said.find(runs),
+            "it said that it runs here before it had its turn: {ran:?}"
+        );
+        assert!(given.exists(), "a run that waited its turn never ran");
+    });
+}
+
+#[test]
+fn a_changed_run_that_waited_its_longest_here_is_sent_elsewhere_naming_who_held_the_turns() {
+    // #8091's second round, F58 and F65: a run that waits had no end to
+    // its wait, so four runs that hang stalled the train with nothing
+    // said past the first line.
+    let changed = Changed::new();
+    let (held, config) = four_held_here(&changed);
+    fs::write(config.join("builds-itself"), "the second gate seat\n").unwrap();
+    let began = test_pace::Timed::start();
+    let settings = [WAITS_HERE, ("NIX_OFFLOAD_WAITS_HERE_LONGEST", "1")];
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
+    assert!(
+        began.within(Duration::from_secs(10)),
+        "a run that may wait a second waited on, and {}: {ran:?}",
+        began.said(Duration::from_secs(10))
+    );
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let held_by = format!("(held by pid {} for ", std::process::id());
+    assert!(
+        said.contains("this run waited 1 s for a changed-checks turn here and none was let go")
+            && said.contains(&held_by)
+            && said.contains("so it isn't run here: take it to the second gate seat\n"),
+        "a run past its longest wait didn't say who held the turns and where it goes: {ran:?}"
+    );
+    assert!(
+        !changed.bin.join("here-was-given").exists(),
+        "a run that gave up waiting ran all the same"
+    );
+    drop(held);
 }
 
 /// sh as a machine that builds for itself runs it, with work under way:

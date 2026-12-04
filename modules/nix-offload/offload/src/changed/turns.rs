@@ -2,8 +2,9 @@
 //! this machine at once, and fewer to any one builder, the rest waiting
 //! here for one. A machine that builds for itself takes its runs' turns
 //! here too ([`here`]), as a builder would have, and turns away the run
-//! past them rather than have it wait, unless the run is kept to this
-//! machine, as the merge train's is, which nobody can take elsewhere.
+//! past them rather than have it wait, unless the run asks to wait, as
+//! the merge train's does, which nobody can take elsewhere: it waits
+//! first in line, says who holds the turns, and gives up in the end.
 //!
 //! On 14 November, from 20:00, sessions started runs faster than the lent
 //! builders ran them: 24 at once at most, against 9 to 17 earlier in the
@@ -16,7 +17,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How many runs go from this machine to builders at once.
 pub const AT_ONCE: u32 = 8;
@@ -55,35 +56,222 @@ pub fn sending(turns: &Path, host: &str, moves: bool, counted: bool) -> Turn {
 /// by: no builder's, each of which is named `changed-` and its host.
 const HERE: &str = "changed_here";
 
+/// What the marks of runs waiting for one of those turns are named by.
+const WAITING: &str = "changed_here-waits";
+
+/// What a run here is given: its turn, held while its files are, none of
+/// them where it couldn't be had and the run goes on without; or why it
+/// isn't run here, for its asker to take it to a machine with room.
+#[derive(Debug)]
+pub enum Here {
+    Had(Vec<fs::File>),
+    Away(String),
+}
+
+/// How a run that waits for a turn here waits: no longer than `longest`,
+/// saying who holds the turns every `says`.
+#[derive(Clone, Copy, Debug)]
+pub struct Waits {
+    pub longest: Duration,
+    pub says: Duration,
+}
+
+impl Waits {
+    /// An hour, said each minute. A gate here took 33 minutes at most
+    /// beside three more, and any one of the four ending frees a turn, so
+    /// an hour with none let go is four runs that hang, which the asker
+    /// should hear of rather than wait out. `seconds`, a knob's, is the
+    /// longest instead.
+    pub fn within(seconds: Option<u64>) -> Self {
+        Self {
+            longest: Duration::from_secs(seconds.unwrap_or(3600)),
+            says: Duration::from_secs(60),
+        }
+    }
+}
+
 /// A turn at running a run here, on a machine that builds for itself,
 /// its files under `turns`: one of [`EACH`], as a lent builder takes of
 /// one machine's. Until 4 December it took none, so as many evaluated
 /// at once as were asked: a gate that took nine minutes alone took 14
 /// to 33 beside three more. A session's isn't waited for: with all held
-/// it's [`Turn::Full`] at once, for its asker to take the run to a
+/// it's [`Here::Away`] at once, for its asker to take the run to a
 /// machine with room, since a gate queued behind four is a queue, and
-/// the load is to be spread. One `kept` to this machine waits instead,
-/// as `--lent-only` asks and merge-net's train and its run again do:
-/// no session reads their words to take the run elsewhere, so turned
-/// away, a candidate fell after half an hour and a run again was
-/// written down as a gate that failed. Sessions' runs don't wait, so a
-/// turn let go is the waiting one's within half a second. One that
-/// can't be had for another reason is said, and the run goes on without
-/// it.
-pub fn here(turns: &Path, kept: bool) -> Turn {
-    let full = format!(
-        "this machine already runs {EACH} changed-checks runs of its own, and this one is kept \
-         to it"
-    );
-    let had = fs::create_dir_all(turns).and_then(|()| turn_of(turns, (HERE, EACH), !kept, &full));
+/// the load is to be spread. One that `waits` does, as merge-net's
+/// train, its run again and main's keeper ask: no session reads their
+/// words to take the run elsewhere, so turned away, a candidate fell
+/// after half an hour and a run again was written down as a gate that
+/// failed. While it waits it holds a mark, and a session's run that
+/// finds one is turned away though a turn is free, so the turn let go
+/// is the waiting run's and not whichever looked first; it says who
+/// holds the turns as it starts to wait and every [`Waits::says`]
+/// after, and past [`Waits::longest`] it's turned away too, saying who
+/// held them, so four runs that hang don't stall the train unheard. A
+/// turn that can't be had for another reason is said, and the run goes
+/// on without it.
+pub fn here(turns: &Path, waits: Option<Waits>) -> Here {
+    here_saying(turns, waits, &mut |line| eprintln!("nix-offload: {line}"))
+}
+
+/// [`here`], with `say` given each line it says.
+fn here_saying(turns: &Path, waits: Option<Waits>, say: &mut dyn FnMut(&str)) -> Here {
+    let had = fs::create_dir_all(turns).and_then(|()| match waits {
+        None => moved(turns),
+        Some(waits) => kept(turns, waits, say),
+    });
     match had {
-        Ok(Some(turn)) => Turn::Had(vec![turn]),
-        Ok(None) => Turn::Full,
+        Ok(Ok(turn)) => {
+            holding(&turn);
+            Here::Had(vec![turn])
+        }
+        Ok(Err(why)) => Here::Away(why),
         Err(error) => {
-            eprintln!("nix-offload: couldn't take a turn at running this here: {error}");
-            Turn::Had(Vec::new())
+            say(&format!(
+                "couldn't take a turn at running this here: {error}"
+            ));
+            Here::Had(Vec::new())
         }
     }
+}
+
+/// A session's turn here, or why it has none: a run waits for the next,
+/// or all are held.
+fn moved(turns: &Path) -> io::Result<Result<fs::File, String>> {
+    if someone_waits(turns) {
+        return Ok(Err(
+            "a run kept to this machine waits for the next changed-checks turn here, so this \
+             one isn't run here and doesn't wait"
+                .to_owned(),
+        ));
+    }
+    Ok(free(turns, HERE, EACH)?.0.ok_or_else(|| {
+        format!(
+            "this machine already runs {EACH} changed-checks runs of its own, so this one \
+             isn't run here and doesn't wait"
+        )
+    }))
+}
+
+/// A waiting run's turn here, or why it gave up: none was let go within
+/// [`Waits::longest`].
+fn kept(
+    turns: &Path,
+    waits: Waits,
+    say: &mut dyn FnMut(&str),
+) -> io::Result<Result<fs::File, String>> {
+    let (turn, unusable) = free(turns, HERE, EACH)?;
+    if let Some(turn) = turn {
+        return Ok(Ok(turn));
+    }
+    if !unusable.is_empty() {
+        say(&format!(
+            "not every turn named {HERE} can be used ({}), so this waits on the rest",
+            unusable.join("; ")
+        ));
+    }
+    say(&format!(
+        "this machine already runs {EACH} changed-checks runs of its own, and this one is kept \
+         to it, so this waits its turn"
+    ));
+    // Held until the turn is, so no session's run takes the one let go
+    // between two looks of this one's; and from before the holders are
+    // looked for, since that look holds each turn's file for an instant,
+    // which a session's run would otherwise take for a turn held.
+    let _mark = mark(turns);
+    say(&format!("the turns are held by {}", holders(turns)));
+    let (began, mut said) = (Instant::now(), Instant::now());
+    loop {
+        if let (Some(turn), _) = free(turns, HERE, EACH)? {
+            return Ok(Ok(turn));
+        }
+        let waited = began.elapsed();
+        if waited >= waits.longest {
+            return Ok(Err(format!(
+                "this run waited {} s for a changed-checks turn here and none was let go \
+                 (held by {}), so it isn't run here",
+                waited.as_secs(),
+                holders(turns)
+            )));
+        }
+        if said.elapsed() >= waits.says {
+            said = Instant::now();
+            say(&format!(
+                "still waiting its turn after {} s; the turns are held by {}",
+                waited.as_secs(),
+                holders(turns)
+            ));
+        }
+        // A run holds its turn for minutes, so half a second's lag in
+        // taking a freed one costs nothing and keeps the wait cheap.
+        thread::sleep(Duration::from_millis(500));
+    }
+}
+
+/// Writes into `turn`, held, who holds it: this run's pid and the second
+/// it took the turn, for a waiting run to say. Where it can't be written
+/// the turn is held all the same, its holder unnamed.
+fn holding(turn: &fs::File) {
+    use std::os::unix::fs::FileExt;
+    let from = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let words = format!(
+        "pid {}, a changed-checks run here from {from}\n",
+        std::process::id()
+    );
+    let _ = turn
+        .set_len(0)
+        .and_then(|()| turn.write_all_at(words.as_bytes(), 0));
+}
+
+/// Who holds the turns here, as each holder wrote it ([`holding`]): its
+/// pid and how long it has held the turn. Only a turn held now is named,
+/// since one let go keeps its last holder's words, and only by a holder
+/// still running, as the uplink's turns are (`there::holders`).
+fn holders(turns: &Path) -> String {
+    use std::io::Read;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let named: Vec<String> = (1..=EACH)
+        .filter_map(|turn| {
+            let at = turns.join(format!("{HERE}-{turn}"));
+            let mut file = crate::there::open_turn(&at, false).ok()?;
+            if !matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) {
+                return None;
+            }
+            let mut holder = String::new();
+            file.read_to_string(&mut holder).ok()?;
+            let holder = holder.trim();
+            if !crate::there::still_running(holder) {
+                return None;
+            }
+            let (who, from) = holder.split_once(", a changed-checks run here from ")?;
+            let held = now.saturating_sub(from.parse().ok()?);
+            Some(format!("{who} for {held} s"))
+        })
+        .collect();
+    if named.is_empty() {
+        "none of them named".to_owned()
+    } else {
+        named.join("; ")
+    }
+}
+
+/// A waiting run's mark, held while its file is: one of [`EACH`], so a
+/// fifth waiting at once waits unmarked behind those four, as does one
+/// whose mark can't be made, which costs it only its place in line.
+fn mark(turns: &Path) -> Option<fs::File> {
+    free(turns, WAITING, EACH).ok()?.0
+}
+
+/// Whether a run waits for a turn here, by a mark one holds.
+fn someone_waits(turns: &Path) -> bool {
+    (1..=EACH).any(|mark| {
+        let at = turns.join(format!("{WAITING}-{mark}"));
+        crate::there::open_turn(&at, false)
+            .is_ok_and(|file| matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)))
+    })
 }
 
 /// [`sending`]'s turn, or why it couldn't be had.
@@ -314,40 +502,206 @@ mod tests {
     #[test]
     fn runs_here_go_four_at_a_time_beside_whatever_goes_to_builders() {
         let turns = tempfile::tempdir().unwrap();
-        let held_one = |turn: &Turn| matches!(turn, Turn::Had(files) if files.len() == 1);
-        let mut held: Vec<_> = (0..EACH).map(|_| here(turns.path(), false)).collect();
-        assert!(
-            held.iter().all(held_one),
-            "a run here among four held no turn: {held:?}"
-        );
+        let mut held = four_here(turns.path());
         assert!(
             matches!(sending(turns.path(), "here", true, true), Turn::Had(_)),
             "a builder's turns were taken by this machine's own"
         );
         // Told at once, never after a wait: a wait looks again each half
         // second, so one that's told has looked once.
+        let fifth = here(turns.path(), None);
         assert!(
-            matches!(here(turns.path(), false), Turn::Full),
-            "a fifth run here wasn't told the machine is full"
+            matches!(&fifth, Here::Away(why) if why.contains(
+                "already runs 4 changed-checks runs of its own, so this one isn't run here"
+            )),
+            "a fifth run here wasn't told the machine is full: {fifth:?}"
         );
-        // One kept to this machine waits, and has the turn one lets go.
+        // One that asks to wait does, and has the turn one lets go.
         thread::scope(|scope| {
-            let kept = scope.spawn(|| here(turns.path(), true));
+            let kept = scope.spawn(|| here(turns.path(), Some(LONG)));
             thread::sleep(Duration::from_millis(1200));
             assert!(
                 !kept.is_finished(),
-                "a run kept to this machine didn't wait for a turn here"
+                "a run that waits here didn't wait for a turn here"
             );
             held.pop();
+            let kept = kept.join().unwrap();
             assert!(
-                held_one(&kept.join().unwrap()),
-                "a run kept to this machine wasn't given the turn one let go"
+                held_one(&kept),
+                "a run that waits here wasn't given the turn one let go: {kept:?}"
             );
         });
         held.pop();
         assert!(
-            given_back(|| here(turns.path(), false)),
+            given_back(|| matches!(here(turns.path(), None), Here::Had(_))),
             "a run here wasn't given the turn one let go"
+        );
+    }
+
+    /// A wait no test here outlasts, said again too seldom to be heard.
+    const LONG: Waits = Waits {
+        longest: Duration::from_secs(120),
+        says: Duration::from_secs(120),
+    };
+
+    /// Whether a run here was given `turn` and holds it.
+    fn held_one(turn: &Here) -> bool {
+        matches!(turn, Here::Had(files) if files.len() == 1)
+    }
+
+    /// Every turn here, held, their files under `turns`.
+    fn four_here(turns: &Path) -> Vec<Here> {
+        let held: Vec<_> = (0..EACH).map(|_| here(turns, None)).collect();
+        assert!(
+            held.iter().all(held_one),
+            "a run here among four held no turn: {held:?}"
+        );
+        held
+    }
+
+    /// What a run waiting here for `waits` was given and said, with every
+    /// turn held until `lets_go` has passed, when one is let go, or to
+    /// its end with none. It fails rather than hang when the run hasn't
+    /// ended 10 s on.
+    fn waited_here(waits: Waits, lets_go: Option<Duration>) -> (Here, Vec<String>) {
+        let turns = tempfile::tempdir().unwrap();
+        let mut held = four_here(turns.path());
+        let at = turns.path().to_owned();
+        let waiter = thread::spawn(move || {
+            let mut said = Vec::new();
+            let had = here_saying(&at, Some(waits), &mut |line| said.push(line.to_owned()));
+            (had, said)
+        });
+        if let Some(lets_go) = lets_go {
+            thread::sleep(lets_go);
+            held.pop();
+        }
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        while !waiter.is_finished() {
+            assert!(
+                std::time::Instant::now() < until,
+                "a run waiting {waits:?} for a turn here hadn't ended 10 s on"
+            );
+            // Short beside the half second between a waiter's looks.
+            thread::sleep(Duration::from_millis(50));
+        }
+        waiter.join().unwrap()
+    }
+
+    #[test]
+    fn a_run_waiting_here_names_who_holds_the_turns_and_says_so_again() {
+        let waits = Waits {
+            longest: Duration::from_secs(120),
+            says: Duration::from_millis(600),
+        };
+        let (had, said) = waited_here(waits, Some(Duration::from_millis(2000)));
+        assert!(held_one(&had), "the waiting run had no turn: {had:?}");
+        let us = format!("pid {} for ", std::process::id());
+        assert!(
+            said.iter()
+                .any(|line| line.ends_with("so this waits its turn")),
+            "it didn't say that it waits: {said:?}"
+        );
+        assert!(
+            said.iter()
+                .any(|line| line.starts_with("the turns are held by ") && line.contains(&us)),
+            "it didn't name the runs holding the turns as it began to wait: {said:?}"
+        );
+        assert!(
+            said.iter().any(|line| {
+                line.starts_with("still waiting its turn after ") && line.contains(&us)
+            }),
+            "it didn't say again who holds the turns while it waited: {said:?}"
+        );
+    }
+
+    #[test]
+    fn a_run_that_waited_its_longest_here_is_turned_away_naming_who_held_the_turns() {
+        let waits = Waits {
+            longest: Duration::from_millis(700),
+            says: Duration::from_secs(120),
+        };
+        let (had, said) = waited_here(waits, None);
+        let us = format!("pid {} for ", std::process::id());
+        assert!(
+            matches!(&had, Here::Away(why) if why.contains("waited")
+                && why.contains("none was let go")
+                && why.contains(&us)),
+            "a run past its longest wait wasn't turned away naming the holders: {had:?}, \
+             having said {said:?}"
+        );
+    }
+
+    #[test]
+    fn a_run_waiting_here_is_ahead_of_a_sessions_for_the_turn_let_go() {
+        let turns = tempfile::tempdir().unwrap();
+        // A waiting run's mark, held as one holds it, with every turn free:
+        // what a session's run finds in the instant between a turn let go
+        // and the waiting run's next look.
+        let mark = mark(turns.path()).expect("a waiting run's mark couldn't be made");
+        let behind = here(turns.path(), None);
+        assert!(
+            matches!(&behind, Here::Away(why) if why.contains("waits for the next")),
+            "a session's run took a turn a waiting run was first in line for: {behind:?}"
+        );
+        let waiting = here(turns.path(), Some(LONG));
+        assert!(
+            held_one(&waiting),
+            "a run that waits was kept from a free turn by another's mark: {waiting:?}"
+        );
+        drop(mark);
+        assert!(
+            given_back(|| matches!(here(turns.path(), None), Here::Had(_))),
+            "a session's run was still turned away with nobody waiting"
+        );
+    }
+
+    #[test]
+    fn a_run_holds_its_mark_only_while_it_waits_here() {
+        let turns = tempfile::tempdir().unwrap();
+        let mut held = four_here(turns.path());
+        assert!(
+            !someone_waits(turns.path()),
+            "a run was said to wait with none waiting"
+        );
+        thread::scope(|scope| {
+            let kept = scope.spawn(|| here(turns.path(), Some(LONG)));
+            let marked = given_back(|| someone_waits(turns.path()));
+            held.pop();
+            let kept = kept.join().unwrap();
+            assert!(marked, "a run waiting for a turn here held no mark");
+            assert!(held_one(&kept), "the waiting run had no turn: {kept:?}");
+        });
+        assert!(
+            given_back(|| !someone_waits(turns.path())),
+            "a run that has its turn still held a waiting run's mark"
+        );
+    }
+
+    #[test]
+    fn a_run_here_writes_into_its_turn_who_holds_it() {
+        let turns = tempfile::tempdir().unwrap();
+        let held = here(turns.path(), None);
+        assert!(held_one(&held), "a run here had no turn: {held:?}");
+        let words = fs::read_to_string(turns.path().join(format!("{HERE}-1"))).unwrap();
+        let ours = format!(
+            "pid {}, a changed-checks run here from ",
+            std::process::id()
+        );
+        assert!(
+            words.starts_with(&ours) && words.trim_end()[ours.len()..].parse::<u64>().is_ok(),
+            "a held turn's file names its holder as {words:?}"
+        );
+        let named = holders(turns.path());
+        assert!(
+            named.starts_with(&format!("pid {} for ", std::process::id())),
+            "the holder of the one held turn was named as {named:?}"
+        );
+        drop(held);
+        assert!(
+            given_back(|| holders(turns.path()) == "none of them named"),
+            "a turn let go still named a holder: {}",
+            holders(turns.path())
         );
     }
 
@@ -367,18 +721,19 @@ mod tests {
         );
         drop(held);
         assert!(
-            given_back(|| sending(turns.path(), "builder", true, true)),
+            given_back(|| matches!(sending(turns.path(), "builder", true, true), Turn::Had(_))),
             "a builder's turns weren't given back"
         );
     }
 
-    /// Whether `ask` has a turn within 5 s: a child another test forks
-    /// holds copies of the turns' files, and their locks, until it execs,
-    /// so one given back may stay taken for that instant.
-    fn given_back(ask: impl Fn() -> Turn) -> bool {
+    /// Whether `ask` is so within 5 s, as that a turn was had: a child
+    /// another test forks holds copies of the turns' files, and their
+    /// locks, until it execs, so one given back may stay taken for that
+    /// instant.
+    fn given_back(ask: impl Fn() -> bool) -> bool {
         let until = std::time::Instant::now() + Duration::from_secs(5);
         loop {
-            if matches!(ask(), Turn::Had(_)) {
+            if ask() {
                 return true;
             }
             if std::time::Instant::now() > until {

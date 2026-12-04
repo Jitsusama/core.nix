@@ -1780,7 +1780,7 @@ fn holders(folder: &Path, kind: &str, turns: &[u32]) -> String {
 /// Whether the run a turn's `holder` words name ([`holding`]) still runs,
 /// or the words name none, so they can't be judged. A pid of 0 or below
 /// names no run, since asking after it asks after a whole group.
-fn still_running(holder: &str) -> bool {
+pub fn still_running(holder: &str) -> bool {
     let Some(pid) = holder
         .strip_prefix("pid ")
         .and_then(|rest| rest.split(',').next())
@@ -3336,6 +3336,24 @@ pub const LENT_ONLY: (&str, &str) = ("NIX_OFFLOAD_LENT_ONLY", "1");
 /// Whether this run goes to the lent builders alone.
 pub fn lent_only() -> bool {
     std::env::var_os(LENT_ONLY.0).is_some_and(|value| value == LENT_ONLY.1)
+}
+
+/// The variable, with its value, that has a changed-checks run wait for
+/// its turn on a machine that builds for itself, where any other is
+/// turned away with the turns held (`changed/turns.rs`). The merge
+/// train's gate, `merge-net ready`'s run again and main's keeper set
+/// it: no session reads their words to take the run elsewhere. Until 5
+/// December the wait was read from [`LENT_ONLY`], which a fenced
+/// session's run and the home gate's carry too, so those queued unheard
+/// behind the four where they were meant to be told where to go.
+pub const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
+
+/// How a run waits for its turn here, if it does: as [`WAITS_HERE`] asks,
+/// no longer than `NIX_OFFLOAD_WAITS_HERE_LONGEST` gives in seconds.
+pub fn waits_here() -> Option<crate::changed::turns::Waits> {
+    std::env::var_os(WAITS_HERE.0)
+        .is_some_and(|value| value == WAITS_HERE.1)
+        .then(|| crate::changed::turns::Waits::within(seconds_of("NIX_OFFLOAD_WAITS_HERE_LONGEST")))
 }
 
 /// Where a run waiting for a VM builder's room stands among the others:
@@ -8016,7 +8034,17 @@ mod tests {
         }
         drop(held);
         let looking = fs::File::open(folder.path().join("uplink-1")).expect("a turn");
-        looking.try_lock_shared().expect("a look at a free turn");
+        // A run another test spawns as these turns are held forks with their
+        // files open, and holds their locks until it execs, so a turn this
+        // test let go may still be held for a moment on a busy builder.
+        let began = std::time::Instant::now();
+        while looking.try_lock_shared().is_err() {
+            assert!(
+                began.elapsed() < Duration::from_secs(5),
+                "a turn let go couldn't be looked at 5 s on"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
         let elsewhere = tempfile::tempdir().expect("a folder elsewhere");
         let other = fs::File::create(elsewhere.path().join("held")).expect("a file");
         other.try_lock().expect("the file, held");
@@ -8027,9 +8055,7 @@ mod tests {
             folder.path().join("uplink-2"),
         )
         .expect("a link");
-        // A run another test spawns as these turns are held forks with their
-        // files open, and holds their locks until it execs, so a turn this
-        // test let go may still read as held for a moment on a busy builder.
+        // As above: a turn let go may still read as held for a moment.
         let began = std::time::Instant::now();
         let mut named = holders(folder.path(), "uplink", &every_turn());
         while named != "none of them named" && began.elapsed() < Duration::from_secs(5) {

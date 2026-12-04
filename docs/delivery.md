@@ -113,10 +113,18 @@ filled them was runs that told nobody anything new.
   14 to 33 beside three more. A fifth isn't run and doesn't wait: it
   ends 75 at once, saying where to take it, which is the first line of
   the machine's file where it has one, so the load is spread rather
-  than queued. One asked `--lent-only` waits its turn instead, as the
-  merge train's candidate and `merge-net ready`'s run again are: no
-  session reads their words to take them elsewhere, and sessions' runs
-  don't wait, so the next turn let go is theirs. What changed-checks
+  than queued. One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn
+  instead, as the merge train's candidate, `merge-net ready`'s run
+  again and main's keeper are: no session reads their words to take
+  them elsewhere. While it waits a session's run is turned away though
+  a turn is free, so the next turn let go is the waiting run's. It
+  says which runs hold the turns, by pid and for how long, as it
+  starts to wait and each minute after, and past an hour
+  (`NIX_OFFLOAD_WAITS_HERE_LONGEST`, in seconds) it ends 75 too,
+  naming them, so four runs that hang don't stall the train unheard.
+  `--lent-only` alone doesn't wait, as it did until 5 December: a
+  fenced session's gate carries it too, and is told where to go. What
+  changed-checks
   keeps of each run's time joins the runs brought home from builders,
   for the daily read. A run it starts ends with it, however it ends,
   and takes its checkout with it.
