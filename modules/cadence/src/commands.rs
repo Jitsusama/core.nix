@@ -145,6 +145,10 @@ fn hour() -> Help {
             "--checkout NAME=PATH",
             "a repository whose main says what merged",
         )
+        .option(
+            "--realm NAME",
+            "a realm whose machines and sessions it measures",
+        )
         .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
 }
@@ -205,7 +209,7 @@ mod tests {
 
     /// The words each unit runs cadence with, as home.nix spells them, and
     /// cadence-spec's ask for Spec's rows (spec/src/main.rs).
-    const UNITS: [&[&str]; 5] = [
+    const UNITS: [&[&str]; 6] = [
         &[
             "tick",
             "--watcher",
@@ -233,6 +237,15 @@ mod tests {
             "review=A",
         ],
         &["review"],
+        &[
+            "hour",
+            "--to",
+            "O",
+            "--checkout",
+            "mycelium=/src/mycelium",
+            "--realm",
+            "work",
+        ],
         &["axes", "--served", "/run/words.json"],
         &["axes", "--asked", "/run/words.json"],
     ];
@@ -251,6 +264,23 @@ mod tests {
                 words.to_vec(),
                 "the kit changed a unit's words, so its command reads others"
             );
+        }
+    }
+
+    #[test]
+    fn every_flag_a_unit_passes_is_in_its_commands_help() {
+        // The hour's unit passed `--realm`, which the hour read and its
+        // help never named: nothing typed by hand could find it.
+        for words in UNITS {
+            let asked = ran(&[words[0], "--help"], |_| Ok(()));
+            for flag in words.iter().filter(|word| word.starts_with("--")) {
+                assert!(
+                    asked.stdout.contains(&format!("  {flag} ")),
+                    "cadence {} --help never names {flag}, which its unit passes: {}",
+                    words[0],
+                    asked.stdout
+                );
+            }
         }
     }
 
