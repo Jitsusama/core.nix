@@ -587,7 +587,7 @@ in
               node's own limit is about 4 GB, and on 18 November the background
               host, holding some sixty conversations, ran out of it and aborted,
               ending every one of their turns. A realm's two hosts share
-              agents.slice, which slows past 42% of the machine's memory, so both
+              agents.slice, which slows past 53% of the machine's memory, so both
               together stay under it: 8 GB each fits a 64 GB machine, and a
               machine with less memory sets less. A host past its limit still
               aborts alone, rather than slowing every agent beside it.
