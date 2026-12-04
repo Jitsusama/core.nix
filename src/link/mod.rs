@@ -12137,11 +12137,17 @@ mod tests {
         let skiff = Memory::default();
         let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
         says(&mut tern_writing, &opening("tern")).await;
-        let said = [lane(), lane_of("lane02", &["SAK9G2"]), present("another")];
+        let said = [
+            lane(),
+            lane_of("lane02", &["SAK9G2"]),
+            lane_of("lane03", &["SAK9G3"]),
+            present("another"),
+        ];
         says(&mut tern_writing, &said).await;
         until(&skiff, |store| standing(store, "another")).await;
         let began = tokio::time::Instant::now();
-        says(&mut tern_writing, &[ends("lane01"), present("third")]).await;
+        let said = [ends("lane01"), ends("lane03"), present("third")];
+        says(&mut tern_writing, &said).await;
         until(&skiff, |store| standing(store, "third")).await;
         drop((tern_reading, tern_writing));
         let _ = tern_end.await;
@@ -12150,15 +12156,22 @@ mod tests {
             "the end a link held is carried out as the link ends"
         );
 
-        // A second link 5 s on leaves out lane02 too, and drops 5 s
-        // after that; none comes again.
+        // A second link 5 s on leaves out lane02 too, hears lane03
+        // say its presence again, and drops 5 s after that; none
+        // comes again.
         tokio::time::advance(Duration::from_secs(5)).await;
         let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
         let have = Frame::Have {
             messages: Vec::new(),
             living: Some(vec!["another".to_owned(), "third".to_owned()]),
         };
-        let said = [Frame::Hello(realm("tern").hello()), have, present("fourth")];
+        let back = lane_of("lane03", &["SAK9G3"]);
+        let said = [
+            Frame::Hello(realm("tern").hello()),
+            have,
+            back,
+            present("fourth"),
+        ];
         says(&mut tern_writing, &said).await;
         until(&skiff, |store| standing(store, "fourth")).await;
         let again = tokio::time::Instant::now();
@@ -12185,6 +12198,10 @@ mod tests {
         assert!(
             standing(&skiff, "another") && standing(&skiff, "third"),
             "a session no end was said of, out of reach, was let go"
+        );
+        assert!(
+            standing(&skiff, "lane03") && !skiff.gone().iter().any(|one| one.session == "lane03"),
+            "one that returned over the second link was let go as the first link's end"
         );
     }
 
