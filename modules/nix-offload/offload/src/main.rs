@@ -4050,7 +4050,8 @@ fn machines_of(settings: &Settings) -> Machines {
 }
 
 /// Prove `builder` with a tiny build when one is due, over `ssh` as
-/// `there` reaches it, and then a copy up as `nix` sends one, keeping its
+/// `there` reaches it, and then, every ten minutes or after a stall, a
+/// copy up as `nix` sends one where nothing else is going up, keeping its
 /// proofs in `keeper`, which starts afresh for a builder it didn't keep:
 /// whether its last `proof::FAILS` failed. One whose helper named no store
 /// fails, since only the daemon could reach it, and the daemon takes a
@@ -4079,9 +4080,14 @@ fn kept(
     );
     let (name, moving) = (builder.name.clone(), moving_to(settings, &builder.name));
     let was = keeper.health.state();
-    let heard = keeper.keep(at, now(), move || {
+    let heard = keeper.keep_carrying(at, now(), move |carry| {
         store.map_or_else(proof::Proven::default, |store| {
             let built = proof::over_ssh(&store, &scratch, &ssh, proof::WITHIN);
+            // A way already carrying others' copies up needs none of the
+            // proof's own to show it carries.
+            if !carry || proof::moving(&moving, SystemTime::now()).is_some() {
+                return built;
+            }
             proof::carrying(built, || {
                 proof::carries(&store, &scratch, &nix, proof::CARRYING)
                     || proof::busy(&name, &moving)
