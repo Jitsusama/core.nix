@@ -1066,16 +1066,25 @@ QtObject {
             [Reopening.broughtBack(false, null, true, true),
                 Reopening.broughtBack(false, keptHere, true, true)],
             [{ window: true, home: true }, { window: true, home: true }]);
-        // Nothing on screen says one started without a window, so it isn't
-        // begun again until its pi has had time to say it runs.
+        // Nothing says one begun has started until its pi says it runs, so it
+        // isn't begun again meanwhile.
         const startedAt = { "held-1": 1000 };
-        expect("started without a window moments ago, it isn't begun again",
-            Reopening.startedHeldLately(startedAt, "held-1", 1000 + 60 * 1000), true);
+        expect("begun moments ago, it isn't begun again",
+            Reopening.begunLately(startedAt, "held-1", 1000 + 60 * 1000), true);
         expect("long since, or never, it may be",
-            [Reopening.startedHeldLately(startedAt, "held-1", 1000 + 5 * 60 * 1000),
-                Reopening.startedHeldLately(startedAt, "held-2", 2000),
-                Reopening.startedHeldLately(undefined, "held-1", 2000)],
+            [Reopening.begunLately(startedAt, "held-1", 1000 + 5 * 60 * 1000),
+                Reopening.begunLately(startedAt, "held-2", 2000),
+                Reopening.begunLately(undefined, "held-1", 2000)],
             [false, false, false]);
+        // Once its pi says it runs here, its presence holds it back, so the
+        // mark goes, and the session may be begun once that pi has ended.
+        const begunOnes = { "s-a": 1000, "s-b": 2000 };
+        const seenHere = [{ here: true, presence: { session: "s-a" } },
+            { here: false, presence: { session: "s-b" } }];
+        expect("one begun goes once its pi says it runs here, one elsewhere stays",
+            Reopening.seenRunning(begunOnes, seenHere), { "s-b": 2000 });
+        expect("with none of them seen, the marks are the same object",
+            Reopening.seenRunning(begunOnes, seenHere.slice(1)) === begunOnes, true);
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions

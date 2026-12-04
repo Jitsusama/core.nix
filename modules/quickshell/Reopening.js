@@ -180,18 +180,34 @@ function onNamed(at, workspace) {
     return Boolean(at?.workspaceName) && workspace?.name === at.workspaceName;
 }
 
-// How long a session started without a window is taken as begun, though
-// its pi hasn't said so yet, in milliseconds: nothing on screen says it
-// started, so Reopen Them All pressed again meanwhile would begin a second
-// pi on its log, each writing over the other. Five minutes covers a pi
-// starting on a machine just back from a crash.
-const startedHeldFor = 5 * 60 * 1000;
+// How long a session begun is taken as begun, though its pi hasn't said it
+// runs, in milliseconds. Until its presence comes, nothing says it started,
+// so a walk begun meanwhile (Reopen Them All again, or a hand-over) would
+// begin a second pi on its log, each writing over the other. Its presence
+// ends the wait (seenRunning); this only bounds a pi that never says it
+// runs, and five minutes covers one starting on a machine just back from a
+// crash.
+const begunFor = 5 * 60 * 1000;
 
-// Whether `id` was started without a window in the last startedHeldFor,
-// as `started` (ids to when, in milliseconds) records it, at `now`.
-function startedHeldLately(started, id, now) {
-    const at = started?.[id];
-    return typeof at === "number" && now - at < startedHeldFor;
+// Whether `id` was begun in the last begunFor and hasn't said it runs
+// since, as `begun` (ids to when, in milliseconds) records it, at `now`.
+function begunLately(begun, id, now) {
+    const at = begun?.[id];
+    return typeof at === "number" && now - at < begunFor;
+}
+
+// `begun` without those whose pi now says it runs here among `running`,
+// since from then its presence keeps it from being begun again, and once
+// it ends it may be. The same object when none has, so nothing bound to it
+// is made again.
+function seenRunning(begun, running) {
+    const seen = new Set(running.filter(session => session.here)
+        .map(session => session.presence?.session));
+    const ids = Object.keys(begun ?? {});
+    if (!ids.some(id => seen.has(id))) {
+        return begun;
+    }
+    return Object.fromEntries(ids.filter(id => !seen.has(id)).map(id => [id, begun[id]]));
 }
 
 // Reopen Them All's queue, `{ one, kept }` each, with those whose kept

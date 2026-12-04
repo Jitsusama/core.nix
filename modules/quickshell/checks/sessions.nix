@@ -250,7 +250,8 @@ in
 
   # A session handed over while the screen is locked, beside its sender in
   # the sessions' kitty, waits once the lock is gone until the node has
-  # said which window is the sender's, then goes to the sender's workspace
+  # said which window is the sender's, then goes to the sender's workspace,
+  # and handed over again before its pi says it runs isn't begun twice
   # (modules/quickshell/tests/sessions-behind-the-lock.qml), with niri stood in.
   a-session-behind-the-lock-waits-for-its-kin =
     let
