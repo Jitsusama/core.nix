@@ -333,9 +333,32 @@ fn asked_of_worker(socket: &Path, quest: &str, id: &str) -> Result<(), Said> {
     judged(false, &said, "the worker socket hung up without an answer")
 }
 
+/// Whether `quest`'s scratch is already there on a worker's `road`, as
+/// its node makes it when the quest is given; or why not. A folder made
+/// here instead would be one no node shares, under a stale or mistyped
+/// `PI_QUEST_WORKSPACES`, and the borrow would wait its whole 40 minutes
+/// on it. A borrow on its own road makes its scratch as every command
+/// does.
+fn shared(road: &Road, quest: &str) -> Result<(), Failure> {
+    let scratch = road.scratches().join(quest);
+    if matches!(road, Road::Worker { .. }) && !scratch.is_dir() {
+        return Err(failed(
+            Exit::Config,
+            "borrow has no shared scratch for its quest",
+            &format!(
+                "{} isn't there, so its node shares no scratch of {quest} there",
+                scratch.display()
+            ),
+            "Check PI_QUEST_WORKSPACES names the folder the node keeps its quests' scratch in.",
+        ));
+    }
+    Ok(())
+}
+
 /// The builder `asked` wants, asked for by `road`, or why not, already
 /// said.
 fn borrowed(asked: &Asked, road: &Road, id: &str, key: String) -> Result<Lent, Failure> {
+    shared(road, &asked.quest)?;
     let folder = road.scratches().join(&asked.quest).join(LENDS).join(id);
     let on = road.lender();
     let loan = Loan {
@@ -367,7 +390,7 @@ fn borrowed(asked: &Asked, road: &Road, id: &str, key: String) -> Result<Lent, F
                     what,
                     "Check `mycelium machines` reaches the machine that made this one.",
                 )
-            })?
+            })?;
         }
         Road::Node { .. } => started_in(
             &asked.quest,
@@ -391,7 +414,11 @@ fn borrowed(asked: &Asked, road: &Road, id: &str, key: String) -> Result<Lent, F
         None => Err(failed(
             Exit::TryAgain,
             "borrow had no builder in time",
-            &format!("{on} said nothing within {} s", LONGEST.as_secs()),
+            &format!(
+                "{on} said nothing within {} s in {}",
+                LONGEST.as_secs(),
+                folder.display()
+            ),
             "Ask again later.",
         )),
     }

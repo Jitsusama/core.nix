@@ -171,6 +171,84 @@ fn a_worker_s_session_with_no_shared_scratch_is_refused_at_once() {
     }
 }
 
+#[test]
+fn a_borrow_on_its_own_road_asks_on_before_the_configured_lender() {
+    let home = |configured: Option<&str>, scratches: Option<&str>| Told {
+        socket: None,
+        workspaces: None,
+        configured: configured.map(str::to_owned),
+        scratches: scratches.map(PathBuf::from),
+    };
+    let own = |on: &str| {
+        Ok(Road::Node {
+            on: on.to_owned(),
+            scratches: PathBuf::from("/h/quests"),
+        })
+    };
+    for (on, configured, road_taken) in [
+        (Some("osprey"), Some("kestrel"), own("osprey")),
+        (Some("osprey"), None, own("osprey")),
+        (None, Some("kestrel"), own("kestrel")),
+    ] {
+        assert_eq!(
+            road(on.map(str::to_owned), home(configured, Some("/h/quests"))),
+            road_taken,
+            "--on {on:?} with {configured:?} configured asked the wrong lender"
+        );
+    }
+    for (on, configured, scratches, why) in [
+        (None, None, Some("/h/quests"), "no lender named"),
+        (Some("osprey"), None, None, "no scratches"),
+    ] {
+        let refused = road(on.map(str::to_owned), home(configured, scratches));
+        assert_eq!(
+            refused.as_ref().map_err(Failure::code),
+            Err(Exit::Config.code()),
+            "a borrow with {why} wasn't refused: {refused:?}"
+        );
+    }
+}
+
+// A folder made under a stale PI_QUEST_WORKSPACES is one no node shares,
+// and the borrow would wait 40 minutes on it.
+#[test]
+fn a_worker_s_borrow_needs_its_quest_s_scratch_already_there() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let worker = Road::Worker {
+        socket: PathBuf::from("/run/node/worker.sock"),
+        scratches: dir.path().to_owned(),
+    };
+    let refused = shared(&worker, "QEST-20261204-AAAAAA");
+    assert_eq!(
+        refused.as_ref().map_err(Failure::code),
+        Err(Exit::Config.code()),
+        "a quest with no scratch there wasn't refused: {refused:?}"
+    );
+    assert!(
+        !dir.path().join("QEST-20261204-AAAAAA").exists(),
+        "the refusal made the scratch it found missing"
+    );
+    fs::create_dir(dir.path().join("QEST-20261204-AAAAAA")).expect("the quest's scratch");
+    assert_eq!(
+        shared(&worker, "QEST-20261204-AAAAAA")
+            .as_ref()
+            .map_err(Failure::code),
+        Ok(&()),
+        "a quest whose scratch its node made was refused"
+    );
+    let own = Road::Node {
+        on: "kestrel".to_owned(),
+        scratches: dir.path().to_owned(),
+    };
+    assert_eq!(
+        shared(&own, "QEST-20261204-BBBBBB")
+            .as_ref()
+            .map_err(Failure::code),
+        Ok(&()),
+        "a borrow on its own road was refused a scratch it makes itself"
+    );
+}
+
 // Its node asks only the machine that made it, so --on would name a
 // machine never asked.
 #[test]

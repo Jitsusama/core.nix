@@ -344,7 +344,12 @@ pub fn scratches() -> Option<PathBuf> {
     if let Some(folder) = env::var_os("NIX_OFFLOAD_QUEST_SCRATCH") {
         return Some(PathBuf::from(folder));
     }
-    xdg("XDG_CACHE_HOME", ".cache").map(|cache| cache.join("pi/agentic-harness.pi/quest-workspace"))
+    harness_scratches(xdg("XDG_CACHE_HOME", ".cache"))
+}
+
+/// The harness's scratches under the cache folder `cache`, if there's one.
+fn harness_scratches(cache: Option<PathBuf>) -> Option<PathBuf> {
+    cache.map(|cache| cache.join("pi/agentic-harness.pi/quest-workspace"))
 }
 
 /// The folder XDG's `variable` names, else `fallback` in the home: a
@@ -630,5 +635,23 @@ mod tests {
                 "a folder of {named:?} and a home of {home:?} found the wrong cache"
             );
         }
+    }
+
+    // Ask, answer and lend all find a quest's scratch here, so a
+    // different suffix would leave each looking where the harness isn't.
+    #[test]
+    fn the_harness_s_scratches_are_its_quest_workspaces_under_the_cache() {
+        assert_eq!(
+            harness_scratches(Some(PathBuf::from("/h/.cache"))),
+            Some(PathBuf::from(
+                "/h/.cache/pi/agentic-harness.pi/quest-workspace"
+            )),
+            "the harness's scratches aren't under its cache"
+        );
+        assert_eq!(
+            harness_scratches(None),
+            None,
+            "with no cache, there were scratches found from wherever this runs"
+        );
     }
 }
