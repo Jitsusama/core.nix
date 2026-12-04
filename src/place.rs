@@ -772,19 +772,21 @@ mod tests {
     fn a_link_joins_only_the_realm_its_node_settled() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let record = dir.path().join("realm");
-        let refused = |realm| joined_realm(dir.path(), realm).is_err();
-        assert!(refused("work"), "with no record, none is settled");
+        let refused = |realm| {
+            let joined = joined_realm(dir.path(), realm);
+            joined.err().map(|error| error.kind())
+        };
+        let unsettled = Some(io::ErrorKind::NotFound);
+        assert_eq!(refused("work"), unsettled, "no record settles none");
         fs::write(&record, "").expect("a cut write left the record empty");
-        assert!(
-            refused("personal"),
-            "a link of another realm settles no empty one"
-        );
+        assert_eq!(refused("personal"), unsettled, "nor an empty one");
         assert!(
             fs::read(&record).expect("it reads").is_empty(),
             "which stays empty"
         );
         settle_realm(dir.path(), "work").expect("the node's start settles it");
-        assert!(!refused("work"), "a link of the settled realm joins");
-        assert!(refused("personal"), "and another realm's is refused");
+        assert_eq!(refused("work"), None, "a link of the settled realm joins");
+        let another = Some(io::ErrorKind::PermissionDenied);
+        assert_eq!(refused("personal"), another, "another's is refused");
     }
 }
