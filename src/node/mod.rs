@@ -1205,9 +1205,10 @@ fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
 }
 
 /// Whether this node would rather `asked` went to a machine cutting
-/// trees than it prefers itself: where it carries a zone a cut may be
-/// given and doesn't prefer one already, which it weighs where it names
-/// it. Among offers to make that is weighed after the price
+/// trees, beyond what `asked` prefers itself: where `asked` carries a
+/// zone a cut may be given and doesn't prefer such a machine already,
+/// which this node weighs where `asked` names it. Among offers to make,
+/// what this node would rather is weighed after the price
 /// ([`placement::to_make`]).
 fn rather_a_cutter(asked: &Start) -> bool {
     asked.zone.as_deref().is_some_and(cut::is_a_zone) && !asked.work.prefers.contains(&Need::Trees)
@@ -12374,7 +12375,8 @@ impl<S: Store> Shared<S> {
 
     /// The cheapest offer a machine may be made of for `work`, asked in
     /// the fence `fence`, which `misses` say no machine of the realm
-    /// takes, one cutting trees where `zoned` and at no greater price.
+    /// takes, one cutting trees where `rather_cuts` and at no greater
+    /// price.
     ///
     /// # Errors
     ///
@@ -12382,7 +12384,7 @@ impl<S: Store> Shared<S> {
     async fn offer_to_make(
         &self,
         work: &Work,
-        zoned: bool,
+        rather_cuts: bool,
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
     ) -> Result<Offer, String> {
@@ -12392,7 +12394,7 @@ impl<S: Store> Shared<S> {
         offers.offers = self
             .offered_on_ground(offers.offers, fence)
             .map_err(|why| format!("nowhere: {}, and {why}", placement::said(misses)))?;
-        placement::to_make(work, zoned, &offers.offers, &self.machines())
+        placement::to_make(work, rather_cuts, &offers.offers, &self.machines())
             .map_err(|offered| nothing_offered(misses, &offered, &offers.unanswered))
             .cloned()
     }
@@ -12568,12 +12570,12 @@ impl<S: Store> Shared<S> {
             .cloned()
             .collect();
         let machines = self.machines();
-        let zoned = rather_a_cutter(&asked);
-        if let Ok(offer) = placement::to_make(&asked.work, zoned, &free, &machines) {
+        let rather_cuts = rather_a_cutter(&asked);
+        if let Ok(offer) = placement::to_make(&asked.work, rather_cuts, &free, &machines) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;
         }
-        match placement::to_make(&asked.work, zoned, &offers, &machines) {
+        match placement::to_make(&asked.work, rather_cuts, &offers, &machines) {
             Ok(costs) => Err(format!(
                 "{nowhere}; and {} from {} would, but costs {} {} an hour, so say it may cost",
                 costs.shape, costs.provider, costs.costs.hourly, costs.costs.currency
