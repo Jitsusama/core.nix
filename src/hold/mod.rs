@@ -60,7 +60,7 @@ pub mod steering;
 pub mod title;
 pub mod turn;
 
-pub use fence::{fenced_in, say_fenced};
+pub use fence::{fenced_by, fenced_in, say_fenced};
 
 use std::fs;
 use std::io;
@@ -356,16 +356,30 @@ fn reached_in(reached: Option<&Path>, host: &str) -> bool {
 /// file.
 #[must_use]
 pub fn read_small(path: &Path) -> Option<String> {
-    use rustix::fs::{Mode, OFlags};
-    use std::io::Read as _;
-    // A pid and a word, or a host's name, with room to spare.
-    const SAID_MOST: u64 = 256;
-    let flags =
-        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
-    let file = fs::File::from(rustix::fs::open(path, flags, Mode::empty()).ok()?);
+    let file = open_small(path).ok()?;
     if !file.metadata().ok()?.is_file() {
         return None;
     }
+    said_small(file)
+}
+
+/// What stands at `path`, opened to be read as [`read_small`] reads.
+fn open_small(path: &Path) -> io::Result<fs::File> {
+    use rustix::fs::{Mode, OFlags};
+    let flags =
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    Ok(fs::File::from(rustix::fs::open(
+        path,
+        flags,
+        Mode::empty(),
+    )?))
+}
+
+/// The few bytes [`read_small`] takes of `file`.
+fn said_small(file: fs::File) -> Option<String> {
+    use std::io::Read as _;
+    // A pid and a word, or a host's name, with room to spare.
+    const SAID_MOST: u64 = 256;
     let mut said = String::new();
     file.take(SAID_MOST).read_to_string(&mut said).ok()?;
     Some(said)

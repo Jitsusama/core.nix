@@ -6,7 +6,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use super::{fenced, read_small};
+use super::{fenced, open_small, read_small, said_small};
 use crate::declared::Kind;
 
 /// Says the hold `id` in `dir` was started in the fence `kind`, for
@@ -68,4 +68,42 @@ fn forget_gone(dir: &Path) {
 #[must_use]
 pub fn fenced_in(dir: &Path, id: &str) -> Option<Kind> {
     serde_json::from_str(read_small(&fenced(dir, id))?.trim()).ok()
+}
+
+/// [`fenced_in`], taken only from a file that belongs to one of
+/// `trusted` and lets no other account write it, each judged of the
+/// file as it was opened to be read: so none put in its place between a
+/// look at it and the read is taken for the node's word.
+///
+/// # Errors
+///
+/// When what stands there is no such file, saying why.
+pub fn fenced_by(dir: &Path, id: &str, trusted: &[u32]) -> Result<Option<Kind>, String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let path = fenced(dir, id);
+    let file = match open_small(&path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("{} can't be opened: {error}", path.display())),
+    };
+    let about = file
+        .metadata()
+        .map_err(|error| format!("{} can't be looked at: {error}", path.display()))?;
+    if !about.is_file() {
+        return Err(format!("{} is no plain file", path.display()));
+    }
+    if !trusted.contains(&about.uid()) {
+        return Err(format!(
+            "{} belongs to account {}, which isn't trusted to say it",
+            path.display(),
+            about.uid()
+        ));
+    }
+    if about.mode() & 0o022 != 0 {
+        return Err(format!(
+            "{} may be written by others than its owner",
+            path.display()
+        ));
+    }
+    Ok(said_small(file).and_then(|said| serde_json::from_str(said.trim()).ok()))
 }
