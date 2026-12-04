@@ -3468,6 +3468,12 @@ impl Exchange {
                 // than ASKED_AT_ONCE asked; else it waits for its turn,
                 // asked again from its start then.
                 let lapsed = self.unanswered.remove(&file);
+                // An answer whether or not it finds a turn free, so the
+                // rest keep theirs while the other end sends its pieces.
+                let now = Instant::now();
+                if lapsed || self.wanted.contains_key(&file) {
+                    self.answered = Some(now);
+                }
                 if lapsed && self.asked_of(id) >= ASKED_AT_ONCE {
                     let queued = self.to_want.entry(id.to_owned()).or_default();
                     queued.insert(key.to_owned());
@@ -3476,9 +3482,7 @@ impl Exchange {
                 let stride = u64::try_from(body.len()).unwrap_or(u64::MAX);
                 let ahead = self.ahead_of(&file, (at, stride), lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
-                    let now = Instant::now();
                     self.wanted.insert(file, now);
-                    self.answered = Some(now);
                 }
                 Ok(asked_after(at, next, stride, ahead)
                     .take_while(|from| *from < len)
