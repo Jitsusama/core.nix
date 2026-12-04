@@ -433,6 +433,7 @@ impl<S: Store> Present<'_, S> {
             ));
         }
         let mut body = presence;
+        reads::latch(self.shared, self.pid, &body);
         if let Some(fields) = body.as_object_mut() {
             // What only the node, or a link, says of a presence. Its wake
             // names its hold, so a session's own word for it could claim
