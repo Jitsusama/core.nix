@@ -193,6 +193,7 @@ mod replay;
 mod running;
 mod sleep;
 mod standing;
+mod switching;
 #[cfg(test)]
 mod testing;
 mod there;
@@ -1223,7 +1224,11 @@ fn read_held(path: &Path) -> Result<Option<String>, String> {
 
 /// This same program, to run again (`program`).
 pub fn again() -> Command {
-    Command::new(program(Path::new("/proc/self/exe")))
+    let mut again = Command::new(program(Path::new("/proc/self/exe")));
+    if PAST.load(Ordering::Relaxed) {
+        again.env(PAST_HOLD.0, PAST_HOLD.1);
+    }
+    again
 }
 
 /// This same program's path: `proc_exe` where it is, as on Linux, which
@@ -1294,6 +1299,41 @@ fn fallbacks<'a>(
         .collect()
 }
 
+/// Marks a run, and every run it starts, as past a switch's hold.
+const PAST_HOLD: (&str, &str) = ("NIX_OFFLOAD_PAST_HOLD", "1");
+
+/// Waits out a switch's hold, `marker` (src/switching.rs), before this run
+/// packs or sends anything, unless it's sent first, which the switch's
+/// owner leaves out, or was started by a run already past it, which the
+/// switch waits for and which mustn't stall on its own part.
+fn switched_past(marker: &Path) {
+    if there::first() || env::var_os(PAST_HOLD.0).is_some_and(|value| value == PAST_HOLD.1) {
+        return;
+    }
+    let waited = switching::waits_out(marker, switching::EVERY, switching::STALE, |why| {
+        eprintln!(
+            "nix-offload: {why}, so this run waits until {} is gone; nothing is sent meanwhile",
+            marker.display()
+        );
+    });
+    match waited {
+        switching::Waited::Free => {}
+        switching::Waited::Lifted => eprintln!("nix-offload: the hold is lifted, so this run goes"),
+        switching::Waited::Stale(why) => eprintln!(
+            "nix-offload: {} says \"{why}\" but is over {} hours old, so it's taken as left \
+             behind and this run goes",
+            marker.display(),
+            switching::STALE.as_secs() / 3600
+        ),
+    }
+    // Each `there` this run starts again is marked past it (`again`), rather
+    // than this process's environment changed under any thread it runs.
+    PAST.store(true, Ordering::Relaxed);
+}
+
+/// Whether this run is past a switch's hold, so what it starts again is.
+static PAST: AtomicBool = AtomicBool::new(false);
+
 /// Who stands in for `dir`, the first pair in `fallbacks` naming it: a
 /// spill's lane is also a VM lane past the first, and its builds go back
 /// to the first lent builder, not to the first VM lane, so the spill's pair
@@ -1315,6 +1355,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
         println!("{}", there::TAKES.join("\n"));
         return Ok(());
     }
+    switched_past(&state().join("nix-offload/held"));
     let (waiting, arguments) = waiting_for(arguments);
     if let [first, rest @ ..] = arguments
         && first == "--changed"
