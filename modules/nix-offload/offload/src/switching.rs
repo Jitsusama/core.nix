@@ -35,6 +35,15 @@ pub enum Waited {
     Stale(String),
 }
 
+/// Why `marker` holds a run that waits for nothing (`--never-ask`), so it
+/// ends at once as untaken; none when no marker stands, or one older than
+/// `stale` does.
+pub fn holds(marker: &Path, stale: Duration) -> Option<String> {
+    standing(marker)
+        .filter(|(_, age)| *age < stale)
+        .map(|(why, _)| why)
+}
+
 /// Waits while `marker` stands and is younger than `stale`, looking again
 /// each `every`, and says why to `say` once, when it first finds one.
 pub fn waits_out(
@@ -60,22 +69,28 @@ pub fn waits_out(
 }
 
 /// What a standing marker says, its first line or a plain word when it's
-/// empty, and how old it is; none when there's no marker. A marker whose
-/// age can't be read counts as new, so it holds rather than being passed.
+/// empty, and how old it is; none when there's no marker. It's read as
+/// the lender's own hold is ([`crate::read_held`]): so far and no more,
+/// and never through a link or from what isn't a plain file, which a read
+/// could wait on for ever; such a marker, or one that can't be read, holds
+/// still, saying why. A marker whose age can't be read counts as new, so
+/// it holds rather than being passed.
 fn standing(marker: &Path) -> Option<(String, Duration)> {
-    let metadata = fs::metadata(marker).ok()?;
-    let age = metadata
-        .modified()
+    let why = match crate::read_held(marker) {
+        Ok(None) => return None,
+        Ok(Some(said)) => said
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or("a switch holds new runs")
+            .to_owned(),
+        Err(why) => format!("{why}, so it holds"),
+    };
+    let age = fs::symlink_metadata(marker)
+        .and_then(|metadata| metadata.modified())
         .ok()
         .and_then(|at| SystemTime::now().duration_since(at).ok())
         .unwrap_or_default();
-    let text = fs::read_to_string(marker).unwrap_or_default();
-    let why = text
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("a switch holds new runs")
-        .to_owned();
     Some((why, age))
 }
 
@@ -129,13 +144,51 @@ mod tests {
         let folder = tempfile::tempdir().expect("a temporary folder is made");
         let marker = folder.path().join("held");
         fs::write(&marker, "\n  a switch that died  \n").expect("the marker is written");
-        let waited = waits_out(&marker, QUICK, Duration::ZERO, |why| {
+        let three_hours_ago = SystemTime::now() - Duration::from_secs(3 * 60 * 60);
+        fs::File::options()
+            .write(true)
+            .open(&marker)
+            .and_then(|file| file.set_modified(three_hours_ago))
+            .expect("the marker is made three hours old");
+        assert_eq!(
+            holds(&marker, STALE),
+            None,
+            "a stale marker refuses nothing"
+        );
+        let waited = waits_out(&marker, QUICK, STALE, |why| {
             panic!("a stale marker holds nothing, so it isn't said as holding: {why}")
         });
         assert_eq!(
             waited,
             Waited::Stale("a switch that died".to_owned()),
             "a stale marker is passed, naming its first line that says anything"
+        );
+    }
+
+    #[test]
+    fn a_marker_holds_a_run_that_waits_for_nothing_saying_why() {
+        let folder = tempfile::tempdir().expect("a temporary folder is made");
+        let marker = folder.path().join("held");
+        assert_eq!(holds(&marker, STALE), None, "no marker holds nothing");
+        fs::write(&marker, "16V6F4's switch\n").expect("the marker is written");
+        assert_eq!(
+            holds(&marker, STALE).as_deref(),
+            Some("16V6F4's switch"),
+            "a fresh marker holds a run that waits for nothing, at once"
+        );
+    }
+
+    #[test]
+    fn a_marker_that_is_a_link_holds_without_being_read_through() {
+        let folder = tempfile::tempdir().expect("a temporary folder is made");
+        let elsewhere = folder.path().join("elsewhere");
+        fs::write(&elsewhere, "a line its owner didn't write\n").expect("the target is written");
+        let marker = folder.path().join("held");
+        std::os::unix::fs::symlink(&elsewhere, &marker).expect("the link is made");
+        let why = holds(&marker, STALE).expect("a link holds still");
+        assert!(
+            why.contains("isn't a plain file") && why.ends_with("so it holds"),
+            "a link is said as what it is, never read through: {why}"
         );
     }
 
