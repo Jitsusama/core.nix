@@ -335,7 +335,10 @@ pub struct PrefersIn {
     )]
     pub begins_in: Option<PathBuf>,
     /// What its session is told after its first words, as how to cut a
-    /// tree of its own there and keep its work.
+    /// tree of its own there and keep its work. Joined with the rest it
+    /// is told past the 4000 UTF-16 units a seed holds, it leaves the
+    /// seed out, its id with it, and the node's log says so of each
+    /// sprout it starts so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub told: Option<String>,
 }
@@ -2299,6 +2302,20 @@ mod tests {
             );
             assert_eq!(spoiled.basin.as_deref(), Some("pond"));
         }
+        // Told more than a sprout's seed holds, it is read whole, and said
+        // only of each sprout it unseeds, never on reading, since a
+        // declaration is read again each round and from other machines.
+        let long = "t".repeat(4001);
+        let rule = format!(r#"{{"folders": ["repo"], "prefers": ["cloud"], "told": "{long}"}}"#);
+        fs::write(&file, with(&format!("[{rule}]"))).expect("written");
+        let before = crate::lines::said().len();
+        let told = read(&file).expect("it reads").prefers_in[0].told.clone();
+        assert_eq!(told, Some(long), "a rule told long is read whole");
+        let said = crate::lines::said();
+        assert!(
+            !said[before..].iter().any(|line| line.contains("UTF-16")),
+            "and nothing said of its length: {said:?}"
+        );
         fs::write(&file, with(r#""repo""#)).expect("written");
         let spoiled = read(&file).expect("rules not in a list spoil only themselves");
         assert!(spoiled.prefers_in.is_empty() && spoiled.reach == ["internet"]);
