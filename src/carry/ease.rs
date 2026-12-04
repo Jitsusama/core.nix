@@ -3017,9 +3017,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             one_line("\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}"),
-            "\"\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}\"",
-            "a script's mark on its own letter, the joiner its half form is spelt with and \
-             an emoji's selector are kept as written"
+            "\"\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\\u{fe0f}\"",
+            "a script's mark on its own letter and the joiner its half form is spelt with \
+             are kept as written, and a selector that would widen its emoji is a code"
         );
         // #646's fifth look: what passes for a mark or an apostrophe.
         assert_eq!(
@@ -3058,8 +3058,11 @@ pub(super) mod tests {
 
     // #646's last look: the samples above can't show a later change, or a
     // new toolchain's tables, leaving one character raw that main coded.
+    // Beside a Latin letter that still holds, as Latin has no mark of its
+    // own; what is rawer than main beside a letter of a character's own
+    // script is swept further down.
     #[test]
-    fn no_character_goes_rawer_than_main_quoted_it() {
+    fn beside_a_latin_letter_no_character_goes_rawer_than_main_quoted_it() {
         // Between letters past ASCII, as forage keeps a joiner or a
         // selector only beside those.
         for each in (0..=0x0010_FFFF).filter_map(char::from_u32) {
@@ -3102,8 +3105,16 @@ pub(super) mod tests {
                 "Burmese's medial, its killer and its spacing vowel",
             ),
             (
-                "\u{2764}\u{FE0F} \u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}",
-                "an emoji's selector, its tone and its joiner",
+                "\u{9B0}\u{200D}\u{9CD}\u{9AF}",
+                "the joiner Bengali's ya-phala is spelt with, before its virama",
+            ),
+            (
+                "\u{1100}\u{1161}\u{11A8}",
+                "a Hangul syllable spelt in its parts",
+            ),
+            (
+                "\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB} \u{1F469}\u{FE0F}",
+                "an emoji's tone, its joiner and a selector on one already two cells wide",
             ),
         ] {
             assert_eq!(
@@ -3147,6 +3158,38 @@ pub(super) mod tests {
             "\"\u{3002}\\u{200c}\u{62E}; \u{645}\\u{200d}\u{645}; \u{3002}\\u{fe0f}\"",
             "a joiner where it spells nothing, and a selector on what is no emoji"
         );
+        // The council on #779: a mark of a letter's own script that isn't
+        // one its words are spelt with.
+        assert_eq!(
+            one_line("\u{430}\u{489}; \u{5D9}\u{59E}; \u{7F4}\u{7EB}; \u{AC00}\u{302E}"),
+            "\"\u{430}\\u{489}; \u{5D9}\\u{59e}; \u{7F4}\\u{7eb}; \u{AC00}\\u{302e}\"",
+            "a mark Unicode keeps out of identifiers, as one drawn round its letter, a \
+             scholar's accent drawn as two ticks or a tone on a letter drawn as a tick \
+             is, is written as its code on its own script's letter too"
+        );
+        assert_eq!(
+            one_line("\u{644}\u{637}\u{641}\u{627}\u{64B}"),
+            "\"\u{644}\u{637}\u{641}\u{627}\\u{64b}\"",
+            "Arabic's vowel marks are of no one script, so they are written as codes"
+        );
+        assert_eq!(
+            one_line("\u{1161}; x\u{1161}; \u{201D}\u{11A8}; x\u{A8FA}"),
+            r#""\u{1161}; x\u{1161}; \u{201d}\u{11a8}; x\u{a8fa}""#,
+            "a letter a terminal gives no cell, as a Hangul vowel or final apart from \
+             its syllable is, is drawn in the cell before it, so off a letter of its \
+             script it is written as its code"
+        );
+        assert_eq!(
+            one_line("\u{1F469}\u{1F3FD}\u{1F3FD}; \u{1F469}\u{FE0F}\u{1F3FD}; \u{2764}\u{FE0F}"),
+            "\"\u{1F469}\u{1F3FD}\\u{1f3fd}; \u{1F469}\u{FE0F}\\u{1f3fd}; \u{2764}\\u{fe0f}\"",
+            "an emoji keeps one selector or tone, and no selector that would widen it \
+             onto what follows"
+        );
+        assert_eq!(
+            one_line("\u{2764}\u{200D}\u{E9}; \u{1F469}\u{200C}\u{1F4BB}"),
+            "\"\u{2764}\\u{200d}\u{E9}; \u{1F469}\\u{200c}\u{1F4BB}\"",
+            "a joiner after an emoji joins only another, and a non-joiner none"
+        );
     }
 
     // #646's fourth round, C: a pile of marks draws over what is around
@@ -3157,6 +3200,17 @@ pub(super) mod tests {
             one_line("\u{928}\u{93C}\u{941}\u{902}\u{901}\u{947}"),
             "\"\u{928}\u{93C}\u{941}\u{902}\\u{901}\\u{947}\"",
             "three marks on a letter are kept, and those past them are written as codes"
+        );
+        assert_eq!(
+            one_line("\u{1019}\u{103C}\u{102D}\u{102F}\u{1037}"),
+            "\"\u{1019}\u{103C}\u{102D}\u{102F}\\u{1037}\"",
+            "a syllable that stacks a fourth, as Burmese's word for a town does, has it \
+             as a code"
+        );
+        assert_eq!(
+            one_line("\u{9B0}\u{9BC}\u{9C1}\u{981}\u{200D}\u{9CD}\u{9AF}"),
+            "\"\u{9B0}\u{9BC}\u{9C1}\u{981}\\u{200d}\\u{9cd}\u{9AF}\"",
+            "a joiner before a fourth mark spells nothing kept, so both are codes"
         );
     }
 
@@ -3187,6 +3241,20 @@ pub(super) mod tests {
             format!("\"{most}\u{915}\u{94D}\"..."),
             "a joiner left at the cut goes, as it would join nothing"
         );
+        let most = "x".repeat(MOST_OF_A_REFUSAL - 2);
+        assert_eq!(
+            one_line(&format!("{most}\u{1F469}\u{200D}\u{1F4BB}")),
+            format!("\"{most}\u{1F469}\"..."),
+            "so does one cut from the emoji it joined"
+        );
+        // The council on #779: a joiner was kept for a letter that then
+        // went as a code, so it stood raw against our backslash.
+        assert_eq!(
+            one_line("\u{D15}\u{D4D}\u{200D}\u{D4E}; \u{D15}\u{D4D}\u{200D}\u{D4E}\u{D15}"),
+            "\"\u{D15}\u{D4D}\\u{200d}\\u{d4e}; \u{D15}\u{D4D}\\u{200d}\u{D4E}\u{D15}\"",
+            "a joiner before a letter that itself joins on is written as its code, \
+             whether that letter is kept or not"
+        );
     }
 
     // The samples above are a few of over a million characters. What
@@ -3197,6 +3265,19 @@ pub(super) mod tests {
     #[test]
     fn nothing_of_a_peers_is_drawn_as_one_with_what_is_ours() {
         use unicode_segmentation::UnicodeSegmentation;
+        // A letter new to the toolchain's tables is printed as itself,
+        // while tables that don't know it yet can't say it joins.
+        let (major, minor, patch) = char::UNICODE_VERSION;
+        assert!(
+            (u64::from(major), u64::from(minor), u64::from(patch))
+                <= unicode_segmentation::UNICODE_VERSION,
+            "the toolchain reads Unicode {:?} and unicode-segmentation {:?}: a letter \
+             new since then that joins what follows it would be kept raw before our \
+             closing quote, so move the crate, or have refusal.rs code what it \
+             doesn't know",
+            char::UNICODE_VERSION,
+            unicode_segmentation::UNICODE_VERSION
+        );
         for each in (0..=0x0010_FFFF).filter_map(char::from_u32) {
             for said in [
                 format!("{each}"),
@@ -3216,8 +3297,94 @@ pub(super) mod tests {
                     !unicode_normalization::char::is_combining_mark(each) || !ours.contains(each),
                     "the mark {each:?} in {said:?} goes as {ours}, on no letter of its script"
                 );
+                assert_eq!(
+                    cell_of_ours(&ours),
+                    None,
+                    "{each:?} in {said:?} goes as {ours}, given no cell, after what is ours"
+                );
             }
         }
+    }
+
+    /// The first character of a peer's in `ours` that a terminal gives no
+    /// cell, straight after an ASCII one: it is drawn in that one's cell,
+    /// whatever Unicode's rules for a drawn character say of the two.
+    fn cell_of_ours(ours: &str) -> Option<char> {
+        let each: Vec<char> = ours.chars().collect();
+        each.windows(2)
+            .find(|pair| {
+                pair[0].is_ascii()
+                    && !pair[1].is_ascii()
+                    && unicode_width::UnicodeWidthChar::width(pair[1]) == Some(0)
+            })
+            .map(|pair| pair[1])
+    }
+
+    // The council on #779: the sweep above never puts a character after a
+    // letter of its own script, the one place this quoting keeps what
+    // main coded, and it asks the tables the code itself asks. Here each
+    // character follows a letter of its script, and what is rawer than
+    // main is judged by tables the code's joining isn't asked of: which
+    // marks Unicode lets an identifier hold, and a terminal's cells.
+    #[test]
+    fn only_a_scripts_own_spelling_marks_go_rawer_than_main_quoted_them() {
+        use unicode_normalization::char::is_combining_mark;
+        use unicode_script::{Script, UnicodeScript as _};
+        use unicode_security::GeneralSecurityProfile as _;
+        use unicode_segmentation::UnicodeSegmentation as _;
+        let every = || (0..=0x0010_FFFF).filter_map(char::from_u32);
+        let mut letters = std::collections::HashMap::new();
+        for each in every() {
+            let script = each.script();
+            if each.is_alphabetic()
+                && each.identifier_allowed()
+                && !is_combining_mark(each)
+                && unicode_width::UnicodeWidthChar::width(each).is_some_and(|cells| cells > 0)
+                && !matches!(script, Script::Common | Script::Inherited | Script::Unknown)
+            {
+                letters.entry(script).or_insert(each);
+            }
+        }
+        let mut rawer = 0;
+        for each in every() {
+            let Some(letter) = letters.get(&each.script()) else {
+                continue;
+            };
+            for said in [
+                format!("{letter}{each}"),
+                format!("x {letter}{each}{letter}"),
+            ] {
+                let ours = one_line(&said);
+                let joined = ours.graphemes(true).find(|drawn| {
+                    drawn.chars().count() > 1
+                        && !drawn.is_ascii()
+                        && drawn.chars().any(|part| part.is_ascii())
+                });
+                assert_eq!(
+                    joined, None,
+                    "{each:?} in {said:?} goes as {ours}, drawn as one with what is ours"
+                );
+                assert_eq!(
+                    cell_of_ours(&ours),
+                    None,
+                    "{each:?} in {said:?} goes as {ours}, given no cell, after what is ours"
+                );
+                let mains = format!("{:?}", crate::forage::one_line(&said));
+                if ours == mains || !ours.contains(each) {
+                    continue;
+                }
+                assert!(
+                    is_combining_mark(each) && each.identifier_allowed(),
+                    "{each:?} in {said:?} goes as {ours}, where main wrote {mains}, and \
+                     it is no mark its script's words are spelt with"
+                );
+                rawer += 1;
+            }
+        }
+        assert!(
+            rawer > 0,
+            "no mark was kept on a letter of its script, so this sweep proved nothing"
+        );
     }
 
     // #641 F20, #619 F25 and F37: the reason no carry goes holds the same
