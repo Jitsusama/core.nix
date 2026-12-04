@@ -217,13 +217,13 @@ pub struct Asking<'a> {
 fn waited_out(root: &Path, waits: &mut Waits, head: &str, why: &str, now: u64) -> bool {
     let since = *waits.entry(head.to_owned()).or_insert(now);
     if now.saturating_sub(since) < WAITS_FOR {
-        println!(
+        say!(
             "merge-net: {} waits for the next candidate: {why}",
             short(head)
         );
         return false;
     }
-    println!(
+    say!(
         "merge-net: {} steps off the train: it waited {} minutes, and still {why}",
         short(head),
         WAITS_FOR / 60
@@ -253,7 +253,7 @@ pub fn aboard(
         let asked = (asking.ask)(rider);
         match (boarding(&asked, &rider.head), asked) {
             (Boarding::Draft(why), _) => {
-                println!(
+                say!(
                     "merge-net: {} steps off the train: {why}",
                     short(&rider.head)
                 );
@@ -282,7 +282,7 @@ pub fn aboard(
                 }
             }
             _ => {
-                println!(
+                say!(
                     "merge-net: {} steps off the train: its pull request moved on or closed",
                     short(&rider.head)
                 );
