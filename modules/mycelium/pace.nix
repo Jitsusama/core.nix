@@ -45,12 +45,15 @@ in
   options.paceShares = {
     bytesPerMinute = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
-      default = 6000000;
+      default = 20000000;
       description = ''
         The most a node sends of the files it shares, over all its links,
         in a minute while Joel is at the machine or in a call, so a share
-        leaves the home line to him: about a tenth of its upload, as a
-        session backup's copy is paced. Null never paces a share. A Linux
+        leaves the home line to him: about a quarter of its upload. It
+        was a tenth, 6 MB, as a session backup's copy is paced, which
+        was sized for a few links: on 4 December 2026 a node shared it
+        between 36, and files asked of it went unanswered for two
+        minutes 304 times in ten. Null never paces a share. A Linux
         node takes a new pace at its next start, as a switch keeps it
         running; a Mac's starts again as it is switched.
       '';
