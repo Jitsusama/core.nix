@@ -193,6 +193,7 @@ mod replay;
 mod running;
 mod sleep;
 mod standing;
+mod switching;
 #[cfg(test)]
 mod testing;
 mod there;
@@ -1226,7 +1227,11 @@ fn read_held(path: &Path) -> Result<Option<String>, String> {
 
 /// This same program, to run again (`program`).
 pub fn again() -> Command {
-    Command::new(program(Path::new("/proc/self/exe")))
+    let mut again = Command::new(program(Path::new("/proc/self/exe")));
+    if PAST.load(Ordering::Relaxed) {
+        again.env(PAST_HOLD.0, PAST_HOLD.1);
+    }
+    again
 }
 
 /// This same program's path: `proc_exe` where it is, as on Linux, which
@@ -1297,6 +1302,65 @@ fn fallbacks<'a>(
         .collect()
 }
 
+/// Marks a run, and every run it starts, as past a switch's hold.
+const PAST_HOLD: (&str, &str) = ("NIX_OFFLOAD_PAST_HOLD", "1");
+
+/// Waits out a switch's hold, `marker` (src/switching.rs), before this run
+/// packs or sends anything, unless it's sent first, which the switch's
+/// owner leaves out, or was started by a run already past it, which the
+/// switch waits for and which mustn't stall on its own part. A run that
+/// `asks` for nothing (`--never-ask`) waits for nothing either: it ends at
+/// once, as untaken, as it would finding no builder standing.
+fn switched_past(marker: &Path, asks: bool) -> Result<(), Failure> {
+    let past_already = env::var_os(PAST_HOLD.0).is_some_and(|value| value == PAST_HOLD.1);
+    past_unless_exempt(marker, asks, there::first() || past_already)
+}
+
+/// [`switched_past`] once it's known whether the run is `exempt`: sent
+/// first, or started by a run already past the hold.
+fn past_unless_exempt(marker: &Path, asks: bool, exempt: bool) -> Result<(), Failure> {
+    if exempt {
+        return Ok(());
+    }
+    if !asks {
+        if let Some(why) = switching::holds(marker, switching::STALE) {
+            return Err(Failure::new(
+                Exit::TryAgain,
+                format!("{why}, and --never-ask waits for nothing, so nothing was sent"),
+            ));
+        }
+        past();
+        return Ok(());
+    }
+    let waited = switching::waits_out(marker, switching::EVERY, switching::STALE, |why| {
+        eprintln!(
+            "nix-offload: {why}, so this run waits until {} is gone; nothing is sent meanwhile",
+            marker.display()
+        );
+    });
+    match waited {
+        switching::Waited::Free => {}
+        switching::Waited::Lifted => eprintln!("nix-offload: the hold is lifted, so this run goes"),
+        switching::Waited::Stale(why) => eprintln!(
+            "nix-offload: {} says \"{why}\" but is over {} hours old, so it's taken as left \
+             behind and this run goes",
+            marker.display(),
+            switching::STALE.as_secs() / 3600
+        ),
+    }
+    past();
+    Ok(())
+}
+
+/// Marks each `there` this run starts again as past the hold (`again`),
+/// rather than changing this process's environment under any thread it runs.
+fn past() {
+    PAST.store(true, Ordering::Relaxed);
+}
+
+/// Whether this run is past a switch's hold, so what it starts again is.
+static PAST: AtomicBool = AtomicBool::new(false);
+
 /// Who stands in for `dir`, the first pair in `fallbacks` naming it: a
 /// spill's lane is also a VM lane past the first, and its builds go back
 /// to the first lent builder, not to the first VM lane, so the spill's pair
@@ -1319,6 +1383,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
         return Ok(());
     }
     let (waiting, arguments) = waiting_for(arguments);
+    switched_past(&state().join("nix-offload/held"), waiting.asks)?;
     if let [first, rest @ ..] = arguments
         && first == "--changed"
     {
@@ -5696,6 +5761,49 @@ mod tests {
             "with no /proc this program runs again as {named:?}, not its own file"
         );
         assert!(named.is_file(), "{named:?} isn't a file to run");
+    }
+
+    #[test]
+    fn a_run_that_waits_for_nothing_ends_untaken_at_a_switchs_hold() {
+        let folder = tempfile::tempdir().expect("a temporary folder is made");
+        let marker = folder.path().join("held");
+        fs::write(&marker, "a switch\n").expect("the marker is written");
+        let ended = switched_past(&marker, false).expect_err("a --never-ask run waits for nothing");
+        assert_eq!(
+            ended.code(),
+            Exit::TryAgain.code(),
+            "it ends untaken, as with no builder standing"
+        );
+    }
+
+    #[test]
+    fn a_run_sent_first_or_started_past_the_hold_goes_through_it() {
+        let folder = tempfile::tempdir().expect("a temporary folder is made");
+        let marker = folder.path().join("held");
+        fs::write(&marker, "a switch\n").expect("the marker is written");
+        assert!(
+            past_unless_exempt(&marker, false, true).is_ok(),
+            "an exempt run neither waits nor ends untaken"
+        );
+        assert!(
+            past_unless_exempt(&marker, false, false).is_err(),
+            "the same run, not exempt, is held"
+        );
+    }
+
+    #[test]
+    fn a_there_started_by_a_run_past_the_hold_is_marked_past_it() {
+        let marked = |command: &Command| {
+            command.get_envs().any(|(name, value)| {
+                name == PAST_HOLD.0 && value == Some(std::ffi::OsStr::new(PAST_HOLD.1))
+            })
+        };
+        let folder = tempfile::tempdir().expect("a temporary folder is made");
+        switched_past(&folder.path().join("held"), true).expect("no marker holds nothing");
+        assert!(
+            marked(&again()),
+            "a run past the hold marks what it starts again"
+        );
     }
 
     #[test]
