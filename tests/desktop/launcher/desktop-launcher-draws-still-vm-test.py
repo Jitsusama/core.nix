@@ -139,19 +139,26 @@ def test_a_closed_launcher_makes_nothing_of_the_machine_queue(desktop: Desktop) 
         desktop.as_account(f"rm -f {jobs}/queue.json; pkill -f 'title still-close[d]' || true")
 
 
+# How long, in seconds, the node waits after telling a watch of a change before it tells the
+# next (mycelium's PROTOCOL.md), taking together what came meanwhile.
+TOLD_APART = 1.0
+
+
 def test_an_open_launcher_takes_a_burst_of_changes_together(desktop: Desktop) -> None:
-    """Rewrite the machine queue's file 30 times in 3 s while the launcher is open.
+    """Rewrite the machine queue's file 120 times in 12 s while the launcher is open.
 
     Each change a source says joins the whole corpus again and searches what's shown, so 86 of
     Slack's answers, a tenth of a second apart just after a restart, held the open launcher a
     minute (2026-10-30). A burst is taken a refresh at a time, none sooner after the last than
-    a frame, and no more refreshes than changes heard. How long each waits by what the last
-    cost is held in modules/quickshell/tests/pacing.qml, and that the list keeps to those waits in
-    keeps-up.
+    a frame, and no more refreshes than changes heard. The node now takes most of it together
+    before the launcher hears it (TOLD_APART), so this shows a burst crossing the node still
+    reaches the open launcher and is drawn to its last change. How long each waits by what the
+    last cost, and that changes heard faster are taken together, is held in
+    modules/quickshell/tests/pacing.qml, and that the list keeps to those waits in keeps-up.
     """
     machine = desktop.machine
     jobs = "$XDG_RUNTIME_DIR/jobs"
-    writes = 30
+    writes = 120
 
     # Each write holds another job, so the queue's rows change and it says
     # so, and says how much is to spare, which its report names.
@@ -169,9 +176,10 @@ def test_an_open_launcher_takes_a_burst_of_changes_together(desktop: Desktop) ->
         spare = {"availableGib": at}
         return json.dumps({"v": 1, "heartbeat": 0.0, "machine": spare, "jobs": [job]})
 
-    # A tenth of a second apart, as Slack's answers came, so each is heard
-    # as a change of its own: written at once, a busy shell hears several
-    # as one, and there's nothing left to take together.
+    # A tenth of a second apart, as Slack's answers came. The node tells a
+    # watch a change no sooner than TOLD_APART after the last, so it takes
+    # about ten of these together before the launcher hears them; how the
+    # launcher takes together what comes faster is held in pacing.qml.
     burst = " && sleep 0.1 && ".join(
         f"echo '{lined(at)}' > {jobs}/.q && mv {jobs}/.q {jobs}/queue.json"
         for at in range(1, writes + 1)
@@ -192,10 +200,11 @@ def test_an_open_launcher_takes_a_burst_of_changes_together(desktop: Desktop) ->
         machine.wait_until_succeeds(desktop.in_session(last), timeout=dt.timedelta(seconds=10))
         heard = started_apart(desktop, since, "report[heard jobs ")
         refreshes = started_apart(desktop, since, "report[refreshed jobs]")
-        # The node tells a watch a change no sooner than a quarter second
-        # after the last (mycelium's PROTOCOL.md), so 3 s of writes are
-        # heard as about 12.
-        assert len(heard) >= writes // 4, f"only {len(heard)} changes heard, too few to tell"
+        # Told no sooner than TOLD_APART apart, 12 s of writes are heard as
+        # about 12; half of that still shows the burst reached the launcher
+        # as it went.
+        told = int(writes * 0.1 / TOLD_APART)
+        assert len(heard) >= told // 2, f"only {len(heard)} changes heard, too few to tell"
         # Each change waits on the last refresh, and those that came while
         # it waited are taken together, so there are never more refreshes
         # than changes heard. When each began is read from the shell's own
