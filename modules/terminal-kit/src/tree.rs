@@ -164,6 +164,14 @@ pub(crate) fn knows_flag(root: &Help, word: &str) -> bool {
         .any(|entry| flag_names(&entry.name).any(|name| name == word))
 }
 
+/// The options a usage line spells, as the `--raw` of `[--raw] ROW`: its
+/// words that open with a dash, the `--` that ends the options aside.
+pub(crate) fn spelt_flags(usage: &str) -> impl Iterator<Item = &str> {
+    usage
+        .split(|letter: char| !(letter.is_alphanumeric() || letter == '-'))
+        .filter(|word| word.starts_with('-') && word.chars().any(|letter| letter != '-'))
+}
+
 /// The first option among `args`, before any `--`, that the command's
 /// help says nothing of, and where it stands: none of `levels` declares
 /// it or spells it in a usage line, and no other level of the tree
@@ -179,11 +187,6 @@ pub(crate) fn untaken<'a>(
     levels: &[&Help],
     args: &'a [String],
 ) -> Option<(usize, &'a str)> {
-    let spelt = |usage: &str, flag: &str| {
-        usage
-            .split(|letter: char| !(letter.is_alphanumeric() || letter == '-'))
-            .any(|word| word == flag)
-    };
     let takes = |flag: &str| {
         levels.iter().any(|level| {
             let declared = level.options.iter();
@@ -193,7 +196,7 @@ pub(crate) fn untaken<'a>(
                 || level
                     .usage
                     .as_deref()
-                    .is_some_and(|usage| spelt(usage, flag))
+                    .is_some_and(|usage| spelt_flags(usage).any(|name| name == flag))
         })
     };
     let by_leaf = root.refuses == Refuses::KitByLeaf;
