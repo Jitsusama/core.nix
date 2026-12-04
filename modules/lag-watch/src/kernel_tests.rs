@@ -479,6 +479,10 @@ fn a_call_s_threads_count_only_while_one_carrying_it_is_read() {
     assert_eq!(labels, ["chrome", "niri"]);
 }
 
+/// How many times the stand-in's threads are read before its encoder is
+/// missed: each read is a listing of this process's `task/`.
+const STAND_IN_READS: usize = 50;
+
 // A stand-in for Tuple's daemon: this test's own process, whose thread
 // names itself as WebRTC's encoder does (prctl's PR_SET_NAME, which
 // std's thread names are set by), read from the kernel's own /proc.
@@ -500,7 +504,21 @@ fn a_stand_in_s_named_threads_are_read_from_the_kernel() {
         })
         .unwrap();
     go.recv().unwrap();
-    let found = seen(Path::new("/proc"), None, &root.join("tuple.service"));
+    // This process runs the other tests' threads beside it, and by the
+    // kernel's proc_task_readdir a thread exiting as `task/` is listed can
+    // end the listing early or skip the threads after it: on 4 December the
+    // merge train at 581326e1 missed the encoder once and found it on a
+    // rebuild. So it is read until found, up to `STAND_IN_READS` times.
+    let read_once = || seen(Path::new("/proc"), None, &root.join("tuple.service"));
+    let encoder_in = |found: &[Thread]| {
+        found
+            .iter()
+            .any(|t| t.label == "tuple" && t.name == "AudioEncoder")
+    };
+    let found = std::iter::repeat_with(read_once)
+        .take(STAND_IN_READS)
+        .find(|found| encoder_in(found))
+        .unwrap_or_default();
     let carrying = found
         .iter()
         .find(|t| t.label == "tuple" && t.name == "AudioEncoder")
