@@ -432,15 +432,14 @@ impl Lanes {
             }
             self.dropped = (straight.dropped, inside.dropped);
         }
-        // The nodes' floor comes off first, never past half the rate nor
-        // into what Joel needs on his two lanes; the three lanes share
-        // what it leaves.
+        let (beside, within) = (
+            straight.waiting(self.lately(self.pressed_at.0)),
+            inside.waiting(self.lately(self.pressed_at.1)),
+        );
+        // The nodes' floor comes off first (`nodes_taken`); the three
+        // lanes share what it leaves.
         let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
-        let nodes = seen
-            .nodes
-            .min(seen.rate / 2.0)
-            .min(seen.rate - joel_needs)
-            .max(0.0);
+        let nodes = nodes_taken(seen, beside || within);
         let rate = seen.rate - nodes;
         if rate <= 0.0 {
             self.share = None;
@@ -449,10 +448,6 @@ impl Lanes {
             self.due = 0.0;
             return Split::default();
         }
-        let (beside, within) = (
-            straight.waiting(self.lately(self.pressed_at.0)),
-            inside.waiting(self.lately(self.pressed_at.1)),
-        );
         // Waiting agents' quarter of the rate past the nodes leaves Joel
         // what he'd have with no nodes: all he needs up to three quarters
         // of the whole rate. With no nodes it is the whole quarter. Taken
@@ -622,6 +617,43 @@ impl Lanes {
 }
 
 /// What Joel needs on a lane past what he carried there, in kbit/s.
+/// What the split takes off `seen`'s rate for the nodes' floor, in
+/// kbit/s, with agents waiting or not, `waiting`: never past half the
+/// rate nor into what Joel needs on his two lanes, and less by what the
+/// model relay's least lane past his part in the VPN would lack of the
+/// room it leaves past his needs and agents' floor, as agents keep their
+/// quarter of what the nodes give back. Taken before the relay's, on 4
+/// December from 02:38 the nodes' relinks held their whole floor while
+/// the relay's calls went from a 2.1 s median to 5.5 to 7.9, since the
+/// VPN's own CAKE is held to its split and can't borrow what the nodes
+/// leave. A relay the room already holds moves nothing; the relay is
+/// counted up to `RELAY_MOST`, and never takes the nodes under
+/// `NODE_KEPT`.
+fn nodes_taken(seen: &Seen, waiting: bool) -> f64 {
+    let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
+    let first = seen
+        .nodes
+        .min(seen.rate / 2.0)
+        .min(seen.rate - joel_needs)
+        .max(0.0);
+    let past = seen.rate - first;
+    let (floor, past_agents) = if waiting {
+        let joel_whole = joel_needs.min(seen.rate * (1.0 - AGENTS_FLOOR));
+        let floor = (past * AGENTS_FLOOR).min(past - joel_whole).max(0.0);
+        (floor, 1.0 - AGENTS_FLOOR)
+    } else {
+        (0.0, 1.0)
+    };
+    let relay_past = (seen.relay_lane.min(RELAY_MOST) - need(seen.joel_vpn)).max(0.0);
+    let lacks = (relay_past - (past - floor - joel_needs).max(0.0)).max(0.0);
+    (first - lacks / past_agents).max(first.min(NODE_KEPT))
+}
+
+/// The least the relay's lane leaves the nodes' floor, in kbit/s, or their
+/// whole floor where it's less: on 29 November, held to about 1 Mbit/s,
+/// no run reached a cloud node.
+const NODE_KEPT: f64 = 1_500.0;
+
 fn need(carried: f64) -> f64 {
     carried * HEADROOM + JOEL_LEAST
 }
@@ -3631,6 +3663,107 @@ mod tests {
             "Joel got {} straight and {} inside of 5,800 and 2,200",
             both.joel,
             both.vpn
+        );
+    }
+
+    // On 4 December from 02:38 the nodes' relinks pressed their CAKE
+    // beside agents waiting on both lanes, with Joel asleep, and the
+    // relay's calls slowed from a 2.1 s median to 5.5 to 7.9. The relay's
+    // pressed lane of 5,000 now comes before the nodes' floor: the VPN
+    // gets it, and the nodes the 2,800 left past Joel's least, agents'
+    // quarter and the relay. Taken first, the nodes' 4,500 left the VPN
+    // about 4,500. A quiet relay leaves the nodes their whole floor.
+    #[test]
+    fn a_pressed_relay_comes_before_the_nodes_floor() {
+        let split = |relay_lane: f64| {
+            let relinking = Seen {
+                rate: 10_800.0,
+                nodes: 4_500.0,
+                relay_lane,
+                ..seen((0.0, 0.0), (waiting(4), waiting(30)))
+            };
+            Lanes::default().split(&relinking, 1.0)
+        };
+        let pressed = split(5_000.0);
+        assert!(
+            all_of(pressed, 10_800.0),
+            "the classes and the nodes don't add up to the rate: {pressed:?}"
+        );
+        assert!(
+            pressed.vpn >= 5_000.0 - 1.0,
+            "a relay pressed for 5,000 beside relinking nodes was given {:.0}: {pressed:?}",
+            pressed.vpn
+        );
+        assert!(
+            near(pressed.nodes, 2_800.0),
+            "the nodes kept {} beside a pressed relay, not 2,800",
+            pressed.nodes
+        );
+        let quiet = split(1_500.0);
+        assert!(
+            near(quiet.nodes, 4_500.0),
+            "a quiet relay took the nodes' floor down to {}",
+            quiet.nodes
+        );
+    }
+
+    // The classes and the nodes' floor together are the whole rate.
+    fn all_of(split: Split, rate: f64) -> bool {
+        near(split.joel + split.vpn + split.agents + split.nodes, rate)
+            && split.joel >= 0.0
+            && split.vpn >= 0.0
+            && split.agents >= 0.0
+            && split.nodes >= 0.0
+    }
+
+    // Beside the relay the nodes keep `NODE_KEPT`, over the 1 Mbit/s that
+    // on 29 November reached no cloud node: with Joel busy, the room past
+    // his needs holds nothing for the relay, and a relay asking past its
+    // most at 7,200 would have taken the nodes to none. With no agent
+    // waiting the room holds the relay's 5,000 at once, and the nodes keep
+    // their whole floor.
+    #[test]
+    fn the_relay_never_takes_the_nodes_under_what_they_keep() {
+        let split = |rate: f64, joel: (f64, f64), agents: (Agents, Agents), lane: f64| {
+            let relinking = Seen {
+                rate,
+                nodes: 4_500.0,
+                relay_lane: lane,
+                ..seen(joel, agents)
+            };
+            Lanes::default().split(&relinking, 1.0)
+        };
+        let both = (waiting(4), waiting(30));
+        let busy = split(10_800.0, (3_000.0, 0.0), both, 5_000.0);
+        assert!(
+            all_of(busy, 10_800.0) && near(busy.nodes, NODE_KEPT),
+            "beside Joel busy and a pressed relay the nodes kept {}: {busy:?}",
+            busy.nodes
+        );
+        assert!(
+            busy.joel >= need(3_000.0) - 1.0,
+            "Joel's 3,000 straight was given {} beside the relay",
+            busy.joel
+        );
+        let past_its_most = split(7_200.0, (0.0, 0.0), both, 9_000.0);
+        assert!(
+            all_of(past_its_most, 7_200.0) && near(past_its_most.nodes, NODE_KEPT),
+            "a relay past its most took the nodes to {}: {past_its_most:?}",
+            past_its_most.nodes
+        );
+        let none_waiting = split(
+            10_800.0,
+            (0.0, 0.0),
+            (Agents::default(), Agents::default()),
+            5_000.0,
+        );
+        assert!(
+            all_of(none_waiting, 10_800.0)
+                && near(none_waiting.nodes, 4_500.0)
+                && none_waiting.vpn >= 5_000.0 - 1.0,
+            "with no agent waiting the nodes kept {} and the VPN got {}",
+            none_waiting.nodes,
+            none_waiting.vpn
         );
     }
 
