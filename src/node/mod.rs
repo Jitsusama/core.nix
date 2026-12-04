@@ -8945,7 +8945,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|kept| Ok((kept, own_lines?)))
                 {
                     Ok((kept, own_lines)) => {
-                        let mut after = Easing::after(&kept, own_lines);
+                        let mut after = Easing::after(&kept, own_lines, eases.daily);
                         if parking.is_some() {
                             after.acts_on_sleep();
                         }
@@ -32364,6 +32364,7 @@ esac
             carries: false,
             sleeps: Some(parks.clone()),
             onto: std::collections::BTreeSet::new(),
+            daily: ease::DAILY,
         };
         let given = Given {
             eases: Some(eases),
@@ -32475,6 +32476,7 @@ esac
                 carries: false,
                 sleeps: None,
                 onto: std::collections::BTreeSet::new(),
+                daily: ease::DAILY,
             }),
             carries: dir.path().join("carries.jsonl"),
             processes: Processes::Folder(procs),
@@ -32502,6 +32504,7 @@ esac
                 carries: false,
                 sleeps: None,
                 onto: std::collections::BTreeSet::new(),
+                daily: ease::DAILY,
             }),
             carries: dir.path().join("carries.jsonl"),
             ..bare(dir.path().join("steer"), None)

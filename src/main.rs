@@ -3015,6 +3015,7 @@ impl EasesAsked {
             carries: self.eases_carry,
             sleeps: self.eases_sleep,
             onto: self.eases_onto.into_iter().collect(),
+            daily: carry::ease::DAILY,
         })
     }
 }
