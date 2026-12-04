@@ -2321,6 +2321,25 @@ mod tests {
             .put_own_presence("s-w", &said)
             .expect("the node's next");
 
+        // Our round on the change (F28): the one way past the refusal
+        // had no test while the node holds the session. A file naming
+        // that machine stands over it, as a link running apart from the
+        // node writes one, and that machine says it again.
+        let theirs = json!({"session": "s-w", "machine": "tern", "title": "tern's"});
+        write_over(&presence, "s-w", &theirs);
+        assert_eq!(
+            taken(),
+            Ok(()),
+            "the machine a held session's file names can't say it again"
+        );
+        folders
+            .put_own_presence("s-w", &said)
+            .expect_err("the node kept a session another machine's file stands over");
+        fs::remove_file(presence.join("s-w.json")).expect("gone");
+        folders
+            .put_own_presence("s-w", &said)
+            .expect("the node's next once that machine's is gone");
+
         // Once the node lets it go, it is any machine's to take.
         folders.remove_own_presence("s-w").expect("let go");
         assert_eq!(taken(), Ok(()), "a session let go is still held");

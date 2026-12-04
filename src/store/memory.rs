@@ -95,6 +95,9 @@ struct Held {
     /// leases folder does, until the test lets it go on, and what each
     /// read tells as it begins.
     holdings_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
+    /// What the next presence the node keeps as its own is refused as,
+    /// as a folder its account may not write refuses one.
+    own_refused: Option<io::ErrorKind>,
 }
 
 /// Shut while a test holds a store's reads, opened when it lets them go.
@@ -149,6 +152,31 @@ impl Memory {
     pub fn start_here(&self, session: &str, body: Value, lives: bool) {
         self.miss_start(session, body, lives);
         self.held().tell(&Change::Presence);
+    }
+
+    /// Stands `session` as `machine`'s, whatever holds it here, as a link
+    /// running apart from the node writes another machine's presence
+    /// over a session the node holds.
+    pub fn start_elsewhere(&self, session: &str, machine: &str, body: Value) {
+        let mut held = self.held();
+        held.presences.insert(
+            session.to_owned(),
+            Presence {
+                session: session.to_owned(),
+                body: Arc::new(body),
+                elsewhere: Some(machine.to_owned()),
+                lives: true,
+                unreachable_since: None,
+            },
+        );
+        held.tell(&Change::Presence);
+    }
+
+    /// Has the next presence the node keeps as its own be refused as
+    /// `kind`, as a folder its account may not write refuses one: that
+    /// says nothing of whose the session is.
+    pub fn refuse_own_presence(&self, kind: io::ErrorKind) {
+        self.held().own_refused = Some(kind);
     }
 
     /// Starts or ends a session of this machine's as `start_here` does,
@@ -729,6 +757,20 @@ impl Store for Memory {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "a session another process or machine holds",
+            ));
+        }
+        if let Some(kind) = held.own_refused.take() {
+            return Err(io::Error::new(kind, "the presence can't be written"));
+        }
+        // As the folders refuse one whose facts don't read, which only
+        // its state can make of what a worker says.
+        if body
+            .get("state")
+            .is_some_and(|state| !state.is_string() && !state.is_null())
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the presence doesn't read",
             ));
         }
         let mut body = body.clone();
