@@ -52,7 +52,7 @@ pub(super) fn keep(root: &Path, red: &Red<'_>, judged: &[(String, Blame)]) {
     let kept = fs::create_dir_all(&folder)
         .and_then(|()| fs::write(folder.join(red.candidate), format!("{line}\n")));
     if let Err(error) = kept {
-        println!(
+        say!(
             "merge-net: the excuse of {} couldn't be kept, so a recut of it runs again: {error}",
             short(red.candidate)
         );
@@ -83,7 +83,7 @@ pub(super) fn recent(checkout: &Path) -> Vec<String> {
 pub(super) fn record(checkout: &Path, candidate: &str) -> String {
     let (kept, said) = recorded(checkout, candidate);
     if let Some(said) = said {
-        println!("{said}");
+        say!("{said}");
     }
     kept
 }
