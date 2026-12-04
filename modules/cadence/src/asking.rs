@@ -23,10 +23,14 @@ use budgets::{budgeting, standing};
 pub const ANSWER_WITHIN: i64 = 20 * 60;
 /// How long the watcher may be gone before the orchestrator is asked.
 pub const DOWN_FOR: i64 = 10 * 60;
-/// How long a key is remembered from the last tick its target stood
-/// missed, so a target missed all day is said once, and how long a
-/// question waits unanswered before it's asked again.
+/// How long a key is remembered, so a target missed all day is said once:
+/// from its asking for a question unanswered, and from the last tick its
+/// alarm stood for one answered.
 const REMEMBER: i64 = 2 * 86_400;
+/// How long an answered alarm still standing stays quiet before it's asked
+/// again, so an answer saying why it can't be mended yet isn't asked for
+/// each two days, but one whose answerer has gone or forgotten comes back.
+const ASKED_AGAIN: i64 = 7 * 86_400;
 
 /// A question cadence asked, waiting on its answer.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -48,6 +52,9 @@ pub struct State {
     pub asked: BTreeMap<String, Asked>,
     #[serde(default)]
     pub seen: BTreeMap<String, i64>,
+    /// The last tick each alarm asked of stood, but a budget's.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stood: BTreeMap<String, i64>,
     #[serde(default)]
     pub escalated: BTreeMap<String, i64>,
     #[serde(default)]
@@ -250,17 +257,22 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
 /// from before it, and a level still standing would otherwise be told
 /// again on waking, after a weekend as after a night.
 ///
-/// Another alarm is remembered from the last tick it stood, as each that
-/// `stands` is seen again now, so one answered is asked once for as long
-/// as it stands, and a tick that couldn't read it, as when a node doesn't
-/// answer, doesn't clear it. From 2 to 4 December another machine's
-/// update failing on one build was asked of the switcher again each two
-/// days, though its answer said why it couldn't be mended yet and
-/// nothing had moved. A question left unanswered past `REMEMBER` is
-/// forgotten with its alarm's key, so an alarm nobody answers is asked
-/// again rather than kept quiet for as long as it stands.
+/// Another alarm answered is forgotten once it hasn't stood for
+/// `REMEMBER`, so a tick that couldn't read it, as when a node doesn't
+/// answer or an update is tried again, doesn't clear it, and once it was
+/// asked `ASKED_AGAIN` ago while it stands. From 2 to 4 December another
+/// machine's update failing on one build was asked of the switcher again
+/// each two days, though its answer said why it couldn't be mended yet
+/// and nothing had moved. One that comes back within `REMEMBER` of
+/// clearing isn't asked again until `ASKED_AGAIN`, as cadence can't tell
+/// a clearing from a read that failed. A question left unanswered past
+/// `REMEMBER` is forgotten with its alarm's key, so an alarm nobody
+/// answers is asked again as it was before.
 fn forget(s: &Snapshot, state: &mut State, stands: &BTreeSet<String>) {
     let keep = |at: &i64| s.now - *at < REMEMBER;
+    for key in stands.iter().filter(|key| !budgeting(key)) {
+        state.stood.insert(key.clone(), s.now);
+    }
     let unanswered: Vec<String> = state
         .asked
         .iter()
@@ -271,16 +283,17 @@ fn forget(s: &Snapshot, state: &mut State, stands: &BTreeSet<String>) {
         state.asked.remove(key);
         state.seen.remove(key);
     }
+    let stood = &state.stood;
     state.seen.retain(|key, at| {
         if budgeting(key) {
             budgets::rests(s, key, *at)
         } else {
-            if stands.contains(key) {
-                *at = s.now;
-            }
-            keep(at)
+            let asked = *at;
+            keep(stood.get(key).unwrap_or(&asked)) && s.now - asked < ASKED_AGAIN
         }
     });
+    let seen = &state.seen;
+    state.stood.retain(|key, _| seen.contains_key(key));
     state.escalated.retain(|_, at| keep(at));
 }
 
@@ -674,22 +687,29 @@ mod tests {
             .collect()
     }
 
-    /// From 2 to 4 December the work Mac's update failing on one build was
-    /// asked again each two days, though it was answered and nothing had
-    /// moved: an alarm answered is asked once while it stands, a tick that
-    /// doesn't read it doesn't clear it, and it's asked again only once it
-    /// has been gone longer than it's remembered and come back.
-    #[test]
-    fn an_alarm_answered_isnt_asked_again_while_it_stands() {
-        let mut state = State::default();
-        let asked = elsewhere(&tick(&failing_there(100_000), &mut state));
+    /// Another machine's failing, asked of the switcher at 100 000 and
+    /// answered five minutes on, by its key.
+    fn answered_there(state: &mut State) -> String {
+        let asked = elsewhere(&tick(&failing_there(100_000), state));
         assert_eq!(asked.len(), 1, "not asked: {asked:?}");
         let id = "1-CADENCE-1-ee";
         state.asked_as(&asked[0], id, 100_000, "failing", Some("SWITCH"));
         let mut s = failing_there(100_300);
         answered_by(&mut s, "SWITCH", id);
-        let asked = elsewhere(&tick(&s, &mut state));
-        assert!(asked.is_empty(), "asked as it was answered: {asked:?}");
+        let again = elsewhere(&tick(&s, state));
+        assert!(again.is_empty(), "asked as it was answered: {again:?}");
+        asked[0].clone()
+    }
+
+    /// From 2 to 4 December the work Mac's update failing on one build was
+    /// asked again each two days, though it was answered and nothing had
+    /// moved: an alarm answered is asked once while it stands, a tick that
+    /// doesn't read it doesn't clear it, and it's asked again once it has
+    /// been gone longer than it's remembered and come back.
+    #[test]
+    fn an_alarm_answered_isnt_asked_again_while_it_stands() {
+        let mut state = State::default();
+        let key = answered_there(&mut state);
         let later = 100_000 + REMEMBER + 300;
         for (now, case) in [
             (later, "on the tick past its memory"),
@@ -698,20 +718,46 @@ mod tests {
             let asked = elsewhere(&tick(&failing_there(now), &mut state));
             assert!(asked.is_empty(), "a failure standing asked again {case}");
         }
-        let asked = elsewhere(&tick(&calm(later + 600), &mut state));
-        assert!(asked.is_empty(), "asked as it went unread: {asked:?}");
+        tick(&calm(later + 600), &mut state);
+        assert!(state.seen.contains_key(&key), "forgotten as it went unread");
         let asked = elsewhere(&tick(&failing_there(later + 900), &mut state));
         assert!(
             asked.is_empty(),
             "a tick that didn't read the failure cleared it: {asked:?}"
         );
         let cleared = later + 900 + REMEMBER;
-        let asked = elsewhere(&tick(&calm(cleared), &mut state));
-        assert!(asked.is_empty(), "asked as it cleared: {asked:?}");
+        tick(&calm(cleared), &mut state);
+        assert!(
+            !state.seen.contains_key(&key) && !state.stood.contains_key(&key),
+            "remembered though gone two days"
+        );
         assert_eq!(
             elsewhere(&tick(&failing_there(cleared + 300), &mut state)).len(),
             1,
             "a failure come back after two days gone wasn't asked"
+        );
+    }
+
+    /// An answer saying why a failure can't be mended yet keeps it quiet a
+    /// week, not for good, so one whose answerer has gone comes back.
+    #[test]
+    fn an_alarm_answered_and_still_standing_is_asked_again_a_week_on() {
+        let mut state = State::default();
+        answered_there(&mut state);
+        for day in 1..7 {
+            let asked = elsewhere(&tick(&failing_there(100_000 + day * 86_400), &mut state));
+            assert!(asked.is_empty(), "asked again on day {day}: {asked:?}");
+        }
+        let asked = elsewhere(&tick(&failing_there(100_000 + ASKED_AGAIN), &mut state));
+        assert!(asked.is_empty(), "asked again before its week: {asked:?}");
+        assert_eq!(
+            elsewhere(&tick(
+                &failing_there(100_000 + ASKED_AGAIN + 300),
+                &mut state
+            ))
+            .len(),
+            1,
+            "a failure answered and standing a week wasn't asked again"
         );
     }
 
@@ -733,15 +779,14 @@ mod tests {
             let asked = elsewhere(&tick(&failing_there(now), &mut state));
             assert!(asked.is_empty(), "asked again at {now}: {asked:?}");
         }
-        assert_eq!(
-            elsewhere(&tick(&failing_there(100_000 + REMEMBER + 300), &mut state)).len(),
-            1,
-            "a failure nobody answered went quiet while it stood"
-        );
-        let asked = elsewhere(&tick(&failing_there(100_000 + REMEMBER + 600), &mut state));
         assert!(
-            asked.is_empty(),
-            "asked again on each tick once unanswered: {asked:?}"
+            !state.asked.contains_key(&asked[0]),
+            "a question forgotten unanswered still waits on its answer"
+        );
+        let again = elsewhere(&tick(&failing_there(100_000 + REMEMBER + 300), &mut state));
+        assert_eq!(
+            again, asked,
+            "a failure nobody answered went quiet while it stood"
         );
     }
 
