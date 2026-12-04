@@ -3560,7 +3560,7 @@ impl Exchange {
         body: Option<&[u8]>,
     ) -> io::Result<(Settled, Option<String>)> {
         if settled != Settled::Merge(Merge::Readme) || !self.settles() {
-            return Ok((settled, None));
+            return Ok((appended_settled(settled, quest, shared, body)?, None));
         }
         let ours = quest.read(shared)?.unwrap_or_default();
         let merged = readme::merged(
@@ -3571,7 +3571,10 @@ impl Exchange {
         );
         Ok(match merged {
             Some(merged) => (settled, Some(merged)),
-            None => (Settled::Beside, None),
+            None => (
+                appended_settled(Settled::Beside, quest, shared, body)?,
+                None,
+            ),
         })
     }
 
@@ -3647,29 +3650,28 @@ impl Exchange {
             Settled::Merge(merge) => {
                 let ours_text = quest.read(&shared)?.unwrap_or_default();
                 let ours_text = String::from_utf8_lossy(&ours_text);
-                let theirs_text = String::from_utf8_lossy(body.unwrap_or_default());
-                let merged = match merge {
-                    Merge::Journey => {
-                        journey::merged(held.ledger.journey.as_deref(), &ours_text, &theirs_text)
+                // A worker's is merged with no base, so it only adds
+                // entries and never takes one of this end's out.
+                let base = held.ledger.journey.as_deref().filter(|_| !self.worker);
+                let merged = merged_text(merge, (&ours_text, body), base, readme_merged.take())
+                    .map_err(|error| io::Error::other(format!("{key} of {id}: {error}")))?;
+                // A worker's that adds nothing is no change here: its
+                // entries in another order would be merged back and forth,
+                // each end keeping its own order and changing it once more.
+                if self.worker && merged == ours_text {
+                    None
+                } else {
+                    // Both ends' entries are kept, and so is this end's mode.
+                    let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
+                    if merge == Merge::Journey {
+                        held.ledger.journey = Some(merged.clone());
                     }
-                    Merge::Log => log::merged(&ours_text, &theirs_text),
-                    // Settled as merged only with its merge in hand
-                    // (`readme_settled`), so none is never written as
-                    // though both copies were seen.
-                    Merge::Readme => readme_merged.take().ok_or_else(|| {
-                        io::Error::other(format!("{key} of {id} settled as merged with no merge"))
-                    })?,
-                };
-                // Both ends' entries are kept, and so is this end's mode.
-                let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
-                if merge == Merge::Journey {
-                    held.ledger.journey = Some(merged.clone());
+                    Some(Entry {
+                        hash: Some(content(merged.as_bytes()).hash),
+                        version: joined.changed_on(&self.machine),
+                        seen: written.and_then(|written| lasting(written, clock())),
+                    })
                 }
-                Some(Entry {
-                    hash: Some(content(merged.as_bytes()).hash),
-                    version: joined.changed_on(&self.machine),
-                    seen: written.and_then(|written| lasting(written, clock())),
-                })
             }
             // Settling puts a copy beside only where both ends hold the
             // file, so a deletion never comes here; were one to, this
@@ -3761,8 +3763,11 @@ impl Exchange {
     /// `ledger` alone, never the version it sends: its file is taken only
     /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
-    /// holds none and the worker never held one of it. Anything else it
-    /// wrote is put beside this end's copy, never merged in or over it.
+    /// holds none and the worker never held one of it. Its journey written
+    /// apart is merged by entry, only adding its own ([`Merge::Journey`]);
+    /// anything else it wrote is put beside this end's copy, never merged
+    /// in or over it, unless it only appended to it
+    /// ([`Self::appended_settled`]).
     fn settled(
         &self,
         shared: &Shared,
@@ -3781,6 +3786,8 @@ impl Exchange {
             Settled::Keep
         } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
             Settled::Take
+        } else if is_journey(shared) && ours.hash.is_some() && theirs.hash.is_some() {
+            Settled::Merge(Merge::Journey)
         } else {
             Settled::Beside
         }
@@ -3908,8 +3915,55 @@ fn has_ended(readme: &str) -> bool {
         .any(|status| matches!(status.trim(), "concluded" | "retired"))
 }
 
+/// The text `merge` makes of this end's copy and the other end's, `ours`
+/// and `theirs`: a journey's against `base`, and a README's the one
+/// [`Exchange::readme_settled`] made, `readme`.
+fn merged_text(
+    merge: Merge,
+    (ours, theirs): (&str, Option<&[u8]>),
+    base: Option<&str>,
+    readme: Option<String>,
+) -> io::Result<String> {
+    let theirs = String::from_utf8_lossy(theirs.unwrap_or_default());
+    let theirs = theirs.as_ref();
+    Ok(match merge {
+        Merge::Journey => journey::merged(base, ours, theirs),
+        Merge::Log => log::merged(ours, theirs),
+        // Settled as merged only with its merge in hand (`readme_settled`),
+        // so none is never written as though both copies were seen.
+        Merge::Readme => {
+            readme.ok_or_else(|| io::Error::other("settled as merged with no merge"))?
+        }
+    })
+}
+
 fn is_journey(shared: &Shared) -> bool {
     shared.place == Place::Record && shared.path == "JOURNEY.md"
+}
+
+/// How a file settled to go beside settles where one end only appended to
+/// the other's, `body` the other end's: the longer is kept whole with no
+/// copy, since it holds all the shorter says. Anything else settles as
+/// it did.
+fn appended_settled(
+    settled: Settled,
+    quest: &Quest,
+    shared: &Shared,
+    body: Option<&[u8]>,
+) -> io::Result<Settled> {
+    let Some(theirs) = body.filter(|_| settled == Settled::Beside) else {
+        return Ok(settled);
+    };
+    let Some(ours) = quest.read(shared)? else {
+        return Ok(settled);
+    };
+    Ok(if theirs.starts_with(&ours) {
+        Settled::Take
+    } else if ours.starts_with(theirs) {
+        Settled::Keep
+    } else {
+        settled
+    })
 }
 
 /// Refuses sharing `quest` from here while `ledger` says its record waits
