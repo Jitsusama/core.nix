@@ -35,7 +35,10 @@ pub const SAYS_WITHIN: Duration = Duration::from_secs(5);
 /// How long a wait gives a linked machine to say it holds the quest
 /// before saying it hasn't. Its node takes the share up and answers in
 /// its own time, and a Mac at a load of 56 was past five seconds when it
-/// had only been slow, so a busy node is given half a minute.
+/// had only been slow, so a busy node is given half a minute. A wait
+/// told longer than [`WITHIN`] gives it the whole of that instead: a
+/// room's node seated beside twenty others took minutes to say, and
+/// whoever told the wait said how long one may take.
 pub const HOLDS_SAID_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long a wait gives the machine to hold the quest unless told.
@@ -209,7 +212,8 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// Waits, as long as `within`, for `quest`, shared from `machine`, to
 /// reach `to`, saying so within [`SAYS_WITHIN`] when no link reaches it,
 /// or within [`HOLDS_SAID_WITHIN`] when it doesn't say it took the quest
-/// up. The READMEs of the quests above it
+/// up, unless `within` is longer than [`WITHIN`], which is then waited
+/// whole. The READMEs of the quests above it
 /// are waited for only while the link serves them to `to`, so a worker,
 /// served the quest alone, holds it once it holds the quest's own files.
 pub fn reach(
@@ -282,9 +286,11 @@ pub fn reach(
         // A node that has never said it holds the quest, through a link
         // standing half a minute or by the bound, a short one included and
         // its link down then or not, hasn't taken it up, whatever it lacks.
+        // A bound told longer than the usual is waited whole.
         if theirs.is_none() {
             let standing = linked_since.map(|since| waited.saturating_sub(since));
-            if standing.is_some_and(|standing| standing >= HOLDS_SAID_WITHIN) {
+            let soon = within <= WITHIN;
+            if soon && standing.is_some_and(|standing| standing >= HOLDS_SAID_WITHIN) {
                 let why = format!(
                     "{to}'s node hasn't said it holds {quest} within {} s of its link: it \
                      may be too old to share one, or too busy to say yet",
@@ -866,8 +872,8 @@ mod tests {
                 }
             },
         };
-        let reached = reach(&places, QUEST, ("kestrel", "skiff"), within, &mut watching)
-            .expect("waited");
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), within, &mut watching).expect("waited");
         assert!(
             reached.held,
             "a node slow to say is waited on past its half minute: {reached:?}"
@@ -876,8 +882,14 @@ mod tests {
 
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = kestrel(dir.path());
-        let reached = reach(&places, QUEST, ("kestrel", "skiff"), within, &mut clock(true))
-            .expect("waited");
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            within,
+            &mut clock(true),
+        )
+        .expect("waited");
         assert_eq!(reached.reason, Some(Reason::NotShared), "{reached:?}");
         assert_eq!(
             reached.why.as_deref(),

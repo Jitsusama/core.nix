@@ -1595,7 +1595,8 @@ struct Sharing {
     /// `--within`.
     #[arg(long, requires = "to")]
     wait: bool,
-    /// How many seconds to wait at most.
+    /// How many seconds to wait at most. Past 120, a node slow
+    /// to say it holds the quest is given them all, not 30.
     #[arg(long, requires = "wait", default_value_t = 120)]
     within: u64,
     /// Gives the quest to `--to`, a worker, to write as well as read, so

@@ -1144,7 +1144,9 @@ reads it:
   link standing now has reached it for 30 seconds, a link that drops
   and comes back starting them again, or else at the bound, a link
   having reached it in its last 5 seconds, and `behind` when it says
-  it shares the quest but still lacks a file at the bound. An end
+  it shares the quest but still lacks a file at the bound. A `--within`
+  longer than 120 seconds is waited whole, with no 30 seconds: a busy
+  node, as a room's beside many others, may take minutes to say. An end
   older than `theirs` says it shares the quest but never that it took
   a file, so a wait for it ends `behind`. A look this machine's own
   node fails to answer neither ends a link standing nor shows one.
