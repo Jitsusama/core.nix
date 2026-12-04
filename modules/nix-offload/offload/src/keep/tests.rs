@@ -1,5 +1,6 @@
 //! The keeper's cases: what it takes, what it refuses, and that it never
-//! rewrites a record or removes one but as forget or age asks.
+//! rewrites a record or removes one but as forget, age or a full keeper
+//! asks.
 
 use super::*;
 
@@ -8,6 +9,7 @@ use std::thread;
 
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 const OTHER: &str = "89abcdef0123456789abcdef0123456789abcdef";
+const THIRD: &str = "fedcba9876543210fedcba9876543210fedcba98";
 
 fn keep(commit: &str, lines: &serde_json::Value) -> String {
     serde_json::json!({ "keep": commit, "lines": lines }).to_string()
@@ -86,21 +88,52 @@ fn a_record_only_grows_until_its_bound() {
 }
 
 #[test]
-fn a_full_keeper_takes_no_new_commit_but_adds_to_one_it_holds() {
+fn a_full_keeper_gives_the_least_lately_touched_records_place_to_a_new_commit() {
     let folder = tempfile::tempdir().unwrap();
     let keep = |commit: &str| Asked::Keep(At::new(commit, None).unwrap(), vec!["{}".to_owned()]);
-    answer_holding(folder.path(), &keep(COMMIT), 1).unwrap();
-    let refused = answer_holding(folder.path(), &keep(OTHER), 1);
-    assert!(
-        refused
-            .as_ref()
-            .is_err_and(|why| why.contains("holds 1 records")),
-        "a new commit past the most was taken: {refused:?}"
-    );
+    answer_holding(folder.path(), &keep(COMMIT), 2).unwrap();
+    answer_holding(folder.path(), &keep(OTHER), 2).unwrap();
+    let day_ago = SystemTime::now() - Duration::from_hours(24);
+    File::options()
+        .write(true)
+        .open(folder.path().join(OTHER))
+        .and_then(|other| other.set_modified(day_ago))
+        .unwrap();
     assert_eq!(
-        answer_holding(folder.path(), &keep(COMMIT), 1),
+        answer_holding(folder.path(), &keep(COMMIT), 2),
         Ok(()),
         "a commit it holds was refused more lines"
+    );
+    assert!(
+        folder.path().join(OTHER).exists(),
+        "more lines for a commit it holds made room it didn't need"
+    );
+    assert_eq!(
+        answer_holding(folder.path(), &keep(THIRD), 2),
+        Ok(()),
+        "a new commit past the most was refused"
+    );
+    let held = |commit: &str| folder.path().join(commit).exists();
+    assert_eq!(
+        (held(COMMIT), held(OTHER), held(THIRD)),
+        (true, false, true),
+        "the record touched least lately wasn't the one given up"
+    );
+}
+
+#[test]
+fn a_full_keeper_refusing_a_new_commit_gives_up_no_record_for_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let keep = |commit: &str, line: String| Asked::Keep(At::new(commit, None).unwrap(), vec![line]);
+    answer_holding(folder.path(), &keep(COMMIT, "{}".to_owned()), 1).unwrap();
+    let past = usize::try_from(RECORD_AT_MOST).unwrap() + 1;
+    assert!(
+        answer_holding(folder.path(), &keep(OTHER, "x".repeat(past)), 1).is_err(),
+        "a record past its bound was kept"
+    );
+    assert!(
+        folder.path().join(COMMIT).exists(),
+        "a keep it refused still gave up a record"
     );
 }
 

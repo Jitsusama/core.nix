@@ -9,11 +9,12 @@
 //! ask: to add lines to a commit's record, which the keeper checks and
 //! appends whole, never rewriting one already there, or to forget one
 //! commit's record (`nix-offload passed forget COMMIT`), which is how one is
-//! built again. A record untouched for 30 days ages out; nothing else
-//! removes one.
+//! built again. A record untouched for 30 days ages out, and a keeper at
+//! its most records gives the least lately touched one's place to a new
+//! commit; nothing else removes one.
 //!
 //! The account can reach the socket, so what one asks is bounded: a line
-//! of at most 64 KiB, a record of at most 16 MiB, 20,000 records, and five
+//! of at most 64 KiB, a record of at most 16 MiB, 50,000 records, and five
 //! seconds to say it all. Idle for a minute, the
 //! keeper ends, and its socket starts it again when it's next asked.
 
@@ -46,8 +47,13 @@ const LINE_AT_MOST: usize = 64 * 1024;
 const RECORD_AT_MOST: u64 = 16 * 1024 * 1024;
 
 /// The most commits it keeps a record for, so an asker looping over
-/// commits can't fill the disk a record at a time.
-const RECORDS_AT_MOST: usize = 20_000;
+/// commits can't grow the folder without end; a byte bound would hold the
+/// disk better than this count does. It was 20,000 until 4
+/// December, below the 30 days' worth that ageing leaves, about 1,000 a
+/// day: at 03:11 it filled, and every gate that passed after kept nothing
+/// until 454 records were forgotten by hand. Ageing is the usual bound
+/// now, and this one the rare.
+const RECORDS_AT_MOST: usize = 50_000;
 
 /// How long a record stays untouched before it ages out.
 const KEPT_FOR: Duration = Duration::from_hours(30 * 24);
@@ -128,8 +134,8 @@ pub fn answer(folder: &Path, asked: &Asked) -> Result<(), String> {
     answer_holding(folder, asked, RECORDS_AT_MOST)
 }
 
-/// Do what was asked in `folder`, taking no new commit once it holds
-/// `most` records.
+/// Do what was asked in `folder`, making room for a new commit once it
+/// holds `most` records by removing the least lately touched one.
 fn answer_holding(folder: &Path, asked: &Asked, most: usize) -> Result<(), String> {
     match asked {
         Asked::Forget(at) => match fs::remove_file(folder.join(&at.commit)) {
@@ -143,11 +149,12 @@ fn answer_holding(folder: &Path, asked: &Asked, most: usize) -> Result<(), Strin
                 .fold(String::new(), |text, line| text + line + "\n");
             let had = fs::metadata(&file).map_or(0, |kept| kept.len());
             let holds = || fs::read_dir(folder).map_or(0, Iterator::count);
-            if !file.exists() && holds() >= most {
-                return Err(format!("the keeper holds {most} records already"));
-            }
+            // Checked before room is made, so a refused keep costs no record.
             if had + text.len() as u64 > RECORD_AT_MOST {
                 return Err(format!("{} would pass {RECORD_AT_MOST} bytes", at.short()));
+            }
+            if !file.exists() && holds() >= most {
+                make_room(folder)?;
             }
             fs::OpenOptions::new()
                 .create(true)
@@ -156,6 +163,30 @@ fn answer_holding(folder: &Path, asked: &Asked, most: usize) -> Result<(), Strin
                 .and_then(|mut opened| opened.write_all(text.as_bytes()))
                 .map_err(|error| error.to_string())
         }
+    }
+}
+
+/// Remove the record in `folder` touched least lately, so a new commit's
+/// pass is kept rather than refused: a refused one runs its gate again,
+/// while the one removed is the record least likely to be asked for.
+fn make_room(folder: &Path) -> Result<(), String> {
+    let oldest = fs::read_dir(folder)
+        .map_err(|error| error.to_string())?
+        .flatten()
+        .filter(|entry| At::new(&entry.file_name().to_string_lossy(), None).is_some())
+        .filter_map(|entry| {
+            let touched = entry.metadata().and_then(|kept| kept.modified()).ok()?;
+            Some((touched, entry.path()))
+        })
+        .min();
+    match oldest {
+        Some((_, path)) => {
+            // Said in the keeper's journal, so an asker clearing live
+            // passes is seen.
+            eprintln!("made room by removing {}", path.display());
+            fs::remove_file(path).map_err(|error| error.to_string())
+        }
+        None => Err("the keeper is full of what it doesn't keep".to_owned()),
     }
 }
 
