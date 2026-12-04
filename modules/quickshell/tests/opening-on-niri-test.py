@@ -2638,10 +2638,12 @@ def test_tab_on_a_piece_with_one_way_in_opens_no_step(shell: Shell) -> None:
     Marked as a setting, a way into a place held its own act, so Tab stepped into a list of one,
     led by an act that closed the card (#8012's round). A row with nothing under it opens no
     step (Joel, 2026-11-11: "if they have nothing under them, we shouldn't open a submenu for
-    them"), so the find's Tab is its next row, and Now is still all that's held.
+    them"), so Now is still all that's held. Tab there shows nothing, so Up follows it, and
+    keys are taken in order: once Up has moved off AI spend, Tab was taken before it.
     """
     with on_ai_spend(shell):
         shell.send_key("tab")
+        shell.send_key("up")
         shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") != "AI spend")
         held = shell.showing()["held"]
     assert held == ["now"], f"Tab on AI spend stepped into it: {held}"
