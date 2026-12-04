@@ -471,6 +471,11 @@ mod tests {
             read += 1;
         }
         assert_eq!(read, MOST_ASKED, "the one asked past the most is let go");
+        let said = crate::lines::said();
+        assert!(
+            matches!(said.as_slice(), [line] if line.starts_with("the link to skiff was asked")),
+            "the one line said of it names the link: {said:?}"
+        );
         outbox.ask(wanted("a", 0));
         assert_eq!(
             given(&mut outbox),
@@ -714,8 +719,69 @@ mod tests {
             );
             tokio::task::yield_now().await;
         }
-        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        tokio::time::advance(Duration::from_secs(3 * 60)).await;
+        assert_eq!(
+            given(&mut outbox),
+            None,
+            "all four bytes that went are waited out"
+        );
+        tokio::time::advance(Duration::from_secs(2 * 60)).await;
         assert_eq!(given(&mut outbox), Some(Next::Goes(piece("a", 4, "efgh"))));
+    }
+
+    // Round council-20261204T200358558-000013: a file that went with an
+    // ask while its pace was still being asked was left to that ask to
+    // count, so where the pace never answered it went uncounted, by the
+    // door beside the one just closed.
+    #[tokio::test(start_paused = true)]
+    async fn a_file_gone_with_an_ask_while_its_pace_never_answered_is_counted() {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_test, ended) = std::sync::mpsc::channel();
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let person = NeverAnswers { asked, ended };
+        let mut outbox = Outbox::new(Some(Arc::new(Pace::new(rates, Box::new(person)))), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        assert_eq!(given(&mut outbox), None, "the piece waits on its pace");
+        asking
+            .recv_timeout(GUARD)
+            .expect("the pace asks after the person");
+        // An ask comes behind it, so it goes at once, its pace still
+        // being asked.
+        outbox.keep(update(1));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(piece("a", 0, "abcd"))));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(update(1))));
+
+        // Past the time that ask may be out, the pieces after are asked
+        // of the pace, which answers them from what it has counted.
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        outbox.keep(piece("a", 4, "efgh"));
+        outbox.keep(piece("a", 8, "ijkl"));
+        assert_eq!(
+            given_once_answered(&mut outbox).await,
+            Next::Goes(piece("a", 4, "efgh"))
+        );
+        let guard = std::time::Instant::now() + GUARD;
+        while !matches!(outbox.first, First::Goes(_)) {
+            assert_eq!(given(&mut outbox), None, "the last piece waits on its pace");
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never said how long the last piece waits"
+            );
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        assert_eq!(
+            given(&mut outbox),
+            None,
+            "the piece that went with the ask is counted, so the last waits it out too"
+        );
+        tokio::time::advance(Duration::from_secs(4 * 60)).await;
+        assert_eq!(given(&mut outbox), Some(Next::Goes(piece("a", 8, "ijkl"))));
     }
 
     // Round judge-20261204T190917618-000012: nothing failed were a pace

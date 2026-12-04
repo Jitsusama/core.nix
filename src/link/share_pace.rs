@@ -1001,8 +1001,65 @@ mod tests {
         assert_eq!(asked.load(Ordering::SeqCst), 0, "and nobody is asked after");
     }
 
-    // The same round: the link counting them is one whose ask has been out
-    // too long, by when the line is kept the person's.
+    // Round council-20261204T200358558-000013: both tests of bytes
+    // counted unasked had the person there, as a pace begins, so a count
+    // that always took them as there would have passed.
+    #[test]
+    fn bytes_counted_unasked_go_at_the_away_rate_where_the_person_was_last_away() {
+        let (pace, _here, asked) = told(false, Some(12 * RATE));
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        // A minute's worth at the away rate goes on the second's worth
+        // two seconds earned, and the next waits out the rest of it.
+        assert_eq!(
+            (
+                pace.owed_unasked_at(12 * RATE, at(2)),
+                pace.owed_unasked_at(1, at(2))
+            ),
+            (Duration::ZERO, at(59)),
+            "bytes counted unasked go on the last answer, which was away"
+        );
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "only the first send asked");
+    }
+
+    // The same round: nothing held the pace to what its notes say of an
+    // ask that comes back after its link counted the bytes unasked.
+    #[test]
+    fn bytes_counted_unasked_are_counted_again_should_their_ask_come_back() {
+        use std::sync::mpsc;
+        let (asked, asking) = mpsc::channel();
+        let (answer, answering) = mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(presence)));
+        let stuck = thread::spawn({
+            let pace = Arc::clone(&pace);
+            move || pace.owed_at(RATE, at(0))
+        });
+        asking.recv().expect("the send asks");
+        // Sixteen seconds on its link counts the minute's worth unasked,
+        // on the second's worth the pace holds at most.
+        assert_eq!(pace.owed_unasked_at(RATE, at(16)), Duration::ZERO);
+        answer.send(true).expect("the link waits on its answer");
+        assert_eq!(
+            stuck.join().expect("the link that asked"),
+            at(59),
+            "the ask come back counts the bytes again, behind their first count"
+        );
+        assert_eq!(
+            pace.owed_unasked_at(1, at(16)),
+            at(119),
+            "and the send after waits both counts out"
+        );
+    }
+
+    // The same round as the first: the link counting them is one whose ask
+    // has been out too long, by when the line is kept the person's.
     #[test]
     fn bytes_counted_unasked_while_an_ask_is_out_too_long_go_at_the_persons_rate() {
         use std::sync::mpsc;
