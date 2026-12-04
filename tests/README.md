@@ -67,6 +67,11 @@ The rest of the tests sit beside the code they prove, in `src/`.
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
   join there ends, once the node says the session has, or on Ctrl+C
+- `roomed.rs`: a session with no node socket, as on a room, reading
+  the realm's sessions, machines, balance and placement through the
+  worker socket its node named to it; its cells of this machine alone
+  where that socket refuses it the realm's; and another realm than the
+  one it was told never asked of that socket
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
