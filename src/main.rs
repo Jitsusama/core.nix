@@ -31,6 +31,7 @@ use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
 use mycelium::link::membership::{Membership, Proven, Realm};
 use mycelium::link::refused::Refusals;
+use mycelium::link::share_pace;
 use mycelium::placement::{Need, Work};
 use mycelium::record::Intent;
 use mycelium::share::exchange::Places;
@@ -1131,6 +1132,14 @@ struct Node {
     /// follow its words, and the first line it prints answers the ask.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     secret_asks_with: Option<Words>,
+    /// A JSON file saying how fast this machine's links together send
+    /// quests' files while the person is at it, such as
+    /// `{"bytesPerMinute": 6000000, "afterSeconds": 600, "mark": PATH,
+    /// "seen": PATH, "call": [WORDS]}`, as `mycelium::link::share_pace`
+    /// says; read once as the node starts. Unnamed, shares go as fast as
+    /// each link takes them.
+    #[arg(long, value_name = "FILE")]
+    pace_shares: Option<PathBuf>,
 }
 
 /// A command's words, as a flag gives them in JSON.
@@ -1147,6 +1156,22 @@ fn words_of(said: &str) -> Result<Words, String> {
         return Err("a command names its program first".to_owned());
     }
     Ok(words)
+}
+
+/// Has every link of this node send quests' files at the pace `file`
+/// says while the person is at the machine, and says so.
+fn pace_shares(file: &Path) -> io::Result<()> {
+    let settings = share_pace::Settings::read(file)?;
+    let per_minute = settings.bytes_per_minute;
+    let pace = share_pace::Pace::new(per_minute, Box::new(settings.presence()));
+    if share_pace::give(pace) {
+        tell!(
+            "mycelium: shares go at most {per_minute} bytes a minute while the person is at \
+             the machine, as {} says",
+            file.display()
+        );
+    }
+    Ok(())
 }
 
 /// A machines file of builders to dial, as `--builders` gives it.
@@ -2989,6 +3014,9 @@ fn feeds_to(given: &[String]) -> io::Result<Option<mycelium::lend::lender::feeds
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     started_with_what_its_unit_said(&node)?;
     raise_open_files();
+    if let Some(file) = &node.pace_shares {
+        pace_shares(file)?;
+    }
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state);
     let (socket, former) = node_sockets(&realm, named);

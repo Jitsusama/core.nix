@@ -59,6 +59,7 @@ mod paced;
 mod patch;
 pub mod refused;
 mod runs;
+pub mod share_pace;
 mod started;
 pub mod starts;
 pub mod steers;
@@ -3844,6 +3845,7 @@ impl<S: Store> End<S> {
         match says {
             Ok(says) => {
                 for say in says {
+                    self.wait_on_pace(&say, &mut keeping, writing).await?;
                     send(writing, &Frame::Share(say)).await?;
                 }
             }
@@ -3854,6 +3856,37 @@ impl<S: Store> End<S> {
             ),
         }
         Ok(())
+    }
+
+    /// Waits as the node's pace has a file's bytes wait while the person
+    /// is at the machine, saying this machine each keep meanwhile so the
+    /// other end doesn't take the link as gone ([`share_pace`]). Nothing
+    /// waits where no pace was given or `say` carries no file.
+    async fn wait_on_pace(
+        &mut self,
+        say: &Say,
+        keeping: &mut tokio::time::Interval,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let bytes = share_pace::carried(say);
+        let Some(pace) = share_pace::given().filter(|_| bytes > 0) else {
+            return Ok(());
+        };
+        // The pace may ask the call program, which can take seconds.
+        let owed = tokio::task::spawn_blocking(move || pace.owed(bytes))
+            .await
+            .map_err(io::Error::other)?;
+        if owed.is_zero() {
+            return Ok(());
+        }
+        let waited = tokio::time::sleep(owed);
+        tokio::pin!(waited);
+        loop {
+            tokio::select! {
+                () = &mut waited => return Ok(()),
+                _ = keeping.tick() => self.send_machine(writing).await?,
+            }
+        }
     }
 
     /// Keeps what this link has sent so far in the store, for health to
