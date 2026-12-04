@@ -8158,6 +8158,92 @@ mod tests {
         assert!(protocol.contains(&written), "PROTOCOL.md says: {written}");
     }
 
+    // On 4 December a room given a quest only to read took 343 MB of its
+    // handover at 9 MB a minute, the whole uplink, most of it one 218 MB
+    // tar under two names that no carry had put there. A worker is sent
+    // no scratch file past the largest it may send home but one a carry's
+    // done file beside it names, which a session there needs to start.
+    // One withheld is said once, and sent once a carry names it.
+    #[test]
+    fn a_worker_is_sent_a_large_scratch_file_only_once_a_carry_names_it() {
+        const BUNDLE: &str = "tree.bundle";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        let handover = handover.join("skiff");
+        fs::create_dir_all(&handover).expect("made");
+        fs::write(handover.join("note.md"), "small\n").expect("written");
+        // Of a length with nothing written, as nothing reads what it holds.
+        fs::File::create(handover.join(BUNDLE))
+            .expect("made")
+            .set_len(WORKER_LARGEST + 1)
+            .expect("sized");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
+        let looked = |near: &mut Exchange| -> BTreeSet<String> {
+            near.watch.hear_anything();
+            let says = near.look().expect("skiff looks");
+            let held = says.into_iter().filter_map(|say| match say {
+                Say::Holds { quest, files } if quest == QUEST => Some(files),
+                _ => None,
+            });
+            held.flat_map(BTreeMap::into_keys).collect()
+        };
+        let asked = |near: &mut Exchange| {
+            near.hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: key(BUNDLE),
+                at: Some(0),
+            })
+            .expect("skiff hears it asked")
+        };
+
+        let before = crate::lines::said().len();
+        let said = looked(&mut near);
+        assert!(
+            said.contains(&key("note.md")),
+            "a small one is said: {said:?}"
+        );
+        assert!(
+            !said.contains(&key(BUNDLE)),
+            "but not a large one no carry names: {said:?}"
+        );
+        assert!(asked(&mut near).is_empty(), "nor is it sent when asked");
+        let lines = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(BUNDLE))
+            .count();
+        assert_eq!(lines, 1, "and the log is told so once");
+
+        let done = format!(
+            r#"{{"session":"one","quest":"{QUEST}","cwd":"~","trees":[{{"bundle":"{BUNDLE}"}}]}}"#
+        );
+        fs::write(handover.join("one.done.json"), done).expect("written");
+        let said = looked(&mut near);
+        assert!(
+            said.contains(&key(BUNDLE)),
+            "it is said once a carry's done file names it: {said:?}"
+        );
+        assert!(
+            matches!(asked(&mut near).as_slice(), [Say::Piece { .. }]),
+            "and sent when asked"
+        );
+    }
+
+    #[test]
+    fn what_is_written_of_a_workers_largest_scratch_file_is_what_the_node_holds() {
+        let protocol = include_str!("../../PROTOCOL.md");
+        let protocol = protocol.split_whitespace().collect::<Vec<_>>().join(" ");
+        let written = format!(
+            "A worker is sent no scratch file over {} MiB",
+            WORKER_LARGEST >> 20
+        );
+        assert!(protocol.contains(&written), "PROTOCOL.md says: {written}");
+    }
+
     #[test]
     fn a_long_sessions_file_is_named_but_one_past_the_largest_is_refused() {
         let skiff = Machine::new("skiff");

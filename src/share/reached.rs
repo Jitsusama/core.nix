@@ -924,6 +924,62 @@ mod tests {
         assert!((reached.waited - 10.0).abs() < f64::EPSILON, "{reached:?}");
     }
 
+    /// A worker is never sent a large scratch file no carry names, so a
+    /// wait for it that counted one would read behind for as long as it
+    /// was let: it counts none, and says which it left out and the size
+    /// past which it does. A machine that is no worker is sent it, and
+    /// waited for.
+    #[test]
+    fn a_wait_for_a_worker_counts_no_large_file_it_is_never_sent() {
+        const LARGE: &str = "scratch/handover/kestrel/dump.tar";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        // Of a length with nothing written, past the 16 MiB a worker's is.
+        fs::File::create(places.scratch.join(QUEST).join("handover/kestrel/dump.tar"))
+            .expect("made")
+            .set_len((16 << 20) + 1)
+            .expect("sized");
+        let mut to_worker = clock(true);
+        to_worker.worker = true;
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            Duration::from_secs(10),
+            &mut to_worker,
+        )
+        .expect("waited");
+        assert!(reached.held, "held without it: {reached:?}");
+        assert_eq!((reached.files, reached.holding), (2, 2), "{reached:?}");
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert_eq!(line["withheld"], serde_json::json!([LARGE]), "{line}");
+        assert_eq!(line["larger_than"], serde_json::json!(16 << 20), "{line}");
+
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            Duration::from_secs(10),
+            &mut clock(true),
+        )
+        .expect("waited");
+        assert_eq!(reached.reason, Some(Reason::Behind), "{reached:?}");
+        assert_eq!(
+            reached.lacking,
+            [LARGE],
+            "a machine of the person's is sent it"
+        );
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert!(
+            line.get("withheld").is_none(),
+            "and nothing is left out: {line}"
+        );
+    }
+
     #[test]
     fn a_machine_behind_past_the_bound_says_what_it_lacks() {
         let dir = tempfile::tempdir().expect("a temporary folder");
