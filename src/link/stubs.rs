@@ -68,12 +68,14 @@ pub struct Told {
 /// on any machine, this one's own and `there`'s included, is left off its
 /// stub, so a stub never stands for a name another holds where it lands;
 /// one left with none is told by its id alone, which is its own. Any past
-/// [`MOST_FROM`] of its machine or [`MOST`] in all is left unsaid: those
+/// [`MOST_FROM`] of its machine or [`MOST`] in all is left unsaid. Those
+/// of machines that are no worker go first, told before or new, since a
+/// worker heard of them before it heard of any other worker's and many
+/// rooms shouldn't crowd them out: one new at a cap takes the place of
+/// another worker's, which then ends at the far end. Among each, those
 /// `told_before` says `there` was told keep their place first, so one
-/// new can't take it and end a living session at the far end, then those
-/// of machines that are no worker, which a worker was told before any
-/// other worker's were and many rooms shouldn't crowd out, and the rest
-/// go in the order of their ids.
+/// new of the same kind can't take it and end a living session there,
+/// and the rest go in the order of their ids.
 pub fn told(
     presences: &[Presence],
     there: &str,
@@ -91,8 +93,8 @@ pub fn told(
         })
         .collect();
     sorted.sort_by(|one, other| {
-        (one.0, one.1)
-            .cmp(&(other.0, other.1))
+        (one.1, one.0)
+            .cmp(&(other.1, other.0))
             .then_with(|| one.3.session.cmp(&other.3.session))
     });
     let mut told = Told::default();

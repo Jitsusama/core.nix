@@ -855,12 +855,15 @@ Three seams shape a link:
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
   machine or 256 in all is left unsaid, said once in the node's log
-  with which cap: those the link was told already keep their place
-  first, so a new one never ends a living one at the far end, and then
-  those of machines that are no worker, so many rooms never crowd a
-  laptop's lanes out of what a room is told. Every link to a worker
+  with which cap. Those of machines that are no worker go first, so
+  many rooms never crowd a laptop's lanes out of what a room is told:
+  a laptop's new lane at a cap takes the place of another worker's,
+  which the far end then sees end. Among each kind, those the link
+  was told already keep their place first, so a new one of that kind
+  never ends a living one at the far end. Every link to a worker
   hears who lives on the machines that aren't and on the other
-  workers, up to those caps, whatever its sessions read. A session a link ends, a stub
+  workers, up to those caps, whatever its sessions read. A session a
+  link ends, a stub
   or not, has its presence file removed and is kept for a week in the
   node's claims folder as `<machine>.gone`, one JSON object written
   whole, keyed by session id: `{"<session>": {"at": MILLIS, "presence":
