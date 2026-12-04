@@ -679,7 +679,9 @@ const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
 /// `command`, a sprout's ([`command`]), telling its session `more` after
 /// its first words, and in its seed's `told` where it has a seed, since
 /// a harness given a seed writes the session's first words from the seed
-/// alone (WCJQSG 82b4bfb1); its words stay as asked.
+/// alone (WCJQSG 82b4bfb1); its words stay as asked. A `told` that would
+/// run past [`SEED_MOST`] stays as it was, said on the node's log, so the
+/// seed is never one a session drops whole.
 fn tell_too(command: &mut [String], more: &str) {
     if let Some(first) = command.iter_mut().find(|word| word.starts_with(FIRST_TEXT)) {
         first.push(' ');
@@ -697,6 +699,14 @@ fn tell_too(command: &mut [String], more: &str) {
             Some(told) if !told.is_empty() => format!("{told} {more}"),
             _ => more.to_owned(),
         };
+        if too_long(&told) {
+            said!(
+                "a sprout's telling is left out of its seed, {} UTF-16 units, past the {SEED_MOST} \
+                 a session reads, so only its first words say it",
+                told.encode_utf16().count()
+            );
+            return;
+        }
         data.insert("told".to_owned(), told.into());
         *word = format!("{SEED_VARIABLE}={}", serde_json::Value::Object(data));
     }
@@ -1298,12 +1308,7 @@ pub fn start(
     id: &str,
 ) -> Sprouted {
     let Seeded { data, left_out } = seeded(seed, from, id);
-    let mut told = first_words(seed, from);
-    if let Some(note) = note {
-        told.push(' ');
-        told.push_str(note);
-    }
-    let start = Start {
+    let mut start = Start {
         title: None,
         owner: None,
         work: Work {
@@ -1319,11 +1324,14 @@ pub fn start(
         },
         folder,
         strict: true,
-        command: command(&told, data.as_deref()),
+        command: command(&first_words(seed, from), data.as_deref()),
         may_cost: false,
         carries: false,
         once: None,
     };
+    if let Some(note) = note {
+        tell_too(&mut start.command, note);
+    }
     Sprouted {
         start,
         left_out: LeftOut {
