@@ -1434,6 +1434,10 @@ mod tests {
             "fuck, thanks for reverting my work",
             "oh fuck, thanks for checking, but you broke main",
             "you broke main. oh fuck, thanks for checking",
+            "it scared the shit out of them",
+            "looks like the bot read some of that shit in main",
+            "having fixed targets will be a pain in the ass",
+            "fuck, thanks, still checking that",
         ] {
             assert!(
                 kinds(hurt, AT, &[]).contains(&"swore"),
@@ -1635,6 +1639,7 @@ mod tests {
             "come on, i need you to deploy the latest to staging",
             "deploy the latest to staging, how many times",
             "dude, seriously, deploy the latest to staging",
+            "hey dude, deploy the latest to staging",
         ] {
             assert!(
                 alike("deploy the latest to staging", again) > ALIKE,
