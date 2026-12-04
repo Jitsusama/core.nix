@@ -1934,6 +1934,7 @@ fn more_than(
                 first: Some(waits),
                 second: there::Pressures::of_second(&second),
                 first_slots_full: false,
+                second_slot_free: None,
             });
             if there::to_second(Some(waits), &second) {
                 eprintln!(
@@ -1950,6 +1951,7 @@ fn more_than(
                 first: None,
                 second: there::Pressures::of_second(&second),
                 first_slots_full: false,
+                second_slot_free: None,
             });
             if there::to_second(None, &second) {
                 eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
@@ -1961,16 +1963,21 @@ fn more_than(
         // there waits for one (`there::slots_spill`).
         Some(waits) if there::full_slots(&stands, scratch, "ssh").is_some() => {
             let second = second();
+            // Kept as read, so the journal tells a stay from a spill.
+            let mut second_slot_free = None;
+            let spills = there::slots_spill(&second, || {
+                let free =
+                    standing(more).is_some_and(|store| there::free_slot(&store, scratch, "ssh"));
+                second_slot_free = Some(free);
+                free
+            });
             let read = Some(there::Pressures {
                 first: Some(waits),
                 second: there::Pressures::of_second(&second),
                 first_slots_full: true,
+                second_slot_free,
             });
-            let second_slots_full = || {
-                standing(more)
-                    .is_some_and(|store| there::full_slots(&store, scratch, "ssh").is_some())
-            };
-            if there::slots_spill(&second, second_slots_full) {
+            if spills {
                 eprintln!(
                     "nix-offload: the lent builder runs as many builds as it takes at once, so \
                      this goes to a second"
@@ -1986,6 +1993,7 @@ fn more_than(
                 first: Some(waits),
                 second: None,
                 first_slots_full: false,
+                second_slot_free: None,
             }),
         ),
     }

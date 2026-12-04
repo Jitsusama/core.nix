@@ -6678,19 +6678,32 @@ fn a_build_goes_to_a_second_builder_while_the_firsts_slots_are_full() {
             serde_json::from_str(journal.lines().last().unwrap()).unwrap();
         (built.join(" "), last["pressures"].clone())
     };
+    let by_slots = |free: bool| {
+        serde_json::json!({
+            "first": 10.0,
+            "second": 5.0,
+            "first_slots_full": true,
+            "second_slot_free": free,
+        })
+    };
     let (built, read) = built_on("3 16\n");
     assert_eq!(built, "nix-offload-more", "the second has a slot free");
     assert_eq!(
         read,
-        serde_json::json!({ "first": 10.0, "second": 5.0, "first_slots_full": true }),
+        by_slots(true),
         "a spill by slots is journalled as one"
     );
     let (built, read) = built_on("16 16\n");
     assert_eq!(built, "nix-offload", "the second's slots are taken too");
+    assert_eq!(read, by_slots(false), "what it stayed by is journalled");
+    // A second whose slots can't be read shows no free one, so the build
+    // stays on the first rather than go where it may wait as long.
+    let (built, read) = built_on("");
+    assert_eq!(built, "nix-offload", "the second's slots weren't read");
     assert_eq!(
         read,
-        serde_json::json!({ "first": 10.0, "second": 5.0, "first_slots_full": true }),
-        "what it stayed by is journalled"
+        by_slots(false),
+        "an unread second is journalled as no free slot"
     );
 }
 

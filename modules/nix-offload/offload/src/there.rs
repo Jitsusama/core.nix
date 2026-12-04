@@ -4627,15 +4627,13 @@ pub fn to_second(first: Option<f64>, second: &Second) -> bool {
 /// stood idle. One unlent is asked for, so the run that finds the first's
 /// slots taken may wait for it to stand, as one finding its CPUs full
 /// does. One standing goes while its CPUs have room and, read only then,
-/// `second_slots_full` says it has a slot free too: a second whose slots
-/// are taken would make the build wait there instead. One that can't be
-/// read keeps the build on the first.
-pub fn slots_spill(second: &Second, second_slots_full: impl FnOnce() -> bool) -> bool {
+/// `second_slot_free` says it has a slot free too: a second whose slots
+/// are taken would make the build wait there instead. One whose CPUs or
+/// slots can't be read keeps the build on the first.
+pub fn slots_spill(second: &Second, second_slot_free: impl FnOnce() -> bool) -> bool {
     match second {
         Second::Unlent => true,
-        Second::Stands(second) => {
-            second.is_some_and(|second| second < FULL) && !second_slots_full()
-        }
+        Second::Stands(second) => second.is_some_and(|second| second < FULL) && second_slot_free(),
     }
 }
 
@@ -4656,7 +4654,8 @@ pub fn both_full(first: Option<f64>, second: &Second) -> bool {
 /// while the first has room, or couldn't be. A first whose CPUs had room
 /// but whose slots were all taken is marked so, since a run it sent to
 /// the second at a pressure under [`FULL`] went by its slots, not by
-/// these.
+/// these, and the second's slots, where they were read then, are kept
+/// too, so a stay on the first is told apart from a spill.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pressures {
     /// The first lent builder's.
@@ -4666,6 +4665,10 @@ pub struct Pressures {
     pub second: Option<f64>,
     /// Whether the first ran as many builds as it takes at once.
     pub first_slots_full: bool,
+    /// Whether the second was read with a slot free, read only once the
+    /// first's slots are full and the second's CPUs have room: false too
+    /// when its slots couldn't be read.
+    pub second_slot_free: Option<bool>,
 }
 
 impl Pressures {
@@ -4703,6 +4706,32 @@ pub fn slots_full(printed: &str) -> bool {
         (words.next(), words.next()),
         (Some(Ok(running)), Some(Ok(most))) if most > 0 && running >= most
     )
+}
+
+/// Whether a builder's slots, as [`SLOTS_READ`] printed them, have one
+/// free: fewer builds than its `max-jobs`, or a `max-jobs` of none. Slots
+/// that can't be read have none, so a second whose read failed takes no
+/// build from a first it can't be shown to beat.
+pub fn slot_free(printed: &str) -> bool {
+    let mut words = printed.split_whitespace().map(str::parse::<u32>);
+    matches!(
+        (words.next(), words.next()),
+        (Some(Ok(running)), Some(Ok(most))) if most == 0 || running < most
+    )
+}
+
+/// Whether the builder a store names has a slot free, read there, as
+/// [`slot_free`] judges it; false when it can't be read.
+pub fn free_slot(store: &str, scratch: &Path, ssh: &str) -> bool {
+    let Some(builder) = store.lines().next().and_then(|line| builder(line.trim())) else {
+        return false;
+    };
+    let reading = Sending {
+        command: SLOTS_READ.to_owned(),
+        bundle: None,
+    };
+    printed_on(&builder, &reading, scratch, ssh)
+        .is_ok_and(|(ran, printed)| ran.status == 0 && slot_free(&printed))
 }
 
 /// The host of the builder a store names when it runs as many builds as
@@ -6715,12 +6744,16 @@ pub fn note(
         first,
         second,
         first_slots_full,
+        second_slot_free,
     }) = pressures
     {
         line["pressures"] = serde_json::json!({ "first": first, "second": second });
         // Only when set, so a line chosen by CPU alone reads as it always has.
         if first_slots_full {
             line["pressures"]["first_slots_full"] = true.into();
+        }
+        if let Some(free) = second_slot_free {
+            line["pressures"]["second_slot_free"] = free.into();
         }
     }
     // One write of the whole line: `writeln!` on a file writes each piece
@@ -11368,6 +11401,11 @@ mod tests {
         assert!(!slots_full("4 0\n"), "a max-jobs of none is no bound");
         assert!(!slots_full("4 \n"), "a max-jobs unread is no full one");
         assert!(!slots_full(""), "nothing printed is no full one");
+        assert!(slot_free("31 32\n"), "one free slot is room");
+        assert!(slot_free("4 0\n"), "a max-jobs of none bounds nothing");
+        assert!(!slot_free("32 32\n"), "as many as it runs at once has none");
+        assert!(!slot_free("4 \n"), "a max-jobs unread shows no free slot");
+        assert!(!slot_free(""), "nothing printed shows no free slot");
     }
 
     #[test]
@@ -11522,12 +11560,12 @@ mod tests {
             "none stands, so one is asked for"
         );
         assert!(
-            slots_spill(&Second::Stands(Some(FULL - 1.0)), || false),
+            slots_spill(&Second::Stands(Some(FULL - 1.0)), || true),
             "one standing with CPUs and a slot to spare takes it"
         );
         assert!(
-            !slots_spill(&Second::Stands(Some(FULL - 1.0)), || true),
-            "one with CPUs to spare but every slot taken keeps nothing better"
+            !slots_spill(&Second::Stands(Some(FULL - 1.0)), || false),
+            "one with CPUs to spare but no slot shown free keeps nothing better"
         );
         assert!(
             !slots_spill(&Second::Stands(Some(FULL)), unread),
