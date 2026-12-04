@@ -2154,12 +2154,19 @@ mod tests {
             );
         }
         // However many groups aren't names, a read says them in one line.
-        let (_, said) =
-            ceiling_read(r#"{"cpu": 28, "io_full_from": [{"g": "zq7"}, {"g": "zq7"}, 7]}"#);
+        let (_, said) = ceiling_read(
+            r#"{"cpu": 28, "io_full": 1, "io_full_from": [{"g": "zq7"}, {"g": "zq7"}, 7]}"#,
+        );
         assert!(
             said.len() == 1 && said[0].contains("zq7"),
             "one line: {said:?}"
         );
+        // A ceiling with no disk part says nothing of its groups, in any
+        // shape, since they matter to no part.
+        for groups in [r#"[1, ""]"#, r#""agents.slice""#] {
+            let (_, said) = ceiling_read(&format!(r#"{{"cpu": 28, "io_full_from": {groups}}}"#));
+            assert!(said.is_empty(), "groups of {groups} say nothing: {said:?}");
+        }
     }
 
     #[test]

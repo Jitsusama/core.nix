@@ -1799,25 +1799,49 @@ mod tests {
         let home = tempfile::tempdir().expect("a temporary folder");
         let sources = disks_stalling(home.path());
         let io_with = |lively: &str| io_full_declaring(&sources, lively);
+        let file = sources
+            .declared
+            .as_deref()
+            .expect("declared")
+            .display()
+            .to_string();
+        // With no disk part its groups aren't read: the minute is the machine's.
+        assert_eq!(
+            io_with(r#"{"cpu": 28, "io_full_from": ["agents.slice"]}"#),
+            Some(8.5),
+            "the machine's minute, its groups mattering to no part"
+        );
         std::fs::remove_file(sources.procs.join("pressure").join("io")).expect("removed");
+        let before = crate::lines::said().len();
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["agents.slice", "gone.slice"]}"#),
             Some(2.2),
             "the worst of what says one where the machine says none"
         );
+        let said = crate::lines::said();
+        assert!(
+            said[before..]
+                .iter()
+                .any(|line| line.contains("\"gone.slice\"")
+                    && !line.contains("machine's disks are read beside")),
+            "a misspelt group isn't said to read the machine's when it says none"
+        );
         // Where no group it names reads and the machine says none either,
-        // the part holds nothing, and its line says so.
+        // the part holds nothing, and its line says so once, naming its file.
         let before = crate::lines::said().len();
         assert_eq!(
             io_with(r#"{"cpu": 28, "io_full": 1, "io_full_from": ["gone.slice"]}"#),
             None,
             "no minute at all"
         );
+        let said = crate::lines::said();
+        let nothing: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains("\"gone.slice\"") && line.contains("says none either"))
+            .collect();
         assert!(
-            crate::lines::said()[before..]
-                .iter()
-                .any(|line| line.contains("\"gone.slice\"") && line.contains("says none either")),
-            "said as holding nothing here, not as reading the machine's"
+            nothing.len() == 1 && nothing[0].starts_with(&format!("{file}: ")),
+            "said once as holding nothing, naming its file: {nothing:?}"
         );
         // As is one whose groups aren't names at all.
         let before = crate::lines::said().len();
@@ -1826,12 +1850,14 @@ mod tests {
             None,
             "no minute from groups that aren't names"
         );
+        let said = crate::lines::said();
+        let nothing: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains("is a name") && line.contains("holds nothing"))
+            .collect();
         assert!(
-            crate::lines::said()[before..]
-                .iter()
-                .any(|line| line.contains("holds nothing")),
-            "said as holding nothing: {:?}",
-            &crate::lines::said()[before..]
+            nothing.len() == 1 && nothing[0].starts_with(&format!("{file}: ")),
+            "said once as holding nothing, naming its file: {nothing:?}"
         );
         // A ceiling with no disk part says nothing of the groups it names.
         let before = crate::lines::said().len();
