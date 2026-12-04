@@ -35810,10 +35810,6 @@ esac
             within[cut_at + 1].starts_with("sprout-") && within[cut_at + 2] == "areas/rows",
             "naming a tree of its own and its zone: {within:?}"
         );
-        // Held alike but for its holder's id, another start differs
-        // only in the tree it names, so no two share one.
-        let another = words(zoned(Some("areas/rows"))).await;
-        assert_ne!(another, cutting, "each start names a tree of its own");
         let own = cutting.iter().position(|word| word == "--").map_or_else(
             || panic!("its own command: {cutting:?}"),
             |at| &cutting[at + 1..],
@@ -35837,6 +35833,10 @@ esac
             );
             assert_eq!(words, before, "{why} begins as ever");
         }
+        // Held alike but for its holder's id, another start differs
+        // only in the tree it names, so no two share one.
+        let another = words(zoned(Some("areas/rows"))).await;
+        assert_ne!(another, cutting, "each start names a tree of its own");
     }
 
     // Where pi fences itself no launcher runs a start, so it runs as the
