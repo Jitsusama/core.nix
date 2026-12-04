@@ -3,8 +3,11 @@
 //! node, rather than writing the mesh's folders, which would let them say
 //! anything as anyone. The node answers only that account, keeps each
 //! presence under its own process, and judges every message before it is
-//! kept, so a worker reaches its own quest and peers by address and
-//! steers nothing. Its starts are a lane sprouted below the hold it runs
+//! kept, so a worker says to a peer by address or to a group of the
+//! mesh's, never the machine's, a whole kind named alone or the
+//! receptors' network, hears the groups its presence lists and what
+//! the machine's says, and steers nothing.
+//! Its starts are a lane sprouted below the hold it runs
 //! in ([`sprout`]) and a builder borrowed of the machine that made it
 //! ([`lend`]), each asked by the session the kernel's word names, and it
 //! reads its own machine's cells ([`cells`]), or, from a hold the node
@@ -75,11 +78,12 @@ enum Asked {
     /// ask of a connection of its own. It names nothing, so a read can't
     /// reach past this machine (ISXEG8, 2 December).
     Cells(serde_json::Map<String, Value>),
-    /// The messages within its reach, on a connection of its own.
+    /// The messages its session hears ([`Holding::hears`]), on a
+    /// connection of its own.
     Watch {
-        /// The session, present through this process, whose reach it is.
+        /// The session, present through this process, that hears them.
         session: String,
-        /// Narrows what is sent to these groups, within its reach.
+        /// Narrows what is sent to these groups, among those it hears.
         #[serde(default)]
         groups: Option<Pattern>,
         /// The message after which the first state begins.
@@ -149,16 +153,9 @@ struct Held {
 struct Connection {
     pid: i32,
     holding: Option<Holding>,
-}
-
-/// The session a connection is present as, and its reach.
-#[derive(Debug, Clone)]
-struct Holding {
-    session: String,
-    /// Its id and every address its presence lists.
-    names: Vec<String>,
-    /// Its own quest's group, if its presence names a quest.
-    quest: Option<Group>,
+    /// The most groups that don't count that its log line has said of
+    /// a presence of its.
+    uncounted_said: usize,
 }
 
 impl Holdings {
@@ -172,9 +169,27 @@ impl Holdings {
         let mut held = self.lock();
         let id = held.next;
         held.next += 1;
-        held.connections
-            .insert(id, Connection { pid, holding: None });
+        let connection = Connection {
+            pid,
+            holding: None,
+            uncounted_said: 0,
+        };
+        held.connections.insert(id, connection);
         id
+    }
+
+    /// Whether `uncounted`, the groups a presence of connection `id`'s
+    /// lists that don't count, is more than was said of any before it,
+    /// which it then counts as said: a session whose count comes and
+    /// goes at each presence fills no log.
+    fn uncounted_rose(&self, id: u64, uncounted: usize) -> bool {
+        let mut held = self.lock();
+        let Some(connection) = held.connections.get_mut(&id) else {
+            return false;
+        };
+        let rose = uncounted > connection.uncounted_said;
+        connection.uncounted_said = connection.uncounted_said.max(uncounted);
+        rose
     }
 
     /// What connection `id` holds.
@@ -221,12 +236,15 @@ impl Holdings {
 
     /// What `session` holds through a connection of process `pid`'s.
     fn held_by(&self, pid: i32, session: &str) -> Option<Holding> {
+        // Found before it is copied: a watch asks at each event, with
+        // every connection waiting on this lock.
         self.lock()
             .connections
             .values()
             .filter(|connection| connection.pid == pid)
-            .filter_map(|connection| connection.holding.clone())
+            .filter_map(|connection| connection.holding.as_ref())
             .find(|holding| holding.session == session)
+            .cloned()
     }
 }
 
@@ -470,7 +488,15 @@ impl<S: Store> Present<'_, S> {
                 fields.insert("wake".to_owned(), Value::String(wake));
             }
         }
+        if body.get("groups").is_some() {
+            // Kept as the node counts them, so the link, which carries a
+            // group's words to a session by the presence kept, and the
+            // session's watch agree on which it is in, and no list the
+            // link reads is longer than the watch's.
+            body["groups"] = serde_json::json!(holding.groups);
+        }
         let session = holding.session.clone();
+        let (uncounted, dropped) = (holding.uncounted, holding.dropped.join(", "));
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
             let anothers = crate::store::anothers(&error);
@@ -498,6 +524,15 @@ impl<S: Store> Present<'_, S> {
             said!(
                 "a worker's presence of {} couldn't be let go: {error}",
                 was.session
+            );
+        }
+        if self.holdings.uncounted_rose(self.id, uncounted) {
+            said!(
+                "a worker's presence of {session} lists {uncounted} groups that don't count, \
+                 {dropped} first: past the first {MOST_GROUPS}, longer than {LONGEST_GROUP} \
+                 bytes, a peer's own, or of no shape the mesh reads; the presence kept \
+                 lists none of them, so what is said to one isn't carried to it or heard \
+                 through its watch"
             );
         }
         Ok(Said::Present)
@@ -533,7 +568,18 @@ impl<S: Store> Present<'_, S> {
             ));
         }
         if let Some(steers) = mesh::steers(&body, |earlier| store.message(earlier)) {
-            return Err(format!("{id} is {steers}, which a worker can't say"));
+            // What the machine's group says is heard on a watch, and
+            // an answer naming it stays the machine's, so it is told
+            // the one way left to answer.
+            let answered = if steers.contains("whole machine") {
+                "; what the whole machine hears is answered by a message of its own, by \
+                 address, naming none it answers"
+            } else {
+                ""
+            };
+            return Err(format!(
+                "{id} is {steers}, which a worker can't say{answered}"
+            ));
         }
         match store.put_message(&id, &body) {
             Ok(true) => Ok(Said::Sent(body)),
@@ -543,25 +589,6 @@ impl<S: Store> Present<'_, S> {
             Err(error) => Err(format!("the store refused {id}: {error}")),
         }
     }
-}
-
-/// The session `presence` is of, and its reach, if it names one.
-fn holding_of(presence: &Value) -> Result<Holding, String> {
-    let session = presence
-        .get("session")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "a presence names its session".to_owned())?;
-    crate::store::folders::safe(session).map_err(|error| format!("session: {error}"))?;
-    let quest = presence
-        .get("quest")
-        .and_then(Value::as_str)
-        .and_then(|quest| quest.rsplit('-').next())
-        .and_then(|tail| mesh::group_for(&format!("#quest/{}", tail.to_lowercase())));
-    Ok(Holding {
-        session: session.to_owned(),
-        names: names(session, presence),
-        quest,
-    })
 }
 
 /// The names a presence of `session` saying `body` answers to: its id and
@@ -578,8 +605,11 @@ fn parked(body: &Value) -> bool {
     body.get("state").and_then(Value::as_str) == Some("parked")
 }
 
-// Declared where its code stood, apart from the modules below, which
+// Declared where their code stood, apart from the modules below, which
 // main changes as this does.
+mod holding;
+use holding::{Holding, LONGEST_GROUP, MOST_GROUPS, holding_of};
+
 mod message;
 #[cfg(test)]
 use message::id_parts;
@@ -599,7 +629,7 @@ impl Watch {
     /// anything more, hangs up or falls behind, or the session is no
     /// longer present through its process.
     async fn keep<S: Store>(
-        &self,
+        mut self,
         shared: &Shared<S>,
         holdings: &Holdings,
         recent: usize,
@@ -615,9 +645,12 @@ impl Watch {
             tokio::select! {
                 event = events.recv() => {
                     let Some(event) = event else { break };
-                    if holdings.held_by(self.pid, &self.holding.session).is_none() {
+                    // Judged by what the session holds now, so a group it
+                    // joined since the watch began is heard.
+                    let Some(holding) = holdings.held_by(self.pid, &self.holding.session) else {
                         break;
-                    }
+                    };
+                    self.holding = holding;
                     let Some(heard) = self.heard(&event, |id| shared.store.message(id)) else {
                         continue;
                     };
@@ -637,34 +670,46 @@ impl Watch {
     /// What the watch hears of `event`, each message as `file` reads it:
     /// nothing of sessions, nor of a message beyond its reach.
     fn heard(&self, event: &Event, file: impl Fn(&str) -> Option<Value>) -> Option<Heard> {
+        let hears = |message: &Message| self.reaches(message) || self.answers(message, &file);
         match event {
             Event::MessagesChanged { messages } => Some(Heard::MessagesChanged {
                 messages: messages
                     .iter()
-                    .filter(|message| self.after(message) && self.reaches(message))
+                    .filter(|message| self.after(message) && hears(message))
                     .filter_map(|message| file(&message.id))
                     .collect(),
             }),
-            Event::Message { message } if self.reaches(message) => {
+            Event::Message { message } if hears(message) => {
                 file(&message.id).map(|message| Heard::Message { message })
             }
             _ => None,
         }
     }
 
-    /// Whether `message` goes to a group within the session's reach, and
-    /// that the watch asked for, if it asked.
+    /// Whether `message` goes to a group the session hears
+    /// ([`Holding::hears`]), and that the watch asked for, if it asked.
     fn reaches(&self, message: &Message) -> bool {
-        message.groups.iter().any(|group| {
-            let ours = self.holding.quest.as_ref() == Some(group)
-                || self.holding.names.iter().any(|name| {
-                    group.as_str().strip_prefix("peer.") == Some(name.to_lowercase().as_str())
-                });
-            ours && self
-                .groups
-                .as_ref()
-                .is_none_or(|groups| groups.matches(group))
-        })
+        (message.groups.iter()).any(|group| self.holding.hears(group) && self.asked(group))
+    }
+
+    /// Whether the watch asked for `group`, or for none.
+    fn asked(&self, group: &Group) -> bool {
+        (self.groups.as_ref()).is_none_or(|groups| groups.matches(group))
+    }
+
+    /// Whether `message` answers what the machine's group said, as
+    /// `file` reads the message it answers, wherever the answer goes,
+    /// and the watch asked for the machine's group or for none: a hold
+    /// said to the machine is ended by such an answer, so a session
+    /// that heard the one hears the other.
+    fn answers(&self, message: &Message, file: impl Fn(&str) -> Option<Value>) -> bool {
+        (message.re.as_deref())
+            .and_then(file)
+            .and_then(|answered| mesh::message(&answered))
+            .is_some_and(|answered| {
+                (answered.groups.iter())
+                    .any(|group| mesh::machine_wide(&mesh::target_for(group)) && self.asked(group))
+            })
     }
 
     /// Whether `message` comes after the watch's marker: a later time, or

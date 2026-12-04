@@ -5267,26 +5267,59 @@ The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender
 and was stamped within a minute of the node's clock, its `at` is its
 id's time to the millisecond, its sender is one of the presence's
-names, and it goes only to peers by address or to the presence's
-own quest, the group its `quest` field's last part names. Its intent
-is none, `fyi`, `question` or `finding`; it ends no hold and invites
-only to its own quest. Its `pid` is the connection's process as this
-machine's kernel names it, whatever its id or its own `pid` says: a
-fenced session numbers its processes in a namespace of its own, where
-every lane's harness has the same number, and a harness takes a
-message carrying its own number as one it wrote. A message whose id
-is said already is refused. So where a session's harness keeps its
-mesh folder in the node's and writes its message there before it
-sends it, that file stands as the session wrote it, its `pid` the
-session's own number for itself, and the node writes nothing again.
+names, and each it goes to is a peer by address or a group of the
+mesh's, written as the mesh writes one however the session spelled
+it and at most 128 bytes long, a longer one refused naming that
+bound: any but the machine's, a whole kind named alone (`#quest`,
+`#repo`, `#orchestration`), which every group of its kind is within,
+or the receptors' network (`#outside` and each source's under it),
+where only a receptor speaks. A lane works with cells of other
+quests, so it says to their groups as any session does: a root
+quest's, which every quest under it hears, and a group of one part
+such as `#harness` are reached on purpose. Its intent is none,
+`fyi`, `question` or `finding`, so it holds and pivots none; it ends
+no hold, invites only to its own quest, the group its `quest`
+field's last part names, and withdraws (`supersedes`) only a message
+whose id names one of the presence's names as its sender. What the
+machine's group says it hears, and can answer only by a message of
+its own, by address, naming none it answers: one naming what the
+machine's group said is the machine's too, and refused. Its `pid` is
+the connection's process as this machine's kernel names it, whatever
+its id or its own `pid` says: a fenced session numbers its processes
+in a namespace of its own, where every lane's harness has the same
+number, and a harness takes a message carrying its own number as one
+it wrote. A message whose id is said already is refused. So where a
+session's harness keeps its mesh folder in the node's and writes its
+message there before it sends it, that file stands as the session
+wrote it, its `pid` the session's own number for itself, and the
+node writes nothing again.
 It answers `{"Ok": {"Sent": {...}}}` with the file it kept.
 
 A second connection of the same process may ask `{"Watch":
 {"session", "groups"?, "since"?, "recent"?}}` for a session it holds,
 answered `{"Ok": "Watching"}`. It hears `{"MessagesChanged":
 {"messages"}}` then `{"Message": {"message"}}` for each new one, each
-in its file's shape, and only those to the session's own addresses
-or quest, which `groups` narrows. `recent` counts the latest of all
+in its file's shape, and only those the session hears: what goes to
+one of its addresses, to its own quest, to this machine's group, or
+to a group its presence lists in `groups`, to one above such a group
+or, for a quest, to one its chain names; and what answers (`re`) a
+message that went to this machine's group, wherever the answer goes,
+so the end of a hold said there is heard as the hold was. The first
+64 it lists of the mesh's shape count, each of at most 128 bytes and
+none a peer's own group or one under it. The presence the node keeps
+lists those, each as the mesh writes it, and no others, so a link
+carries the session a group's words by the list its watch hears by.
+The node's log says how many it lists that don't count, the
+machine's own names apart, with the first three, each time that is
+more than it said before on the connection. Each message is judged
+by the presence
+as it stands when the watch reads the message, so a pivot its
+orchestrator sends its orchestration is heard, and a client that
+changes its groups asks its watch again with `since` for what came
+meanwhile. A group first listed brings what was sent to it within
+the hour and held back from this machine, each as a `Message`, an
+old hold or pivot among them, which a client judges by its time.
+The ask's `groups` narrows them. `recent` counts the latest of all
 messages before they are narrowed, a thousand when `since` is given
 and none otherwise; `since` keeps those after it, by time then id, so
 one the node doesn't hold starts from its time. The watch ends at

@@ -4,7 +4,8 @@
 
 use serde_json::{Value, json};
 
-use super::{Holding, SENT_WITHIN};
+use super::SENT_WITHIN;
+use super::holding::{GROUP_SHOWN, Holding, LONGEST_GROUP, group_said};
 use crate::mesh;
 
 /// The mesh's id `id` in its parts, when it is of the mesh's shape
@@ -24,9 +25,10 @@ pub(super) fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
 /// milliseconds), written again by the node with only the fields the mesh
 /// reads, each judged: its id of the mesh's shape, naming its sender and
 /// stamped within a minute of the node's clock at its time to the
-/// millisecond; its sender one of the session's names; every group it
-/// goes to within the worker's reach; and no intent but news, a question
-/// or a finding. Anything else in it is let go. Its process is `pid`, the
+/// millisecond; its sender one of the session's names; each it goes to a
+/// peer by address or a group, never the machine's; no intent but
+/// news, a question or a finding; and what it withdraws one of its own.
+/// Anything else in it is let go. Its process is `pid`, the
 /// connection's as this machine's kernel names it, not the one its id
 /// gives: a fenced session runs in a process namespace of its own, where
 /// every one is 1, and the harness hands a peer only what a process
@@ -74,7 +76,7 @@ pub(super) fn rebuilt(
             holding.session
         ));
     }
-    let to = targets(message.get("to"), holding)?;
+    let to = targets(message.get("to"))?;
     let text = words("text")?.ok_or("a message says something")?;
     let mut body = json!({
         "v": 1, "id": id, "at": at, "from": from, "to": to, "text": text, "pid": pid,
@@ -87,10 +89,24 @@ pub(super) fn rebuilt(
     if message.get("endsHold").and_then(Value::as_bool) == Some(true) {
         return Err("a worker can't end a hold".to_owned());
     }
-    for field in ["re", "supersedes"] {
-        if let Some(said) = words(field)? {
-            body[field] = json!(said);
+    if let Some(answered) = words("re")? {
+        body["re"] = json!(answered);
+    }
+    if let Some(withdrawn) = words("supersedes")? {
+        // A session hears every group it lists, so it knows the ids of
+        // others' questions there, and what waits on an answer takes a
+        // message for withdrawn on this field alone.
+        let own = id_parts(withdrawn).is_some_and(|(_, sender, _)| {
+            (holding.names.iter()).any(|name| name.eq_ignore_ascii_case(sender))
+        });
+        if !own {
+            let shown: String = withdrawn.chars().take(GROUP_SHOWN).collect();
+            return Err(format!(
+                "a worker withdraws only what it said, and {shown:?} isn't from a name of {}",
+                holding.session
+            ));
         }
+        body["supersedes"] = json!(withdrawn);
     }
     if message.get("hosted").and_then(Value::as_bool) == Some(true) {
         body["hosted"] = json!(true);
@@ -106,9 +122,18 @@ pub(super) fn rebuilt(
     Ok((id.to_owned(), body))
 }
 
-/// The groups `to` names, as the mesh writes them, when each is within
-/// `holding`'s reach: a peer by address, or its own quest.
-fn targets(to: Option<&Value>, holding: &Holding) -> Result<Vec<String>, String> {
+/// The groups `to` names, each as the mesh writes it, when each is one
+/// a worker may say to: a peer by address, or a group of the mesh's
+/// that is neither the machine's, which steers every session here, nor
+/// one beyond a worker ([`mesh::beyond_a_worker`]): a whole kind named
+/// alone or the receptors' network. A lane works with cells of other
+/// quests, so it says to their groups as any session does (ruled on
+/// 4 December 2026); what it may say there is still no hold, pivot or
+/// end of one. A group is written as the mesh writes it, lower case
+/// with `/` between its parts, however the session spelled it, so the
+/// file, the link and a watch agree on which it is, and is no longer
+/// than [`LONGEST_GROUP`], as one a presence lists is.
+fn targets(to: Option<&Value>) -> Result<Vec<String>, String> {
     let to = to
         .and_then(Value::as_array)
         .filter(|to| !to.is_empty())
@@ -119,11 +144,28 @@ fn targets(to: Option<&Value>, holding: &Holding) -> Result<Vec<String>, String>
             let peer = target.strip_prefix('@').is_some_and(|address| {
                 !address.is_empty() && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
             });
-            if peer || own_quest(target, holding) {
+            if peer {
                 Ok(target.to_owned())
+            } else if target.starts_with('#') && target.len() > LONGEST_GROUP {
+                let shown: String = target.chars().take(GROUP_SHOWN).collect();
+                Err(format!(
+                    "the group starting {shown:?} is {} bytes long, and a worker says to \
+                     one of at most {LONGEST_GROUP}",
+                    target.len()
+                ))
+            } else if let Some(group) = group_said(target) {
+                match mesh::beyond_a_worker(&group) {
+                    Some(why) => Err(format!("{target} is {why}")),
+                    None => Ok(group),
+                }
+            } else if mesh::machine_wide(target) {
+                Err(format!(
+                    "{target} is the whole machine's, which a worker hears and can't say \
+                     to: answer what is said there with a message of its own, by address"
+                ))
             } else {
                 Err(format!(
-                    "{target} is beyond a worker's reach: its own quest and peers by address"
+                    "{target} is no group of the mesh's, nor a peer by address"
                 ))
             }
         })
