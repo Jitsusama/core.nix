@@ -1094,20 +1094,216 @@ mod tests {
             reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
         assert_eq!(reached.reason, Some(Reason::NotShared), "{reached:?}");
         assert!(
+            (reached.waited - 33.0).abs() < f64::EPSILON,
+            "two failed looks neither end the link nor restart its half minute, and the \
+             three seconds round them count for nothing of it: {reached:?}"
+        );
+    }
+
+    /// A clock with a link to skiff, doing `between` at each pause.
+    fn doing<F: FnMut(Duration)>(between: F) -> Clock<F> {
+        Clock {
+            at: Duration::ZERO,
+            step: Duration::from_secs(1),
+            linked: true,
+            down: Duration::ZERO..Duration::ZERO,
+            unasked: Duration::ZERO..Duration::ZERO,
+            worker: false,
+            between,
+        }
+    }
+
+    /// The reason `reached` isn't held, as its JSON line words it.
+    fn reason_said(reached: &Reached) -> String {
+        let line = serde_json::to_value(reached).expect("a JSON line");
+        line["reason"].as_str().unwrap_or_default().to_owned()
+    }
+
+    // PUR3W9 (2026-12-04): waits begun as the home node started again
+    // were told `no-link` five seconds in, with every link about to
+    // stand. A look this machine's own node can't answer says nothing of
+    // any link, so it never counts toward `no-link`; a node silent for
+    // half a minute is said as that.
+    #[test]
+    fn a_node_that_never_answers_is_said_as_that_and_never_as_no_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let mut watching = clock(true);
+        watching.unasked = Duration::ZERO..Duration::from_secs(600);
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
+        assert_eq!(reason_said(&reached), "no-node", "{reached:?}");
+        assert!(
             (reached.waited - HOLDS_SAID_WITHIN.as_secs_f64()).abs() < f64::EPSILON,
-            "two failed looks neither end the link nor restart its half minute: {reached:?}"
+            "half a minute of silence, not the five seconds of no link: {reached:?}"
+        );
+        assert!(
+            reached
+                .why
+                .as_deref()
+                .is_some_and(|why| why.contains("kestrel's node")),
+            "it names the node that didn't answer: {reached:?}"
         );
     }
 
     #[test]
-    fn a_node_that_never_answers_says_no_link() {
+    fn a_node_slow_to_answer_at_first_is_waited_for() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let here = holds_here(&places, QUEST, "kestrel").expect("read");
+        let mut watching = doing(|at: Duration| {
+            if at == Duration::from_secs(12) {
+                says_skiff_holds(&places, here.clone());
+            }
+        });
+        watching.unasked = Duration::ZERO..Duration::from_secs(10);
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
+        assert!(
+            reached.held,
+            "ten seconds of silence ended the wait: {reached:?}"
+        );
+        assert!((reached.waited - 12.0).abs() < f64::EPSILON, "{reached:?}");
+    }
+
+    #[test]
+    fn a_node_silent_later_keeps_its_link_and_is_said_only_after_half_a_minute() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        says_skiff_holds(&places, BTreeMap::new());
+        let mut watching = clock(true);
+        watching.unasked = Duration::from_secs(20)..Duration::from_secs(600);
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
+        assert_eq!(reason_said(&reached), "no-node", "{reached:?}");
+        assert!(
+            (reached.waited - 50.0).abs() < f64::EPSILON,
+            "half a minute from its last answer: {reached:?}"
+        );
+    }
+
+    // The council on this change (F3, F19, F27): a silent look that
+    // started the time without a link over would let a node failing one
+    // every few seconds keep `no-link` from ever being said.
+    #[test]
+    fn a_silence_neither_counts_as_time_without_a_link_nor_starts_it_over() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let mut watching = clock(false);
+        watching.unasked = Duration::from_secs(3)..Duration::from_secs(13);
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
+        assert_eq!(reason_said(&reached), "no-link", "{reached:?}");
+        assert!(
+            (reached.waited - 16.0).abs() < f64::EPSILON,
+            "two seconds without a link before the silence and three after: {reached:?}"
+        );
+    }
+
+    // The council on this change (F4, F12): the silence is counted from
+    // the first look and the bound from the wait's start, so a node
+    // silent throughout a short wait was said as the far node's fault,
+    // "its link down at the end".
+    #[test]
+    fn a_node_silent_throughout_a_short_wait_is_said_as_that_at_its_bound() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        // Reading the files took a second, so the first look is late.
+        let mut watching = Clock {
+            at: Duration::from_secs(1),
+            ..clock(true)
+        };
+        watching.unasked = Duration::ZERO..Duration::from_secs(600);
+        let within = Duration::from_secs(10);
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), within, &mut watching).expect("waited");
+        assert_eq!(reason_said(&reached), "no-node", "{reached:?}");
+        assert!((reached.waited - 10.0).abs() < f64::EPSILON, "{reached:?}");
+    }
+
+    // The council on this change (F5, F28): a node's silence counted
+    // toward the half minute its link had stood, so one silent after a
+    // single answer had the far node blamed for not taking the quest up.
+    #[test]
+    fn a_node_silent_after_one_answer_is_said_as_that_and_the_far_node_isnt_blamed() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = kestrel(dir.path());
         let mut watching = clock(true);
-        watching.unasked = Duration::ZERO..Duration::from_secs(60);
+        watching.unasked = Duration::from_secs(1)..Duration::from_secs(600);
         let reached =
             reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
-        assert_eq!(reached.reason, Some(Reason::NoLink), "{reached:?}");
-        assert!((reached.waited - 5.0).abs() < f64::EPSILON, "{reached:?}");
+        assert_eq!(reason_said(&reached), "no-node", "{reached:?}");
+        assert!((reached.waited - 31.0).abs() < f64::EPSILON, "{reached:?}");
+    }
+
+    // The council on this change (F6, F20, F29): a node that takes a
+    // look and never answers it held the wait past every bound.
+    #[test]
+    fn a_node_that_takes_a_look_and_says_nothing_leaves_it_unanswered() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("node.sock");
+        let node = std::os::unix::net::UnixListener::bind(&socket).expect("a socket");
+        let (answered, answer) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = answered.send(Node::new(socket).linked("skiff"));
+        });
+        // Taken and held open, with nothing ever said back.
+        let _taken = node.accept().expect("the look comes");
+        assert_eq!(
+            answer.recv_timeout(Duration::from_secs(30)).ok(),
+            Some(None),
+            "the look ends unanswered rather than waiting on the node for good"
+        );
+    }
+
+    // PUR3W9 (2026-12-04): a wait for a quest that had ended was told
+    // `not-shared` half a minute in, as if the far node were too old. A
+    // node stops sharing a quest whose README says it ended, so the wait
+    // says that, at the look that finds it shared no longer: until then
+    // its files still cross, and it is waited for as any quest.
+    #[test]
+    fn a_quest_that_ended_is_said_as_ended_once_it_is_shared_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let mut watching = doing(|at: Duration| {
+            if at == Duration::from_secs(2) {
+                put(
+                    places.record(QUEST).join("README.md"),
+                    "---\nstatus: concluded\n---\n# Shared\n",
+                );
+            }
+            if at == Duration::from_secs(4) {
+                places.ledgers().stop(QUEST).expect("stopped");
+            }
+        });
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
+        assert_eq!(reason_said(&reached), "ended", "{reached:?}");
+        assert!(
+            (reached.waited - 4.0).abs() < f64::EPSILON,
+            "as its share stops, not as its README says so: {reached:?}"
+        );
+    }
+
+    #[test]
+    fn a_quest_whose_share_was_stopped_is_said_so_at_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let mut watching = doing(|at: Duration| {
+            if at == Duration::from_secs(3) {
+                places.ledgers().stop(QUEST).expect("stopped");
+            }
+        });
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), WITHIN, &mut watching).expect("waited");
+        assert_eq!(reason_said(&reached), "stopped", "{reached:?}");
+        assert!((reached.waited - 3.0).abs() < f64::EPSILON, "{reached:?}");
+        assert!(
+            reached
+                .why
+                .as_deref()
+                .is_some_and(|why| why.contains("kestrel stopped sharing")),
+            "it says this machine stopped sharing it: {reached:?}"
+        );
     }
 }
