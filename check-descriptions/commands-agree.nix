@@ -14,7 +14,8 @@
   no subcommand answers to exits 64; and each level that lists commands sets its help in
   at most 24 lines, or 32 at the root, is a group that typed bare answers that help alone
   and exits 0, and
-  refuses a word one letter off a command with 64 and the line put right; and no command's
+  refuses a word one letter off a command with 64 and the line put right; and each leaf
+  refuses with 64 an option that only another level of its command declares; and no command's
   source pads a column to a width by
   hand rather than through the kit's tables; but the points each still waits on
 ''

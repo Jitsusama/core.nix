@@ -42,6 +42,10 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
 - wrong: a word one letter off a listed subcommand, where no name could
   stand, is refused with 64 and a try line that is the line put right,
   never its help (docs/commands.md, A Wrong Word);
+- options: each leaf, a level that lists no commands, typed with an option
+  that only another level of the command declares, is refused with 64, so
+  none reads such an option and drops it, or takes it for a word
+  (docs/commands.md, A Wrong Word);
 - tables: its source pads no word to a width by hand, as `{:<10}` or
   `{name:>width$}` do, since columns padded so line up only while what's
   in them stays short and never fit the terminal; the kit's tables align
@@ -118,6 +122,7 @@ POINTS = (
     "subcommands",
     "bare",
     "wrong",
+    "options",
     "tables",
     "quick",
 )
@@ -138,6 +143,7 @@ FIXES = {
     "subcommands": "declare each subcommand with Help::subcommand, its own help in it",
     "bare": "mark the level with Help::group, and give what it did bare a leaf of its own",
     "wrong": "declare each subcommand with Help::subcommand, so the kit puts the line right",
+    "options": "list each leaf's options in its help, and say so with Help::lists_every_option",
     "tables": "set its columns with the kit's layout::table_in, which aligns and fits them",
     "quick": "answer its help before it reads or starts anything",
 }
@@ -182,6 +188,9 @@ ROOT_SCREEN = 32
 
 # How many of a command's levels a failure names before it counts the rest.
 LEVELS_NAMED = 3
+
+# An option as a help or a usage line spells it, as `--at` or `-a`.
+OPTION = re.compile(r"(?<![\w-])--?[A-Za-z][\w-]*")
 
 # What opens the line of a failure that says what to type instead.
 TRY = "try "
@@ -802,6 +811,16 @@ def screen(name: str, program: str, levels: list[Level]) -> list[str]:
     return some(wrong)
 
 
+def declared(answer: dict[str, Any]) -> dict[str, bool]:
+    """Give the options a help declares, each with whether a value is typed after it."""
+    out: dict[str, bool] = {}
+    for option in answer.get("options", []):
+        variants = option.get("name", "").split(", ")
+        valued = " " in variants[-1]
+        out.update((variant.split(" ")[0], valued) for variant in variants)
+    return out
+
+
 def level_of(args: tuple[str, ...], levels: list[Level]) -> tuple[str, ...]:
     """Give the level a view is typed at: its words, its flags and their values aside.
 
@@ -810,10 +829,7 @@ def level_of(args: tuple[str, ...], levels: list[Level]) -> tuple[str, ...]:
     """
     valued = {"--format", "--color"}
     for _, answer in levels:
-        for option in answer.get("options", []):
-            variants = option.get("name", "").split(", ")
-            if " " in variants[-1]:
-                valued.update(variant.split(" ")[0] for variant in variants)
+        valued.update(flag for flag, takes in declared(answer).items() if takes)
     words = []
     value_next = False
     for arg in args:
@@ -874,6 +890,41 @@ def mistyped(name: str, program: str, levels: list[Level]) -> list[str]:
     return some(wrong)
 
 
+def anothers(name: str, program: str, levels: list[Level]) -> list[str]:
+    """Say which leaves take an option that only another level of the command declares.
+
+    A leaf's own are the ones it declares, a level on the way down to it
+    does, or one of their usage lines spells. It's typed with each of the
+    rest, a value after one whose help names a value and a word for each
+    argument the leaf needs, and has to refuse it with 64. One refused for
+    another reason, as a value it can't read, passes: the code is all that
+    every refusal shares, a private word's among them.
+    """
+    every: dict[str, bool] = {}
+    for _, answer in levels:
+        every |= declared(answer)
+    wrong = []
+    for path, answer in levels:
+        # A level that lists commands answers its help, as `bare` holds it to.
+        if listed(answer):
+            continue
+        its: set[str] = set()
+        for above, level in levels:
+            if path[: len(above)] == above:
+                its |= set(declared(level)) | set(OPTION.findall(level.get("usage", "")))
+        names = [argument.get("name", "") for argument in answer.get("arguments", [])]
+        needs = ["x" for argument in names if argument and not argument.startswith("[")]
+        for flag in sorted(set(every) - its):
+            args = (*path, flag, *(["x"] if every[flag] else []), *needs)
+            said = ran(program, *args)
+            if said is None or said.returncode != USAGE:
+                wrong.append(f"{' '.join((name, *args))} wasn't refused with {USAGE}")
+                # One says it of the leaf, and a leaf that started may run
+                # until it's stopped, each time.
+                break
+    return some(wrong)
+
+
 def run_breaks(name: str, run: Run) -> dict[str, list[str]]:
     """Give the points a command breaks when it's run, each with what was seen."""
     lost, levels = subcommands(name, run.program)
@@ -885,6 +936,7 @@ def run_breaks(name: str, run: Run) -> dict[str, list[str]]:
         "subcommands": lost,
         "bare": bare(name, run.program, levels, run.views),
         "wrong": mistyped(name, run.program, levels),
+        "options": anothers(name, run.program, levels),
         "quick": quick(run.program),
     }
     return {point: seen for point, seen in out.items() if seen}
