@@ -1736,6 +1736,13 @@ pub struct Given {
     pub parked: PathBuf,
     /// The realm's folder of held sessions on this machine.
     pub held: PathBuf,
+    /// The folder of the mesh's own store on this machine, where the
+    /// realm's messages and presences are kept, as the node's store was
+    /// opened on it.
+    pub mesh: PathBuf,
+    /// Mycelium's own folder on this machine, where its realm, its
+    /// claims and its ledgers are kept.
+    pub state: PathBuf,
     /// Where the machine tells who runs its processes, which says whether
     /// a client asking to steer as the person is an agent's.
     pub processes: Processes,
@@ -5300,6 +5307,10 @@ impl<S: Store> Shared<S> {
             flows,
             parked,
             held: held_here,
+            // Held only by the store opened on it, and by the folders
+            // kept under it, each given here by its own name.
+            mesh: _,
+            state: _,
             processes,
             carries,
             runs,
@@ -15020,6 +15031,8 @@ mod tests {
             flows: Flows::default(),
             parked: "/nowhere/parked".into(),
             held: "/nowhere/held".into(),
+            mesh: "/nowhere/mesh".into(),
+            state: "/nowhere/state".into(),
             processes: Processes::Folder("/nowhere/proc".into()),
             carries: "/nowhere/carries.jsonl".into(),
             runs: run::Given::default(),
@@ -15397,6 +15410,12 @@ mod tests {
         };
         let parked = parks_of(socket);
         let held = held_of(socket);
+        // One folder, as a node run from its flags has: its state is
+        // where its shares keep their ledgers.
+        let state = sharing.as_ref().map_or_else(
+            || socket.with_file_name("state"),
+            |places| places.state.clone(),
+        );
         let kernel = Processes::Folder(procs_of(socket));
         // A test of a machine no person works on leaves this beside the
         // socket before its node starts.
@@ -15440,6 +15459,8 @@ mod tests {
             flows: Flows::default(),
             parked,
             held,
+            mesh: socket.with_file_name("mesh"),
+            state,
             processes,
             carries,
             runs,
@@ -26439,7 +26460,10 @@ esac
             home: places.join("home"),
             state: places.join("state"),
         };
-        let given = given_beside(&socket, None, Some(sharing));
+        let given = Given {
+            state: socket.with_file_name("state"),
+            ..given_beside(&socket, None, Some(sharing))
+        };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
         let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
         let ledgers = places.join("state").display().to_string();
