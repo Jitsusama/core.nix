@@ -243,6 +243,10 @@ const DENIALS: [&str; 10] = [
     "not", "isn't", "wasn't", "aren't", "weren't", "isnt", "wasnt", "never", "no", "nor",
 ];
 
+/// The words making him who something goes to when just before his name,
+/// lower case: in "the note to Joel says it" the note says it, not he.
+const TO_WHOM: [&str; 2] = ["to", "for"];
+
 /// The words naming him, lower case, with his name's possessive.
 const HIM: [&str; 5] = ["joel", "joel's", "he", "his", "him"];
 
@@ -1022,7 +1026,8 @@ fn claimed(sentence: &str) -> Option<usize> {
 /// Where `words` first holds `phrase` as whole words, or with a plural
 /// "s" or "es", so "Joel's rules" and "Joel's wishes" claim and "Joel's
 /// willingness" doesn't, and with no denial just before it, as
-/// [`denied`] reads one. "Joel's wish list" names a list of his, the
+/// [`denied`] reads one, nor a word making him who it goes to, as
+/// [`addressed`] reads one. "Joel's wish list" names a list of his, the
 /// repository's own, and claims nothing he said.
 fn at_word(words: &str, phrase: &str) -> Option<usize> {
     words.match_indices(phrase).map(|(at, _)| at).find(|&at| {
@@ -1035,7 +1040,20 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
             && after.is_none_or(|c| !c.is_alphanumeric())
             && !listed
             && !denied(&words[..at])
+            && !addressed(&words[..at], phrase)
     })
+}
+
+/// Whether a claim naming him as who says or rules, as "Joel says",
+/// follows a word of [`TO_WHOM`], as "the note to Joel says whether it's
+/// live": he is who the note goes to, and the note says it. A claim by
+/// his possessive, as "we keep to Joel's rule", still claims his rule.
+fn addressed(before: &str, phrase: &str) -> bool {
+    phrase.starts_with("joel ")
+        && before
+            .split_whitespace()
+            .next_back()
+            .is_some_and(|word| TO_WHOM.contains(&word))
 }
 
 /// Whether the words before a claim end in a denial of it, as "not Joel's
