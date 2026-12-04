@@ -4,8 +4,9 @@
 //! anything as anyone. The node answers only that account, keeps each
 //! presence under its own process, and judges every message before it is
 //! kept, so a worker reaches its own quest and peers by address and
-//! steers nothing. Its one start is a lane sprouted below the hold it
-//! runs in, judged by the kernel's word for who asks ([`sprout`]).
+//! steers nothing. Its starts are a lane sprouted below the hold it runs
+//! in ([`sprout`]) and a builder borrowed of the machine that made it
+//! ([`lend`]), each judged by the kernel's word for who asks.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -23,7 +24,7 @@ use crate::group::{Group, Pattern};
 use crate::mesh;
 use crate::record::Message;
 use crate::store::Store;
-use crate::wire::Event;
+use crate::wire::{Event, Started};
 
 /// Where a node takes its worker machine's sessions, and whose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,6 +97,10 @@ enum Asked {
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
     Sprout(sprout::Sprouting),
+    /// A builder borrowed of the machine this one borrows from, for the
+    /// quest of the session in the hold the asking process runs in, as
+    /// the kernel names it, on a connection of its own.
+    Lend(lend::Lending),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't
@@ -131,6 +136,9 @@ enum Said {
     Ending,
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
+    /// The builder it borrows is being lent, as the machine it borrows
+    /// from started the lend.
+    Started(Started),
     /// The cells of this machine: the node's realm, and its records of
     /// the sessions here and of this machine, as the daemon interface
     /// lists them.
@@ -330,6 +338,10 @@ pub(super) async fn serve<S: Store>(
             let reply = cells::here(&shared, pid, &named);
             let _ = write(&mut writing, &reply).await;
         }
+        Ok(Asked::Lend(asked)) => {
+            let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
+            let _ = write(&mut writing, &reply).await;
+        }
         Ok(Asked::Send { .. } | Asked::End { .. }) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
@@ -385,8 +397,8 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Watch { .. } | Asked::Cells(_)) => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
-                    Ok(Asked::Sprout(_)) => {
-                        Err("a sprout is asked on a connection of its own".to_owned())
+                    Ok(Asked::Sprout(_) | Asked::Lend(_)) => {
+                        Err("a sprout or a lend is asked on a connection of its own".to_owned())
                     }
                     Err(error) => Err(format!("not an ask of the worker socket: {error}")),
                 };
@@ -775,6 +787,7 @@ impl Watch {
 }
 
 mod cells;
+mod lend;
 mod own;
 mod socket;
 mod sprout;

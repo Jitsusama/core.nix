@@ -1,0 +1,108 @@
+//! A builder a worker's session borrows of the machine that made it,
+//! asked on the worker socket, since a room's session has no node socket
+//! to ask a start through. The node relays exactly the start that
+//! machine's gate admits, `nix-offload lend QUEST ID`, over the link that
+//! machine dialled, and answers as it does.
+//!
+//! The machine asked is the one the node's own command line names it
+//! borrows from (`--lends-from`), never one the ask names. Who asks is
+//! the kernel's word, as for a sprout: the session the node lists in the
+//! hold the asking process runs in, which lends only for its own quest.
+//! The maker judges again whether it lends this worker a builder for
+//! that quest at all, so this side refuses early and grants nothing.
+
+use serde::Deserialize;
+
+use super::super::Shared;
+use super::{own, sprout};
+use crate::placement::{Need, Work};
+use crate::store::Store;
+use crate::wire::{Response, Start, Started};
+
+/// The program and act the maker's gate admits from a worker.
+const LEND: [&str; 2] = ["nix-offload", "lend"];
+
+/// A lend as the worker socket takes it: the quest and the lend's id,
+/// nothing else. Any other field refuses the ask, so nothing a session
+/// adds can name a machine, a program or a folder.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Lending {
+    /// The quest whose scratch holds the lend's request.
+    quest: String,
+    /// The lend's id, forty lowercase hex digits, naming its folder.
+    id: String,
+}
+
+/// Asks the machine this one borrows from to lend a builder for `asked`,
+/// for the session in the hold process `pid` runs in, answering as that
+/// machine started it; or why not, in one line, the maker's refusal in
+/// its own words.
+pub(super) async fn lend<S: Store>(
+    shared: &Shared<S>,
+    pid: i32,
+    asked: &Lending,
+) -> Result<Started, String> {
+    let lender = shared.lends_from.clone().ok_or_else(|| {
+        "this machine borrows from no machine: its node names none with --lends-from, so no \
+         builder is lent here"
+            .to_owned()
+    })?;
+    let command: Vec<String> = LEND
+        .into_iter()
+        .chain([asked.quest.as_str(), asked.id.as_str()])
+        .map(str::to_owned)
+        .collect();
+    crate::gate::asked(&command).map_err(|why| format!("no lend is asked: {why}"))?;
+    let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let session = sprout::asking_in(shared, &hold)?;
+    if session.quest.as_deref() != Some(asked.quest.as_str()) {
+        return Err(format!(
+            "{} in {hold} works on {}, so it borrows nothing for {}",
+            session.address,
+            session.quest.as_deref().unwrap_or("no quest"),
+            asked.quest
+        ));
+    }
+    // Who asked, for which quest and lend, and of whom.
+    said!(
+        "{} in {hold} borrows a builder of {lender} for {}, lend {}",
+        session.address,
+        asked.quest,
+        asked.id
+    );
+    let start = Start {
+        work: Work {
+            needs: vec![Need::Machine(lender.to_string())],
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        },
+        folder: None,
+        strict: true,
+        command,
+        may_cost: false,
+        carries: false,
+        once: None,
+        title: None,
+        owner: None,
+        zone: None,
+    };
+    let answered = match shared.asks.ask(&lender, start).await {
+        Ok(Ok(Response::Started(started))) => Ok(started),
+        Ok(Ok(_)) => Err(format!("{lender} answered the lend with no start")),
+        Ok(Err(why)) => Err(why),
+        Err(unsent) => Err(unsent.why),
+    };
+    match &answered {
+        Ok(started) => said!(
+            "{} in {hold} borrows through {lender}'s {}",
+            session.address,
+            started.held
+        ),
+        Err(why) => said!("{} in {hold} borrowed nothing: {why}", session.address),
+    }
+    answered
+}

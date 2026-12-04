@@ -134,7 +134,7 @@ pub(super) async fn sprout<S: Store>(
 /// The one session the node lists as running in `hold` here, by an
 /// address, which is the cell a sprout from it counts toward; or why
 /// there is none to count it toward.
-fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, String> {
+pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, String> {
     let sessions = shared.lock().state.sessions();
     let mut asking = sessions.into_iter().filter(|one| {
         one.machine == shared.machine
