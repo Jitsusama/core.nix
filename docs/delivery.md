@@ -108,10 +108,14 @@ filled them was runs that told nobody anything new.
   of the commit as a lent builder's shell makes one, and keeps the pass,
   so `merge-net ready` reads it there and the net's evaluations run there.
   What it asks of `nix-offload there` to build, it builds as `--here`
-  would. Four gates run there at once and the rest wait their turn, as
-  a lent builder took four of one machine's: with no turn, a gate that
-  took nine minutes alone took 14 to 33 beside three more. A run it
-  starts ends with it, however it ends, and takes its checkout with it.
+  would. Four gates run there at once, as a lent builder took four of
+  one machine's: with no turn, a gate that took nine minutes alone took
+  14 to 33 beside three more. A fifth isn't run and doesn't wait: it
+  ends 75 at once, saying where to take it, which is the first line of
+  the machine's file where it has one, so the load is spread rather
+  than queued. What changed-checks keeps of each run's time joins the
+  runs brought home from builders, for the daily read. A run it starts
+  ends with it, however it ends, and takes its checkout with it.
   Until 4 December such a machine's gate ended 75 with no
   builder lent it, and `changed-checks --here` kept no pass, so its
   changes merged only once the machine that lends had run the gate again.

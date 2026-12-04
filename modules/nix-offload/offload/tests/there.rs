@@ -4453,8 +4453,10 @@ impl Changed {
 /// would have been sent: it keeps the command in `here-was-given` and what
 /// came on its standard input in `here-was-fed`, what it was started with
 /// in `here-had` and the folder its checkout goes under in `here-under`,
-/// prints what the `says` file beside it holds, and exits as the `status`
-/// file beside it says, or is ended by a signal when that says `killed`.
+/// adds what the `keeps` file beside it holds to the runs changed-checks
+/// keeps, prints what the `says` file beside it holds, and exits as the
+/// `status` file beside it says, or is ended by a signal when that says
+/// `killed`.
 const SH: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 [ "$1" = -c ] || exit 64
@@ -4462,6 +4464,10 @@ printf '%s\n' "$2" > "$here/here-was-given"
 env > "$here/here-had"
 ls -ld "$NIX_OFFLOAD_CHECKOUTS" > "$here/here-under" 2>/dev/null
 cat > "$here/here-was-fed"
+if [ -f "$here/keeps" ]; then
+  mkdir -p "$XDG_STATE_HOME/changed-checks"
+  cat "$here/keeps" >> "$XDG_STATE_HOME/changed-checks/runs.jsonl"
+fi
 cat "$here/says" 2>/dev/null
 [ "$(cat "$here/status")" != killed ] || kill -KILL $$
 exit "$(cat "$here/status")"
@@ -4605,11 +4611,66 @@ fn a_machine_that_builds_for_itself_runs_its_changed_checks_here_and_keeps_the_p
 }
 
 #[test]
-fn a_changed_run_here_waits_its_turn_behind_four_of_this_machines_own() {
-    // #8062's review, F3 and F30: a run here took no turn,
-    // so as many evaluated at once as were asked, where a lent builder
-    // took four of one machine's. A gate that took nine minutes alone
-    // took 14 to 33 beside three more.
+fn what_changed_checks_keeps_of_a_run_here_joins_the_runs_brought_home() {
+    // #8062's review, F3 and F19: the daily read of where a gate's time
+    // went looks at the runs brought home from builders, so it saw none
+    // of a machine's that builds for itself.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    executable(&changed.bin.join("sh"), SH);
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("builds-itself"), "").unwrap();
+    let near = changed.folder.path().join("changed-checks/runs.jsonl");
+    fs::create_dir_all(near.parent().unwrap()).unwrap();
+    fs::write(&near, "{\"at\":1}\n").unwrap();
+    let home = changed.folder.path().join("nix-offload/changed-runs.jsonl");
+
+    fs::write(changed.bin.join("keeps"), "{\"at\":2}\n").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(
+        fs::read_to_string(&home).unwrap_or_default(),
+        "{\"at\":2}\n",
+        "only the run's own line joins them, never one from before it"
+    );
+
+    // A run that fails keeps its line too, and one beside it that wrote
+    // the same line meanwhile isn't kept twice.
+    changed.touching("modules/a/home.nix");
+    fs::write(changed.bin.join("keeps"), "{\"at\":2}\n{\"at\":3}\n").unwrap();
+    fs::write(changed.bin.join("status"), "1").unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    assert_eq!(
+        fs::read_to_string(&home).unwrap(),
+        "{\"at\":2}\n{\"at\":3}\n",
+        "each line joins them once"
+    );
+
+    // Keeping them is never the run's to fail on.
+    fs::remove_file(&home).unwrap();
+    fs::create_dir(&home).unwrap();
+    fs::write(changed.bin.join("status"), "0").unwrap();
+    let head = changed.touching("modules/b/home.nix");
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr)
+            .contains("couldn't keep changed-checks' runs here with the rest"),
+        "lines that couldn't be kept weren't said: {ran:?}"
+    );
+    assert!(!changed.kept_at(&head).is_empty(), "its pass wasn't kept");
+}
+
+#[test]
+fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once() {
+    // #8062's review, F3 and F30: a run here took no turn, so as many
+    // evaluated at once as were asked, where a lent builder took four of
+    // one machine's. A gate that took nine minutes alone took 14 to 33
+    // beside three more. A fifth doesn't wait either: a gate queued is
+    // the queue the load was to be spread to end.
     let changed = Changed::new();
     fs::remove_file(changed.offload.join("store")).unwrap();
     executable(&changed.bin.join("sh"), SH);
@@ -4631,28 +4692,47 @@ fn a_changed_run_here_waits_its_turn_behind_four_of_this_machines_own() {
         })
         .collect();
     let given = changed.bin.join("here-was-given");
-    let letting_go = std::thread::spawn(move || {
-        // Long enough for the run to reach its turn, well under a second.
-        std::thread::sleep(Duration::from_secs(3));
-        let began = given.exists();
-        drop(held);
-        began
-    });
+    let began = std::time::Instant::now();
     let (ran, _) = changed.run(&GATE_KEPT);
     assert!(
-        !letting_go.join().unwrap(),
-        "a fifth run here began beside the four: {ran:?}"
+        began.elapsed() < Duration::from_secs(5),
+        "a fifth run here waited: {ran:?}"
     );
-    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(!given.exists(), "a fifth run here began beside the four");
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
-            "this machine already runs 4 changed-checks runs of its own, so this waits its turn"
+            "this machine already runs 4 changed-checks runs of its own, so this one isn't run \
+             here and doesn't wait: take it to another machine that builds for itself\n"
         ),
-        "its wait wasn't said: {ran:?}"
+        "where it goes wasn't said: {ran:?}"
     );
     assert!(
+        changed.kept_at(&changed.head).is_empty(),
+        "a run turned away was kept as passed"
+    );
+
+    // The machine's own file names where, in its first line.
+    fs::write(
+        config.join("builds-itself"),
+        "the second gate seat\nand nothing of this line\n",
+    )
+    .unwrap();
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr)
+            .contains("doesn't wait: take it to the second gate seat\n"),
+        "the machine's own word of where wasn't said: {ran:?}"
+    );
+
+    // With one of the four gone it runs.
+    drop(held);
+    let (ran, _) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
         String::from_utf8_lossy(&ran.stdout).contains("changed  a"),
-        "it never ran once a turn was free: {ran:?}"
+        "it didn't run once a turn was free: {ran:?}"
     );
 }
 

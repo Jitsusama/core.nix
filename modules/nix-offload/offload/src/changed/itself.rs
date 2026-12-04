@@ -94,6 +94,24 @@ pub fn builds_itself(config: &Path) -> bool {
     config.is_absolute() && config.join(NAMED).exists()
 }
 
+/// Where a run this machine has no room for goes instead, as the first
+/// line of the machine's own file under `config` says, or nothing where
+/// it says none: the machine's to name, since no code knows which others
+/// build for themselves. Its words are said to a person, so they're cut
+/// to a line of what prints.
+pub fn elsewhere(config: &Path) -> Option<String> {
+    let words = fs::read_to_string(config.join(NAMED)).ok()?;
+    let line: String = words
+        .lines()
+        .next()?
+        .trim()
+        .chars()
+        .filter(|letter| !letter.is_control())
+        .take(200)
+        .collect();
+    (!line.is_empty()).then_some(line)
+}
+
 /// The word that runs a run's ender: `nix-offload ends-with FOLDER HOW`.
 pub const ENDS_WITH: &str = "ends-with";
 

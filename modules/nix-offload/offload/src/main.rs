@@ -3640,16 +3640,36 @@ impl Sent<'_> {
     /// started: nothing ran, so it ends as a run nothing took, as `--run`
     /// does, never as checks that failed. It takes a turn at it first,
     /// held until it ends (`changed/turns.rs`), so only so many evaluate
-    /// here at once.
+    /// here at once; with none free it's nowhere too, saying where the
+    /// machine's file sends it, rather than waiting. What changed-checks
+    /// keeps of the run joins the runs brought home from builders
+    /// (`changed/runs.rs`).
     fn here(&self, arguments: &[String]) -> Option<Finished> {
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
-        let _turn = there::turns_folder().map(|turns| changed::turns::here(&turns));
-        changed::itself::run(&self.sending(arguments))
+        let turn = there::turns_folder().map(|turns| changed::turns::here(&turns));
+        if matches!(turn, Some(changed::turns::Turn::Full)) {
+            let elsewhere = changed::itself::elsewhere(&config())
+                .unwrap_or_else(|| "another machine that builds for itself".to_owned());
+            eprintln!(
+                "nix-offload: this machine already runs {} changed-checks runs of its own, so \
+                 this one isn't run here and doesn't wait: take it to {elsewhere}",
+                changed::turns::EACH
+            );
+            return None;
+        }
+        let before = changed::runs::length_here(&state());
+        let finished = changed::itself::run(&self.sending(arguments))
             .map(|(status, printed)| Finished::of(status, Some(printed)))
             .map_err(|error| {
                 eprintln!("nix-offload: changed-checks couldn't be run here: {error}");
             })
-            .ok()
+            .ok();
+        // A shell that never started never reached changed-checks.
+        if finished.is_some() {
+            let home = state().join("nix-offload/changed-runs.jsonl");
+            changed::runs::bring_here(&state(), before, &home);
+        }
+        finished
     }
 
     /// `somewhere`, but a run that builds for a system no lent builder

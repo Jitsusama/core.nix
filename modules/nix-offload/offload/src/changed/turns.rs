@@ -1,7 +1,8 @@
 //! Turns at sending a `there --changed` run to a builder: so many from
 //! this machine at once, and fewer to any one builder, the rest waiting
 //! here for one. A machine that builds for itself takes its runs' turns
-//! here too ([`here`]), as a builder would have.
+//! here too ([`here`]), as a builder would have, and turns away the run
+//! past them rather than have it wait.
 //!
 //! On 14 November, from 20:00, sessions started runs faster than the lent
 //! builders ran them: 24 at once at most, against 9 to 17 earlier in the
@@ -55,19 +56,23 @@ const HERE: &str = "changed_here";
 
 /// A turn at running a run here, on a machine that builds for itself,
 /// its files under `turns`: one of [`EACH`], as a lent builder takes of
-/// one machine's, waited for, since it has nowhere else to go. Until 4
-/// December it took none, so as many evaluated at once as were asked: a
-/// gate that took nine minutes alone took 14 to 33 beside three more.
-/// One that can't be had is said, and the run goes on without it.
-pub fn here(turns: &Path) -> Vec<fs::File> {
-    let full = format!("this machine already runs {EACH} changed-checks runs of its own");
-    fs::create_dir_all(turns)
-        .and_then(|()| turn_of(turns, (HERE, EACH), false, &full))
-        .map_err(|error| {
-            eprintln!("nix-offload: couldn't wait for a turn at running this here: {error}");
-        })
-        .map(|turn| turn.into_iter().collect())
-        .unwrap_or_default()
+/// one machine's. Until 4 December it took none, so as many evaluated
+/// at once as were asked: a gate that took nine minutes alone took 14
+/// to 33 beside three more. None is waited for: with all held it's
+/// [`Turn::Full`] at once, for its asker to take the run to a machine
+/// with room, since a gate queued behind four is a queue, and the load
+/// is to be spread. One that can't be had for another reason is said,
+/// and the run goes on without it.
+pub fn here(turns: &Path) -> Turn {
+    let had = fs::create_dir_all(turns).and_then(|()| turn_of(turns, (HERE, EACH), true, ""));
+    match had {
+        Ok(Some(turn)) => Turn::Had(vec![turn]),
+        Ok(None) => Turn::Full,
+        Err(error) => {
+            eprintln!("nix-offload: couldn't take a turn at running this here: {error}");
+            Turn::Had(Vec::new())
+        }
+    }
 }
 
 /// [`sending`]'s turn, or why it couldn't be had.
@@ -298,33 +303,30 @@ mod tests {
     #[test]
     fn runs_here_go_four_at_a_time_beside_whatever_goes_to_builders() {
         let turns = tempfile::tempdir().unwrap();
+        let held_one = |turn: &Turn| matches!(turn, Turn::Had(files) if files.len() == 1);
         let mut held: Vec<_> = (0..EACH).map(|_| here(turns.path())).collect();
         assert!(
-            held.iter().all(|turn| turn.len() == 1),
-            "a run here among four held no turn"
+            held.iter().all(held_one),
+            "a run here among four held no turn: {held:?}"
         );
         assert!(
             matches!(sending(turns.path(), "here", true, true), Turn::Had(_)),
             "a builder's turns were taken by this machine's own"
         );
-        let folder = turns.path().to_owned();
-        let (said, hears) = std::sync::mpsc::channel();
-        let fifth = thread::spawn(move || {
-            let turn = here(&folder);
-            said.send(turn.len()).unwrap();
-            turn
-        });
+        let began = std::time::Instant::now();
         assert!(
-            hears.recv_timeout(Duration::from_millis(1200)).is_err(),
-            "a fifth run here didn't wait for one of the four"
+            matches!(here(turns.path()), Turn::Full),
+            "a fifth run here wasn't told the machine is full"
+        );
+        assert!(
+            began.elapsed() < Duration::from_millis(400),
+            "a fifth run here waited before it was told"
         );
         held.pop();
-        assert_eq!(
-            hears.recv_timeout(Duration::from_secs(10)),
-            Ok(1),
-            "a fifth run here wasn't given the turn one let go"
+        assert!(
+            held_one(&here(turns.path())),
+            "a run here wasn't given the turn one let go"
         );
-        drop(fifth.join().unwrap());
     }
 
     #[test]
