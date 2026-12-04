@@ -2611,7 +2611,8 @@ the same account, from the folder the start begins in, before each run
 of its command: the first and every one after a park, so a command
 the program names for its next begins in the tree too. It cuts a tree
 called `NAME`, a name the node makes afresh for the start and gives
-each run alike, with `ZONE` checked out, or takes up the one it cut
+each run alike, with `ZONE` checked out, a path within the checkout
+and never a revision or an option, or takes up the one it cut
 before by that name, adding `ZONE`, and prints alone the whole folder
 to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
@@ -3657,8 +3658,8 @@ words telling its session that zone. A start relayed carries it whole.
 A machine declaring `trees` begins a start carrying one in a tree cut
 for it, within the launcher that runs it, where the zone is a path of
 plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
-opening with `-`, spelled as its parts are, with no `.` part, doubled
-or ending `/`; any other, or a start no launcher runs, starts as
+opening with `-`, spelled as its parts are: no `.` or `..` part, no
+doubled `/` and none ending it; any other, or a start no launcher runs, starts as
 before. A sprout
 carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
