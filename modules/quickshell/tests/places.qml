@@ -1082,9 +1082,28 @@ QtObject {
         const seenHere = [{ here: true, presence: { session: "s-a" } },
             { here: false, presence: { session: "s-b" } }];
         expect("one begun goes once its pi says it runs here, one elsewhere stays",
-            Reopening.seenRunning(begunOnes, seenHere), { "s-b": 2000 });
+            Reopening.seenRunning(begunOnes, seenHere, () => "running"), { "s-b": 2000 });
         expect("with none of them seen, the marks are the same object",
-            Reopening.seenRunning(begunOnes, seenHere.slice(1)) === begunOnes, true);
+            Reopening.seenRunning(begunOnes, seenHere.slice(1), () => "running") === begunOnes,
+            true);
+        // One begun since its hosted presence is stale, its host's list not
+        // naming it, keeps its mark while that presence stays, as it's the
+        // presence it was begun past, not its new pi's; once the list names
+        // it, it runs.
+        const staleHosted = [{ here: true, presence: { session: "s-a", hosted: true,
+            owner: { host: 4242, start: 7 } } }];
+        expect("a stale hosted presence doesn't end the mark of one begun past it",
+            Reopening.seenRunning(begunOnes, staleHosted, () => "gone") === begunOnes, true);
+        expect("its host listing it does",
+            Reopening.seenRunning(begunOnes, staleHosted, () => "running"), { "s-b": 2000 });
+        // A pi that ends as it starts never says it runs, so its ending
+        // ends the mark; one that closed before it was begun doesn't.
+        const endedHere = [{ presence: { session: "s-a" }, changed: 1500 },
+            { presence: { session: "s-b" }, changed: 1500 }];
+        expect("one whose pi ended since it was begun goes, one that closed before stays",
+            Reopening.seenEnded(begunOnes, endedHere), { "s-b": 2000 });
+        expect("with none ended since, the marks are the same object",
+            Reopening.seenEnded(begunOnes, endedHere.slice(1)) === begunOnes, true);
 
         // Reopen Them All begins the next session only while the machine has
         // room for it, as the machine queue judges it, so eighty sessions

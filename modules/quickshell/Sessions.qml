@@ -360,6 +360,8 @@ Singleton {
     }
 
     function resumed(asked, text) {
+        if (root.begunLately(asked.id, "resumed"))
+            return;
         let cwd = "";
         try {
             cwd = JSON.parse(text.trim()).cwd ?? "";
@@ -486,6 +488,20 @@ Singleton {
     property var begunAt: ({})
     function markBegun(id) {
         root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
+    }
+    // Whether `id` was begun moments ago and hasn't said it runs, said
+    // `done` to it when so, as every way of beginning one asks before it
+    // does: Reopen Them All's walk, a hand-over, a row's Reopen and an
+    // orchestrator's resume (1OGSE7's round on #8040). Told as leftBegun
+    // too, which the cases hear.
+    signal leftBegun(string id, string done)
+    function begunLately(id, done) {
+        if (!Reopening.begunLately(root.begunAt, id, Date.now()))
+            return false;
+        console.info(`sessions: ${id} not ${done}, since it was begun moments ago `
+            + "and hasn't said it runs");
+        root.leftBegun(id, done);
+        return true;
     }
 
     // What a session was started with that it's started with again, from
@@ -614,6 +630,8 @@ Singleton {
                 reopenWaiting(lost);
             return;
         }
+        if (root.begunLately(lost.id, "reopened"))
+            return;
         lookFor([lost.cwd], there => {
             if (there[0])
                 reopened(lost, lost.cwd);
@@ -880,13 +898,17 @@ Singleton {
     // them (placeBehind). One moved onto pi's host has its viewer opened
     // where it was (viewKept).
     onRunningChanged: {
-        root.begunAt = Reopening.seenRunning(root.begunAt, root.running);
+        root.begunAt = Reopening.seenRunning(root.begunAt, root.running,
+            owner => Places.hostSays(owner, root.hostList(owner)));
         arranging.restart();
         root.placeOpened();
         root.viewKept();
         if (root.placeable() && (root.reopening?.behind.length ?? 0) > 0)
             root.placeBehind();
     }
+    // A pi begun that ended since, never having said it runs, may be begun
+    // again at once (Reopening.seenEnded).
+    onEndingChanged: root.begunAt = Reopening.seenEnded(root.begunAt, root.ending)
     // Joel going away lets a moved session's kept viewer open (viewKept).
     Connections {
         target: Away
@@ -1806,7 +1828,17 @@ Singleton {
         const now = given.filter(one => !one.fresh);
         if (now.length > 0)
             reopenAll(now, gone);
-        given.filter(one => one.fresh).forEach(one => deciding.createObject(root, { one, gone }));
+        // A fresh one is marked as its decider is asked, since it may start
+        // it in a host, and that one's walk, when it opens in a window, is
+        // told it's its own.
+        // Each looked at as the one before is marked, so one handed over
+        // twice in the same list is asked of its decider once.
+        for (const one of given.filter(each => each.fresh)) {
+            if (root.begunLately(one.id, "reopened"))
+                continue;
+            root.markBegun(one.id);
+            deciding.createObject(root, { one, gone });
+        }
         return given.length === listed.length ? "taken"
             : `taken ${given.length} of ${listed.length}`;
     }
@@ -1973,7 +2005,7 @@ Singleton {
                 console.info(`sessions: ${one.id} opens in a window, since its decider `
                     + (way === "stayed" ? `kept it out of a host: "${why}"`
                         : way === "late" ? "said nothing in time" : "failed"));
-                root.reopenAll([Object.assign({}, one, stayed)], gone);
+                root.reopenAll([Object.assign({}, one, stayed, { decided: true })], gone);
             }
 
             workingDirectory: one.cwd
@@ -2045,9 +2077,7 @@ Singleton {
             reopenNext();
             return;
         }
-        if (Reopening.begunLately(root.begunAt, next.one.id, Date.now())) {
-            console.info(`sessions: ${next.one.id} not reopened, since it was begun `
-                + "moments ago and hasn't said it runs");
+        if (next.one.decided !== true && root.begunLately(next.one.id, "reopened")) {
             reopenNext();
             return;
         }
