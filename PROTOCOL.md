@@ -2603,6 +2603,17 @@ chooses, or waits or is refused as it would have been anyway. A
 sprout naming a machine is started as asked; one asking needs of its
 own gains them too. A rule not in the shape this build reads is left
 out, as with `needs_in`.
+Where given, `trees` says how a start here cuts a tree of its own for
+the zone it carries (a start's `zone` below), as `{"cut":
+"/nix/store/…/bin/room-tree"}`: `cut` is a whole path to a program,
+run as `CUT NAME ZONE` before the start's command, within the same
+launcher and as the same account, from the folder the start begins in.
+It cuts a tree called `NAME`, a name the node makes afresh, with `ZONE`
+checked out, and prints alone the folder to begin in; the command then
+begins there. Where it ends non-zero or prints no folder it enters, the
+session's error output says no tree was cut for the zone, and the
+command begins where it would have. A `trees` not in this shape, or
+whose `cut` is no whole path, is left out, and the machine cuts none.
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a
 worker that doesn't say so is refused (Carrying a Quest), and one of
@@ -3633,6 +3644,17 @@ whole; the quest is not carried, since the node it lands on judges its
 own asker the same way. Each node names a session's `owner` and
 `starter_quest` from its own book as it names its `title`, and a third
 machine names neither. A node older than `owner` passes over it.
+
+A start may carry `zone`, where within the checkout it was asked in its
+work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
+moves out of a zone below its checkout's top carries it, beside the
+words telling its session that zone. A start relayed carries it whole.
+A machine declaring `trees` begins a start carrying one in a tree cut
+for it, where the zone is a path of plain parts, none opening with `-`
+or holding a control character; any other starts as before. A sprout
+carrying a zone waits three minutes longer for its session to be
+present, since a cold cut takes that long. A node older than `zone`
+passes over it, and begins the start where it would have.
 
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,

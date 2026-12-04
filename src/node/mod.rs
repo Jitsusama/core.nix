@@ -10306,7 +10306,9 @@ impl<S: Store> Shared<S> {
             let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
         }
         // What its seed left out is logged as it starts, so one left
-        // running far, though not proved, still says it.
+        // running far, though not proved, still says it. One carrying a
+        // zone waits for a room to cut its tree too.
+        let patience = cut::waits_for(&start, patience);
         let reply = self.start(fenced_for_the_cloud(by, start)).await;
         {
             let mut log = self
@@ -12927,7 +12929,11 @@ impl<S: Store> Shared<S> {
         }
         let realm = self.realm.clone();
         let begins = folder.clone();
-        let command = asked.command;
+        // One carrying a zone begins in a tree cut for it, where this
+        // machine declares how, within the same launcher (WCJQSG
+        // 3f5ed791).
+        let command =
+            cut::begun_as_declared(declared.as_ref(), asked.zone.as_deref(), asked.command);
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
@@ -35764,7 +35770,13 @@ esac
                 other => panic!("a start on skiff starts: {other:?}"),
             }
             let words = fs::read_to_string(&given).expect("the holder was given its words");
-            words.lines().map(str::to_owned).collect::<Vec<_>>()
+            // Each start's holder has an id of its own, so it's left
+            // out of what two starts are held alike to.
+            let mut words = words.lines().map(str::to_owned).collect::<Vec<_>>();
+            if let Some(id) = words.iter().position(|word| word == "--id") {
+                words.drain(id..=id + 1);
+            }
+            words
         };
         let before = words(zoned(Some("areas/rows"))).await;
         assert!(

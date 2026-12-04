@@ -343,8 +343,9 @@ fn lively_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Li
 /// the shape this build reads, or its program isn't a whole path, which
 /// spoils only it.
 fn trees_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Trees>, D::Error> {
-    let _ = Option::<serde_json::Value>::deserialize(said)?;
-    Ok(None)
+    Ok(Option::<serde_json::Value>::deserialize(said)?
+        .and_then(|trees| serde_json::from_value::<Trees>(trees).ok())
+        .filter(|trees| trees.cut.is_absolute()))
 }
 
 /// The groups a ceiling's disk pressure is read from as declared, or none
@@ -1962,7 +1963,7 @@ mod tests {
             r#"{"cut": 7}"#,
             r#"{"cut": "cut"}"#,
             r#"{"cut": ""}"#,
-            r#"{}"#,
+            "{}",
         ] {
             let spoiled = saying(&format!(r#", "trees": {misshapen}"#));
             assert_eq!(spoiled.trees, None, "{misshapen} names no way to cut one");

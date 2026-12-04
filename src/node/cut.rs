@@ -16,18 +16,23 @@
 use std::path::{Component, Path};
 use std::time::Duration;
 
+use crate::declared::Declared;
 use crate::wire::Start;
 
 /// How much longer a sprout carrying a zone waits for its session to be
 /// present than one carrying none, since a room cuts its tree before pi
-/// starts.
-const CUT_WITHIN: Duration = Duration::from_secs(0);
+/// starts: a cold cut of World's zone on a room took about three
+/// minutes.
+const CUT_WITHIN: Duration = Duration::from_secs(180);
 
 /// How long a sprout's start waits for its session to be present, given
 /// it waits `patience` for one carrying no zone ([`CUT_WITHIN`]).
 pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
-    let _ = start;
-    patience
+    if start.zone.is_some() {
+        patience + CUT_WITHIN
+    } else {
+        patience
+    }
 }
 
 /// The shell words that cut a tree and begin in it: given the cut's
@@ -35,7 +40,27 @@ pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
 /// program, enter the folder it printed and run the command there; or,
 /// where it fails or prints none, say so and run the command where they
 /// began.
-const CUTS_AND_ENTERS: &str = "";
+const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\") && [ -n \"$here\" ] && cd -- \"$here\" \
+     || echo \"mycelium: no tree was cut for $3, so it begins in $PWD\" >&2; \
+     shift 3; exec \"$@\"";
+
+/// `command` as `declared` begins it for a start carrying `zone`: in a
+/// tree of its own that the machine cuts ([`begun_in_a_tree_cut`]),
+/// named afresh, where it declares how and `zone` is one
+/// ([`is_a_zone`]); else as it is.
+pub(super) fn begun_as_declared(
+    declared: Option<&Declared>,
+    zone: Option<&Path>,
+    command: Vec<String>,
+) -> Vec<String> {
+    let cut = declared.and_then(|declared| declared.trees.as_ref());
+    match (cut, zone.filter(|zone| is_a_zone(zone))) {
+        (Some(trees), Some(zone)) => {
+            begun_in_a_tree_cut(&trees.cut, &crate::sprout::sprout_id(), zone, &command)
+        }
+        _ => command,
+    }
+}
 
 /// `command`, begun in a tree called `name` that `cut` cuts for `zone`
 /// ([`CUTS_AND_ENTERS`]), through `sh` on the account's own path.
@@ -45,17 +70,31 @@ pub(super) fn begun_in_a_tree_cut(
     zone: &Path,
     command: &[String],
 ) -> Vec<String> {
-    let _ = (cut, name, zone);
-    command.to_vec()
+    ["sh", "-c", CUTS_AND_ENTERS, "cut"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain([
+            cut.display().to_string(),
+            name.to_owned(),
+            zone.display().to_string(),
+        ])
+        .chain(command.iter().cloned())
+        .collect()
 }
 
 /// Whether `zone` names a zone a cut may be given: a path within the
-/// checkout, of plain parts, none of which reads as an option.
+/// checkout, of plain parts, none of which reads as an option or holds a
+/// control character.
 pub(super) fn is_a_zone(zone: &Path) -> bool {
-    let _ = (zone, Component::CurDir);
-    true
+    zone.components().next().is_some()
+        && zone.components().all(|part| {
+            let Component::Normal(part) = part else {
+                return false;
+            };
+            part.to_str()
+                .is_some_and(|part| !part.starts_with('-') && !part.chars().any(char::is_control))
+        })
 }
-
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;

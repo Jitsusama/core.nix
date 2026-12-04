@@ -1033,6 +1033,12 @@ pub fn prefers_as_declared(
     if !told.is_empty() {
         tell_too(&mut start.command, &told.join(" "));
     }
+    // A zone below its checkout's top goes with the start too, so a
+    // machine that cuts trees cuts one with it checked out.
+    start.zone = within
+        .as_ref()
+        .map(|(_, zone)| zone.clone())
+        .filter(|zone| !zone.as_os_str().is_empty());
     within.map(|(_, zone)| zone)
 }
 

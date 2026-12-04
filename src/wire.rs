@@ -364,7 +364,7 @@ pub struct Start {
     /// how to cut a tree ([`crate::declared::Trees`]) cuts one with that
     /// zone and begins it there. A node that knows no zone passes over
     /// it, and begins it where it would have.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<PathBuf>,
 }
 
