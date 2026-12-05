@@ -492,15 +492,16 @@ impl Sources {
     /// Where this machine's account keeps each. A machine measured in
     /// this crate's own tests looks for no record in its data home: one
     /// a door keeps on the machine building the tests would say that
-    /// machine's runs for every node such a test starts. A test outside
-    /// the crate gives what it starts a data home of its own.
+    /// machine's runs for every node such a test starts, so such a test
+    /// looks only where it has its thread look ([`find_at`]). A test
+    /// outside the crate gives what it starts a data home of its own.
     #[must_use]
     pub fn here() -> Self {
         Self {
             home: std::env::home_dir().unwrap_or_else(std::env::temp_dir),
             queue: place::queue(),
             told_queue: None,
-            found_queue: place::found_queue().filter(|_| !cfg!(test)),
+            found_queue: found_here(),
             disk_guard: place::disk_guard(),
             declared: Some(place::declared()),
             reached: place::reached(),
@@ -1569,7 +1570,29 @@ mod macos {
 /// none, since the data home they run in is whoever builds them's.
 #[cfg(test)]
 pub(crate) fn find_at(found: PathBuf) {
-    drop(found);
+    FOUND_AT.set(Some(found));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Where a test has this thread look for a record found.
+    static FOUND_AT: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Where [`Sources::here`] looks for a record found: in the data home
+/// ([`place::found_queue`]).
+#[cfg(not(test))]
+fn found_here() -> Option<PathBuf> {
+    place::found_queue()
+}
+
+/// Where [`Sources::here`] looks for a record found in the crate's own
+/// tests: only where one had its thread look ([`find_at`]), since the
+/// data home they run in is whoever builds them's.
+#[cfg(test)]
+fn found_here() -> Option<PathBuf> {
+    FOUND_AT.with_borrow(Clone::clone)
 }
 
 #[cfg(test)]
