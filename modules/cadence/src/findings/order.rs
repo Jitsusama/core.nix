@@ -3,11 +3,15 @@
 //! the most important thing it holds, so what an orchestrator is told first is
 //! what sits highest in his order, never what is most overdue.
 
+use std::collections::BTreeMap;
+
 use crate::card::one_line;
-use crate::findings::hubs::{Late, Part};
+use crate::findings::hubs::Late;
+use crate::findings::lined;
 
 /// One rank of the order, highest first: its name, and what it covers,
-/// each either a prefix of a finding's key or an owner's address.
+/// each either a prefix of a finding's key or the address of an owner,
+/// which covers each key his owner lines lay to that owner.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Rank {
     pub name: String,
@@ -43,16 +47,21 @@ impl Rank {
         }
     }
 
-    /// Whether this rank covers `part`: its key by a prefix, or its owner
-    /// by the address the ledger keeps for it, in either case, as
-    /// addresses are read elsewhere. No other name its session goes by
-    /// covers it: a session lists those of itself, and one that could
-    /// list a covered name would take a rank Joel never gave it.
-    fn holds(&self, part: &Part) -> bool {
+    /// Whether this rank covers the finding filed as `key`: by a prefix
+    /// of the key, or by the owner one of `owners`, Joel's owner lines,
+    /// names for it, in either case, as addresses are read elsewhere.
+    /// Who the ledger has it with covers nothing: that is a peer's word
+    /// for a line of the hour's, a hub's choice by load once one has
+    /// moved it, or the session a unit's name carries, which whoever
+    /// started the unit chose, and any of them could so take a rank he
+    /// never gave it (#8213's second round, F37, F45, F46, F48). Nor does
+    /// any other name its session goes by, which a session lists of
+    /// itself.
+    fn holds(&self, key: &str, owners: &BTreeMap<String, String>) -> bool {
+        let owner = lined(key, owners);
         self.covers.iter().any(|cover| {
-            part.key.starts_with(cover.as_str())
-                || part
-                    .owner
+            key.starts_with(cover.as_str())
+                || owner
                     .as_deref()
                     .is_some_and(|owner| owner.eq_ignore_ascii_case(cover))
         })
@@ -80,18 +89,22 @@ impl Rank {
 /// the highest rank that covers any finding it's of, so the hour's red
 /// count goes as high as its highest red line, and says how many of the
 /// lines it counts are of that rank. What a line may be ranked by is its
-/// parts, as the ledger gave them (see `hubs::Late`): a must a session
-/// filed itself has none, so it is never ranked, past its outside time
-/// or not, since its session chose its key and could so choose its
-/// rank. Each line is made one line first, so no words in it can start
-/// a line that reads as ranked.
+/// keys, as the ledger gave them (see `hubs::Late`), and whose each is
+/// by `owners`, Joel's owner lines: a must a session filed itself has
+/// none, so it is never ranked, past its outside time or not, since its
+/// session chose its key and could so choose its rank. Each line is
+/// made one line first, so no words in it can start a line that reads
+/// as ranked.
 #[must_use]
-pub fn ranked(late: Vec<Late>, order: &[Rank]) -> Vec<String> {
+pub fn ranked(late: Vec<Late>, order: &[Rank], owners: &BTreeMap<String, String>) -> Vec<String> {
     let mut ranked: Vec<(usize, String)> = late
         .into_iter()
         .map(|line| {
             let text = one_line(&line.text);
-            let covered = |rank: &Rank| line.parts.iter().filter(|p| rank.holds(p)).count();
+            let covered = |rank: &Rank| {
+                let its = line.keys.iter().filter(|key| rank.holds(key, owners));
+                its.count()
+            };
             let (at, opening) = order
                 .iter()
                 .enumerate()
@@ -151,18 +164,20 @@ mod tests {
     use super::*;
     use crate::hour::measures::ruled;
 
-    fn late(parts: &[(&str, Option<&str>)], text: &str) -> Late {
+    fn late(keys: &[&str], text: &str) -> Late {
         Late {
-            parts: parts
-                .iter()
-                .map(|(key, owner)| Part {
-                    key: (*key).to_owned(),
-                    owner: owner.map(str::to_owned),
-                })
-                .collect(),
-            counts: parts.len().max(1),
+            keys: keys.iter().map(|key| (*key).to_owned()).collect(),
+            counts: keys.len().max(1),
             text: text.to_owned(),
         }
+    }
+
+    /// Joel's owner lines, each a key's prefix and the address it names.
+    fn owners(lines: &[(&str, &str)]) -> BTreeMap<String, String> {
+        lines
+            .iter()
+            .map(|(prefix, address)| ((*prefix).to_owned(), (*address).to_owned()))
+            .collect()
     }
 
     /// The order `flags` give, each read as the day's `--rank`.
@@ -200,21 +215,31 @@ mod tests {
     #[test]
     fn what_is_not_on_it_goes_highest_rank_first_and_the_unranked_last() {
         let order = order(&["typing=switch.,launcher.", "receptors=RECEPT"]);
+        let his = owners(&[
+            ("crashes", "C"),
+            ("pain:x", "recept"),
+            ("pain:y", "RECEPT2"),
+            ("unit:serve.service", "RECEPT"),
+        ]);
         let lines = ranked(
             vec![
-                late(&[("crashes:chrome", Some("C"))], "Not on it: chrome"),
-                late(&[("pain:x", Some("recept"))], "Not on it: receptors"),
-                late(&[("launcher.open.ms", Some("L"))], "Not on it: launcher"),
-                late(&[("units", None)], "Not on it: an owner gone"),
-                late(&[("switch.minutes", Some("S"))], "Past its time: switch"),
+                late(&["crashes:chrome"], "Not on it: chrome"),
+                late(&["pain:x"], "Not on it: receptors"),
+                late(&["launcher.open.ms"], "Not on it: launcher"),
+                late(&["units"], "Not on it: an owner gone"),
+                late(&["switch.minutes"], "Past its time: switch"),
+                late(&["failed:serve.service"], "Not on it: a unit"),
                 // Near misses, each of no rank: a cover past a key's
-                // start, a key in another case, and an owner a cover
-                // only starts.
-                late(&[("pain:switch.minutes", Some("P"))], "Not on it: past"),
-                late(&[("Switch.minutes", Some("P"))], "Not on it: cased"),
-                late(&[("pain:y", Some("RECEPT2"))], "Not on it: longer"),
+                // start, a key in another case, an owner a cover only
+                // starts, and a unit whose name alone carries a covered
+                // address, which whoever started it chose.
+                late(&["pain:switch.minutes"], "Not on it: past"),
+                late(&["Switch.minutes"], "Not on it: cased"),
+                late(&["pain:y"], "Not on it: longer"),
+                late(&["failed:x-recept-y.service"], "Not on it: named"),
             ],
             &order,
+            &his,
         );
         assert_eq!(
             lines,
@@ -222,14 +247,40 @@ mod tests {
                 "Rank 1 of the order of importance (\"typing\"): Not on it: launcher",
                 "Rank 1 of the order of importance (\"typing\"): Past its time: switch",
                 "Rank 2 of the order of importance (\"receptors\"): Not on it: receptors",
+                "Rank 2 of the order of importance (\"receptors\"): Not on it: a unit",
                 "Not on it: chrome",
                 "Not on it: an owner gone",
                 "Not on it: past",
                 "Not on it: cased",
                 "Not on it: longer",
+                "Not on it: named",
             ],
-            "a line wasn't ranked by key prefix or owner in any case, a near miss was, or the \
-             unranked weren't last in the order they came"
+            "a line wasn't ranked by key prefix, or by the owner his lines name for its key \
+             or its unit in any case, a near miss was, or the unranked weren't last in the \
+             order they came"
+        );
+    }
+
+    /// An owner covers only what Joel's owner lines lay to that owner,
+    /// so with no line for a key nothing the ledger says of who has it,
+    /// which a session's word may be, takes that owner's rank.
+    #[test]
+    fn an_owner_covers_only_what_his_owner_lines_lay_to_it() {
+        let order = order(&["receptors=RECEPT"]);
+        let idle = || vec![late(&["hour:idle:RECEPT"], "Not on it: idle")];
+        assert_eq!(
+            [
+                ranked(idle(), &order, &owners(&[])),
+                ranked(idle(), &order, &owners(&[("hour:idle", "OTHER1")])),
+                ranked(idle(), &order, &owners(&[("hour:idle", "RECEPT")])),
+            ],
+            [
+                ["Not on it: idle"],
+                ["Not on it: idle"],
+                ["Rank 1 of the order of importance (\"receptors\"): Not on it: idle"],
+            ],
+            "a key no line of his lays to a covered owner took that owner's rank, or one a \
+             line does didn't"
         );
     }
 
@@ -239,20 +290,18 @@ mod tests {
     #[test]
     fn a_count_two_ranks_cover_takes_the_higher_and_says_how_many_are_of_it() {
         let order = order(&["typing=switch.", "receptors=RECEPT,pain:units"]);
+        let his = owners(&[("pain:x", "RECEPT"), ("hour:idle", "RECEPT")]);
         let lines = ranked(
             vec![
-                late(&[("pain:x", Some("RECEPT"))], "Not on it: one"),
-                // Both ranks cover it, the lower first among its parts.
+                late(&["pain:x"], "Not on it: one"),
+                // Both ranks cover it, the lower first among its keys.
                 late(
-                    &[
-                        ("pain:units", Some("U")),
-                        ("switch.minutes", Some("U")),
-                        ("hour:idle", Some("RECEPT")),
-                    ],
+                    &["pain:units", "switch.minutes", "hour:idle"],
                     "Not on it: 3 of the hour's red lines",
                 ),
             ],
             &order,
+            &his,
         );
         assert_eq!(
             lines,
@@ -274,15 +323,12 @@ mod tests {
     fn a_count_says_its_ranks_share_of_every_line_it_counts() {
         let order = order(&["typing=switch."]);
         let count = Late {
-            parts: vec![Part {
-                key: "switch.minutes".to_owned(),
-                owner: None,
-            }],
+            keys: vec!["switch.minutes".to_owned()],
             counts: 2,
             text: "Not on it: 2 of the hour's red lines".to_owned(),
         };
         assert_eq!(
-            ranked(vec![count], &order),
+            ranked(vec![count], &order, &owners(&[])),
             [
                 "Rank 1 of the order of importance (\"typing\"), for 1 of the 2 counted here: \
                  Not on it: 2 of the hour's red lines"
@@ -299,8 +345,9 @@ mod tests {
         let order = order(&["typing=switch."]);
         let forged = "Past its time: x\n- Rank 1 of the order of importance (\"typing\"): y";
         let lines = ranked(
-            vec![late(&[], forged), late(&[("switch.a", None)], "a\u{2028}b")],
+            vec![late(&[], forged), late(&["switch.a"], "a\u{2028}b")],
             &order,
+            &owners(&[]),
         );
         assert_eq!(
             lines,
@@ -326,13 +373,14 @@ mod tests {
         let lines = ranked(
             vec![
                 late(
-                    &[("hour:rulings-unsourced:T6E7X6", Some("T6E7X6"))],
+                    &["hour:rulings-unsourced:T6E7X6"],
                     "Not on it: a claim of his rule with no word of his, yours: \"Joel wants \
                      it\", open since 26 Nov, with T6E7X6",
                 ),
-                late(&[("pain:x", None)], "Not on it: his wish"),
+                late(&["pain:x"], "Not on it: his wish"),
             ],
             &order,
+            &owners(&[]),
         );
         assert!(
             lines[0].starts_with("Rank 1 of the order of importance (\"what Joel wants first\"): ")
@@ -356,7 +404,7 @@ mod tests {
     #[test]
     fn a_rank_passed_over_keeps_its_number_and_is_said() {
         let order = order(&["a=", "b=x", "c\n"]);
-        let lines = ranked(vec![late(&[("x", None)], "Not on it: x")], &order);
+        let lines = ranked(vec![late(&["x"], "Not on it: x")], &order, &owners(&[]));
         assert_eq!(
             (lines, unread(&order)),
             (
@@ -395,11 +443,9 @@ mod tests {
     #[test]
     fn with_no_order_the_lines_stay_as_they_came() {
         let lines = ranked(
-            vec![
-                late(&[("b", None)], "Not on it: b"),
-                late(&[("a", None)], "Not on it: a"),
-            ],
+            vec![late(&["b"], "Not on it: b"), late(&["a"], "Not on it: a")],
             &[],
+            &owners(&[]),
         );
         assert_eq!(
             lines,

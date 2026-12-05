@@ -388,11 +388,11 @@ fn the_hours_red_lines_gone_late_are_said_as_one_count() {
 }
 
 /// Each line carries what Joel's order ranks it by: its finding's key,
-/// and its owner while no hub round has moved it, never a holder a hub
-/// chose; the red count carries each red line's, and counts one a
-/// session filed over besides; and a must a session filed itself
-/// carries nothing, whatever key and owner it chose, with an outside
-/// time to beat or none, before that time and past it.
+/// and nobody the ledger has it with, an owner or a holder a hub chose;
+/// the red count carries each red line's, and counts one a session
+/// filed over besides; and a must a session filed itself carries
+/// nothing, whatever key and owner it chose, with an outside time to
+/// beat or none, before that time and past it.
 #[test]
 fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
     let mut ledger = ledger("crashes:chrome");
@@ -421,28 +421,21 @@ fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
     let mut carried = Vec::new();
     for at in [2 * DAY + 1, 4 * DAY] {
         let (_, lines) = super::put_late(&mut ledger, &hubs, |_| true, |_| true, |_| false, at);
-        carried.extend(lines.into_iter().map(|l| (l.parts, l.counts)));
+        carried.extend(lines.into_iter().map(|l| (l.keys, l.counts)));
     }
-    let part = |key: &str, owner: Option<&str>| Part {
-        key: key.into(),
-        owner: owner.map(str::to_owned),
-    };
+    let keys = |keys: &[&str]| -> Vec<String> { keys.iter().map(|k| (*k).to_owned()).collect() };
     assert_eq!(
         carried,
         [
-            (vec![part("crashes:chrome", Some("A"))], 1),
-            (vec![], 1),
-            (vec![], 1),
-            (
-                vec![part("hour:a", Some("B")), part("hour:b", Some("C"))],
-                3
-            ),
-            (vec![part("crashes:tec", None)], 1),
-            (vec![], 1),
+            (keys(&["crashes:chrome"]), 1),
+            (keys(&[]), 1),
+            (keys(&[]), 1),
+            (keys(&["hour:a", "hour:b"]), 3),
+            (keys(&["crashes:tec"]), 1),
+            (keys(&[]), 1),
         ],
-        "a line lost its finding's key, kept the holder a hub chose as its owner, the \
-         red count lost one of its lines' or counted fewer than it says, or a session's \
-         own must took a rank"
+        "a line lost its finding's key, the red count lost one of its lines' or counted \
+         fewer than it says, or a session's own must took a rank"
     );
 }
 

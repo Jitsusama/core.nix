@@ -319,11 +319,24 @@ pub(crate) fn holder(
     owners: &BTreeMap<String, String>,
     known: &BTreeSet<String>,
 ) -> Option<String> {
-    owner_of(key, owners).or_else(|| {
-        key.strip_prefix("failed:")
-            .or_else(|| key.strip_prefix("unstamped:"))
-            .and_then(|unit| holders::owner(unit, owners, known))
-    })
+    lined(key, owners).or_else(|| unit_of(key).and_then(|unit| holders::address(unit, known)))
+}
+
+/// The unit a finding filed as `key` is of, where it's of one that failed
+/// or restarted with no ready line.
+fn unit_of(key: &str) -> Option<&str> {
+    key.strip_prefix("failed:")
+        .or_else(|| key.strip_prefix("unstamped:"))
+}
+
+/// Whose `key` is by Joel's own word: the owner one of his owner lines
+/// names for it, or for the unit it's of, as [`holder`] reads them, and
+/// none where only the unit's name carries a session. His order ranks a
+/// finding under an owner by this alone, never by who the ledger has it
+/// with, so no session moves a rank by what it files, names or holds.
+#[must_use]
+pub fn lined(key: &str, owners: &BTreeMap<String, String>) -> Option<String> {
+    owner_of(key, owners).or_else(|| unit_of(key).and_then(|unit| holders::lined(unit, owners)))
 }
 
 /// Brings `ledger` up to `day`, whose worse findings are `worse`: one
@@ -342,10 +355,16 @@ pub fn update(
 ) {
     for finding in worse {
         // A fix of cadence's own that comes back reopens its line, counted,
-        // so the loop reads how many fixes didn't hold; a must its owner
-        // closed stays closed, and the finding opens a line of its own.
-        let newest = ledger.iter_mut().rev().find(|e| e.key == finding.key);
-        if let Some(entry) = newest.filter(|e| e.open || e.kind.is_none()) {
+        // so the loop reads how many fixes didn't hold. A must under the
+        // key, open or closed, is its session's and takes nothing of the
+        // day's: read as the key's newest line, an open one took each
+        // sighting's words and the day's own line went back unsaid and
+        // unranked (#8213's second round, F47).
+        let newest = ledger
+            .iter_mut()
+            .rev()
+            .find(|e| e.key == finding.key && e.kind.is_none());
+        if let Some(entry) = newest {
             if !entry.open {
                 entry.open = true;
                 entry.reopened += 1;
@@ -752,6 +771,53 @@ pub(crate) mod tests {
                 ("unstamped:google.service", Some("RTOIMQ")),
             ],
             "a unit's address didn't hold it, or came before an owner line"
+        );
+        let his: Vec<Option<String>> = ledger.iter().map(|e| lined(&e.key, &named)).collect();
+        let line = |address: &str| Some(address.to_owned());
+        assert_eq!(
+            his,
+            [None, None, line("80ECO2"), None, line("A"), line("RTOIMQ")],
+            "a unit's name alone was read as Joel's word of whose it is, or a line of his \
+             for it or its unit wasn't"
+        );
+    }
+
+    /// A session's must under a key the day finds, filed after the day
+    /// found it or before, leaves the day's line its own.
+    #[test]
+    fn a_must_under_a_key_the_day_finds_takes_nothing_of_the_days_line() {
+        let key = "crashes:tec";
+        let must = |ledger: &mut Vec<Entry>| {
+            ledger.push(Entry {
+                kind: Some("must".to_owned()),
+                owner: Some("Q".to_owned()),
+                words: "mine now".to_owned(),
+                ..ledger[0].clone()
+            });
+        };
+        let mut after = Vec::new();
+        update(&mut after, &day("d1", DAY), &[found(key)], &owners());
+        must(&mut after);
+        update(&mut after, &day("d2", 2 * DAY), &[found(key)], &owners());
+        let mut before = after.clone();
+        before.remove(0);
+        update(&mut before, &day("d3", 3 * DAY), &[found(key)], &owners());
+        let lines = |ledger: &[Entry]| -> Vec<(bool, String, String)> {
+            ledger
+                .iter()
+                .map(|e| (e.kind.is_some(), e.words.clone(), e.last.clone()))
+                .collect()
+        };
+        let worse = "crashes:tec got worse".to_owned();
+        let mine = (true, "mine now".to_owned(), "d1".to_owned());
+        assert_eq!(
+            (lines(&after), lines(&before)),
+            (
+                vec![(false, worse.clone(), "d2".to_owned()), mine.clone()],
+                vec![mine, (false, worse, "d3".to_owned())],
+            ),
+            "a must under the day's key took a sighting's words, or kept the day from \
+             opening or finding again a line of its own"
         );
     }
 
