@@ -134,7 +134,14 @@ The harness mesh's messages and presence, carried between machines:
   each minute, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file
   a day, and the latest whole in `now.json` beside them, written and
-  renamed into place, for a node to serve as a kind.
+  renamed into place, for a node to serve as a kind. `--hours N` reads
+  those kept lines back rather than a node, and says what the machines
+  that cost money carried over the last N hours: the mean of what each
+  reading said, the share of their cores busy over the whole stretch,
+  and the reading with the most cores busy, in a line or with `-o json`
+  as one JSON line. Only readings that say it count, and where none of
+  the stretch does it fails, naming `--follow`, so a unit sending the
+  figure each hour fails aloud rather than say an idle hour.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
   while short of memory, and while another has room, carry one to a
