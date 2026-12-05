@@ -1732,8 +1732,19 @@ impl Store for Folders {
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let presence = self.folder("presence")?;
-        let owned = read_in::<Facts>(&presence, &file)
-            .is_some_and(|held| held.owner == Some(Owner::mine()) && held.machine.is_none());
+        // The node's hold of the session says whose it is, as it does
+        // where the presence is read: a file over it that doesn't read,
+        // or that another wrote and stands for no session, takes
+        // nothing from it. A fenced session's harness writes that file
+        // a moment before the node does, naming a process of its fence.
+        let mine = self.own_presences().get(session).cloned();
+        let owned = mine.is_some_and(|(mine, _)| match read_facts(&presence, &file) {
+            Some((held, was)) => {
+                (held.owner == Some(Owner::mine()) && held.machine.is_none())
+                    || self.gives_way(&mine, &held, &was, boot_id().as_deref())
+            }
+            None => true,
+        });
         if !owned {
             return Err(super::not_the_nodes(session));
         }
