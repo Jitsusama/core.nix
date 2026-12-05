@@ -140,8 +140,11 @@ fn adopt_the_frozen(
 /// before systemd is asked, as a switch's stop can end the guard while it
 /// waits on a freeze: the next guard then freezes the writer where it
 /// stands, or takes it as frozen, rather than leaving it running in its
-/// scope, or stopped with no record. On a disk too full to save on, the
-/// freeze goes ahead regardless.
+/// scope, or stopped with no record. It's saved unflushed, as it need only
+/// outlive the guard, and a flush on the disk a runaway fills waits behind
+/// the runaway's own writes, which would put off the freeze; the step's
+/// save flushes it after. On a disk too full to save on, the freeze goes
+/// ahead regardless.
 fn recorded_before_asking(
     memory: &mut Memory,
     (path, damaged): (&Path, &mut bool),
@@ -151,7 +154,8 @@ fn recorded_before_asking(
     let unfrozen = &mut memory.unfrozen;
     unfrozen.retain(|&(pid, start, _)| (pid, start) != this);
     unfrozen.push((this.0, this.1, wall));
-    if let Err(error) = save_memory(path, memory, damaged) {
+    let save = crate::state::save_unflushed::<Memory>;
+    if let Err(error) = save_memory(path, memory, damaged, save) {
         say!("disk-guard: saving before freezing pid {}: {error}", this.0);
     }
 }

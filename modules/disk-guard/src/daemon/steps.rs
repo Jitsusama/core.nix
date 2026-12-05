@@ -321,7 +321,8 @@ impl Guard {
         // the next save would never try its writer again.
         let passed = passed || was != (self.memory.frozen.len(), self.memory.unfrozen.clone());
         if passed || forgot || self.saved_at.is_none_or(|at| tick.wall - at >= SAVE_EVERY) {
-            save_memory(&self.memory_path, &self.memory, &mut self.damaged)?;
+            let save = state::save::<Memory>;
+            save_memory(&self.memory_path, &self.memory, &mut self.damaged, save)?;
             let uses = self
                 .uses
                 .lock()
@@ -446,20 +447,25 @@ fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, wo
     })
 }
 
-/// What the last guard remembered at `path`, whether it was damaged, and
-/// when the measure it left unfinished began. Damaged, it's begun afresh,
-/// and set aside at the first save for whoever wants to know why, so a
-/// plan that never saves changes nothing.
-/// Saves `memory` at `path`, first setting aside a damaged one read there,
-/// which `damaged` says is still to be done.
-pub(super) fn save_memory(path: &Path, memory: &Memory, damaged: &mut bool) -> io::Result<()> {
+/// Saves `memory` at `path` by `save`, first setting aside a damaged one
+/// read there, which `damaged` says is still to be done.
+pub(super) fn save_memory(
+    path: &Path,
+    memory: &Memory,
+    damaged: &mut bool,
+    save: fn(&Path, &Memory) -> io::Result<()>,
+) -> io::Result<()> {
     if *damaged {
         fs::rename(path, path.with_file_name("memory.json.damaged"))?;
         *damaged = false;
     }
-    state::save(path, memory)
+    save(path, memory)
 }
 
+/// What the last guard remembered at `path`, whether it was damaged, and
+/// when the measure it left unfinished began. Damaged, it's begun afresh,
+/// and set aside at the first save for whoever wants to know why, so a
+/// plan that never saves changes nothing.
 fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
     let (mut memory, damaged) = match state::load(path) {
         Ok(memory) => (memory.unwrap_or_default(), false),

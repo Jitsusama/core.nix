@@ -4295,6 +4295,33 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
 }
 
 #[test]
+fn a_writer_is_frozen_though_the_disk_refuses_the_record_saved_before() {
+    // Freezing comes only on a critically full disk, where the record
+    // saved before systemd is asked may well not save: the freeze matters
+    // more, so it's asked for regardless.
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    guard.step(&tick(), &CALM).unwrap();
+    // Nothing more is saved once its folder for writing is a file.
+    let writing = home.root.join("state/.writing");
+    fs::remove_dir_all(&writing).unwrap();
+    fs::write(&writing, "").unwrap();
+    home.writer(700, &app(uid()), 2 * GIB);
+    let later = Tick {
+        wall: wall() + 30.0,
+        monotonic: 3630.0,
+        ..tick()
+    };
+    let stepped = guard.step(&later, &CALM);
+    assert!(stepped.is_err(), "the disk took the step's save");
+    let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
+    assert_eq!(manager.calls(), asked, "not asked to freeze");
+}
+
+#[test]
 fn a_writer_the_guard_thawed_for_room_is_never_frozen_again() {
     let home = Home::new();
     let manager = Manager::default();
