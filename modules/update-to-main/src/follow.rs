@@ -1367,7 +1367,7 @@ pub(crate) mod tests {
         for _ in 0..5 {
             held.answered(&heads, &system, Some(&refused), now);
             let wait = (1..=60)
-                .map(|minutes| Duration::from_mins(minutes))
+                .map(Duration::from_mins)
                 .find(|after| held.holding(&heads, now + *after).is_none());
             waits.push(wait);
         }
