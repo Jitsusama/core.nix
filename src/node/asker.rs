@@ -4838,19 +4838,23 @@ mod tests {
     }
 
     /// A listing of a process's threads that leaves thread 59 out the
-    /// first time it is asked, as the kernel may, counting in `asked`
-    /// how many times it was.
+    /// first time it is asked, as the kernel may, and names then an
+    /// older thread, 57, gone by the time it is read, as the one whose
+    /// ending upset the listing is; it counts in `asked` how many times
+    /// it was asked.
     fn left_out_once(
         asked: &Rc<Cell<usize>>,
     ) -> impl FnMut(&Path, usize) -> Option<Vec<PathBuf>> + use<> {
         let asked = Rc::clone(asked);
         move |threads: &Path, _most: usize| {
             asked.set(asked.get() + 1);
+            let first = asked.get() == 1;
             let listed = fs::read_dir(threads).ok()?;
             let listed = listed.flatten().map(|thread| thread.path());
             Some(
                 listed
-                    .filter(|thread| asked.get() > 1 || !thread.ends_with("59"))
+                    .filter(|thread| !first || !thread.ends_with("59"))
+                    .chain(first.then(|| threads.join("57")))
                     .collect(),
             )
         }
@@ -4871,17 +4875,24 @@ mod tests {
         assert_eq!(asked.get(), 3, "listed until two listings running agree");
         assert_eq!(
             left,
-            LOOKED_THROUGH - 3,
-            "each thread read once however many listings named it, and the child"
+            LOOKED_THROUGH - 4,
+            "each thread read once however many listings named it, the one gone too, and \
+             the child"
         );
         // The look for a fence, through a listing that leaves the
         // thread out so.
-        let mut listing = left_out_once(&Rc::default());
+        let asked = Rc::new(Cell::new(0));
+        let mut listing = left_out_once(&asked);
         assert!(
             Tree::of(procs.path()).fences_with(58, |tree, parent, left| {
                 tree.children_with(parent, left, &mut listing)
             }),
             "and the fence below that thread's child is seen"
+        );
+        assert_eq!(
+            asked.get(),
+            5,
+            "through that listing: three of the pi's threads and two of the shell's"
         );
     }
 
