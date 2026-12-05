@@ -12,21 +12,6 @@ use crate::pass::End;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-/// How long a path Nix called alive is held out of every batch, with what
-/// it refers to, before it's offered again: each refusal costs a delete
-/// Nix's whole look for roots, minutes on a laptop, so offered every pass
-/// it spent that each time, while held until a listing a dead one waited
-/// on one an hour off, or failing.
-pub(super) const REVIVED_HOLD: f64 = 900.0;
-
-/// How long a path Nix has refused `again` times more since it was first
-/// held is held out: doubling from [`REVIVED_HOLD`] to four hours, since a
-/// path a root keeps alive stays so until a listing drops it, six hours
-/// apart on a healthy disk, and each look at it costs Nix its roots.
-pub(super) fn revived_hold(again: u32) -> f64 {
-    REVIVED_HOLD * f64::from(1_u32 << again.min(4))
-}
-
 /// How a pass spaces its Nix deletes on a watched filesystem.
 pub(super) struct Spacing {
     /// Where the filesystem is mounted.
@@ -149,17 +134,6 @@ impl Guard {
         }
         self.collect |= deletes.again();
         answer
-    }
-
-    /// Holds each of `paths` out from `at` as one Nix called alive, for
-    /// longer each time it does again before a listing.
-    pub(super) fn held_alive(&mut self, paths: impl IntoIterator<Item = String>, at: f64) {
-        for path in paths {
-            let held = self.revived.entry(path).or_insert((at, 0));
-            if held.0 < at {
-                *held = (at, held.1 + 1);
-            }
-        }
     }
 
     /// What the listing sized the `taken` paths at, or none when there are

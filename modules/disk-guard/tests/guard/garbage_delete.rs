@@ -81,6 +81,8 @@ fn a_batch_is_deleted_without_what_came_alive_or_is_already_gone() {
 fn a_batch_that_keeps_coming_alive_is_given_up_after_three_refusals() {
     // Each refusal cost Nix a whole look for roots and deleted nothing, so
     // a batch that meets many is left for a pass that makes them afresh.
+    // Those it met are named still, as given up they went unheld and were
+    // offered again at once, four looks for roots each time.
     let dir = tempfile::tempdir().unwrap();
     let nix = deleting_nix(dir.path());
     let path = |name: &str| dir.path().join(name).to_str().unwrap().to_owned();
@@ -90,10 +92,12 @@ fn a_batch_that_keeps_coming_alive_is_given_up_after_three_refusals() {
         fs::write(path(&format!("{name}.alive")), "").unwrap();
     }
     let batch: Vec<String> = names.iter().map(|name| path(name)).collect();
-    assert_eq!(
-        delete(&nix, &dir.path().join("roots"), &batch, false, || false).unwrap_err(),
-        "3 paths came alive since the listing"
-    );
+    let deleted = delete(&nix, &dir.path().join("roots"), &batch, false, || false).unwrap();
+    assert!(deleted.stale, "not given up: {deleted:?}");
+    assert_eq!(deleted.alive, batch[..4], "what came alive");
+    let why = disk_guard::garbage::gave_up();
+    assert_eq!(why, "3 paths came alive since the listing");
+    assert!(disk_guard::garbage::stale(&why));
     let runs = fs::read_to_string(dir.path().join("runs")).unwrap();
     assert_eq!(runs.lines().count(), 4, "{runs}");
 }

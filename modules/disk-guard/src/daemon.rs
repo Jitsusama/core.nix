@@ -7,6 +7,7 @@ mod deletes;
 mod hearing;
 mod nix_garbage;
 mod passes;
+mod revived;
 mod runaways;
 mod status;
 mod steps;
