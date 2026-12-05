@@ -266,7 +266,8 @@ fn judged(
 ///
 /// `cell_less` holds the quests meant to move that no cell ran at the
 /// last read, by id, and is left holding those none runs at this one,
-/// for the one read a move spares a quest (see `unrun`). It is left as
+/// for the one read a move spares a quest (see `unrun`); one whose cells
+/// all parked is in neither, as a question wakes it. It is left as
 /// it was where a realm or the READMEs couldn't be read, which says
 /// nothing of them.
 #[must_use]
@@ -657,7 +658,9 @@ fn parked_done(all: &[Cell], readme: &BTreeMap<&str, &Quest>, owners: &Owners) -
 /// `kept`), and none is said while it is in a move (see `in_a_move`),
 /// save one whose cells all parked, and only at the first read no cell
 /// runs it: `cell_less` holds the quests none ran at the last read and
-/// is left holding those none runs at this one. A README is written by
+/// is left holding those none runs at this one. One whose cells all
+/// parked is left out of it, since a hosted seat parks between turns and
+/// its move, once its cell ends, is still to be spared. A README is written by
 /// whatever attaches, detaches or notes something, so without that a
 /// quest written before each read was never said, and one said already
 /// lost its line for an hour to a write, its ask closing as back in and
@@ -706,7 +709,9 @@ fn unrun(
         {
             continue;
         }
-        cell_less.push(q.id.clone());
+        if !asleep {
+            cell_less.push(q.id.clone());
+        }
         if in_a_move(q, now) && !asleep && !before.contains(&q.id) {
             continue;
         }
@@ -1898,6 +1903,41 @@ pub(super) mod tests {
             (measure(&unread, UNTAKEN).target, cell_less.len()),
             (None, 2),
             "a read whose node didn't answer forgot the quests no cell ran"
+        );
+    }
+
+    /// A hosted seat parks between turns, so most quests' cells are all
+    /// parked at the hour's read, and the handoff after it is a move as any
+    /// other is.
+    #[test]
+    fn a_quest_whose_cells_were_parked_at_the_last_read_is_still_spared_its_move() {
+        let mut quest = quest_of("AAAAAA", "active", "driving", None);
+        quest.written = Some(NOW - 60);
+        let quests = [quest];
+        let mut parked = cell("AAAAA1", "ended", "AAAAAA");
+        parked["presence"]["state"] = json!("parked");
+        let read = |cells: &[Value], cell_less: &mut Vec<String>| {
+            let answers = [answer(cells)];
+            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", cell_less);
+            measure(&all, "quests-cells-ended").behind.clone()
+        };
+        let mut cell_less = Vec::new();
+        assert_eq!(
+            (read(&[parked], &mut cell_less), cell_less.clone()),
+            (Vec::new(), Vec::new()),
+            "a quest whose cells all parked was said ended, or was kept as one no cell ran"
+        );
+        let ended = [cell("AAAAA1", "ended", "AAAAAA")];
+        assert_eq!(
+            (read(&ended, &mut cell_less), cell_less.clone()),
+            (Vec::new(), vec!["QEST-20261116-AAAAAA".to_owned()]),
+            "a quest parked at the last read wasn't spared the read its cell ended in a \
+             move, or wasn't kept for the next"
+        );
+        assert_eq!(
+            read(&ended, &mut cell_less),
+            ["AAAAAA driving, every cell ended · F"],
+            "a quest spared at the last read was spared again"
         );
     }
 
