@@ -588,7 +588,7 @@ impl Held {
     /// # Errors
     ///
     /// When the ledger can't be written.
-    pub fn keep_anew(&self) -> io::Result<()> {
+    pub(super) fn keep_anew(&self) -> io::Result<()> {
         #[cfg(test)]
         KEPT.with(|kept| kept.set(kept.get() + 1));
         let staged = self.path.with_extension("json.mycelium.tmp");
@@ -979,8 +979,9 @@ impl Ledgers {
     ///
     /// # Errors
     ///
-    /// When the mark can't be taken away: the quest stays unshared here,
-    /// and the error names the mark.
+    /// When the mark can't be taken away: the quest stays stopped here,
+    /// a ledger written of it ended at a link's next look
+    /// ([`Self::end_stopped`]), and the error names the mark.
     pub fn lift_stop(&self, quest: &str) -> io::Result<()> {
         if !is_quest(quest) {
             return Ok(());
@@ -991,7 +992,8 @@ impl Ledgers {
                 error.kind(),
                 format!(
                     "the mark of a person's stop of {quest}, {}, can't be taken away, \
-                     so the quest stays unshared here: {error}",
+                     so the quest stays stopped here, and a ledger written of it is \
+                     ended at a link's next look: {error}",
                     mark.display()
                 ),
             )),

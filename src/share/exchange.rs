@@ -3991,9 +3991,10 @@ impl Exchange {
             return Ok(false);
         }
         // One shared here while this waited for its ledger, as a share
-        // by name holds it from the lift of a person's stop until the
-        // ledger it starts from is kept, is that share's: taken up over
-        // it, this machine's record would wait to move aside.
+        // by name holds it from before the ledger it starts from is
+        // kept until a person's stop is lifted after, is that share's:
+        // taken up over it, this machine's record would wait to move
+        // aside.
         if ledgers.shares(id) {
             return Ok(true);
         }

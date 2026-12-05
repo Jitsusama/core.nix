@@ -1358,11 +1358,14 @@ command to the person or the node in its log for a carry it runs, and
 the share starts every file at nothing. A mark that can't be read for
 now, as a fault of the disk leaves it, stays: the share is refused,
 saying why and naming the mark, and starts from the mark once it can
-be read. The mark is lifted only once the ledger started from it is
-written: a share whose ledger can't be written is refused and leaves
-the mark with what it holds, and one cut short between the two leaves
-both, which a link's next look ends as it does a stop cut short, so
-the quest is to be shared there by name once more.
+be read. Where the quest's record is there, the mark is lifted only
+once the ledger started from it is written: a share whose ledger
+can't be written is refused and leaves the mark with what it holds,
+and one cut short between the two, or whose mark can't be taken
+away, leaves both, which a link's next look ends as it does a stop
+cut short, so the quest is to be shared there by name once more.
+Neither write is synced to the disk first, so a machine that loses
+power between them may still keep neither.
 
 A ledger the stop left behind that is no quest above's, as one cut
 short between its mark and the ledger's going leaves, is ended at a
