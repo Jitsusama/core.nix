@@ -16,13 +16,23 @@
 //! names is not told.
 //!
 //! A line is judged by who stands a minute on, not by who heard it,
-//! and on one machine nothing marks a line as read. So the node's
-//! look notes, the first time it sees a line, which of the addresses
-//! it names a session standing here answers to. One that stood then
-//! and no longer does may have read the line before it ended: its
-//! sender is told so ([`ENDED_SINCE`]), and never that the line
-//! reached nobody. What is noted of a line is kept with it and goes
-//! when it does, and only what a look saw is noted.
+//! and on one machine nothing marks a line as read. So each look of
+//! the node notes, of every line it watches or holds, which of the
+//! addresses it names a session standing here answers to. One that
+//! stood at any look and no longer does may have read the line
+//! before it ended: its sender is told so ([`ENDED_SINCE`]), and
+//! never that the line reached nobody. What is noted of a line is
+//! kept with it and goes when it does, and only what a look saw is
+//! noted: a session that stood and ended between the keeping of a
+//! line and the first look at it, [`LOOKS_EVERY`] apart, is told of
+//! as ended before it came.
+//!
+//! Where the node can say neither, it tells nobody. A line whose
+//! first look read short, or came late, was never seen with its
+//! session standing or not, so a session known here that no longer
+//! stands is no reason to tell of it. And where a session that
+//! stood here, or may have, is now known on a machine in reach, it
+//! may have read the line and a link may yet send it there.
 //!
 //! Its own links are those it runs itself, whose notes of what each
 //! far end has it can read. On a machine another dialled, its end of
@@ -63,7 +73,7 @@
 //! passed over at either bound is counted, and the node's log says
 //! how many at its next look.
 
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -139,9 +149,41 @@ pub(super) struct Line {
     from: String,
     /// Each address it is sent to, upper case.
     to: Vec<String>,
-    /// Whether a session standing here answered to each of them as
-    /// the node first looked at the line; nothing until it has.
-    stood: Option<Vec<bool>>,
+    /// Whether a session standing here answered to each of them at
+    /// any look since the node kept the line.
+    stood: Vec<bool>,
+    /// Whether the first look at the line read the presences whole,
+    /// and began within two looks' time of the node keeping it, so
+    /// that whoever stood for it then was seen; nothing until a look
+    /// has seen it.
+    seen: Option<bool>,
+}
+
+impl Line {
+    /// Notes what a look that began at `began` saw of the line: the
+    /// names of `standing`, or nothing where the presences read
+    /// short. A line kept no earlier than the look began is left
+    /// for the next, since the reading may be older than it is.
+    fn note(&mut self, began: Instant, standing: Option<&HashSet<String>>) {
+        if self.due >= began + TOLD_AFTER {
+            return;
+        }
+        let timely = self.due + LOOKS_EVERY * 2 > began + TOLD_AFTER;
+        self.seen.get_or_insert(timely && standing.is_some());
+        for (stood, address) in self.stood.iter_mut().zip(&self.to) {
+            *stood |= standing.is_some_and(|names| names.contains(address));
+        }
+    }
+
+    /// Whether a session here stood for the address at `at` since
+    /// the node kept the line: nothing where none was seen to and
+    /// the first look can't say none did.
+    fn stood_for(&self, at: usize) -> Option<bool> {
+        match self.stood.get(at) {
+            Some(true) => Some(true),
+            _ => self.seen.filter(|whole| *whole).map(|_| false),
+        }
+    }
 }
 
 /// A line that reached nobody, and why it reached none at each
@@ -269,25 +311,40 @@ fn on_machine(machine: &str) -> String {
     }
 }
 
-/// Whether a session standing here answers to `address`, as a link
-/// reads one ([`link::stands`]).
-fn stands_here(presences: &[Presence], address: &str) -> bool {
-    (presences.iter())
-        .any(|one| one.elsewhere.is_none() && answers(one, address) && link::stands(one))
+/// Each name, upper case, that a session standing here answers to,
+/// as a link reads one ([`link::stands`]): the addresses its
+/// presence lists, and its own id.
+fn standing_here(presences: &[Presence]) -> HashSet<String> {
+    let here = (presences.iter()).filter(|one| one.elsewhere.is_none() && link::stands(one));
+    here.flat_map(|one| {
+        let listed = one.body.get("addresses").and_then(Value::as_array);
+        (listed.into_iter().flatten())
+            .filter_map(Value::as_str)
+            .chain([one.session.as_str()])
+            .map(str::to_ascii_uppercase)
+    })
+    .collect()
 }
 
-/// Why a line for `address` reached nobody, as `presences` and the
-/// `far` ends that have it say; none where it reached somebody, or
-/// where this node, which runs the links with the machines of `own`
-/// and no other, can't know. Where a session here `stood` for the
-/// address as the node first looked, and none does now, it may have
-/// read the line ([`ENDED_SINCE`]).
+/// Why a line for `address`, upper case, reached nobody, as
+/// `presences`, the names of those `standing` here among them and
+/// the `far` ends that have it say; none where it reached somebody,
+/// or where this node, which runs the links with the machines of
+/// `own` and no other, can't know. Where a session here `stood` for
+/// the address at a look since the line came, and none does now, it
+/// may have read the line ([`ENDED_SINCE`]); where no look can say
+/// whether one stood, a session known here may have.
 ///
 /// It reached somebody where a session standing here answers to the
 /// address, as a link reads one ([`link::stands`]), so one parked for
 /// its holder to start again does, or where the far end of a link to
 /// a machine its session is on holds the line already, as one that
 /// came from there does, in reach or not.
+///
+/// Nor can the node say which it is where a session here stood for
+/// the address, or may have, and one known by it is on a machine in
+/// reach: the one here may have read the line, and a link may yet
+/// send it to the other.
 ///
 /// The node can't know where the line is bound past its store over a
 /// link it doesn't run: to its session's machine, in reach by such a
@@ -299,12 +356,13 @@ fn stands_here(presences: &[Presence], address: &str) -> bool {
 fn why(
     address: &str,
     presences: &[Presence],
+    standing: &HashSet<String>,
     far: &FarEnds,
     own: &BTreeSet<String>,
     apart: bool,
-    stood: bool,
+    stood: Option<bool>,
 ) -> Option<String> {
-    if stands_here(presences, address) {
+    if standing.contains(address) {
         return None;
     }
     let known: Vec<&Presence> = (presences.iter())
@@ -314,20 +372,22 @@ fn why(
     if on.any(|one| far.iter().any(|(has, _)| has == one)) {
         return None;
     }
-    if stood {
-        return Some(ENDED_SINCE.to_owned());
-    }
     let ours = |machines: &BTreeSet<&str>| machines.iter().all(|one| own.contains(*one));
     let there = in_reach(known.iter().copied());
+    let was_here = known.iter().any(|one| one.elsewhere.is_none());
     if let Some(machine) = there.first() {
-        return ours(&there).then(|| {
+        return (ours(&there) && !stood.unwrap_or(was_here)).then(|| {
             let machine = on_machine(machine);
             format!("{machine} is in reach and no link has sent it there")
         });
     }
-    let was_here = known.iter().any(|one| one.elsewhere.is_none());
     if !was_here && (apart || !ours(&in_reach(presences))) {
         return None;
+    }
+    match stood {
+        Some(true) => return Some(ENDED_SINCE.to_owned()),
+        None if was_here => return None,
+        _ => {}
     }
     let away = (known.iter())
         .filter_map(|one| one.elsewhere.as_deref())
@@ -359,8 +419,9 @@ fn each_why(reached: &Reached) -> String {
 /// where there is no line, or the sender's name makes no group. It
 /// answers the first, and names the rest after it. Where a session
 /// that has ended since may have read the first, it says only that
-/// none is left to answer, as it does of the rest whatever their
-/// reasons, each of which says which it is.
+/// none is left to answer. Of the rest it says only that they wait
+/// as the first does, whatever their reasons: each named one says
+/// its own, and those counted say none.
 fn telling(
     speaker: String,
     here: &str,
@@ -382,15 +443,15 @@ fn telling(
             .map(|reached| format!("{} ({})", reached.line.id, each_why(reached)))
             .collect();
         format!(
-            " Nor have these lines of yours a session to answer them: {}.",
+            " These lines of yours wait as it does, each for the reason beside it: {}.",
             rest.join("; ")
         )
     };
     let more = match more {
         0 => String::new(),
         more => format!(
-            " {more} more of your lines went the same way since you were last told, and \
-             are not named."
+            " {more} more of your lines wait as it does since you were last told, each \
+             for a reason of its own, and are not named."
         ),
     };
     Some(Draft {
@@ -432,8 +493,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             sent: store::folders::sent_at(id).map_or(now, |sent| sent.min(now)),
             id: id.to_owned(),
             from,
+            stood: vec![false; to.len()],
             to,
-            stood: None,
+            seen: None,
         });
     }
 
@@ -455,10 +517,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// Takes the watched lines that are due, the oldest first; none
-    /// where there is nothing to look at: no line due, none still to
-    /// be looked at a first time and no sender owed what was held for
-    /// it. Says in the log how many lines were passed over at a bound
-    /// since it last did.
+    /// where there is nothing to look at: no line due, none watched
+    /// and none held for its sender. Says in the log how many lines
+    /// were passed over at a bound since it last did.
     fn due_lines(&self) -> Option<Vec<Line>> {
         let now = Instant::now();
         let mut watched = self
@@ -481,25 +542,23 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
         let due = watched.lines.partition_point(|line| line.due <= now);
         let due: Vec<Line> = watched.lines.drain(..due).collect();
-        let unseen = watched
-            .lines
-            .back()
-            .is_some_and(|line| line.stood.is_none());
-        let owed = watched.paced.values().any(|paced| paced.owes(now));
-        (unseen || owed || !due.is_empty()).then_some(due)
+        let held = watched.paced.values().any(|paced| !paced.held.is_empty());
+        (held || !watched.lines.is_empty() || !due.is_empty()).then_some(due)
     }
 
     /// Looks at the watched lines, away from the node's thread: notes
-    /// of each not looked at before whom it names that stands here
+    /// of each whom it names that stands here
     /// ([`Self::note_standing`]), and judges each of `due`, after
     /// each line held a minute for its sender, which is judged again
-    /// ([`Self::tell_of`]). None of it is done by presences that read
+    /// ([`Self::tell_of`]). Nothing is judged by presences that read
     /// short, which say nothing of the sessions they leave out: what
     /// is due then is told of to nobody, and what is held stays held
     /// for the next look.
     fn look(&self, due: Vec<Line>) {
+        let began = Instant::now();
         let reading = self.store.reading_away();
         if !reading.whole {
+            self.note_standing(began, None);
             if !due.is_empty() {
                 said!(
                     "mycelium: {} lines kept a minute are told of to nobody, as the \
@@ -509,11 +568,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             }
             return;
         }
-        self.note_standing(&reading.presences);
+        let standing = standing_here(&reading.presences);
+        self.note_standing(began, Some(&standing));
         let mut lines = self.take_held();
         lines.extend(due);
         if !lines.is_empty() {
-            self.tell_of(lines, &reading.presences);
+            self.tell_of(lines, &reading.presences, &standing);
         }
     }
 
@@ -532,29 +592,32 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .collect()
     }
 
-    /// Notes, of each watched line not looked at before, which of the
-    /// addresses it names a session standing here answers to, by
-    /// `presences`: the newest lines, since each is noted once.
-    fn note_standing(&self, presences: &[Presence]) {
+    /// Notes, of each line watched or held for its sender, what the
+    /// look that began at `began` saw of it ([`Line::note`]): the
+    /// names of `standing`, or that the presences read short. The
+    /// names are worked out before the lock is taken, which the
+    /// node's own thread takes as it keeps a line.
+    fn note_standing(&self, began: Instant, standing: Option<&HashSet<String>>) {
         let mut watched = self
             .nowhere
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let unseen = (watched.lines.iter_mut().rev()).take_while(|line| line.stood.is_none());
-        for line in unseen {
-            let stood = (line.to.iter()).map(|address| stands_here(presences, address));
-            line.stood = Some(stood.collect());
+        let Watched { lines, paced, .. } = &mut *watched;
+        let held = paced.values_mut().flat_map(|paced| paced.held.iter_mut());
+        for line in lines.iter_mut().chain(held) {
+            line.note(began, standing);
         }
     }
 
-    /// Judges each of `lines` by `presences`, and tells the sender of
-    /// one that reached nobody: no link sent it on, it is none that
-    /// stays on this machine, and none it names is answered to here,
-    /// holds it already or lies past a link this node doesn't run
-    /// ([`why`]). A sender's lines are told together, in the order
-    /// given. One whose far ends the store can't say is passed
-    /// over, and so said.
-    fn tell_of(&self, lines: Vec<Line>, presences: &[Presence]) {
+    /// Judges each of `lines` by `presences` and the names standing
+    /// here among them, and tells the sender of one that reached
+    /// nobody: no link sent it on, it is none that stays on this
+    /// machine, and none it names is answered to here, holds it
+    /// already or lies past a link this node doesn't run ([`why`]).
+    /// A sender's lines are told together, in the order given. One
+    /// whose far ends the store can't say is passed over, and so
+    /// said.
+    fn tell_of(&self, lines: Vec<Line>, presences: &[Presence], standing: &HashSet<String>) {
         let own = self.store.claimed_here();
         let apart_until = self.store.apart_until();
         let mut unsaid = 0;
@@ -573,12 +636,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 continue;
             }
             let apart = apart_until.is_some_and(|until| until >= line.sent - APART_WITHIN);
-            let stood = |at: usize| {
-                let stood = line.stood.as_ref().and_then(|stood| stood.get(at));
-                stood.copied().unwrap_or(false)
-            };
             let whys: Option<Vec<String>> = (line.to.iter().enumerate())
-                .map(|(at, address)| why(address, presences, &far, &own, apart, stood(at)))
+                .map(|(at, to)| {
+                    let stood = line.stood_for(at);
+                    why(to, presences, standing, &far, &own, apart, stood)
+                })
                 .collect();
             let Some(whys) = whys else {
                 continue;
@@ -643,9 +705,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         };
         let (id, body) = mesh::written(&draft, std::process::id());
         if let Err(error) = self.store.put_message(&id, &body) {
+            let ids: Vec<&str> = lines.iter().map(|one| one.line.id.as_str()).collect();
             said!(
-                "mycelium: {from} couldn't be told that {} of its lines reached nobody: {error}",
-                lines.len() + more
+                "mycelium: {from} couldn't be told of its lines {} and {more} more: {error}",
+                ids.join(", ")
             );
             return;
         }

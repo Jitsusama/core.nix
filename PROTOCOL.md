@@ -427,11 +427,16 @@ same code, each line a JSON value:
    in reach; or its session's machine is in reach and no link has
    sent it there. A line is judged by who stands at the minute, and
    on one machine nothing marks it as read. So a node's look, each
-   five seconds, notes of a line it sees for the first time which
-   addresses a session standing here answers to. Where one stood
-   then and none does at the minute, the finding says the session
+   five seconds, notes of every line it watches which addresses a
+   session standing here answers to. Where one stood at any look
+   and none does at the minute, the finding says the session
    has ended since and may have read the line, and that no session
-   is left to answer it, never that it reached nobody. The line
+   is left to answer it, never that it reached nobody. Where the
+   node can say neither, it tells nobody: of a line whose first
+   look read the presences short or came over ten seconds late,
+   for an address a session known here no longer stands for; and
+   of a line for an address one stood for here, or may have, that
+   a session on a machine in reach now answers to. The line
    stays kept, and a link still sends it on if a session where it
    leads comes to answer within the hour. A sender is told at most
    once a minute by each node, in one finding, and of every line:
@@ -440,9 +445,9 @@ same code, each line a JSON value:
    are held and told together once it is up, whether or not the
    sender says more. A held line is judged again as it is told, so
    one a session came to answer meanwhile is told of to nobody. A
-   finding names eight lines
-   and counts the rest. A line that ends at two nodes is told of by
-   each. A node watches 1,024 lines at once and paces 256 senders;
+   finding names eight lines, each with its own reasons, and counts
+   the rest, of which it says only that they wait as the first does.
+   A line that ends at two nodes is told of by each. A node watches 1,024 lines at once and paces 256 senders;
    a line past either is told of to nobody, and the node's log says
    how many were. A node that can no longer say what
    the far ends had, having noted more than it keeps, tells nobody
