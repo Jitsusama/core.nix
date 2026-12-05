@@ -8,7 +8,6 @@ use super::{Class, Measure, first_owner, lines, named_as};
 /// a word a check's prose uses. They are listed rather than read from the
 /// hour, so a measure the hour didn't make still holds its miss.
 const JUDGES: &[&str] = &[
-    "ask-to-first-slice",
     "cells-idle",
     "cells-parked-done",
     "commit-to-merge",

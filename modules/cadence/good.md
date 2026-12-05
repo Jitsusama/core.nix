@@ -125,22 +125,6 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: World work loading the machine he works at while a node made for it sits
   idle, as 30 cells did here and none on the node on the evening of 27 November.
 
-## Ask to First Slice
-
-- Measures: `ask-to-first-slice`
-- Target: 4 hours, the median from his ask to a first piece he can use.
-- Joel, 11 Nov 16:4x: "i need for you to make faster progress. i don't understand why so much
-  has not been completed."
-- Over costs him: half a working day or more before anything he asked for reaches his hands.
-
-## Ask to First Slice, Set by the List
-
-- Measures: `ask-to-first-slice-derived`
-- Target: none, shown beside his own asks and never judged.
-- Joel, 11 Nov 16:4x: "i need for you to make faster progress. i don't understand why so much
-  has not been completed."
-- Over costs him: nothing judged. It shows whether the list's own work moves as fast as his.
-
 ## Merge to On
 
 - Measures: `merge-to-on`
@@ -296,86 +280,6 @@ holding a space, as one broken across two lines does, is counted too.
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: a fault in his agents' system that someone found and nobody fixed.
 
-## Slips
-
-- Measures: `slips`, `slips-derived`
-- Target: 0 dates that passed in the last day without landing, or passed since with no landing,
-  meeting or move from their owner, nor the ask put down or parked on a ruling.
-- Joel, 11 Nov 16:4x: "i need for you to make faster progress. i don't understand why so much
-  has not been completed."
-- Over costs him: a date he was given passed, and what was promised isn't there.
-
-## Dates at Risk
-
-- Measures: `dates-at-risk`, `dates-at-risk-derived`
-- Target: 0 dates still to come that wait on a merge whose change shares files with what main
-  has changed since the two parted, unless the change landed or its piece or ask was put down.
-  Only core.nix changes and the zone's branches are judged. A date whose change can't be read
-  is counted apart as unread, and with none at risk beside it the hour goes unjudged.
-- Joel, 14 Nov: "something constantly evaluating how we can ship more and faster"
-- Over costs him: a date is said to stand while its change will be refused or checked again,
-  so it slips with no warning.
-
-## Slips Parked
-
-- Measures: `slips-parked`, `slips-parked-derived`
-- Target: none, since an ask parked on a ruling waits on that ruling, not its owner, and each is
-  named by the ruling's message id so the parking itself is read.
-- Joel, 22 Nov 15:2x: "WE NEED TO FOCUS ON SPREADING LOAD NOW! WE NEED TO QUICKEN MOVING STUFF
-  INTO THE CLOUD!"
-- Over costs him: nothing judged. An ask parked and forgotten would never slip, so the count
-  by ruling stays on the card.
-
-## Dates Told Late
-
-- Measures: `dates-told-late`, `dates-told-late-derived`
-- Target: 0 dates moved later in the last day with 15 minutes or less left before them, unless
-  landed or met before the move, or parked on a ruling or put down. A date that passes before
-  it moves is a slip, counted there.
-- Joel, 22 Nov 18:10: "don't wait till monday to ask on shit."
-- Over costs him: whoever waits on a date learns it moved only once it was too late to plan
-  around.
-
-## Asks Unproven
-
-- Measures: `asks-unproven`
-- Target: 0 of his own asks landed over two hours ago whose probe hasn't passed here since it
-  landed, its latest run deciding and a pass counting only on a switch whose core holds each
-  change's merge, or pins it for mycelium, and only while the switch running now does too; a
-  part naming no change found, or the harness's beside another, counts on a switch since it
-  landed. A run is judged on the switch of the generation it names, and can't be judged where
-  the record names none; one naming no switch is judged on the last before it ran. What runs
-  now is judged on the switch the record names for the generation running. A core change
-  core's main holds no merge of is a wrong `pr`, asked of its cell to mend, while core's clone
-  fetched main within two hours; past that it can't be judged, and the stale fetch is logged.
-  One that can't be judged, as when the generation running isn't in the record, even after a
-  pass, isn't live, nor counted, nor asked of its cell, nor due on it, as it's the hour's to
-  mend, and it lets go of nothing; while nothing else counts, it goes unjudged. While the
-  measure can't be read, no ask's clock runs. A cell's why holds while its line's state says
-  the same, a failure's note that cadence can't tell what runs now aside.
-  A harness change counts at once, as its install carries it. One he confirmed, or closed in
-  any way, is out. One naming no probe counts, once any ask names one; until then, or while the
-  probe runs or the switch record can't be read, it goes unjudged. Each landed in the last week
-  is asked of the cell its `answers` names, saying when the switch running doesn't carry it;
-  older ones count on one line, left to the probes' backfill.
-- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
-- Over costs him: an ask is called landed when it merged, so he finds for himself that what he
-  asked for doesn't work, or never reached him.
-
-## Asks Unproven Unread
-
-- Measures: `asks-unproven-runs-unread`, `asks-unproven-switches-unread`
-- Target: 0 hours with the probe runs or the switch record unread while an ask names a probe,
-  each asked apart of its writer with why, the probe runs of the probes' keeper and the switch
-  record of who runs the switches, as while either is unread no ask is judged and every cell's
-  clock stops. Before any ask names a probe no record is owed, and probe runs none has written
-  are no tear until a probed ask landed over two hours ago; cadence's own blindness is neither
-  writer's. While the probe runs are unread, the switch record's measure is unjudged, so its
-  ask is neither filed nor closed.
-- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
-- Over costs him: the loop proving his asks reached him goes blind with nobody asked to mend
-  it, so an ask that never reached him stays unasked for as long as it lasts.
-
 ## The Sessions' Failed Model Calls
 
 - Measures: `calls:failed`
@@ -469,14 +373,6 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: 0 quarantined tests with no date to come back.
 - Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
 - Over costs him: a test switched off for good without anyone saying so.
-
-## Holds Undated
-
-- Measures: `holds-undated`
-- Target: 0 live holds on the mesh with no ask dating the fix that ends them. A stop's hold, which
-  his safe word puts on and only he resumes, is parked on his ruling, not undated.
-- Joel, 24 Nov: "I need my agents to be able to get work done, they can't be neutered."
-- Over costs him: agents stopped from working with nobody saying when they start again.
 
 ## Rulings With No Word of His
 

@@ -1,8 +1,8 @@
-//! The asks list, read whole or said unread. On 25 November it was
-//! written over with three lines that were no asks for four minutes, and
-//! an hour reading it then would have counted none of Joel's dates as
-//! slipped, so a slip read as zero would have closed as if fixed. Its
-//! keeper updates its records in place and adds new ones, dropping none,
+//! The asks list, read whole or said unread, for the day's Asked For
+//! axis; the hour counts none of it now. On 25 November it was written
+//! over with three lines that were no asks for four minutes, and a read
+//! of it then would have counted none of Joel's dates as missed. Its
+//! keeper updated its records in place and added new ones, dropping none,
 //! and puts it back when it's lost, so a list holding fewer asks than
 //! were read in it before was written over, not answered, until it has
 //! stayed that short long enough to have been pruned on purpose.
@@ -14,7 +14,6 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::measures::Measure;
 use crate::whole::text_lines;
 
 /// How long the asks list may hold fewer than its most asks before the
@@ -34,22 +33,6 @@ pub struct Seen {
     pub short_since: Option<i64>,
 }
 
-/// The measures read from the asks list, by key, each of Joel's and the
-/// list's own, its `-derived` twin: each reads an unread list's empty text
-/// as none of his dates slipped, at risk or told late, none of his asks
-/// landed unproven, or none naming a probe its records unread.
-const FROM_ASKS: [&str; 9] = [
-    "asks-unproven",
-    "asks-unproven-runs-unread",
-    "asks-unproven-switches-unread",
-    "slips",
-    "slips-parked",
-    "ask-to-first-slice",
-    "holds-undated",
-    "dates-at-risk",
-    "dates-told-late",
-];
-
 /// The asks list at `path` as read at `now`, or empty with why it can't
 /// be read whole, beside what the hour has `seen` of it, which it brings
 /// up to date. A list never seen and not there holds no asks yet. One
@@ -62,8 +45,8 @@ const FROM_ASKS: [&str; 9] = [
 /// and the hours it held none don't count toward pruning it after, so an
 /// ask added to a list written over starts the two hours afresh. A line
 /// that isn't text, or isn't a record, leaves it unread, naming the first,
-/// since the measures read each ask from its latest record, and leaving
-/// one out could close a slip as fixed. Its keeper writes the list whole
+/// since each ask is read from its latest record, and leaving one out
+/// could read a date missed as kept. Its keeper writes the list whole
 /// and moves it into place, so no read catches a line half written, and
 /// one cut short, the last included, is a tear its keeper must mend. No
 /// hour the list is unread counts toward pruning it, as none saw it short,
@@ -78,7 +61,7 @@ pub(crate) fn whole(path: &Path, seen: &mut Seen, now: i64) -> (String, Option<S
         Err(err) => format!("it can't be read: {err}"),
     };
     seen.short_since = None;
-    eprintln!("cadence: the asks list is unread, as {why}, so what it feeds is unjudged");
+    eprintln!("cadence: the asks list is unread, as {why}, so its axis is unjudged");
     (String::new(), Some(why))
 }
 
@@ -158,23 +141,6 @@ fn asks(text: &str) -> usize {
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .filter(|ask| ask["at"].is_string() && ask["words"].is_string())
         .count()
-}
-
-/// `all` with each measure read from the asks list unjudged when the list
-/// wasn't read whole, saying `why`, so no count of none stands for his
-/// asks and none of them closes as if fixed. With the list whole, `all`
-/// is left as it is.
-pub(super) fn unless_whole(all: &mut [Measure], why: Option<&str>) {
-    let Some(why) = why else {
-        return;
-    };
-    for measure in &mut *all {
-        let key = measure.key.strip_suffix("-derived").unwrap_or(&measure.key);
-        if FROM_ASKS.contains(&key) {
-            measure.target = None;
-            measure.says = format!("{} (the asks list unread: {why})", measure.says);
-        }
-    }
 }
 
 #[cfg(test)]

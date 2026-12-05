@@ -10,10 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{
-    Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, told_late,
-    unproven,
-};
+use super::{Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed};
 use crate::findings::shown::{Ended, How, Live, Said, Shown, Word};
 use crate::mesh::{Message, stamped_at};
 
@@ -32,26 +29,22 @@ const SAID_AT_MOST: usize = 300;
 /// already: a queue on its next change, a miss and an untested miss once
 /// a check merges and runs, a finding of the work system's on its owner's
 /// landing note, and a class of cause held for the week once its fix is
-/// named. A merge's fruitless rounds and a date told late are events that
-/// age out of their measures, with no fix to show. An ask unproven closes
-/// once its probe passes or its line goes, and its cell's why holds it, so
-/// a fix named for it would be a second gate on its cell.
-const OWN_RULE: [&str; 9] = [
+/// named. A merge's fruitless rounds are events that age out of their
+/// measure, with no fix to show.
+const OWN_RULE: [&str; 7] = [
     QUEUE,
-    unproven::KEY,
     causes::KEY,
     "miss:",
     "miss-held:",
     FINDINGS,
     UNTESTED,
     rounds::FRUITLESS,
-    told_late::KEY,
 ];
 
 /// Whether the hour's line filed as `key` on `axis` closes only on a fix
 /// shown: every drag and red line the hour files, but those with a rule of
 /// their own and those filed for each line's owner. A line routed to its
-/// owner names each cell, file, date or hold it holds, which goes only once that one
+/// owner names each cell or file it holds, which goes only once that one
 /// is dealt with, so its going shows the fix; and another of theirs gone
 /// red within the day is asked anew, which a line held open would stop.
 #[must_use]
@@ -59,10 +52,10 @@ pub fn held_to_a_fix(key: &str, axis: &str) -> bool {
     let Some(key) = key.strip_prefix("hour:") else {
         return false;
     };
-    // Whether a measure routes its lines to each owner turns on its class
-    // and, for a slip, its key, so the line's measure is rebuilt from both
-    // and read by the very rule that routes it, rather than a copy of it.
-    let routed = [Class::Clean, Class::Cells, Class::Slip]
+    // Whether a measure routes its lines to each owner turns on its
+    // class, so the line's measure is rebuilt from its axis and read by
+    // the very rule that routes it, rather than a copy of it.
+    let routed = [Class::Clean, Class::Cells]
         .into_iter()
         .find(|class| class.name() == axis)
         .is_some_and(|class| {

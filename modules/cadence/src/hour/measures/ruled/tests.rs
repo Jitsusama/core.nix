@@ -4,10 +4,16 @@
 
 use std::fs;
 
-use super::super::slipped::at;
 use super::*;
 
 const NOW: i64 = 1_795_600_000;
+
+/// A moment, `seconds` since 1970, as the mesh writes one.
+fn at(seconds: i64) -> String {
+    jiff::Timestamp::from_second(seconds)
+        .map(|t| t.to_string())
+        .unwrap_or_default()
+}
 
 fn sent(short: &str, ago: i64, from: &str, text: &str) -> Message {
     Message {

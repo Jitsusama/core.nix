@@ -134,7 +134,7 @@ onLinux {
         && ((files off).${name}.force or false)
         && !((files exampleLaptop) ? "${name}")
       );
-  # The misses' and the dates' owners are spared by default, so the example
+  # The misses' owners, and the orchestrator its cites, are spared by default, so the example
   # laptop, which leaves `askMisses` and `askDates` unset, writes each file
   # spared.rs reads, forced, and each option set true writes its own none:
   # a name the two didn't share, or a default left on, would ask the owners
