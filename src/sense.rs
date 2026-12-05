@@ -25,9 +25,15 @@
 //! SENSE}`. So a sense goes where its cell's presence goes, is lowered by
 //! the cell's own word, and ends with its session. A presence is a
 //! session's own writing, so what it says is held to bounds here: a sense
-//! of at most [`LONGEST`] bytes, [`MOST`] of them a cell, and only so
-//! much of a longer list read. One past a bound is refused by its id,
-//! with why, for its cell to read, and never taken in part.
+//! of at most [`LONGEST`] bytes, [`MOST`] of them a cell, and only the
+//! first wants of the kind in a longer list read. One past a bound is
+//! refused by its id, with why, for its cell to read, and never taken in
+//! part.
+//!
+//! A sense is taken here by its shape alone. Units are compared byte for
+//! byte, and whether a source has the fields a sense names is judged
+//! where senses are answered. No part or value opens with `-`, so none
+//! reads as a flag wherever one is later handed to a program.
 //!
 //! A sense grants no reading. Whether a cell may be told of a unit at
 //! all is its machine's word, not its own, and is judged where senses
@@ -68,9 +74,10 @@ const MOST_VALUES: usize = 8;
 /// The longest id a want may go by.
 const LONGEST_ID: usize = 64;
 
-/// How many of a presence's wants of this kind are read at all: the
-/// most taken and as many again refused by id, so a list grown without
-/// end costs its reader no more than this.
+/// How many of a presence's wants of this kind are read at all, the
+/// first of them, whatever becomes of each: the most taken and as many
+/// again, so a list of them grown without end costs its reader no more
+/// than this.
 const MOST_READ: usize = MOST * 2;
 
 /// One unit of an outside source: the source, then the parts of its
@@ -86,10 +93,17 @@ impl Unit {
     ///
     /// # Errors
     ///
-    /// When its source isn't 1 to 16 lowercase letters, it has no part
-    /// or more than 8, or a part isn't 1 to 100 letters, digits, `.`,
-    /// `_` and `-`, or is only dots.
+    /// When it is longer than [`LONGEST`], its source isn't 1 to 16
+    /// lowercase letters, it has no part or more than 8, or a part
+    /// isn't 1 to 100 letters, digits, `.`, `_` and `-`, is only dots
+    /// or opens with `-`.
     pub fn parse(said: &str) -> Result<Self, String> {
+        if said.len() > LONGEST {
+            return Err(format!(
+                "a unit is at most {LONGEST} bytes, not {}",
+                said.len()
+            ));
+        }
         let mut parts = said.split('/');
         let source = parts.next().unwrap_or_default();
         if !(1..=LONGEST_SOURCE).contains(&source.len())
@@ -108,8 +122,8 @@ impl Unit {
         }
         if let Some(part) = parts.iter().find(|part| !is_part(part)) {
             return Err(format!(
-                "a unit's part is 1 to {LONGEST_PART} letters, digits, '.', '_' and '-', and \
-                 not only dots; one of {} bytes isn't",
+                "a unit's part is 1 to {LONGEST_PART} letters, digits, '.', '_' and '-', not \
+                 only dots and not opening with '-'; one of {} bytes isn't",
                 part.len()
             ));
         }
@@ -147,9 +161,10 @@ impl fmt::Display for Unit {
 
 /// Whether `part` may be one part of a unit's path: letters, digits,
 /// `.`, `_` and `-`, and not only dots, which a path reads as leading
-/// elsewhere.
+/// elsewhere, nor opening with `-`, which a command reads as a flag.
 fn is_part(part: &str) -> bool {
     (1..=LONGEST_PART).contains(&part.len())
+        && !part.starts_with('-')
         && part.bytes().any(|each| each != b'.')
         && part
             .bytes()
@@ -157,9 +172,11 @@ fn is_part(part: &str) -> bool {
 }
 
 /// Whether `value` may be one value of a term: a part's letters, and
-/// `:`, `/`, `(` and `)` besides, as a check's name holds them.
+/// `:`, `/`, `(` and `)` besides, as a check's name holds them, and
+/// not opening with `-`.
 fn is_value(value: &str) -> bool {
     (1..=LONGEST_PART).contains(&value.len())
+        && !value.starts_with('-')
         && value
             .bytes()
             .all(|each| each.is_ascii_alphanumeric() || b"._-:/()".contains(&each))
@@ -200,8 +217,9 @@ impl Sense {
     ///
     /// When it is longer than [`LONGEST`], its unit is none, or a term
     /// isn't a key of lowercase letters, `=`, and 1 to 8 values of a
-    /// part's letters, `:`, `/`, `(` and `)`; when a key is named
-    /// twice, or there are more than 8 terms.
+    /// part's letters, `:`, `/`, `(` and `)`, none opening with `-`;
+    /// when `on` names what no key could be, a key is named twice, or
+    /// there are more than 8 terms.
     pub fn parse(said: &str) -> Result<Self, String> {
         if said.len() > LONGEST {
             return Err(format!(
@@ -221,7 +239,12 @@ impl Sense {
             if values.len() > MOST_VALUES || !values.iter().all(|value| is_value(value)) {
                 return Err(format!(
                     "the term {key} names 1 to {MOST_VALUES} values, each 1 to {LONGEST_PART} \
-                     letters, digits and '._-:/()'"
+                     letters, digits and '._-:/()', none opening with '-'"
+                ));
+            }
+            if key == ON && !values.iter().all(|field| is_key(field)) {
+                return Err(format!(
+                    "the term {ON} names fields, each 1 to {LONGEST_SOURCE} lowercase letters"
                 ));
             }
             let values: BTreeSet<String> = values.into_iter().map(str::to_owned).collect();
@@ -284,15 +307,18 @@ pub struct Refused {
 pub struct Asked {
     /// The senses taken, in the order said, at most [`MOST`].
     pub taken: Vec<Wanted>,
-    /// Those said but not taken, each with why, at most [`MOST`].
+    /// Those said but not taken, each with why, at most twice [`MOST`]:
+    /// every one read, where none is sound.
     pub refused: Vec<Refused>,
 }
 
 /// What `presence` says its cell senses: each want of [`KIND`] in its
 /// `wanting` list that goes by an id of its kind, taken where it is
 /// sound and within [`MOST`], and refused by that id otherwise. A want
-/// of another kind is passed over, one with no id of this kind or an id
-/// said before is dropped, and no more than twice [`MOST`] are read.
+/// of another kind is passed over, and only the first of this kind,
+/// twice [`MOST`] of them, are read; of those, one with no id of this
+/// kind or an id said before is dropped, there being no id to refuse
+/// it by that is its own.
 #[must_use]
 pub fn asked(presence: &Value) -> Asked {
     let mut said = Asked::default();
@@ -302,14 +328,14 @@ pub fn asked(presence: &Value) -> Asked {
         .into_iter()
         .flatten()
         .filter(|want| want["kind"].as_str() == Some(KIND))
+        .take(MOST_READ)
         .filter_map(|want| Some((named(want["id"].as_str()?)?, want)))
-        .filter(|(id, _)| seen.insert(*id))
-        .take(MOST_READ);
+        .filter(|(id, _)| seen.insert(*id));
     for (id, want) in wants {
         let judged = match want["said"].as_str() {
             None => Err("a sense says what it wants as its want's said".to_owned()),
             Some(_) if said.taken.len() == MOST => {
-                Err(format!("a cell senses at most {MOST} units"))
+                Err(format!("a cell holds at most {MOST} senses"))
             }
             Some(sense) => Sense::parse(sense),
         };
@@ -328,12 +354,17 @@ pub fn asked(presence: &Value) -> Asked {
 }
 
 /// `id` where it is one a sense's want goes by: `sense@` and then what
-/// its harness names it by, at most 64 bytes of visible ASCII, so a
-/// refusal can say it back.
+/// its harness names it by, letters, digits, `.`, `_`, `:`, `+` and
+/// `-` as a time is written, the whole at most 64 bytes, so a refusal
+/// can say it back wherever it is shown.
 fn named(id: &str) -> Option<&str> {
     let since = id.strip_prefix(KIND)?.strip_prefix('@')?;
-    (!since.is_empty() && id.len() <= LONGEST_ID && id.bytes().all(|each| each.is_ascii_graphic()))
-        .then_some(id)
+    let sound = !since.is_empty()
+        && id.len() <= LONGEST_ID
+        && since
+            .bytes()
+            .all(|each| each.is_ascii_alphanumeric() || b"._:+-".contains(&each));
+    sound.then_some(id)
 }
 
 #[cfg(test)]
