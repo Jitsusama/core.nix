@@ -92,7 +92,9 @@ pub fn takes(
 /// nothing of its address. A mirrored seat counts, since a machine whose
 /// own sessions rest while the work goes on elsewhere would otherwise
 /// never judge; one whose machine went quiet half a day ago isn't
-/// there, as [`seated`] reads it.
+/// there, as [`seated`] reads it. So a machine that slept past half a
+/// day is judged once another is at work: its sessions have then been
+/// off what they hold that long, whatever kept them.
 pub fn anyone(
     presences: &[Presence],
     logged: &BTreeMap<String, i64>,
@@ -103,6 +105,30 @@ pub fn anyone(
         .iter()
         .flat_map(|p| &p.addresses)
         .any(|address| at_work(address, presences, logged, running, now))
+}
+
+/// Whether `p`, a session of this machine's, runs, as `running` says, or
+/// will again: while a pi host here is `resuming`, each of its sessions
+/// not ended, since their pids are dead until their presences are
+/// written again, as the hour reads them. What a session last worked on
+/// is in its log through a restart, so the day judges it by that and
+/// needn't wait the resume out.
+pub fn runs_here(p: &Presence, resuming: bool, running: &impl Fn(&Presence) -> bool) -> bool {
+    (resuming && p.state != "ended") || running(p)
+}
+
+/// How many sessions of the machine `here` say they ended a turn at
+/// `since` or later, by `now`; one stamped more than `AHEAD_AT_MOST`
+/// ahead isn't believed, nor is a seat mirrored from another machine
+/// counted, as its log isn't here. The day holds the count against what
+/// the logs here say of the same stretch.
+pub fn turned(presences: &[Presence], here: &str, since: i64, now: i64) -> usize {
+    presences
+        .iter()
+        .filter(|p| !crate::hour::put::mirrored(p, here))
+        .filter_map(Presence::last_turn_ended)
+        .filter(|at| *at >= since && *at - now <= AHEAD_AT_MOST)
+        .count()
 }
 
 /// Whether the session `p` is the presence of is at work at `now`, as
@@ -548,6 +574,62 @@ mod tests {
             "a turn or a log's work passed over, an older or far-ahead presence decided, \
              the half day's edge or a seat's machine was misread, or a parked one took \
              work"
+        );
+    }
+
+    /// While a pi host resumes, each of its sessions not ended runs, as
+    /// one does whose pid says so; and the turns this machine's sessions
+    /// ended since a time are counted to the second, none stamped past
+    /// five minutes ahead, none of another machine's.
+    #[test]
+    fn a_resume_keeps_sessions_running_and_the_turns_ended_here_are_counted() {
+        let now = 10 * DAY;
+        let since = now - 7200;
+        let stamp = |at: i64| {
+            jiff::Timestamp::from_second(at)
+                .expect("a time in range")
+                .to_string()
+        };
+        let seat = |state: &str, turn: Option<i64>, on: Option<&str>| {
+            let usage = turn.map_or(
+                serde_json::Value::Null,
+                |at| serde_json::json!({"turns": {"last": {"at": stamp(at), "duration_ms": 0}}}),
+            );
+            let mut made: Presence = serde_json::from_value(serde_json::json!({
+                "session": "s-seat", "addresses": ["SEAT01"], "state": state,
+                "at": stamp(now), "owner": {"pid": 1}, "usage": usage,
+            }))
+            .expect("a presence is read from its record");
+            made.machine = on.map(str::to_owned);
+            made
+        };
+        let (dead, alive) = (|_: &Presence| false, |_: &Presence| true);
+        let listening = seat("listening", None, None);
+        let ended = seat("ended", None, None);
+        assert_eq!(
+            [
+                runs_here(&listening, true, &dead),
+                runs_here(&ended, true, &dead),
+                runs_here(&listening, false, &dead),
+                runs_here(&listening, false, &alive),
+            ],
+            [true, false, false, true],
+            "a resume didn't keep a session running, kept an ended one, or outlasted itself"
+        );
+        let turns = [
+            seat("listening", Some(now - 600), None),
+            seat("parked", Some(since), None),
+            seat("listening", Some(since - 1), None),
+            seat("listening", Some(now + 300), None),
+            seat("listening", Some(now + 301), None),
+            listening,
+            seat("listening", Some(now - 600), Some("elsewhere")),
+        ];
+        assert_eq!(
+            turned(&turns, "here", since, now),
+            3,
+            "a turn before the time, far ahead or another machine's was counted, or one \
+             of this machine's since wasn't"
         );
     }
 
