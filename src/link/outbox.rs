@@ -240,6 +240,7 @@ impl LetGo {
         self.said = Some(now);
         Some(match std::mem::take(&mut self.unsaid) {
             0 => String::new(),
+            1 => "; 1 ask was let go unsaid since this was last said".to_owned(),
             unsaid => format!("; {unsaid} asks were let go unsaid since this was last said"),
         })
     }
