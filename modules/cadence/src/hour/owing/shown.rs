@@ -80,15 +80,60 @@ pub fn held_to_a_fix(key: &str, axis: &str) -> bool {
 }
 
 /// What an owner is told of how a line filed as `key` closes, naming the
-/// key as `cadence owe` reads it, quoted so the shell reads all of it.
+/// key as `cadence owe` reads it, quoted so the shell reads all of it. A
+/// switch hold's also closes, its fix named or none needed, once its hold
+/// is forgotten.
 pub(super) fn closes_by(key: &str) -> String {
     let done = causes::shell_quoted(key);
+    let or_forgotten = if hold_holder(key).is_some() {
+        format!(
+            ", or, its fix named or none needed, {}",
+            hold_forgotten_by()
+        )
+    } else {
+        String::new()
+    };
     format!(
-        "It closes once you name its fix and it's back in: run `cadence owe --done {done} \
-         'FIX'`, or answer opening with the change that fixed it, as `core #123`, or with \
-         `Fixed:` and the change, which counts once it runs here if it merged after this line \
-         was filed; answer `None:` and why if it needs no fix."
+        "It closes once you name its fix and it's back in{or_forgotten}: run `cadence owe \
+         --done {done} 'FIX'`, or answer opening with the change that fixed it, as `core \
+         #123`, or with `Fixed:` and the change, which counts once it runs here if it merged \
+         after this line was filed; answer `None:` and why if it needs no fix."
     )
+}
+
+/// When a switch hold's ask, its fix named, closes on the hold forgotten,
+/// as its holder is told: the first hour past `LIFTED_FOR` after its lift,
+/// whichever came first of the switch carrying core past it and the first
+/// hour that found its file gone, as `Hold::lifted` is; or the hour another's hold
+/// file replaces it, which leaves its holder no line; in an hour that
+/// reads the hold's file and the hour's kept file, as one that can't keeps
+/// every holder's ask open.
+#[must_use]
+pub fn hold_forgotten_by() -> String {
+    format!(
+        "once its hold is forgotten: the first hour past {} hours after it lifted, whichever \
+         came first of a switch carrying core past it and the hour that found its file gone, \
+         or the hour another's hold replaces it, in an hour that can read the hold's file and \
+         what the hour kept",
+        crate::hour::measures::LIFTED_FOR / 3600
+    )
+}
+
+/// The holder a switch hold's ask filed as `key`, with its `hour:` or
+/// without, is their own, or none when `key` is no such ask.
+#[must_use]
+pub fn hold_holder(key: &str) -> Option<&str> {
+    key.strip_prefix("hour:")
+        .unwrap_or(key)
+        .strip_prefix(super::HELD_BY_A_HOLD)?
+        .strip_prefix(':')
+}
+
+/// The switch hold line `holder` holds among `measures`, if any.
+pub(super) fn holders_line<'m>(holder: &str, measures: &'m [Measure]) -> Option<&'m Measure> {
+    measures
+        .iter()
+        .find(|m| m.key == super::HELD_BY_A_HOLD && m.owner == holder)
 }
 
 /// The question `text` asks of the line filed as `key`, held to a fix
@@ -122,10 +167,13 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
     if super::back_in(key, measures) {
         return Back::In;
     }
-    let key = key.strip_prefix("hour:").unwrap_or(key);
-    let fallen = measures
-        .iter()
-        .any(|m| m.key == key && m.target.is_some() && m.past().is_some());
+    let read_past = |m: &Measure| m.target.is_some() && m.past().is_some();
+    let fallen = if let Some(holder) = hold_holder(key) {
+        holders_line(holder, measures).is_some_and(read_past)
+    } else {
+        let key = key.strip_prefix("hour:").unwrap_or(key);
+        measures.iter().any(|m| m.key == key && read_past(m))
+    };
     if fallen { Back::Fallen } else { Back::Unread }
 }
 
@@ -214,7 +262,8 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
 /// its own, as his apps do while a call is on, so such an hour shows it
 /// only once a day has passed since an hour last found the line red, or
 /// since it was filed when none has: no call lasts that long, and a
-/// measure no longer made never tells.
+/// measure no longer made never tells. A switch hold's, answered as needing
+/// no fix, is taken as named once its hold is forgotten.
 pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> bool {
     let key = entry.key.strip_prefix("hour:").unwrap_or(&entry.key);
     // A line filed for each of its measure's owners carries the owner
@@ -225,7 +274,7 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
                 .strip_prefix(m.key.as_str())
                 .is_some_and(|rest| rest.starts_with(':'))
     };
-    held_to_a_fix(&entry.key, &entry.axis)
+    let named = held_to_a_fix(&entry.key, &entry.axis)
         && matches!(
             entry.shown.word,
             Some(Word {
@@ -236,7 +285,20 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
                     },
                 ..
             })
-        )
+        );
+    // A switch hold's line is gone once its hold is forgotten, at once, and
+    // as its holder is told a `None:` answer closes it, one closes then too.
+    if hold_holder(key).is_some() {
+        let unneeded = matches!(
+            entry.shown.word,
+            Some(Word {
+                said: Said::Unneeded(_),
+                ..
+            })
+        );
+        return (named || unneeded) && super::hold_forgotten(entry, measures);
+    }
+    named
         && !measures.iter().any(carried)
         && (super::gone(key, measures)
             || super::left_by_its_source(key, entry.owner.as_deref(), measures)
@@ -259,13 +321,22 @@ pub(super) fn keep_the_unfiled_fallen(ledger: &mut [Entry], now: i64) {
     }
 }
 
-/// Closes `entry` at `now`, counted fixed by the fix its owner named.
-pub(super) fn close_fixed(entry: &mut Entry, now: i64) {
+/// Closes `entry` at `now`, counted as its owner's word says: fixed by the
+/// fix they named, or needing none, as a switch hold's holder may answer.
+pub(super) fn close_as_said(entry: &mut Entry, now: i64) {
+    let how = if matches!(
+        entry.shown.word,
+        Some(Word {
+            said: Said::Unneeded(_),
+            ..
+        })
+    ) {
+        How::Unneeded
+    } else {
+        How::Fixed
+    };
     entry.open = false;
-    entry.shown.ended = Some(Ended {
-        how: How::Fixed,
-        at: now,
-    });
+    entry.shown.ended = Some(Ended { how, at: now });
 }
 
 /// The days from the date `from` to the date `to`, if both read as dates.

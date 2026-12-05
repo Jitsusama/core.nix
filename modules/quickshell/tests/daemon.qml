@@ -39,7 +39,9 @@
 // reads when its line was heard, and one of a watch's whole answer, or one
 // it puts off, reads none. Each daemon's lines and their length are
 // counted by its name, for the launcher's census, and begun again once
-// said. A going says the asks it left unanswered, said as let go where the
+// said. While the launcher listens, as an opening is felt, each line's
+// hearing is noted by its daemon, its parsing and comparing inside it, and
+// not otherwise. A going says the asks it left unanswered, said as let go where the
 // shell let the connection go itself. A client holding its wire watches
 // neither its socket nor its folder. A socket that refuses is tried again
 // twice as late each time, a minute at most, counted again from its next
@@ -368,6 +370,23 @@ ShellRoot {
 
         socket: `${root.runtime}/daemons/kinds.sock`
         kind: "verdict"
+    }
+
+    // Connected to nothing, and given its lines by the case that notes
+    // their hearing, so no other case's daemon hears them.
+    Daemon {
+        id: unlinked
+
+        command: ["noted-child"]
+        kind: "row"
+        connects: false
+    }
+    // The spans Hearing noted of a line `unlinked` is given, while the
+    // launcher listens or not; the listening is left off after.
+    function notedOf(listens, line) {
+        Hearing.listen(listens);
+        unlinked.said(line);
+        return Hearing.listen(false);
     }
 
     // The kinds a record says its watch asked for, as one line.
@@ -855,6 +874,36 @@ ShellRoot {
                     && names === "machine eero mycelium/personal clipboard-history wifid/rows"
                         + " passwords-child x/y a child";
             }
+        },
+        {
+            // In 16 of Joel's 54 openings the thread ran 60 to 219 ms that
+            // nothing named, and no line's hearing was timed (2026-12-04).
+            // Only their order is read, never how long any took.
+            what: "a line heard while the launcher listens is noted by its daemon, its parsing"
+                + " and comparing inside its hearing, and one heard otherwise isn't",
+            holds: () => {
+                const quiet = root.notedOf(false, '{"changed":[{"key":"row:a","n":1}]}');
+                const spans = root.notedOf(true, '{"changed":[{"key":"row:a","n":2}]}');
+                const [parsing, comparing, hearing] = spans;
+                // Told its times, it keeps them as given, and no more than
+                // 512 a listening, so a daemon that floods can't grow it.
+                Hearing.noted("hearing", "b", 1, 2);
+                const unheard = Hearing.listen(true);
+                for (let at = 0; at < 600; at += 1)
+                    Hearing.noted("hearing", "b", 5 + at, 9 + at);
+                const kept = Hearing.listen(false);
+                return quiet.length === 0 && unlinked.held["row:a"]?.n === 2
+                    && unheard.length === 0 && kept.length === 512 && JSON.stringify(kept[0])
+                        === JSON.stringify({ name: "hearing a line from b", from: 5, to: 9 })
+                    && spans.map(span => span.name).join(", ")
+                        === "parsing a line from noted-child, comparing a line from noted-child,"
+                            + " hearing a line from noted-child"
+                    && hearing.from <= parsing.from && parsing.from <= parsing.to
+                    && parsing.to <= comparing.from && comparing.from <= comparing.to
+                    && comparing.to <= hearing.to && !Hearing.listening();
+            },
+            shows: () => `noted ${JSON.stringify(root.notedOf(true,
+                '{"changed":[{"key":"row:a","n":3}]}').map(span => span.name))}`
         },
         {
             // A connection the shell let go itself, as OnSelection's does

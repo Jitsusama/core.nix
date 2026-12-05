@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    Class, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent, unproven, wear,
-    wifi,
+    Class, HELD_BY_A_HOLD, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent,
+    unproven, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -27,11 +27,15 @@ pub fn figure(x: f64) -> String {
 
 /// One measure's line: its mark, what it says, its figure and target. An
 /// unjudged queue has no figure, quiet or unread, nor does the drive's
-/// wear unjudged, which is only ever unread, so each reads its words
-/// alone, which say why.
+/// wear unjudged, which is only ever unread, nor a switch hold's line
+/// unjudged, which says what the hour couldn't read or judge, so each
+/// reads its words alone, which say why.
 fn line(m: &Measure) -> String {
     match m.target {
-        None if m.key.starts_with(queues::QUEUE) || wear::unread_alone(&m.key) => {
+        None if m.key.starts_with(queues::QUEUE)
+            || wear::unread_alone(&m.key)
+            || m.key == HELD_BY_A_HOLD =>
+        {
             format!("· {}", m.says)
         }
         None => format!("· {}: {}, unjudged", m.says, figure(m.now)),
@@ -220,6 +224,17 @@ mod tests {
                 .iter()
                 .all(|line| line.contains("unread") && !line.contains(": 0")),
             "the drive's wear unread read as a measured 0: {shown:?}"
+        );
+    }
+
+    #[test]
+    fn a_switch_holds_unjudged_line_reads_its_words_with_no_figure() {
+        let unread = super::super::measures::hold_unread(true);
+        let shown = shown_lines(Class::Ship, &[&unread]);
+        assert_eq!(
+            shown,
+            [format!("· {}", unread.says)],
+            "a switch hold's unjudged line read as a measured 0"
         );
     }
 

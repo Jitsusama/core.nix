@@ -254,6 +254,18 @@ function handingBack(held, id, asked, now) {
         handedBack: Object.assign({}, held.handedBack, { [id]: back }) };
 }
 
+// `held.begun` as the walk passes `id` by, its pi running here: without
+// the mark its decider gave back to the walk (givenBack), since the walk
+// began nothing under it. Any change to what runs here lets such a mark
+// go too (seenRunning), so it stood only for one that ended before
+// anything else here moved: its ending isn't one begun since (seenEnded),
+// and nothing then reopened it for begunFor (the rooms' round on #8055).
+// Any other mark stays, as a begin since set it and is opening that one
+// (the round on #8081). The same object when nothing goes.
+function passedBy(held, id) {
+    return givenBack(held, id) ? without(held.begun, [id]) : held.begun;
+}
+
 // `begun` without those whose pi now says it runs here among `running`,
 // since from then its presence keeps it from being begun again, and once
 // it ends it may be. Says it runs as a walk reads it (Places.foundHere,

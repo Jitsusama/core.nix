@@ -101,10 +101,11 @@ pi-sweep skips this run without room after waiting 2 s: $memory" \
 # folder that isn't there is named as such, one whose memory or I/O
 # reading can't be made is named for that reading, and a reading no
 # folder has, free memory's too, is left out of the judging, the rest
-# judged still. A folder there without a reading, one whose parent
-# isn't there either, given alone too, an empty one, and free memory
-# unread, are warned of once a run; a folder not there whose parent is
-# never, nor every such folder. Each case sets every slice it reads.
+# judged still. A folder there without a reading, one not there whose
+# parent isn't either, given alone too, one not named by an absolute
+# path below the root, an empty one, and free memory unread, are warned
+# of once a run; an absolute folder not there whose parent is never, nor
+# every such folder. Each case sets every slice it reads.
 slice() {
   mkdir -p "$here/$1"
   printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$here/$1/memory.pressure"
@@ -198,22 +199,44 @@ memory stall unread, I/O stall unread over five minutes, 62% of memory free; \
 not there: gone; no such path: $here/nowhere/apps, $here/nowhere/agents" \
   "a folder not there beside two whose parent isn't"
 heard 1 "a folder not there beside two whose parent isn't"
+slice apps 0.00 0.20
+appsonly="memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
+62% of memory free"
 said=$(over "$here/apps::$here/apps")
-judge "$said" "$?" "pi-sweep starts: \
-memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
-62% of memory free; no such path: an empty one" "an empty folder among several"
+judge "$said" "$?" "pi-sweep starts: $appsonly; no such path: an empty one" \
+  "an empty folder among several"
 heard 1 "an empty folder among several"
-said=$(over "$here/nowhere/apps")
+said=$(over "$here/apps:")
+judge "$said" "$?" "pi-sweep starts: $appsonly; no such path: an empty one" \
+  "a list ending in a colon"
+heard 1 "a list ending in a colon"
+said=$(over "")
 judge "$said" "$?" "pi-sweep starts: the machine's memory pressure, I/O pressure \
-couldn't be read; no such path: $here/nowhere/apps" "the one folder given, whose parent isn't there"
+couldn't be read; no such path: an empty one" "an empty list"
+heard 1 "an empty list"
+lone="the machine's memory pressure, I/O pressure couldn't be read; \
+no such path: $here/nowhere/apps"
+said=$(over "$here/nowhere/apps")
+judge "$said" "$?" "pi-sweep starts: $lone" "the one folder given, whose parent isn't there"
 heard 1 "the one folder given, whose parent isn't there"
-# A name with no slash is the working folder's, one just under / the
-# root's, and one ending in slashes is the folder without them.
-said=$(cd "$here" && over "apps:gone//:/pi-sweep-room-gone")
+said=$(cat "$here/err")
+judge "$said" 0 "<4>pi-sweep-room: a reading couldn't be made: $lone" \
+  "the warning of the one folder given, whose parent isn't there"
+# A folder not named by an absolute path below the root has a parent
+# that always stands, so one not there is a wrong path, as is one whose
+# parent is missing, named without the slashes it ends in; a folder
+# there is read however it is named, one holding = too.
+slice apps 0.00 0.20
+slice a=b 0.00 0.30
+said=$(cd "$here" && over "apps:a=b:gone//:nowhere/agents:/pi-sweep-room-gone" < /dev/null)
 judge "$said" "$?" "pi-sweep starts: \
-memory stalled 0.00% in apps, I/O stalled 0.20% in apps over five minutes, \
-62% of memory free; not there: gone, pi-sweep-room-gone" "folders named from where it runs"
-heard 0 "folders named from where it runs"
+memory stalled 0.00% in apps, I/O stalled 0.30% in a=b over five minutes, 62% of memory free; \
+no such path: gone, nowhere/agents, /pi-sweep-room-gone" "folders named but by an absolute path"
+heard 1 "folders named but by an absolute path"
+said=$(over "/:$here/apps//:$here/nowhere/agents//")
+judge "$said" "$?" "pi-sweep starts: $appsonly; no such path: $here/nowhere/agents; \
+no memory reading in /; no I/O reading in /" "the root and folders ending in slashes"
+heard 1 "the root and folders ending in slashes"
 slice agents 0.00 1.41
 said=$(over "$here/agents:$here/nowhere/apps")
 judge "$said" "$?" "$skip memory stalled 0.00% in agents, I/O stalled 1.41% in agents \

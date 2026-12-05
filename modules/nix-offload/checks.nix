@@ -39,6 +39,34 @@ onLinux {
     touch $out
   '';
 
+  # A machine declared to build for itself has the file nix-offload reads
+  # for it, saying where a fifth gate goes in its first line, and one that
+  # declares nothing has none: made by hand it was lost with the machine,
+  # and nothing said who had made it.
+  nix-offload-builds-itself-is-declared =
+    let
+      file =
+        settings:
+        (account (bareNixos [
+          {
+            home-manager.users.someone = {
+              imports = [ self.homeModules.nix-offload ];
+              jitsusama.nix-offload = settings;
+            };
+          }
+        ])).xdg.configFile."nix-offload/builds-itself" or null;
+    in
+    holds "nix-offload-builds-itself-is-declared"
+      (
+        "a machine declared to build for itself has no file saying so, or the file doesn't "
+        + "open with where a fifth gate goes, or a machine that declares nothing has the file."
+      )
+      (
+        file { } == null
+        && (file { buildsItself = ""; }).text == ""
+        && (file { buildsItself = "the second gate's machine"; }).text == "the second gate's machine\n"
+      );
+
   # With `lines` set, root's Nix reads its builders only from the folder
   # their own account writes, the service runs as that account with its
   # settings, and the lender's account needn't be trusted; unset, root
