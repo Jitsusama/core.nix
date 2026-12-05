@@ -5227,8 +5227,11 @@ impl Exchange {
     /// nothing leaves this end's copy standing ([`Whole::Stands`]), and
     /// one that would make a file larger than a worker may send goes
     /// beside, so no worker grows a file here past [`WORKER_LARGEST`] an
-    /// entry at a time. A worker's file that would go beside is read for
-    /// an append first ([`appended`]). Anything else settles as it did.
+    /// entry at a time. A file that would go beside, a worker's or a
+    /// node's, is read for an append first ([`appended`]): the settler's
+    /// stands where the other's only begins it ([`Whole::Stands`]), and
+    /// the other's is taken where it is the longer. Anything else
+    /// settles as it did.
     fn read_settled(
         &self,
         settled: Settled,
@@ -5238,7 +5241,7 @@ impl Exchange {
     ) -> io::Result<Whole> {
         let merge = match settled {
             Settled::Merge(merge) if self.settles() => merge,
-            Settled::Beside if self.worker => return Ok(appended(quest, shared, body)),
+            Settled::Beside if self.settles() => return Ok(appended(quest, shared, body)),
             _ => return Ok(Whole::As(settled)),
         };
         let ours = quest.read(shared)?.unwrap_or_default();
@@ -5301,16 +5304,22 @@ impl Exchange {
     }
 
     /// Keeps that this end's copy of file `key` of quest `id`, at `ours`,
-    /// stands over the worker's, `theirs`, and says so once: the worker's
-    /// bytes are taken nowhere, and its own end takes this end's over
-    /// them, which whoever asks why its change went should find said.
+    /// stands over the other end's, `theirs`, a worker's that adds
+    /// nothing to it or a node's that only begins it, and says so once:
+    /// the other's bytes are taken nowhere, and its own end takes this
+    /// end's over them, which whoever asks why its change went should
+    /// find said.
     fn stood_over(&mut self, (id, key): (&str, &str), theirs: &State, ours: &State) {
         let file = (id.to_owned(), key.to_owned());
         let stood = (theirs.hash.clone(), ours.hash.clone());
         if self.stands_over.insert(file, stood.clone()) != Some(stood) {
+            let how = if self.worker {
+                "a worker given it to write, adds nothing to"
+            } else {
+                "which wrote it apart, only begins"
+            };
             said!(
-                "{} of {} from {}, a worker given it to write, adds nothing to this \
-                 machine's, which stands",
+                "{} of {} from {}, {how} this machine's, which stands",
                 crate::declared::controls_escaped(key),
                 crate::declared::controls_escaped(id),
                 self.other
@@ -6091,8 +6100,9 @@ enum Whole {
     As(Settled),
     /// Merged, into this text.
     Merged(Merge, String),
-    /// A worker's copy holds nothing this end's lacks, so this end's
-    /// stands as it is, said newer than the worker's, which takes it.
+    /// The other end's copy holds nothing this end's lacks, a worker's
+    /// that adds nothing or a node's that only begins it, so this end's
+    /// stands as it is, said newer than the other's, which takes it.
     Stands,
 }
 
@@ -6122,13 +6132,15 @@ fn is_journey(shared: &Shared) -> bool {
     shared.place == Place::Record && shared.path == "JOURNEY.md"
 }
 
-/// How a worker's file that would go beside this end's settles where one
-/// copy only begins the other, `body` the worker's: the longer holds all
-/// the shorter says, so the worker's is taken where it is the longer, and
-/// this end's stands where it is. A copy cut short is read so too, and
-/// comes back whole. One that holds nothing begins every file and says
-/// nothing of any, so it goes beside, as anything else does, and so does
-/// the worker's where this end's can't be read.
+/// How a file that would go beside this end's settles where one copy
+/// only begins the other, `body` the other end's: the longer holds all
+/// the shorter says, so the other's is taken where it is the longer, and
+/// this end's stands where it is. The shorter is behind the longer, not
+/// apart from it, as a room's copy of a day's journal is that home has
+/// added to since. A copy cut short is read so too, and comes back
+/// whole. One that holds nothing begins every file and says nothing of
+/// any, so it goes beside, as anything else does, and so does the
+/// other's where this end's can't be read.
 fn appended(quest: &Quest, shared: &Shared, body: Option<&[u8]>) -> Whole {
     let (Some(theirs), Some(ours)) = (body, quest.read(shared).ok().flatten()) else {
         return Whole::As(Settled::Beside);
