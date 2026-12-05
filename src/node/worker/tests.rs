@@ -19,6 +19,7 @@ mod own;
 mod reads;
 mod said;
 mod wanted;
+mod watch;
 use super::*;
 use crate::store::memory::Memory;
 

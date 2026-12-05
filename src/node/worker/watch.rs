@@ -3,6 +3,8 @@
 //! the machine's group said, each judged by what the session holds as
 //! the message comes.
 
+use std::sync::Arc;
+
 use serde_json::Value;
 use tokio::io::BufReader;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -40,7 +42,17 @@ impl Watch {
         if write(&mut writing, &watching).await.is_err() {
             return;
         }
-        let (id, mut events) = shared.watch(Some(&Pattern::everything()), recent);
+        // The latest of what the session may hear, not of what the
+        // node holds for anyone: cut the other way round, a word sent
+        // the session while no watch stood was lost once more than
+        // `recent` had since gone to others.
+        let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), |state| {
+            // None asked for, as where no marker is given, copies none.
+            if recent == 0 {
+                return Vec::new();
+            }
+            self.first(&state.shared_messages(), recent)
+        });
         loop {
             tokio::select! {
                 event = events.recv() => {
@@ -65,6 +77,39 @@ impl Watch {
             }
         }
         shared.unwatch(id);
+    }
+
+    /// The messages its first state is made of, among `held`, every
+    /// message the node holds in the order they were sent: the latest
+    /// `recent` after its marker that reach it, oldest first, and what
+    /// ends a hold among them. An end of a hold is judged only as it is
+    /// written ([`Self::answers`]), since that reads the message it
+    /// answers, which nothing holding the node's lock does; so it is
+    /// kept in uncounted, as many as `recent` at most, and takes the
+    /// place of no word the session is sent. It walks from the newest
+    /// and stops once it has enough, and not at all where none are
+    /// asked for.
+    fn first(&self, held: &[Arc<Message>], recent: usize) -> Vec<Message> {
+        let (mut reached, mut ends) = (0, 0);
+        let mut first = Vec::new();
+        for message in held.iter().rev() {
+            if reached == recent {
+                break;
+            }
+            if !self.after(message) {
+                continue;
+            }
+            if self.reaches(message) {
+                reached += 1;
+            } else if message.ends_hold && ends < recent {
+                ends += 1;
+            } else {
+                continue;
+            }
+            first.push(Message::clone(message));
+        }
+        first.reverse();
+        first
     }
 
     /// What the watch hears of `event`, each message as `file` reads it:
