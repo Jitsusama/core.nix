@@ -1062,15 +1062,21 @@ or write isn't caught. A folder once named stays shared. The
 scratch's `handover/` crosses whenever it is there as the quest is
 shared, named or not, under the same limits, since a carry or a spawn
 leaves there what the other machine needs to start. A worker is sent no
-scratch file over 16 MiB but one a carry yet to start names: a file in
-`handover/<machine>/` that a done file beside it, `<session>.done.json`,
-says is its session's file or the bundle or patch of one of its trees,
-while no `<session>.started` beside it is as new as that done file,
-as a handover keeps every carry made through it and a session carried
-again writes its done file afresh; or one the worker holds as this
-end does: one it said it holds, or a gate's bundle it sent here, which
-the node enters as held by it once a look finds the file, since the
-worker's own word of it came before this end held it. A done file over
+scratch file over 16 MiB but one a carry it may yet need names: a file
+in `handover/<machine>/` that a done file beside it,
+`<session>.done.json`, says is its session's file or the bundle or patch
+of one of its trees, unless `<session>.started` beside it, of at most
+1,024 bytes, names in its second line a machine other than the worker
+and in its third the hash of that done file as this end holds it. A
+handover keeps every carry made through it; a mark is made before the
+session arriving has read its bundle, so one naming the worker
+withholds nothing from it; a session carried again writes its done file
+afresh, which the mark of its start before no longer names; and a mark
+of one line, naming no machine, withholds nothing. A worker is also
+sent one it holds as this end does: one it said it holds, or a gate's
+bundle it sent here, which the node enters as held by it once a look
+finds the file, since the worker's own word of it came before this end
+held it. A done file over
 1 MiB, or one that isn't JSON, names nothing. One withheld so is said
 once in the node's log for as long as it is, with each done file
 beside it that names nothing and why, and once more when it is
