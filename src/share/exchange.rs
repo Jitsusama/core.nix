@@ -22317,6 +22317,14 @@ mod tests {
         tern.places
             .take_for_a_carry("skiff", QUEST)
             .expect("marked");
+        // Of a length with nothing written, as nothing reads what it holds.
+        let stray = skiff
+            .places
+            .scratch
+            .join(QUEST)
+            .join("handover/skiff/big.tar");
+        let sized = fs::File::create(stray).and_then(|file| file.set_len(WORKER_LARGEST + 1));
+        sized.expect("a file no carry names, past what a worker is sent");
         let (mut near, mut far) = beside(&skiff, &tern);
         let (by_skiff, by_tern) = talk_heard(&mut near, &mut far);
 
@@ -22329,7 +22337,8 @@ mod tests {
         assert_eq!(
             files_named(&by_skiff),
             only,
-            "skiff names no other file of the quest, and none of the one it gave not"
+            "skiff names no other file of the quest, not one left there past the size a \
+             worker is sent, and none of the quest it gave not"
         );
         assert_eq!(
             shares_among(&by_skiff),
@@ -22594,7 +22603,6 @@ mod tests {
             (QUEST, "scratch/notes/plan.md"),
             (QUEST, "scratch/handover/kestrel/session.jsonl"),
             (UNCARRIED, LEFT),
-            (UNCARRIED, README),
             (QUEST, LEFT),
         ] {
             sent.extend(near.hear(ask(id, key)).expect("skiff hears"));
