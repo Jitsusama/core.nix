@@ -439,7 +439,34 @@ pub fn name_next(dir: &Path, id: &str, command: &[String]) -> io::Result<bool> {
     Ok(one.parked)
 }
 
+/// The most bytes of a record that are read: past what any command a
+/// kernel starts, and the windows joined to it, come to.
+pub(crate) const RECORD_MOST: u64 = 8 << 20;
+
+/// What the record at `path` says is held, read as [`read_small`]
+/// reads: without waiting, through no link and only from a plain file
+/// of at most [`RECORD_MOST`] bytes; none where it is none of those.
+fn recorded(path: &Path) -> Option<Held> {
+    use std::io::Read as _;
+    let file = open_small(path).ok()?;
+    let looked = file.metadata().ok()?;
+    // Its length is asked first, so one that goes on costs no read;
+    // the read is bounded all the same, since a file may grow.
+    if !looked.is_file() || looked.len() > RECORD_MOST {
+        return None;
+    }
+    let mut said = Vec::new();
+    let read = file.take(RECORD_MOST + 1).read_to_end(&mut said).ok()?;
+    if u64::try_from(read).is_ok_and(|read| read > RECORD_MOST) {
+        return None;
+    }
+    serde_json::from_slice(&said).ok()
+}
+
 /// Every session held in `dir` whose holder still runs, oldest first.
+/// A record that is a pipe, a link or a file that goes on is passed
+/// over as one that doesn't parse is, so nothing left among them
+/// holds up whoever reads what is held.
 #[must_use]
 pub fn held(dir: &Path) -> Vec<Held> {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -448,7 +475,7 @@ pub fn held(dir: &Path) -> Vec<Held> {
     let mut all: Vec<Held> = entries
         .filter_map(Result::ok)
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
-        .filter_map(|entry| serde_json::from_slice::<Held>(&fs::read(entry.path()).ok()?).ok())
+        .filter_map(|entry| recorded(&entry.path()))
         .filter(|one| socket(dir, &one.id).exists() && runs(one.holder))
         .collect();
     all.sort_by(|a, b| a.since.cmp(&b.since));

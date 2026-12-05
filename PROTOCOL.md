@@ -8424,9 +8424,11 @@ link, a folder or what isn't a plain file, says nothing and is taken
 away, the log naming it. What it couldn't look at, as where it is out
 of open files, is left as it is, the log saying why once. Nor is a
 hold taken as gone whose record is a file that is there and can't be
-read, or that reads and is held when the node looks again, as one a
-fault that has passed kept it from reading: a sprout of it stands
-until it is read as gone.
+read, or is longer than a record is read, or that reads and is held
+when the node looks again, as one a fault that has passed kept it
+from reading: a sprout of it stands until it is read as gone. A
+pipe, a link, a socket or a folder where its record was is no record
+of it, and keeps no sprout standing.
 
 A connection may open with `{"Lend": {"quest", "id"}}`, a builder
 borrowed of the machine that made this one ([A Worker's
@@ -10631,7 +10633,11 @@ reachable only by its account, beside
 the `windows` joined to it that said which they are, the latest last. A
 window leaves the record the moment its terminal leaves, and both go
 when the program ends. `mycelium holds` lists every record whose
-holder still runs, and `mycelium holds <id>` prints one. Each start of
+holder still runs, and `mycelium holds <id>` prints one. A record is
+read only as a plain file of at most 8 MiB, opened without waiting
+and through no link: a pipe, a link or a file that goes on, left
+among the records, is passed over as one that doesn't parse is,
+wherever what is held is listed. Each start of
 the program, the first and every one after a park, has the person's
 environment as their service manager has it then (systemd's user
 manager's `Environment`, read with `busctl`), over the one its holder
