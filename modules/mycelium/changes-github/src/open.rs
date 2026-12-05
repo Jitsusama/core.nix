@@ -11,11 +11,16 @@
 //! tells no cell twice. One still open, as where more changes are open
 //! than a reading shows, stays kept until it ends.
 //!
-//! A repository that goes a reading unread keeps what it had, since a
-//! realm whose node was slow to say what it wants leaves its repositories
-//! out of one reading, and a change that ended meanwhile would be read
-//! as never having been open. After a few such readings in a row nobody
-//! is taken to want it, and it is forgotten.
+//! Where more are asked after than a reading has room for, those said
+//! ended go first, since each leaves in a few readings, and the open
+//! ones take turns: each reading goes on from the number the last one
+//! reached, so none waits behind the same few for good.
+//!
+//! A repository left out of a reading keeps what it had, since a realm
+//! whose node was slow to say what it wants leaves its repositories out,
+//! and a change that ended meanwhile would be read as never having been
+//! open. After a day of such readings in a row nobody is taken to want
+//! it, and it is forgotten.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -30,9 +35,11 @@ const MOST: usize = 500;
 /// How many readings an ended change is said in.
 pub const SAID_ENDED: u8 = 3;
 
-/// How many readings in a row a repository may go unread before what is
-/// kept of it is forgotten.
-pub const MOST_UNREAD: u8 = 10;
+/// How many readings in a row a repository may be left out of before
+/// what is kept of it is forgotten: a day of them, at one a minute. A
+/// node that is down for an evening still hears what ended meanwhile,
+/// and what is kept in between is a few numbers.
+pub const MOST_UNREAD: u16 = 24 * 60;
 
 /// What is kept of one repository.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,8 +50,11 @@ pub struct Kept {
     /// The numbers that ended, each with how many more readings it is
     /// said in.
     pub ended: BTreeMap<u64, u8>,
-    /// How many readings in a row it has gone unread.
-    pub unread: u8,
+    /// How many readings in a row it has been left out of.
+    pub unread: u16,
+    /// The open number the last reading's asking after reached, where it
+    /// had more to ask after than room; the next goes on beneath it.
+    pub reached: Option<u64>,
 }
 
 impl Kept {
@@ -116,8 +126,16 @@ impl Open {
         }
     }
 
-    /// Keeps of `repository`, unread this reading, what `kept` held, until
-    /// it has gone unread [`MOST_UNREAD`] readings in a row.
+    /// Keeps where the asking after `repository`'s open changes
+    /// `reached`, where anything is kept of it.
+    pub fn turn(&mut self, repository: &str, reached: Option<u64>) {
+        if let Some(kept) = self.0.get_mut(repository) {
+            kept.reached = reached;
+        }
+    }
+
+    /// Keeps of `repository`, left out of this reading, what `kept` held,
+    /// until it has been left out [`MOST_UNREAD`] readings in a row.
     pub fn unread(&mut self, repository: &str, mut kept: Kept) {
         kept.unread = kept.unread.saturating_add(1);
         if kept.unread <= MOST_UNREAD {
@@ -182,20 +200,23 @@ mod tests {
     }
 
     #[test]
-    fn a_repository_unread_is_kept_for_a_few_readings_and_then_forgotten() {
+    fn a_repository_left_out_is_kept_for_a_day_of_readings_and_then_forgotten() {
         let mut open = Open::default();
         open.add(TERN, [12]);
+        open.turn(TERN, Some(12));
         for reading in 1..=MOST_UNREAD {
             let mut next = Open::default();
             next.unread(TERN, open.kept(TERN));
             open = next;
             assert_eq!(open.of(TERN), BTreeSet::from([12]), "unread {reading}");
             assert_eq!(open.kept(TERN).unread, reading);
+            assert_eq!(open.kept(TERN).reached, Some(12), "and whose turn it is");
         }
         let mut next = Open::default();
         next.unread(TERN, open.kept(TERN));
         assert_eq!(next, Open::default(), "nobody is taken to want it now");
         next.put(TERN, Kept::default());
+        next.turn(TERN, Some(12));
         assert_eq!(next, Open::default(), "nothing kept is no entry");
     }
 }

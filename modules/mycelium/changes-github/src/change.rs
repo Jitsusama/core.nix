@@ -128,20 +128,23 @@ fn is_time(at: &str) -> bool {
 }
 
 /// Where the change's review stands. With no decision GitHub requires,
-/// it is asked while anyone's review is, and none otherwise.
+/// it is asked while anyone's review is, and none otherwise; where the
+/// answer holds no decision at all, as one GitHub erred on, nothing.
 fn review(node: &Value) -> Option<&'static str> {
-    if node["reviewDecision"].is_null() {
-        let asked = node["reviewRequests"]["totalCount"].as_u64()?;
-        return Some(if asked > 0 { "asked" } else { "none" });
+    match node.get("reviewDecision")? {
+        Value::Null => {
+            let asked = node["reviewRequests"]["totalCount"].as_u64()?;
+            Some(if asked > 0 { "asked" } else { "none" })
+        }
+        decision => worded(
+            decision,
+            &[
+                ("APPROVED", "approved"),
+                ("CHANGES_REQUESTED", "changes-asked"),
+                ("REVIEW_REQUIRED", "asked"),
+            ],
+        ),
     }
-    worded(
-        &node["reviewDecision"],
-        &[
-            ("APPROVED", "approved"),
-            ("CHANGES_REQUESTED", "changes-asked"),
-            ("REVIEW_REQUIRED", "asked"),
-        ],
-    )
 }
 
 /// Where the change stands in its repository's merge queue: in none

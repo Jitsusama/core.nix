@@ -9,9 +9,9 @@
 //! A repository's changes that are no longer shown open are asked after
 //! by number, and what is kept of each repository between readings says
 //! which (open.rs). Only a repository GitHub says isn't there loses what
-//! was kept of it: one refused for another reason, left unasked, or left
-//! out of the reading keeps it, so a change that ends meanwhile is still
-//! heard of.
+//! was kept of it: one refused for another reason or left unasked keeps
+//! it for as long as that lasts, and one left out of the reading for a
+//! day, so a change that ends meanwhile is still heard of.
 
 use std::collections::BTreeSet;
 
@@ -106,8 +106,10 @@ pub fn read(
         match (asked, said) {
             (_, Said::Refused { why, gone }) => {
                 reading.refuses(unit, &why);
+                // It is still wanted, so what was kept stays for however
+                // long GitHub refuses it.
                 if !gone {
-                    seen.unread(unit.as_str(), was);
+                    seen.put(unit.as_str(), was);
                 }
             }
             (_, Said::Unasked) => {
@@ -138,7 +140,8 @@ pub fn read(
     for (after, said) in after.iter().zip(answers(&again, ask, &mut reading)) {
         asked_after(after, said, &mut reading, &mut seen);
     }
-    // A repository this reading wasn't asked of keeps what it had.
+    // A repository this reading wasn't asked of keeps what it had, for
+    // a while.
     let asked: BTreeSet<&str> = asking.iter().map(|(unit, _)| unit.as_str()).collect();
     for repository in open.repositories() {
         if !asked.contains(repository) {
@@ -151,8 +154,8 @@ pub fn read(
 
 /// The changes of `repository`, whose unit is `unit`, to ask after by
 /// number: each that `was` kept and `shown`, the changes it now shows
-/// open, doesn't hold. `seen` is left keeping those shown, and what a
-/// reading has no room to ask after as it was.
+/// open, doesn't hold. `seen` is left keeping those shown, what a
+/// reading has no room to ask after as it was, and whose turn is next.
 fn unshown(
     unit: &Unit,
     repository: &Repository,
@@ -161,15 +164,22 @@ fn unshown(
     seen: &mut Open,
 ) -> Vec<After> {
     let now: BTreeSet<u64> = shown.iter().map(|change| change.number).collect();
-    // The newest first, which are the likeliest just ended, and before
-    // those said ended already.
-    let open = was.open.iter().rev().map(|number| (*number, None));
+    let unshown = |number: &u64| !now.contains(number);
+    // Those said ended already come first: each leaves in a few
+    // readings, and would never if it waited behind the open ones.
     let ended = was.ended.iter().rev();
     let ended = ended.map(|(number, more)| (*number, Some(*more)));
-    let mut unshown = open
-        .chain(ended)
-        .filter(|(number, _)| !now.contains(number));
-    let after = unshown
+    // The open ones take turns, the newest first, which are the
+    // likeliest just ended, on from where the last reading stopped and
+    // round again.
+    let reached = was.reached.unwrap_or(u64::MAX);
+    let open = || was.open.iter().rev().copied().filter(unshown);
+    let on = open().filter(|number| *number < reached);
+    let round = open().filter(|number| *number >= reached);
+    let mut waiting = ended
+        .filter(|(number, _)| unshown(number))
+        .chain(on.chain(round).map(|number| (number, None)));
+    let after: Vec<After> = waiting
         .by_ref()
         .take(MOST_ENDED)
         .filter_map(|(number, more)| {
@@ -183,9 +193,15 @@ fn unshown(
         })
         .collect();
     seen.add(unit.as_str(), now.iter().copied());
-    for (number, more) in unshown {
+    let mut left = false;
+    for (number, more) in waiting {
+        left |= more.is_none();
         keep(seen, unit, number, more);
     }
+    // With every open one asked after, the next reading starts afresh.
+    let last = after.iter().rev().find(|after| after.more.is_none());
+    let reached = last.map(|after| after.number).or(was.reached);
+    seen.turn(unit.as_str(), reached.filter(|_| left));
     after
 }
 
@@ -293,8 +309,11 @@ fn kind(error: &Value) -> &str {
 /// What `answer` says of the unit asked under the alias `u{at}`.
 ///
 /// An error on the unit itself refuses it. One within a change leaves
-/// that change's field unsaid, or the change unread where GitHub then
-/// answers none of it, and the rest of the unit is still read.
+/// unsaid what GitHub erred on, or the change unread where GitHub then
+/// answers none of it, and the rest of the unit is still read. GitHub
+/// answers what it erred on as nothing, which of a queue, a review or
+/// checks would read as there being none, so what it erred on is taken
+/// out of the change before it is read.
 fn said(answer: &Value, at: usize, asked: &Asked) -> Said {
     let alias = format!("u{at}");
     let errors: Vec<&Value> = answer["errors"]
@@ -318,12 +337,15 @@ fn said(answer: &Value, at: usize, asked: &Asked) -> Said {
     }
     let repository = &answer["data"][&alias];
     let changes = match asked {
-        Asked::Open(_) => repository["pullRequests"]["nodes"]
-            .as_array()
-            .map(|nodes| nodes.iter().filter_map(Change::read).collect()),
-        Asked::Change(_, number) => Change::read(&repository["pullRequest"])
-            .filter(|change| change.number == *number)
-            .map(|change| vec![change]),
+        Asked::Open(_) => repository["pullRequests"]["nodes"].as_array().map(|nodes| {
+            let read = |(at, node)| Change::read(&without(node, &erred(&errors, Some(at))));
+            nodes.iter().enumerate().filter_map(read).collect()
+        }),
+        Asked::Change(_, number) => {
+            Change::read(&without(&repository["pullRequest"], &erred(&errors, None)))
+                .filter(|change| change.number == *number)
+                .map(|change| vec![change])
+        }
     };
     match (changes, errors.first()) {
         (Some(changes), _) => Said::Changes(changes),
@@ -333,6 +355,34 @@ fn said(answer: &Value, at: usize, asked: &Asked) -> Said {
             gone: false,
         },
     }
+}
+
+/// What of one change GitHub erred on, by the name its answer gives it:
+/// of the change at `place` among a repository's, or of the one change
+/// asked by number where there is no place.
+fn erred<'a>(errors: &[&'a Value], place: Option<usize>) -> Vec<&'a str> {
+    let within = |error: &&'a Value| {
+        let path = error["path"].as_array()?;
+        let erred = match (place, path.get(1)?.as_str()?) {
+            (None, "pullRequest") => path.get(2)?,
+            (Some(place), "pullRequests") => {
+                let at = usize::try_from(path.get(3)?.as_u64()?).ok()?;
+                (path.get(2)? == "nodes" && at == place).then_some(path.get(4)?)?
+            }
+            _ => return None,
+        };
+        erred.as_str()
+    };
+    errors.iter().filter_map(within).collect()
+}
+
+/// A change's `node` without what GitHub `erred` on.
+fn without(node: &Value, erred: &[&str]) -> Value {
+    let mut node = node.clone();
+    if let Some(held) = node.as_object_mut() {
+        held.retain(|name, _| !erred.contains(&name.as_str()));
+    }
+    node
 }
 
 /// Whether an error's `path` is of a unit itself, its repository or the

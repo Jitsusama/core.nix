@@ -140,7 +140,7 @@ fn a_change_no_longer_open_in_its_repository_is_said_ended_in_a_few_readings() {
             Kept {
                 open: [13].into(),
                 ended,
-                unread: 0
+                ..Kept::default()
             },
             "a node that missed a reading hears the next, {more} more"
         );
@@ -272,7 +272,9 @@ fn a_unit_github_can_t_answer_is_refused_and_the_others_still_read() {
             "u0": null,
             "u1": {"pullRequest": null},
             "u2": {"pullRequest": node(4, "OPEN")},
-            "u3": {"pullRequest": node(5, "OPEN")},
+            // GitHub answers what it erred on as nothing, which read as
+            // it stands would say the change is in no queue.
+            "u3": {"pullRequest": {"number": 5, "state": "OPEN", "mergeQueueEntry": null}},
             "u4": null,
         },
         "errors": [
@@ -327,6 +329,158 @@ fn a_unit_github_can_t_answer_is_refused_and_the_others_still_read() {
         Open::default(),
         "a repository that isn't there keeps no marks"
     );
+}
+
+#[test]
+fn what_github_errs_on_within_a_change_is_left_unsaid_and_the_rest_of_it_said() {
+    let change = |number: u64| {
+        json!({
+            "number": number, "state": "OPEN", "reviewDecision": null,
+            "reviewRequests": {"totalCount": 0}, "mergeQueueEntry": null,
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": null}}]},
+        })
+    };
+    let rollup = ["commits", "nodes", "0", "commit", "statusCheckRollup"];
+    let mut within = vec![json!("u0"), json!("pullRequests"), json!("nodes"), json!(1)];
+    within.extend(rollup.iter().map(|name| match name.parse::<u64>() {
+        Ok(place) => json!(place),
+        Err(_) => json!(name),
+    }));
+    let mut github = GitHub::answering(vec![Ok(json!({
+        "data": {
+            "u0": {"pullRequests": {"nodes": [change(13), change(12)]}},
+            "u1": {"pullRequest": change(4)},
+        },
+        "errors": [
+            {"type": "FORBIDDEN", "path": within},
+            {"type": "FORBIDDEN", "path": ["u1", "pullRequest", "reviewDecision"]},
+            {"type": "FORBIDDEN", "path": ["u1", "pullRequest", "mergeQueueEntry", "state"]},
+        ],
+    }))]);
+    let mut open = Open::default();
+
+    let reading = github.read(&[TERN, "changes/github.com/jsama/yawl/4"], &mut open);
+
+    let whole = json!({
+        "state": "open", "review": "none", "queue": "none",
+        "checks": "none", "passing": 0, "failing": 0, "pending": 0,
+    });
+    assert_eq!(
+        reading.lines,
+        [
+            json!({"unit": "changes/github.com/jsama/tern/13", "fields": whole, "ends": false}),
+            json!({
+                "unit": "changes/github.com/jsama/tern/12",
+                "fields": {"state": "open", "review": "none", "queue": "none"},
+                "ends": false,
+            }),
+            json!({
+                "unit": "changes/github.com/jsama/yawl/4",
+                "fields": {
+                    "state": "open", "checks": "none", "passing": 0, "failing": 0, "pending": 0,
+                },
+                "ends": false,
+            }),
+        ],
+        "no checks, review or queue is said where GitHub erred on them"
+    );
+    assert_eq!((reading.answered, reading.refused), (2, 0));
+}
+
+/// GitHub's answers to changes asked after by number, ten to a query,
+/// each standing as `state` says of its number.
+fn by_number(numbers: &[u64], state: impl Fn(u64) -> &'static str) -> Vec<Result<Value, String>> {
+    let answer = |some: &[u64]| {
+        let asked = some.iter().enumerate();
+        let data: serde_json::Map<String, Value> = asked
+            .map(|(at, number)| {
+                let change = node(*number, state(*number));
+                (format!("u{at}"), json!({"pullRequest": change}))
+            })
+            .collect();
+        Ok(json!({"data": data}))
+    };
+    numbers.chunks(10).map(answer).collect()
+}
+
+/// The numbers `queries` asked after, in the order they were asked.
+fn asked_after(queries: &[String]) -> Vec<u64> {
+    let numbers = queries
+        .iter()
+        .flat_map(|query| query.split("pullRequest(number: ").skip(1));
+    numbers
+        .map(|rest| {
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().expect("a number")
+        })
+        .collect()
+}
+
+#[test]
+fn more_open_changes_than_a_reading_asks_after_take_turns() {
+    let mut open = Open::default();
+    open.add(TERN, 1..=60);
+    let nothing_shown = || Ok(json!({"data": {"u0": {"pullRequests": {"nodes": []}}}}));
+    // The newest fifty, then on from where that stopped and round again.
+    let first: Vec<u64> = (11..=60).rev().collect();
+    let second: Vec<u64> = (1..=10).rev().chain((21..=60).rev()).collect();
+    for (turn, reached) in [(first, 11), (second, 21)] {
+        let mut answers = vec![nothing_shown()];
+        answers.extend(by_number(&turn, |_| "OPEN"));
+        let mut github = GitHub::answering(answers);
+
+        github.read(&[TERN], &mut open);
+
+        assert_eq!(asked_after(&github.asked), turn);
+        assert_eq!(open.of(TERN), (1..=60).collect(), "each is still kept");
+        assert_eq!(open.kept(TERN).reached, Some(reached));
+    }
+}
+
+#[test]
+fn a_change_said_ended_is_asked_after_before_the_open_ones_and_leaves_in_time() {
+    let mut open = Open::default();
+    open.add(TERN, 1..=50);
+    open.ended(TERN, 60, 2);
+    let turn: Vec<u64> = std::iter::once(60).chain((2..=50).rev()).collect();
+    let mut answers = vec![Ok(json!({"data": {"u0": {"pullRequests": {"nodes": []}}}}))];
+    answers.extend(by_number(&turn, |number| {
+        if number == 60 { "MERGED" } else { "OPEN" }
+    }));
+    let mut github = GitHub::answering(answers);
+
+    let reading = github.read(&[TERN], &mut open);
+
+    assert_eq!(asked_after(&github.asked), turn);
+    assert_eq!(
+        reading.lines[0],
+        holds("changes/github.com/jsama/tern/60", "merged", true)
+    );
+    assert_eq!(
+        open.kept(TERN),
+        Kept {
+            open: (1..=50).collect(),
+            ended: [(60, 1)].into(),
+            unread: 0,
+            reached: Some(2),
+        },
+        "it is said in one reading more, and the oldest open one is next"
+    );
+}
+
+#[test]
+fn with_every_open_change_asked_after_the_next_reading_starts_afresh() {
+    let mut open = Open::default();
+    open.add(TERN, 1..=3);
+    open.turn(TERN, Some(2));
+    let mut answers = vec![Ok(json!({"data": {"u0": {"pullRequests": {"nodes": []}}}}))];
+    answers.extend(by_number(&[1, 3, 2], |_| "OPEN"));
+    let mut github = GitHub::answering(answers);
+
+    github.read(&[TERN], &mut open);
+
+    assert_eq!(asked_after(&github.asked), [1, 3, 2]);
+    assert_eq!(open.kept(TERN).reached, None);
 }
 
 #[test]
@@ -422,10 +576,27 @@ fn a_repository_refused_for_a_reading_keeps_what_was_open_in_it() {
         Kept {
             open: [12].into(),
             ended: [(11, 2)].into(),
-            unread: 1
+            ..Kept::default()
         },
         "a change that ends meanwhile is still asked after"
     );
+}
+
+#[test]
+fn a_repository_github_goes_on_refusing_keeps_what_was_open_in_it() {
+    let mut open = Open::default();
+    open.add(TERN, [12]);
+    let was = open.clone();
+
+    // It is still wanted, so no count of readings forgets it.
+    for reading in 1..=30 {
+        let mut github = GitHub::answering(vec![Ok(json!({
+            "data": {"u0": null},
+            "errors": [{"type": "FORBIDDEN", "path": ["u0"]}],
+        }))]);
+        github.read(&[TERN], &mut open);
+        assert_eq!(open, was, "after {reading} readings refused");
+    }
 }
 
 #[test]
@@ -460,7 +631,7 @@ fn a_change_github_errs_on_is_asked_after_and_kept_while_it_can_t_be_read() {
         Kept {
             open: [12, 14].into(),
             ended: [(9, 1)].into(),
-            unread: 0
+            ..Kept::default()
         },
         "14 is asked after until it is read, and 9 is given up on in time"
     );
@@ -480,8 +651,8 @@ fn a_repository_left_out_of_a_reading_keeps_what_was_open_in_it() {
         open.kept(TERN),
         Kept {
             open: [12].into(),
-            ended: BTreeMap::new(),
-            unread: 1
+            unread: 1,
+            ..Kept::default()
         },
         "a realm slow to say what it wants costs no ending"
     );
