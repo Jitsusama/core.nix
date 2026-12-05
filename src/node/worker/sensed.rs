@@ -16,7 +16,8 @@
 //! that hold was started in, and never by what it says of itself
 //! beyond the address ([`Shared::lane_sensed`]). A read it is refused
 //! is said on the node's log by that hold, with no word of the ask
-//! ([`refused`]).
+//! and with what no answer says: whether a cell that senses here goes
+//! by the address asked ([`refused`]).
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -100,30 +101,38 @@ pub(super) async fn keep<S: Store>(
                 Ok(Response::Sensed(_)) => {
                     reads::told(format!("{hold}, held here, read what its cell senses"));
                 }
-                Ok(Response::Unheld(why)) => refused(Some(&hold), why),
+                // Why is the same whichever it is, so the asker learns
+                // nothing of the cell; the log says which.
+                Ok(Response::Unheld(_)) if shared.senses_here_as(&read.cell) => {
+                    refused(Some(&hold), "here senses that it isn't known to run")
+                }
+                Ok(Response::Unheld(_)) => {
+                    refused(Some(&hold), "senses by an address no cell here senses by")
+                }
                 _ => {}
             }
             reply
         }
-        Err(why) => {
-            refused(None, &why);
+        Err((hold, why)) => {
+            refused(hold.as_deref(), &format!("senses: {why}"));
             Ok(Response::Unheld(why))
         }
     };
     let _ = write(&mut writing, &reply).await;
 }
 
-/// Says on the node's log that a read of a cell's tray was refused
-/// and `why`, by the `hold` the kernel names its asker in, or as the
-/// worker account's where the node names no one hold for it. The
-/// address asked for is the asker's own text, so the line holds none
-/// of it: what it says is the node's word alone, and one asker says
-/// no more lines a minute than the node has reasons ([`reads::told`]).
-fn refused(hold: Option<&str>, why: &str) {
-    let asked = "asked what a cell senses and was told it reads none";
+/// Says on the node's log that a read of a cell's tray was refused,
+/// `which` cell and why in the node's own words, by the `hold` the
+/// kernel names its asker in, or as the worker account's where the
+/// node names no one hold for it. The address and the count asked are
+/// the asker's own text, so the line holds neither: what it says is
+/// the node's word alone, a few lines a hold at the most, each left
+/// unsaid for a minute once said, for as long as that is remembered
+/// ([`reads::told`]).
+fn refused(hold: Option<&str>, which: &str) {
     reads::told(match hold {
-        Some(hold) => format!("{hold}, held here, {asked}: {why}"),
-        None => format!("a process of the worker's account {asked}: {why}"),
+        Some(hold) => format!("{hold}, held here, was refused what a cell {which}"),
+        None => format!("a process of the worker's account was refused what a cell {which}"),
     });
 }
 
@@ -167,22 +176,30 @@ async fn found_on<S: Store>(
 /// cell's tray: it runs in none, or can't be told from a process that
 /// took its number since it connected, as one whose start was never
 /// read can't be either, which the socket's other reads refuse too
-/// ([`reads`]).
-fn hold_of<S: Store>(shared: &Shared<S>, asker: reads::Asker) -> Result<(String, String), String> {
+/// ([`reads`]). Why comes with the hold only where the process is
+/// known to be the one that connected, so no line names a hold for a
+/// process that may have taken another's number.
+fn hold_of<S: Store>(
+    shared: &Shared<S>,
+    asker: reads::Asker,
+) -> Result<(String, String), (Option<String>, String)> {
     let (pid, started) = asker;
-    let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let unnamed = |why: &str| (None, why.to_owned());
+    let hold = own::hold_of(&shared.held, pid, &shared.processes).map_err(|why| unnamed(&why))?;
     let Some(began) = started else {
-        let unread = "when the process that asked started can't be read here, so it can't be \
-                      told from one that took its number since";
-        return Err(unread.to_owned());
+        return Err(unnamed(
+            "when the process that asked started can't be read here, so it can't be told from \
+             one that took its number since",
+        ));
     };
     if started_at(Some(pid), &shared.processes) != Some(began) {
-        let taken = "the process that asked can't be told from one that took its number since";
-        return Err(taken.to_owned());
+        return Err(unnamed(
+            "the process that asked can't be told from one that took its number since",
+        ));
     }
     let wake = crate::hold::wake(&shared.held, &hold);
     match wake.to_str() {
         Some(wake) => Ok((hold, wake.to_owned())),
-        None => Err("its hold's wake can't be said".to_owned()),
+        None => Err((Some(hold), "its hold's wake can't be said".to_owned())),
     }
 }

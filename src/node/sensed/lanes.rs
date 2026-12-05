@@ -110,6 +110,15 @@ impl<S: Store> Shared<S> {
             .ok_or_else(|| "the hold that asks runs no cell that senses by that address".to_owned())
     }
 
+    /// Whether a session standing here that senses goes by `cell`,
+    /// whichever hold runs it: what the node's log says of a read a
+    /// lane was refused, and no answer does ([`Self::lane`]).
+    pub(in crate::node) fn senses_here_as(&self, cell: &str) -> bool {
+        standing_here(&self.standing(), &self.machine)
+            .iter()
+            .any(|here| here.address == cell)
+    }
+
     /// What the cell at `cell` reads of its senses after the count
     /// `after`, asked through the worker socket from the hold woken by
     /// `wake` ([`Self::lane`]); waiting, where `within` says how many
