@@ -247,6 +247,10 @@ in
         ~/.config/cadence/owners.txt for the pi sessions that route needs by
         them, and the tick's flags and the file are both split at the first
         `=`, so a prefix holds no `=` and neither holds a newline.
+        A prefix that opens `hour:` names who `cadence hour` asks of a
+        measure instead: the longest whose rest opens the measure's key,
+        as `hour:apps:launcher` does `apps:launcher open ms p99`, in
+        place of the owner the program that wrote the figure names.
       '';
     };
     order = lib.mkOption {
@@ -660,6 +664,7 @@ in
             ]) cfg.checkouts
           )
           ++ reading
+          ++ owning
         );
         # git for the three mains, and journalctl for update-to-main's
         # looks at them, as the axes read them. A machine's own git comes

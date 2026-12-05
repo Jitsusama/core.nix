@@ -89,23 +89,31 @@ const CORE_HELD: &str = "integration/core-held.json";
 /// its measures and the notes on their targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
 
-/// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
+/// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...
+/// [--owner PREFIX=ADDRESS]...`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
 /// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
 /// keeping nothing. Each
 /// checkout is another repository whose main says which of the misses'
 /// checks merged, beside core's and the harness's; each realm's node says
 /// whether a machine is crowded beside one with room, and where its
-/// sessions run.
+/// sessions run; each owner line whose prefix opens `hour:` names who a
+/// measure goes to (see `measures::laid`), split at its first `=` as
+/// the tick splits it.
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let mut to = None;
     let mut checkouts = Vec::new();
     let mut realms = Vec::new();
+    let mut owning = Vec::new();
     while let Some(flag) = args.next() {
         match (flag.as_str(), args.next()) {
             ("--to", Some(address)) => to = Some(address),
             ("--checkout", Some(named)) if named.contains('=') => checkouts.push(named),
             ("--realm", Some(realm)) => realms.push(realm),
+            ("--owner", Some(line)) if line.contains('=') => {
+                let (prefix, address) = line.split_once('=').unwrap_or_default();
+                owning.push((prefix.to_owned(), address.to_owned()));
+            }
             _ => {
                 return Err(wrongly(
                     "hour",
@@ -114,7 +122,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
             }
         }
     }
-    hour(to.as_deref(), &checkouts, &realms).map_err(failed)
+    hour(to.as_deref(), &checkouts, &realms, &owning).map_err(failed)
 }
 
 /// What the hour kept, in its folder; the axes read it there too.
@@ -160,7 +168,12 @@ fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
         .is_some_and(|(d, i)| d.parse() == Ok(dev) && i.parse() == Ok(ino))
 }
 
-fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
+fn hour(
+    to: Option<&str>,
+    checkouts: &[String],
+    realms: &[String],
+    owning: &[(String, String)],
+) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
     // Only the timer's hour, which sends, is paused: a look by hand still
@@ -221,6 +234,9 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // Held again, so a miss whose check names one of those two is held by
     // it as by any other; a miss already held isn't held twice.
     measures::held(&misses, &mut measures, kept.seen());
+    // Every measure there is, each goes to whom the machine's owner
+    // lines name for it, before the card or any ask says an owner.
+    measures::laid(&mut measures, owning);
     let said = measures::said(&misses, &TimeZone::system());
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
     next.catch(&misses, &measures, &kept);

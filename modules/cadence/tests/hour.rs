@@ -1049,3 +1049,54 @@ fn the_run_sending_the_card_keeps_the_hour_and_owes_its_drag() {
         "the card and the owner's finding weren't sent: {kept:?}"
     );
 }
+
+/// A measure is owed to whom the machine's owner lines name for it, not
+/// to the owner the program that wrote its figure names: the launcher's
+/// opening time went on asking the address its seat had left.
+#[test]
+fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
+    let account = account();
+    let apps = account.path().join("state/apps-under-load");
+    fs::create_dir_all(&apps).expect("apps-under-load's folder");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock past 1970")
+        .as_secs();
+    fs::write(
+        apps.join("hour.json"),
+        serde_json::json!({"at": now, "measures": [
+            {"measure": "launcher open ms p99", "now": 57, "target": 50,
+             "lower_is_better": true, "owner": "XY9H5C", "behind": []},
+            {"measure": "call fps p10", "now": 20, "target": 30,
+             "lower_is_better": false, "owner": "5193FV", "behind": []}]})
+        .to_string(),
+    )
+    .expect("his apps' hour");
+
+    // The second is a line for the day's findings, which lays no measure.
+    let lines = ["hour:apps:launcher=0AC8C136", "apps:call=Y2YBTS"];
+    let ran = hour(
+        account.path(),
+        &["--to", "WCJQSG", "--owner", lines[0], "--owner", lines[1]],
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let ledger = fs::read_to_string(account.path().join("state/cadence/findings.jsonl"))
+        .expect("the ledger");
+    let owed = |key: &str| {
+        ledger
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .find(|entry| entry["key"] == key)
+            .and_then(|entry| entry["owner"].as_str().map(str::to_owned))
+    };
+    assert_eq!(
+        (
+            owed("hour:apps:launcher open ms p99").as_deref(),
+            owed("hour:apps:call fps p10").as_deref()
+        ),
+        (Some("0AC8C136"), Some("5193FV")),
+        "a measure wasn't owed to whom its owner line names, or one no line for the \
+         hour names left its own owner: {ledger}"
+    );
+}
