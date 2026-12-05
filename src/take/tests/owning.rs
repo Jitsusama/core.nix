@@ -96,8 +96,14 @@ fn a_build_on_trial_is_let_go_with_its_trial_for_its_units_newer_build() {
     let trial = tern.build("ooo-mycelium", true);
     pointed::point(&tern.given.links, &trial, None, true).expect("its link is pointed");
     pointed::count(&tern.given.links).expect("its start is counted");
-    for (root, build) in [(pointed::BEFORE, &path), (pointed::TAKEN, &trial)] {
-        std::os::unix::fs::symlink(build, tern.links().join(root)).expect("held by nix");
+    // What says the build before stands unproved goes with them.
+    let beside = [
+        (pointed::BEFORE, &path),
+        (pointed::TAKEN, &trial),
+        ("mycelium.unproved", &path),
+    ];
+    for (root, build) in beside {
+        std::os::unix::fs::symlink(build, tern.links().join(root)).expect("beside its link");
     }
     let mut given = tern.given.clone();
     given.runs = trial.join("bin/mycelium");
