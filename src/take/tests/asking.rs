@@ -280,6 +280,50 @@ async fn a_harness_is_asked_of_its_unit_by_its_path_and_the_hash_nix_gives_it() 
     );
 }
 
+// DU4LUY's finding on the take (76c616a1): a harness and a build of
+// mycelium say how they ended in the one `taken` fact, and only a
+// build of mycelium waited on one on trial. A harness taken meanwhile
+// wrote `took` over what whoever waits on the trial reads.
+#[tokio::test]
+async fn a_harness_waits_while_a_build_of_mycelium_proves_itself() {
+    let (tern, _, path) = with_a_harness();
+    // Its profile names the build already, so a unit that says nothing
+    // anywhere would be answered by it, at once.
+    let profile = tern.given.harness.profiles.join(harness::NAME);
+    std::fs::remove_file(&profile).expect("its profile is let go");
+    std::os::unix::fs::symlink(&path, &profile).expect("its profile names the build");
+    let trial = tern.build("ppp-mycelium", true);
+    here(&tern.given, &mycelium_at(&trial))
+        .await
+        .expect("a build of mycelium is taken");
+    let asked = tern.asked_of_nix();
+    let take = Take {
+        kind: Kind::Harness,
+        path: path.clone(),
+    };
+    let ended = tokio::time::timeout(Duration::from_secs(30), here(&tern.given, &take)).await;
+    assert_eq!(
+        ended,
+        Ok(Err(format!(
+            "the build taken last, {}, hasn't proved itself yet, so {} waits: ask again once \
+             the `taken` fact says how that ended",
+            trial.display(),
+            path.display()
+        ))),
+        "it waits as a build of mycelium does"
+    );
+    assert_eq!(tern.asked_of_nix(), asked, "nix is asked nothing of it");
+    assert!(
+        !tern.given.harness.asks.join(harness::NAME).exists(),
+        "its unit is asked nothing"
+    );
+    assert_eq!(
+        tern.fact(),
+        None,
+        "and the fact is left for the trial to say"
+    );
+}
+
 // The bound only keeps the run short where the take is left waiting on
 // a unit, as before this it was: a take refused ends on no clock.
 #[tokio::test]
