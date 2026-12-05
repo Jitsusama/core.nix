@@ -2055,13 +2055,23 @@ impl Handover {
 /// was where the link did leave, so this keeps nothing twice. The
 /// ends it held aren't handed: its machine isn't marked out of reach
 /// until after the drop, and where nothing names the machine its
-/// sessions go with it. A node that stops keeps none, as its memory
-/// goes with it.
+/// sessions go with it.
+///
+/// A node drops a link so in two more places, which nothing here can
+/// tell from that one. It lets go a machine it made as that machine's
+/// link stands: no link comes for what waited, so the watch lets each
+/// go at its own time and says it, unless a machine made under the
+/// same name links within that time, which takes it up as a worker's
+/// next link. And it stops: what is kept goes with its memory and
+/// the watch with its runtime, so the line that names what waited
+/// says it is kept while the node runs, which is all that is true
+/// of it then.
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         let waited = self.leave_waiting();
         // The watch runs as a task, so only where there is a runtime
-        // to start it on: dropped with none, the node is stopping.
+        // to start it on; a node drops its links on its own, stopping
+        // too, so this is only against a drop off any.
         if !waited.is_empty() && tokio::runtime::Handle::try_current().is_ok() {
             self.watch_left(Vec::new(), waited);
         }
@@ -2688,7 +2698,9 @@ impl<S: Store> End<S> {
 
     /// Keeps a worker's messages that still wait as its link ends for
     /// its next link, and says which, so what is read of the link
-    /// tells one that waited and was taken from one that wasn't. The
+    /// tells one that waited and was taken from one that wasn't. What
+    /// is kept is in the node's memory, and the line says so, since a
+    /// link ends this way as its node stops too ([`Drop`] above). The
     /// worker's next link says again only what is within its reach, a
     /// minute before this one was last heard ([`reach_start`]), so one
     /// that waited longer would be lost with time still to wait. Each
@@ -2705,7 +2717,8 @@ impl<S: Store> End<S> {
         let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
         said!(
             "the link with {} ended with {} of its messages waiting for a presence, which \
-             are kept for its next link until {} s from when each was said: {}",
+             this node keeps while it runs, for its next link, until {} s from when each \
+             was said: {}",
             self.other,
             ids.len(),
             waiting::WAITS_FOR.as_secs(),
