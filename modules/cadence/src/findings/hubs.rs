@@ -160,7 +160,9 @@ pub fn put_late(
             dragged += 1;
             drags.insert(owner_said(entry.owner.as_deref()));
             red.keys.push(entry.key.clone());
-            red.owners.extend(held_by(entry));
+            for owner in held_by(entry) {
+                add_once(&mut red.owners, &owner);
+            }
             continue;
         }
         lines.push(said_late(entry));
@@ -196,16 +198,23 @@ fn said_late(entry: &Entry) -> Late {
     }
 }
 
-/// Who has held `entry`: its owner now, then each a hub round took it
-/// from or gave it to, each once.
+/// Whose `entry` is, as Joel's order reads it: its owner now, and the
+/// first a hub round took it from, should one have moved it, each once.
+/// A holder a hub chose by load in between, who passed it on, isn't, as
+/// it was never of that holder's lane.
 fn held_by(entry: &Entry) -> Vec<String> {
-    let mut held: Vec<String> = Vec::new();
-    for owner in entry.owner.iter().chain(&entry.put_to) {
-        if !held.contains(owner) {
-            held.push(owner.clone());
-        }
+    let mut held = Vec::new();
+    for owner in entry.owner.iter().chain(entry.put_to.first()) {
+        add_once(&mut held, owner);
     }
     held
+}
+
+/// Adds `owner` to `held` unless it's there already.
+fn add_once(held: &mut Vec<String>, owner: &str) {
+    if !held.iter().any(|h| h == owner) {
+        held.push(owner.to_owned());
+    }
 }
 
 /// Says each open must in `ledger` past its outside time at `now` that

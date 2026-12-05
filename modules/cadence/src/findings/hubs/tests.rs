@@ -364,13 +364,14 @@ fn the_hours_red_lines_gone_late_are_said_as_one_count() {
     assert!(ledger.iter().all(|e| e.late), "one wasn't marked late");
 }
 
-/// Each line carries what Joel's order ranks it by: its finding's key
-/// and everyone who held it, its owner first, a hub round's holders
-/// after, each once; the red count carries every red line's.
+/// Each line carries what Joel's order ranks it by: its finding's key,
+/// its owner, and the first a hub round took it from, never a holder a
+/// hub passed it through; the red count carries every red line's, each
+/// holder once.
 #[test]
 fn each_line_for_the_orchestrator_carries_its_keys_and_holders() {
     let mut ledger = ledger("crashes:chrome");
-    ledger[0].put_to = vec!["OLD".into(), "A".into(), "HUB1".into()];
+    ledger[0].put_to = vec!["OLD".into(), "HUB1".into(), "A".into()];
     for (key, owner) in [("hour:a", "B"), ("hour:b", "C")] {
         let mut drag = self::ledger(key).remove(0);
         drag.kind = Some("drag".into());
@@ -378,7 +379,8 @@ fn each_line_for_the_orchestrator_carries_its_keys_and_holders() {
         drag.owner = Some(owner.into());
         ledger.push(drag);
     }
-    ledger[2].put_to = vec!["PREV".into()];
+    ledger[1].put_to = vec!["PREV".into()];
+    ledger[2].put_to = vec!["B".into(), "HUB2".into()];
     let (_, lines) = super::put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 2 * DAY + 1);
     let carried: Vec<(Vec<&str>, Vec<&str>)> = lines
         .iter()
@@ -392,11 +394,11 @@ fn each_line_for_the_orchestrator_carries_its_keys_and_holders() {
     assert_eq!(
         carried,
         [
-            (vec!["crashes:chrome"], vec!["A", "OLD", "HUB1"]),
-            (vec!["hour:a", "hour:b"], vec!["B", "C", "PREV"]),
+            (vec!["crashes:chrome"], vec!["A", "OLD"]),
+            (vec!["hour:a", "hour:b"], vec!["B", "PREV", "C"]),
         ],
-        "a line lost a key or a holder, named one twice, or the red count lost one \
-         of its lines'"
+        "a line lost a key or a holder, named one twice or one a hub passed it \
+         through, or the red count lost one of its lines'"
     );
 }
 

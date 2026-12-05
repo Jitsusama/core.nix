@@ -47,7 +47,7 @@ impl Place {
 /// else, and lines of one place keep the order they came in. A line is in
 /// the highest place any of its keys or owners takes, so the hour's red
 /// count goes as high as its highest red line. A finding whose owner left
-/// has none, so it's placed by its key alone.
+/// is placed by its key, or by the owner a hub round first took it from.
 #[must_use]
 pub fn ranked(late: Vec<Late>, order: &[Place]) -> Vec<String> {
     let mut placed: Vec<(usize, String)> = late
@@ -150,7 +150,7 @@ mod tests {
     fn a_line_two_places_cover_takes_the_higher() {
         let order = [
             Place::parse("typing=switch.").unwrap_or_default(),
-            Place::parse("receptors=RECEPT,pain:").unwrap_or_default(),
+            Place::parse("receptors=RECEPT,pain:units").unwrap_or_default(),
         ];
         let lines = ranked(
             vec![
