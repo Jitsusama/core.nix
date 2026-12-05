@@ -2481,8 +2481,14 @@ impl Exchange {
         // refused as it filled, and each file at a path too long to
         // write: none is asked for, yet the worker holds what this end
         // doesn't. Only while the worker may write the quest, so taking
-        // the writing back lets a worker held so go.
-        let written = |quest: &String| self.writes(quest);
+        // the writing back lets a worker held so go, and only while it
+        // is shared here: one another link's look stopped, which this
+        // link hears nothing of, is taken nothing of any longer. A
+        // ledger that can't be told to be there or not counts as there,
+        // so a fault here holds a machine rather than letting it go.
+        let ledgers = self.places.ledgers();
+        let shared = |quest: &String| ledgers.shares(quest) || ledgers.look(quest).is_err();
+        let written = |quest: &String| self.writes(quest) && shared(quest);
         let full = self.full.iter().filter(|(quest, _)| written(quest));
         files.extend(full.map(|(quest, file)| (quest.as_str(), file.as_str())));
         let long = self.long.iter().filter(|(quest, _)| written(quest));
@@ -16998,6 +17004,79 @@ mod tests {
             near.waiting_on().0,
             0,
             "one that may write the quest no longer is waited on for nothing it wrote"
+        );
+    }
+
+    // Stated as #890's limit: only the link whose own look stopped a
+    // share forgot what a full quest waits on, so one another link
+    // stopped, a person's unshare among them, held its worker still,
+    // for files this machine takes of it no longer.
+    #[test]
+    fn a_full_quest_another_link_stops_holds_its_worker_no_longer() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+        tern_sends(&mut near, "past.txt", "p");
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+        near.written_by_worker(QUEST, &named);
+        assert!(
+            near.waiting_on().0 >= 2,
+            "a worker at its bound is waited on for what was refused"
+        );
+
+        // As another link's look stops it: the ledger goes, and this
+        // link hears nothing of it.
+        let ledgers = skiff.places.ledgers();
+        ledgers.end(QUEST).expect("stopped by another link");
+        assert!(
+            skiff.places.given_to_write("tern", QUEST),
+            "the worker may write it still"
+        );
+
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "a quest shared here no longer is waited on for nothing of it"
+        );
+    }
+
+    // Council 000071: whether a ledger is there was asked in a way that
+    // answers no for any fault, so a state folder that couldn't be read
+    // as a worker left let it go holding the files refused of it.
+    #[test]
+    fn a_full_quest_whose_ledger_cant_be_told_holds_its_worker_still() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+        tern_sends(&mut near, "past.txt", "p");
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+        near.written_by_worker(QUEST, &named);
+        let waited = near.waiting_on().0;
+        assert!(waited >= 2, "waited on for what was refused");
+
+        // Nothing in a folder locked so can be told to be there or not.
+        let shared = skiff.places.state.join("shared");
+        let lock = |mode: u32| {
+            fs::set_permissions(&shared, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        lock(0o000);
+        if fs::read_dir(&shared).is_ok() {
+            lock(0o755);
+            eprintln!("skipped: a folder locked 0o000 is read here, as it is by root");
+            return;
+        }
+        let unsure = near.waiting_on().0;
+        lock(0o755);
+
+        assert_eq!(
+            unsure, waited,
+            "a ledger that can't be told is not read as a quest shared no longer"
         );
     }
 

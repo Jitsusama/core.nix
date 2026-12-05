@@ -1528,8 +1528,12 @@ of this machine's the worker last held, changed here since, is no
 file of the worker's, and is said newer as any is. The log names the
 first of a quest on a link, and
 the quest's sessions are told once a link, without its name. Neither
-is waited on once the writing is taken back from the worker. A file is
-judged by the
+is waited on once the writing is taken back from the worker, nor once
+the quest is shared here no longer, whatever stopped it, another
+link's look or a person's unshare among them; a ledger that can't
+be told to be there or not is waited on as one there. This link
+keeps what it refused, so a quest shared here again while the
+link lives is waited on for it again. A file is judged by the
 bytes that crossed and counted by what is written, so the count may
 pass the bound by one file. The count goes with the ledger as the
 share stops, and a gate's, a lend's and an outbox's files aren't
