@@ -3507,7 +3507,12 @@ impl<S: Store> End<S> {
                 self.put_unkept().await;
                 self.send_presence(writing).await
             }
-            Change::Rescan => self.catch_up(writing).await,
+            // What a watch lost may have been a change in presence,
+            // so the names held are read as at one before the rest.
+            Change::Rescan => {
+                self.names_back(writing).await?;
+                self.catch_up(writing).await
+            }
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
             // A word held back owes a carry, so it is judged again as the
@@ -5465,11 +5470,13 @@ impl<S: Store> End<S> {
     /// as ever, by the same settled reading, so a name still taken stays
     /// off it. When a holder out of reach will next hold its names no
     /// longer is read here alone ([`names_lapse`]): this runs at each
-    /// change the store tells as one in presence, and a lane's own
-    /// keeping without a name is told so. A change told only as a
-    /// rescan, as the folders' store tells what its watch lost, runs
-    /// none of this, so that time is then read at the next change in
-    /// presence told.
+    /// change the store tells as one in presence, a lane's own
+    /// keeping without a name among them, and at each it tells only
+    /// as a rescan, as the folders' store tells what its watch lost,
+    /// since that may have been a holder's machine marked out of
+    /// reach, and at the look that finds the time read last has
+    /// come. Where presence moves through every reading made, the
+    /// time stands as last read, and the move brings another pass.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -13966,7 +13973,7 @@ mod tests {
         skiff
             .put_presence("heron63", "heron", &left)
             .expect("its machine's word of it is kept");
-        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
                 worker: true,
@@ -13987,16 +13994,85 @@ mod tests {
             Some(json!(["W6W6W6W3"])),
             "a name a session on a linked machine holds is held"
         );
+        // This end's pass for the lane's own keeping is over once a
+        // message said after it is sent on, changes being taken in
+        // the order they were told: so that pass read no holder out
+        // of reach, and only the drop's own change is left to say
+        // when the ten minutes end.
+        let after = recent(0, "16V6F4", 63);
+        said(&skiff, &after, "@W6W6W6W3");
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| message_of(frame, &after)).await;
         // Its machine drops, seen gone ten seconds short of the ten
-        // minutes by then, as wide as the test above for the same
-        // reason. Whether this end hears the drop apart from the
-        // lane's own keeping or both as one, what it read as it
-        // stripped the lane said no holder out of reach.
+        // minutes by then. The margin is as wide as the test above's,
+        // for the other reason: there a stall past it would fail
+        // sound code, here one would hide a name given at once.
         let now = now();
         let short = 10 * 60_000 - 10_000;
         store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
         until(&skiff, |store| {
             listed(store) == Some(json!(["QUEST63", "W6W6W6W3"]))
+        })
+        .await;
+        assert!(
+            super::now() - now >= 10_000,
+            "and not before the ten minutes ended"
+        );
+    }
+
+    // Round 000024 on the change that gave a name to a lane once its
+    // holder was long out of reach (Q1, Q4, Q5, Q8, Q11): when the
+    // ten minutes end was read only at a change the store told as one
+    // in presence. The folders' store tells what its watch lost as a
+    // rescan alone, so a holder's machine marked out of reach then
+    // set no time, and the lane went without its name until some
+    // other change in presence came.
+    #[tokio::test]
+    async fn a_name_comes_to_a_lane_whose_holder_was_marked_out_of_reach_unseen_by_the_watch() {
+        let skiff = Memory::default();
+        let left = json!({"session": "heron64", "addresses": ["QUEST64"], "groups": []});
+        skiff
+            .put_presence("heron64", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = lane_of("wren64", &["QUEST64", "W6W6W6W4"]);
+        says(&mut far_writing, &opens_saying("wren", vec![lane])).await;
+        let listed = |store: &Memory| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "wren64");
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store).is_some()).await;
+        assert_eq!(
+            listed(&skiff),
+            Some(json!(["W6W6W6W4"])),
+            "a name a session on a linked machine holds is held"
+        );
+        // The lane's own keeping is a change in presence, and this
+        // end's pass for it must be over before the mark is made, or
+        // that pass would read it. Changes are taken in the order
+        // they were told, so a message said after the keeping is
+        // sent on only once that pass is done.
+        let after = recent(0, "16V6F4", 64);
+        said(&skiff, &after, "@W6W6W6W4");
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+        // Its machine is marked out of reach, seen gone ten seconds
+        // short of the ten minutes, and the watch loses the mark: all
+        // this end is told is that something may have been missed.
+        let now = now();
+        let short = 10 * 60_000 - 10_000;
+        skiff.miss_unreachable("heron64", "heron", now - 9 * 3_600_000, Some(now - short));
+        skiff.overflow();
+        until(&skiff, |store| {
+            listed(store) == Some(json!(["QUEST64", "W6W6W6W4"]))
         })
         .await;
         assert!(

@@ -454,6 +454,13 @@ impl Memory {
         self.held().messages.insert(id.to_owned(), body);
     }
 
+    /// Marks `session`, which `machine` carried here, out of reach as
+    /// [`Store::mark_unreachable`] does, without telling anyone, as a
+    /// mark a watch missed.
+    pub fn miss_unreachable(&self, session: &str, machine: &str, since: i64, seen: Option<i64>) {
+        self.held().unreachable(session, machine, since, seen);
+    }
+
     /// Says a watch may have missed something, as one that overflowed
     /// does.
     pub fn overflow(&self) {
@@ -482,6 +489,30 @@ impl Held {
         }
         self.told
             .retain(|sender| sender.send(change.clone()).is_ok());
+    }
+
+    /// Marks `session`, which `machine` carried here, out of reach
+    /// since `since`, as seen at `seen`, telling nobody, and says
+    /// whether a mark was written.
+    fn unreachable(&mut self, session: &str, machine: &str, since: i64, seen: Option<i64>) -> bool {
+        if self.carries(session, machine)
+            && let Some(presence) = self.presences.get_mut(session)
+            && presence.body.get("unreachableSeen").is_none()
+            // A mark kept as it stands writes nothing, as in the folders.
+            && (seen.is_some() || presence.unreachable_since.is_none())
+        {
+            let since = *presence.unreachable_since.get_or_insert(since);
+            // As the folders mark it, in the presence too, where easing
+            // reads how long a lane has been out of reach.
+            if let Some(fields) = Arc::make_mut(&mut presence.body).as_object_mut() {
+                fields.insert("unreachableSince".to_owned(), Value::from(since));
+                if let Some(seen) = seen {
+                    fields.insert("unreachableSeen".to_owned(), Value::from(seen.max(since)));
+                }
+            }
+            return true;
+        }
+        false
     }
 
     /// Marks `machine` a worker or not, telling nobody, and says whether
@@ -921,21 +952,7 @@ impl Store for Memory {
         seen: Option<i64>,
     ) -> io::Result<()> {
         let mut held = self.held();
-        if held.carries(session, machine)
-            && let Some(presence) = held.presences.get_mut(session)
-            && presence.body.get("unreachableSeen").is_none()
-            // A mark kept as it stands writes nothing, as in the folders.
-            && (seen.is_some() || presence.unreachable_since.is_none())
-        {
-            let since = *presence.unreachable_since.get_or_insert(since);
-            // As the folders mark it, in the presence too, where easing
-            // reads how long a lane has been out of reach.
-            if let Some(fields) = Arc::make_mut(&mut presence.body).as_object_mut() {
-                fields.insert("unreachableSince".to_owned(), Value::from(since));
-                if let Some(seen) = seen {
-                    fields.insert("unreachableSeen".to_owned(), Value::from(seen.max(since)));
-                }
-            }
+        if held.unreachable(session, machine, since, seen) {
             held.tell(&Change::Presence);
         }
         Ok(())
