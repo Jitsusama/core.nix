@@ -129,7 +129,7 @@ impl Members {
 /// peer's own spelled as a group among them, which over a link not a
 /// worker's is matched as any group is and never by the address it
 /// names; a worker's link judges it by that address
-/// ([`Target::for_a_worker`]). So two words that
+/// ([`Target::peers_own`]). So two words that
 /// matched by their letters in lower case, as every group once was
 /// matched, still do: alike, one under the other, or a quest down
 /// another's chain ([`within`]). The quest groups a worker's stub is
@@ -168,27 +168,22 @@ impl Target {
         }
     }
 
-    /// This target as a link to a worker judges it: a peer's own
-    /// group, or one under it, is that peer's address. A worker's
+    /// The address of the peer whose own group this is, or is under,
+    /// upper case, which a link to a worker judges it by. A worker's
     /// session may list no such group, at its own node's socket or as
     /// this end keeps its presence, so none is ever named there; left
     /// a group it was known nowhere and went to every worker at once,
     /// as a message for a peer no presence names did. The mesh sends
     /// a peer what is sent to its own group, so it goes only where a
     /// session of the worker's is that peer. The group of every peer,
-    /// named alone, is no one peer's and stays a group.
-    fn for_a_worker(self) -> Self {
+    /// named alone, is no one peer's and has none.
+    fn peers_own(&self) -> Option<String> {
         let Self::Group(group) = self else {
-            return self;
+            return None;
         };
-        let peer = group.strip_prefix("#peer/").map(|under| {
-            let (peer, _) = under.split_once('/').unwrap_or((under, ""));
-            peer.to_ascii_uppercase()
-        });
-        match peer {
-            Some(peer) if !peer.is_empty() => Self::Address(peer),
-            _ => Self::Group(group),
-        }
+        let under = group.strip_prefix("#peer/")?;
+        let (peer, _) = under.split_once('/').unwrap_or((under, ""));
+        (!peer.is_empty()).then(|| peer.to_ascii_uppercase())
     }
 }
 
@@ -268,7 +263,7 @@ impl Lives {
     /// by, or, over a link not a worker's, to any group, or it answers
     /// a message, as `earlier` finds it, from a peer there. A worker
     /// is sent one for a peer's own group as it is one for that peer
-    /// ([`Target::for_a_worker`]).
+    /// ([`Target::peers_own`]).
     #[must_use]
     pub fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
         let Some(to) = body.get("to").and_then(Value::as_array) else {
@@ -284,7 +279,18 @@ impl Lives {
             if !self.worker && matches!(target, Target::Group(_)) {
                 return true;
             }
-            let target = target.for_a_worker();
+            // Only a worker's link judges a group, so this is one: a
+            // peer's own group goes as its address would, held back
+            // until a session the worker sent says the address while
+            // no presence names it.
+            if let Some(peer) = target.peers_own() {
+                let there = self.there.addresses.contains(&peer);
+                let known = self.anywhere.addresses.contains(&peer);
+                if there || (!known && self.said.contains(&peer)) {
+                    return true;
+                }
+                continue;
+            }
             // A worker passes nothing on, so a peer known nowhere is no
             // reason to send it there, unless a session it sent says it
             // is reached by that address. A group known nowhere still
