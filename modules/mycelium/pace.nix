@@ -18,8 +18,17 @@
 # default stands over the most seen asked of it. Nothing here replays
 # that day: a day that asks more shows as it did, in the node's
 # journal, and one link asking for all of it still starves the rest.
+#
+# The settings are kept at one place in the account's configuration,
+# which a switch points at the new ones, and a node reads its pace
+# again every two seconds as it runs. Until December 2026 each node
+# was told a file in the store, whose name changed with the settings,
+# so a Linux node kept the pace it started with until someone
+# restarted it, dropping its links and the sessions it carried, and a
+# Mac's nodes were all restarted by the switch.
 {
   config,
+  options,
   lib,
   osConfig,
   isLinux,
@@ -36,25 +45,33 @@ let
   # is there and he'd count as away while he works: it shares at the rate
   # for while he's there whenever it paces, and names no minutes.
   away = if isLinux then cfg.awayBytesPerMinute else cfg.bytesPerMinute;
-  # Written by the evaluation rather than built, as it names no store
-  # path, so a Mac's settings are read on any machine.
-  settings = builtins.toFile "mycelium-pace-shares.json" (
-    builtins.toJSON (
-      {
-        inherit (cfg) bytesPerMinute afterSeconds;
-        call = [ callIsOn ];
-      }
-      // lib.optionalAttrs (away != null) {
-        awayBytesPerMinute = away;
-      }
-      // lib.optionalAttrs isLinux {
-        seen = "${config.xdg.stateHome}/rhythm/seen";
-      }
-      // lib.optionalAttrs (uid != null) {
-        mark = "/run/user/${toString uid}/someone-at-the-machine";
-      }
-    )
+  # Words the evaluation writes, naming no store path, so a Mac's
+  # settings are read on any machine.
+  settings = builtins.toJSON (
+    {
+      inherit (cfg) bytesPerMinute afterSeconds;
+      call = [ callIsOn ];
+    }
+    // lib.optionalAttrs (away != null) {
+      awayBytesPerMinute = away;
+    }
+    // lib.optionalAttrs isLinux {
+      seen = "${config.xdg.stateHome}/rhythm/seen";
+    }
+    // lib.optionalAttrs (uid != null) {
+      mark = "/run/user/${toString uid}/someone-at-the-machine";
+    }
   );
+  # Where the settings are kept, under the account's configuration.
+  kept = "mycelium/pace-shares.json";
+  paced = cfg.bytesPerMinute != null;
+  # Whether this machine set an away rate, rather than left the
+  # option's default: the default is given at the priority every
+  # option's is, and whatever a machine sets comes above it.
+  awaySet =
+    options.jitsusama.mycelium.paceShares.awayBytesPerMinute.highestPrio < (lib.mkOptionDefault null)
+    .priority;
+  warned = isLinux && config.jitsusama.mycelium.realm != null;
 in
 {
   options.paceShares = {
@@ -81,17 +98,31 @@ in
         while Joel is there than while he's away, and the switch warns
         of it.
 
-        A Linux node reads its pace as it starts and no switch restarts
-        it, so a new pace is taken only as each realm's node next
-        starts: `systemctl --user restart mycelium`, and the same for
-        each `mycelium-<realm>`. A restart drops the node's links and
-        lets go of the sessions it carried, so it wants a quiet moment.
-        The home realm's node first lets the model calls it lends end,
-        which may take up to five minutes with nothing said, and any
-        node's restart also takes up whatever build, lend or key has
-        waited for its next start. On a Mac the switch that changes the pace,
-        a moved default among them, starts each node again itself, at
-        the same cost and at no moment anyone chose.
+        A node reads its pace again every two seconds as it runs, so
+        each realm's node takes a new one within seconds of the switch
+        that sets it, a moved default among them, and no node is
+        restarted for it, on Linux or a Mac. Its journal says the
+        rates it then goes at. Only between a pace and none does a
+        Linux node wait for its next start: one given a pace keeps
+        the last it read once the pace is null, and one given none
+        reads no file. So does a node that was running when its
+        machine first kept the pace where it now does, which reads
+        the file it started with until `systemctl --user restart
+        mycelium`, and the same for each `mycelium-<realm>`. A restart
+        drops the node's links and lets go of the sessions it
+        carried, so it wants a quiet moment. On a Mac the switch
+        that moves between a pace and none starts each node again
+        itself.
+      '';
+    };
+    fasterWhileThere = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether this machine means its nodes to share faster while
+        Joel is at the machine than while he's away, so the switch
+        doesn't warn that `bytesPerMinute` is above
+        `awayBytesPerMinute`. It changes no rate.
       '';
     };
     awayBytesPerMinute = lib.mkOption {
@@ -114,11 +145,15 @@ in
         than that, or the switch warns. At 13 MB an ask for a file may
         wait while he's there, as `bytesPerMinute` says of 10 MB; a
         machine that would rather it didn't leaves `bytesPerMinute`
-        where it is and is warned.
+        where it is and sets `fasterWhileThere`, which says it means
+        to.
 
-        A Linux node takes a new rate as it next starts, as it does
-        `bytesPerMinute`'s. A Mac never reads this: it can't tell he's
-        away, so it shares at the rate for while he's there.
+        It is read only where `bytesPerMinute` is set: with that
+        null no share is paced, and the switch warns of an away rate
+        set beside it. A Linux node takes a new rate within seconds
+        of the switch, as it does `bytesPerMinute`'s. A Mac never
+        reads this: it can't tell he's away, so it shares at the rate
+        for while he's there.
       '';
     };
     afterSeconds = lib.mkOption {
@@ -131,10 +166,14 @@ in
     };
   };
 
-  args = lib.optionals (cfg.bytesPerMinute != null) [
+  args = lib.optionals paced [
     "--pace-shares"
-    "${settings}"
+    "${config.xdg.configHome}/${kept}"
   ];
+
+  # The settings every realm's node reads, where the account keeps
+  # them; none where nothing is paced.
+  files = lib.optionalAttrs paced { ${kept}.text = settings; };
 
   # Warned of rather than refused: a node paced faster while Joel is
   # there than while he's away still shares, only the wrong way round,
@@ -142,22 +181,28 @@ in
   # an away rate under the default met this the day the default rose
   # past it. A Mac's nodes are given one rate for both, so never warn,
   # nor does a machine in no realm, which runs no node to pace. The
-  # switch that quiets the warning restarts no Linux node, so it names
-  # the units that keep their pace until they are restarted. It says to
-  # lower the pace before it says to raise the away rate, since the
-  # machine that met this had set its away rate on purpose. A null pace
-  # beside an away rate someone set paces nothing and isn't warned of,
-  # on purpose: the away rate has a default, so one set can't be told
-  # from one left alone here, and the pace's own words say what null
-  # does.
+  # switch that quiets the warning reaches each running node within
+  # seconds, so it names no unit to restart. It says to lower the pace
+  # before it says to raise the away rate, since the machine that met
+  # this had set its away rate on purpose, and then how a machine that
+  # means it says so: a machine's own checks may fail on any warning
+  # (tests/lib/evaluates.nix), so none is left to stand.
+  #
+  # A null pace beside an away rate someone set paces nothing, while
+  # Joel is away either, which is a setting doing nothing, so it is
+  # warned of too. One left at its default isn't: null alone is how a
+  # machine says it paces no share.
   warnings =
     lib.optional
       (
-        isLinux
-        && config.jitsusama.mycelium.realm != null
-        && cfg.bytesPerMinute != null
+        warned
+        && !cfg.fasterWhileThere
+        && paced
         && cfg.awayBytesPerMinute != null
         && cfg.bytesPerMinute > cfg.awayBytesPerMinute
       )
-      "jitsusama.mycelium.paceShares.bytesPerMinute (${toString cfg.bytesPerMinute}) is above awayBytesPerMinute (${toString cfg.awayBytesPerMinute}), so a node started with them shares faster while Joel is at the machine than while he's away. Where the away rate was set to leave the connection to others at home, lower bytesPerMinute to it; otherwise raise awayBytesPerMinute. A Linux node already running keeps the pace it started with until `systemctl --user restart mycelium`, and the same for each `mycelium-<realm>`.";
+      "jitsusama.mycelium.paceShares.bytesPerMinute (${toString cfg.bytesPerMinute}) is above awayBytesPerMinute (${toString cfg.awayBytesPerMinute}), so each node shares faster while Joel is at the machine than while he's away. Where the away rate was set to leave the connection to others at home, lower bytesPerMinute to it; otherwise raise awayBytesPerMinute, or set paceShares.fasterWhileThere where the machine means it."
+    ++
+      lib.optional (warned && !paced && awaySet && cfg.awayBytesPerMinute != null)
+        "jitsusama.mycelium.paceShares.awayBytesPerMinute (${toString cfg.awayBytesPerMinute}) is set beside a null bytesPerMinute, which paces no share, while Joel is away either. Set bytesPerMinute to pace them, or leave awayBytesPerMinute unset.";
 }

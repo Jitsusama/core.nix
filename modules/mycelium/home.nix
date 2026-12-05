@@ -76,6 +76,7 @@
 { mycelium }:
 {
   config,
+  options,
   lib,
   pkgs,
   osConfig ? { },
@@ -352,6 +353,7 @@ let
   pace = import ./pace.nix {
     inherit
       config
+      options
       lib
       osConfig
       isLinux
@@ -834,15 +836,18 @@ in
       xdg.configFile."mycelium/declared.json".text = declaration;
     })
     (lib.mkIf serving {
-      xdg.configFile = lib.listToAttrs (
-        map (
-          realm:
-          lib.nameValuePair "mycelium/serves-${realm}.json" { text = builtins.toJSON (servesIn realm); }
-        ) realms
-        ++ map (
-          realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
-        ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
-      );
+      xdg.configFile =
+        lib.listToAttrs (
+          map (
+            realm:
+            lib.nameValuePair "mycelium/serves-${realm}.json" { text = builtins.toJSON (servesIn realm); }
+          ) realms
+          ++ map (
+            realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
+          ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
+        )
+        # The pace every realm's node reads again as it runs (pace.nix).
+        // pace.files;
     })
     (lib.mkIf (isLinux && serving) {
       systemd.user.services = {
