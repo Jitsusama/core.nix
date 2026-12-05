@@ -8956,16 +8956,61 @@ mod tests {
                 run_for(1, None),
                 "{ahead:?} went ahead of a run that waits for nothing"
             );
+            // Its second round (F40): nor does one behind facts alone
+            // wait for anything, and facts stand before nearly every
+            // run, since an end says them each minute.
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [facts.clone(), run_for(1, None), ahead.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let mut heard = Vec::new();
+            while let Some(next) = next_waiting(&mut queued) {
+                heard.push(next.expect("read"));
+            }
+            assert_eq!(
+                heard,
+                [facts.clone(), run_for(1, None), ahead.clone()],
+                "{ahead:?} went ahead of a run that waits behind facts alone"
+            );
+            let mut queued: VecDeque<io::Result<Frame>> = [
+                ahead.clone(),
+                facts.clone(),
+                ahead.clone(),
+                run_for(1, None),
+                ahead.clone(),
+            ]
+            .into_iter()
+            .map(Ok)
+            .collect();
+            let mut heard = Vec::new();
+            while let Some(next) = next_waiting(&mut queued) {
+                heard.push(next.expect("read"));
+            }
+            assert_eq!(
+                heard,
+                [
+                    ahead.clone(),
+                    ahead.clone(),
+                    facts.clone(),
+                    run_for(1, None),
+                    ahead.clone(),
+                ],
+                "{ahead:?} passes the facts before it, and no run that waits behind \
+                 facts alone"
+            );
         }
     }
 
     // What stops a run must find it begun, an update restarts the link
     // a run said before it would answer over, and the rest ask
-    // something of this end in their turn: only a steer passes a run,
-    // whoever asks it and whatever it does, since it is written to a
-    // session's inbox and reads nothing of the run.
+    // something of this end in their turn. Of what is asked a steer
+    // passes a run, whoever asks it and whatever it does, since it is
+    // written to a session's inbox and reads nothing of the run, and
+    // so do the talks a link says to follow and the carries it tells
+    // of, which it says by itself.
     #[test]
-    fn only_a_steer_of_what_is_asked_passes_a_run_said_before_it() {
+    fn no_ask_passes_a_run_said_before_it_but_a_steer_and_what_a_link_says_itself() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
         let closes = Frame::Steer {
             ask: 7,
