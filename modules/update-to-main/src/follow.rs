@@ -266,8 +266,10 @@ impl Follower {
     /// `heads`. One that changed since the last read was written by an
     /// update someone else asked for, and when it ended done or unchanged
     /// the machine runs what it names, so a refusal there isn't asked
-    /// again each minute. The first read may be from before a rollback,
-    /// which writes no ending, so it's only kept to compare with.
+    /// again each minute, and it went through as the follower's own would,
+    /// so a run of systems not taken starts its hour again. The first read
+    /// may be from before a rollback, which writes no ending, so it's only
+    /// kept to compare with.
     pub fn saw_ended(&mut self, heads: &Followed, ended: &str) {
         if self.ended.as_deref() == Some(ended) {
             return;
@@ -283,6 +285,7 @@ impl Follower {
             ) = serde_json::from_str(ended.trim())
         {
             self.current = self.ran(heads, &commit, &followed);
+            self.telling.went_through();
         }
         self.ended = Some(ended.to_owned());
     }
