@@ -26,6 +26,16 @@ fn world_here() -> Measure {
     )
 }
 
+/// The heavy runs started here, in an hour that judged a record with
+/// none in it.
+fn heavy_runs() -> Measure {
+    let window = measures::heavy::Window {
+        through: Some(NOW - 3600),
+        read: NOW,
+    };
+    measures::heavy::heavy(Some(""), &[], window, &TimeZone::UTC, "OWNER").measure
+}
+
 /// A measure the hour would show under `key`, held to `target`.
 fn held(key: &str, target: Option<f64>) -> Measure {
     Measure {
@@ -113,7 +123,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::unresolved::unresolved(None, None, NOW, "OWNER"),
         measures::carried(&[], &[], "here"),
         world_here(),
-        measures::heavy::heavy(Some(""), &[], NOW, "OWNER"),
+        heavy_runs(),
         measures::mapped(None, "", "OWNER"),
         measures::cited::unread(""),
         measures::ruled::unsourced(&[], NOW),
@@ -218,7 +228,7 @@ fn no_measure_on_the_page_takes_the_name_of_one_cadence_makes_no_more() {
 #[test]
 fn a_measure_the_hour_stopped_judging_is_said_unjudged_on_the_page() {
     let page = sections(PAGE);
-    for key in [measures::wifi::KEY, "world-here"] {
+    for key in [measures::wifi::KEY, measures::WORLD_HERE] {
         let section = page.iter().find(|s| s.keys.iter().any(|k| names(k, key)));
         assert_eq!(
             section.and_then(|s| s.target),

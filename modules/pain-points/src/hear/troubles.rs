@@ -17,6 +17,16 @@ pub struct GivenUp {
     pub uncelled: usize,
 }
 
+/// The late pains a run's notes to their keeper left unsaid: those that
+/// wait `behind` a note the keeper wasn't sent, and those that `aged`
+/// past a day old in the last hour with no note of them sent, which the
+/// keeper is asked of no more.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Unnoted {
+    pub behind: usize,
+    pub aged: usize,
+}
+
 /// How long the node may name no sessions while pains wait before a run
 /// says so as a trouble: past the third run after the first, so a node
 /// that blinks as the machine goes down fails nothing, as the next run
@@ -154,12 +164,12 @@ fn within_the_hour<T>(
 
 /// What kept a run from routing as it should: sends that failed this run,
 /// or wait as its time for sends ran out or the mycelium couldn't be
-/// started, pains given up on, and a node that has named no sessions for
-/// long.
+/// started, pains given up on, late pains no note to their keeper said,
+/// and a node that has named no sessions for long.
 pub fn troubles(
     state: &Path,
     routes: &Routes,
-    (failed, out_of_time, unstarted, given_up): (usize, usize, usize, GivenUp),
+    (failed, out_of_time, unstarted, given_up, unnoted): (usize, usize, usize, GivenUp, Unnoted),
     no_cells: bool,
 ) -> Vec<String> {
     let mut troubles: Vec<String> = Routes::trouble(state).into_iter().collect();
@@ -187,6 +197,18 @@ pub fn troubles(
         troubles.push(format!(
             "gave up on {} pains kept apart, as no live cell of theirs could take them in time",
             given_up.uncelled
+        ));
+    }
+    if unnoted.behind > 0 {
+        troubles.push(format!(
+            "{} late pains wait for the next run, behind a note their keeper wasn't sent",
+            unnoted.behind
+        ));
+    }
+    if unnoted.aged > 0 {
+        troubles.push(format!(
+            "gave up on {} pains that passed a day old with no note of them sent to their keeper",
+            unnoted.aged
         ));
     }
     if routes.sends() && no_cells {

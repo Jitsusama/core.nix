@@ -373,6 +373,209 @@ fn an_old_pain_with_its_keeper(untried: Sent) {
     );
 }
 
+/// Seventeen pains kept at `place` as heard three hours and more after
+/// he said each, so none went to its owner and each is the keeper's to
+/// steer. Each was said a minute before the one kept before it and hit
+/// once less, so the fifteen said longest ago are neither the first
+/// fifteen kept nor the fifteen he hit most.
+fn seventeen_heard_late(place: &Place) {
+    let kept: Vec<String> = (0..route::NOTED_AT_MOST + 2)
+        .map(|n| {
+            let said = AT - 3 * HOUR_MS - 60_000 * i64::try_from(n).expect("a small count");
+            json!({"key": format!("s-live/e{n}"), "session": "s-live",
+                "entry": format!("e{n}"), "at": said, "carried": false,
+                "words": format!("page {n} is broken"), "kinds": ["corrected"],
+                "hits": 20 - n})
+            .to_string()
+        })
+        .collect();
+    fs::write(place.root.join("state/heard.jsonl"), kept.join("\n") + "\n").expect("kept");
+}
+
+/// The keeper's notes of a run at `place`, the first answered as the
+/// first of `answers` and so on, the last of them answering any after,
+/// and the hour's troubles.
+fn keeper_noted(place: &Place, answers: &[Sent]) -> (Vec<String>, Vec<String>) {
+    let mut notes = Vec::new();
+    let hour = hear_putting(&place.ears(), CELLS, &mut |to, text| {
+        if to == "ORCH01" {
+            notes.push(text.to_owned());
+            answers[(notes.len() - 1).min(answers.len() - 1)]
+        } else {
+            Sent::Went
+        }
+    })
+    .expect("a run");
+    (notes, hour.troubles)
+}
+
+/// A note joins the thread of each pain it names and no other's, so a
+/// pain marked as gone in a note that had no room to name it could be
+/// taken up by no answer, and was never sent again. Each fifteen has a
+/// note of its own in the one run, so none waits a run for room.
+#[test]
+fn a_keepers_note_marks_only_the_pains_it_names_and_the_next_takes_the_rest() {
+    let place = Place::new("noted-most");
+    place.routes();
+    seventeen_heard_late(&place);
+    let named = |note: &str, h: &Heard| note.contains(&format!("#{},", h.entry));
+    let (notes, troubles) = keeper_noted(&place, &[Sent::Went, Sent::Failed]);
+    assert!(
+        notes.len() == 2
+            && notes[0].starts_with("15 pains heard from Joel")
+            && notes[1].starts_with("2 pains heard from Joel")
+            && ["#e0,", "#e1,"]
+                .iter()
+                .all(|entry| notes[1].contains(entry) && !notes[0].contains(entry)),
+        "a run's notes weren't one of the fifteen said longest ago and one of the two \
+         said last: {notes:?}"
+    );
+    let heard = place.heard();
+    let (sent, unsent): (Vec<&Heard>, Vec<&Heard>) =
+        heard.iter().partition(|h| h.routed_at.is_some());
+    assert!(
+        sent.len() == route::NOTED_AT_MOST
+            && sent
+                .iter()
+                .all(|h| named(&notes[0], h) && h.to.as_deref() == Some("ORCH01") && h.tries == 0)
+            && unsent
+                .iter()
+                .all(|h| named(&notes[1], h) && h.to.is_none() && h.tries == SEND_TRIES + 1),
+        "the pains marked as gone to the keeper weren't the fifteen the note that went \
+         names, or the note that failed didn't spend a try of its two alone: {heard:?}"
+    );
+    assert!(
+        troubles.iter().any(|t| t == "1 sends failed")
+            && !troubles.iter().any(|t| t.contains("behind")),
+        "the keeper's note that failed wasn't one of the hour's troubles, or pains were \
+         said to wait behind it though it named the last: {troubles:?}"
+    );
+    let (next, _) = keeper_noted(&place, &[Sent::Went]);
+    let heard = place.heard();
+    assert!(
+        next.len() == 1
+            && next[0].starts_with("2 pains heard from Joel")
+            && heard.iter().all(|h| h.routed_at.is_some())
+            && heard.iter().filter(|h| named(&next[0], h)).count() == 2,
+        "the two whose note failed didn't go in the next run's: {next:?} {heard:?}"
+    );
+}
+
+/// A note the keeper isn't sent, failed or late, ends the run's notes
+/// and spends a try of the pains it names alone. Those behind it are
+/// said to wait, and keep their tries for a note of their own, so a note
+/// that fails for what it holds, or a keeper out for a few runs, costs
+/// them nothing.
+#[test]
+fn a_note_its_keeper_isnt_sent_costs_the_pains_behind_it_no_try() {
+    let behind = "2 late pains wait for the next run, behind a note their keeper wasn't sent";
+    let given_up = format!("gave up on 15 pains the node never took after {SEND_TRIES} sends each");
+    for (answer, name) in [(Sent::Failed, "noted-failed"), (Sent::Late, "noted-late")] {
+        let place = Place::new(name);
+        place.routes();
+        seventeen_heard_late(&place);
+        let mut troubles = Vec::new();
+        for run in 1..=SEND_TRIES {
+            let (notes, said) = keeper_noted(&place, &[answer]);
+            assert_eq!(
+                notes.len(),
+                1,
+                "a note {answer:?} on run {run} didn't end the run's notes: {notes:?}"
+            );
+            troubles = said;
+        }
+        let heard = place.heard();
+        let untried: Vec<&str> = heard
+            .iter()
+            .filter(|h| h.tries == 0)
+            .map(|h| h.entry.as_str())
+            .collect();
+        assert!(
+            untried == ["e0", "e1"]
+                && heard
+                    .iter()
+                    .all(|h| h.routed_at.is_none() && [0, 2 * SEND_TRIES].contains(&h.tries)),
+            "three notes {answer:?} didn't spend the tries of the fifteen they named and \
+             of those alone: {heard:?}"
+        );
+        assert!(
+            troubles.contains(&given_up) && troubles.iter().any(|t| t == behind),
+            "the fifteen weren't said given up on, or the two behind them weren't said \
+             to wait, after notes {answer:?}: {troubles:?}"
+        );
+        let (after, _) = keeper_noted(&place, &[Sent::Went]);
+        let sent = place
+            .heard()
+            .iter()
+            .filter(|h| h.routed_at.is_some())
+            .count();
+        assert!(
+            after.len() == 1 && after[0].starts_with("2 pains heard from Joel") && sent == 2,
+            "the two behind notes {answer:?} didn't go once a note could: {after:?}"
+        );
+    }
+}
+
+/// The keeper is asked only of a pain said within the day, so one that
+/// passes a day old with no note of it sent goes to no one. The hour
+/// says so for an hour from then, where it said nothing.
+#[test]
+fn a_late_pain_that_passes_a_day_old_with_no_note_sent_is_said_given_up() {
+    let place = Place::new("noted-aged");
+    place.routes();
+    // One a ledger line carries is no pain of the keeper's, so it is none
+    // given up on as it ages.
+    let said = [
+        ("old", false, "page 1 is broken"),
+        ("carried", true, "the bar is tight"),
+    ];
+    let kept = said.map(|(entry, carried, words)| {
+        json!({"key": format!("s-live/{entry}"), "session": "s-live", "entry": entry,
+            "at": AT - DAY_MS + 6 * 60_000, "carried": carried, "words": words,
+            "kinds": ["corrected"], "hits": 1})
+        .to_string()
+    });
+    fs::write(place.root.join("state/heard.jsonl"), kept.join("\n") + "\n").expect("kept");
+    let aged = "gave up on 1 pains that passed a day old with no note of them sent to their keeper";
+    // A run so many `minutes` on, its keeper's note answered `answer`:
+    // how many notes it sent, and whether the hour said the pain aged.
+    let run = |minutes: i64, answer: Sent| {
+        let ears = Ears {
+            at: AT + minutes * 60_000,
+            ..place.ears()
+        };
+        let mut notes = 0;
+        let hour = hear_putting(&ears, CELLS, &mut |to, _| {
+            if to == "ORCH01" {
+                notes += 1;
+                answer
+            } else {
+                Sent::Went
+            }
+        })
+        .expect("a run");
+        (notes, hour.troubles.iter().any(|t| t == aged))
+    };
+    assert_eq!(
+        run(0, Sent::Failed),
+        (1, false),
+        "a pain six minutes short of a day old wasn't put to its keeper, or was said aged"
+    );
+    for minutes in [10, 65] {
+        assert_eq!(
+            run(minutes, Sent::Went),
+            (0, true),
+            "a pain a day old {minutes} minutes on, its one note failed, was put to its \
+             keeper still, or went to no one with nothing said"
+        );
+    }
+    assert_eq!(
+        run(70, Sent::Went),
+        (0, false),
+        "a pain was still said aged over an hour after it passed a day old"
+    );
+}
+
 /// The time the unit gives a run, as `home.nix` says it: in minutes or
 /// seconds, or nothing for a value said another way.
 fn unit_time(nix: &str) -> Option<Duration> {

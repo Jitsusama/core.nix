@@ -192,14 +192,16 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // said fixed with no check isn't told as a check catching it either:
     // the card shows how for a day.
     measures::forget_unfixed(&misses, &mut kept.open);
-    let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
+    let (mut measures, outcomes) =
+        gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
     if !whole {
         unread_misses(&mut measures);
     }
     let (asking, owners) = switches(&home, &mut measures);
-    if !realms.is_empty() {
-        read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
-    }
+    // The queue's record is this machine's own, so its heavy runs are
+    // counted though no realm is named to lay each to a cell.
+    let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
+    heavy_runs(&mut measures, &outcomes, &sessions, &mut kept, to);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // closed before last hour stays so.
@@ -221,6 +223,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     measures::held(&misses, &mut measures, &kept.open);
     let said = measures::said(&misses, &TimeZone::system());
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
+    next.catch(&misses, &measures);
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
     // The card is written before the journal is told where it is kept,
@@ -346,14 +349,19 @@ fn after_card(
 /// node doesn't answer says nothing of its machines. `cell_less` holds
 /// the quests no cell ran at the last read and is left holding those
 /// none runs at this one (see `measures::cells_since`), unless a pi host
-/// is resuming, whose cells the node hasn't all listed again.
+/// is resuming, whose cells the node hasn't all listed again. Gives each
+/// realm's answer naming its sessions, by the realm's name; with no
+/// realm named it reads nothing and gives none.
 fn read_realms(
     measures: &mut Vec<Measure>,
     realms: &[String],
     to: Option<&str>,
     state_home: &Path,
     cell_less: &mut Vec<String>,
-) {
+) -> Vec<(String, String)> {
+    if realms.is_empty() {
+        return Vec::new();
+    }
     let answers: Vec<String> = realms
         .iter()
         .filter_map(|realm| command("mycelium", &["--realm", realm, "machines"]).ok())
@@ -375,14 +383,6 @@ fn read_realms(
     let here = terminal_kit::environment::machine();
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
-    // The queue's record is this machine's own, so every run in it
-    // started here.
-    let outcomes = tail(
-        &state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl"),
-        RECORD_READ,
-    );
-    let heavy = measures::heavy::heavy(outcomes.as_deref(), &sessions, now, fallback);
-    measures.push(heavy);
     let mut less = cell_less.clone();
     measures.extend(measures::cells_since(
         &sessions,
@@ -413,6 +413,56 @@ fn read_realms(
     ));
     measures.push(spent_beside_landed(state_home, now));
     measures.extend(spend_watch_measures());
+    sessions
+}
+
+/// The queue's record of how each run on this machine ended, as the hour
+/// read it once, for the queues and the heavy runs alike, and the moment
+/// just before it did, in seconds: every run the text holds ended by
+/// then, however long the hour goes on to take.
+struct Outcomes {
+    text: Option<String>,
+    at: i64,
+}
+
+impl Outcomes {
+    fn read(state_home: &Path) -> Self {
+        let at = now_ms() / 1000;
+        let record = state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl");
+        Self {
+            text: tail(&record, RECORD_READ),
+            at,
+        }
+    }
+}
+
+/// Counts the heavy runs started on this machine into `measures`, from
+/// the queue's `outcomes`, each laid to its cell by the realms'
+/// `sessions`, with `to` the owner where no cell is named; a look by
+/// hand names no orchestrator. `kept` holds where the last hour that
+/// judged them stopped counting, and is left holding where this one did
+/// if it judged them, for the next to count from: kept only by the hour
+/// that sends, so a look by hand or an hour that fails moves it nowhere.
+fn heavy_runs(
+    measures: &mut Vec<Measure>,
+    outcomes: &Outcomes,
+    sessions: &[(String, String)],
+    kept: &mut Kept,
+    to: Option<&str>,
+) {
+    let window = measures::heavy::Window {
+        through: kept.heavy_through,
+        read: outcomes.at,
+    };
+    let counted = measures::heavy::heavy(
+        outcomes.text.as_deref(),
+        sessions,
+        window,
+        &TimeZone::system(),
+        to.unwrap_or_default(),
+    );
+    measures.push(counted.measure);
+    kept.heavy_through = counted.through.or(kept.heavy_through);
 }
 
 /// Keeps `card` whole in `folder` as [`CARD`], then sends the orchestrator
@@ -871,7 +921,8 @@ fn merge_to_on(
 /// Reads every measure from the machine: the orchestrator's misses, the
 /// work system's findings on the mesh, the net's quarantine,
 /// reverts and results, the tick's card, the three mains, code health's
-/// hourly read, and the realm's balance.
+/// hourly read, and the realm's balance. Gives the queue's record beside
+/// them, as read for the queues, for the heavy runs to be counted from.
 fn gather(
     folder: &Path,
     state_home: &Path,
@@ -880,7 +931,7 @@ fn gather(
     checkouts: &[String],
     kept: &mut Kept,
     orchestrator: Option<&str>,
-) -> io::Result<Vec<Measure>> {
+) -> io::Result<(Vec<Measure>, Outcomes)> {
     let text = |path: &Path| fs::read_to_string(path).unwrap_or_default();
     let core = folder.join("core.git");
     let quarantine = quarantine(&core);
@@ -945,24 +996,22 @@ fn gather(
     let keeper = measures::keeper(routes.as_deref());
     let owner = keeper.as_deref().unwrap_or(measures::ORCHESTRATOR);
     all.push(measures::pains(pains.as_deref(), read_at, owner));
-    let outcomes = tail(
-        &state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl"),
-        RECORD_READ,
-    );
+    let outcomes = Outcomes::read(state_home);
     let sends = tail(&state_home.join("nix-offload/there.jsonl"), RECORD_READ);
     let train = state_home.join("net/train");
     let landed = tail(&train.join("landed.jsonl"), RECORD_READ);
     let aboard = aboard(&train.join("riders"));
     all.extend(measures::queues::queues(
         &measures::queues::Records {
-            outcomes: outcomes.as_deref(),
+            outcomes: outcomes.text.as_deref(),
             sends: sends.as_deref(),
             landed: landed.as_deref(),
             aboard: aboard.as_deref(),
         },
         now,
+        &mut kept.sends,
     ));
-    Ok(all)
+    Ok((all, outcomes))
 }
 
 /// The council rounds each change merged to core's and the harness's
@@ -1651,6 +1700,48 @@ mod tests {
         assert!(
             sessions.at >= answered.get(),
             "the sessions were judged at a moment before they were read"
+        );
+    }
+
+    /// An hour that judged the heavy runs keeps where it stopped, a
+    /// moment before it read the record, and one that couldn't leaves
+    /// the last stop standing, so the next counts from it.
+    #[test]
+    fn the_hour_keeps_where_it_stopped_counting_heavy_runs_only_once_it_judged_them() {
+        let read = 1_796_459_200;
+        let mut kept = Kept::default();
+        let mut measures = Vec::new();
+        let judged = Outcomes {
+            text: Some(String::new()),
+            at: read,
+        };
+        heavy_runs(&mut measures, &judged, &[], &mut kept, Some("ORCH"));
+        let stopped = kept.heavy_through;
+        assert!(
+            stopped.is_some_and(|at| at < read && at > read - 60),
+            "an hour that judged the heavy runs kept no stop a moment before its read: \
+             {stopped:?}"
+        );
+        let unread = Outcomes {
+            text: None,
+            at: read + 3600,
+        };
+        heavy_runs(&mut measures, &unread, &[], &mut kept, None);
+        assert_eq!(
+            kept.heavy_through, stopped,
+            "an hour that couldn't judge the heavy runs moved or forgot the last stop"
+        );
+        let shown: Vec<(&str, Option<f64>, &str)> = measures
+            .iter()
+            .map(|m| (m.key.as_str(), m.target, m.owner.as_str()))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (measures::heavy::KEY, Some(0.0), "ORCH"),
+                (measures::heavy::KEY, None, ""),
+            ],
+            "the heavy runs weren't shown each hour, judged or not, laid to its orchestrator"
         );
     }
 

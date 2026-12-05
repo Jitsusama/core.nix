@@ -220,7 +220,8 @@ in
   # keyTimed's callers in Launcher.qml says its key is, a key listed without
   # an answer and the answer late count its letters, and a program's lagging
   # drawer says its desktop entry's id, never its name; pacing.qml holds the
-  # ids said as program. Asked to say every arrow's move, it refuses
+  # ids said as program. Asked to say every arrow's move, or to hold open the
+  # quiet Agents' wrapping gives a key, it refuses, the second in its journal
   # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
   the-launcher-says-a-lagging-keys-kind-on-niri = launcherOnNiri {
     name = "the-launcher-says-a-lagging-keys-kind-on-niri";
