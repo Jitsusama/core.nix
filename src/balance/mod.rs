@@ -37,9 +37,11 @@ use crate::placement;
 use crate::record::{Session, State};
 use crate::room::Limit;
 
+mod hours;
 mod paid;
 mod shown;
 
+pub use hours::{Busiest, Mean, Stretch, over, stretch_said};
 pub use paid::Paid;
 pub use shown::said;
 
