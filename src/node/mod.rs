@@ -40745,6 +40745,14 @@ exec sleep 30 >/dev/null 2>&1
             Some(json!(true)),
             "a machine a person works at says so"
         );
+        // Council 000047 (F11): by how it was started alone, so a Mac,
+        // whose kernel proves no link's end, says it too.
+        link.processes = Arc::new(Processes::Listed);
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "whatever its kernel can prove of a link's end"
+        );
         // What its realm reads keeps the word, and reads none where none
         // was said.
         let said = serde_json::to_value(link.measure()).expect("it is JSON");

@@ -3517,9 +3517,19 @@ where none does, as its node was started (`--unattended`, see The
 Socket): the node alone knows it, and nothing else a machine says
 tells it, not what it costs, when it leaves or who lent it. It is
 absent from a machine only measured and from a node too old to say,
-and absent reads as untold, never as either. It tells a node carrying
-a session there whose the arrival is judged to be: the person's where
-one works, and an agent's where none does.
+and absent reads as untold, never as either; so does `null`, and a
+word that is neither `true` nor `false`, which costs a record only
+the word. A link's end that measures alone, as while its node
+restarts, says the machine without it, so it goes untold until the
+node next answers. It tells a node carrying a session there whose
+the arrival is judged to be: the person's where one works, and an
+agent's where none does. It says how the node was started, not what
+it will make of an arrival: a node a person works at still refuses
+a carry whose link's end it judges an agent's (see The Socket). It
+doesn't change while the node runs, says nothing of whether anyone
+is at the keyboard, and is unrelated to the `attended` host a session
+is moved to. A worker's is its own word, as all it says of itself
+is, and it is said to every end that takes facts, a worker's too.
 
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a
