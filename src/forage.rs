@@ -629,7 +629,7 @@ impl Shelf {
 pub type Held = Arc<Mutex<Shelf>>;
 
 /// Whether `id` can name a quest's folder: one plain name, no path.
-fn is_quest_id(id: &str) -> bool {
+pub(crate) fn is_quest_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && id
@@ -642,7 +642,7 @@ fn is_quest_id(id: &str) -> bool {
 /// null, a bare `null`, `Null`, `NULL` or `~`, says nothing, as one left empty does; a
 /// quoted `"null"` is the word. A ` #` after an unquoted value starts a
 /// comment, which is no part of it.
-fn front_matter(lines: &mut impl Iterator<Item = String>) -> HashMap<String, String> {
+pub(crate) fn front_matter(lines: &mut impl Iterator<Item = String>) -> HashMap<String, String> {
     let mut said = HashMap::new();
     if lines.next().as_deref().map(str::trim_end) != Some("---") {
         return said;
