@@ -1769,14 +1769,15 @@ to write is, so one of over 16 MiB that no carry names is withheld
 still; and with them each it asked for while it only read. Such an
 ask is answered nothing, and the node's log says the first, naming
 the file and the worker, and no other of the quest on that link
-until what stays home has been said to it so. What it held of them
-before is kept up no longer, so an attachment that grows past the
-bound once it has crossed is a stale copy there, unsaid and sent
-for no ask as the rest are, and it is taken away only by a deletion
-here, which is said to a reader as any other, sending nothing. An
-attachment that shrinks to the bound is sent again. Of a
-quest given to write, the files of its record the worker holds other
-than this machine's copy are asked for whole, eight at a time and the
+until a look says the quest to that worker no longer or has said it
+what stays home so. What it held of them before is kept up no
+longer, so an attachment that grows past the bound once it has
+crossed is a stale copy there, unsaid and sent for no ask as the
+rest are, and it is taken away only by a deletion here, which is
+said to a reader as any other, sending nothing. An attachment that
+shrinks to the bound is sent again. Of a quest given to write, the
+files of its record the worker holds other than this machine's copy
+are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.

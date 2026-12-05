@@ -3539,9 +3539,10 @@ impl Exchange {
     /// found changed. The worker asks again only for what it is said
     /// again: given the quest to write, it is said this one with the
     /// rest. The log says the first such ask of a quest on this link,
-    /// and none after it until what stays home was said so and is kept
-    /// no longer ([`Self::look_quests`]), so whoever wonders why the
-    /// worker's asks go unanswered can see.
+    /// and none after it until what stays home is kept no longer, a
+    /// look having said it so or said the quest to the worker no more
+    /// ([`Self::look_quests`]), so whoever wonders why the worker's
+    /// asks go unanswered can see.
     fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
         let stands = |entry: &Entry| entry.hash.is_some();
         if self.worker
