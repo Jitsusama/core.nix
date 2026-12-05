@@ -499,6 +499,119 @@ fn a_change_said_ended_is_asked_after_before_the_open_ones_and_leaves_in_time() 
 }
 
 #[test]
+fn a_reading_cut_short_goes_on_from_the_last_change_it_asked_after() {
+    let mut open = Open::default();
+    open.add(TERN, 1..=60);
+    let nothing_shown = || Ok(json!({"data": {"u0": {"pullRequests": {"nodes": []}}}}));
+    // GitHub answers the newest ten and then can't be asked.
+    let answered: Vec<u64> = (51..=60).rev().collect();
+    let mut answers = vec![nothing_shown()];
+    answers.extend(by_number(&answered, |_| "OPEN"));
+    answers.push(Err("can't reach GitHub".to_owned()));
+    let mut github = GitHub::answering(answers);
+
+    let reading = github.read(&[TERN], &mut open);
+
+    assert_eq!((reading.answered, reading.refused), (1, 0));
+    assert_eq!(open.of(TERN), (1..=60).collect(), "each is still kept");
+    assert_eq!(
+        open.kept(TERN).reached,
+        Some(51),
+        "the forty it meant to ask after and couldn't haven't had their turn"
+    );
+
+    let next: Vec<u64> = (1..=50).rev().collect();
+    let mut answers = vec![nothing_shown()];
+    answers.extend(by_number(&next, |_| "OPEN"));
+    let mut github = GitHub::answering(answers);
+
+    github.read(&[TERN], &mut open);
+
+    assert_eq!(asked_after(&github.asked), next);
+}
+
+#[test]
+fn a_kept_change_wanted_by_its_own_unit_too_is_asked_once_and_kept_as_it_was() {
+    let mut open = Open::default();
+    open.add(TERN, [12]);
+    open.ended(TERN, 11, 2);
+    let was = open.clone();
+    let wanted = [
+        TERN,
+        "changes/github.com/jsama/tern/11",
+        "changes/github.com/jsama/tern/12",
+    ];
+    let mut github = GitHub::answering(vec![Ok(json!({"data": {
+        "u0": {"pullRequests": {"nodes": []}},
+        "u1": {"pullRequest": node(11, "MERGED")},
+        "u2": {"pullRequest": node(12, "OPEN")},
+    }}))]);
+
+    let reading = github.read(&wanted, &mut open);
+
+    assert_eq!(
+        reading.lines,
+        [
+            holds("changes/github.com/jsama/tern/11", "merged", true),
+            holds("changes/github.com/jsama/tern/12", "open", false),
+        ]
+    );
+    assert_eq!(asked_after(&github.asked), [11, 12], "each asked once");
+    assert_eq!(
+        open, was,
+        "an ending is counted down once nothing else says it"
+    );
+
+    // One its own unit is refused of is refused once, and not asked
+    // after beside that.
+    let mut github = GitHub::answering(vec![Ok(json!({
+        "data": {
+            "u0": {"pullRequests": {"nodes": []}},
+            "u1": {"pullRequest": node(11, "MERGED")},
+            "u2": {"pullRequest": null},
+        },
+        "errors": [{"type": "FORBIDDEN", "path": ["u2", "pullRequest"]}],
+    }))]);
+
+    let reading = github.read(&wanted, &mut open);
+
+    assert_eq!(
+        reading.lines,
+        [
+            holds("changes/github.com/jsama/tern/11", "merged", true),
+            refused(
+                "changes/github.com/jsama/tern/12",
+                "GitHub answered FORBIDDEN"
+            ),
+        ]
+    );
+    assert_eq!(github.asked.len(), 1);
+    assert_eq!(open, was);
+}
+
+#[test]
+fn a_repository_github_refuses_leaves_a_change_of_it_wanted_by_number_read() {
+    let mut github = GitHub::answering(vec![Ok(json!({
+        "data": {"u0": null, "u1": {"pullRequest": node(12, "OPEN")}},
+        "errors": [{"type": "FORBIDDEN", "path": ["u0"]}],
+    }))]);
+
+    let reading = github.read(
+        &[TERN, "changes/github.com/jsama/tern/12"],
+        &mut Open::default(),
+    );
+
+    assert_eq!(
+        reading.lines,
+        [
+            refused(TERN, "GitHub answered FORBIDDEN"),
+            holds("changes/github.com/jsama/tern/12", "open", false),
+        ]
+    );
+    assert_eq!((reading.answered, reading.refused), (1, 1));
+}
+
+#[test]
 fn with_every_open_change_asked_after_the_next_reading_starts_afresh() {
     let mut open = Open::default();
     open.add(TERN, 1..=3);
@@ -646,8 +759,9 @@ fn a_repository_github_goes_on_refusing_keeps_what_was_open_in_it() {
     open.add(TERN, [12]);
     let was = open.clone();
 
-    // It is still wanted, so no count of readings forgets it.
-    for reading in 1..=30 {
+    // It is still wanted, so nothing counts the readings: what is kept
+    // holds no count of them, however many there are.
+    for reading in 1..=3 {
         let mut github = GitHub::answering(vec![Ok(json!({
             "data": {"u0": null},
             "errors": [{"type": "FORBIDDEN", "path": ["u0"]}],

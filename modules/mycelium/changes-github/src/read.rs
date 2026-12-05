@@ -12,12 +12,15 @@
 //!
 //! A repository's changes that are no longer shown open are asked after
 //! by number, and what is kept of each repository between readings says
-//! which (open.rs). Only a repository GitHub says isn't there loses what
+//! which (open.rs). One wanted by its own unit as well is asked that
+//! once, and kept as it was. Whose turn is next is kept from what was
+//! asked, not what was meant to be, so a reading cut short goes on from
+//! where it stopped. Only a repository GitHub says isn't there loses what
 //! was kept of it: one refused for another reason or left unasked keeps
 //! it for as long as that lasts, and one left out of the reading for a
 //! day, so a change that ends meanwhile is still heard of.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sense_reader::unit::Unit;
 use serde_json::{Value, json};
@@ -78,20 +81,6 @@ impl Reading {
         }));
     }
 
-    /// Says `change` as [`Reading::holds`] does, unless the reading has
-    /// said `unit` already, as where a change is wanted by its number
-    /// beside the repository that shows it.
-    fn holds_once(&mut self, unit: &Unit, change: &Change) {
-        if !self.said(unit) {
-            self.holds(unit, change);
-        }
-    }
-
-    /// Whether the reading has a line of `unit` already.
-    fn said(&self, unit: &Unit) -> bool {
-        self.lines.iter().any(|line| line["unit"] == unit.as_str())
-    }
-
     fn refuses(&mut self, unit: &Unit, why: &str) {
         self.lines
             .push(json!({"unit": unit.as_str(), "refused": why}));
@@ -125,6 +114,15 @@ struct After {
     more: Option<u8>,
 }
 
+/// How far the asking after one repository's open changes got.
+#[derive(Default)]
+struct Turn {
+    /// The last open number GitHub was asked after.
+    last: Option<u64>,
+    /// Whether any open one is still to be asked after.
+    waiting: bool,
+}
+
 /// Reads `wanted` by asking GitHub with `ask`, which answers a query
 /// with GitHub's whole answer or why there is none. `open` is what the
 /// last reading kept, and is left as what this one keeps.
@@ -143,13 +141,18 @@ pub fn read(
             Err(why) => reading.refuses(&unit, why),
         }
     }
+    let own: BTreeSet<&str> = asking.iter().map(|(unit, _)| unit.as_str()).collect();
     let mut seen = Open::default();
     let mut after = Vec::new();
+    let mut turns: BTreeMap<&str, Turn> = BTreeMap::new();
+    // The changes a repository's answer has said, which the units of
+    // their own say no more of.
+    let mut shown = BTreeSet::new();
     for ((unit, asked), said) in asking.iter().zip(answers(&asking, ask, &mut reading)) {
         let was = open.kept(unit.as_str());
         match (asked, said) {
             // A change its repository has answered needs no more said.
-            (Asked::Change(..), Said::Refused { .. } | Said::Unasked) if reading.said(unit) => {
+            (Asked::Change(..), Said::Refused { .. } | Said::Unasked) if shown.contains(unit) => {
                 reading.answered += 1;
             }
             (_, Said::Refused { why, gone }) => {
@@ -166,16 +169,19 @@ pub fn read(
             }
             (Asked::Change(..), Said::Changes(changes)) => {
                 reading.answered += 1;
-                for change in changes {
-                    reading.holds_once(unit, &change);
+                for change in changes.iter().filter(|_| !shown.contains(unit)) {
+                    reading.holds(unit, change);
                 }
             }
             (Asked::Open(repository), Said::Changes(changes)) => {
                 reading.answered += 1;
-                after.extend(unshown(unit, repository, &changes, &was, &mut seen));
+                let (unshown, waiting) = unshown(unit, repository, &changes, &was, &own, &mut seen);
+                after.extend(unshown);
+                turns.entry(unit.as_str()).or_default().waiting = waiting;
                 for change in changes {
                     if let Some(beneath) = beneath(unit, change.number) {
                         reading.holds(&beneath, &change);
+                        shown.insert(beneath);
                     }
                 }
             }
@@ -186,13 +192,25 @@ pub fn read(
         .map(|after| (after.unit.clone(), after.asked.clone()))
         .collect();
     for (after, said) in after.iter().zip(answers(&again, ask, &mut reading)) {
+        if after.more.is_none() {
+            let turn = turns.entry(after.repository.as_str()).or_default();
+            match said {
+                Said::Unasked => turn.waiting = true,
+                _ => turn.last = Some(after.number),
+            }
+        }
         asked_after(after, said, &mut reading, &mut seen);
+    }
+    // With every open one asked after, the next reading starts afresh;
+    // otherwise it goes on beneath the last that was asked.
+    for (repository, turn) in turns {
+        let reached = turn.last.or(open.kept(repository).reached);
+        seen.turn(repository, reached.filter(|_| turn.waiting));
     }
     // A repository this reading wasn't asked of keeps what it had, for
     // a while.
-    let asked: BTreeSet<&str> = asking.iter().map(|(unit, _)| unit.as_str()).collect();
     for repository in open.repositories() {
-        if !asked.contains(repository) {
+        if !own.contains(repository) {
             seen.unread(repository, open.kept(repository));
         }
     }
@@ -201,16 +219,19 @@ pub fn read(
 }
 
 /// The changes of `repository`, whose unit is `unit`, to ask after by
-/// number: each that `was` kept and `shown`, the changes it now shows
-/// open, doesn't hold. `seen` is left keeping those shown, what a
-/// reading has no room to ask after as it was, and whose turn is next.
+/// number, and whether any open one waits for a later reading: each that
+/// `was` kept and `shown`, the changes it now shows open, doesn't hold.
+/// One among `own`, the units this reading asks for themselves, is asked
+/// that once and kept as it was. `seen` is left keeping those shown and
+/// what isn't asked after, as it was.
 fn unshown(
     unit: &Unit,
     repository: &Repository,
     shown: &[Change],
     was: &Kept,
+    own: &BTreeSet<&str>,
     seen: &mut Open,
-) -> Vec<After> {
+) -> (Vec<After>, bool) {
     let now: BTreeSet<u64> = shown.iter().map(|change| change.number).collect();
     let unshown = |number: &u64| !now.contains(number);
     // Those said ended already come first: each leaves in a few
@@ -224,33 +245,31 @@ fn unshown(
     let open = || was.open.iter().rev().copied().filter(unshown);
     let on = open().filter(|number| *number < reached);
     let round = open().filter(|number| *number >= reached);
-    let mut waiting = ended
+    let waiting = ended
         .filter(|(number, _)| unshown(number))
         .chain(on.chain(round).map(|number| (number, None)));
-    let after: Vec<After> = waiting
-        .by_ref()
-        .take(MOST_ENDED)
-        .filter_map(|(number, more)| {
-            Some(After {
-                unit: beneath(unit, number)?,
+    seen.add(unit.as_str(), now.iter().copied());
+    let (mut after, mut left) = (Vec::new(), false);
+    for (number, more) in waiting {
+        let Some(change) = beneath(unit, number) else {
+            continue;
+        };
+        if own.contains(change.as_str()) {
+            keep(seen, unit, number, more);
+        } else if after.len() < MOST_ENDED {
+            after.push(After {
+                unit: change,
                 asked: Asked::Change(repository.clone(), number),
                 repository: unit.clone(),
                 number,
                 more,
-            })
-        })
-        .collect();
-    seen.add(unit.as_str(), now.iter().copied());
-    let mut left = false;
-    for (number, more) in waiting {
-        left |= more.is_none();
-        keep(seen, unit, number, more);
+            });
+        } else {
+            left |= more.is_none();
+            keep(seen, unit, number, more);
+        }
     }
-    // With every open one asked after, the next reading starts afresh.
-    let last = after.iter().rev().find(|after| after.more.is_none());
-    let reached = last.map(|after| after.number).or(was.reached);
-    seen.turn(unit.as_str(), reached.filter(|_| left));
-    after
+    (after, left)
 }
 
 /// Takes what GitHub `said` of a change asked `after` by number: its
@@ -266,7 +285,7 @@ fn asked_after(after: &After, said: Said, reading: &mut Reading, seen: &mut Open
     match said {
         Said::Changes(changes) => {
             for change in changes {
-                reading.holds_once(unit, &change);
+                reading.holds(unit, &change);
                 if change.ended {
                     let more = more.unwrap_or(SAID_ENDED).saturating_sub(1);
                     seen.ended(repository.as_str(), *number, more);

@@ -14,13 +14,16 @@
 //! Where more are asked after than a reading has room for, those said
 //! ended go first, since each leaves in a few readings, and the open
 //! ones take turns: each reading goes on from the number the last one
-//! reached, so none waits behind the same few for good.
+//! was answered of, so none waits behind the same few for good.
 //!
 //! A repository left out of a reading keeps what it had, since a realm
 //! whose node was slow to say what it wants leaves its repositories out,
 //! and a change that ended meanwhile would be read as never having been
-//! open. After a day of such readings in a row nobody is taken to want
-//! it, and it is forgotten.
+//! open. After a day of such readings in a row, at one a minute, nobody
+//! is taken to want it, and it is forgotten. That keeping is of a
+//! repository nobody else wants: one another realm wanted all along was
+//! read all along, and an ending is said in its few readings to the
+//! nodes that answered then, which the program can't tell apart.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -37,8 +40,9 @@ pub const SAID_ENDED: u8 = 3;
 
 /// How many readings in a row a repository may be left out of before
 /// what is kept of it is forgotten: a day of them, at one a minute. A
-/// node that is down for an evening still hears what ended meanwhile,
-/// and what is kept in between is a few numbers.
+/// node that is down for an evening still hears what ended meanwhile in
+/// a repository no other realm wanted, and what is kept in between is a
+/// few numbers.
 pub const MOST_UNREAD: u16 = 24 * 60;
 
 /// What is kept of one repository.
@@ -52,8 +56,9 @@ pub struct Kept {
     pub ended: BTreeMap<u64, u8>,
     /// How many readings in a row it has been left out of.
     pub unread: u16,
-    /// The open number the last reading's asking after reached, where it
-    /// had more to ask after than room; the next goes on beneath it.
+    /// The last open number the last reading asked after, where it left
+    /// others unasked, for want of room or of an answer; the next goes
+    /// on beneath it.
     pub reached: Option<u64>,
 }
 
