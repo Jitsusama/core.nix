@@ -18,6 +18,7 @@ use super::{
 };
 
 mod bounds;
+pub(in crate::node) mod faults;
 mod headings;
 mod looks;
 mod quiet;

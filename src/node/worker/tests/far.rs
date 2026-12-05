@@ -18,16 +18,16 @@ use super::reads::{client_of, room};
 use crate::store::memory::Memory;
 
 /// A quest the room's own store holds.
-const SKIFF: &str = "QEST-20261124-SKIFF1";
+pub(super) const SKIFF: &str = "QEST-20261124-SKIFF1";
 
 /// A quest only the machine the room hangs from holds.
-const OSPREY: &str = "QEST-20261101-OSPREY";
+pub(super) const OSPREY: &str = "QEST-20261101-OSPREY";
 
 /// Another of them.
-const LATER: &str = "QEST-20261102-LATER1";
+pub(super) const LATER: &str = "QEST-20261102-LATER1";
 
 /// A plan of it.
-const PLAN: &str = "plans/PLAN-20261101-FISHES.md";
+pub(super) const PLAN: &str = "plans/PLAN-20261101-FISHES.md";
 
 /// How long an ask past two waits for a turn on the node of a test
 /// that waits one out.
@@ -47,7 +47,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// Skiff as a room hanging from osprey, its node sharing a store that
 /// holds its own quest alone: the asking process in a hold its node
 /// started in the fence `said` names.
-fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
+pub(super) fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
     hanging_to_wait(dir, said, None)
 }
 
@@ -72,7 +72,7 @@ fn hanging_to_wait(dir: &Path, said: &str, wait: Option<Duration>) -> Shared<Mem
 
 /// The link osprey dialled, as its end of a `Carry` connection to
 /// `room`'s node, opened saying `carry`, once the node carries.
-async fn dialled(
+pub(super) async fn dialled(
     room: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
@@ -107,7 +107,7 @@ async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
 
 /// What `room` answers `asked`, the first and only ask of a connection
 /// of its own, once it is asked for.
-fn asking(room: &Shared<Memory>, asked: Value) -> tokio::task::JoinHandle<Value> {
+pub(super) fn asking(room: &Shared<Memory>, asked: Value) -> tokio::task::JoinHandle<Value> {
     let mut client = client_of(room);
     tokio::task::spawn_blocking(move || client.ask(&asked))
 }
@@ -441,7 +441,10 @@ async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none()
 /// steer asked of osprey: nought where the link was handed nothing
 /// before it, since it counts each ask it is handed. It fails where
 /// the next line the link is handed is any ask but that steer.
-async fn first_handed(room: &Shared<Memory>, lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
+pub(super) async fn first_handed(
+    room: &Shared<Memory>,
+    lines: &mut Lines<BufReader<OwnedReadHalf>>,
+) -> Value {
     let steer = crate::steer::Steer {
         address: "20KSI7".to_owned(),
         body: serde_json::Map::new(),

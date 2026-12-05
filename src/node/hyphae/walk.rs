@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::os::fd::{AsFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -53,6 +53,18 @@ const MOST_NAMED: usize = 4 * MOST_HELD;
 /// look, so a look's length isn't its store's writer's to choose.
 const LOOK_READS: u64 = 64 * 1024 * 1024;
 
+/// The most folders one look leaves out for a fault of the disk
+/// under them ([`of_one_quest`]). One more is no one quest's fault
+/// but the store's, which stops the look: a disk that fails under
+/// every quest says nothing of which there are, and each fault may
+/// be one the disk was slow to say. So is a look that left any out
+/// and read no quest, however few its store holds ([`none_read`]).
+/// It bounds what a look spends on folders it leaves out and
+/// charges to no most, too: a README whose read failed part way
+/// and the entries walked before a fault, of these and of the one
+/// more that stops it. A README read whole is charged as any is.
+const MOST_LEFT_OUT: usize = 8;
+
 /// What a look is held to, each a most of its own, so a test can hold
 /// one to less than the node does.
 #[derive(Debug, Clone, Copy)]
@@ -88,7 +100,7 @@ pub(super) const MOST: Most = Most {
 
 /// How long a file is and when it last changed, in nanoseconds since
 /// the epoch.
-type Stamp = (u64, i128);
+pub(super) type Stamp = (u64, i128);
 
 /// Each quest's README as last read, by the quest's id, with the stamp
 /// it was read at, so one unchanged isn't read again.
@@ -102,8 +114,8 @@ const AS_FOLDER: OFlags = OFlags::RDONLY
     .union(OFlags::CLOEXEC);
 
 /// Whether `error` says a name isn't what was looked for there: absent,
-/// a link, no folder, or not this account's to read. Any other says
-/// the store can't be read now, which is no word on what it holds.
+/// a link, no folder, or not this account's to read. Any other is a
+/// fault, which is no word on what is there ([`of_one_quest`]).
 fn isnt_there(error: Errno) -> bool {
     matches!(
         error,
@@ -115,6 +127,24 @@ fn isnt_there(error: Errno) -> bool {
             | Errno::PERM
             | Errno::NAMETOOLONG
     )
+}
+
+/// Whether `error`, a fault met at a step of one quest's read, is of
+/// the disk under that quest and says nothing of the rest. Every
+/// fault a look meets at a quest is in one of two lists, so the next
+/// one met is put in one on purpose:
+///
+/// - Of the disk under the quest, whose folder is left out of the
+///   look, and the look goes on: `EIO`, what it holds can't be read,
+///   and `ESTALE`, it is no longer what the file system that served
+///   it holds.
+/// - Of the node's own, which stops the look so the index stands as
+///   it was: `EMFILE`, `ENFILE` and `ENOMEM`, since the node can't
+///   read now and that says nothing of the quest; and any fault not
+///   yet named in either list, until it is. `EUCLEAN` and `EBADMSG`,
+///   which some file systems say of a folder gone bad, are not yet.
+fn of_one_quest(error: Errno) -> bool {
+    matches!(error, Errno::IO | Errno::STALE)
 }
 
 /// `found`, or none where it [`isnt_there`].
@@ -171,7 +201,7 @@ fn name(named: &mut BTreeMap<String, Stamp>, most: usize, name: String, stamp: S
 }
 
 /// What walking one quest's folders found.
-struct Walked {
+pub(super) struct Walked {
     /// Its documents by name, each with its stamp.
     documents: BTreeMap<String, Stamp>,
     /// How many more it holds than are named.
@@ -299,6 +329,10 @@ pub(super) struct Indexed {
     /// How many quests name their README and journey alone for want
     /// of entries to walk in this look.
     pub(super) unwalked: usize,
+    /// Each folder left out since the disk under it couldn't be read
+    /// in this look ([`of_one_quest`]), by id, with the fault: at
+    /// most [`MOST_LEFT_OUT`].
+    pub(super) left_out: Vec<(String, Errno)>,
     /// Each quest whose README, read in this look, says a word shaped
     /// like a token, which its record leaves unsaid.
     pub(super) quieted: Vec<(String, Quieted)>,
@@ -331,6 +365,8 @@ fn seen(root: &impl AsFd, most: usize) -> Result<(BTreeSet<String>, bool), Errno
 /// most that runs across quests, and what it has found so far.
 struct Look<'a> {
     most: &'a Most,
+    /// What it reads each quest by.
+    disk: &'a dyn Disk,
     /// What was read of each README before this look.
     read: &'a Read,
     /// The documents it may yet name ([`MOST_NAMED`]).
@@ -349,10 +385,11 @@ impl Look<'_> {
     /// Indexes the quest `id` of the store opened as `root`; nothing
     /// where it is no quest, or is past what the look holds or reads.
     fn quest(&mut self, root: &impl AsFd, id: &str) -> Result<(), Errno> {
-        let Some(folder) = folder_in(root, id)? else {
+        let Some(folder) = self.disk.folder(root.as_fd(), id)? else {
             return Ok(());
         };
-        let Some(stamp) = stamp_in(&folder, "README.md")? else {
+        let folder = folder.as_fd();
+        let Some(stamp) = self.disk.stamp(folder, id)? else {
             return Ok(());
         };
         // Only the first by id are held, however many the store holds.
@@ -372,7 +409,7 @@ impl Look<'_> {
             _ => {
                 // Read as far as it measured and no further, so one
                 // that grew since costs no more than it is charged.
-                let Some(readme) = read_within(&folder, cost)? else {
+                let Some(readme) = self.disk.readme(folder, id, cost)? else {
                     return Ok(());
                 };
                 // Charged once it is read, so one that can't be
@@ -383,19 +420,35 @@ impl Look<'_> {
                 (stamp, readme)
             }
         };
+        // Kept before its documents are walked, so a fault met at
+        // them has its README read no more than this once.
+        self.kept.insert(id.to_owned(), (stamp, readme));
+        let readme = &self.kept[id].1;
         let walk = self.most.walked.min(self.walk_left);
         let named = self.most.documents.min(self.names_left);
-        let walked = documents(&folder, (named, walk))?;
+        let walked = self.disk.documents(folder, id, (named, walk))?;
         // One cut short of a quest's own most was cut for the look's.
         self.found.unwalked += usize::from(walked.entries > walk && walk < self.most.walked);
         self.walk_left -= walked.entries.min(walk);
         self.names_left -= walked.documents.len();
-        let made = record(id, &readme, (&walked.documents, walked.more), now());
+        let made = record(id, readme, (&walked.documents, walked.more), now());
         self.found
             .records
             .insert(daemon::key(KIND, id), made.into());
-        self.kept.insert(id.to_owned(), (stamp, readme));
         Ok(())
+    }
+
+    /// Leaves the folder `id` out of what it found, for `fault`. What
+    /// was read of its README is kept, as this look read it or as
+    /// the one before did, so the look that reads its folder again
+    /// lists it without reading that again.
+    fn leave_out(&mut self, id: String, fault: Errno) {
+        if let Some(was) = self.read.get(&id)
+            && !self.kept.contains_key(&id)
+        {
+            self.kept.insert(id.clone(), was.clone());
+        }
+        self.found.left_out.push((id, fault));
     }
 }
 
@@ -428,11 +481,102 @@ impl Walk for OnDisk {
     }
 }
 
+/// What a look reads one quest by, a step at a time: this machine's
+/// disk, or what a test puts in its place to have a step of one
+/// quest's read fail as no test can make a disk fail.
+pub(super) trait Disk {
+    /// The folder of the quest `id` in the store opened as `root`,
+    /// as [`folder_in`] opens it; none where it is no folder.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be told whether the folder is there.
+    fn folder(&self, root: BorrowedFd<'_>, id: &str) -> Result<Option<OwnedFd>, Errno>;
+
+    /// The stamp of the README in `folder`, the quest `id`'s, as
+    /// [`stamp_in`] measures it; none where it holds none.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be told whether the README is there.
+    fn stamp(&self, folder: BorrowedFd<'_>, id: &str) -> Result<Option<Stamp>, Errno>;
+
+    /// The README in `folder`, the quest `id`'s, read as far as
+    /// `cost`, as [`read_within`] reads it.
+    ///
+    /// # Errors
+    ///
+    /// When it is there and can't be read.
+    fn readme(&self, folder: BorrowedFd<'_>, id: &str, cost: u64) -> Result<Option<Readme>, Errno>;
+
+    /// The documents `folder` holds, the quest `id`'s, held to
+    /// `most`, as [`documents`] walks them.
+    ///
+    /// # Errors
+    ///
+    /// When one of its folders or files can't be looked at.
+    fn documents(
+        &self,
+        folder: BorrowedFd<'_>,
+        id: &str,
+        most: (usize, usize),
+    ) -> Result<Walked, Errno>;
+}
+
+impl Disk for OnDisk {
+    fn folder(&self, root: BorrowedFd<'_>, id: &str) -> Result<Option<OwnedFd>, Errno> {
+        folder_in(&root, id)
+    }
+
+    fn stamp(&self, folder: BorrowedFd<'_>, _: &str) -> Result<Option<Stamp>, Errno> {
+        stamp_in(&folder, "README.md")
+    }
+
+    fn readme(&self, folder: BorrowedFd<'_>, _: &str, cost: u64) -> Result<Option<Readme>, Errno> {
+        read_within(&folder, cost)
+    }
+
+    fn documents(
+        &self,
+        folder: BorrowedFd<'_>,
+        _: &str,
+        most: (usize, usize),
+    ) -> Result<Walked, Errno> {
+        documents(&folder, most)
+    }
+}
+
 /// `error` as what stopped a look at the quest `id`, so the log names
-/// where it stopped.
-fn stopped_at(id: &str, error: Errno) -> io::Error {
+/// where it stopped. Where it is a fault that would have left one
+/// more folder out than a look does, it names those `left_out`
+/// before it too, since that is where the disk is failing.
+fn stopped_at(id: &str, error: Errno, left_out: &[(String, Errno)]) -> io::Error {
+    let past = if of_one_quest(error) {
+        let ids: Vec<&str> = left_out.iter().map(|(id, _)| id.as_str()).collect();
+        format!(
+            ", past the {MOST_LEFT_OUT} folders a look leaves out for a fault of the disk under \
+             them ({})",
+            ids.join(", ")
+        )
+    } else {
+        String::new()
+    };
     let error = io::Error::from(error);
-    io::Error::new(error.kind(), format!("at {id}: {error}"))
+    io::Error::new(error.kind(), format!("at {id}{past}: {error}"))
+}
+
+/// What stopped a look that left each of `left_out` out and read no
+/// quest: nothing then tells one bad folder from a bad disk, so it
+/// is the store's own fault, each folder named with its own.
+fn none_read(left_out: &[(String, Errno)]) -> io::Error {
+    let named: Vec<String> = left_out
+        .iter()
+        .map(|(id, fault)| format!("{id} ({})", io::Error::from(*fault)))
+        .collect();
+    io::Error::other(format!(
+        "no quest was read, each folder left out for a fault of the disk under it: {}",
+        named.join(", ")
+    ))
 }
 
 /// The record of each quest `store` holds, held to `most`. `read` is
@@ -442,9 +586,29 @@ fn stopped_at(id: &str, error: Errno) -> io::Error {
 /// # Errors
 ///
 /// When the store is there and can't be read now, which says nothing
-/// of what it holds: `read` is then left as it was. Where one quest
-/// stopped the look, the error names it.
+/// of what it holds: `read` is then left as it was, so a README a
+/// look read before it stopped is read again by the next, as far as
+/// a look reads, since the word it leaves unsaid is the log's to say
+/// at the look that keeps it. A fault of the
+/// disk under one quest leaves its folder out and stops no look, as
+/// far as [`MOST_LEFT_OUT`] of them ([`of_one_quest`]) and where the
+/// look read a quest beside them ([`none_read`]); where any other
+/// fault met at a quest stopped the look, the error names the quest.
 pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed> {
+    index_by(&OnDisk, store, read, most)
+}
+
+/// As [`index`], each quest read by `disk`.
+///
+/// # Errors
+///
+/// As [`index`]'s.
+pub(super) fn index_by(
+    disk: &dyn Disk,
+    store: &Path,
+    read: &mut Read,
+    most: &Most,
+) -> io::Result<Indexed> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let root = match rustix::fs::open(store, flags, Mode::empty()) {
         Ok(root) => root,
@@ -458,6 +622,7 @@ pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<In
     let (ids, cut) = seen(&root, most.seen)?;
     let mut look = Look {
         most,
+        disk,
         read,
         names_left: most.named,
         reads_left: most.reads,
@@ -469,8 +634,16 @@ pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<In
         kept: Read::new(),
     };
     for id in ids {
-        look.quest(&root, &id)
-            .map_err(|error| stopped_at(&id, error))?;
+        match look.quest(&root, &id) {
+            Ok(()) => {}
+            Err(fault) if of_one_quest(fault) && look.found.left_out.len() < MOST_LEFT_OUT => {
+                look.leave_out(id, fault);
+            }
+            Err(error) => return Err(stopped_at(&id, error, &look.found.left_out)),
+        }
+    }
+    if look.found.records.is_empty() && !look.found.left_out.is_empty() {
+        return Err(none_read(&look.found.left_out));
     }
     let Look { found, kept, .. } = look;
     *read = kept;
