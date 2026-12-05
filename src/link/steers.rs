@@ -1,9 +1,10 @@
 //! Steers across a link. A steer the other end carries is written into
 //! this machine's inbox for its session, and a talk it opens is followed
 //! here: the whole lines its session appends are carried back, from where
-//! the other end's copy ends, until a stage ends the talk. The other end
-//! says which talks it still follows each time a link starts, so a talk
-//! carries on across a dropped link.
+//! the other end's copy ends, until a stage ends the talk, at each look
+//! no more of a talk than [`steer::READ_MOST`]. The other end says which
+//! talks it still follows each time a link starts, so a talk carries on
+//! across a dropped link.
 
 use std::collections::HashMap;
 use std::io;
@@ -18,8 +19,28 @@ use crate::steer::{self, Steer, Talk};
 /// The talks this end carries back, and how far each has been carried.
 pub(super) struct Following {
     inboxes: PathBuf,
-    /// Each talk's address and id, and the bytes of its file carried.
-    talks: HashMap<(String, String), u64>,
+    /// Each talk's address and id, and how far it has been carried.
+    talks: HashMap<(String, String), Carried>,
+}
+
+/// How far a talk has been carried.
+struct Carried {
+    /// The bytes of its file carried.
+    bytes: u64,
+    /// Whether a stage carried has ended it, so it is followed only until
+    /// all its file holds is carried.
+    ended: bool,
+}
+
+impl Carried {
+    /// A talk carried as far as `bytes` of its file, not known to have
+    /// ended.
+    fn to(bytes: u64) -> Self {
+        Self {
+            bytes,
+            ended: false,
+        }
+    }
 }
 
 /// Lines a session added to a talk, carried from where in its file they
@@ -32,7 +53,11 @@ pub struct Replies {
     pub id: String,
     /// Where in its file the lines start.
     pub from: u64,
-    /// Whole lines, each with its newline.
+    /// What the file holds from there to the end of a whole line, at
+    /// the most [`steer::READ_MOST`] of it, which one look carries. It
+    /// begins within a line where what was carried before ended within
+    /// one, and ends without a newline where it is part of a line
+    /// longer than that most.
     pub lines: String,
 }
 
@@ -79,7 +104,7 @@ impl Following {
             .map_err(|error| format!("its inbox refused it: {error}"))?;
         if let Some(talk) = steer.talk() {
             self.talks
-                .insert((steer.address.clone(), talk.to_owned()), 0);
+                .insert((steer.address.clone(), talk.to_owned()), Carried::to(0));
         }
         Ok(())
     }
@@ -91,44 +116,58 @@ impl Following {
         for talk in talks {
             let here = steer::replies(&self.inboxes, &talk.address, &talk.id);
             if here.is_some_and(|path| path.is_file()) {
-                self.talks.insert((talk.address, talk.id), talk.has);
+                self.talks
+                    .insert((talk.address, talk.id), Carried::to(talk.has));
             }
         }
     }
 
-    /// The lines each talk's session has appended since last looked, and
-    /// no more of a talk once a stage has ended it, or once nothing has
+    /// The lines each talk's session has appended since last looked, at
+    /// the most [`steer::READ_MOST`] of a talk, the rest of it at the looks
+    /// after. No more of a talk is looked for once a stage has ended it
+    /// and a look finds all its file holds carried, or once nothing has
     /// been written to it for [`steer::FOLLOWED_FOR`]. A file that can't be
-    /// read is looked at again next time.
+    /// read is said and looked at again next time, until then too.
     pub(super) fn look(&mut self) -> Vec<Replies> {
         let mut carried = Vec::new();
         let inboxes = &self.inboxes;
-        self.talks.retain(|(address, id), from| {
+        self.talks.retain(|(address, id), talk| {
             let Some(path) = steer::replies(inboxes, address, id) else {
                 return false;
             };
-            let (lines, next) = match steer::lines_from(&path, *from) {
+            let (lines, next) = match steer::lines_from(&path, talk.bytes) {
                 Ok(read) => read,
                 Err(error) => {
                     said!("reading the talk {id} for {address}: {error}");
-                    return true;
+                    return !(talk.ended || stale(&path));
                 }
             };
             if lines.is_empty() {
-                return !stale(&path);
+                // An ended talk whose file holds more is in the midst
+                // of a line, which is carried once it ends.
+                return !(stale(&path) || talk.ended && carried_whole(&path, talk.bytes));
             }
-            let ended = steer::ends(&lines);
+            match steer::ended_by(&path, talk.bytes, &lines) {
+                Ok(ended) => talk.ended = talk.ended || ended,
+                Err(error) => said!("reading the talk {id} for {address} again: {error}"),
+            }
             carried.push(Replies {
                 address: address.clone(),
                 id: id.clone(),
-                from: *from,
+                from: talk.bytes,
                 lines,
             });
-            *from = next;
-            !ended
+            talk.bytes = next;
+            true
         });
         carried
     }
+}
+
+/// Whether the file at `path` holds no more than the `bytes` of it
+/// carried, as one no longer there does.
+fn carried_whole(path: &std::path::Path, bytes: u64) -> bool {
+    std::fs::metadata(path).map_or(true, |meta| meta.len() <= bytes)
 }
 
 /// Whether nothing has been written to `path` for [`steer::FOLLOWED_FOR`].
@@ -240,7 +279,7 @@ mod tests {
     // in one line of a link however much that was.
     #[test]
     fn a_talk_grown_past_what_a_look_carries_is_carried_over_several_to_its_end() {
-        const MOST: usize = 4 * 1024 * 1024;
+        const MOST: usize = steer::READ_MOST;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut following = Following::new(dir.path().to_owned());
         let path = steer::replies(dir.path(), "SAK9FZ", "t1").expect("a talk's file");
@@ -295,7 +334,7 @@ mod tests {
     // day.
     #[test]
     fn a_talk_ended_in_a_line_longer_than_a_look_carries_is_followed_no_further() {
-        const MOST: usize = 4 * 1024 * 1024;
+        const MOST: usize = steer::READ_MOST;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut following = Following::new(dir.path().to_owned());
         let path = steer::replies(dir.path(), "SAK9FZ", "t1").expect("a talk's file");
@@ -444,7 +483,7 @@ mod tests {
     // seen none of how the line began.
     #[test]
     fn a_talk_taken_up_within_a_long_line_that_ends_it_is_followed_no_further() {
-        const MOST: usize = 4 * 1024 * 1024;
+        const MOST: usize = steer::READ_MOST;
         let far = tempfile::tempdir().expect("a temporary folder");
         let near = tempfile::tempdir().expect("a temporary folder");
         // The talk's first line, in three parts, ends it.
@@ -505,7 +544,7 @@ mod tests {
     // be held against.
     #[test]
     fn a_look_of_a_talk_said_as_a_line_is_at_most_six_times_what_it_carries() {
-        const MOST: usize = 4 * 1024 * 1024;
+        const MOST: usize = steer::READ_MOST;
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Control bytes, each said in six as JSON, in lines of a
         // kibibyte: twice what a look carries.

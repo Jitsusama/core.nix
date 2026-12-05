@@ -832,12 +832,20 @@ same code, each line a JSON value:
     that were written within a day, with how many bytes of each it has,
     so the other end carries on with those whose files are on its
     machine, across a dropped link.
-12. `{"Replies": {"address", "id", "from", "lines"}}`: whole lines a
+12. `{"Replies": {"address", "id", "from", "lines"}}`: what a
     session on the sending end's machine added to a talk's file, from
-    byte `from` on, looked for each second. The other end adds only what
-    its copy lacks, and only to a talk its own machine opened. A
-    `replied` or `failed` stage ends the following, as does a day with
-    nothing written.
+    byte `from` on to the end of a whole line, looked for each second:
+    at most 4 MiB of a talk at a look, the rest at the looks after. A
+    line longer than that crosses in parts, each ending with a
+    character, so `lines` may begin within a line and end without a
+    newline, and the other end's copy may stand within a line until
+    the next part comes. The other end adds only what its copy lacks,
+    and only to a talk its own machine opened. A `replied` or `failed`
+    stage ends the following once a look finds all the file holds
+    carried, as does a day with nothing written. What a file holds
+    past such a stage crosses only while the link that carried the
+    stage stands: the other end asks for no more of a talk whose copy
+    holds one.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
