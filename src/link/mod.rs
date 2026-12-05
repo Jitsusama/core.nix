@@ -1454,11 +1454,18 @@ fn next_unheard(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
 /// the shares and where they are passed the facts, or is a run.
 ///
 /// The first frame not `passed` is taken where it is [`heard_ahead`].
-/// Where it is a run, the first frame after it that is neither `passed`
-/// nor a run is taken where it [`passes_a_run`]. No frame further on
-/// is looked at, so whatever follows a run keeps the order it was said
-/// in with all that does, and nothing passes a start, a carry, a
-/// handover, a `Have`, a hello or a line that couldn't be read.
+/// Where it is a run that waits behind something, the first frame
+/// after it that is neither `passed` nor [`stands_with_a_run`] is
+/// taken where it [`passes_a_run`]. No frame further on is looked at,
+/// so whatever else follows a run keeps the order it was said in with
+/// all that does, and nothing passes a start, a carry, a handover, a
+/// `Have`, a hello or a line that couldn't be read.
+///
+/// A run that waits behind nothing is taken in its turn. Our council
+/// on #963 found one passed there too, where nothing is gained, since
+/// hearing a run only hands it on: on a link fallen behind it began
+/// only once nothing said after it was waiting. One behind shares may
+/// still wait out what is said after it, as those shares do.
 fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool) -> usize {
     let waits = |frame: &io::Result<Frame>| !frame.as_ref().is_ok_and(passed);
     let Some(first) = queued.iter().position(waits) else {
@@ -1470,14 +1477,14 @@ fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool)
     if heard_ahead(frame) {
         return first;
     }
-    if !matches!(frame, Frame::Run { .. }) {
+    if first == 0 || !matches!(frame, Frame::Run { .. }) {
         return 0;
     }
     let past_runs = queued
         .iter()
-        .skip(first)
-        .position(|frame| waits(frame) && !matches!(frame, Ok(Frame::Run { .. })))
-        .map(|past| first + past);
+        .skip(first + 1)
+        .position(|frame| waits(frame) && !frame.as_ref().is_ok_and(stands_with_a_run))
+        .map(|past| first + 1 + past);
     match past_runs {
         Some(at) if queued[at].as_ref().is_ok_and(passes_a_run) => at,
         _ => 0,
@@ -1496,8 +1503,9 @@ fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool)
 /// facts keep their order between them, and what is not heard ahead its
 /// place behind them; only the first frame that is neither is looked
 /// at, so those keep the order they were said in too, but that a
-/// steer and what an end says of its sessions and its answers pass a
-/// run kept there ([`taken_ahead`]). And where
+/// steer, what an end says of its sessions and its answers, and what
+/// its link says by itself pass a run kept there ([`taken_ahead`]).
+/// And where
 /// facts are taken, the newest waiting before the next share or
 /// handover are taken in their place and the older left out: facts are
 /// said whole every time, so a link whose node fell behind, as one did
@@ -1601,10 +1609,12 @@ const fn heard_ahead(frame: &Frame) -> bool {
     }
 }
 
-/// Whether `frame`, the first waiting behind a run that is neither a
-/// run nor what the run itself waits behind, is heard ahead of that
-/// run and of the shares and facts before it: a steer, and what the
-/// other end says of its sessions and its answers ([`jumps_shares`]).
+/// Whether `frame`, the first waiting behind a run that neither
+/// [`stands_with_a_run`] nor is what the run itself waits behind, is
+/// heard ahead of that run and of the shares and facts before it: a
+/// steer, what the other end says of its sessions and its answers
+/// ([`jumps_shares`]), and what its link says by itself, the talks it
+/// follows and the carries its machine tells of.
 ///
 /// A run an agent asked on a machine taking a quest's scratch waits
 /// for every share said before it, and until this was weighed a steer
@@ -1612,14 +1622,42 @@ const fn heard_ahead(frame: &Frame) -> bool {
 /// answer to a start, which its asker gives up on (our council on
 /// #852). None of them reads what a run leaves: a run is one command
 /// in a fence, judged by this machine's own records and ledgers, and
-/// begins no session a steer could be to, as a start does. Every other
-/// ask follows the run. What stops it must find it begun, and an
-/// update restarts the link the run would answer over. A take, an end,
-/// a lend, what a machine hands another, the talks to follow and the
-/// carries told of are asked by agents as a run is, and keep the order
-/// their asker gave them.
+/// begins no session a steer could be to, as a start does. Nor does a
+/// run read what they leave. A steer passes whoever asks it and
+/// whatever it does: it is written to its session's inbox, which the
+/// session reads in its own time, so the order of the two frames
+/// never said more than that the run was handed on first, and an
+/// agent that steers on what a run did waits for the run's answer.
+/// The talks followed and the carries told of are said by the link
+/// as they change, in no order an asker gave, and stood behind a kept
+/// run often enough to hold every steer behind it (our council on
+/// #963).
+///
+/// Every other ask follows the run. What stops it must find it begun,
+/// and an update restarts the link the run would answer over. A take,
+/// an end, a lend and what a machine hands another are asked by
+/// agents as a run is, and keep the order their asker gave them.
 const fn passes_a_run(frame: &Frame) -> bool {
-    jumps_shares(frame) || matches!(frame, Frame::Steer { .. })
+    jumps_shares(frame)
+        || matches!(
+            frame,
+            Frame::Steer { .. } | Frame::Follow { .. } | Frame::Carries { .. }
+        )
+}
+
+/// Whether `frame` stands with a run kept behind shares, so that what
+/// [`passes_a_run`] is looked for past it: another run, and what stops
+/// a run or a lend. Those ask nothing new, and none is taken ahead by
+/// this, so each still follows the run or the lend it stops. A run's
+/// asker that goes away, as a tool call timing out does, has what
+/// stops the run said right behind it, and until this was looked past
+/// every steer typed after that waited for the shares again (our
+/// council on #963).
+const fn stands_with_a_run(frame: &Frame) -> bool {
+    matches!(
+        frame,
+        Frame::Run { .. } | Frame::Unrun { .. } | Frame::Unlend { .. }
+    )
 }
 
 /// Whether `frame` asks something of the end that hears it: a start, a
