@@ -7624,7 +7624,11 @@ nothing of the cell. A wait is held as the node's own socket holds
 one, four a session and an hour at most, and ends as its asker hangs
 up; one that names no `within` is refused. The node's log says that
 the worker's account said what was found, and which hold read, at
-most once a minute each, never what either held.
+most once a minute each, never what either held. It says a read
+refused as well, by the hold where the node names one, once a minute
+for each of its reasons: that no cell here senses by the address
+asked, that one does which the hold isn't known to run, or why no one
+hold is named. No such line holds a word of the ask.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
