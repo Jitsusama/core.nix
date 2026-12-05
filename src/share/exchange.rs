@@ -11374,6 +11374,53 @@ mod tests {
         assert!(!sent(&mut near, MORE).is_empty(), "and sent it when asked");
     }
 
+    // Council 000097: a reader was still told each clone under a folder
+    // named, so its node made each from its remote, though it is sent no
+    // file of the folder. It is told the folder, so a file it asks for
+    // by name lands, and no clone until it is given the quest to write.
+    #[test]
+    fn a_worker_given_a_quest_to_read_is_told_a_named_folder_and_no_clone_in_it() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = https://nowhere.invalid/ttc.git\n";
+        put(&scratch, "notes/ttc/.git/config", origin);
+        put(&scratch, "notes/ttc/.git/HEAD", "ref: refs/heads/main\n");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        // Whether the look tells of the folder, and how many clones.
+        let told = |near: &mut Exchange| {
+            near.watch.hear_anything();
+            let says = near.look().expect("it looks");
+            says.into_iter().find_map(|say| match say {
+                Say::Shares {
+                    scratch, clones, ..
+                } => Some((
+                    scratch.get(QUEST).is_some_and(|all| all.contains("notes")),
+                    clones.get(QUEST).map_or(0, BTreeMap::len),
+                )),
+                _ => None,
+            })
+        };
+
+        assert_eq!(
+            told(&mut near),
+            Some((true, 0)),
+            "it is told the folder, and no clone in it"
+        );
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        assert_eq!(
+            told(&mut near),
+            Some((true, 1)),
+            "given the quest to write, it is told the clone"
+        );
+    }
+
     /// Skiff, and its end of a link to tern, a worker given [`QUEST`]
     /// only to read, whose handover holds each of `files` at its length.
     fn read_by_tern(files: &[(&str, u64)]) -> (Machine, Exchange) {
@@ -11747,7 +11794,8 @@ mod tests {
             .set_len(WORKER_LARGEST + 1)
             .expect("sized");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, so its size alone withholds it (council 000097).
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let asked = |near: &mut Exchange| {
             near.hear(Say::Want {
@@ -11987,7 +12035,8 @@ mod tests {
         (0..=KEPT).for_each(|at| put(&large(at)));
         put("unshared/corpus.tar");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, so their size alone withholds them (council 000097).
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         assert!(
             holds_said(&mut near)
@@ -12074,7 +12123,8 @@ mod tests {
             .set_len(WORKER_LARGEST + 1)
             .expect("sized");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, so its size alone would withhold it (council 000097).
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         near.hear(asks_by_name(CORPUS)).expect("heard");
         let said = near.look().expect("it looks");

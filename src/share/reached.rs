@@ -1803,7 +1803,12 @@ mod tests {
         const RUN: &str = "scratch/logs/run.log";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = kestrel(dir.path());
-        put(places.scratch.join(QUEST).join("logs/run.log"), "a run\n");
+        let logs = places.scratch.join(QUEST).join("logs");
+        put(logs.join("run.log"), "a run\n");
+        // Of a length past the 16 MiB a worker's is, with nothing
+        // written: left home for what it is, not named for its size.
+        let dump = fs::File::create(logs.join("dump.tar")).expect("made");
+        dump.set_len((16 << 20) + 1).expect("sized");
         places
             .offer(QUEST, &["logs".to_owned()])
             .expect("shared with the folder named");
@@ -1828,7 +1833,7 @@ mod tests {
         assert!(reached.held, "held with the record alone: {reached:?}");
         let line = serde_json::to_value(&reached).expect("a line");
         assert!(
-            line.get("larger_than").is_none(),
+            line.get("larger_than").is_none() && line.get("withheld").is_none(),
             "and none is said withheld for a worker's size: {line}"
         );
         let reached = wait(false);
