@@ -1382,7 +1382,7 @@ fn reached(
 /// is taken as reached rather than every owner's lines passed on. One
 /// whose newest word is that it ended is gone either way, though its pid
 /// may name a process still running.
-fn reached_here(
+pub(crate) fn reached_here(
     presence: &Presence,
     boot: Option<&str>,
     rosters: &Rosters,
