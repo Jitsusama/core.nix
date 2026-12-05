@@ -8724,6 +8724,54 @@ mod tests {
         ]
     }
 
+    /// What the other end says of its sessions and its answers to what
+    /// was asked of it: one of every such frame.
+    fn every_answer() -> Vec<Frame> {
+        vec![
+            Frame::Message {
+                id: "m".to_owned(),
+                body: json!({}),
+            },
+            Frame::Presence {
+                session: "a".to_owned(),
+                body: json!({"session": "a"}),
+                leases: None,
+                held: None,
+                started_by: None,
+            },
+            Frame::Ended {
+                session: "a".to_owned(),
+            },
+            Frame::Replies(Replies {
+                address: "a".to_owned(),
+                id: "t".to_owned(),
+                from: 0,
+                lines: String::new(),
+            }),
+            Frame::Ran {
+                ask: 1,
+                ran: Ran::Failed("refused".to_owned()),
+            },
+            Frame::Taken { ask: 2 },
+            Frame::Lent {
+                ask: 3,
+                lent: Lent::Done,
+            },
+            Frame::Started {
+                ask: 4,
+                reply: Err("refused".to_owned()),
+            },
+            Frame::Patch {
+                session: "a".to_owned(),
+                set: serde_json::Map::new(),
+                unset: vec!["doing".to_owned()],
+                leases: None,
+                held: None,
+                started_by: None,
+            },
+        ]
+    }
+
     // A machine taking a quest's scratch hears hundreds of shares, each
     // an act on the disk, and until 5 December 2026 a steer the person
     // typed to a session there waited behind every one said before it.
@@ -8813,15 +8861,9 @@ mod tests {
     fn a_steer_and_an_answer_go_ahead_of_a_run_kept_before_them_and_what_it_waits_for() {
         let share = |file: &str| want_of("QEST-20261126-SKIFF1", file);
         let facts = Frame::Machine(Box::new(facts::measure("tern", &facts::Sources::nowhere())));
-        let started = Frame::Started {
-            ask: 9,
-            reply: Err("refused".to_owned()),
-        };
-        let message = Frame::Message {
-            id: "m".to_owned(),
-            body: json!({}),
-        };
-        for ahead in [steer_to(2), started, message] {
+        let mut passing = every_answer();
+        passing.push(steer_to(2));
+        for ahead in passing {
             let mut queued: VecDeque<io::Result<Frame>> = [
                 share("one"),
                 facts.clone(),
@@ -8850,25 +8892,65 @@ mod tests {
                 "{ahead:?} goes ahead of the runs kept before it and of the shares and facts \
                  they wait for, which keep their order"
             );
+            // The facts said every minute stand behind a run kept for
+            // minutes, and are passed with it.
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share("one"), run_for(1, None), facts.clone(), ahead.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(
+                next, ahead,
+                "{ahead:?} goes ahead of facts said after a run"
+            );
+            // Our council on #963 (F20): a run that waits behind nothing
+            // was passed too, so on a link fallen behind it began only
+            // once nothing said after it was waiting.
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [run_for(1, None), share("one"), ahead.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(
+                next,
+                run_for(1, None),
+                "{ahead:?} went ahead of a run that waits for nothing"
+            );
         }
     }
 
     // What stops a run must find it begun, an update restarts the link
     // a run said before it would answer over, and the rest ask
-    // something of this end in their turn: only a steer, which is
-    // what the person types, passes a run.
+    // something of this end in their turn: only a steer passes a run,
+    // whoever asks it and whatever it does, since it is written to a
+    // session's inbox and reads nothing of the run.
     #[test]
     fn only_a_steer_of_what_is_asked_passes_a_run_said_before_it() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
-        let mut queued: VecDeque<io::Result<Frame>> =
-            [share.clone(), run_for(5, None), steer_to(6)]
-                .into_iter()
-                .map(Ok)
-                .collect();
-        let next = next_waiting(&mut queued).expect("a frame").expect("read");
-        assert_eq!(next, steer_to(6), "a steer goes ahead of the run before it");
+        let closes = Frame::Steer {
+            ask: 7,
+            address: "heron".to_owned(),
+            steer: json!({"act": "close", "from": "lane01"}),
+            checked: true,
+        };
+        for steer in [steer_to(6), closes] {
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), run_for(5, None), steer.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(next, steer, "a steer goes ahead of the run before it");
+        }
         for ask in reading_no_share() {
-            if matches!(ask, Frame::Steer { .. }) {
+            // A link says the talks it follows and the carries it tells
+            // of by itself, which no asker put in an order.
+            if matches!(
+                ask,
+                Frame::Steer { .. } | Frame::Follow { .. } | Frame::Carries { .. }
+            ) {
                 continue;
             }
             let mut queued: VecDeque<io::Result<Frame>> =
@@ -8878,6 +8960,94 @@ mod tests {
                     .collect();
             let next = next_waiting(&mut queued).expect("a frame").expect("read");
             assert_eq!(next, share, "{ask:?} went ahead of the run said before it");
+            // What stops a run or a lend is looked past, as below.
+            if matches!(ask, Frame::Unrun { .. } | Frame::Unlend { .. }) {
+                continue;
+            }
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), run_for(5, None), ask.clone(), steer_to(6)]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(
+                next, share,
+                "a steer went ahead of {ask:?}, which follows the run said before it"
+            );
+        }
+    }
+
+    // Our council on #963 (F21): a run's asker that goes away, as a
+    // tool call timing out does, has what stops the run said right
+    // behind it, and from then every steer typed waited for the
+    // shares again. What stops a run or a lend asks nothing new, and
+    // a steer reads nothing it leaves.
+    #[test]
+    fn what_stops_a_run_or_a_lend_is_looked_past_for_a_steer_or_an_answer_behind_a_run() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let started = Frame::Started {
+            ask: 9,
+            reply: Err("refused".to_owned()),
+        };
+        for stops in [Frame::Unrun { ask: 4 }, Frame::Unlend { ask: 2 }] {
+            for ahead in [steer_to(3), started.clone()] {
+                let mut queued: VecDeque<io::Result<Frame>> = [
+                    share.clone(),
+                    run_for(4, None),
+                    stops.clone(),
+                    run_for(5, None),
+                    ahead.clone(),
+                ]
+                .into_iter()
+                .map(Ok)
+                .collect();
+                let mut heard = Vec::new();
+                while let Some(next) = next_waiting(&mut queued) {
+                    heard.push(next.expect("read"));
+                }
+                assert_eq!(
+                    heard,
+                    [
+                        ahead.clone(),
+                        share.clone(),
+                        run_for(4, None),
+                        stops.clone(),
+                        run_for(5, None),
+                    ],
+                    "{ahead:?} goes ahead of {stops:?} behind a run, which still follows \
+                     its run"
+                );
+            }
+        }
+    }
+
+    // Our council on #963 (F21): a link says the carries its machine
+    // tells of whenever they change, and the talks it follows, and
+    // either standing behind a kept run held every steer behind it.
+    // No asker gave them an order, and a run reads neither.
+    #[test]
+    fn what_a_link_says_by_itself_of_its_carries_and_talks_passes_a_run_kept_before_it() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let says: Vec<Frame> = reading_no_share()
+            .into_iter()
+            .filter(|frame| matches!(frame, Frame::Follow { .. } | Frame::Carries { .. }))
+            .collect();
+        assert_eq!(says.len(), 2, "the talks followed and the carries told of");
+        for said in says {
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), run_for(4, None), said.clone(), steer_to(3)]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let mut heard = Vec::new();
+            while let Some(next) = next_waiting(&mut queued) {
+                heard.push(next.expect("read"));
+            }
+            assert_eq!(
+                heard,
+                [said.clone(), steer_to(3), share.clone(), run_for(4, None)],
+                "{said:?} and the steer behind it go ahead of the run and its share"
+            );
         }
     }
 
@@ -8930,11 +9100,18 @@ mod tests {
                 assert_eq!(next, share, "a steer went ahead of {kept:?}");
             }
         }
+        let ends = Frame::End {
+            ask: 6,
+            held: "heron".to_owned(),
+            by: hold::end::Asker::Person,
+        };
         let mut queued: VecDeque<io::Result<Frame>> = [
             share.clone(),
             run_for(4, None),
-            Frame::Unrun { ask: 4 },
             steer_to(3),
+            steer_to(5),
+            ends.clone(),
+            steer_to(7),
         ]
         .into_iter()
         .map(Ok)
@@ -8946,12 +9123,26 @@ mod tests {
         assert_eq!(
             heard,
             [
-                share,
+                steer_to(3),
+                steer_to(5),
+                share.clone(),
                 run_for(4, None),
-                Frame::Unrun { ask: 4 },
-                steer_to(3)
+                ends,
+                steer_to(7)
             ],
-            "a steer said after what stops a run follows it, as the asks were said"
+            "steers pass a run in the order they were said, and one said after an end \
+             kept behind the run follows it, as the asks were said"
+        );
+        let mut queued: VecDeque<io::Result<Frame>> = VecDeque::from([
+            Ok(share.clone()),
+            Ok(run_for(4, None)),
+            Err(io::Error::other("a line that couldn't be read")),
+            Ok(steer_to(3)),
+        ]);
+        let next = next_waiting(&mut queued).expect("a frame").expect("read");
+        assert_eq!(
+            next, share,
+            "a steer went ahead of a line that couldn't be read"
         );
     }
 
@@ -9041,49 +9232,7 @@ mod tests {
             at: None,
         });
         let facts = Frame::Machine(Box::new(facts::measure("tern", &facts::Sources::nowhere())));
-        for answer in [
-            Frame::Message {
-                id: "m".to_owned(),
-                body: json!({}),
-            },
-            Frame::Presence {
-                session: "a".to_owned(),
-                body: json!({"session": "a"}),
-                leases: None,
-                held: None,
-                started_by: None,
-            },
-            Frame::Ended {
-                session: "a".to_owned(),
-            },
-            Frame::Replies(Replies {
-                address: "a".to_owned(),
-                id: "t".to_owned(),
-                from: 0,
-                lines: String::new(),
-            }),
-            Frame::Ran {
-                ask: 1,
-                ran: Ran::Failed("refused".to_owned()),
-            },
-            Frame::Taken { ask: 2 },
-            Frame::Lent {
-                ask: 3,
-                lent: Lent::Done,
-            },
-            Frame::Started {
-                ask: 4,
-                reply: Err("refused".to_owned()),
-            },
-            Frame::Patch {
-                session: "a".to_owned(),
-                set: serde_json::Map::new(),
-                unset: vec!["doing".to_owned()],
-                leases: None,
-                held: None,
-                started_by: None,
-            },
-        ] {
+        for answer in every_answer() {
             assert!(
                 jumps_shares(&answer),
                 "{answer:?} is sent at once as it is said, as what is heard ahead is"
