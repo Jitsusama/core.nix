@@ -398,6 +398,8 @@ pub fn for_a_terminal(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::net::UnixListener;
+
     use super::*;
 
     // A document is another's words, a worker's among them, read from
@@ -409,6 +411,62 @@ mod tests {
         assert_eq!(
             shown, "# Dives\n\tfast\\u{1b}[2J\\u{202e}\\rand low\n",
             "each line and tab as written, each control and format character escaped"
+        );
+    }
+
+    // PROTOCOL.md, The Worker Socket: "A reader waits on such an ask
+    // longer than on one its own node answers: past the ten seconds
+    // and the ninety the node waits." The command gave every read
+    // thirty, so a room's read of a quest only the machine it hangs
+    // from holds gave up while its node still asked, and an answer
+    // that took longer was never read (KP0L6A d3065311).
+    #[test]
+    fn a_rooms_read_of_one_quest_waits_out_what_its_node_waits_on_the_machine_it_hangs_from() {
+        let socket = Path::new("worker.sock");
+        // A look at its own store, a turn to ask, and the answer.
+        let node = Duration::from_secs(5 + 10 + 90);
+        for document in [None, Some("README.md")] {
+            let (at, ask, far) = one(Through::Worker(socket), "QEST-A", document).expect("an ask");
+            assert_eq!(at, socket, "asked where the room's session was told");
+            assert_eq!(ask["Hyphae"]["quest"], json!("QEST-A"), "{ask}");
+            assert!(far > node, "longer than its node may take: {far:?}");
+            let late = io::Error::from(io::ErrorKind::TimedOut);
+            assert_eq!(
+                unheard(socket, &late, far).to_string(),
+                "the node at worker.sock didn't answer within 110s",
+                "and a node that took longer still is said to have had that long"
+            );
+        }
+        // Every other read is answered by the node asked alone.
+        let (_, _, machines) =
+            one(Through::Node(socket), "QEST-A", Some("README.md")).expect("a machine's ask");
+        for (read, within) in [
+            ("a machine's read of one quest", machines),
+            ("a machine's list", waits(Through::Node(socket), false)),
+            ("a page of a room's index", page(socket, None).1),
+        ] {
+            assert_eq!(within, WITHIN, "{read}");
+        }
+        // The wait a read is handed is the one it keeps and names,
+        // shown on a wait short enough to run out here (our council
+        // 000049): nothing takes this socket's connection up.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let silent = dir.path().join("node.sock");
+        let _listening = UnixListener::bind(&silent).expect("a socket nobody answers at");
+        let (at, ask, _) = one(Through::Worker(&silent), "QEST-A", None).expect("an ask");
+        let unanswered = answered(at, &ask, "Hypha", Duration::from_millis(50))
+            .expect_err("an answer nobody gave");
+        assert!(
+            matches!(
+                unanswered.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ),
+            "a wait that ran out keeps its kind: {unanswered:?}"
+        );
+        assert_eq!(
+            unanswered.to_string(),
+            format!("the node at {} didn't answer within 50ms", silent.display()),
+            "named by the wait it was handed"
         );
     }
 }
