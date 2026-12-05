@@ -19713,6 +19713,14 @@ mod tests {
             steer: json!({"text": "carry on"}),
             checked: false,
         };
+        // A steer is no word of a quest, so an end may hear it ahead of
+        // a share said before it. What the far end has keeps its place
+        // and holds what is said after it, so said between them the
+        // steer's answer still follows whatever answers the share.
+        asked.push(Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        });
         asked.push(steer);
         says(far_writing, &asked).await;
         let answered =
