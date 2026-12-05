@@ -1,11 +1,12 @@
 //! The quests its node's store holds, read through the worker socket
 //! by a room's session: a page of the index, one record, one document,
-//! who is answered and who isn't, and what the node says where it
-//! hasn't read its store.
+//! who is answered and who isn't, what the node says where it hasn't
+//! read its store or can't, and what an asker may cost it.
 
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -22,6 +23,12 @@ const OSPREY: &str = "QEST-20261101-OSPREY";
 const PLAN: &str = "plans/PLAN-20261116-HOVERS.md";
 
 const HOVERS: &str = "# Hover Over the Field\n\n- [x] lift\n- [ ] the plan's own words\n";
+
+/// How long a test waits on an answer before it says none came.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// What a reader is told where the last look couldn't read the store.
+const CANT_READ: &str = "this node can't read its quest store now; ask again";
 
 /// Writes `text` at `relative` in `store`, making its folders.
 fn write(store: &Path, relative: &str, text: &str) {
@@ -63,6 +70,27 @@ async fn answered(room: &Shared<Memory>, asked: Value) -> Value {
     tokio::task::spawn_blocking(move || client.ask(&asked))
         .await
         .expect("the reader's run")
+}
+
+/// A runtime with one thread to block on, so a test can hold that
+/// thread as a store that stopped answering does, or read what was
+/// said on it.
+fn blocking_on_one() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .expect("a runtime")
+}
+
+/// Asks `room` for `asked` from a thread of the test's own, so the
+/// runtime's blocking threads are the node's alone: its answer comes
+/// on `answers`.
+fn asks(room: &Shared<Memory>, asked: Value, answers: &tokio::sync::mpsc::UnboundedSender<Value>) {
+    let (mut client, answers) = (client_of(room), answers.clone());
+    std::thread::spawn(move || {
+        let _ = answers.send(client.ask(&asked));
+    });
 }
 
 /// The ids of the records `answer` lists.
@@ -137,6 +165,19 @@ async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_send
         &format!("{KESTRL}/attachments/notes.md"),
         "never sent\n",
     );
+    let most = usize::try_from(document::MOST_SENT).expect("a length");
+    write(
+        &store,
+        &format!("{KESTRL}/research/RSCH-20261116-LENGTH.md"),
+        &"a".repeat(most + 1),
+    );
+    let home = "QEST-20261116-TERNS1";
+    write(
+        &store,
+        &format!("{home}/README.md"),
+        "---\nstatus: active\ndocuments: home\n---\n# Terns Keep Theirs\n",
+    );
+    write(&store, &format!("{home}/{PLAN}"), HOVERS);
     let document = |name: &str| json!({"Hyphae": {"quest": KESTRL, "document": name}});
     let kept = answered(&room, document("research/RSCH-20261116-LIFTED.md")).await;
     assert_eq!(
@@ -154,20 +195,95 @@ async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_send
         json!({"Err": "the quest's hypha names no such document"}),
         "an attachment is no document"
     );
+    let long = answered(&room, document("research/RSCH-20261116-LENGTH.md")).await;
+    assert_eq!(
+        long["Ok"]["Hypha"]["document"],
+        json!({"Kept": "Long"}),
+        "one past the most sent is kept, and never cut"
+    );
+    let kept_home = answered(&room, json!({"Hyphae": {"quest": home, "document": PLAN}})).await;
+    assert_eq!(
+        (
+            &kept_home["Ok"]["Hypha"]["document"],
+            &kept_home["Ok"]["Hypha"]["record"]["id"]
+        ),
+        (&json!({"Kept": "Home"}), &json!(home)),
+        "a quest marked to keep its documents home is answered by its record alone"
+    );
     let unheld = answered(
         &room,
         json!({"Hyphae": {"quest": "QEST-20261116-MADEUP", "document": "README.md"}}),
     )
     .await;
     assert_eq!(unheld, json!({"Err": "this node holds no such quest"}));
+}
+
+// One record's ask said the node held no such quest of one its store
+// holds and its index doesn't, where the ask for a document of the
+// same quest said to ask again.
+#[tokio::test]
+async fn a_record_the_index_doesnt_hold_is_refused_in_the_indexs_name_and_not_the_stores() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = roomed(dir.path(), Some("\"fence\""));
+    let no_such = json!({"Err": "this node's index holds no such quest"});
     let none = answered(&room, json!({"Hyphae": {"quest": "QEST-20261116-MADEUP"}})).await;
-    assert_eq!(none, json!({"Err": "this node holds no such quest"}));
+    assert_eq!(none, no_such, "a quest nothing holds");
     let above = answered(&room, json!({"Hyphae": {"quest": "../quests"}})).await;
     assert_eq!(
-        above,
-        json!({"Err": "this node holds no such quest"}),
+        above, no_such,
         "a quest is asked for by its id, never a path"
     );
+    // A folder named as a token is one the store holds and the index
+    // never does. Built here, so no line pushed reads as a secret.
+    let named_so = format!("ghp_{}", "a1B2c3".repeat(6));
+    quest(&dir.path().join("quests"), &named_so, "Named as a Token");
+    let record = answered(&room, json!({"Hyphae": {"quest": named_so}})).await;
+    assert_eq!(record, no_such, "the index's word, of what it holds");
+    let readme = answered(
+        &room,
+        json!({"Hyphae": {"quest": named_so, "document": "README.md"}}),
+    )
+    .await;
+    assert_eq!(
+        readme,
+        json!({"Err": "this node's store holds that quest and its index doesn't; ask again"}),
+        "and the store's, where a document is asked for"
+    );
+}
+
+// Nothing held who the log names for a document read through this
+// path: the line is said on the thread that reads the store, where no
+// test looked.
+#[test]
+fn a_document_read_through_the_worker_socket_is_logged_to_the_hold_that_asked() {
+    blocking_on_one().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = roomed(dir.path(), Some("\"fence\""));
+        let (answers, mut answered) = tokio::sync::mpsc::unbounded_channel();
+        let plan = json!({"Hyphae": {"quest": KESTRL, "document": PLAN}});
+        asks(&room, plan, &answers);
+        let plan = tokio::time::timeout(PATIENCE, answered.recv())
+            .await
+            .expect("the ask is answered")
+            .expect("an answer");
+        assert_eq!(
+            plan["Ok"]["Hypha"]["document"],
+            json!({"Said": HOVERS}),
+            "the plan, sent: {plan}"
+        );
+        // The runtime's one blocking thread read the store and said so.
+        let said = tokio::task::spawn_blocking(crate::lines::said)
+            .await
+            .expect("its lines");
+        let sent = format!(
+            "mycelium: the worker's session in 5e551011 asked for {KESTRL}'s {PLAN}, which was \
+             sent"
+        );
+        assert!(
+            said.contains(&sent),
+            "the log names the hold as who asked: {said:?}"
+        );
+    });
 }
 
 #[tokio::test]
@@ -234,6 +350,8 @@ async fn a_page_of_the_index_is_held_to_its_bytes_and_cuts_no_record() {
     let room = sharing(room(dir.path(), Some("\"fence\"")), &store);
     let mut read: Vec<String> = Vec::new();
     let mut pages = 0;
+    // How many bytes the page before held, were there one.
+    let mut before: Option<usize> = None;
     loop {
         let asking = read
             .last()
@@ -257,6 +375,13 @@ async fn a_page_of_the_index_is_held_to_its_bytes_and_cuts_no_record() {
             .iter()
             .all(|record| record["documents"].as_array().map(Vec::len) == Some(documents + 1));
         assert!(whole, "each record it lists is whole");
+        let first = page["Ok"]["Hyphae"]["records"][0].to_string().len();
+        assert!(
+            before.is_none_or(|before| before + first > LISTED_BYTES),
+            "a page is as full as its bytes let it be: the one before held {before:?}, and \
+             this one's first record is {first} more"
+        );
+        before = Some(bytes);
         read.extend(listed);
         pages += 1;
         assert_eq!(
@@ -279,10 +404,14 @@ async fn a_page_of_the_index_is_held_to_its_bytes_and_cuts_no_record() {
 // reads no quest (WCJQSG f0b41a8a); nor does a hold the node can't judge.
 #[tokio::test]
 async fn a_hold_that_doesnt_read_the_realm_reads_no_quest() {
+    // The last two name what no read of the quests does, and a hold
+    // that reads none is told so before the node reads what it asked.
     let asks = [
         json!({"Hyphae": {}}),
         json!({"Hyphae": {"quest": KESTRL}}),
         json!({"Hyphae": {"quest": KESTRL, "document": PLAN}}),
+        json!({"Hyphae": {"document": PLAN}}),
+        json!({"Hyphae": {"quest": KESTRL, "after": OSPREY}}),
     ];
     let strict = tempfile::tempdir().expect("a temporary folder");
     let unsaid = tempfile::tempdir().expect("a temporary folder");
@@ -311,6 +440,10 @@ async fn a_hold_that_doesnt_read_the_realm_reads_no_quest() {
                 "and nothing of the store is said: {refused}"
             );
         }
+        assert!(
+            room.hyphae.records().is_empty(),
+            "nor is the store looked at for it ({why})"
+        );
     }
     let nowhere = tempfile::tempdir().expect("a temporary folder");
     let store = nowhere.path().join("quests");
@@ -369,40 +502,111 @@ async fn an_ask_of_the_quests_is_a_connections_first_and_only_one() {
     }
 }
 
+// A look that once found the store absent, or once read it, left the
+// node saying it had read: a store that then couldn't be read was
+// answered as one holding none, or with what it held before, and one
+// that never could was told to wait on a look that had ended.
 #[tokio::test]
-async fn a_node_that_hasnt_read_its_store_says_so_and_not_that_it_holds_none() {
+async fn a_store_that_cant_be_read_is_refused_and_never_answered_as_one_that_holds_none() {
+    let cant = json!({"Err": CANT_READ});
+    let asks = || [json!({"Hyphae": {}}), json!({"Hyphae": {"quest": KESTRL}})];
     let dir = tempfile::tempdir().expect("a temporary folder");
     // A store that is there and is no folder can't be read, which says
     // nothing of what it holds.
     let unread = dir.path().join("a-file");
     fs::write(&unread, "no folder\n").expect("written");
     let unreading = sharing(room(dir.path(), Some("\"fence\"")), &unread);
-    for ask in [json!({"Hyphae": {}}), json!({"Hyphae": {"quest": KESTRL}})] {
+    for ask in asks() {
         assert_eq!(
             answered(&unreading, ask).await,
-            json!({"Err": "this node hasn't read its quest store yet; ask again"}),
-            "an index nothing has read holds no answer"
+            cant,
+            "a store no look could read holds no answer"
         );
     }
     // One that isn't there holds no quest, and a node sharing none
     // holds none either.
     let gone = tempfile::tempdir().expect("a temporary folder");
-    let absent = sharing(
-        room(gone.path(), Some("\"fence\"")),
-        &gone.path().join("quests"),
-    );
+    let store = gone.path().join("quests");
+    let absent = sharing(room(gone.path(), Some("\"fence\"")), &store);
     let none = json!({"Ok": {"Hyphae": {"records": [], "more": 0}}});
     assert_eq!(answered(&absent, json!({"Hyphae": {}})).await, none);
     let apart = tempfile::tempdir().expect("a temporary folder");
     let shares_none = room(apart.path(), Some("\"fence\""));
     assert_eq!(answered(&shares_none, json!({"Hyphae": {}})).await, none);
+    // The absent store appears as what can't be read. The look is
+    // made as if asked two seconds on, so it is one of its own and the
+    // asks after it share it.
+    let later = || Instant::now() + Duration::from_secs(2);
+    fs::write(&store, "no folder\n").expect("written");
+    absent.hyphae.ready(later());
+    for ask in asks() {
+        assert_eq!(
+            answered(&absent, ask).await,
+            cant,
+            "a store found absent once isn't one that holds none for good"
+        );
+    }
+    // And one that was read stops being readable.
+    let read = tempfile::tempdir().expect("a temporary folder");
+    let reading = roomed(read.path(), Some("\"fence\""));
+    let index = answered(&reading, json!({"Hyphae": {}})).await;
+    assert_eq!(ids(&index).len(), 2, "read while it could be: {index}");
+    let store = read.path().join("quests");
+    fs::rename(&store, read.path().join("moved")).expect("moved away");
+    fs::write(&store, "no folder\n").expect("written");
+    reading.hyphae.ready(later());
+    for ask in asks() {
+        assert_eq!(
+            answered(&reading, ask).await,
+            cant,
+            "what an earlier look found isn't said as what the store holds now"
+        );
+    }
+}
+
+// Each reader asking while the first look hadn't ended held a thread
+// of the node's for as long as it waited, with no most to how many.
+#[test]
+fn readers_asking_at_once_hold_two_looks_and_the_rest_are_answered_with_what_is_held() {
+    blocking_on_one().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = roomed(dir.path(), Some("\"fence\""));
+        // The one thread a look runs on is held, as a store that
+        // stopped answering holds it.
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let stalled = tokio::task::spawn_blocking(move || {
+            // Ends once the test lets go of its end.
+            let _ = held.recv();
+        });
+        let (answers, mut answered) = tokio::sync::mpsc::unbounded_channel();
+        for _ in 0..3 {
+            asks(&room, json!({"Hyphae": {}}), &answers);
+        }
+        let first = tokio::time::timeout(PATIENCE, answered.recv())
+            .await
+            .expect("one is answered while two looks wait")
+            .expect("an answer");
+        assert_eq!(
+            first,
+            json!({"Err": "this node hasn't read its quest store yet; ask again"}),
+            "the reader past two looks waits on none, and nothing is held to answer it with"
+        );
+        drop(release);
+        stalled.await.expect("the held thread ends");
+        for _ in 0..2 {
+            let looked = tokio::time::timeout(PATIENCE, answered.recv())
+                .await
+                .expect("a look that got its turn ends")
+                .expect("an answer");
+            assert_eq!(ids(&looked), [OSPREY, KESTRL], "and is answered: {looked}");
+        }
+    });
 }
 
 #[tokio::test]
 async fn the_log_says_which_hold_read_which_quest_and_never_what_it_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = dir.path().join("quests");
-    // Ids no other test reads, since the log says a line once a minute.
     let logged = "QEST-20261116-LOGGED";
     for id in [logged, "QEST-20261116-LOGGE2", "QEST-20261116-LOGGE3"] {
         quest(&store, id, "Told to Nobody");
@@ -426,5 +630,47 @@ async fn the_log_says_which_hold_read_which_quest_and_never_what_it_held() {
             .iter()
             .any(|line| line.contains("Told to Nobody") || line.contains("MADEUP")),
         "and never what a record held, nor a name an asker made up: {said:?}"
+    );
+}
+
+// Whoever asks picks the quest a line names, so a session reading
+// each quest's record in turn wrote a line an ask, as fast as it
+// asked, and pushed the realm reads' lines out of what the log
+// remembered having said.
+#[tokio::test]
+async fn the_log_names_so_many_reads_of_one_hold_in_a_minute_and_then_says_only_that_more_were() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = dir.path().join("quests");
+    let many = 70;
+    for at in 0..many {
+        quest(&store, &format!("QEST-20261116-L{at:05}"), "One of Many");
+    }
+    let room = sharing(room(dir.path(), Some("\"fence\"")), &store);
+    for at in 0..many {
+        let one = json!({"Hyphae": {"quest": format!("QEST-20261116-L{at:05}")}});
+        let record = answered(&room, one).await;
+        assert!(
+            record["Ok"]["Hypha"].is_object(),
+            "each is answered: {record}"
+        );
+    }
+    let again = json!({"Hyphae": {"quest": "QEST-20261116-L00000"}});
+    let _ = answered(&room, again).await;
+    let said = crate::lines::said();
+    let reader = "the worker's session in 5e551011 read";
+    let named = said
+        .iter()
+        .filter(|line| line.starts_with(&format!("{reader} the record of ")))
+        .count();
+    let more = said
+        .iter()
+        .filter(|line| {
+            **line == format!("{reader} more of the quests than the log names in a minute")
+        })
+        .count();
+    assert_eq!(
+        (named, more),
+        (64, 1),
+        "sixty-four reads are named, each once, and the rest said once as more: {said:?}"
     );
 }
