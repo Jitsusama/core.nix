@@ -37,9 +37,13 @@
 # rev, it opens no other and says it waits: that one is the train's until
 # it merges or is closed, as replacing it would throw away the train's
 # work on it. One moving the lock from a rev other than main's now can't
-# land, and is replaced as its own drafts are; one open ready over two
-# hours is said stuck, and fails the run. Each body says the
-# move on a line of its own, INPUT: FROM..TO, both in full.
+# land: an older rev's is replaced as its own drafts are, and the one
+# for green's own rev, whose branch can't be cut again, is said stuck.
+# One GitHub says it opened over two hours ago, of green's rev or an
+# older, is said stuck too. A stuck one says so on stderr as well, with
+# what ends it, and fails the run once every input has had its turn.
+# Each body says the move on a line of its own, INPUT: FROM..TO, both
+# in full.
 #
 # Each input's run adds one JSON line to the record, and prints it: when,
 # the input, the rev locked, upstream's, and what it did. A failure writes
@@ -86,11 +90,13 @@ EXIT
       its rev declined, or its branch taken by others;
       with --green, also REF missing, off the followed
       branch's line, or not after main's lock; with
-      --ready, also one of its own open ready, under
-      two hours
+      --ready, also one of its own open ready, opened
+      under two hours ago
   1   a step failed, named in its line; the lock nix
-      wrote moved more than the input's rev; or one of
-      its own has been open ready over two hours
+      wrote moved more than the input's rev, or not
+      to it; or one of its own open ready was opened
+      over two hours ago, or moves the lock from a rev
+      main no longer locks and can't be replaced
   64  asked wrongly
   75  origin, its PRs or upstream couldn't be read, or
       upstream moved; tried next run
@@ -193,6 +199,45 @@ ended() {
   64 | 75 | 78) exit "$status" ;;
   *) exit 1 ;;
   esac
+}
+
+# The epoch GitHub's time OPENED names, or 0 for one it didn't give or
+# date can't read, so an unknown wait counts as a long one.
+opened_at() {
+  if [[ $1 =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T ]] && date -u -d "$1" +%s 2>/dev/null; then
+    return
+  fi
+  echo 0
+}
+
+# Says true when a pull request opened at OPENED, an epoch, has waited
+# over two hours, and false when not. One opened over five minutes ahead of this clock counts as
+# over, as a clock run ahead could otherwise keep it waiting for ever.
+# Its wait counts from its opening, not from its commit, which a run that
+# failed to open it may have pushed hours before; one opened as a draft
+# and marked ready later counts from its opening too.
+waited_long() {
+  local now
+  now=$(date +%s)
+  if ((now - $1 > 7200 || $1 - now > 300)); then
+    echo true
+  else
+    echo false
+  fi
+}
+
+# Says PR, one of its own open ready since SINCE, an epoch, is stuck for
+# WHY, on stderr as well with what ends it, and marks the run to end 1
+# once every input has had its turn.
+stuck_on() {
+  local more when
+  more=$(jq -cn --arg pr "$1" --argjson since "$2" --arg why "$3" \
+    '{pr: $pr, since: $since, why: $why}')
+  said stuck "$more"
+  when=$(date -u -d "@$2" +%Y-%m-%dT%H:%M:%SZ)
+  echo "✕ lock-follows: $1, open ready since $when, is stuck: $3." >&2
+  echo "  No other opens for $input until it lands or is closed; closing it declines its rev." >&2
+  stuck=1
 }
 
 # The message of the tool's lock commit moving INPUT from FROM to REV,
@@ -343,8 +388,8 @@ for input in "$@"; do
     # it is up to date, and a lock git can't find behind green, being off
     # that line or unknown here, is left as it is, saying so, rather than
     # moved sideways.
-    if ! git merge-base --is-ancestor "$locked" "$upstream"; then
-      if git merge-base --is-ancestor "$upstream" "$locked"; then
+    if [ -z "$locked" ] || ! git merge-base --is-ancestor "$locked" "$upstream"; then
+      if [ -n "$locked" ] && git merge-base --is-ancestor "$upstream" "$locked"; then
         said up-to-date '{}'
       else
         apart=$(jq -cn --arg green "$green" --arg rev "$upstream" '{green: $green, rev: $rev}')
@@ -363,14 +408,40 @@ for input in "$@"; do
   branch=$prefix/$input-$short
   step='listing pull requests'
   listed=$("$pr" pr list --state open --limit 100 \
-    --json number,headRefName,url,isCrossRepository,isDraft) || exit 75
+    --json number,headRefName,url,isCrossRepository,isDraft,createdAt) || exit 75
   # Only branches on this repository are the tool's: a fork's pull
   # request may carry the same branch name.
   open=$(jq -c 'map(select(.isCrossRepository | not))' <<<"$listed")
   already=$(jq -r --arg branch "$branch" \
-    '.[] | select(.headRefName == $branch) | .url' <<<"$open")
+    'map(select(.headRefName == $branch)) | first // empty
+      | "\(.url) \(.isDraft) \(.createdAt // "-")"' <<<"$open")
   if [ -n "$already" ]; then
-    already=$(jq -cn --arg pr "$already" '{pr: $pr}')
+    read -r url draft opened <<<"$already"
+    # One of its own open ready for this very rev is the train's, timed
+    # and checked as a riding older is, or a red gate while green stands
+    # still, or main's lock moved under it, would wait unsaid until green
+    # next moved. Its branch is this rev's and can't be cut again, so one
+    # that can't land is said stuck rather than replaced.
+    if [ "$ready" = true ] && [ "$draft" != true ]; then
+      step='reading the open pull request'
+      # A failed read ends the run with ours' 75, as origin couldn't be read.
+      theirs=$(ours "$branch" "$input" "$short")
+      if [ -n "$theirs" ]; then
+        since=$(opened_at "$opened")
+        below=$(git show "$theirs^:flake.lock")
+        from=$(jq -r --arg node "$node" '.nodes[$node].locked.rev // empty' <<<"$below")
+        if [ "$from" != "$locked" ]; then
+          stuck_on "$url" "$since" "main's lock moved under it, so it can't land"
+          continue
+        fi
+        long=$(waited_long "$since")
+        if [ "$long" = true ]; then
+          stuck_on "$url" "$since" "it was opened over two hours ago"
+          continue
+        fi
+      fi
+    fi
+    already=$(jq -cn --arg pr "$url" '{pr: $pr}')
     said open-already "$already"
     continue
   fi
@@ -420,11 +491,11 @@ for input in "$@"; do
         and (.headRefName | startswith($stem))
         and (.headRefName | ltrimstr($stem) | test("^[0-9a-f]{8}$"))
         and .headRefName != $branch)
-      | "\(.number) \(.headRefName) \(.isDraft) \(.url)"' <<<"$open")
+      | "\(.number) \(.headRefName) \(.isDraft) \(.createdAt // "-") \(.url)"' <<<"$open")
   replaced=''
   riding=''
   riding_since=''
-  while read -r number older_branch draft url; do
+  while read -r number older_branch draft opened url; do
     if [ -n "$number" ]; then
       theirs=$(ours "$older_branch" "$input" "${older_branch#"$prefix/$input-"}")
       if [ -z "$theirs" ]; then
@@ -439,7 +510,7 @@ for input in "$@"; do
         replaced+="$number $older_branch $theirs"$'\n'
       elif [ -z "$riding" ]; then
         riding=$url
-        riding_since=$(git show --no-patch --format=%ct "$theirs")
+        riding_since=$(opened_at "$opened")
       fi
     fi
   done <<<"$olders"
@@ -448,11 +519,9 @@ for input in "$@"; do
   # says it's stuck, and the run ends 1 once every input has had its
   # turn, so the unit fails where someone looks.
   if [ -n "$riding" ]; then
-    now=$(date +%s)
-    if ((now - riding_since > 7200)); then
-      riding=$(jq -cn --arg pr "$riding" --argjson since "$riding_since" '{pr: $pr, since: $since}')
-      said stuck "$riding"
-      stuck=1
+    long=$(waited_long "$riding_since")
+    if [ "$long" = true ]; then
+      stuck_on "$riding" "$riding_since" "it was opened over two hours ago"
     else
       riding=$(jq -cn --arg pr "$riding" '{pr: $pr}')
       said waiting "$riding"

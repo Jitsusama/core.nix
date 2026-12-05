@@ -11,10 +11,12 @@ use zbus::zvariant::{OwnedValue, Value};
 /// How long any call waits for its answer. D-Bus calls otherwise wait for
 /// ever, and a wedged desktop service would stop the daemon's loop, the
 /// passes of a nearly full disk with it.
-const PATIENCE: Duration = Duration::from_secs(2);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(2);
 
 /// Connects as `builder` says, every call giving up after `PATIENCE`.
-/// Every connection the guard makes goes through here.
+/// Every connection the guard makes goes through here. It bounds calls
+/// alone, not the dial; only the freezer's session waits on its dial
+/// so (freezer.rs's `connect`).
 pub fn patient(builder: Builder<'_>) -> zbus::Result<Connection> {
     builder.method_timeout(PATIENCE).build()
 }

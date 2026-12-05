@@ -656,7 +656,10 @@ with the commit mycelium's green branch names, the newest whose checks all
 passed, and once main is behind it opens a pull request locking mycelium
 alone there, ready for the merge train, which lands it once its checks pass
 with no person reading it. While one of its own is open ready it opens no
-other, and closing one by hand declines only that rev. Setting
+other, and closing one by hand declines only that rev. One opened over two
+hours ago, or one main's lock moved under, is said stuck: the run fails,
+with a line on stderr naming it, every quarter hour until it lands or is
+closed. Setting
 `jitsusama.lock-follows.ready = false` puts a person back before each lands.
 Its inputs are `jitsusama.lock-follows.inputs`,
 the branch `jitsusama.lock-follows.green` (null follows the newest), and

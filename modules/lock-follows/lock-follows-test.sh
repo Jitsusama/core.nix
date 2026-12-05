@@ -10,7 +10,7 @@
 # full alone. Long because every case runs on the state the cases before
 # it left, the pull requests, branches and locks one run leaves being
 # what the next is about, so split it would repeat that state in each
-# part. Twenty-seven cases: up to date does
+# part. Thirty-two cases: up to date does
 # nothing; behind opens one, each upstream subject in a code span, so a
 # "Fixes #12" closes nothing; behind with one open does nothing; newer,
 # after main moved on, opens the newer and replaces the older draft,
@@ -35,10 +35,14 @@
 # locking the green commit, not upstream's newest, saying the move in
 # full on a line of its own, and replaces its own older draft and its
 # own ready one that moves the lock from a rev main no longer locks;
-# with that one open it does nothing; with green moved on it waits on
-# that one, its own green commit, and once it has stood three hours says
-# it's stuck and ends 1; a hand moving main's lock under it, it replaces
-# that one; and when nix moves more than the rev, it stops before
+# with that one open it does nothing, until GitHub says it opened over
+# two hours ago or main's lock moves under it, when it says it's stuck,
+# on stderr too, and ends 1; with main's lock naming no rev it does
+# nothing; with green moved on it waits on that one, opened under two
+# hours ago, its commit three hours old or not, and once opened over two
+# hours ago says it's stuck and ends 1, after a second input has had its
+# turn; a hand moving main's lock under it, it replaces that one; and
+# when nix doesn't take the rev, or moves more than it, it stops before
 # pushing, naming the step, then opens once nix moves the rev alone.
 #
 #   lock-follows-test.sh LOCK-FOLLOWS
@@ -77,10 +81,10 @@ list)
     echo "gh stand-in: couldn't list the pull requests" >&2
     exit 1
   fi
-  if [ "\$*" = "pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository,isDraft" ]; then
+  if [ "\$*" = "pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository,isDraft,createdAt" ]; then
     jq -c 'map(select(.state == "open")
       | {number, headRefName, url, isCrossRepository: (.isCrossRepository // false),
-        isDraft: .draft})' "\$prs"
+        isDraft: .draft, createdAt: .created})' "\$prs"
   elif [ "\$#" = 8 ] && [ "\$3 \$4 \$5 \$7 \$8" = "--state closed --head --json number,isCrossRepository" ]; then
     jq -c --arg head "\$6" 'map(select(.state == "closed" and .headRefName == \$head)
       | {number, isCrossRepository: (.isCrossRepository // false)})' "\$prs"
@@ -109,10 +113,12 @@ create)
   git ls-remote --exit-code $here/origin.git "refs/heads/\$7" >/dev/null ||
     { echo "gh stand-in: origin has no branch \$7" >&2; exit 1; }
   number=\$((\$(jq length "\$prs") + 1))
+  created=\$(date -u +%Y-%m-%dT%H:%M:%SZ)
   jq --argjson number "\$number" --arg head "\$7" --arg title "\$9" \
-    --rawfile body "\${11}" --argjson draft "\$draft" \
+    --rawfile body "\${11}" --argjson draft "\$draft" --arg created "\$created" \
     '. + [{number: \$number, headRefName: \$head, title: \$title, body: \$body,
-      draft: \$draft, state: "open", url: "https://example.com/pull/\(\$number)"}]' \
+      draft: \$draft, state: "open", created: \$created,
+      url: "https://example.com/pull/\(\$number)"}]' \
     "\$prs" >"\$prs.new"
   mv "\$prs.new" "\$prs"
   echo "Creating draft pull request for \$7 into main"
@@ -160,6 +166,10 @@ if [ "\$#" = 5 ] && [ "\$1 \$2 \$3" = "flake lock --override-input" ]; then
   [ "\$4" = mycelium ] && [[ \$5 =~ ^github:Jitsusama/mycelium/[0-9a-f]{40}\$ ]] ||
     { echo "nix stand-in: overridden by \$*" >&2; exit 1; }
   node=\$(jq -r --arg input "\$4" '.nodes.root.inputs[\$input]' flake.lock)
+  # While its flag stands it leaves the lock as it was, saying nothing.
+  if [ -e $here/rev-stays ]; then
+    exit 0
+  fi
   if [ -e $here/original-moves ]; then
     jq --arg node "\$node" --arg rev "\${5##*/}" '.nodes[\$node].original.rev = \$rev' \\
       flake.lock >flake.lock.new
@@ -786,9 +796,66 @@ if [ "$count" != "12 5" ]; then
   fail "green, its one open: it opened or closed one: $count"
 fi
 
+# Says GitHub opened pull request NUMBER SECONDS ago.
+opened_ago() {
+  local now when
+  now=$(date +%s)
+  when=$(date -u -d "@$((now - $2))" +%Y-%m-%dT%H:%M:%SZ)
+  jq --argjson number "$1" --arg when "$when" \
+    'map(if .number == $number then .created = $when else . end)' "$prs" >"$prs.new"
+  mv "$prs.new" "$prs"
+}
+
+# #12 was opened over two hours ago, its gate gone red most likely, and
+# green stands still at its rev.
+opened_ago 12 7500
+
+run "green, its one open too long" 1 stuck
+counted
+said=$(jq -r '"\(.pr) \(.why)"' <<<"$line")
+told=$(<"$here/told")
+if [ "$count" != "12 5" ] || [ "$said" != "https://example.com/pull/12 it was opened over two hours ago" ] ||
+  [[ $told != *"pull/12, open ready since"*"No other opens for mycelium"* ]]; then
+  fail "green, its one open too long: it didn't say #12 is stuck, here and on stderr: $count $line $told"
+fi
+
+# Main's lock moves under #12, behind it, so #12 can't land; its branch
+# is green's rev's and can't be cut again, so it's said stuck.
+opened_ago 12 60
+main_locks "$fixes"
+head_of "$green_branch"
+was_at=$at
+
+run "green, its one open under a hand's lock" 1 stuck
+counted
+said=$(jq -r '"\(.pr) \(.why)"' <<<"$line")
+head_of "$green_branch"
+if [ "$count" != "12 5" ] || [ "$at" != "$was_at" ] ||
+  [ "$said" != "https://example.com/pull/12 main's lock moved under it, so it can't land" ]; then
+  fail "green, its one open under a hand's lock: it didn't say #12 is stuck, alone: $count $at $line"
+fi
+
+# Main's lock names no rev for mycelium: nothing is moved from nothing.
+work=$here/main-work
+rm -rf "$work"
+git clone --quiet "$here/origin.git" "$work"
+jq 'del(.nodes.mycelium.locked.rev)' "$work/flake.lock" >"$work/flake.lock.new"
+mv "$work/flake.lock.new" "$work/flake.lock"
+git -C "$work" commit --quiet --message "lock mycelium at no rev" -- flake.lock
+git -C "$work" push --quiet origin HEAD:main
+
+run "green, main's lock with no rev" 0 not-after-the-lock
+counted
+if [ "$count" != "12 5" ]; then
+  fail "green, main's lock with no rev: it opened or closed one: $count"
+fi
+main_locks "$second"
+
 # Green moves on while its own ready one, #12, is open.
 git -C "$upstream" branch --quiet --force green "$past"
 past_branch="lock-follows/mycelium-${past:0:8}"
+
+opened_ago 12 6900
 
 run "green moved, its own ready open" 0 waiting
 counted
@@ -808,11 +875,36 @@ aged=$(GIT_COMMITTER_DATE=$then git -C "$here/origin.git" commit-tree "$riding_t
   -p "$riding_parent" -m "$riding_words")
 git -C "$here/origin.git" update-ref "refs/heads/$green_branch" "$aged"
 
-run "green moved, its own ready stuck" 1 stuck
+# Its wait counts from its opening, under two hours ago, not its commit.
+run "green moved, its own ready on an old commit" 0 waiting
 counted
-said=$(jq -r .pr <<<"$line")
-if [ "$count" != "12 5" ] || [ "$said" != https://example.com/pull/12 ]; then
-  fail "green moved, its own ready stuck: it didn't say #12 alone is stuck: $count $line"
+if [ "$count" != "12 5" ]; then
+  fail "green moved, its own ready on an old commit: it opened or closed one: $count $line"
+fi
+
+# #12 was opened over two hours ago. Following nixpkgs too, whose
+# upstream has no green ref, the run ends 1 only after nixpkgs has had
+# its turn.
+opened_ago 12 7500
+opened=$(jq -r '.[11].created' "$prs")
+nixpkgs=$here/github/NixOS/nixpkgs
+git init --quiet "$nixpkgs"
+git -C "$nixpkgs" commit --quiet --allow-empty --message "a nixpkgs"
+git -C "$nixpkgs" branch --quiet nixos-unstable
+before=$(wc -l <"$record")
+ended=0
+"$program" --checkout "$checkout" --repository "$here/origin.git" \
+  --prefix lock-follows --record "$record" "${flags[@]}" mycelium nixpkgs \
+  >"$here/said" 2>"$here/told" || ended=$?
+after=$(wc -l <"$record")
+lines=$(tail -n "$((after - before))" "$record" | jq -cs .)
+dids=$(jq -r 'map("\(.input) \(.did)") | join(" ")' <<<"$lines")
+said=$(jq -r '.[0] | "\(.pr) \(.since)"' <<<"$lines")
+since=$(date -u -d "$opened" +%s)
+counted
+if [ "$ended" != 1 ] || [ "$dids" != "mycelium stuck nixpkgs no-green" ] ||
+  [ "$said" != "https://example.com/pull/12 $since" ] || [ "$count" != "12 5" ]; then
+  fail "green moved, its own ready stuck: it didn't say #12 alone is stuck, then follow nixpkgs, and end 1: ended $ended $count $lines"
 fi
 
 # A hand moves main's lock to #12's rev, so #12 can't land.
@@ -834,6 +926,20 @@ beyond_branch="lock-follows/mycelium-${beyond:0:8}"
 jq 'map(if .number == 13 then .state = "closed" | .closedBy = "hand" else . end)' \
   "$prs" >"$prs.new"
 mv "$prs.new" "$prs"
+
+# Nix leaves the lock where it was.
+touch "$here/rev-stays"
+
+run "nix didn't take the rev" 1 failed
+step=$(jq -r .step <<<"$line")
+counted
+head_of "$beyond_branch"
+told=$(<"$here/told")
+if [ "$step" != "updating the lock" ] || [ "$count" != "13 4" ] || [ -n "$at" ] ||
+  [[ $told != *"nix didn't take the rev"* ]]; then
+  fail "nix didn't take the rev: it didn't stop before pushing, naming the step: $count $at $line $told"
+fi
+rm "$here/rev-stays"
 touch "$here/original-moves"
 
 run "nix moved more than the rev" 1 failed
