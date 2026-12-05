@@ -740,6 +740,17 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// node, and a session may write them.
     fn machines(&self) -> Vec<Machine>;
 
+    /// Whether a machine named `machine` said what it is here
+    /// ([`Store::put_machine`]), or why that can't be told. It is
+    /// asked by the name alone, so a store that keeps each in a file
+    /// answers for a record that doesn't read and where its records
+    /// can't be listed, both of which [`Store::machines`] leaves out.
+    /// A link is let say a name by this, so what can't be told is an
+    /// error rather than a machine unknown.
+    fn machine_said(&self, machine: &str) -> io::Result<bool> {
+        Ok(self.machines().iter().any(|one| one.name == machine))
+    }
+
     /// Keeps what another machine, `machine.name`, says it is, in place of
     /// what it said before.
     fn put_machine(&self, machine: &Machine) -> io::Result<()>;

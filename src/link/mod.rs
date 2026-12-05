@@ -2406,12 +2406,23 @@ fn anothers(store: &impl Store, reached: &[String], said: &str) -> Option<String
 
 /// What `store` knows the name `said` as, where it knows it: a machine
 /// that said what it is, one a session held here runs on, or one a home
-/// node's stub says a session lives on.
-fn known_as(store: &impl Store, said: &str) -> Option<&'static str> {
-    if store.machines().iter().any(|machine| machine.name == said) {
-        return Some("a machine that said what it is");
+/// node's stub says a session lives on. A machine is asked for by its
+/// name ([`Store::machine_said`]) rather than found among those the
+/// store lists, which leaves out a record that doesn't read and every
+/// one where they can't be listed; and where even that can't be told
+/// the name is held known, since a name read as new is pinned and
+/// kept under whatever way says it first.
+fn known_as(store: &impl Store, said: &str) -> Option<String> {
+    match store.machine_said(said) {
+        Ok(true) => return Some("a machine that said what it is".to_owned()),
+        Ok(false) => {}
+        Err(error) => {
+            return Some(format!(
+                "a machine that may have said what it is, which can't be told ({error})"
+            ));
+        }
     }
-    store.presences().iter().find_map(|presence| {
+    let known = store.presences().into_iter().find_map(|presence| {
         let stubbed = presence
             .body
             .get(stubs::RELAYED_FROM)
@@ -2423,7 +2434,8 @@ fn known_as(store: &impl Store, said: &str) -> Option<&'static str> {
         } else {
             None
         }
-    })
+    });
+    known.map(str::to_owned)
 }
 
 /// Keeps that this store is linked with `machine`, as of now where it
