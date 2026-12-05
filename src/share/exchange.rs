@@ -9417,14 +9417,12 @@ mod tests {
         assert!(asked(&again).is_empty(), "nor asked as it is heard again");
         let let_go: Vec<String> = crate::lines::said()[before..]
             .iter()
-            .filter(|line| line.contains("aren't asked"))
+            .filter(|line| line.contains("isn't asked of it"))
             .cloned()
             .collect();
         assert!(
-            matches!(&let_go[..], [line] if line.contains("skiff")
-                && line.contains(QUEST)
-                && line.contains(&format!("{} files", ASKED_AT_ONCE + 1))),
-            "the log is told once how many files were let go: {let_go:?}"
+            matches!(&let_go[..], [line] if line.contains("skiff") && line.contains(QUEST)),
+            "the log is told once that asks were let go: {let_go:?}"
         );
 
         yet_to_be_named_is_asked_of(&kestrel, &skiff, shares, holds);
@@ -9605,7 +9603,7 @@ mod tests {
         assert_eq!(
             kestrel.read("attachments/old.md").as_deref(),
             Some("an old note\n"),
-            "and its files are let be"
+            "and no path that takes nothing up deletes its files"
         );
         assert_eq!(far.waiting(), 0, "nor is any waited on");
     }
@@ -9644,9 +9642,168 @@ mod tests {
             "the log says what skiff held isn't taken: {lines:?}"
         );
         assert!(
+            lost[0].contains("it named 2, 1 of them deleted there"),
+            "saying how much it named and how much of that was deleted: {lost:?}"
+        );
+        assert!(
             lines.iter().all(|line| !line.contains("tried again")),
             "and promises no retry: {lines:?}"
         );
+        assert!(
+            lines.iter().all(|line| !line.contains("isn't asked of it")),
+            "nor says a second time that nothing is asked: {lines:?}"
+        );
+    }
+
+    /// The late Holds lets go what is asked of its own quest and of no
+    /// other. A quest the other end has yet to name, whose Holds came
+    /// since, keeps every ask made of it and every file still in its
+    /// turn.
+    #[test]
+    fn a_late_holds_lets_go_the_asks_of_its_own_quest_alone() {
+        let other = "QEST-20261026-IZH11J";
+        // Held by skiff and not yet named by it, as one just taken up.
+        let third = "QEST-20261026-IZH11K";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (_near, mut far, earlier, shares) = said_ahead_of_a_stop(&skiff, &kestrel, other);
+        for say in shares {
+            far.hear(say)
+                .expect("kestrel hears skiff share the other alone");
+        }
+        let Say::Holds { files, .. } = earlier[1].clone() else {
+            panic!("a Holds: {earlier:?}");
+        };
+        let of_third = Say::Holds {
+            quest: third.to_owned(),
+            files,
+        };
+        let said = far.hear(of_third).expect("kestrel hears of the third");
+        assert_eq!(
+            asked(&said).len(),
+            ASKED_AT_ONCE,
+            "the third is asked of: {said:?}"
+        );
+        let waited = |far: &Exchange| {
+            let on = far.waited_on();
+            on.iter().filter(|(quest, _)| *quest == third).count()
+        };
+        assert_eq!(
+            waited(&far),
+            ASKED_AT_ONCE + 1,
+            "each of its files is waited on"
+        );
+
+        let said = far
+            .hear(earlier[1].clone())
+            .expect("kestrel hears the late Holds");
+        assert!(
+            asked(&said).is_empty(),
+            "nothing of the quest named no longer is asked: {said:?}"
+        );
+        assert_eq!(
+            waited(&far),
+            ASKED_AT_ONCE + 1,
+            "and every ask of the third stands"
+        );
+    }
+
+    /// An end says what it shares again each time that changes, so more
+    /// than one Shares may come between the one that stopped naming a
+    /// quest and the Holds said before it. The quest is kept as named no
+    /// longer through each, and the log is told anew of a quest named
+    /// again and stopped again.
+    #[test]
+    fn a_late_holds_asks_nothing_however_often_shares_were_said_since() {
+        let other = "QEST-20261026-IZH11J";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (mut near, mut far, earlier, shares) = said_ahead_of_a_stop(&skiff, &kestrel, other);
+        let holds = earlier[1].clone();
+        let before = crate::lines::said().len();
+        let told = || {
+            let lines = crate::lines::said();
+            let let_go = lines[before..].iter();
+            let_go
+                .filter(|line| line.contains("isn't asked of it") && line.contains(QUEST))
+                .count()
+        };
+        for say in shares.iter().chain(&shares).cloned() {
+            far.hear(say)
+                .expect("kestrel hears skiff share the other alone, twice over");
+        }
+        let said = far.hear(holds.clone()).expect("kestrel hears it late");
+        assert!(asked(&said).is_empty(), "nothing is asked: {said:?}");
+        assert!(
+            far.waited_on().iter().all(|(quest, _)| *quest != QUEST),
+            "nor waited on"
+        );
+        assert_eq!(told(), 1, "the log is told once");
+
+        named_again_is_asked_of(&skiff, &mut near, &mut far);
+        skiff.places.ledgers().stop(QUEST).expect("stopped again");
+        for say in near.look().expect("skiff looks, sharing it no longer") {
+            far.hear(say).expect("kestrel hears it named no longer");
+        }
+        let said = far.hear(holds).expect("kestrel hears it late again");
+        assert!(asked(&said).is_empty(), "nothing is asked: {said:?}");
+        assert_eq!(told(), 2, "and told again of a quest stopped again");
+    }
+
+    /// The quests kept as named no longer have a bound, and past it the
+    /// oldest is let go: a late Holds comes within the outbox's drain of
+    /// the stop, so the newest are the ones a Holds may still be on its
+    /// way of. The log is told once that the bound was reached.
+    #[test]
+    fn the_quests_kept_as_named_no_longer_are_bounded_and_the_oldest_let_go() {
+        // The most kept, which this can't name: red-first builds it
+        // over a tree that has no such bound.
+        const KEPT: usize = 1024;
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let mut far = kestrel.exchange(&skiff);
+        let id = |nth: usize| format!("QEST-20261027-{nth:06}");
+        let shares = |quests: Vec<String>| Say::Shares {
+            quests,
+            scratch: BTreeMap::new(),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+        };
+        let holds = |quest: String| Say::Holds {
+            quest,
+            files: BTreeMap::from([(
+                "record/attachments/note.md".to_owned(),
+                terns("a note\n", 1),
+            )]),
+        };
+        let before = crate::lines::said().len();
+        // One stopped first, then as many more as are kept.
+        far.hear(shares((0..=KEPT).map(id).collect()))
+            .expect("kestrel hears them all named");
+        far.hear(shares((1..=KEPT).map(id).collect()))
+            .expect("kestrel hears the first named no longer");
+        far.hear(shares(Vec::new()))
+            .expect("kestrel hears none named");
+
+        let said = far
+            .hear(holds(id(KEPT)))
+            .expect("kestrel hears of the newest");
+        assert!(
+            asked(&said).is_empty(),
+            "the newest stopped is kept, and asked nothing: {said:?}"
+        );
+        let said = far.hear(holds(id(0))).expect("kestrel hears of the oldest");
+        assert_eq!(
+            asked(&said).len(),
+            1,
+            "the oldest is let go, and asked of as one never named: {said:?}"
+        );
+        let full = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("skiff") && line.contains("stopped naming more than"))
+            .count();
+        assert_eq!(full, 1, "the log is told once that the bound was reached");
     }
 
     /// A piece answering an ask that lapsed takes its turn back only
@@ -13171,6 +13328,37 @@ mod tests {
         assert!(
             landed(FIRST, "README.md") && landed(SECOND, "README.md"),
             "as does the second"
+        );
+
+        // Our council on the quest named no longer (F54): a worker's
+        // Holds of a quest given it to write is answered ahead of that
+        // rule, so one said before the worker stopped naming the quest
+        // is asked of still.
+        put(
+            &tern.places.quests,
+            &format!("{FIRST}/{}", more(12)),
+            "# More\n",
+        );
+        far.watch.hear_anything();
+        let late = far.look().expect("the worker looks once more");
+        assert!(
+            matches!(&late[..], [Say::Holds { quest, .. }] if quest == FIRST),
+            "it says what it holds of the first: {late:?}"
+        );
+        tern.places.ledgers().stop(FIRST).expect("stopped");
+        let stops = far
+            .look()
+            .expect("the worker looks, sharing the second alone");
+        assert!(
+            matches!(&stops[..], [Say::Shares { quests, .. }] if *quests == [SECOND]),
+            "then that it shares the first no longer: {stops:?}"
+        );
+        hear(&mut near, stops);
+        let said = hear(&mut near, late);
+        assert_eq!(
+            asked(&said),
+            [(FIRST, format!("record/{}", more(12)).as_str())],
+            "what it said before is asked of all the same"
         );
     }
 
