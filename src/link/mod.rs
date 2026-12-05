@@ -1089,7 +1089,7 @@ async fn run_paced(
         held_back,
         routes: HashMap::new(),
         spoken: HashMap::new(),
-        uncounted: listed::Said::default(),
+        uncounted: Default::default(),
         sent: BTreeMap::new(),
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
@@ -2207,10 +2207,12 @@ struct End<S> {
     /// worker whose session says that address, whatever was kept of its
     /// presence. No more than [`MOST_SPOKEN`] sessions' are held.
     spoken: HashMap<String, usable::Reached>,
-    /// The worker's sessions whose presence was last said to list
-    /// groups that don't count, so a node that keeps listing them
-    /// fills no log ([`Self::counted`]).
-    uncounted: listed::Said,
+    /// The worker's sessions whose presence this link last said lists
+    /// groups that don't count, and those it last said lists a
+    /// peer's own, so a node that keeps listing them is said once a
+    /// session and a rise ([`Self::counted`]). Each remembers the
+    /// latest 64 sessions said of, and begins with the link.
+    uncounted: [listed::Said; 2],
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// Each living session's presence as last heard, so a patch the other
@@ -4429,11 +4431,20 @@ impl<S: Store> End<S> {
     /// presence lists, so one listing a peer's own group would be
     /// carried what is said to that peer, and a list of any length
     /// would be read at every message. Groups that are no list are
-    /// read as none. How many don't count is said, with the first
-    /// [`UNCOUNTED_SHOWN`] and why, as the worker's own node says it
-    /// of a session: when that is more than was last said of the
-    /// session and nothing was said of it in the last minute
-    /// ([`listed::Said::rose`]).
+    /// read as none; the machine's own names and a group listed twice
+    /// are left out unsaid, as the worker's own node leaves them.
+    ///
+    /// How many don't count is said, with the first
+    /// [`UNCOUNTED_SHOWN`] and why, a peer's own ahead of the rest,
+    /// since those are the ones that would have carried another's
+    /// words. It is said as the worker's own node says it of a
+    /// session: when that is more than this link has said of the
+    /// session and it said nothing of it in the last minute
+    /// ([`listed::Said::rose`]). A peer's own are counted apart by the
+    /// same rule, so one listed after a longer list of other words
+    /// is still said. The line is this end's only telling, so it
+    /// says what was read, kept or not: a presence then refused is
+    /// said of too.
     fn counted(&mut self, mut frame: Frame) -> Frame {
         if !self.worker {
             return frame;
@@ -4444,13 +4455,20 @@ impl<S: Store> End<S> {
         let Some(listed) = body.get("groups").filter(|listed| !listed.is_null()) else {
             return frame;
         };
-        let (mut dropped, mut shown) = (0, Vec::new());
+        let (mut dropped, mut peers) = (0, 0);
+        let (mut shown, mut others) = (Vec::new(), Vec::new());
         let mut uncounted = |said: &Value, why: Why| {
             dropped += 1;
-            if shown.len() < UNCOUNTED_SHOWN {
+            let among = if why == Why::Peers {
+                peers += 1;
+                &mut shown
+            } else {
+                &mut others
+            };
+            if among.len() < UNCOUNTED_SHOWN {
                 // As JSON writes it, so what kind of word it was
                 // shows; the log itself keeps it to one line.
-                shown.push(format!("{} ({})", cut(&said.to_string()), why.said()));
+                among.push(format!("{} ({})", cut(&said.to_string()), why.said()));
             }
         };
         let groups = if let Some(listed) = listed.as_array() {
@@ -4460,10 +4478,16 @@ impl<S: Store> End<S> {
             Vec::new()
         };
         body["groups"] = Value::from(groups);
-        if self.uncounted.rose(session, dropped) {
+        let [any, own] = &mut self.uncounted;
+        // Both are asked, so each keeps what it last said.
+        let rose = [any.rose(session, dropped), own.rose(session, peers)];
+        if rose.contains(&true) {
+            shown.extend(others);
+            shown.truncate(UNCOUNTED_SHOWN);
             said!(
                 "{} listed {dropped} groups for {session} that a worker's session can't \
-                 list, so they aren't kept: {}",
+                 list, {peers} of them a peer's own, so its presence is read without \
+                 them: {}",
                 self.other,
                 shown.join(", ")
             );

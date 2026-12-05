@@ -873,13 +873,23 @@ Three seams shape a link:
   session says (the worker socket, below): the first 64 of the
   mesh's shape, each of at most 128 bytes and none a peer's own or
   one under it, each as the mesh writes it and once; groups that
-  are no list are kept as none. That node cuts them so already, and
-  this end cuts them again, since a worker's node may be older than
-  the rule or not what it says it is, and a link carries a session
-  a group's words by the groups its presence lists. The log says
-  how many it left out, with the first three, each cut to 40
-  characters and with why, when that is more than it last said of
-  the session and it said nothing of it in the last minute.
+  are neither a list nor nothing are kept as none. That node cuts
+  them so already, and this end cuts them again, since a worker's
+  node may be older than the rule or not what it says it is, and a
+  link carries a session a group's words by the groups its presence
+  lists. A presence is cut as it is said from then on: a record an
+  earlier build kept stands as it was until its session is said
+  again, as each is when a link begins, and one never said again
+  stays out of reach and counts nowhere ten minutes on. The log
+  says how many groups it read a presence without, how many of
+  them a peer's own, and the first three, a peer's own first, each
+  cut to 40 characters and with why; the machine's own names and a
+  group listed twice are left out unsaid. It says so when that is
+  more than this link has said of the session and it said nothing
+  of it in the last minute, and counts a peer's own apart by the
+  same rule, so one listed after more of other words is still
+  said. It remembers the latest 64 sessions it said so of, from
+  when the link began.
   Nor is a reply to an ask it wasn't
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
