@@ -207,7 +207,8 @@ impl Memory {
 pub enum PutOff {
     /// Owed its ask a minute after this monotonic time, set half a minute
     /// before it was first put off, and asked once it's among the two
-    /// owed longest, whatever else goes unanswered.
+    /// owed longest, whatever else goes unanswered, or sooner while a
+    /// step has a wait to spare.
     Owed(f64),
     /// Asked since, and told of already.
     Told,

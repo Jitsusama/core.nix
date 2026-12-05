@@ -22,6 +22,14 @@ pub trait Freeze {
     /// Freezes `unit` where it stands, a scope a failed freeze left.
     fn freeze_in_place(&mut self, unit: &str) -> Result<(), String>;
     fn thaw(&mut self, unit: &str) -> Result<(), String>;
+    /// Whether the last call failed by the manager's own reply, as a
+    /// unit it no longer has or one still freezing is refused, which
+    /// came before its patience ran out; one that ran it out, or lost
+    /// the connection, may have waited it out. A stand-in says no.
+    #[must_use]
+    fn replied(&self) -> bool {
+        false
+    }
     fn frozen(&mut self, unit: &str) -> Result<bool, String>;
     /// The scopes the guard made that the manager still has, frozen or not.
     fn ours(&mut self) -> Result<Vec<String>, String>;
