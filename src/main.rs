@@ -321,7 +321,9 @@ enum Action {
     /// said, whether it is taken, refused or ended, the count it last
     /// moved at as `seq`, and for each unit it was told of, what moved
     /// and what the unit holds now. `--after` leaves out those that
-    /// haven't moved since a count read before. Answered only to the
+    /// haven't moved since a count read before, and `--wait` waits for
+    /// one to move, so a cell that waits needn't ask again and again.
+    /// Answered only to the
     /// session that is that cell: any other asker ends 77, as one asking
     /// where no node answers, or a node too old to, ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
@@ -1822,6 +1824,10 @@ struct SensedAsked {
     /// Only what moved after this count, a `seq` read before.
     #[arg(long, default_value_t = 0)]
     after: u64,
+    /// Waits up to this many seconds, an hour at most, for one to move
+    /// after that count, and prints nothing where none did.
+    #[arg(long, value_name = "SECONDS")]
+    wait: Option<u32>,
 }
 
 /// Prints what the node at `socket` holds for the cell asked of, a
@@ -1841,7 +1847,7 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
     let request = Request::Sensed {
         cell: asked.cell,
         after: asked.after,
-        wait: None,
+        wait: asked.wait,
     };
     match client.ask(&request)? {
         Ok(Response::Sensed(records)) => {

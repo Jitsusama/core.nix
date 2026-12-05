@@ -13982,6 +13982,22 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             take_turn(&shared, &session, lines, writing).await;
             return;
         }
+        if let Ok(Request::Sensed {
+            cell,
+            after,
+            wait: Some(wait),
+        }) = request
+        {
+            // A cell that waits says nothing more; anything it does
+            // send, or its hanging up, ends its wait.
+            tokio::select! {
+                sensed = shared.sensed_within(cell, after, wait) => {
+                    let _ = write(&mut writing, &sensed).await;
+                }
+                _ = lines.next_line() => {}
+            }
+            return;
+        }
         if let Ok(Request::Carry { machine, reopens }) = request {
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
