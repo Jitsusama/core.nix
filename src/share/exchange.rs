@@ -5948,10 +5948,16 @@ fn large_beside_marks(quest: &Quest, ledger: &Ledger, changed: &BTreeSet<String>
 
 /// What stands for when the carries beside the scratch file `key` were
 /// last written or started: the times `ledger` saw on their done files
-/// and marks, summed, so one withheld is judged again only once either
-/// is written.
+/// and marks, each folded in at its place among them, so one withheld
+/// is judged again only once either is written, and then even where
+/// two writes leave two of them at each other's times, which a sum
+/// would read as none.
 fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
     use crate::carry::through::DONE;
+    /// What each time before is multiplied by as the next is added, so
+    /// two times that change places fold to another value. Three or
+    /// more may still be put in an order that folds to the same.
+    const PLACE: u128 = 0x0100_0000_01b3;
     let Some((folder, _)) = key.rsplit_once('/') else {
         return 0;
     };
@@ -5962,7 +5968,9 @@ fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
         .take_while(|(key, _)| key.starts_with(&beside))
         .filter(|(key, _)| key.ends_with(DONE) || key.ends_with(STARTED))
         .filter_map(|(_, entry)| entry.seen)
-        .fold(0, |sum, seen| sum.wrapping_add(seen.modified))
+        .fold(0, |as_of: u128, seen| {
+            as_of.wrapping_mul(PLACE).wrapping_add(seen.modified)
+        })
 }
 
 /// What a link holds of a scratch file it withholds from a worker for
@@ -6032,18 +6040,29 @@ struct CarriedTree {
 
 /// The files the done file `done` of `quest` names beside it, or why it
 /// names none: it is longer than [`DONE_LARGEST`], can't be read or
-/// isn't a done file's JSON.
+/// isn't a done file's JSON. It is read as a start's mark is, opened
+/// without waiting and only where what was opened is a plain file that
+/// short ([`read_short`]): a pipe under a done file's name, or one
+/// grown since it was looked at, holds no read for a writer with the
+/// ledger held, and names nothing.
 fn names(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
     let unread = |error: io::Error| format!("can't be read ({error})");
-    match quest.seen_of(done).map_err(unread)? {
-        Some(seen) if seen.len > DONE_LARGEST => {
-            return Err(format!(
-                "is longer than the {DONE_LARGEST} bytes read of one"
-            ));
-        }
-        _ => {}
+    let seen = quest.seen_of(done).map_err(unread)?;
+    if seen.is_some_and(|seen| seen.len > DONE_LARGEST) {
+        return Err(format!(
+            "is longer than the {DONE_LARGEST} bytes read of one"
+        ));
     }
-    let read = quest.read(done).map_err(unread)?.unwrap_or_default();
+    // One that isn't here, or is reached through a link, reads as empty.
+    let read = match seen {
+        Some(_) => {
+            let path = quest.path_of(done).map_err(unread)?;
+            read_short(&path, DONE_LARGEST).ok_or_else(|| {
+                format!("isn't a plain file of {DONE_LARGEST} bytes or fewer as it is read")
+            })?
+        }
+        None => Vec::new(),
+    };
     let carried: Carried = serde_json::from_slice(&read).map_err(|error| {
         let error = crate::declared::controls_escaped(&error.to_string());
         format!("isn't a done file's JSON ({error})")
@@ -10842,6 +10861,91 @@ mod tests {
 
         let sent = sent.expect("the ask is answered, a pipe where the mark was");
         assert!(sent, "with the file, a pipe naming no machine");
+    }
+
+    // Left by that change: a mark is opened without waiting and read to
+    // a bound, but the done file beside it was still read by its name
+    // and whole, so a pipe put where one was held the read, the quest's
+    // ledger held with it, whenever the worker asked for a large file
+    // beside it. A done file is read as a mark is, so a pipe names none.
+    #[test]
+    fn a_pipe_put_where_a_done_file_was_holds_no_ask() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        let handover = handover.join("skiff");
+        fs::create_dir_all(&handover).expect("made");
+        let bundle = fs::File::create(handover.join("away.bundle")).expect("made");
+        bundle.set_len(WORKER_LARGEST + 1).expect("sized");
+        let says = r#"{"session":"away","trees":[{"bundle":"away.bundle"}]}"#;
+        let done = handover.join("away.done.json");
+        fs::write(&done, says).expect("written");
+        // Long enough past to stand as read.
+        let long_since = std::time::SystemTime::now() - Duration::from_secs(3600);
+        let file = fs::File::options().write(true).open(&done).expect("opened");
+        file.set_modified(long_since).expect("timed");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let key = format!("scratch/{HANDOVER}/skiff/away.bundle");
+
+        let (looked, said) = std::sync::mpsc::channel();
+        let (put, piped) = std::sync::mpsc::channel::<()>();
+        let (answered, sent) = std::sync::mpsc::channel();
+        let file = key.clone();
+        std::thread::spawn(move || {
+            let mut near = skiff.exchange(&tern).for_worker();
+            let _ = looked.send(holds_said(&mut near));
+            let _ = piped.recv();
+            let asked = near.hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file,
+                at: Some(0),
+            });
+            let _ = answered.send(asked.is_ok_and(|says| matches!(says[..], [Say::Piece { .. }])));
+        });
+        let said = said.recv().expect("the look ends");
+        assert!(
+            said.contains(&key),
+            "a carry yet to start names its bundle: {said:?}"
+        );
+        fs::remove_file(&done).expect("the done file is taken away");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&done)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "mkfifo made no pipe: {made}");
+        put.send(()).expect("the link is told");
+        let sent = sent.recv_timeout(Duration::from_secs(20));
+        // An ask held at the pipe is let go, so the test ends either way.
+        let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+        drop(rustix::fs::open(&done, flags, rustix::fs::Mode::empty()));
+
+        let sent = sent.expect("the ask is answered, a pipe where the done file was");
+        assert!(!sent, "with no file, a pipe naming none beside it");
+    }
+
+    // Left by that change too: when the carries beside a withheld file
+    // were last written or started stood as the sum of the times seen,
+    // so two writes that left a done file and a mark at each other's
+    // times read as none, and the file was not judged again.
+    #[test]
+    fn carries_written_to_each_others_times_are_told_from_those_before() {
+        let as_of = |done: u128, mark: u128| {
+            let seen = |modified| Entry {
+                hash: Some("held".to_owned()),
+                seen: Some(crate::share::ledger::Seen { len: 1, modified }),
+                ..Entry::default()
+            };
+            let beside = format!("scratch/{HANDOVER}/skiff");
+            let mut ledger = Ledger::default();
+            let files = &mut ledger.files;
+            files.insert(format!("{beside}/away.done.json"), seen(done));
+            files.insert(format!("{beside}/away.started"), seen(mark));
+            carries_as_of(&ledger, &format!("{beside}/away.bundle"))
+        };
+        assert_ne!(as_of(1, 2), as_of(2, 1), "each at the other's time");
+        assert_eq!(as_of(1, 2), as_of(1, 2), "and the same carries as the same");
     }
 
     #[test]
