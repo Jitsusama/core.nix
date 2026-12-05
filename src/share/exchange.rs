@@ -589,6 +589,13 @@ const MOST_NESTED: usize = 16;
 /// worker to write as well as read ([`Places::give_to_write`]).
 const WRITES: &[u8] = b"write\n";
 
+/// How many files of a worker's may be staged here in pieces before
+/// each no ask awaits now is dropped ([`Exchange::room_for`]): two
+/// quests' turns of what it wrote. A crossing that ended unfinished
+/// leaves its pieces until the link is made again, so without a bound a
+/// worker that never finishes one could fill this machine's disk.
+const WORKER_CROSSINGS: usize = 16;
+
 /// What became of a quest a worker began ([`Places::begin_for`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Begun {
@@ -1174,6 +1181,10 @@ enum Above {
 struct Theirs {
     /// Every one.
     quests: BTreeSet<String>,
+    /// Those it names whose files this end asks it for: every one, or
+    /// of a worker's, none of which is kept as one it shares, each it
+    /// was given to write.
+    written: BTreeSet<String>,
     /// Those that have ended there.
     ended: BTreeSet<String>,
     /// Those it shares only as quests above others.
@@ -1513,13 +1524,15 @@ impl Exchange {
         for (key, theirs) in files {
             let file = (id.to_owned(), key.clone());
             // Said again, it is judged again, so one queued under what
-            // it was isn't asked where it no longer would be.
+            // it was isn't asked where it no longer would be, nor one
+            // whose ask lapsed waited on where nothing of it is to come.
             if let Some(queued) = self.to_want.get_mut(id) {
                 queued.remove(key);
             }
             if let Some(long) = self.long.get_mut(id) {
                 long.remove(key);
             }
+            let lapsed = self.unanswered.remove(&file);
             // Only a file that crosses is asked, so no name a worker says
             // reaches past the quest's own, nor what is beside its copy.
             let Some(shared) =
@@ -1529,9 +1542,15 @@ impl Exchange {
             };
             // One under what isn't a hash holds nothing any node writes.
             if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
-                || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
             {
+                continue;
+            }
+            // One doubted is waited on as it was, though not asked.
+            if self.is_untrue(&file, theirs) {
+                if lapsed {
+                    self.unanswered.insert(file);
+                }
                 continue;
             }
             // One only behind is never asked for: where its version
@@ -1562,6 +1581,11 @@ impl Exchange {
             if beside_it || self.stands_yet(&file, theirs, &ledger) {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
+            }
+            // Still to come, one whose ask lapsed is waited on as it was,
+            // and a late piece of it taken as one asked for.
+            if lapsed {
+                self.unanswered.insert(file.clone());
             }
             let queued = self.to_want.get(id).map_or(0, BTreeSet::len);
             if queued >= most && !self.wanted.contains_key(&file) {
@@ -1676,7 +1700,8 @@ impl Exchange {
     /// should that ask lapse with nothing staged of the file, it is asked
     /// again in its turn ([`Self::ask_in_turn`]), as its answer may have
     /// been refused, where one whose pieces cross under the hash said
-    /// keeps them for a late piece to go on from.
+    /// keeps them for a late piece to go on from, until they are dropped
+    /// to make room ([`Self::room_for`]) and it is asked again as well.
     /// Said under another hash than its pieces cross under, it changed
     /// there since, and the pieces of what it was would go astray and
     /// leave it never asked again: it is asked again from its start, in
@@ -2114,6 +2139,9 @@ impl Exchange {
             self.gate_off_its_hash(id, key);
             return Vec::new();
         };
+        if at == 0 {
+            self.room_for(id, key, hash);
+        }
         match self.pieces.stage(id, key, hash, at, len, &body) {
             Ok(Staged::More(next)) => vec![Say::Want {
                 quest: id.to_owned(),
@@ -3525,14 +3553,16 @@ impl Exchange {
         mut ended: BTreeSet<String>,
         mut above: BTreeSet<String>,
     ) -> Theirs {
+        let written: BTreeSet<String> =
+            quests.iter().filter(|id| self.takes(id)).cloned().collect();
         // A worker shares nothing in its own right, not even a quest it
         // was given to write, so none of its scratch, clones or runs
         // reaches this machine's.
-        let taken: BTreeSet<String> = quests
-            .iter()
-            .filter(|id| self.takes(id) && !self.worker)
-            .cloned()
-            .collect();
+        let taken = if self.worker {
+            BTreeSet::new()
+        } else {
+            written.clone()
+        };
         quests.retain(|id| taken.contains(id));
         scratch.retain(|id, _| taken.contains(id));
         clones.retain(|id, _| taken.contains(id));
@@ -3540,6 +3570,7 @@ impl Exchange {
         above.retain(|id| taken.contains(id));
         Theirs {
             quests: quests.into_iter().collect(),
+            written,
             ended,
             above,
             scratch,
@@ -3922,13 +3953,18 @@ impl Exchange {
         let named = self.theirs.as_ref().map(|theirs| &theirs.quests);
         self.held_back
             .retain(|quest, _| named.is_some_and(|named| named.contains(quest)));
-        // Nor is anything asked of one any longer: the other end answers
-        // no ask of a quest it doesn't share, so each would lapse and the
-        // next be asked, for as long as the link stands.
         if let Some(named) = named {
             self.refused.retain(|quest| named.contains(quest));
             self.refused_holds.retain(|quest, _| named.contains(quest));
             self.stopped_holds.retain(|quest, _| named.contains(quest));
+        }
+        // Nor is anything asked of one any longer: the other end answers
+        // no ask of a quest it doesn't share, so each would lapse and the
+        // next be asked, for as long as the link stands. What is asked of
+        // a quest it names still stands, a worker's given it to write
+        // among them, or its saying what it shares again, as it does
+        // each time that changes, would let go all still to come of each.
+        if let Some(named) = self.theirs.as_ref().map(|theirs| &theirs.written) {
             self.owed
                 .retain(|say| say.quest().is_none_or(|quest| named.contains(quest)));
             self.to_want.retain(|quest, _| named.contains(quest));
@@ -4443,7 +4479,8 @@ impl Exchange {
     /// other ask in that time either, and asks for the next of each
     /// quest's in its place. One given up is still waited on, and asked
     /// again only as the other end next says it holds it, as an ask
-    /// unanswered always was.
+    /// unanswered always was, or as its pieces are dropped to make room
+    /// ([`Self::room_for`]).
     fn ask_in_turn(&mut self) -> Vec<Say> {
         self.ask_in_turn_at(Instant::now())
     }
@@ -4700,6 +4737,68 @@ impl Exchange {
             .sum()
     }
 
+    /// Makes room for file `key` of quest `id` to begin crossing from the
+    /// other end, a worker, under `hash`. A worker names the hash each
+    /// piece is staged under, so what was staged of the file under
+    /// another goes. And with [`WORKER_CROSSINGS`] other files staged,
+    /// each that no ask awaits now goes too: what a quest stopped, a
+    /// writing taken back, a gate's file refused or an ask lapsed left.
+    /// So a worker's pieces fill no more of this disk than sixteen
+    /// files, or as many as this machine asks of it at once. An ask
+    /// lapsed whose pieces go so is made again from its start in its
+    /// turn, as no late piece follows what is gone, whether or not each
+    /// went. Room that can't be made is said, and the file begins all
+    /// the same: one this machine asks for is never turned away.
+    fn room_for(&mut self, id: &str, key: &str, hash: &str) {
+        let failed = |error: io::Error| {
+            said!(
+                "making room for the pieces of {} of {}: {error}",
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+            );
+        };
+        let others = match self.pieces.begin(id, key, hash) {
+            Ok(others) if others >= WORKER_CROSSINGS => others,
+            Ok(_) => return,
+            Err(error) => return failed(error),
+        };
+        let begun = (id.to_owned(), key.to_owned());
+        let asked = self.wanted.keys().chain(self.gate_wanted.keys());
+        let asked: BTreeSet<String> = asked
+            .chain([&begun])
+            .map(|(quest, key)| Pieces::name_of(quest, key))
+            .collect();
+        // Unread, none is known to be staged, so none is asked again
+        // here: each waits for its other end's word, as one lapsed does.
+        let staged = self.pieces.files().unwrap_or_else(|error| {
+            failed(error);
+            BTreeSet::new()
+        });
+        let lapsed: Vec<(String, String)> = self
+            .unanswered
+            .iter()
+            .filter(|file| **file != begun)
+            .filter(|(quest, key)| staged.contains(&Pieces::name_of(quest, key)))
+            .cloned()
+            .collect();
+        let dropped = self.pieces.keep_only(&asked);
+        let again = lapsed.len();
+        for file in lapsed {
+            self.unanswered.remove(&file);
+            self.to_want.entry(file.0).or_default().insert(file.1);
+        }
+        match dropped {
+            Ok(0) => {}
+            Ok(dropped) => said!(
+                "{}, a worker, had {others} files staged here in pieces as another began, \
+                 so the {dropped} of them that no ask awaited were dropped, and the \
+                 {again} whose asks had lapsed are asked again from their start",
+                self.other
+            ),
+            Err(error) => failed(error),
+        }
+    }
+
     /// Stages a piece of a file the other end sent, asking for the next,
     /// and takes the file as a whole one once it is whole.
     fn piece(
@@ -4743,6 +4842,9 @@ impl Exchange {
         let body = STANDARD
             .decode(body)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        if at == 0 && self.worker {
+            self.room_for(id, key, hash);
+        }
         match self.pieces.stage(id, key, hash, at, len, &body)? {
             Staged::More(next) => {
                 // The next piece is asked in the same turn as the first,
@@ -5471,15 +5573,32 @@ impl Exchange {
     /// of `len` bytes, is one this end may stage: only a file of the
     /// record it asked for ([`Self::written_by_worker`]), and no larger
     /// than [`WORKER_LARGEST`], so a worker can fill none of this
-    /// machine's disk with what it wasn't asked for.
+    /// machine's disk with what it wasn't asked for. One whose ask waits
+    /// its turn, as a lapsed ask put back does, isn't taken either, and
+    /// is said as that rather than as unasked: it is asked from its
+    /// start in its turn, and what comes before then follows nothing.
     fn worker_sends(&self, id: &str, key: &str, len: u64) -> bool {
         let file = (id.to_owned(), key.to_owned());
         let asked = self.wanted.contains_key(&file) || self.unanswered.contains(&file);
-        if asked
-            && len <= WORKER_LARGEST
-            && shared_of(key).is_some_and(|shared| worker_writes(&shared))
-        {
+        let may =
+            len <= WORKER_LARGEST && shared_of(key).is_some_and(|shared| worker_writes(&shared));
+        if asked && may {
             return true;
+        }
+        if may
+            && self
+                .to_want
+                .get(id)
+                .is_some_and(|queued| queued.contains(key))
+        {
+            said!(
+                "{}, a worker, sent {} of {} while its ask waits its turn, so it isn't \
+                 taken, and is asked for from its start in its turn",
+                self.other,
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+            );
+            return false;
         }
         said!(
             "{}, a worker, sent {} of {} unasked or larger than {WORKER_LARGEST} bytes, so \
@@ -11711,6 +11830,95 @@ mod tests {
         );
     }
 
+    // Council 000022 on the room-made quest: a worker says `Shares` again
+    // whenever what it shares changes, as when a second lane on a room
+    // makes a quest, and this end then let go every ask it had made of
+    // that worker and every file still in its turn, so a quest of more
+    // than eight files stayed here in part until the link was made again.
+    #[test]
+    fn a_worker_saying_its_shares_again_loses_no_file_asked_of_it() {
+        const FIRST: &str = "QEST-20261015-TERNQS";
+        const SECOND: &str = "QEST-20261015-TERNQT";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let more = |nth: usize| format!("plans/PLAN-20261204-MORE{nth:02}.md");
+        shared(&tern, FIRST, "# The first\n");
+        for nth in 0..12 {
+            put(
+                &tern.places.quests,
+                &format!("{FIRST}/{}", more(nth)),
+                "# More\n",
+            );
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let hear = |end: &mut Exchange, says: Vec<Say>| -> Vec<Say> {
+            let heard = says.into_iter().map(|say| end.hear(say).expect("heard"));
+            heard.flatten().collect()
+        };
+        far.watch.hear_anything();
+        let said = far.look().expect("the worker looks");
+        // Asked for, eight at once and the rest in their turn, and none
+        // answered yet.
+        let mut to_far = hear(&mut near, said);
+        assert!(!to_far.is_empty(), "the first is asked for");
+
+        shared(&tern, SECOND, "# The second\n");
+        far.watch.hear_anything();
+        let again = far.look().expect("the worker looks again");
+        assert!(
+            again.iter().any(|say| matches!(say, Say::Shares { .. })),
+            "it says what it shares again"
+        );
+        to_far.extend(hear(&mut near, again));
+        for _ in 0..40 {
+            if to_far.is_empty() {
+                break;
+            }
+            let to_near = hear(&mut far, std::mem::take(&mut to_far));
+            to_far = hear(&mut near, to_near);
+        }
+
+        let landed = |quest: &str, path: &str| skiff.places.quests.join(quest).join(path).exists();
+        assert_eq!(
+            (0..12).filter(|nth| landed(FIRST, &more(*nth))).count(),
+            12,
+            "each file asked of the first, and each in its turn, still comes"
+        );
+        assert!(
+            landed(FIRST, "README.md") && landed(SECOND, "README.md"),
+            "as does the second"
+        );
+    }
+
+    // The Mac's round on that change, 5 December: what is asked of a
+    // worker now stands as it says what it shares again, and a file
+    // whose ask had lapsed stood with it after the worker said it
+    // deleted, waited on until the link was made again, so a machine
+    // leaving was held for a file there was none of.
+    #[test]
+    fn a_lapsed_ask_of_a_file_the_worker_then_deletes_is_waited_on_no_more() {
+        const NOTES: &str = "record/attachments/notes.md";
+        let (_skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let named = BTreeMap::from([(NOTES.to_owned(), terns("tern's\n", 1))]);
+        let wants = near.written_by_worker(QUEST, &named);
+        assert_eq!(asked(&wants), [(QUEST, NOTES)], "the file is asked for");
+        near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(near.waiting(), 1, "its ask lapsed, it is waited on still");
+
+        let deleted = State {
+            hash: None,
+            version: terns("", 2).version,
+        };
+        near.written_by_worker(QUEST, &BTreeMap::from([(NOTES.to_owned(), deleted)]));
+
+        assert_eq!(
+            near.waiting(),
+            0,
+            "said deleted, there is nothing of it to wait on"
+        );
+    }
+
     // A quest this machine knows is none a worker began: one another
     // worker began, one whose record is here unshared, one this machine
     // stopped sharing, and one that worker began before that was taken
@@ -14321,6 +14529,182 @@ mod tests {
             near.waiting(),
             0,
             "nor is one asked with none queued behind it waited on"
+        );
+    }
+
+    // 259FDF08 4775517a, on council 000013's F14 and F16: a worker asked
+    // for one file could send first pieces of it under any number of
+    // hashes, each staged as a file of its own until the link was made
+    // again, so a room could fill this machine's disk. A first piece
+    // under another hash takes the place of what was staged of its file.
+    // And what a crossing that ended unfinished left stayed too, so with
+    // sixteen files staged, each that no ask awaits goes as the next
+    // begins. One this machine asks for now is never turned away: the
+    // council on the first cut found an honest worker's files lost for
+    // the link by a bound that refused them.
+    #[test]
+    fn a_workers_pieces_fill_no_more_of_this_disk_than_their_bound() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let quests = [QUEST, "QEST-20261204-PIECE1", "QEST-20261204-PIECE2"];
+        for quest in quests {
+            shared(&skiff, quest, "# Given\n");
+            skiff
+                .places
+                .give_to_write("tern", quest)
+                .expect("the quest given to write");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let staged = || {
+            fs::read_dir(skiff.places.state.join("pieces").join("tern")).map_or(0, Iterator::count)
+        };
+        let piece = usize::try_from(PIECE).expect("a piece fits");
+        let sent = |near: &mut Exchange, quest: &str, key: &str, (fill, at): (u8, usize)| {
+            let body = vec![fill; 2 * piece];
+            near.hear(Say::Piece {
+                quest: quest.to_owned(),
+                file: key.to_owned(),
+                state: holding(&body),
+                at: u64::try_from(at).expect("fits"),
+                len: 2 * PIECE,
+                body: STANDARD.encode(&body[at..at + piece]),
+                mode: None,
+            })
+            .expect("skiff hears a piece")
+        };
+        let first = |near: &mut Exchange, quest: &str, key: &str, fill: u8| {
+            sent(near, quest, key, (fill, 0));
+        };
+        let name = |nth: usize| format!("record/attachments/large-{nth}.bin");
+        for quest in quests {
+            let files = (0..ASKED_AT_ONCE)
+                .map(|nth| (name(nth), holding(&vec![b'0'; 2 * piece])))
+                .collect();
+            let quest = quest.to_owned();
+            near.hear(Say::Holds { quest, files })
+                .expect("skiff hears what tern holds");
+        }
+
+        for fill in b'0'..b'5' {
+            first(&mut near, QUEST, &name(0), fill);
+        }
+        assert_eq!(
+            staged(),
+            1,
+            "one asked file is staged under one hash at a time"
+        );
+        sent(&mut near, QUEST, &name(0), (b'4', piece));
+        let taken = skiff
+            .places
+            .quests
+            .join(QUEST)
+            .join("attachments/large-0.bin");
+        assert_eq!(
+            fs::read(taken).ok(),
+            Some(vec![b'4'; 2 * piece]),
+            "and it is the last begun that goes on, and is taken whole"
+        );
+
+        for quest in quests {
+            for nth in 0..ASKED_AT_ONCE {
+                first(&mut near, quest, &name(nth), b'0');
+            }
+        }
+        assert_eq!(
+            staged(),
+            23,
+            "each file asked now is staged, past sixteen as they are"
+        );
+        let later = Instant::now() + ANSWERED_WITHIN;
+        assert!(near.ask_in_turn_at(later).is_empty(), "each ask lapses");
+        assert_eq!(staged(), 23, "its pieces kept for a late one to go on from");
+
+        // The worker writes another, which is asked, and begins.
+        let before = crate::lines::said().len();
+        let quest = QUEST.to_owned();
+        let files = BTreeMap::from([(name(8), holding(&vec![b'0'; 2 * piece]))]);
+        near.hear(Say::Holds { quest, files })
+            .expect("skiff hears what tern holds");
+        first(&mut near, QUEST, &name(8), b'0');
+        assert_eq!(
+            staged(),
+            1,
+            "with sixteen staged, each that no ask awaits goes as the next begins"
+        );
+        let said = crate::lines::said()[before..].join("\n");
+        assert!(
+            said.contains("tern, a worker, had 23 files staged here in pieces"),
+            "which is said: {said}"
+        );
+        let again = near.ask_in_turn_at(Instant::now());
+        let from_start = |say: &&Say| matches!(say, Say::Want { at: Some(0), .. });
+        assert_eq!(
+            again.iter().filter(from_start).count(),
+            23,
+            "and each lapsed ask whose pieces went is made again from its start: {again:?}"
+        );
+    }
+
+    // Council on #901: a file whose lapsed ask is put back to wait its
+    // turn, by a late first piece that found none free or by the room
+    // made for another, is neither asked nor unanswered, so each late
+    // piece of it after was said as sent unasked, of a worker that sent
+    // only what it was asked for. It is said as what it is.
+    #[test]
+    fn a_late_piece_of_an_ask_waiting_its_turn_again_isnt_said_as_unasked() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let piece = usize::try_from(PIECE).expect("a piece fits");
+        let body = vec![b'0'; 2 * piece];
+        let name = |nth: usize| format!("record/attachments/late-{nth}.bin");
+        let files = (0..2 * ASKED_AT_ONCE)
+            .map(|nth| (name(nth), holding(&body)))
+            .collect();
+        let quest = QUEST.to_owned();
+        near.hear(Say::Holds { quest, files })
+            .expect("skiff hears what tern holds");
+        // The first eight asks lapse, the first of them late-0's, and
+        // the other eight take their turns.
+        let next = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(next.len(), ASKED_AT_ONCE, "the rest are asked: {next:?}");
+        let sent = |near: &mut Exchange, at: usize| {
+            near.hear(Say::Piece {
+                quest: QUEST.to_owned(),
+                file: name(0),
+                state: holding(&body),
+                at: u64::try_from(at).expect("fits"),
+                len: 2 * PIECE,
+                body: STANDARD.encode(&body[at..at + piece]),
+                mode: None,
+            })
+            .expect("skiff hears a piece")
+        };
+        let before = crate::lines::said().len();
+        assert!(sent(&mut near, 0).is_empty(), "no turn free, it waits");
+        assert!(sent(&mut near, piece).is_empty(), "its next isn't taken");
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            !said.iter().any(|line| line.contains("unasked")),
+            "a piece of a file asked for is never said as unasked: {said:?}"
+        );
+        assert!(
+            said.iter()
+                .any(|line| line.contains("late-0.bin") && line.contains("waits its turn")),
+            "but as one whose ask waits its turn: {said:?}"
+        );
+        let again = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            matches!(
+                &again[..],
+                [Say::Want { file, at: Some(0), .. }] if *file == name(0)
+            ),
+            "and it is asked again from its start in its turn: {again:?}"
         );
     }
 

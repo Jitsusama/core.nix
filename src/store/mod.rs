@@ -185,10 +185,14 @@ pub struct Reading {
     /// may stand as it did. A reading is short where the folder, its
     /// listing or the look at a file failed, or where a file still
     /// there wasn't read for a cause that may pass with nothing about
-    /// it changed, such as a want of descriptors. A file gone, one
-    /// refused for what it is and one this account may not open leave
-    /// it whole: each is read as no presence, the last two until the
-    /// file changes.
+    /// it changed, such as a want of descriptors. A file gone and one
+    /// refused for what it is leave it whole, each read as no presence,
+    /// the second until its file changes. So does a file this account
+    /// may not open, and one that alone has gone unread for half a
+    /// minute: either is read as no presence, and tried again as its
+    /// file changes or at the first reading made half a minute on.
+    /// Files unread together, and one that can't be looked at, keep
+    /// readings short for as long as they stay so.
     pub whole: bool,
 }
 
