@@ -99,7 +99,7 @@ impl Guard {
             tried: BTreeSet::new(),
             stale_listing: false,
             refused: BTreeSet::new(),
-            revived: BTreeSet::new(),
+            revived: BTreeMap::new(),
             holding: None,
             owners_at: None,
             produced: Vec::new(),

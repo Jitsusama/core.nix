@@ -360,8 +360,13 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
 /// is green, with the round running beside them and its findings landing as
 /// the next change, so an unread head is told, not held. A head moving
 /// flake.lock to pins not vouched for as ours is held, since what it
-/// brings in nobody of ours wrote, and the `Err` says why.
+/// brings in nobody of ours wrote, and the `Err` says why. So is one a
+/// round left a critical finding for, which its owner decides before the
+/// merge (`earlier/critical.rs`): asked first, on each way to a merge.
 fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String> {
+    if let Some(said) = earlier::critical::held(commit) {
+        return Err(said);
+    }
     let judged = earlier::same::read_by_a_round(commit, main, files);
     if let Some(told) = earlier::same::beside(judged)? {
         eprintln!("merge-net: {told}");
@@ -545,14 +550,8 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             );
         }
         ready::Before::Unchecked => eprintln!(
-            "merge-net: no changed-checks run that built what it named passed at {}, or at \
-             an earlier commit of the same change; run changed-checks there, committed so \
-             it's sent, and merge again. Where another machine ran it, copy that machine's \
-             record of the commit (passed/COMMIT in nix-offload's state folder) into {}, \
-             making the folder, ask merge-net needs here, which reads what that run named, \
-             and merge again",
-            short(commit),
-            ready::passes::brought(&State::from_env().root, commit).display()
+            "merge-net: {}",
+            ready::passes::ungated(&State::from_env().root, commit)
         ),
     }
     Ok(ExitCode::FAILURE)

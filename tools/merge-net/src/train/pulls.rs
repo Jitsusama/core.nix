@@ -314,6 +314,24 @@ pub fn drafted(branch: &str) -> Option<String> {
     pull.draft.then(|| refused_as_draft(&pull))
 }
 
+/// The repository and number of the open pull request `branch` is, or,
+/// from a tree on no branch or on one with none, the one `commit` heads:
+/// what a review round's findings are kept by (`earlier/critical.rs`).
+/// None when there is none; `Err` when GitHub can't say.
+pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, String> {
+    let slug = slug_of(&crate::git(&["remote", "get-url", "origin"])?);
+    let of_branch = if branch.is_empty() {
+        None
+    } else {
+        pull_of(&slug, branch)?
+    };
+    let pull = match of_branch {
+        Some(pull) => Some(pull),
+        None => pull_at(&slug, commit)?,
+    };
+    Ok(pull.map(|pull| (slug, pull.number)))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
