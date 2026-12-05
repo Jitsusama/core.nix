@@ -1022,11 +1022,23 @@ Three seams shape a link:
   link that finds more than it holds takes the newest 64 while
   this node's log names the rest. One no link of the worker's
   comes for in its own time is let go then, and this
-  node's log names it. A home node that stops, or that ends the link
-  itself as when its line leaves the links file, keeps none of
-  it, so the worker says again over the next link only what it sent
-  in the minute before it was last heard, and one that had waited
-  longer is lost. One whose name a session elsewhere has taken since it came
+  node's log names it. A home node that ends the link itself, as
+  when its line leaves the links file, keeps what waits as a link
+  that drops does, for a line put back. As it lets go a machine it
+  made, no link comes for what waited, so that goes with the
+  machine, named in this node's log, and a machine made under that
+  name after takes none of it up. Where one was made under that
+  name already and stands, what waited through the link the node
+  ends as it lets the old one go still goes with it, and what its
+  links left before stays for its time, kept by the name alone, so
+  the newer machine's link may take that up. What is kept is in the
+  node's
+  memory, as the line
+  that names it says: a home node that stops keeps none of it, so
+  the worker says again over the next link only what it sent in the
+  minute before it was last heard, and one that had waited longer
+  is lost. One whose name a session elsewhere has taken since it
+  came
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that
   presence, its refusal is then told. Where none is so kept within
