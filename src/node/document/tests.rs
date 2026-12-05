@@ -727,15 +727,20 @@ fn a_reason_to_keep_a_document_that_a_reader_doesnt_know_is_read_as_kept() {
 
 #[tokio::test]
 async fn a_document_is_read_in_its_turn_and_an_ask_that_finds_none_is_told_to_ask_again() {
-    let (_dir, mut documents) = hovering();
-    documents.patience = Duration::from_millis(50);
-    let documents = Arc::new(documents);
+    let (_dir, documents) = hovering();
+    let mut documents = Arc::new(documents);
+    // The first ask makes the index's first look on a thread begun for
+    // it, so it is given the patience a node gives, not the test's.
+    let plan = Some(PLAN.to_owned());
+    let first = Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), plan);
+    let sent = first.await.expect("its plan");
+    assert_eq!(sent.document, Some(Document::Said(HOVERS.to_owned())));
+    let alone = Arc::get_mut(&mut documents).expect("the read let go of them");
+    alone.patience = Duration::from_millis(50);
     let ask = |asker: &str| {
         let plan = Some(PLAN.to_owned());
         Arc::clone(&documents).asked(asker.to_owned(), KESTRL.to_owned(), plan)
     };
-    let sent = ask("tern").await.expect("its plan");
-    assert_eq!(sent.document, Some(Document::Said(HOVERS.to_owned())));
     // A store that stopped answering holds every turn it was given.
     let turns = Arc::clone(&documents.reading);
     let held = turns

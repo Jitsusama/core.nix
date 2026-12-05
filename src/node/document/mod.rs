@@ -774,3 +774,10 @@ impl<S: Store> Shared<S> {
             .await
     }
 }
+
+/// Whether the quest `quest` in `store` keeps its documents home, as a
+/// link is to ask before it answers for a quest: none does yet.
+#[cfg(test)]
+pub(crate) const fn kept_home(_store: &Path, _quest: &str) -> bool {
+    false
+}
