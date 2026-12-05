@@ -124,10 +124,15 @@ pub fn failed(words: &str) -> bool {
         .is_some_and(|line| line.starts_with(FAILED))
 }
 
-/// The gate a change runs by hand, which the run again is.
-fn gate() -> Command {
+/// The gate a change runs by hand, which the run again and the train's
+/// candidate are, asking to wait for its turn on a machine that builds
+/// for itself: no session reads this gate's words to take it elsewhere,
+/// so nix-offload holds it in line, where a gate run by hand is turned
+/// away at once.
+pub fn gate() -> Command {
     let mut gate = Command::new("nix-offload");
-    gate.args(["there", "--lent-only", "--changed"]);
+    gate.args(["there", "--lent-only", "--changed"])
+        .env("NIX_OFFLOAD_WAITS_HERE", "1");
     gate
 }
 
@@ -485,6 +490,24 @@ mod tests {
             words,
             ["nix-offload", "there", "--lent-only", "--changed"],
             "the run again wasn't the gate a change runs by hand"
+        );
+        // #8091's second round, F38 and F57: nix-offload read who waits
+        // for a turn from `--lent-only`, which a fenced session's gate
+        // carries too. The train's gate and this one ask by a mark of
+        // their own, since no session reads their words to move them.
+        let asks: Vec<(String, Option<String>)> = gate
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            asks,
+            [("NIX_OFFLOAD_WAITS_HERE".to_owned(), Some("1".to_owned()))],
+            "the gate didn't ask to wait for its turn where it runs, and for that alone"
         );
     }
 

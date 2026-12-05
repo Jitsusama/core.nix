@@ -123,8 +123,11 @@ filled them was runs that told nobody anything new.
   (`NIX_OFFLOAD_WAITS_HERE_LONGEST`, in seconds) it ends 75 too,
   naming them, so four runs that hang don't stall the train unheard.
   `--lent-only` alone doesn't wait, as it did until 5 December: a
-  fenced session's gate carries it too, and is told where to go. What
-  changed-checks
+  fenced session's gate carries it too, and is told where to go.
+  `there --takes` ends with `builds-itself` on such a machine, so
+  changed-checks, turned away there, says nothing was run and leaves
+  nix-offload's word on where to take it standing, where it once said
+  to run it here. What changed-checks
   keeps of each run's time joins the runs brought home from builders,
   for the daily read. A run it starts ends with it, however it ends,
   and takes its checkout with it.

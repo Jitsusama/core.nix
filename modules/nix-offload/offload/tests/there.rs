@@ -4124,18 +4124,33 @@ fn a_tree_goes_as_its_index_holds_it_new_files_included_and_untracked_ones_left(
 
 #[test]
 fn it_says_what_it_takes_a_word_a_line() {
-    let said = Command::new(env!("CARGO_BIN_EXE_nix-offload"))
-        .args(["there", "--takes"])
-        .output()
-        .unwrap();
-    assert_eq!(said.status.code(), Some(0));
+    // The machine's own folder is one of the test's, since the machine
+    // running the tests may build for itself, as a gate room does.
+    let config = tempfile::tempdir().unwrap();
+    let takes = || {
+        let said = Command::new(env!("CARGO_BIN_EXE_nix-offload"))
+            .args(["there", "--takes"])
+            .env("XDG_CONFIG_HOME", config.path())
+            .output()
+            .unwrap();
+        assert_eq!(said.status.code(), Some(0), "{said:?}");
+        String::from_utf8_lossy(&said.stdout).into_owned()
+    };
+    let every = concat!(
+        "tree\napply\nout\nwants\nfolder\nchanged\nhere\n",
+        "here-when-idle\nprint\nderivation\noutlive\nbulk\nnever-ask\nfirst\nrun\n",
+        "lent-only\n"
+    );
+    assert_eq!(takes(), every);
+    // #8091's second round, F42 and F63: changed-checks told a run this
+    // machine turned away that `--here` runs it, having no way to know
+    // the machine builds for itself. It's said here, last.
+    fs::create_dir_all(config.path().join("nix-offload")).unwrap();
+    fs::write(config.path().join("nix-offload/builds-itself"), "").unwrap();
     assert_eq!(
-        String::from_utf8_lossy(&said.stdout),
-        concat!(
-            "tree\napply\nout\nwants\nfolder\nchanged\nhere\n",
-            "here-when-idle\nprint\nderivation\noutlive\nbulk\nnever-ask\nfirst\nrun\n",
-            "lent-only\n"
-        )
+        takes(),
+        format!("{every}builds-itself\n"),
+        "a machine that builds for itself didn't say so"
     );
 }
 

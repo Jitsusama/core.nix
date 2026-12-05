@@ -1634,3 +1634,42 @@ fn a_pause_file_holds_the_train_as_it_holds_the_watch() {
     assert!(held.from.is_none(), "a pause file is no session's hold");
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn the_trains_gate_waits_for_its_turn_where_it_runs() {
+    // #8091's second round, F38 and F57: a candidate's gate on a machine
+    // that builds for itself was told from a session's by `--lent-only`,
+    // which both carry. The train's asks by the mark the run again sets.
+    let gate = gate_in(Path::new("/a/candidate"));
+    let words: Vec<_> = std::iter::once(gate.get_program())
+        .chain(gate.get_args())
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        words,
+        ["nix-offload", "there", "--lent-only", "--changed"],
+        "the train's gate wasn't the gate a change runs by hand"
+    );
+    assert_eq!(
+        gate.get_current_dir(),
+        Some(Path::new("/a/candidate")),
+        "the train's gate didn't run in the candidate's checkout"
+    );
+    let asks: Vec<(String, Option<String>)> = gate
+        .get_envs()
+        .map(|(name, value)| {
+            (
+                name.to_string_lossy().into_owned(),
+                value.map(|value| value.to_string_lossy().into_owned()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        asks,
+        [
+            ("NIX_OFFLOAD_WAITS_HERE".to_owned(), Some("1".to_owned())),
+            ("SSH_AUTH_SOCK".to_owned(), None),
+        ],
+        "the train's gate didn't ask to wait for its turn, or kept a session's keys"
+    );
+}

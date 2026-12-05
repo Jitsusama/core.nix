@@ -3315,6 +3315,11 @@ pub fn first() -> bool {
     std::env::var_os(FIRST.0).is_some_and(|value| value == FIRST.1)
 }
 
+/// The word `there --takes` adds, after [`TAKES`], on a machine that
+/// builds for itself: a run it takes runs on that machine, in one of
+/// four turns, or is turned away with them held (`changed/turns.rs`).
+pub const BUILDS_ITSELF: &str = "builds-itself";
+
 /// The variable, with its value, that keeps a run to the lent builders, as
 /// `there --lent-only` sets it for everything the run starts.
 ///

@@ -1387,6 +1387,12 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     // an older one, which refuses the flag with 64.
     if arguments == ["--takes"] {
         println!("{}", there::TAKES.join("\n"));
+        // Not a thing it takes but where what it takes runs, which
+        // changed-checks reads so a run turned away here isn't told that
+        // `--here` runs it on this machine, outside its four turns.
+        if builds_itself() {
+            println!("{}", there::BUILDS_ITSELF);
+        }
         return Ok(());
     }
     let (waiting, arguments) = waiting_for(arguments);
