@@ -543,6 +543,7 @@ mod tests {
     use super::nix_garbage::min_free_again;
     use super::passes::{pressed, survey_spacing};
     use super::revived::{GaveUp, held_at, judged, revived_hold};
+    use super::runaways::put_off;
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
     use crate::collected::Deletes;
@@ -733,6 +734,28 @@ mod tests {
         for why in put_off {
             assert!(!kept(why), "a try put off by {why:?} ended them");
         }
+    }
+
+    #[test]
+    fn a_writer_put_off_is_asked_at_its_next_turn_and_told_of_once() {
+        // Put off at every turn, it would stay frozen for good behind any
+        // four units that never answer; told of at each, it would fill
+        // the log for as long as the manager stays away.
+        let mut memory = crate::state::Memory::default();
+        let unit = "disk-guard-freeze-900.scope";
+        let at = |monotonic| crate::clock::Tick {
+            wall: 0.0,
+            monotonic,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let mut turn = |missed, seconds| put_off(&mut memory, unit, missed, &at(seconds));
+        assert_eq!(turn(1, 40.0), None, "put off after one silence");
+        assert_eq!(turn(2, 40.0), Some(true), "not put off, or untold");
+        assert_eq!(turn(2, 70.0), None, "put off at its next turn");
+        assert_eq!(turn(2, 100.0), Some(false), "told of again");
+        let next = memory.put_off[unit];
+        assert_eq!(next, Some(70.0), "not asked half a minute on");
     }
 
     fn walked(seconds: f64) -> Walked {
