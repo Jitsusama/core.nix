@@ -787,7 +787,9 @@ fn session_cell(session: &Value) -> Option<Cell> {
         usage: Usage::of(session),
         leads: Vec::new(),
         machine: text("machine"),
-        since: session["id"].as_str().and_then(begun),
+        // A record cut for a lane reading another's says when it began
+        // in place of its id (`node::worker::cells`).
+        since: session["id"].as_str().and_then(begun).or_else(|| text("since")),
         quest: text("quest"),
         started_by_from: started_by.as_ref().map(|(_, from)| *from),
         started_by: started_by.map(|(by, _)| by),
@@ -822,7 +824,7 @@ fn led(teams: &[Value]) -> BTreeMap<String, Vec<String>> {
 
 /// When the session of `id`, a UUID version 7, began: the milliseconds
 /// since the epoch its first 48 bits hold.
-fn begun(id: &str) -> Option<String> {
+pub(crate) fn begun(id: &str) -> Option<String> {
     let hex: String = id.chars().filter(|c| *c != '-').take(12).collect();
     let millis = i64::from_str_radix(&hex, 16).ok()?;
     let at = jiff::Timestamp::from_millisecond(millis).ok()?;
