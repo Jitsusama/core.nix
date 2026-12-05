@@ -276,6 +276,10 @@ struct Read {
     refused: Option<String>,
     /// Why its source wasn't there as it was read, as [`absent`] says.
     absent: Option<String>,
+    /// When the first of its talks served only as still open passes
+    /// its day, in milliseconds since the epoch; taken out before what
+    /// was read is kept.
+    passes: Option<i64>,
 }
 
 /// Why `source`'s file or folder isn't there, where it isn't: read, it
@@ -930,7 +934,8 @@ async fn keep(
     held: Arc<Mutex<BTreeMap<String, Read>>>,
     tell: watch::Sender<u64>,
 ) {
-    let keep = |read: Read| {
+    let keep = |mut read: Read| {
+        let passes = read.passes.take();
         let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
         let read = steady(held.get(&kind), read);
         if held.get(&kind) != Some(&read) {
@@ -940,6 +945,7 @@ async fn keep(
             held.insert(kind.clone(), read);
             tell.send_modify(|changes| *changes += 1);
         }
+        passes
     };
     loop {
         let (watcher, mut changed) = match watching(&source) {
@@ -950,7 +956,7 @@ async fn keep(
                     .watched()
                     .exists()
                     .then(|| format!("{} can't be watched: {error}", source.watched().display()));
-                keep(Read {
+                let _ = keep(Read {
                     refused,
                     absent: absent(&source),
                     ..Read::default()
@@ -959,17 +965,32 @@ async fn keep(
                 continue;
             }
         };
-        keep(read(&kind, &source));
-        while changed.recv().await.is_some() {
+        let mut passes = keep(read(&kind, &source));
+        while changed_or_passed(&mut changed, passes, wall).await {
             tokio::time::sleep(SETTLED_AFTER).await;
             while changed.try_recv().is_ok() {}
-            keep(read(&kind, &source));
+            passes = keep(read(&kind, &source));
             if !source.watched().is_dir() {
                 break;
             }
         }
         drop(watcher);
     }
+}
+
+/// The time now, in milliseconds since the epoch.
+fn wall() -> u128 {
+    UNIX_EPOCH.elapsed().map_or(0, |now| now.as_millis())
+}
+
+/// Waits for a change to reach `changed`. Answers whether to read
+/// again: not once nothing watches any more.
+async fn changed_or_passed(
+    changed: &mut mpsc::UnboundedReceiver<()>,
+    _passes: Option<i64>,
+    _now: impl Fn() -> u128,
+) -> bool {
+    changed.recv().await.is_some()
 }
 
 /// Waits until `folder` may have been made, as something changing in the
@@ -1598,6 +1619,157 @@ mod tests {
             served("LATE56"),
             late,
             "the last read to tell is served, one further back is not"
+        );
+    }
+
+    // #882's leftover (259FDF08 0d5e3eba): nothing read an inbox's
+    // talks again when one passed its day, so a talk served as still
+    // open stayed served until some file moved.
+    #[tokio::test]
+    async fn a_talk_served_as_open_is_served_no_more_once_its_day_is_past() {
+        const OPEN: &str = "{\"stage\":\"delivered\"}\n";
+        const ENDED: &str = "{\"stage\":\"delivered\"}\n{\"stage\":\"failed\"}\n";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // More ended since than an inbox's newest hold, and before them
+        // one open, written all but a moment of a day ago.
+        for at in 0..=u64::try_from(TALKS_EACH).expect("a count") {
+            talk_aged(
+                dir.path(),
+                "BUSY34",
+                &format!("ended-{at:02}"),
+                ENDED,
+                1 + at,
+            );
+        }
+        talk(dir.path(), "BUSY34", "open", OPEN);
+        let day = crate::steer::FOLLOWED_FOR;
+        let then = std::time::SystemTime::now() - day + Duration::from_millis(500);
+        fs::File::options()
+            .write(true)
+            .open(dir.path().join("BUSY34/replies/open.jsonl"))
+            .and_then(|file| file.set_modified(then))
+            .expect("its time is set");
+        let served = Served::start(BTreeMap::from([("talk".to_owned(), talks(dir.path()))]));
+        let mut told = served.told("talk").expect("talk is served");
+        // No file moves from here on: only its day passing says it. A
+        // first read later than that moment never serves it, which
+        // proves nothing and fails nothing; which moment is waited for,
+        // and how, the two tests after this one hold without a clock.
+        until(
+            &served,
+            &mut told,
+            "talk",
+            |records| records.len() == TALKS_EACH && !records.contains_key("talk:BUSY34/open"),
+            "one past its day is served no more, its inbox's newest still",
+        )
+        .await;
+    }
+
+    #[test]
+    fn the_talks_say_when_the_first_served_as_open_passes_its_day() {
+        const OPEN: &str = "{\"stage\":\"delivered\"}\n";
+        const ENDED: &str = "{\"stage\":\"delivered\"}\n{\"stage\":\"failed\"}\n";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ended = |address: &str| {
+            for at in 0..u64::try_from(TALKS_EACH).expect("a count") {
+                talk_aged(
+                    dir.path(),
+                    address,
+                    &format!("ended-{at:02}"),
+                    ENDED,
+                    1 + at,
+                );
+            }
+        };
+        // The first to pass is the one written first, neither the first
+        // inbox's nor the last's by name or its reverse, nor the first
+        // or last of its own inbox: an inbox with none open stands among
+        // them too.
+        ended("BUSY34");
+        talk_aged(dir.path(), "BUSY34", "open", OPEN, 300);
+        ended("CALM56");
+        ended("MORE78");
+        talk_aged(dir.path(), "MORE78", "later", OPEN, 60);
+        talk_aged(dir.path(), "MORE78", "first", OPEN, 600);
+        talk_aged(dir.path(), "MORE78", "between", OPEN, 200);
+        ended("ZEST90");
+        talk_aged(dir.path(), "ZEST90", "open", OPEN, 100);
+        // One open among an inbox's newest is served whatever its day.
+        talk_aged(dir.path(), "HERE12", "open", OPEN, 900);
+        let first = dir.path().join("MORE78/replies/first.jsonl");
+        let day = i64::try_from(crate::steer::FOLLOWED_FOR.as_millis()).expect("a day");
+        assert_eq!(
+            read("talk", &talks(dir.path())).passes,
+            Some(written(&first) + day),
+            "the day of the one written first among those served as open"
+        );
+        let newest = tempfile::tempdir().expect("a temporary folder");
+        talk_aged(newest.path(), "HERE12", "open", OPEN, 900);
+        let left = crate::steer::FOLLOWED_FOR.as_secs() / 60 + 60;
+        talk_aged(newest.path(), "HERE12", "left", OPEN, left);
+        assert_eq!(
+            read("talk", &talks(newest.path())).passes,
+            None,
+            "an inbox's newest are served whatever their day, so none is waited for"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_talks_are_read_again_as_a_day_passes_or_something_changes() {
+        // The clock the days are told by, kept in step with the timer
+        // but for what `ahead` adds, as a machine that slept reads.
+        let began = tokio::time::Instant::now();
+        let ahead = std::cell::Cell::new(0_u128);
+        let wall = || 1_000_000 + began.elapsed().as_millis() + ahead.get();
+        let hours = |hours: u64| Duration::from_secs(60 * 60 * hours);
+        let passes = |after: Duration| {
+            let at = wall() + after.as_millis();
+            Some(i64::try_from(at).expect("a time"))
+        };
+        let (tell, mut changed) = mpsc::unbounded_channel();
+        let long = hours(48);
+        let waited = tokio::time::timeout(long, changed_or_passed(&mut changed, None, wall));
+        assert!(
+            waited.await.is_err(),
+            "with no day to pass, only a change is waited for"
+        );
+        let from = tokio::time::Instant::now();
+        let day = passes(hours(1));
+        let waited = tokio::time::timeout(long, changed_or_passed(&mut changed, day, wall));
+        assert_eq!(waited.await, Ok(true), "a day passing reads them again");
+        let took = from.elapsed();
+        assert!(
+            took >= hours(1) && took < hours(1) + Duration::from_secs(60),
+            "and no sooner than it passes: {took:?}"
+        );
+        // The machine sleeps through its day once the wait has begun:
+        // the timer stood still, so the clock is read again within a
+        // minute of the timer's own, not hours on.
+        let from = tokio::time::Instant::now();
+        let day = passes(hours(3));
+        let slept = async {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            ahead.set(hours(5).as_millis());
+        };
+        let waited = tokio::time::timeout(long, changed_or_passed(&mut changed, day, wall));
+        let (waited, ()) = tokio::join!(waited, slept);
+        assert_eq!(waited, Ok(true), "a day slept through reads them again");
+        let took = from.elapsed();
+        assert!(
+            took > Duration::from_secs(10) && took <= Duration::from_secs(61),
+            "within a minute of the timer's own: {took:?}"
+        );
+        let day = passes(hours(1));
+        tell.send(()).expect("it is heard");
+        let waited = tokio::time::timeout(long, changed_or_passed(&mut changed, day, wall));
+        assert_eq!(waited.await, Ok(true), "a change reads them again at once");
+        assert_eq!(from.elapsed(), took, "waiting on no day");
+        drop(tell);
+        let waited = tokio::time::timeout(long, changed_or_passed(&mut changed, day, wall));
+        assert_eq!(
+            waited.await,
+            Ok(false),
+            "and nothing is read once none watch"
         );
     }
 
