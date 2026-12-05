@@ -5,7 +5,11 @@
 //! choice too, the kept choice stands, so replaying the weights that
 //! placed it changes nothing; where it couldn't have, the candidate's
 //! choice replaces it. Both are then judged in hindsight by the same
-//! balance readings.
+//! balance readings. A start that stands is judged, as replayed, by
+//! what the candidate would have filled where that differs from what
+//! the weights that placed it would, decided again: a roomier machine
+//! those passed on purpose, to fill a tighter room, the candidate may
+//! have passed for nothing, and the other way about.
 //!
 //! Every other answer that named a machine, an ask of where or a run,
 //! which a record doesn't tell apart, is answered again the same way and
@@ -41,7 +45,7 @@ use crate::placements::Record;
 
 /// The name of what a replay means. A new definition gets a new name, so
 /// lines kept under an old one are never read as the new.
-pub const MEASURES: &str = "replay/3";
+pub const MEASURES: &str = "replay/4";
 
 /// What placing kept work again under other weights says.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -109,7 +113,8 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
                 weights,
             )
         };
-        if !draws(&decide(&record.decision.weights), kept) {
+        let own = decide(&record.decision.weights);
+        if !draws(&own, kept) {
             stale += 1;
             replayed.push(record.clone());
             continue;
@@ -140,7 +145,8 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
         }
         starts += 1;
         if drawn {
-            replayed.push(record.clone());
+            let stands = standing(record, kept, (&own, &decision));
+            replayed.push(stands);
             continue;
         }
         changed.push(change);
@@ -160,6 +166,35 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
         kept: hindsight::judge(records, readings),
         replayed: hindsight::judge(&replayed, readings),
     }
+}
+
+/// `record`, a start that stands on `kept`, as the candidate is judged
+/// by it: where the candidate would fill `kept` and the weights that
+/// placed it, decided again from the same facts as `own`, wouldn't, or
+/// the other way about, it says what the candidate would. A roomier
+/// machine passed on purpose under one set of weights is passed for
+/// nothing under another. The difference is told against `own`, not
+/// the line, so replaying the weights that placed a start changes
+/// nothing, whatever the line says and whatever a replay can't decide
+/// as the node did.
+fn standing(
+    record: &Record,
+    kept: &str,
+    (own, candidate): (&placement::Decision, &placement::Decision),
+) -> Record {
+    let fills = |decision: &placement::Decision| {
+        let mut judged = decision.judged.iter();
+        judged.any(|one| one.filled && one.machine == kept)
+    };
+    let mut stands = record.clone();
+    if fills(candidate) != fills(own) {
+        for judged in &mut stands.decision.judged {
+            if judged.machine == kept {
+                judged.filled = fills(candidate);
+            }
+        }
+    }
+    stands
 }
 
 /// Where `record` was answered and when, if its answer named a machine at
