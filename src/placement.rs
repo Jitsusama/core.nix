@@ -3987,8 +3987,8 @@ pub(crate) mod tests {
         assert_eq!(
             landed.concat(),
             "tern".repeat(3) + &"wren".repeat(7),
-            "each start counts before the next is placed, so the tightest fills only to \
-             what it keeps and the rest go where room is still kept"
+            "each start counts before the next is placed, so the tightest fills to within \
+             a start of what it keeps and the rest go where room is still kept"
         );
     }
 
@@ -4041,6 +4041,236 @@ pub(crate) mod tests {
             Weights::read(r#"{"keeps": null}"#),
             Err("keeps is null, not a number".to_owned()),
             "a replay can't ask for the placing of before by saying none"
+        );
+    }
+
+    /// Which of `machines` may take `work` as `weights` weigh it, given
+    /// the `kits` heard: each with a chance of it, in the order given.
+    fn drawn(work: &Work, machines: &[Machine], kits: &Kits, weights: &Weights) -> Vec<String> {
+        let decision = decide_at(
+            work,
+            machines,
+            &Loads::new(),
+            (&[][..], kits),
+            now(),
+            &mut first,
+            weights,
+        );
+        decision
+            .judged
+            .into_iter()
+            .filter(|one| one.chance > 0.0)
+            .map(|one| one.machine)
+            .collect()
+    }
+
+    #[test]
+    fn only_a_paid_machine_with_room_of_each_kind_is_the_tightest() {
+        let wren = rented("wren", 48);
+        assert_eq!(
+            taken(&[wren.clone(), rented("kestrel", 20), rented("tern", 0)], 0),
+            ("kestrel".to_owned(), 1),
+            "kestrel, the tightest with memory to spare: tern's idle processors and free \
+             disk read as 1.25 of headroom over no memory at all"
+        );
+        assert_eq!(
+            taken(&[wren.clone(), rented("tern", 0)], 0),
+            ("wren".to_owned(), 1),
+            "and beside only one short of memory, the one with the most room, as before"
+        );
+        assert_eq!(
+            (
+                taken(&[wren.clone(), rented("tern", 16)], 0),
+                taken(&[wren.clone(), rented("tern", 15)], 0)
+            ),
+            (("tern".to_owned(), 1), ("wren".to_owned(), 1)),
+            "a quarter of its memory available is enough, and a GiB under it is not"
+        );
+        let busy = |cpu: f64| pressed(rented("tern", 60), cpu);
+        assert_eq!(
+            (
+                taken(&[wren.clone(), busy(75.0)], 0),
+                taken(&[wren.clone(), busy(76.0)], 0)
+            ),
+            (("tern".to_owned(), 1), ("wren".to_owned(), 1)),
+            "nor is one with under a quarter of its processors idle, saturated or not"
+        );
+        assert_eq!(
+            taken(&[wren.clone(), pressed(rented("tern", 16), 50.0)], 0),
+            ("tern".to_owned(), 1),
+            "one reading exactly the headroom it keeps, 1.0 here, is taken"
+        );
+        assert_eq!(
+            taken(&[pressed(wren, 85.0), pressed(rented("tern", 40), 85.0)], 0),
+            ("wren".to_owned(), 1),
+            "and where every one is saturated, the one with the most room takes it, as before"
+        );
+    }
+
+    #[test]
+    fn a_paid_machine_that_would_rather_not_is_never_the_tightest() {
+        let tern = rented("tern", 60);
+        let mut wren = rented("wren", 60);
+        wren.disk_band = Some(Band::NearlyFull);
+        assert_eq!(
+            taken(&[tern.clone(), wren.clone(), rented("kestrel", 30)], 0),
+            ("kestrel".to_owned(), 1),
+            "kestrel, the tightest that minds nothing: what wren's nearly full disk costs \
+             its headroom is no room filled"
+        );
+        assert_eq!(
+            taken(&[tern, wren.clone()], 0),
+            ("tern".to_owned(), 1),
+            "and beside only one that would rather not, the one with the most room, as before"
+        );
+        let mut skiff = rented("skiff", 30);
+        skiff.disk_band = Some(Band::Filling);
+        assert_eq!(
+            taken(&[wren, skiff], 0),
+            ("skiff".to_owned(), 1),
+            "as where each would rather not"
+        );
+    }
+
+    #[test]
+    fn a_machine_of_the_person_s_own_near_the_best_keeps_its_share() {
+        let among = |free: u64| {
+            [
+                machine("kestrel", "linux", free, &[]),
+                rented("wren", 48),
+                rented("tern", 16),
+            ]
+        };
+        assert_eq!(
+            taken(&among(40), 0),
+            ("tern".to_owned(), 1),
+            "too far under wren, the best, to be drawn before, kestrel is passed still, \
+             and the machines that cost money fill tightest first"
+        );
+        assert_eq!(
+            (taken(&among(47), 0), taken(&among(47), 1)),
+            (("wren".to_owned(), 2), ("kestrel".to_owned(), 2)),
+            "just under the best it shares the draw with it, as before, and none goes to \
+             tern for being tighter"
+        );
+        assert_eq!(
+            (taken(&among(49), 0), taken(&among(49), 1)),
+            (("kestrel".to_owned(), 2), ("wren".to_owned(), 2)),
+            "as it does just over it"
+        );
+    }
+
+    #[test]
+    fn a_burst_moves_on_from_a_paid_machine_after_four_starts_it_has_not_shown() {
+        /// Where each of `many` starts a second apart from `from` lands.
+        fn burst(
+            realm: &[Machine],
+            starts: &mut Starts,
+            from: jiff::Timestamp,
+            many: i64,
+        ) -> Vec<String> {
+            (0..many)
+                .map(|second| {
+                    let at = from + jiff::SignedDuration::from_secs(second);
+                    let loads = starts.loads(realm, std::iter::empty(), at);
+                    let placement = place_at(&needing(Vec::new()), realm, &loads, at, &mut first);
+                    let chosen = placed(&placement).expect("placed").to_owned();
+                    starts.placed(&chosen, at);
+                    chosen
+                })
+                .collect()
+        }
+        // On 96 cores a start costs under a hundredth of headroom, so
+        // what tern keeps would let a hundred land before its room says
+        // the first.
+        let large = |name: &str, free: u64| {
+            let mut one = rented(name, free);
+            one.cpu.cores = Some(96);
+            one
+        };
+        let mut realm = [large("wren", 48), large("tern", 24)];
+        let mut starts = Starts::default();
+        assert_eq!(
+            burst(&realm, &mut starts, now(), 10).concat(),
+            "tern".repeat(4) + &"wren".repeat(6),
+            "four to the tightest, four to the next, and once none is left that has shown \
+             its starts, to the one with the most room, as before"
+        );
+        realm[1].room.as_mut().expect("a room").said_at = "2026-10-29T06:01:15Z".to_owned();
+        let later = "2026-10-29T06:01:20Z".parse().expect("a time");
+        assert_eq!(
+            burst(&realm, &mut starts, later, 1),
+            ["tern"],
+            "its room said since shows them, so it is the tightest again"
+        );
+    }
+
+    #[test]
+    fn packing_stays_among_the_newest_kit_and_the_most_preferences() {
+        let realm = [
+            carrying("kestrel", 40, "/nix/store/bbbb-kit-2"),
+            carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+            carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
+        ];
+        let mut kits = Kits::default();
+        let at = |when: &str| when.parse::<jiff::Timestamp>().expect("a time");
+        let kept = (
+            kits.hear(&realm[2..], at("2026-12-01T00:00:00Z")),
+            kits.hear(&realm, at("2026-12-03T00:00:00Z")),
+        );
+        assert!(
+            kept.0.is_none() && kept.1.is_none(),
+            "kits with no file keep none"
+        );
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["tern"],
+            "the tightest of the newest kit's machines alone, though osprey, on an older \
+             kit, is tighter still"
+        );
+        let mut far = rented("wren", 48);
+        far.arch = "aarch64".to_owned();
+        let near = [far, rented("kestrel", 40), rented("tern", 16)];
+        let mut work = needing(Vec::new());
+        assert_eq!(
+            drawn(&work, &near, &Kits::default(), &Weights::STARTING),
+            ["tern"],
+            "work preferring nothing fills the tightest"
+        );
+        work.prefers = vec![Need::Arch("aarch64".to_owned())];
+        assert_eq!(
+            drawn(&work, &near, &Kits::default(), &Weights::STARTING),
+            ["wren"],
+            "and work preferring what wren alone is goes there, though two are tighter"
+        );
+    }
+
+    #[test]
+    fn the_band_above_the_tightest_is_the_weights_own() {
+        let realm = [
+            rented("wren", 48),
+            rented("kestrel", 20),
+            rented("tern", 16),
+        ];
+        let work = needing(Vec::new());
+        assert_eq!(
+            drawn(&work, &realm, &Kits::default(), &Weights::STARTING),
+            ["tern"],
+            "kestrel, a 16th of headroom above tern, is outside the starting band"
+        );
+        let wider = Weights {
+            near_best: 0.1,
+            ..Weights::STARTING
+        };
+        assert_eq!(
+            drawn(&work, &realm, &Kits::default(), &wider),
+            ["kestrel", "tern"],
+            "and inside a band of a tenth, so weights that widen it share the draw"
         );
     }
 
