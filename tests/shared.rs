@@ -167,6 +167,12 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
         (line, said.contains("only to read from now"))
     };
 
+    let (line, said) = to_skiff(&[]);
+    assert_eq!(
+        (&line["writing"], said),
+        (&Value::Null, false),
+        "a machine that only reads is said nothing of writing: {line}"
+    );
     let (line, _) = to_skiff(&["--write"]);
     assert_eq!(mark(), b"write\n", "given to write");
     assert_eq!(line["writing"], "given", "and the answer says so: {line}");
@@ -193,6 +199,50 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
         (&line["writing"], said),
         (&Value::Null, false),
         "and nothing is said taken back that wasn't: {line}"
+    );
+}
+
+// Council 000080: `--read` took the writing back only once the quest was
+// shared, so one refused for a reason that is none of the writing's left
+// the machine writing, and the answer of a share refused said nothing of
+// writing, as it does of a machine that only reads. The writing is taken
+// back first, and every answer says what stands of it.
+#[test]
+fn a_share_refused_says_what_stands_of_the_writing_and_takes_it_back_as_asked() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let record = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(QUEST);
+    fs::create_dir_all(&record).expect("its record made");
+    fs::write(record.join("README.md"), "# Shared\n").expect("its README written");
+    let mark = || fs::read(home.join("s/mycelium/given/skiff").join(QUEST)).expect("its mark");
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    // A folder of its scratch that can't be shared refuses the share.
+    let refused = |more: &[&str]| {
+        let (ran, line) = share(
+            home,
+            &[&to_skiff[..], &["--scratch", "../out"], more].concat(),
+        );
+        assert!(!ran.status.success(), "a share refused fails");
+        assert_eq!(line["reason"], "refused", "{line}");
+        line
+    };
+
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let line = refused(&[]);
+    assert_eq!(mark(), b"write\n", "a share refused leaves the writing");
+    assert_eq!(line["writing"], "given", "and says it stands: {line}");
+
+    let line = refused(&["--read"]);
+    assert_eq!(mark(), b"", "refused, it took the writing back as asked");
+    assert_eq!(line["writing"], "taken-back", "and says so: {line}");
+    let line = refused(&[]);
+    assert_eq!(
+        line["writing"],
+        Value::Null,
+        "and nothing of it after: {line}"
     );
 }
 
