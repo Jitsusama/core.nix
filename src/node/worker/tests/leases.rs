@@ -488,7 +488,15 @@ async fn own_rules<S: Store>(
         }
         // A presence said under one that lives is refused, and the
         // node's hold of the session ends with it: what it kept goes.
+        // A presence is judged by what the store last read, and it
+        // reads what another left once it is told of it, so each
+        // presence said here waits on that reading.
         over("01b2", Over::Lives);
+        comes("the store never read the one that lives", || {
+            let read = store.presences();
+            let mut its = read.iter().filter(|kept| kept.session == "01b2");
+            its.any(|kept| kept.lives && kept.elsewhere.is_none())
+        });
         let again = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
         let refused = present.ask(&again);
         assert!(refuses(&refused, "isn't kept"), "{refused}");
@@ -513,6 +521,10 @@ async fn own_rules<S: Store>(
         // The session's next presence, over one that gives way, is
         // the node's own again.
         over("01b2", Over::Ended);
+        comes("the store never read the one that gives way", || {
+            let read = store.presences();
+            !read.iter().any(|kept| kept.session == "01b2" && kept.lives)
+        });
         assert_eq!(present.ask(&again), json!({"Ok": "Present"}));
         assert_eq!(present.ask(&leases(said)), json!({"Ok": "Leased"}));
         assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
