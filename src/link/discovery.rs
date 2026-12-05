@@ -464,6 +464,13 @@ pub(crate) fn read(file: &Path) -> Result<String, String> {
 /// and one this process couldn't read mean different things to whoever
 /// wrote it.
 pub(crate) fn read_within(file: &Path, most: u64) -> Result<String, Untaken> {
+    read_as(file, most, rustix::process::getuid().as_raw())
+}
+
+/// What the file at `file` says to the user `me`, as [`read_within`]
+/// reads it for this one: whose the file is is asked of the file
+/// opened, and judged against `me`.
+pub(crate) fn read_as(file: &Path, most: u64, me: u32) -> Result<String, Untaken> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Read as _;
     // Opened without waiting, as a pipe opened to read waits for a writer,
@@ -476,12 +483,7 @@ pub(crate) fn read_within(file: &Path, most: u64) -> Result<String, Untaken> {
     .map_err(|error| Untaken::Unread(error.into()))?;
     let opened = std::fs::File::from(opened);
     let about = opened.metadata().map_err(Untaken::Unread)?;
-    judged(
-        about.is_file(),
-        about.uid(),
-        about.mode(),
-        rustix::process::getuid().as_raw(),
-    )?;
+    judged(about.is_file(), about.uid(), about.mode(), me)?;
     if about.len() > most {
         return Err(Untaken::TooLong(most));
     }
@@ -501,12 +503,6 @@ pub(crate) fn read_within(file: &Path, most: u64) -> Result<String, Untaken> {
             "stream did not contain valid UTF-8",
         ))
     })
-}
-
-/// What the file at `file` says to the user `me`, as [`read_within`]
-/// reads it for this one.
-pub(crate) fn read_as(_file: &Path, _most: u64, _me: u32) -> Result<String, Untaken> {
-    Ok(String::new())
 }
 
 /// The lines a links file says, read after read: each whole line, and a

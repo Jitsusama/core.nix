@@ -2091,12 +2091,15 @@ was told, and only that link made anew, or the node started again,
 frees it sooner.
 
 At a start and read again, FILE is held to what a links file is,
-since it names a program the node runs. One that isn't a plain file,
+since it names a program the node runs, and to 64 KiB, which is its
+own. One that isn't a plain file,
 that a user other than the node's own or root owns, that its group
 or anyone may write, or that is longer than 64 KiB is refused, as is
 one that isn't these settings or names a rate of 0. Only the file
 opened is judged, not the folders on the way to
-it, which must be the person's own. FILE is best written whole, by
+it, nor the `mark`, the `seen` and the `call` it names, which are
+used as named: all of those must be the person's own. FILE is best
+written whole, by
 renaming a new file into its place: one whose mode is put right
 where it lies can still be written by whoever had it open. A file
 refused, and one taken away, leaves the pace last read, which the log
@@ -2105,18 +2108,27 @@ the file or the reason has changed, or a file was taken between, and
 it is refused still: no sooner than ten seconds after the last, then
 twenty, doubling up to an hour. A file taken with anything changed,
 or after a refusal said, is said at that read. So where the log
-names no rates within some seconds of a change, the file was refused.
+names no rates within some seconds of a change, the file was refused
+or the node couldn't read it.
 A file taken that changes a rate alone leaves how the person is
 asked after as it stands; one that changes a `mark`, a `seen`, an
-`afterSeconds` or a `call` has the next send ask anew. A read the
+`afterSeconds` or a `call` has the next send ask anew, a path
+written another way among them. A read the
 node couldn't make for a fault of its own, as being out of open
-files is, is said apart from a refusal of the file, and leaves how
-long one goes unsaid as it was.
+files or of memory is, is said apart from a refusal of the file, and
+leaves how long one goes unsaid as it was. It is said once two reads
+running meet one, then as a refusal is, twice as many reads after
+the last each time, for as long as the bout runs and into the next;
+the first read made after one said says the file is read again.
 
 A node starting ends at once, naming the file and why, where a
 running node would refuse it: there is none, it is refused as above,
-or it isn't these settings, a rate of 0 among them. It opens the
-file without waiting, so it waits on no pipe. So a file a running
+or it isn't these settings, a rate of 0 among them. It ends too
+where it couldn't read the file for a fault of its own, which a
+running node only says. It opens the
+file without waiting, so it waits on no pipe, though a read from a
+mount that hangs is waited on, at a start and by the task that reads
+again, which then tells the pace nothing more. So a file a running
 node refuses, or finds gone, stops that node's next start. Until the
 change after 5 December 2026's a start took a file that was these
 settings whoever owned it or might write it, and waited on a pipe

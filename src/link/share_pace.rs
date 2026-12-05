@@ -268,6 +268,12 @@ impl Settings {
         };
         let text = read_within(file, MOST_READ).map_err(|why| match why {
             Untaken::Unread(error) => refused(error.kind(), &error),
+            // The mode named alone invites setting it where the file
+            // lies, as it does of a running node's refusal.
+            why @ (Untaken::OthersOwn | Untaken::OthersMayWrite) => refused(
+                io::ErrorKind::InvalidInput,
+                &format_args!("{why}; {WRITE_ANEW}"),
+            ),
             why => refused(io::ErrorKind::InvalidInput, &why),
         })?;
         Self::of(&text).map_err(|why| refused(io::ErrorKind::InvalidInput, &why))
@@ -296,10 +302,30 @@ impl Settings {
     }
 
     /// Whether these settings ask after the person as `other` do,
-    /// whatever the rates of each.
+    /// whatever the rates of each. A path is held as it was written:
+    /// one with a slash after it names only a folder, where paths
+    /// held alike by their parts take it for the file before the
+    /// slash.
     fn ask_as(&self, other: &Self) -> bool {
-        (self.after_seconds, &self.mark, &self.seen, &self.call)
-            == (other.after_seconds, &other.mark, &other.seen, &other.call)
+        // Each word named, so one added is weighed here before this
+        // compiles.
+        let Self {
+            bytes_per_minute: _,
+            away_bytes_per_minute: _,
+            after_seconds,
+            mark,
+            seen,
+            call,
+        } = self;
+        let written =
+            |path: &Option<PathBuf>| path.as_ref().map(|path| path.as_os_str().to_owned());
+        (*after_seconds, written(mark), written(seen), call)
+            == (
+                other.after_seconds,
+                written(&other.mark),
+                written(&other.seen),
+                &other.call,
+            )
     }
 
     /// Whether the person is at the machine, as these settings tell.
@@ -876,8 +902,9 @@ struct Followed {
 struct Faults {
     /// How many reads running met one.
     running: u32,
-    /// The fault last said, until a read meets none.
-    said: Option<String>,
+    /// Whether one was said since a read last met none, so the read
+    /// that meets none says the file is read again.
+    said: bool,
     /// How many reads must follow a fault said before another is, as
     /// [`Followed::wait`] is for a refusal.
     wait: u64,
@@ -902,6 +929,12 @@ struct Stood {
     written: (i64, i64),
     changed: (i64, i64),
 }
+
+/// What a refusal of a file another owns or may write says to do. The
+/// mode named alone invites setting it where the file lies, which
+/// leaves it open to whoever had it open to write.
+const WRITE_ANEW: &str = "write it anew and move it into place, as one put right where it lies \
+                          can still be written by whoever has it open";
 
 /// How many reads follow the first refusal said before another is:
 /// ten seconds' worth.
@@ -958,13 +991,15 @@ impl Followed {
         self.faults.since = self.faults.since.saturating_add(1);
         let read = match read {
             Err(Untaken::Unread(error)) if own_fault(&error) => {
-                self.faulted(error.to_string());
+                self.faulted(&error.to_string());
                 return;
             }
             read => read,
         };
         self.faults.running = 0;
-        self.faults.said = None;
+        if std::mem::take(&mut self.faults.said) && read.is_ok() {
+            self.read_again();
+        }
         match read.map(|text| Settings::of(&text)) {
             Ok(Ok(settings)) => self.took(settings, pace),
             Ok(Err(why)) => self.refused(why, "and a node would not start with it"),
@@ -972,8 +1007,7 @@ impl Followed {
             // which leaves it open to whoever had it open to write.
             Err(why @ (Untaken::OthersOwn | Untaken::OthersMayWrite)) => self.refused(
                 why.to_string(),
-                "and a node would not start with it; write it anew and move it into place, \
-                 as one put right where it lies can still be written by whoever has it open",
+                &format!("and a node would not start with it; {WRITE_ANEW}"),
             ),
             // The file may be gone, or one this user may not read.
             Err(Untaken::Unread(error)) => self.refused(
@@ -988,14 +1022,17 @@ impl Followed {
 
     /// Counts a read this process couldn't make for `why`, a fault
     /// of its own, and says so the second time running one is met;
-    /// and after that only once a read between met none, each bout
-    /// after twice the reads of the one before, as a refusal is
-    /// ([`Self::refused`]). The file's own refusals stand as they
-    /// were, but for the reads gone by.
-    fn faulted(&mut self, why: String) {
+    /// and after that, in the same bout or the next, only once twice
+    /// the reads have followed the one said, as a refusal is
+    /// ([`Self::refused`]). A bout that runs on is said again by
+    /// those reads alone, whatever became of the file, since nothing
+    /// of the file can be told while it lasts: a pace changed an hour
+    /// into one is not left behind a line from its start. The file's
+    /// own refusals stand as they were, but for the reads gone by.
+    fn faulted(&mut self, why: &str) {
         let faults = &mut self.faults;
         faults.running = faults.running.saturating_add(1);
-        if faults.running < 2 || faults.since < faults.wait || faults.said.as_ref() == Some(&why) {
+        if faults.running < 2 || faults.since < faults.wait {
             return;
         }
         faults.wait = wait_after(faults.wait, faults.since);
@@ -1005,7 +1042,28 @@ impl Followed {
             self.file.display()
         );
         faults.since = 0;
-        faults.said = Some(why);
+        faults.said = true;
+    }
+
+    /// Says the file is read again, at the first read made since a
+    /// fault of the node's own was said, so the log's last word of a
+    /// bout isn't that the file can't be read; and how long another
+    /// bout would go unsaid where that is more than the first wait.
+    fn read_again(&self) {
+        let left = self.faults.wait.saturating_sub(self.faults.since);
+        let unsaid = if left > SAID_AGAIN_AFTER {
+            format!(
+                "; another such fault in the next {} seconds is said only once they have \
+                 passed",
+                left.saturating_mul(READ_AGAIN_EVERY.as_secs())
+            )
+        } else {
+            String::new()
+        };
+        said!(
+            "{} is read as this node's pace again{unsaid}",
+            self.file.display()
+        );
     }
 
     /// Tells `pace` what `settings`, just read, changed to; and where
@@ -1028,18 +1086,18 @@ impl Followed {
                 String::new()
             }
         };
-        if settings == self.taken {
-            if was_said {
-                said!("{file} is taken as this node's pace again{}", unsaid("it"));
-            }
-            return;
-        }
-        let rates = settings.rates();
         // Settings that ask after the person as before leave the ask
         // as it stands: told anew at every take, a file whose rate
         // moves each read would run its call program each read, and
         // never learn of a person who takes longer than that to find.
         let asks_as = settings.ask_as(&self.taken);
+        let rates = settings.rates();
+        if asks_as && rates == self.taken.rates() {
+            if was_said {
+                said!("{file} is taken as this node's pace again{}", unsaid("it"));
+            }
+            return;
+        }
         if asks_as {
             pace.rerated(rates);
         } else {
@@ -1131,12 +1189,14 @@ fn wait_after(wait: u64, since: u64) -> u64 {
 
 /// Whether `error` is this process's own and says nothing of the
 /// file it met: out of open files, its own or the machine's, or of
-/// memory.
+/// memory, which a read that can't grow what it reads into says by
+/// its kind alone, with no number.
 fn own_fault(error: &io::Error) -> bool {
     use rustix::io::Errno;
-    [Errno::MFILE, Errno::NFILE, Errno::NOMEM]
-        .iter()
-        .any(|own| error.raw_os_error() == Some(own.raw_os_error()))
+    error.kind() == io::ErrorKind::OutOfMemory
+        || [Errno::MFILE, Errno::NFILE, Errno::NOMEM]
+            .iter()
+            .any(|own| error.raw_os_error() == Some(own.raw_os_error()))
 }
 
 /// Which file `file` names now and how it stands, where that can be
@@ -2980,7 +3040,7 @@ mod tests {
         pace_file(&file, r#"{"bytesPerMinute": 6000}"#, 0o644);
         let mut followed = Followed::of(&file, Settings::read(&file).expect("settings"));
         let (pace, _, _) = told(true, None);
-        let mut bout = |followed: &mut Followed, reads: u32| -> Vec<u32> {
+        let bout = |followed: &mut Followed, reads: u32| -> Vec<u32> {
             (1..=reads)
                 .filter(|_| {
                     let already = faults_said();
