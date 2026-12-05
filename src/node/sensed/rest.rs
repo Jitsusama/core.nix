@@ -15,8 +15,9 @@ use std::path::Path;
 
 use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 use rustix::io::Errno;
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use super::source::{MOST_SAID, shown};
 use super::{FILE, Held, Kept, LARGEST, MOST_UNITS};
 use crate::receptor;
 use crate::sense::{changes, sources};
@@ -29,6 +30,28 @@ const STAGED: &str = "sensed.json.new";
 /// none counted on from it is past what a number holds. One past it is
 /// no node's.
 const MOST_COUNT: u64 = 1 << 52;
+
+/// What `held` rests as: the count, each unit with what it holds,
+/// whether it ended and when it was last said, and whether lanes say
+/// into the tray. What rested of a source the table has yet to judge
+/// rests on beside the rest, so a node put to rest before it read its
+/// table loses none of it.
+pub(super) fn resting(held: &Held) -> String {
+    let units: Vec<Value> = held
+        .units
+        .iter()
+        .chain(&held.unjudged)
+        .map(|(unit, kept)| {
+            json!({
+                "unit": unit.to_string(),
+                "fields": shown(unit, &kept.fields),
+                "ends": kept.ended,
+                "said": kept.said,
+            })
+        })
+        .collect();
+    json!({"seq": held.seq, "units": units, "lanes": held.lanes}).to_string()
+}
 
 /// Writes `resting` whole to `file`, for this account alone: beside it
 /// first, made new there and never through what stands at that name,
@@ -104,7 +127,8 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
 /// What rested in `file`: the count, each change read as a
 /// receptor's line is, so one that is none of its source's is left
 /// out, and each unit of another source by its shape
-/// ([`sources::rested`]); none where no file is there.
+/// ([`sources::rested`]), held apart for the table to judge; none
+/// where no file is there.
 ///
 /// # Errors
 ///
@@ -142,34 +166,47 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     // state, so that isn't judged again by the state it holds. One
     // with no such time is taken as said long ago, and goes at the
     // next gathering. A unit of another source is read by its shape
-    // alone, the table that says it not yet read, and judged by that
-    // table once it is ([`Tray::opened`](super::Tray::opened)).
-    let units = units
-        .iter()
-        .take(MOST_UNITS)
-        .filter_map(|rested| {
-            let mut line = rested.as_object()?.clone();
-            let at = line.remove("said").and_then(|at| at.as_i64()).unwrap_or(0);
-            let ended = line.remove("ends").and_then(|ends| ends.as_bool());
-            let said =
-                sources::rested(&line).or_else(|| changes::said(&Value::Object(line)).ok())?;
-            let kept = Kept {
-                fields: said.fields,
-                ended: ended.unwrap_or(said.ends),
-                said: at,
-            };
-            Some((said.unit, kept))
-        })
-        .collect();
+    // alone, the table that says it not yet read, and held apart
+    // until that table judges it ([`Tray::opened`](super::Tray::opened));
+    // it never ends, whatever the file says of it.
+    let line = |rested: &Value| {
+        let mut line = rested.as_object()?.clone();
+        let at = line.remove("said").and_then(|at| at.as_i64()).unwrap_or(0);
+        let ended = line.remove("ends").and_then(|ends| ends.as_bool());
+        let (said, ended) = if let Some(said) = sources::rested(&line) {
+            (said, false)
+        } else {
+            let said = changes::said(&Value::Object(line)).ok()?;
+            let ended = ended.unwrap_or(said.ends);
+            (said, ended)
+        };
+        let kept = Kept {
+            fields: said.fields,
+            ended,
+            said: at,
+        };
+        Some((said.unit, kept))
+    };
     // Whether lanes said into the tray rests beside them, and is read
     // as set only where it says so: nothing here ever unsets it.
     let lanes = rested
         .as_ref()
         .and_then(|rested| rested.get("lanes")?.as_bool());
-    Ok(Some(Held {
+    let mut held = Held {
         seq,
-        units,
         lanes: lanes == Some(true),
         ..Held::default()
-    }))
+    };
+    // Each kind is taken up to the most of it a tray holds.
+    for (unit, kept) in units.iter().take(MOST_UNITS + MOST_SAID).filter_map(line) {
+        let (into, most) = if unit.source() == changes::SOURCE {
+            (&mut held.units, MOST_UNITS)
+        } else {
+            (&mut held.unjudged, MOST_SAID)
+        };
+        if into.len() < most {
+            into.insert(unit, kept);
+        }
+    }
+    Ok(Some(held))
 }

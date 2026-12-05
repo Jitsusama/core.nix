@@ -68,7 +68,7 @@ const LARGEST: u64 = 16 << 20;
 /// this many the one told longest ago goes.
 const MOST_TOLD: usize = 50;
 
-/// The most changes held at once, across every source and cell.
+/// The most changes held at once, across every cell.
 const MOST_UNITS: usize = 4096;
 
 /// How long what a change holds is kept with no receptor saying it
@@ -314,6 +314,9 @@ struct Held {
     /// The count records are numbered by.
     seq: u64,
     units: BTreeMap<Unit, Kept>,
+    /// What rested of a source a table says, told to no cell until
+    /// the node's table is read and judges it ([`Tray::opened`]).
+    unjudged: BTreeMap<Unit, Kept>,
     /// Each sense's record, by the session its cell is kept by and the
     /// id its want goes by.
     records: BTreeMap<(String, String), Record>,
@@ -367,18 +370,19 @@ impl Tray {
 
     /// Takes `open` as the person's table of open units, the one the
     /// node read as it started: the first given stands. What rested
-    /// of a source the table says was read by its shape alone, the
-    /// table not yet known, so here it is let go where this table
-    /// wouldn't take it.
+    /// of a source the table says was read by its shape alone and
+    /// held apart, the table not yet known, so here it is kept where
+    /// this table would take it and let go where it wouldn't.
     pub(super) fn opened(&self, open: &Open) {
         if self.open.set(open.clone()).is_err() {
             return;
         }
         let mut held = self.lock();
-        let known = held.units.len();
-        held.units
-            .retain(|unit, kept| source::kept(open, unit, &kept.fields));
-        held.unrested |= held.units.len() != known;
+        let unjudged = std::mem::take(&mut held.unjudged);
+        let (rested, known) = (unjudged.len(), held.units.len());
+        let keeps = |(unit, kept): &(Unit, Kept)| open.sources().keeps(unit, &kept.fields);
+        held.units.extend(unjudged.into_iter().filter(keeps));
+        held.unrested |= held.units.len() != known + rested;
     }
 
     /// The count the newest record moved at.
@@ -474,7 +478,7 @@ impl Tray {
             unrested,
             ..
         } = &mut *held;
-        let mut full = false;
+        let (mut room, mut full) = (reads.room(units.keys()), false);
         let before = *seq;
         for line in lines {
             let said = match reads.line(line) {
@@ -503,17 +507,16 @@ impl Tray {
                 }
                 continue;
             }
-            if was.is_none() && units.len() >= MOST_UNITS && !full {
+            if was.is_none() && room == 0 && !full {
                 // Those no sense is of any longer go first, once a saying.
                 units.retain(|unit, _| records.values().any(|record| record.senses(unit)));
-                full = true;
+                (room, full) = (reads.room(units.keys()), true);
             }
-            if was.is_none() && units.len() >= MOST_UNITS {
-                found.refuse(format!(
-                    "{MOST_UNITS} changes are held, the most a node holds"
-                ));
+            if was.is_none() && room == 0 {
+                found.refuse(reads.full());
                 continue;
             }
+            room -= usize::from(was.is_none());
             found.moved += 1;
             let event = Event {
                 unit: Some(said.unit.clone()),
@@ -622,19 +625,7 @@ impl Tray {
                 return Ok(());
             }
             held.unrested = false;
-            let units: Vec<Value> = held
-                .units
-                .iter()
-                .map(|(unit, kept)| {
-                    json!({
-                        "unit": unit.to_string(),
-                        "fields": shown(unit, &kept.fields),
-                        "ends": kept.ended,
-                        "said": kept.said,
-                    })
-                })
-                .collect();
-            json!({"seq": held.seq, "units": units, "lanes": held.lanes}).to_string()
+            rest::resting(&held)
         };
         let written = rest::written(file, resting.as_bytes());
         if written.is_err() {

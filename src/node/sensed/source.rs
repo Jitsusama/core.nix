@@ -4,8 +4,16 @@
 
 use serde_json::{Value, json};
 
+use super::MOST_UNITS;
 use crate::sense::changes::{self, Fields, Said};
 use crate::sense::{Open, Sense, Sources, Unit};
+
+/// The most units held at once of the sources a table says, all of
+/// them together and beside the changes: half what changes may hold.
+/// A said source's units never end and its reader is another
+/// program's, so they are counted apart, and neither a reader that
+/// says much nor a busy day of changes takes the other's room.
+pub(super) const MOST_SAID: usize = MOST_UNITS / 2;
 
 /// How the lines of one source are read.
 pub(super) enum Reads<'a> {
@@ -23,7 +31,9 @@ impl<'a> Reads<'a> {
     ///
     /// When `source` is neither `changes` nor one the table says. A
     /// node whose table says no source answers as one built before a
-    /// table could say any, word for word.
+    /// table could say any, word for word, and one that hasn't read
+    /// its table yet says that first, so a reader told so knows to
+    /// say it again.
     pub(super) fn of(source: &'a str, open: Option<&'a Open>) -> Result<Self, String> {
         if source == changes::SOURCE {
             return Ok(Self::Changes);
@@ -33,14 +43,42 @@ impl<'a> Reads<'a> {
             return Ok(Self::Said(table, source));
         }
         let own = changes::SOURCE;
-        Err(if said.is_some_and(|said| *said != Sources::default()) {
-            format!(
+        let alone = format!("this node keeps what a receptor finds of {own} alone");
+        Err(match said {
+            None => {
+                format!("this node has yet to read its table of senses, and until then {alone}")
+            }
+            Some(said) if *said == Sources::default() => alone,
+            Some(_) => format!(
                 "this node keeps what a receptor finds of {own} and of each source its table of \
                  senses says"
-            )
-        } else {
-            format!("this node keeps what a receptor finds of {own} alone")
+            ),
         })
+    }
+
+    /// How many more units of this source may be held beside `held`,
+    /// every unit the tray holds: changes are counted against
+    /// [`MOST_UNITS`], and the units of every source a table says,
+    /// together, against [`MOST_SAID`].
+    pub(super) fn room<'u>(&self, held: impl Iterator<Item = &'u Unit>) -> usize {
+        let (own, most) = match self {
+            Self::Changes => (true, MOST_UNITS),
+            Self::Said(..) => (false, MOST_SAID),
+        };
+        let beside = held.filter(|unit| (unit.source() == changes::SOURCE) == own);
+        most.saturating_sub(beside.count())
+    }
+
+    /// Why a unit of this source isn't kept where there is no
+    /// [`room`](Self::room) for it.
+    pub(super) fn full(&self) -> String {
+        match self {
+            Self::Changes => format!("{MOST_UNITS} changes are held, the most a node holds"),
+            Self::Said(..) => format!(
+                "{MOST_SAID} units of the sources its table says are held, the most a node \
+                 holds of them"
+            ),
+        }
     }
 
     /// What `line` holds, read as one of this source.
@@ -55,14 +93,6 @@ impl<'a> Reads<'a> {
             Self::Said(table, source) => table.said(source, line),
         }
     }
-}
-
-/// Whether what rested of `unit`, holding `fields`, is kept under
-/// `open`: a change always, having been read as a line of its source
-/// is, and a unit of another source only where the table still says
-/// that source and would take those fields of it.
-pub(super) fn kept(open: &Open, unit: &Unit, fields: &Fields) -> bool {
-    unit.source() == changes::SOURCE || open.sources().keeps(unit, fields)
 }
 
 /// The `fields` of `unit` as the cell holding `sense` is told them: a
