@@ -120,7 +120,9 @@ the node take them up:
   seeks (the needs it has out and its next open item), what it offers and
   its reach (the machines and networks its cells are on). A sidequest
   becomes a hypha tied to the one it came up beside. A hypha takes new,
-  end once it has landed, and drop.
+  end once it has landed, and drop. `omni hypha` lists the hyphae the
+  node holds, shows one and starts one, and answers to quest too, since
+  the launcher and the quest tool still say quest.
 - **ramus**, replacing subquest: a branch, for a hypha that is part of
   another's work.
 - **rivus**: a channel drawn off a stream, for one reader's filtered view
