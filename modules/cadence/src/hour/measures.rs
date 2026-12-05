@@ -230,6 +230,11 @@ pub(super) fn count(n: usize) -> f64 {
 /// The orchestrator, whom each measure with no owner of its own falls to.
 pub const ASKS: &str = "WCJQSG";
 
+#[expect(clippy::cast_precision_loss, reason = "seconds stay far below 2^52")]
+fn hours_of(seconds: i64) -> f64 {
+    seconds as f64 / 3600.0
+}
+
 /// The middle of figures already sorted, the mean of the two middle ones
 /// when there's an even count, and nought when there are none.
 fn median(sorted: &[f64]) -> f64 {

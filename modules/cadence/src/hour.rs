@@ -26,7 +26,7 @@ mod card;
 mod falling;
 mod good;
 // The day's axes read the asks list whole, and judge each of its lines a
-// record, by this rule; the hour reads the list no more.
+// record, by this rule; the hour reads it only to keep what it holds.
 pub(crate) mod ledger;
 mod lines;
 // The axes read an ask's dates as the hour's measures do.
@@ -883,6 +883,11 @@ fn gather(
     let quarantine = quarantine(&core);
     let card_text = fresh_card(folder, now);
     let [core_log, harness_log, machine_log] = axes::repository::mains(folder, now);
+    // Read for what it holds alone, even when what the last hour kept of
+    // it is lost: the hour makes no measure of the asks list, yet Asked
+    // For reads the list against what this keeps of it, which no other
+    // run writes.
+    let _ = ledger::whole(&axes::asks::list(state_home), &mut kept.asks, now);
     let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.

@@ -17,7 +17,6 @@ mod services;
 use conversations::conversations;
 use hosts::hosts;
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -559,47 +558,6 @@ pub(super) fn running(switches: &str, repos: &Checkouts) -> BTreeMap<String, Str
         revs.insert("harness".to_owned(), installed);
     }
     revs
-}
-
-/// Whether the system the switch `line` of integration's `switches.jsonl`
-/// built carries `merge` of `repo`: core's and World's as the switch names
-/// their revisions, and each core pins as that switch's core locks it, so
-/// a pin is what carries a change, never the switch alone. `None` where
-/// cadence can't say: no checkout, no revision named or pinned, or one the
-/// checkout lacks. Each core revision's lock is read once into `locks`, as
-/// every ask on one switch names the same: on 1 December the hour read it
-/// again for each ask and timed out waiting on the disk (WCJQSG bda8056b).
-/// A read git fails isn't kept, so the next ask tries again.
-pub(in crate::hour::measures) fn holds(
-    line: &Value,
-    repo: &str,
-    merge: &str,
-    repos: &Checkouts,
-    locks: &RefCell<BTreeMap<String, String>>,
-) -> Option<bool> {
-    let revs = switched(line);
-    let rev = if PINNED_BY_CORE.contains(&repo) {
-        let core = repos.get("core")?.to_string_lossy();
-        let at = revs.get("core")?;
-        let mut locks = locks.borrow_mut();
-        if !locks.contains_key(at) {
-            // A lock git can't show leaves this ask unjudged.
-            let lock = command("git", &["-C", &core, "show", &format!("{at}:flake.lock")]).ok()?;
-            locks.insert(at.clone(), lock);
-        }
-        input_pin(&locks[at], repo)?
-    } else {
-        revs.get(repo)?.clone()
-    };
-    carries(&repos.get(repo)?.to_string_lossy(), merge, &rev)
-}
-
-/// The system generation running on the machine whose root is `root`,
-/// while the system profile is what runs; `None` otherwise, as after a
-/// boot into an older generation.
-pub(in crate::hour::measures) fn running_generation(root: &Path) -> Option<u64> {
-    let (generation, same) = system_profile(root);
-    generation.filter(|_| same)
 }
 
 /// The revisions a switch was built from, by repository, from a line of
