@@ -777,9 +777,11 @@ The net tests 6f8501688 (9 merges behind main), merged 28 min ago.
         assert!(!spend.out(), "an unread bill was out");
     }
 
-    /// A ghost is a presence of this machine's that says it's at work
-    /// for a pi gone or of another boot; a seat mirrored from a room,
-    /// one parked and one whose pi runs in this boot aren't.
+    /// A ghost is a presence of this machine's, one naming it among
+    /// them, that says it's at work for a pi gone or of another boot; a
+    /// seat mirrored from a room, one parked and one whose pi runs in
+    /// this boot aren't. Three here against two in a room, so counting
+    /// the room's instead is told apart.
     #[test]
     fn only_this_machines_seats_at_work_with_no_pi_this_boot_are_ghosts() {
         let seat = |state: &str, boot: &str, pid: u32, on: Option<&str>| -> mesh::Presence {
@@ -798,12 +800,13 @@ The net tests 6f8501688 (9 merges behind main), merged 28 min ago.
             seat("busy", "this", 2, None),
             seat("listening", "last", 1, None),
             seat("parked", "last", 2, None),
+            seat("busy", "last", 1, Some("here")),
             seat("listening", "last", 2, Some("a-room")),
             room,
         ];
         assert_eq!(
             ghostly(&presences, "here", "this", |pid| pid == 1),
-            2,
+            3,
             "a seat in a room, one parked or one running was a ghost, or one gone or of \
              another boot wasn't"
         );

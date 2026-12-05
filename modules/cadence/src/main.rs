@@ -744,13 +744,19 @@ fn gather(
     let (available_gib, swap_gib) =
         records::memory(&fs::read_to_string("/proc/meminfo").unwrap_or_default());
     let kernel = &journals.kernel;
-    let watcher = args.watcher.as_deref().and_then(|a| mesh.presence(a));
     let sent = args
         .watcher
         .as_deref()
         .map(|a| mesh.sent_by(a))
         .unwrap_or_default();
-    let said = sent.iter().filter_map(|m| mesh::stamped_at(&m.id)).max();
+    let (watcher_alive, watcher_session) = args.watcher.as_deref().map_or((false, None), |a| {
+        let (here, ids) = (
+            terminal_kit::environment::machine(),
+            sent.iter().map(|m| &*m.id),
+        );
+        let exists = |pid: u32| Path::new(&format!("/proc/{pid}")).exists();
+        watch::there::read(&mesh.all(), a, &here, ids, now, exists)
+    });
     let orchestrator = args.orchestrator.as_deref().map(|s| format!("@{s}"));
     Ok(Snapshot {
         now,
@@ -786,14 +792,8 @@ fn gather(
         asleep: watch::asleep::now(),
         budgets: budgets.unwrap_or_default(),
         net_hung: crate::net::hung(&net.join("findings"), now - 3600),
-        watcher_alive: watch::there::watcher(
-            watcher.as_ref(),
-            &terminal_kit::environment::machine(),
-            said.map(|ms| ms / 1000),
-            now,
-            |pid| Path::new(&format!("/proc/{pid}")).exists(),
-        ),
-        watcher_session: watcher.map(|w| w.session),
+        watcher_alive,
+        watcher_session,
         last_card: sent
             .iter()
             .filter(|m| {
