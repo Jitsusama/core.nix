@@ -71,10 +71,12 @@ How this repository keeps Joel's repository standard:
   Those three are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there; one red there reverts the change it
-  names. Its yes is for main as it stood at SHA and all it held. A
+  names. Its yes is for SHA, on main's own line, and all it held. A
   debug build shows the tests that race under load more than a release
-  one does, so a check red on one of those alone is built once more
-  before the red is laid to a rider. So rebase
+  one does. A check red on one test alone, where that test then passes
+  run alone many times at main and at the head, is built once more
+  before the red is laid to a rider, and the merge names the test in
+  its Validation; any other red is the head's. So rebase
   onto main and build the checks there just before merging. Where
   several reviewed changes are ready at once, they ride the merge train
   instead, named by their reviewed heads' full shas. Run main's own

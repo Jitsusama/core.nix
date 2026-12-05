@@ -127,11 +127,20 @@ let
           cargoCheckType = "debug";
           dontBuild = true;
           postCheck = ''
-            compgen -G 'target/*/debug/deps/mycelium-*' > /dev/null
-            if compgen -G 'target/*/release/deps/mycelium-*' > /dev/null; then
-              echo "the tests were built for release, which the mycelium check does"
+            dev=0
+            for built in target/*/debug/deps/mycelium-*; do
+              if [ -e "$built" ]; then dev=1; fi
+            done
+            if [ "$dev" = 0 ]; then
+              echo "no test of mycelium's was left in a debug folder"
               exit 1
             fi
+            for built in target/*/release/deps/mycelium-*; do
+              if [ -e "$built" ]; then
+                echo "the tests were built for release, which the mycelium check does"
+                exit 1
+              fi
+            done
           '';
           installPhase = ''
             touch $out

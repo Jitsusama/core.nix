@@ -428,7 +428,7 @@ gate_flag=--after expect merges "${inner}" "${inner:0:12} is on main's line" \
 # name: a tag named origin/main outranks the branch when asked for so.
 git tag origin/main "${first}"
 gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
-  "a tag named as main's branch is doesn't stand in for main"
+  "a tag named as main's branch is named doesn't stand in for main"
 git tag -d origin/main > /dev/null
 
 finish

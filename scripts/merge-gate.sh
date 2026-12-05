@@ -17,13 +17,20 @@
 # lock in core.nix or by a node: SHA is on main, and every Linux check
 # passed there, those left for main among them. Nothing takes a main
 # before that, and a check red there reverts the change it names. The yes
-# is for main as it stood at SHA and all it held, so it covers every
-# landing before it; a rider's own head, which a train's merge puts under
-# main, never was main and gets none. Ask main's own copy, as a merge
-# does, so the lists are main's:
+# is for SHA and all it held, so it covers every landing before it, and
+# SHA must be on main's own line, its first parents: a rider's own head,
+# which a train's merge puts under main, isn't and gets none. That line
+# is what the gate can read, not where main stood: a train of several
+# leaves its inner merges on it, and each holds what the yes says only
+# if the checks were built there. Ask main's own copy, as a merge does,
+# so the lists are main's, and so that a copy git can't show asks
+# nothing, where a pipe into bash would end well having said nothing:
 #
 #   git fetch -q origin main &&
-#     git show origin/main:scripts/merge-gate.sh | bash -s -- --after SHA
+#     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
+#     bash -c "${gate}" merge-gate.sh --after SHA
+#
+# The yes is the line it says; an end without that line is no yes.
 #
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
@@ -96,7 +103,9 @@ fi
 top=$(git rev-parse --show-toplevel)
 cd "${top}"
 git fetch -q origin main
-main=$(git rev-parse origin/main)
+# The remote's branch by its whole name, which a tag named origin/main
+# can't stand in for.
+main=$(git rev-parse refs/remotes/origin/main)
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
   git fetch -q origin "${sha}"
 fi
@@ -128,13 +137,15 @@ if ((after_landing)); then
       "to take: name a commit main holds." >&2
     exit 1
   fi
-  # Main moves only to a train's tip or a head that held it, so every
-  # main there was is on its line of first parents, and a rider's own
-  # head, a merge's second parent, isn't.
-  stood=$(git rev-list --first-parent "${main}")
-  if ! grep -qxF "${sha}" <<< "${stood}"; then
-    echo "merge-gate: main never stood at ${sha:0:12}, which a merge put under" \
-      "it, so it's no landing to take: name the commit main moved to." >&2
+  # A train lays its riders onto main as merges, so every main a train
+  # made is on main's line of first parents, and a rider's own head, a
+  # merge's second parent, isn't. The line holds a train's inner merges
+  # too, so the yes names the line rather than where main stood.
+  line=$(git rev-list --first-parent "${main}")
+  if ! grep -qxF "${sha}" <<< "${line}"; then
+    echo "merge-gate: ${sha:0:12} isn't on main's own line, its first parents:" \
+      "a merge put it under main, so it's no landing to take. Name the" \
+      "commit main moved to." >&2
     exit 1
   fi
   lacking "${checks[@]}" "${after[@]}"
@@ -144,8 +155,8 @@ if ((after_landing)); then
       "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
     exit 1
   fi
-  said="merge-gate: main as it stood at ${sha:0:12}, and all it held, passed"
-  said+=" every Linux check, those left for main among them, so a lock or a"
+  said="merge-gate: ${sha:0:12} is on main's line, and it, with all it held,"
+  said+=" passed every Linux check, those left for main among them, so a lock or a"
   if ((mac)); then
     echo "${said} node may take it, and a Mac built it."
   else
@@ -273,7 +284,8 @@ suppression_list=nix/suppressions-waiting.txt
 lacking "${checks[@]}"
 if ((${#missing[@]} > 0)); then
   echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
-    "${missing[*]}. Build them there with nix-offload there . ${missing[*]}" >&2
+    "${missing[*]}. Build them at that commit, as nix-offload there" \
+    "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
   exit 1
 fi
 # What each rise was let through by, said once every other check passes.
