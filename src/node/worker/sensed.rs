@@ -17,7 +17,8 @@
 //! beyond the address ([`Shared::lane_sensed`]). A read it is refused
 //! is said on the node's log by that hold, with no word of the ask
 //! and with what no answer says: whether a cell that senses here goes
-//! by the address asked ([`refused`]).
+//! by the address asked ([`refused`]). A wait it is refused is said
+//! there too, and why, by its hold or with why no hold is named.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -78,6 +79,13 @@ pub(super) async fn keep<S: Store>(
         }
         Asked::SensedWithin(_) => {
             let unbounded = "a wait says how long it waits, in `within`";
+            // By its hold, or with why none is named, as a read is.
+            match hold_of(shared, asker) {
+                Ok((hold, _)) => refused(Some(&hold), &format!("{WAIT}: {unbounded}")),
+                Err((hold, why)) => {
+                    refused(hold.as_deref(), &format!("{WAIT}: {unbounded}; {why}"));
+                }
+            }
             let _ = write(&mut writing, &Reply::Err(unbounded.to_owned())).await;
             return;
         }
@@ -104,35 +112,49 @@ pub(super) async fn keep<S: Store>(
                 // Why is the same whichever it is, so the asker learns
                 // nothing of the cell; the log says which.
                 Ok(Response::Unheld(_)) if shared.senses_here_as(&read.cell) => {
-                    refused(Some(&hold), "here senses that it isn't known to run");
+                    refused(
+                        Some(&hold),
+                        "what a cell here senses that it isn't known to run",
+                    );
                 }
                 Ok(Response::Unheld(_)) => {
-                    refused(Some(&hold), "senses by an address no cell here senses by");
+                    refused(
+                        Some(&hold),
+                        "what a cell senses by an address no cell here senses by",
+                    );
                 }
+                // Only a wait is refused so, and why is the tray's own
+                // word: a session holds so many open and no more. No
+                // other error ends a lane's read, and none may hold a
+                // word of the ask ([`Shared::lane_sensed`]).
+                Err(why) => refused(Some(&hold), &format!("{WAIT}: {why}")),
                 _ => {}
             }
             reply
         }
         Err((hold, why)) => {
-            refused(hold.as_deref(), &format!("senses: {why}"));
+            refused(hold.as_deref(), &format!("what a cell senses: {why}"));
             Ok(Response::Unheld(why))
         }
     };
     let _ = write(&mut writing, &reply).await;
 }
 
-/// Says on the node's log that a read of a cell's tray was refused,
-/// `which` cell and why in the node's own words, by the `hold` the
-/// kernel names its asker in, or as the worker account's where the
-/// node names no one hold for it. The address and the count asked are
-/// the asker's own text, so the line holds neither: what it says is
-/// the node's word alone, a few lines a hold at the most, each left
-/// unsaid for a minute once said, for as long as that is remembered
-/// ([`reads::told`]).
-fn refused(hold: Option<&str>, which: &str) {
+/// What a wait refused is said as having been refused ([`refused`]).
+const WAIT: &str = "a wait for what a cell senses";
+
+/// Says on the node's log that a read of a cell's tray, or a wait on
+/// it, was refused, `what` and why in the node's own words, by the
+/// `hold` the kernel names its asker in, or as the worker account's
+/// where the node names no one hold for it. The address and the count
+/// asked are the asker's own text, so the line holds neither: what it
+/// says is the node's word alone, a few lines a hold at the most, each
+/// left unsaid for a minute once said, for as long as that is
+/// remembered ([`reads::told`]).
+fn refused(hold: Option<&str>, what: &str) {
     reads::told(match hold {
-        Some(hold) => format!("{hold}, held here, was refused what a cell {which}"),
-        None => format!("a process of the worker's account was refused what a cell {which}"),
+        Some(hold) => format!("{hold}, held here, was refused {what}"),
+        None => format!("a process of the worker's account was refused {what}"),
     });
 }
 
