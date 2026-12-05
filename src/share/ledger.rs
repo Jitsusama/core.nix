@@ -471,6 +471,22 @@ pub struct LetGo {
     pub failed: Vec<(String, io::Error)>,
 }
 
+/// A quest's README, as a ledger names its files.
+const README: &str = "record/README.md";
+
+/// What is kept of a quest as this machine stops sharing it
+/// ([`Ledgers::stop`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stopped {
+    /// The state its README stood at.
+    #[serde(flatten)]
+    pub readme: State,
+    /// The machines that had said they held the README so: one of them
+    /// holding another since changed it after the end.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub held: BTreeSet<String>,
+}
+
 /// Where this machine keeps its ledgers, one a shared quest.
 #[derive(Debug, Clone)]
 pub struct Ledgers {
@@ -736,15 +752,116 @@ impl Ledgers {
         self.folder.join(format!("{quest}.json")).exists()
     }
 
-    /// Stops sharing `quest`, leaving its files as they are.
+    /// Stops sharing `quest`, leaving its files as they are, and keeps
+    /// what its README stood at ([`Self::stopped_at`]) beside where its
+    /// ledger was, a line a quest once shared. What can't be kept is
+    /// said, and the quest stops being shared all the same, with nothing
+    /// kept of an earlier stop either, which would read as this one's.
+    /// One shared no longer, as a quest two links each stop is, keeps
+    /// what it kept.
     pub fn stop(&self, quest: &str) -> io::Result<()> {
         let held = self.hold(quest)?;
+        if held.path.exists()
+            && let Err(error) = self.keep_stopped(quest, &held.ledger)
+        {
+            said!(
+                "what {quest}'s README stood at as it stopped being shared isn't kept, so an \
+                 older copy of it may bring it back: {error}"
+            );
+            let _ = fs::remove_file(self.folder.join(format!("{quest}.stopped")));
+        }
         // Kept from here on only while it is shared, so a node up for
         // weeks holds no ledger of every quest it ever shared.
         read_before().remove(&held.path);
         match fs::remove_file(&held.path) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
+        }
+    }
+
+    /// Keeps what `ledger` holds of `quest`'s README as sharing stops
+    /// ([`Stopped`]), written aside and renamed so none reads half of it.
+    /// A quest with no README keeps nothing, and nothing kept before.
+    /// One whose README is as an earlier stop kept it, as a quest shared
+    /// again and stopped unchanged is, keeps who held it then as well.
+    fn keep_stopped(&self, quest: &str, ledger: &Ledger) -> io::Result<()> {
+        let stopped = self.folder.join(format!("{quest}.stopped"));
+        let readme = ledger.files.get(README);
+        let Some(readme) = readme.filter(|readme| readme.hash.is_some()) else {
+            return match fs::remove_file(stopped) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            };
+        };
+        let holds = |files: &BTreeMap<String, State>| {
+            let theirs = files.get(README);
+            theirs.is_some_and(|theirs| theirs.hash == readme.hash)
+        };
+        let held = ledger.theirs.iter().filter(|(_, files)| holds(files));
+        let before = self.stopped_at(quest);
+        let before = before.filter(|before| before.readme.hash == readme.hash);
+        let kept = Stopped {
+            readme: readme.state(),
+            held: held
+                .map(|(machine, _)| machine.clone())
+                .chain(before.into_iter().flat_map(|before| before.held))
+                .collect(),
+        };
+        let staged = stopped.with_extension("stopped.mycelium.tmp");
+        fs::write(
+            &staged,
+            serde_json::to_vec(&kept).map_err(io::Error::other)?,
+        )?;
+        fs::rename(staged, stopped)
+    }
+
+    /// What `quest`'s README stood at as this machine last stopped
+    /// sharing it, if it has since that was kept: what a copy of an ended
+    /// quest another machine still names live is held against, so one
+    /// with no change this machine's lacked brings nothing back, and
+    /// what a quest shared from here again starts its README from. One
+    /// kept that can't be read is said, and counts as none. Read only
+    /// for a quest shared here no longer; one shared again and stopped
+    /// again is kept anew.
+    #[must_use]
+    pub fn stopped_at(&self, quest: &str) -> Option<Stopped> {
+        if !is_quest(quest) {
+            return None;
+        }
+        let kept = self.folder.join(format!("{quest}.stopped"));
+        let read = fs::read(&kept)
+            .map_err(|error| (error.kind() != io::ErrorKind::NotFound).then_some(error))
+            .and_then(|text| serde_json::from_slice(&text).map_err(|error| Some(error.into())));
+        match read {
+            Ok(stopped) => Some(stopped),
+            Err(None) => None,
+            Err(Some(error)) => {
+                said!(
+                    "what {quest}'s README stood at as it stopped being shared can't be read, \
+                     so it is judged as if none were kept: {error}"
+                );
+                None
+            }
+        }
+    }
+
+    /// Starts the README of `ledger`, `quest`'s, from what it stood at
+    /// as this machine last stopped sharing it ([`Self::stopped_at`]),
+    /// where the ledger names none yet: a quest shared again, on its own
+    /// or for one under it, whose README begun at nothing would stand
+    /// older than its end at every machine that kept it.
+    pub fn start_from_stopped(&self, quest: &str, ledger: &mut Ledger) {
+        if ledger.files.contains_key(README) {
+            return;
+        }
+        if let Some(stopped) = self.stopped_at(quest) {
+            let State { hash, version } = stopped.readme;
+            let readme = Entry {
+                hash,
+                version,
+                seen: None,
+            };
+            ledger.files.insert(README.to_owned(), readme);
         }
     }
 
