@@ -7908,6 +7908,28 @@ mod tests {
         }
     }
 
+    // 259FDF08 (4c132395): an end that has yet to say its machine passed
+    // shares by one list and an end that has by another, so a steer
+    // said ahead of the first facts waited behind every share before it.
+    #[test]
+    fn an_end_yet_to_say_its_machine_is_heard_ahead_of_shares_as_one_that_has() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let facts = Frame::Machine(Box::new(facts::measure("tern", &facts::Sources::nowhere())));
+        for ask in reading_no_share() {
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), ask.clone()].into_iter().map(Ok).collect();
+            let next = next_unheard(&mut queued).expect("a frame").expect("read");
+            assert_eq!(next, ask, "{ask:?} goes ahead of the share");
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), facts.clone(), ask.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_unheard(&mut queued).expect("a frame").expect("read");
+            assert_eq!(next, share, "{ask:?} went ahead of the first facts");
+        }
+    }
+
     #[test]
     fn what_goes_ahead_of_shares_still_follows_what_was_said_before_it() {
         let share = |file: &str| want_of("QEST-20261126-SKIFF1", file);
@@ -22352,6 +22374,184 @@ mod tests {
             steer_answered(&mut lines).await,
             refused("takes no steers from"),
             "a machine yet to hear what it declares takes no steer from a worker"
+        );
+    }
+
+    /// A presence of `session`, living on tern, that lists `addresses`
+    /// and hears `groups`, as tern says it.
+    fn terns(session: &str, addresses: &[&str], groups: &[&str]) -> Frame {
+        Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": addresses, "groups": groups}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    /// Whether any of `heard` carries a message of `ids`.
+    fn went(heard: &[Frame], ids: &[&String]) -> bool {
+        heard
+            .iter()
+            .any(|frame| ids.iter().any(|id| message_of(frame, id)))
+    }
+
+    // Row 30's fourth head (259FDF08 7f38164d): a room's link to a
+    // sibling room is a peer's by its way in, so every line for a group,
+    // and every line for a peer no presence names, that a room held went
+    // to every sibling it links, 37 copies of each among 38 rooms, of use
+    // to none. Where both declare themselves workers a send is judged as
+    // a send to a worker is.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_sends_another_worker_only_what_its_sessions_can_use() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let id = |n: usize| recent(0, "TIDE01", n);
+        // skiff declares a cost, as a room does, and so does tern, which
+        // skiff's node let in as it lets in a peer. A session of skiff's
+        // own hears the crew, so that group is known, and not on tern.
+        let kept = dir.path().join("rooms");
+        let skiff = Memory::default();
+        let tide = json!({"session": "tide01", "addresses": ["TIDE01"], "groups": ["#crew"]});
+        skiff.start_here("tide01", tide.clone(), true);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &tern_opening(Some(declares(true)))).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let (listed, by_id, grouped, marker) = (id(0), id(1), id(2), id(3));
+        said(&skiff, &listed, "@SAK9FZ");
+        said(&skiff, &by_id, "@LANE-2");
+        said(&skiff, &grouped, "#crew");
+        said(&skiff, &marker, "#nobody");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        assert!(
+            !went(&early, &[&listed, &by_id, &grouped]),
+            "a worker sent another worker a line for a peer no presence names, or for a \
+             group none of its sessions hears: {early:?}"
+        );
+
+        // One for a peer goes once a session there says its address, and
+        // nothing else held goes with it.
+        says(&mut far_writing, &[terns("lane-1", &["SAK9FZ"], &[])]).await;
+        let mut first = heard_until(&mut lines, |frame| message_of(frame, &listed)).await;
+        let after = id(4);
+        said(&skiff, &after, "#nobody");
+        first.extend(heard_until(&mut lines, |frame| message_of(frame, &after)).await);
+        assert!(
+            !went(&first, &[&by_id, &grouped]),
+            "what was held for another peer, or for the group, went with it: {first:?}"
+        );
+        // What a session says it is reached by counts as said, its own
+        // id among it, which no presence lists.
+        says(&mut far_writing, &[terns("lane-2", &[], &[])]).await;
+        let mut second = heard_until(&mut lines, |frame| message_of(frame, &by_id)).await;
+        let after = id(5);
+        said(&skiff, &after, "#nobody");
+        second.extend(heard_until(&mut lines, |frame| message_of(frame, &after)).await);
+        assert!(
+            !went(&second, &[&grouped]),
+            "the group's line went with it: {second:?}"
+        );
+        // And one for a group goes once a session there hears it.
+        says(
+            &mut far_writing,
+            &[terns("lane-1", &["SAK9FZ"], &["#crew"])],
+        )
+        .await;
+        heard_until(&mut lines, |frame| message_of(frame, &grouped)).await;
+    }
+
+    // An end that has yet to say its machine is held to the same, and
+    // one that then says it is no worker, as a home does, or declares
+    // nothing, as one whose node is slow to answer does, is sent what
+    // was held at once, not at the next minute's keep. What a keep set
+    // aside meanwhile, sent over an hour before, goes with it: a keep
+    // can come before a home's first Machine where the Have's answer
+    // runs long, and its link then stood for days without a line.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_heard_to_be_no_worker_is_sent_at_once_what_was_held_from_it() {
+        for declared in [Some(declares(false)), None] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let kept = dir.path().join("homed");
+            let skiff = Memory::default();
+            let tide = json!({"session": "tide01", "addresses": ["TIDE01"], "groups": ["#crew"]});
+            skiff.start_here("tide01", tide, true);
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let _skiff_end =
+                declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            let mut lines = BufReader::new(far_reading).lines();
+            says(&mut far_writing, &tern_opens_taking(true)).await;
+            heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            let old = recent(2 * 3_600_000, "TIDE01", 0);
+            let (grouped, marker) = (recent(0, "TIDE01", 1), recent(0, "TIDE01", 2));
+            said(&skiff, &old, "@N0B0DY");
+            said(&skiff, &grouped, "#crew");
+            said(&skiff, &marker, "#nobody");
+            let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+            // A minute's keep sets the old one aside, and says skiff's
+            // machine once it has caught up.
+            tokio::time::advance(KEEP_EVERY).await;
+            early.extend(heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await);
+            assert!(
+                !went(&early, &[&old, &grouped]),
+                "an end yet to say its machine was sent what a worker can't use: {early:?}"
+            );
+            let began = tokio::time::Instant::now();
+            says(&mut far_writing, &[tern_declaring(declared.clone())]).await;
+            let mut late = Vec::new();
+            while !(went(&late, &[&old]) && went(&late, &[&grouped])) {
+                let either = |frame: &Frame| message_of(frame, &old) || message_of(frame, &grouped);
+                late.extend(heard_until(&mut lines, either).await);
+            }
+            assert!(
+                began.elapsed() < LOOK_EVERY,
+                "an end declaring {declared:?} waited {:?} for what was held while it was unheard",
+                began.elapsed()
+            );
+        }
+    }
+
+    // The same over a link made again: a sibling out of reach ten
+    // minutes has its presences counted as gone until each is said
+    // again, so what its Have says still lives counts by what it said it
+    // was reached by on the link before, as a worker's by its way in
+    // does.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_linked_again_sends_a_worker_what_its_living_sessions_said_before() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("rooms");
+        let skiff = Memory::default();
+        let away = now() - 2 * 60 * 60 * 1000;
+        let lane = json!({"session": "lane-1", "addresses": ["SAK9FZ"]});
+        skiff
+            .put_presence("lane-1", "tern", &lane)
+            .expect("a memory store puts");
+        store::out_of_reach(&skiff, "tern", away, None);
+        skiff
+            .mark_linked("tern", away)
+            .expect("a memory store marks");
+        let (meant, stray) = (recent(0, "TIDE01", 0), recent(0, "TIDE01", 1));
+        said(&skiff, &meant, "@SAK9FZ");
+        said(&skiff, &stray, "@N0B0DY");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let mut opening = tern_opening(Some(declares(true)));
+        opening[1] = Frame::Have {
+            messages: Vec::new(),
+            living: Some(vec!["lane-1".to_owned()]),
+        };
+        says(&mut far_writing, &opening).await;
+        let mut caught = heard_until(&mut lines, |frame| message_of(frame, &meant)).await;
+        let after = recent(0, "TIDE01", 2);
+        said(&skiff, &after, "#nobody");
+        caught.extend(heard_until(&mut lines, |frame| message_of(frame, &after)).await);
+        assert!(
+            !caught.iter().any(|frame| message_of(frame, &stray)),
+            "one for a peer no presence names went as the link caught up: {caught:?}"
         );
     }
 
