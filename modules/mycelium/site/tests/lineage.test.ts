@@ -328,10 +328,27 @@ it("what a cell split from made it too, said once where its start names the same
     forage("GULL01", { started_by: "OSPREY", started_by_from: "presence", split_from: "TERN01" }),
     forage("SKIFF1", { started_by: "OSPREY", started_by_from: "book", split_from: "TERN01" }),
   ];
-  assert.deepEqual(nowOf(told(forages, []), AT).made, [
+  const cells = [
+    record("TERN01", "kestrel"),
+    record("GULL01", "kestrel"),
+    record("SKIFF1", "skiff"),
+  ];
+  assert.deepEqual(nowOf(told(forages, cells), AT).made, [
     { cell: "TERN01", by: "OSPREY" },
     { cell: "SKIFF1", by: "OSPREY" },
     { cell: "GULL01", by: "TERN01", split: true },
     { cell: "SKIFF1", by: "TERN01", split: true },
+  ]);
+});
+
+// A forage can outlast its cell. Now counts the makings the node names, so
+// one of a cell the map doesn't draw would be counted and never shown.
+it("a making is said only of a cell the map draws", () => {
+  const forages = [
+    forage("TERN01", { started_by: "OSPREY", started_by_from: "book" }),
+    forage("ENDED1", { started_by: "OSPREY", started_by_from: "book", split_from: "TERN01" }),
+  ];
+  assert.deepEqual(nowOf(told(forages, [record("TERN01", "kestrel")]), AT).made, [
+    { cell: "TERN01", by: "OSPREY" },
   ]);
 });

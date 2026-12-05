@@ -293,6 +293,17 @@ it("labels each thing by its name and then the words its row shows", () => {
     "Tide, 1 cell: 1 needs you, a cell and those standing by it",
     "what stands where a network would says what it is",
   );
+  // Nor has it branches: what is under it are the cells standing by its
+  // own in turn, and what they spent is counted with them.
+  const b = cell("B", { short: "Reef", usage: { cost_today: 2 } });
+  const further = network("cell.B", [b], { name: "Reef", within: "cell.A", said: round.said });
+  const stoodBy = network("cell.A", [a], { name: "Tide", said: round.said, children: [further] });
+  assert.equal(
+    described(reading([stoodBy, further], [a, b], []), "h:cell.A"),
+    "Tide, 1 cell: 1 needs you, $2.00 today with those standing by them in turn, " +
+      "a cell and those standing by it, 1 of them stood by in turn",
+    "a cell others stand by speaks of no branch",
+  );
   assert.equal(described(now, "c:GONE"), "GONE", "a cell gone by its address");
   assert.equal(described(now, "h:gone"), "gone", "a network gone by its key");
 });

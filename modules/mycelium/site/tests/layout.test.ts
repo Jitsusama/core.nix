@@ -358,9 +358,46 @@ it("stands the machines beside the map where they place nothing", () => {
     assert.ok(Math.abs(at[1]) <= reach + discOf(aside, "alder") + 1, `${name} stands past the map`);
     heights.add(at[1]);
   }
-  assert.ok(heights.size < machines.length, "forty machines should stand in more columns than one");
+  const columns = new Set(machines.map((name) => aside.machines.get(name)?.[0]));
+  assert.ok(heights.size > 1, "forty machines should stand in more rows than one");
+  assert.ok(columns.size > 1, "forty machines should stand in more columns than one");
+  // A column is as tall as the map and no taller, so a small map with
+  // many machines draws a strip of them wider than itself. That is
+  // accepted, since they are shown only when asked for; what is held is
+  // that the strip is no wider than its columns need.
+  assert.equal(
+    columns.size,
+    Math.ceil(machines.length / heights.size),
+    "the machines should fill each column before starting the next",
+  );
   const places = new Set(machines.map((name) => String(aside.machines.get(name))));
   assert.equal(places.size, machines.length, "no two machines should stand in one place");
+});
+
+// A hub's machine once turned the ring so the first machine's arc sat over
+// it. Where a machine places nothing, which machine a cell at a hub's
+// middle runs on must move nothing: a cell changing machines would
+// otherwise turn the whole map.
+it("turns the ring by no machine where the machines stand aside", () => {
+  const on = (first: string, aside: boolean): Realm =>
+    realmOf(
+      [
+        hubOf("alder", { machine: first }),
+        hubOf("birch", { machine: first }),
+        hubOf("cedar", { machine: "osprey" }),
+      ],
+      ["kestrel", "osprey"],
+      [],
+      aside,
+    );
+  const places = (realm: Realm): string => JSON.stringify([...layOut(realm, new Map()).at]);
+  assert.notEqual(places(on("kestrel", false)), places(on("osprey", false)), "it turns the ring");
+  assert.equal(places(on("kestrel", true)), places(on("osprey", true)));
+  assert.equal(
+    layoutKeyOf(on("kestrel", true), new Map()),
+    layoutKeyOf(on("osprey", true), new Map()),
+    "nothing would move, so the layout is the same one",
+  );
 });
 
 // A ring is as tall as it is wide and a screen is wider than tall, so what

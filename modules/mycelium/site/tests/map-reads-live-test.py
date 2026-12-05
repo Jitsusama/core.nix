@@ -34,9 +34,11 @@ had first, at `?by=quests`, until they are carried over. The layout it has
 now, by its cells, must put a cell by the cell the node says made it or the
 one it talks with most and nowhere else, draw one line for each making and
 one arc for each two cells that talk, move no cell when every quest is
-taken from the realm, say in a cell's drawer which cell it stands by and
-why, reach every cell, and pass the same page checks at both widths in both
-looks. Any error the page logs fails it, since that is
+taken from the realm or a little more talk goes elsewhere, run no line to
+a machine shown, say in a cell's drawer which cell it stands by and why,
+never say of a node serving no ties that a cell talked with none, land an
+address naming a network on its cells, reach every cell, and pass the same
+page checks at both widths in both looks. Any error the page logs fails it, since that is
 how the map froze on "reading" unseen, and how the drawing says a key
 keys.ts can ask does nothing. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's.
@@ -4900,9 +4902,18 @@ STOOD_BY = ["HERON1", "SKIFF1", "TERN01"]
 ON_ITS_OWN = "GULL01"
 ON_ITS_OWN_TITLE = "Paint the Hull"
 STANDS = (
-    "3 stand by the cell that made them, 1 by the cell they talk with most, "
+    "3 stand by the cell that made them, 1 by a cell they talk with, "
     "2 by no other and 1 alone. The node says which cell made 3 of the 7"
 )
+# What the map says where the node says nothing of who talks with whom.
+NOT_TOLD_OF_TALK = "this node does not say who talked with whom over the last day"
+# What a cell kept where it stood says, once it talks more with another.
+STOOD_SINCE = "a cell it talks with, where it has stood since it talked with that one most"
+# A tie too faint to be drawn for itself, between the cell that otherwise
+# stands alone and one standing by its maker.
+FAINT = {(ON_ITS_OWN, HEARD): 0.1}
+# Words for what a map laid out by its cells never draws.
+NEVER_DRAWN = re.compile(r"\b(cord|hub|hypha|hyphae)s?\b", re.IGNORECASE)
 PAINTED = "document.getElementById('map-ground').painted()"
 # Where the middle of each cell's mark is on the page, by its key.
 EACH_CELL_PLACED = """() => Object.fromEntries(
@@ -4914,79 +4925,173 @@ EACH_CELL_PLACED = """() => Object.fromEntries(
 )"""
 
 
-def made_and_talking(*, quests: bool = True) -> dict[str, list[dict[str, object]]]:
-    """Node.json's realm with MADE_BY in the book of starts and TALKING tied.
+def tie(one: str, other: str, strength: float) -> dict[str, object]:
+    """Say the tie between `one` and `other` as the node does, heard now."""
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    return {"key": f"tie:{one}~{other}", "heard": heard, "strength": strength, "today": [1, 1]}
+
+
+def made_and_talking(
+    *, quests: bool = True, talk: Mapping[tuple[str, str], float] | None = TALKING
+) -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with MADE_BY in the book of starts and `talk` tied.
 
     Without `quests`, no session is in an orchestration, a quest or a
-    repository's network, none leads one and no orchestrator started any.
+    repository's network, none leads one, no orchestrator started any, none
+    says a quest, and each is named so that the cells read by name come in
+    the opposite order to their addresses. With no `talk`, the node serves
+    no ties at all, as an older one does.
     """
     reading = json.loads((HERE / "node.json").read_text())["kinds"]
-    heard = int(datetime.now(UTC).timestamp() * 1000)
     started = {name: (by, "book") for name, by in MADE_BY.items()}
     if quests:
         started[ON_ITS_OWN] = ("SKIFF1", "presence")
+    sessions = sorted(cell["name"] for cell in reading["cell"] if cell["type"] == "session")
+    bare: dict[str, dict[str, object]] = {
+        name: {"networks": [], "leads": [], "quest": None, "window": None, "title": f"Watch {mark}"}
+        for name, mark in zip(sessions, reversed("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), strict=False)
+    }
     cells = [
         {
             **cell,
             "started_by": started.get(cell["name"], (None, None))[0],
             "started_by_from": started.get(cell["name"], (None, None))[1],
-            **({} if quests or cell["type"] != "session" else {"networks": [], "leads": []}),
+            **({} if quests else bare.get(cell["name"], {})),
         }
         for cell in reading["cell"]
     ]
     if not quests:
         outside = [each for each in reading["network"] if each["name"].startswith("outside.")]
         reading = {**reading, "network": outside}
-    ties = [
-        {"key": f"tie:{one}~{other}", "heard": heard, "strength": strength, "today": [1, 1]}
-        for (one, other), strength in TALKING.items()
-    ]
-    return {**reading, "cell": cells, "tie": ties}
+    if talk is None:
+        return {**reading, "cell": cells}
+    return {
+        **reading,
+        "cell": cells,
+        "tie": [tie(*ends, strength) for ends, strength in talk.items()],
+    }
 
 
 @pytest.fixture
-def made_served(tmp_path: Path) -> Iterator[Served]:
+def made_node(tmp_path: Path) -> Iterator[StandIn]:
     stand_in = StandIn(tmp_path / "made.sock", "node", made_and_talking()).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def made_served(tmp_path: Path, made_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, made_node)
+
+
+@pytest.fixture
+def faint_node(tmp_path: Path) -> Iterator[StandIn]:
+    realm = made_and_talking(talk={**TALKING, **FAINT})
+    stand_in = StandIn(tmp_path / "faint.sock", "node", realm).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def faint_served(tmp_path: Path, faint_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, faint_node)
+
+
+@pytest.fixture
+def untied_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "untied.sock", "node", made_and_talking(talk=None)).start()
     try:
         yield from serve(tmp_path, stand_in)
     finally:
         stand_in.leave()
 
 
-@pytest.fixture
-def questless_served(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Served]:
-    # A folder of its own, since a test serves it beside the realm with quests.
-    folder = tmp_path_factory.mktemp("questless")
-    stand_in = StandIn(folder / "questless.sock", "node", made_and_talking(quests=False)).start()
-    try:
-        yield from serve(folder, stand_in)
-    finally:
-        stand_in.leave()
+def laid_out(page: Page, talk: int = len(TALKING)) -> dict[str, list[int]]:
+    """Say where the map puts each cell, once it has drawn who made whom and `talk` arcs."""
+    page.wait_for_function(
+        f"(p => p.made === {len(MADE_BY)} && p.talk === {talk})({PAINTED})", timeout=PACE_MS
+    )
+    page.wait_for_timeout(REDRAWN_MS)
+    where: dict[str, list[int]] = page.evaluate(EACH_CELL_PLACED)
+    return where
 
 
-def placed(browser: Browser, root: str) -> dict[str, list[int]]:
-    """Say where the map at `root` puts each cell, once it has drawn who made whom and who talks."""
+# Told within one page, so both layouts come of one hearing of the realm:
+# two loads can hear ties and cells in different orders, and a cell that
+# moved for that would read as a quest having placed it.
+def test_taking_every_quest_from_the_realm_moves_no_cell(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
     opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
-        page.wait_for_function(
-            f"(p => p.made === {len(MADE_BY)} && p.talk === {len(TALKING)})({PAINTED})",
-            timeout=PACE_MS,
+        with_quests = laid_out(page)
+        assert len(with_quests) == CELLS, f"the map placed {len(with_quests)} of {CELLS} cells"
+        bare = made_and_talking(quests=False)
+        kept = {each["key"] for each in bare["network"]}
+        gone = [each["key"] for each in made_and_talking()["network"] if each["key"] not in kept]
+        made_node.tell("network", gone=[str(key) for key in gone])
+        # One cell is told moving too, so the count says the reading landed.
+        made_node.tell(
+            "cell",
+            changed=[
+                {**cell, "standing": "moving"} if cell["name"] == HEARD else cell
+                for cell in bare["cell"]
+            ],
         )
-        page.wait_for_timeout(REDRAWN_MS)
-        where: dict[str, list[int]] = page.evaluate(EACH_CELL_PLACED)
+        the_map_counts(page, "8 cells, 3 moving, 1 stuck", "the map never heard its quests go")
+        without = laid_out(page)
+        assert without == with_quests, (
+            "a quest, an orchestration, a repository or a name placed a cell"
+        )
     finally:
         opened.close()
-    return where
 
 
-def test_taking_every_quest_from_the_realm_moves_no_cell(
-    browser: Browser, made_served: Served, questless_served: Served
+# The weave keeps a cell where it stood while its tie there still carries
+# half its strongest (weave.ts). HERON2 stands by HERON1; told a stronger
+# tie with TERN02, it carries more talk than HERON1 and a map drawn fresh
+# stands HERON1 by it instead. The page that saw the first must move none.
+def test_a_little_more_talk_elsewhere_moves_no_cell(
+    browser: Browser, made_served: Served, made_node: StandIn
 ) -> None:
-    with_quests, without = placed(browser, made_served[0]), placed(browser, questless_served[0])
-    assert len(with_quests) == CELLS, f"the map placed {len(with_quests)} of {CELLS} cells"
-    assert without == with_quests, "a quest, an orchestration or a repository placed a cell"
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        before = laid_out(page)
+        made_node.tell("tie", changed=[tie("HERON2", "TERN02", 3)])
+        assert laid_out(page, len(TALKING) + 1) == before, "one tie more moved a cell"
+        cell_opens(page, "HERON2")
+        body = page.locator("#panel-body")
+        expect(
+            body, "a cell kept where it stood said it talks with that cell most"
+        ).to_contain_text(
+            re.compile(
+                f"standing by {re.escape(HEADED['HERON1'])}, {re.escape(STOOD_SINCE)}",
+                re.IGNORECASE,
+            )
+        )
+        expect(body, "a kept cell still claimed the most talk").not_to_contain_text(
+            "the cell it talks with most"
+        )
+    finally:
+        opened.close()
+    # Drawn fresh from the same realm, the same talk is laid out the other
+    # way round, so what held the first page still was what it had drawn.
+    fresh = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        the_map_stands(fresh.page, "live")
+        laid_out(fresh.page, len(TALKING) + 1)
+        heads = fresh.page.locator("#world g.hub.family").evaluate_all(
+            "marks => marks.map((mark) => mark.dataset.head).sort()"
+        )
+        assert heads == ["HERON2", "SKIFF1", "TERN01"], f"a fresh map stood the cells by {heads}"
+    finally:
+        fresh.close()
 
 
 def test_the_map_lays_cells_out_by_who_made_whom_and_who_talks(
@@ -5019,10 +5124,161 @@ def test_the_map_lays_cells_out_by_who_made_whom_and_who_talks(
             timeout=PACE_MS,
         )
         painted = page.evaluate(PAINTED)
-        others = painted["across"] + painted["fed"]
+        others = painted["across"] + painted["fed"] + painted["cords"] + painted["hyphae"]
         assert others == 0, f"a line that is no making and no talk was painted: {painted}"
         found = page.evaluate((HERE / "site-checks.js").read_text())
         assert found == [], f"site-checks.js on a map laid out by its cells found {found}"
+        # Nor with the machines shown: they stand beside the map, and no
+        # cord runs to one.
+        page.locator("#map-view").focus()
+        page.keyboard.press("m")
+        expect(page.locator("#world g.machine").first, "m showed no machine").to_be_visible()
+        expect(page.locator("#where"), "m didn't say no line runs to a machine").to_contain_text(
+            "no line runs to a machine"
+        )
+        page.wait_for_timeout(REDRAWN_MS)
+        painted = page.evaluate(PAINTED)
+        others = painted["across"] + painted["fed"] + painted["cords"] + painted["hyphae"]
+        assert others == 0, f"a line ran to a machine, which places no cell: {painted}"
+        assert painted["made"] == len(MADE_BY), f"showing the machines lost a making: {painted}"
+    finally:
+        opened.close()
+
+
+# A cell that talks, stands by none and has none standing by it is no cell
+# others stand by: it takes its place with no ring, says so, and the faint
+# tie that keeps it from standing alone is drawn, since it is why.
+def test_a_cell_that_only_talks_has_no_ring_and_says_so(
+    browser: Browser, faint_served: Served, faint_node: StandIn
+) -> None:
+    root, _ = faint_served
+    opened = Opened(browser, f"{root}mycelium/#net=cell.{ON_ITS_OWN}", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.wait_for_function(
+            f"(p => p.talk === {len(TALKING) + len(FAINT)})({PAINTED})", timeout=PACE_MS
+        )
+        rings = page.locator("#world g.hub.family")
+        expect(rings, "a cell nobody stands by was ringed").to_have_count(len(STOOD_BY))
+        lone = page.locator(f'#world g.hub.lone[data-head="{ON_ITS_OWN}"]')
+        expect(lone, "the cell that only talks took no place of its own").to_have_count(1)
+        expect(lone.locator(".m-hub"), "it was ringed all the same").to_have_count(0)
+        expect(
+            page.locator('#world g.hub[data-key="h:#alone"]'), "it was still gathered as alone"
+        ).to_have_count(0)
+        body = page.locator("#panel-body")
+        expect(body, "its ground didn't say what it is").to_contain_text(
+            "A cell standing by no other, with none standing by it. It talks with 1 cell."
+        )
+        expect(body, "its ground counted cells standing by it").not_to_contain_text("0 cells")
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        expect(body, "the cell didn't say how it stands").to_contain_text(
+            "stands by no other, with none standing by it, and talks with 1 cell"
+        )
+        # Its ground is its own only while it talks. Open as the tie
+        # ends, the ground gives way to the cell and says so, rather
+        # than shutting with no word and leaving an address that opens nothing.
+        page.evaluate(f"location.hash = '#net=cell.{ON_ITS_OWN}'")
+        expect(body, "its ground didn't open again").to_contain_text("It talks with 1 cell.")
+        faint_node.tell("tie", gone=[f"tie:{one}~{other}" for one, other in FAINT])
+        expect(body, "the cell's own drawer didn't take its ground's place").to_contain_text(
+            "standing alone", timeout=PACE_MS
+        )
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why="the ground shut instead of giving way")
+        assert page.evaluate("location.hash") == f"#cell={ON_ITS_OWN}", (
+            "the address kept the ground"
+        )
+        expect(page.locator("#where"), "nothing said why the drawer changed").to_contain_text(
+            "No cell stands by"
+        )
+    finally:
+        opened.close()
+
+
+# A node too old to serve ties says nothing of who talks with whom. The
+# map lays its cells out by who made whom alone, and says it wasn't told,
+# never that a cell talked with none.
+def test_a_node_serving_no_ties_is_never_said_to_have_cells_that_talk_with_none(
+    browser: Browser, untied_served: Served
+) -> None:
+    root, _ = untied_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        the_map_counts(page, COUNTED, "the map didn't draw without ties")
+        heads = page.locator("#world g.hub.family").evaluate_all(
+            "marks => marks.map((mark) => mark.dataset.head).sort()"
+        )
+        assert heads == ["SKIFF1", "TERN01"], f"with no ties the cells others stand by were {heads}"
+        body = page.locator("#panel-body")
+        cell_opens(page, "HERON2")
+        expect(body, "a cell didn't say the node is silent on talk").to_contain_text(
+            NOT_TOLD_OF_TALK
+        )
+        expect(body, "a cell was said to have talked with none").not_to_contain_text(
+            "talked with none"
+        )
+        page.evaluate("location.hash = '#net=%23alone'")
+        the_drawer_is(page, "Alone", why="the cells alone never opened")
+        expect(body, "the cells alone didn't say the node is silent on talk").to_contain_text(
+            NOT_TOLD_OF_TALK
+        )
+        expect(body, "the cells alone were said to have talked with none").not_to_contain_text(
+            re.compile("talked with none|nothing joins")
+        )
+        page.keyboard.press("Escape")
+        page.locator("#now-control").click()
+        the_drawer_is(page, "Now", why="Now never opened")
+        expect(body, "Now didn't say none stands by talk").to_contain_text(
+            f"none by a cell it talks with, since {NOT_TOLD_OF_TALK}"
+        )
+    finally:
+        opened.close()
+
+
+# A quest, a repository and an orchestration are words on a cell here and
+# no place, so an address that once opened one brings its cells forward
+# through find, which reads those words, and says so.
+def test_an_address_naming_a_network_brings_its_cells_forward(
+    browser: Browser, made_served: Served
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/#net=repo.harbour", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        expect(page.locator("#find"), "find didn't take the network's name").to_have_value(
+            "repo.harbour", timeout=PACE_MS
+        )
+        expect(page.locator("#find-count"), "find didn't count its cells").to_have_text("3 matches")
+        expect(
+            page.locator("#where"), "the page didn't say where the address went"
+        ).to_contain_text("repo.harbour is a word in the drawer of 3 cells")
+        assert page.evaluate("location.hash") == "", "the address still named a place not drawn"
+    finally:
+        opened.close()
+
+
+# What the page says before anything is opened: the walk's help, the keys,
+# and Now's reading of the marks, with the machines shown and hidden.
+def test_the_page_promises_nothing_it_never_draws(browser: Browser, made_served: Served) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.locator("#now-control").click()
+        the_drawer_is(page, "Now", why="Now never opened")
+        for where in ("#map-help", "#keys", "#panel-body"):
+            said = page.locator(where).evaluate("node => node.textContent")
+            found = NEVER_DRAWN.search(said)
+            assert found is None, f"{where} still speaks of a {found.group(0)}: {said[:200]}"
+        expect(page.locator("#panel-body"), "the legend lost its machine").to_contain_text(
+            "no line runs to it"
+        )
     finally:
         opened.close()
 
@@ -5049,7 +5305,8 @@ def test_a_cell_says_which_cell_it_stands_by_and_why(browser: Browser, made_serv
             "with 1 cell standing by it"
         )
         expect(steps, "a cell others stand by was two steps of the trail").to_have_count(3)
-        # With no maker said, a cell stands by the cell it talks with most.
+        # With no maker said, a cell stands by the cell it talks with most,
+        # where that one carries more talk than it does.
         cell_opens(page, "HERON2")
         expect(body, "a cell didn't say it stands by talk").to_contain_text(
             re.compile(
@@ -5094,6 +5351,22 @@ def test_a_machine_says_no_line_runs_to_it(browser: Browser, made_served: Served
         expect(body, "a machine still spoke of cords").not_to_contain_text("cord")
         expect(body, "a machine still spoke of networks").not_to_contain_text(
             re.compile("network(?! page)")
+        )
+        # Shown, a machine still holds nothing: in the tree it is a row
+        # beside the cells alone, and the trail to a cell alone climbs
+        # through them to the whole map, by no machine.
+        expect(
+            page.locator('#tree [data-key="h:#alone"]'), "the cells alone hung from a machine"
+        ).to_have_attribute("aria-level", "1", timeout=PACE_MS)
+        expect(
+            page.locator('#tree [data-key="m:osprey"]'), "a machine held cells in the tree"
+        ).not_to_have_attribute("aria-expanded", re.compile("."))
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        steps = page.locator("#trail-steps .step")
+        expect(steps, "the trail hung the cells alone from a machine").to_have_count(3)
+        expect(steps.first, "the trail didn't start at the whole map").to_contain_text(
+            "The whole map"
         )
     finally:
         opened.close()

@@ -100,6 +100,80 @@ it("a cell standing alone on a map laid out by its cells is reached", () => {
   assert.deepEqual(reachOf(now, drew({ TERN02: "#alone" })).failures, []);
 });
 
+// What a map laid out by its cells can still get wrong is the laying
+// out: the hour's measure reads this page, so a weave that hung nothing
+// must not read as a map that missed nothing.
+it("a cell the node says a drawn cell made, drawn apart from it, is named", () => {
+  const now = {
+    ...reading([
+      { name: "KESTRL", type: "session", networks: [] },
+      { name: "TERN01", type: "session", networks: [] },
+      { name: "TERN02", type: "session", networks: [] },
+      { name: "TERN03", type: "session", networks: [] },
+    ]),
+    made: [
+      { cell: "TERN01", by: "KESTRL" },
+      { cell: "TERN02", by: "KESTRL" },
+      { cell: "TERN02", by: "TERN01" },
+      { cell: "TERN03", by: "ENDED1" },
+    ],
+  };
+  const model = drew({ KESTRL: "#alone", TERN01: "#alone", TERN02: "#alone", TERN03: "#alone" });
+  const stood = (address: string, from: string): void => {
+    const drawn = model.byAddress.get(address);
+    assert.ok(drawn);
+    (model.byAddress as Map<string, typeof drawn>).set(address, { ...drawn, stem: { from } });
+  };
+  stood("TERN02", "KESTRL");
+  const byCells = (): Model => ({ ...model, aside: true });
+  assert.deepEqual(reachOf(now, byCells()).failures, [
+    { cell: "TERN01", orchestration: null, owner: "TERN01", why: "apart from its maker" },
+  ]);
+  assert.deepEqual(reachOf(now, model).failures, [], "a map laid out otherwise hangs none");
+  stood("TERN01", "KESTRL");
+  assert.deepEqual(reachOf(now, byCells()).failures, [], "by the first maker said of each");
+});
+
+it("two cells each said to have made the other miss nothing where one stands by the other", () => {
+  const now = {
+    ...reading([
+      { name: "KESTRL", type: "session", networks: [] },
+      { name: "TERN01", type: "session", networks: [] },
+    ]),
+    made: [
+      { cell: "TERN01", by: "KESTRL" },
+      { cell: "KESTRL", by: "TERN01" },
+    ],
+  };
+  const model = drew({ KESTRL: "#alone", TERN01: "#alone" });
+  const made = model.byAddress.get("TERN01");
+  assert.ok(made);
+  (model.byAddress as Map<string, typeof made>).set("TERN01", {
+    ...made,
+    stem: { from: "KESTRL" },
+  });
+  assert.deepEqual(reachOf(now, { ...model, aside: true }).failures, []);
+});
+
+it("a cell drawn alone though it talks with a cell drawn is named", () => {
+  const now = {
+    ...reading([
+      { name: "KESTRL", type: "session", networks: [] },
+      { name: "TERN01", type: "session", networks: [] },
+      { name: "TERN02", type: "session", networks: [] },
+    ]),
+    ties: [
+      { ends: ["TERN01", "KESTRL"] as const, strength: 0.1 },
+      { ends: ["TERN02", "ENDED1"] as const, strength: 9 },
+      { ends: ["TERN02", "KESTRL"] as const, strength: 0 },
+    ],
+  };
+  const drawn = drew({ KESTRL: "orchestration.kestrl", TERN01: "#alone", TERN02: "#alone" });
+  assert.deepEqual(reachOf(now, { ...drawn, aside: true }).failures, [
+    { cell: "TERN01", orchestration: null, owner: "TERN01", why: "alone though it talks" },
+  ]);
+});
+
 it("a receptor drawn alone is named, since it sits at the realm's edge", () => {
   const now = reading([{ name: "mail@skiff", type: "receptor", networks: ["outside.mail"] }]);
   assert.deepEqual(reachOf(now, drew({ "mail@skiff": "#machine.skiff" })).failures, [

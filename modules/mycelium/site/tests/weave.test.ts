@@ -4,11 +4,11 @@
 // pathways"). These prove what each cell hangs from: its maker where one
 // is known and drawn, else the cell it talks with most that carries more
 // talk than it; that a quest places nothing; that the forest holds still
-// while talk moves a little; and which ties are left as lines across.
+// while talk moves a little; and which ties the map draws.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { acrossOf, familiesOf, KEEP_SHARE, type Stem, type Talk, weaveOf } from "../weave.ts";
+import { drawnOf, familiesOf, KEEP_SHARE, type Stem, type Talk, weaveOf } from "../weave.ts";
 
 /** A tie between two cells, as strong as `strength`. */
 function tie(one: string, other: string, strength: number): Talk {
@@ -64,36 +64,50 @@ it("a cell nobody made hangs from the one it talks with most that carries more t
   ];
   const weave = weaveOf(["TERN01", "SKIFF1", "GULL01", "OSPREY"], [], ties);
   assert.deepEqual(stemsOf(weave.stems), {
-    GULL01: { from: "OSPREY", by: "talks", strength: 5 },
-    SKIFF1: { from: "OSPREY", by: "talks", strength: 4 },
-    TERN01: { from: "GULL01", by: "talks", strength: 4 },
+    GULL01: { from: "OSPREY", by: "talks", strength: 5, most: true },
+    SKIFF1: { from: "OSPREY", by: "talks", strength: 4, most: true },
+    TERN01: { from: "GULL01", by: "talks", strength: 4, most: true },
   });
   assert.deepEqual(weave.roots, ["OSPREY"]);
   assert.deepEqual(weave.kids.get("OSPREY"), ["GULL01", "SKIFF1"], "the strongest first");
-  assert.deepEqual(
-    acrossOf(weave, ties).map((each) => each.ends),
-    [["OSPREY", "TERN01"]],
-    "and the tie that is nobody's stem is a line across",
-  );
 });
 
 it("the cell most of the realm talks with stands at the middle of its star", () => {
+  const spokes = ["GULL01", "SKIFF1", "TERN01", "KITE01", "HERON1"];
+  const ties = spokes.map((spoke, at) => tie(spoke, "OSPREY", 1 + at));
+  const weave = weaveOf([...spokes, "OSPREY"], [], ties);
+  assert.deepEqual(weave.roots, ["OSPREY"]);
+  assert.deepEqual(
+    familiesOf(weave).map(({ head, within, by, cells }) => [head, within, by, cells]),
+    [["OSPREY", null, null, ["OSPREY", "HERON1", "KITE01", "TERN01", "SKIFF1", "GULL01"]]],
+    "the one it talks with most first",
+  );
+});
+
+it("a cell stands by the one it talks with most or by none, never by a lesser tie", () => {
+  // GULL01 and SKIFF1 talk with each other more than with OSPREY. SKIFF1
+  // carries more of the two, so GULL01 stands by it; the cell SKIFF1
+  // talks with most is GULL01, which carries less, so SKIFF1 stands by
+  // none, though OSPREY carries more than it and they talk.
   const spokes = ["GULL01", "SKIFF1", "TERN01", "KITE01", "HERON1"];
   const ties = [
     ...spokes.map((spoke, at) => tie(spoke, "OSPREY", 1 + at)),
     tie("GULL01", "SKIFF1", 9),
   ];
   const weave = weaveOf([...spokes, "OSPREY"], [], ties);
-  assert.deepEqual(weave.roots, ["OSPREY"]);
-  // GULL01 and SKIFF1 talk with each other more than with OSPREY: SKIFF1
-  // carries more of the two, so GULL01 hangs from it and it from OSPREY.
-  assert.equal(weave.stems.get("GULL01")?.from, "SKIFF1");
-  assert.equal(weave.stems.get("SKIFF1")?.from, "OSPREY");
+  assert.deepEqual(weave.stems.get("GULL01"), {
+    from: "SKIFF1",
+    by: "talks",
+    strength: 9,
+    most: true,
+  });
+  assert.equal(weave.stems.has("SKIFF1"), false);
+  assert.deepEqual(weave.roots, ["OSPREY", "SKIFF1"], "the one carrying most talk first");
   assert.deepEqual(
     familiesOf(weave).map(({ head, within, by, cells }) => [head, within, by, cells]),
     [
       ["OSPREY", null, null, ["OSPREY", "HERON1", "KITE01", "TERN01"]],
-      ["SKIFF1", "OSPREY", "talks", ["SKIFF1", "GULL01"]],
+      ["SKIFF1", null, null, ["SKIFF1", "GULL01"]],
     ],
   );
 });
@@ -103,8 +117,12 @@ it("a maker is a cell's stem whoever it talks with, and its talk is a line acros
   const weave = weaveOf(["OSPREY", "TERN01", "GULL01"], [{ cell: "TERN01", by: "OSPREY" }], ties);
   assert.deepEqual(weave.stems.get("TERN01"), { from: "OSPREY", by: "made" });
   // GULL01 carries less than TERN01, so it hangs from it.
-  assert.deepEqual(weave.stems.get("GULL01"), { from: "TERN01", by: "talks", strength: 8 });
-  assert.deepEqual(acrossOf(weave, ties), [], "a tie along a stem of either kind is drawn once");
+  assert.deepEqual(weave.stems.get("GULL01"), {
+    from: "TERN01",
+    by: "talks",
+    strength: 8,
+    most: true,
+  });
 });
 
 it("a cell hangs by talk only from one carrying more, so the heavier end stays a root", () => {
@@ -115,10 +133,6 @@ it("a cell hangs by talk only from one carrying more, so the heavier end stays a
   const weave = weaveOf(["OSPREY", "TERN01", "KITE01", "HERON1"], made, ties);
   assert.equal(weave.stems.has("KITE01"), false);
   assert.deepEqual(weave.roots, ["KITE01", "OSPREY"], "the one carrying most talk first");
-  assert.deepEqual(
-    acrossOf(weave, ties).map((each) => each.ends),
-    [["KITE01", "TERN01"]],
-  );
 });
 
 it("a cell that talks but has nothing hanging from it is a root, and one that doesn't is alone", () => {
@@ -150,7 +164,9 @@ it("only cells drawn, and ties with any strength between two of them, count", ()
     tie("TERN01", "GULL01", 7),
   ];
   const weave = weaveOf(["OSPREY", "TERN01", "GULL01"], [], ties);
-  assert.deepEqual(stemsOf(weave.stems), { TERN01: { from: "GULL01", by: "talks", strength: 1 } });
+  assert.deepEqual(stemsOf(weave.stems), {
+    TERN01: { from: "GULL01", by: "talks", strength: 1, most: true },
+  });
   assert.deepEqual(weave.alone, ["OSPREY"]);
 });
 
@@ -181,21 +197,31 @@ it("a cell keeps the stem it had while that tie carries a fair share of its stro
     tie("OSPREY", "GULL01", 6),
     tie("TERN01", "GULL01", 3),
   ];
-  const before = weaveOf(cells, [], first).stems;
-  assert.equal(before.get("TERN01")?.from, "OSPREY");
+  const before = weaveOf(cells, [], first);
+  assert.equal(before.stems.get("TERN01")?.from, "OSPREY");
+  assert.deepEqual(before.roots, ["OSPREY"]);
 
-  // A line more to GULL01 makes that tie TERN01's strongest, by a little.
+  // A line more to GULL01 makes that tie TERN01's strongest, by a little,
+  // and makes GULL01 the cell carrying most talk, by a little.
   const moved = [
     tie("TERN01", "OSPREY", 4),
     tie("OSPREY", "GULL01", 6),
     tie("TERN01", "GULL01", 5),
   ];
-  assert.equal(weaveOf(cells, [], moved).stems.get("TERN01")?.from, "GULL01", "fresh, it moves");
+  const fresh = weaveOf(cells, [], moved);
+  assert.equal(fresh.stems.get("TERN01")?.from, "GULL01", "fresh, it moves");
+  assert.deepEqual(fresh.roots, ["GULL01"], "and so does the middle");
+  const kept = weaveOf(cells, [], moved, before.stems);
   assert.deepEqual(
-    weaveOf(cells, [], moved, before).stems.get("TERN01"),
-    { from: "OSPREY", by: "talks", strength: 4 },
-    "kept, it stays, said as strong as it is now",
+    stemsOf(kept.stems),
+    {
+      GULL01: { from: "OSPREY", by: "talks", strength: 6, most: true },
+      TERN01: { from: "OSPREY", by: "talks", strength: 4, most: false },
+    },
+    "kept, the whole forest stays, each stem said as strong as it is now and the one " +
+      "that is its cell's strongest no longer said to be",
   );
+  assert.deepEqual(kept.roots, ["OSPREY"], "the middle too");
 
   // A day of talk with GULL01 takes the old tie under its share.
   const far = 4 / KEEP_SHARE + 1;
@@ -204,13 +230,42 @@ it("a cell keeps the stem it had while that tie carries a fair share of its stro
     tie("OSPREY", "GULL01", 6),
     tie("TERN01", "GULL01", far),
   ];
-  assert.equal(weaveOf(cells, [], gone, before).stems.get("TERN01")?.from, "GULL01");
+  assert.equal(weaveOf(cells, [], gone, before.stems).stems.get("TERN01")?.from, "GULL01");
+});
+
+it("which of two cells is the middle holds while their talk crosses by a little", () => {
+  // KITE01 stands by OSPREY, which carries a little more. A line to a
+  // third cell tips KITE01 over it: kept, OSPREY is still the middle, and
+  // only once KITE01 carries past twice OSPREY's talk do the two trade.
+  const cells = ["OSPREY", "KITE01", "HERON1", "TERN01"];
+  const told = (kites: number): Talk[] => [
+    tie("OSPREY", "KITE01", 6),
+    tie("OSPREY", "TERN01", 2),
+    tie("KITE01", "HERON1", kites),
+  ];
+  const before = weaveOf(cells, [], told(1));
+  assert.deepEqual(before.roots, ["OSPREY"]);
+  assert.equal(before.stems.get("KITE01")?.from, "OSPREY");
+
+  assert.deepEqual(weaveOf(cells, [], told(3)).roots, ["KITE01"], "fresh, the middle moves");
+  const crossed = weaveOf(cells, [], told(3), before.stems);
+  assert.deepEqual(crossed.roots, ["OSPREY"], "kept, it holds");
+  assert.deepEqual(stemsOf(crossed.stems), {
+    HERON1: { from: "KITE01", by: "talks", strength: 3, most: true },
+    KITE01: { from: "OSPREY", by: "talks", strength: 6, most: true },
+    TERN01: { from: "OSPREY", by: "talks", strength: 2, most: true },
+  });
+
+  const far = 8 / KEEP_SHARE - 6 + 1;
+  const traded = weaveOf(cells, [], told(far), before.stems);
+  assert.deepEqual(traded.roots, ["KITE01"], "past twice its talk, they trade");
+  assert.equal(traded.stems.get("OSPREY")?.from, "KITE01");
 });
 
 it("a kept stem gives way to a maker, to a tie that ended and to one that would loop", () => {
   const cells = ["OSPREY", "TERN01", "GULL01"];
   const before = new Map<string, Stem>([
-    ["TERN01", { from: "OSPREY", by: "talks", strength: 4 }],
+    ["TERN01", { from: "OSPREY", by: "talks", strength: 4, most: true }],
     ["GULL01", { from: "TERN01", by: "made" }],
   ]);
   const ties = [tie("TERN01", "OSPREY", 4)];
@@ -227,4 +282,88 @@ it("a kept stem gives way to a maker, to a tie that ended and to one that would 
   // OSPREY was made by TERN01 since, so TERN01 hanging from it would loop.
   const looped = weaveOf(cells, [{ cell: "OSPREY", by: "TERN01" }], ties, before);
   assert.deepEqual(stemsOf(looped.stems), { OSPREY: { from: "TERN01", by: "made" } });
+});
+
+it("a ring of makers, however long, hangs all but the cell that would close it", () => {
+  // Each said to have made the next and the last the first: the walk to
+  // the root goes the whole way round, so the third making hangs nothing.
+  const made = [
+    { cell: "TERN01", by: "OSPREY" },
+    { cell: "GULL01", by: "TERN01" },
+    { cell: "OSPREY", by: "GULL01" },
+  ];
+  const weave = weaveOf(["OSPREY", "TERN01", "GULL01"], made, []);
+  assert.deepEqual(stemsOf(weave.stems), {
+    GULL01: { from: "TERN01", by: "made" },
+    TERN01: { from: "OSPREY", by: "made" },
+  });
+  assert.deepEqual(weave.roots, ["OSPREY"]);
+  assert.deepEqual(weave.alone, []);
+});
+
+it("a ring closed by talk through a making and another tie hangs none round it", () => {
+  // TERN01 was made by OSPREY. GULL01 talks most with TERN01, which
+  // carries more, so it stands by it. OSPREY talks most with GULL01,
+  // which carries more than it: standing by it would close the ring
+  // OSPREY, GULL01, TERN01, two stems off, so OSPREY stands by none.
+  const cells = ["OSPREY", "TERN01", "GULL01", "KITE01"];
+  const ties = [tie("TERN01", "KITE01", 9), tie("GULL01", "TERN01", 6), tie("OSPREY", "GULL01", 5)];
+  const weave = weaveOf(cells, [{ cell: "TERN01", by: "OSPREY" }], ties);
+  assert.deepEqual(stemsOf(weave.stems), {
+    GULL01: { from: "TERN01", by: "talks", strength: 6, most: true },
+    KITE01: { from: "TERN01", by: "talks", strength: 9, most: true },
+    TERN01: { from: "OSPREY", by: "made" },
+  });
+  assert.deepEqual(weave.roots, ["OSPREY"]);
+});
+
+it("the map draws each tie a cell stands by, and of the rest the strongest that are warm", () => {
+  const ties = [
+    tie("OSPREY", "GULL01", 5),
+    tie("GULL01", "TERN01", 4),
+    tie("OSPREY", "SKIFF1", 0.1),
+    tie("OSPREY", "TERN01", 1),
+    tie("SKIFF1", "TERN01", 0.05),
+  ];
+  const weave = weaveOf(["TERN01", "SKIFF1", "GULL01", "OSPREY"], [], ties);
+  assert.equal(weave.stems.get("SKIFF1")?.from, "OSPREY");
+  const ends = (drawn: readonly Talk[]) => drawn.map((each) => each.ends.join(" "));
+  assert.deepEqual(
+    ends(drawnOf(weave, ties, 400, 0.25)),
+    ["OSPREY GULL01", "GULL01 TERN01", "OSPREY TERN01", "OSPREY SKIFF1"],
+    "the strongest first: a faint tie a cell stands by is drawn, and one nobody stands by isn't",
+  );
+  assert.deepEqual(
+    ends(drawnOf(weave, ties, 0, 0.25)),
+    ["OSPREY GULL01", "GULL01 TERN01", "OSPREY SKIFF1"],
+    "the most drawn counts only ties nobody stands by",
+  );
+});
+
+it("a cell that talks and stands by none, with none by it, has its strongest tie drawn", () => {
+  // SKIFF1 talks only with cells another made, faintly: it is no cell
+  // alone, so one line says why it stands where it does.
+  const ties = [tie("SKIFF1", "TERN01", 0.2), tie("SKIFF1", "KITE01", 0.1)];
+  const made = [
+    { cell: "TERN01", by: "OSPREY" },
+    { cell: "KITE01", by: "OSPREY" },
+  ];
+  const weave = weaveOf(["OSPREY", "TERN01", "KITE01", "SKIFF1"], made, ties);
+  assert.deepEqual(weave.roots, ["SKIFF1", "OSPREY"]);
+  assert.deepEqual(
+    drawnOf(weave, ties, 400, 0.25).map((each) => each.ends),
+    [["SKIFF1", "TERN01"]],
+  );
+});
+
+it("with no forest the map draws the strongest warm ties and nothing else", () => {
+  const ties = [
+    tie("OSPREY", "GULL01", 0.1),
+    tie("GULL01", "TERN01", 4),
+    tie("OSPREY", "TERN01", 1),
+  ];
+  assert.deepEqual(
+    drawnOf(null, ties, 1, 0.25).map((each) => each.ends),
+    [["GULL01", "TERN01"]],
+  );
 });
