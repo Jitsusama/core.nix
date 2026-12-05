@@ -616,8 +616,13 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
             json!({"Hyphae": {"quest": OSPREY, "document": PLAN}}),
         ),
         // A node that hangs from no machine says the same, never
-        // that its index holds no such quest.
+        // that its index holds no such quest, of the record and of
+        // a document alike (our council 000043, F2, F7, F17, F23).
         (&alone, ask.clone()),
+        (
+            &alone,
+            json!({"Hyphae": {"quest": OSPREY, "document": PLAN}}),
+        ),
     ] {
         let refused = asking(room, ask.clone()).await.expect("the reader's run");
         assert_eq!(
@@ -627,6 +632,14 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
         );
     }
     assert_eq!(first_handed(&room, &mut lines).await, json!(0), "unasked");
+    // Only the quest left out is refused so: one the store has no
+    // folder of is still one the index lacks (council 000043, F10).
+    let lacked = asking(&alone, json!({"Hyphae": {"quest": LATER}})).await;
+    assert_eq!(
+        lacked.expect("the reader's run"),
+        json!({"Err": "this node's index holds no such quest"}),
+        "a quest beside the one left out"
+    );
 
     // It is let go at the first look that reads its folder again.
     disk.mend();
@@ -650,6 +663,12 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
     // the folder next reads.
     disk.fault(OSPREY, Step::Folder, Errno::STALE);
     look(2).await.expect("the look's run");
+    let again = asking(&alone, ask.clone()).await.expect("the reader's run");
+    assert_eq!(
+        again,
+        json!({"Err": "this node can't read its quest store now; ask again"}),
+        "left out once more"
+    );
     fs::remove_file(store.join(OSPREY).join("README.md")).expect("its README gone");
     disk.mend();
     look(3).await.expect("the look's run");

@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 use rustix::io::Errno;
 
 use super::super::readme::Readme;
-use super::super::walk::{Disk, Stamp, Walked, index_by};
+use super::super::walk::{Disk, Stamp, Walked, if_there, index_by};
 use super::super::{Hyphae, Indexed, MOST, Most, OnDisk, Read, Reading, Walk};
-use super::{PATIENCE, held, parsed, write};
+use super::{PATIENCE, held, write};
 
 /// A step of one quest's read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,11 +131,6 @@ fn store_of(store: &Path, ids: &[&str]) {
     }
 }
 
-/// The keys of the records `found` holds.
-fn keys(found: Indexed) -> Vec<String> {
-    parsed(found).into_keys().collect()
-}
-
 /// The lines of the log that say how the store stands, past a most
 /// or unread.
 fn stood() -> Vec<String> {
@@ -166,32 +161,69 @@ fn a_fault_of_the_disk_at_any_step_of_a_quest_leaves_it_out_and_one_of_the_nodes
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = dir.path();
     store_of(store, &["QEST-A", "QEST-B", "QEST-C"]);
+    let disks = [Errno::IO, Errno::STALE];
+    // A fault of its own, or one that is in neither list yet.
+    let nodes = [
+        Errno::MFILE,
+        Errno::NFILE,
+        Errno::NOMEM,
+        Errno::INVAL,
+        Errno::BADMSG,
+    ];
+    // A fault this machine's disk says reaches the sorting as
+    // itself, never as a name that isn't there, which would read
+    // the quest as none (our council 000043, F9).
+    for fault in disks.into_iter().chain(nodes) {
+        assert_eq!(if_there::<()>(Err(fault)), Err(fault), "a fault");
+    }
+    // What was read before the looks below: the last quest alone,
+    // so a look reads the two before it, each step of each, and one
+    // that stops is seen to add nothing and to drop nothing.
+    let mut before = Read::new();
+    index_by(&OnDisk, store, &mut before, &MOST).expect("a look");
+    before.retain(|id, _| id == "QEST-C");
+    assert_eq!(before.len(), 1, "one README read before");
     for step in STEPS {
         // The disk under one quest can't be read, or is the file
         // system's no longer.
-        for fault in [Errno::IO, Errno::STALE] {
-            let disk = Faulty::default();
+        for fault in disks {
+            let (hyphae, disk) = faulty(store.to_owned());
             disk.fault("QEST-B", step, fault);
-            let found = index_by(&disk, store, &mut Read::new(), &MOST);
+            assert_eq!(hyphae.ready(Instant::now()), None, "a look");
             assert_eq!(
-                keys(found.expect("a fault under one quest stops no look")),
-                ["hypha:QEST-A", "hypha:QEST-C"],
+                (held(&hyphae), hyphae.reading()),
+                (
+                    vec!["QEST-A".to_owned(), "QEST-C".to_owned()],
+                    Reading::Read
+                ),
                 "each quest that can be read is indexed, before the one left out and after: \
                  {step:?}, {fault:?}"
             );
+            // Left out, and no quest the store lacks: a fault
+            // passed over as no quest would say nothing here
+            // (our council 000043, F8).
+            let named = format!("QEST-B ({})", io::Error::from(fault));
+            assert_eq!(
+                stood().last(),
+                Some(&left_out(1, &named)),
+                "and the log names the one left out with its fault: {step:?}, {fault:?}"
+            );
         }
-        // The node itself can't read now: a fault of its own, or
-        // one that is in neither list yet.
-        for fault in [Errno::MFILE, Errno::NFILE, Errno::NOMEM, Errno::INVAL] {
+        // The node itself can't read now.
+        for fault in nodes {
             let disk = Faulty::default();
             disk.fault("QEST-B", step, fault);
-            let mut read = Read::new();
+            let mut read = before.clone();
             let stopped = index_by(&disk, store, &mut read, &MOST)
                 .expect_err("a fault of the node's own stops the look");
-            assert!(
-                stopped.to_string().starts_with("at QEST-B: ") && read.is_empty(),
-                "which names where it stopped and leaves what was read as it was: {step:?}, \
-                 {fault:?}: {stopped}"
+            assert_eq!(
+                stopped.to_string(),
+                format!("at QEST-B: {}", io::Error::from(fault)),
+                "which names where it stopped and why: {step:?}, {fault:?}"
+            );
+            assert_eq!(
+                read, before,
+                "and leaves what was read as it was: {step:?}, {fault:?}"
             );
         }
     }
@@ -224,14 +256,17 @@ fn a_ninth_folder_a_fault_would_leave_out_stops_the_look_and_the_index_stands() 
         (10, Reading::Cant),
         "a ninth stops the look, and the index stands as it was"
     );
+    // In the system's own words for the fault, which differ by the
+    // library a build is linked to (our council 000043, F19).
+    let io = io::Error::from(Errno::IO);
     assert_eq!(
         stood(),
-        [
+        [format!(
             "mycelium: the quest store can't be read, so its index stands as it was: at QEST-I, \
-          past the 8 folders a look leaves out for a fault of the disk under them: Input/output \
-          error (os error 5)"
-        ],
-        "the log names the ninth and the most"
+             past the 8 folders a look leaves out for a fault of the disk under them (QEST-A, \
+             QEST-B, QEST-C, QEST-D, QEST-E, QEST-F, QEST-G, QEST-H): {io}"
+        )],
+        "the log names the ninth, the most and the eight before it"
     );
     // Eight are left out, the look going on to the last by id.
     disk.mend();
@@ -247,6 +282,60 @@ fn a_ninth_folder_a_fault_would_leave_out_stops_the_look_and_the_index_stands() 
         ),
         "the store was read, less the eight"
     );
+}
+
+// Our council 000043 (F1, F16, F20), KP0L6A 777ca5d1: the most is a
+// count, so a store of fewer folders, its disk failing under every
+// one, was emptied as a store truly read, and a room's node holds
+// one quest. A look that left a folder out and read no quest has
+// nothing to tell one bad folder from a bad disk by: the store's
+// own fault, too.
+#[test]
+fn a_look_that_left_a_folder_out_and_read_no_quest_stops_and_the_index_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ids = ["QEST-A", "QEST-B", "QEST-C"];
+    store_of(dir.path(), &ids);
+    let (hyphae, disk) = faulty(dir.path().to_owned());
+    let mut told = hyphae.told();
+    let began = Instant::now();
+    assert_eq!(hyphae.ready(began), None, "a look");
+    assert_eq!(held(&hyphae).len(), 3, "every quest is read");
+    told.mark_unchanged();
+    for (id, step) in ids.iter().zip([Step::Folder, Step::Stamp, Step::Documents]) {
+        disk.fault(id, step, Errno::STALE);
+    }
+    assert_eq!(hyphae.ready(began + Duration::from_secs(60)), None, "one");
+    assert_eq!(
+        (held(&hyphae).len(), hyphae.reading()),
+        (3, Reading::Cant),
+        "a look that read no quest stops, and the index stands as it was"
+    );
+    assert!(
+        !told.has_changed().expect("the index stands"),
+        "so watchers hear of no quest that went"
+    );
+    let stale = io::Error::from(Errno::STALE);
+    assert_eq!(
+        stood().last(),
+        Some(&format!(
+            "mycelium: the quest store can't be read, so its index stands as it was: no quest \
+             was read, each folder left out for a fault of the disk under it: QEST-A ({stale}), \
+             QEST-B ({stale}), QEST-C ({stale})"
+        )),
+        "the log names each folder with its fault"
+    );
+    // One read beside those left out is a look that goes on.
+    disk.mend();
+    for id in &ids[..2] {
+        disk.fault(id, Step::Folder, Errno::STALE);
+    }
+    assert_eq!(hyphae.ready(began + Duration::from_secs(120)), None, "one");
+    assert_eq!(
+        (held(&hyphae), hyphae.reading()),
+        (vec!["QEST-C".to_owned()], Reading::Read),
+        "the store was read, less the two"
+    );
+    assert!(told.has_changed().expect("the index stands"), "and told");
 }
 
 // Our council 000039 (F3, F12, F26, F34, F35): nothing proved a quest
@@ -282,7 +371,8 @@ fn a_quest_left_out_goes_from_the_index_and_comes_back_at_the_look_that_reads_it
     disk.fault("QEST-B", Step::Documents, Errno::IO);
     assert_eq!(look(), (less.clone(), true), "it goes, and watchers hear");
     assert_eq!(look(), (less.clone(), false), "and stays out, nothing told");
-    let io = left_out(1, "QEST-B (Input/output error (os error 5))");
+    let io = format!("QEST-B ({})", io::Error::from(Errno::IO));
+    let io = left_out(1, &io);
     assert_eq!(stood(), [io.as_str()], "said once while it stays so");
     // Another fault at another step says so, once.
     disk.mend();
