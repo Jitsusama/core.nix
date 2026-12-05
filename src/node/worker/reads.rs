@@ -380,6 +380,12 @@ impl<S: Store> daemon::Holds for Listed<S> {
         self.reads(kind).then(|| self.0.records(kind)).flatten()
     }
 
+    fn read_records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
+        self.reads(kind)
+            .then(|| self.0.read_records(kind))
+            .flatten()
+    }
+
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {
         self.reads(kind).then(|| self.0.told(kind)).flatten()
     }
