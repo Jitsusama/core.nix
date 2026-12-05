@@ -710,3 +710,69 @@ async fn a_process_in_two_holds_refused_a_cells_tray_is_said_as_the_worker_accou
     drop(stop);
     node.await.expect("the node ended").expect("it ended well");
 }
+
+// A wait a hold is refused is said on the node's log as a read is: by
+// the hold the kernel names, and why in the node's own words, which
+// hold nothing of the ask. One that names no time to wait, and one
+// more than a session may hold open, each said once a minute however
+// often it is asked.
+#[tokio::test]
+async fn a_hold_refused_a_wait_is_said_once_by_its_hold_and_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let given = room(dir.path(), None, true);
+    held_alone_as(dir.path(), "3a17ed00", 4646);
+    let (stop, node) = alone_with(&store, &socket, given);
+    tokio::task::spawn_blocking(move || {
+        let _present = lane(&worker);
+        covered(&socket, 1);
+        let read = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "7WRKR1"}}));
+        let seq = read["Ok"]["Sensed"][0]["seq"].as_u64().expect("a count");
+        let wait = |within: u32| {
+            json!({"SensedWithin": {"cell": "7WRKR1", "after": seq, "within": within}})
+        };
+        let unbounded = json!({"SensedWithin": {"cell": "7WRKR1", "after": seq}});
+        for _ in 0..2 {
+            let answer = Client::connect(&worker).ask(&unbounded);
+            let why = answer["Err"].as_str().unwrap_or_default();
+            assert!(why.contains("how long"), "{answer}");
+        }
+        let _waiting: Vec<Client> = (0..4)
+            .map(|_| {
+                let mut one = Client::connect(&worker).patient(Duration::from_secs(20));
+                one.say(&wait(60));
+                one
+            })
+            .collect();
+        // A fifth is refused once the four stand; asked before then it
+        // waits no time. It is asked twice more once it is.
+        let began = Instant::now();
+        let mut refused = 0;
+        while refused < 3 {
+            let fifth = Client::connect(&worker).ask(&wait(0));
+            let why = fifth["Err"].as_str().unwrap_or_default();
+            refused += usize::from(why.contains("wait already"));
+            assert!(
+                began.elapsed() < Duration::from_secs(20),
+                "a fifth wait was never refused: {fifth}"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    })
+    .await
+    .expect("the worker's side ran");
+    assert_eq!(
+        said_starting("3a17ed00, held here, was refused a wait"),
+        [
+            "3a17ed00, held here, was refused a wait for what a cell senses: a wait says how \
+             long it waits, in `within`",
+            "3a17ed00, held here, was refused a wait for what a cell senses: 4 asks of this \
+             session wait already for what it senses to move",
+        ],
+        "each said once, in the order asked, in the node's words alone"
+    );
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+}
