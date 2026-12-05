@@ -5809,7 +5809,12 @@ the node's own machine only. A note that can't be read counts its
 session as waiting on a job, whatever pi wrote it and for as long as
 it stays: one that can't be opened, isn't JSON, is a link or no plain
 file, or holds over a mebibyte; and while the notes' folder is there
-but can't be opened, no lane is told. Its cells are
+but can't be opened, no lane is told. The node's log names each such
+note, and such a folder, as a read first finds it so and not again
+while it stays so: eight notes a read, the rest counted and named at
+the reads after; a note gone since the folder listed it is not named.
+Where two reads overlap as a note changes, it may be named once more.
+A lane's cells are
 its `started_by` and its `owner`, each where it reads as an address.
 The node tells only a cell running as a session on its own machine,
 so a start relayed and booked on two machines is told once, and an

@@ -4015,6 +4015,9 @@ struct Shared<S> {
     refused: Arc<Mutex<HashSet<String>>>,
     /// The lanes whose owners were told they sat idle (`idle`).
     idle_told: Arc<idle::Told>,
+    /// The harness's job notes the log was told are unread, so it says
+    /// each as it is first found so ([`Shared::waiting_here`]).
+    notes_unread: Arc<idle::Unreads>,
     /// The folder its receptors say how they stand in, where each also
     /// keeps the items it feeds to cells (`feed`); none when it has none.
     receptors_at: Option<PathBuf>,
@@ -4222,6 +4225,7 @@ impl<S: Clone> Clone for Shared<S> {
             spoken: Arc::clone(&self.spoken),
             refused: Arc::clone(&self.refused),
             idle_told: Arc::clone(&self.idle_told),
+            notes_unread: Arc::clone(&self.notes_unread),
             receptors_at: self.receptors_at.clone(),
             feeders: Arc::clone(&self.feeders),
             forages: self.forages.clone(),
@@ -6066,6 +6070,7 @@ impl<S: Store> Shared<S> {
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told: Arc::default(),
+            notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
             forages,
@@ -6521,12 +6526,20 @@ impl<S: Store> Shared<S> {
     /// by id: each holding a background command's lease, or whose pi the
     /// harness notes jobs out for, as a wait, a fleet or a round. None
     /// where the notes' folder is there but can't be read, since then any
-    /// session may be at work.
+    /// session may be at work. The log says each note unread, and such a
+    /// folder, as a read first finds it so ([`idle::Unreads`]), or
+    /// nothing would show why a lane is never told idle nor ended.
     fn waiting_here(&self, now: jiff::Timestamp) -> Option<HashSet<String>> {
         let mut waiting = idle::waiting(&self.store.holdings(), now);
         // The harness notes each session's jobs beside its steer inboxes.
         let running = self.steers.with_file_name("job-workflow").join("running");
-        waiting.extend(idle::with_jobs(&running, idle::pi_runs)?);
+        let mut unread = Vec::new();
+        let noted = idle::with_jobs(&running, idle::pi_runs, &mut unread);
+        // Said before the read answers, since a folder unlisted is none.
+        for line in self.notes_unread.newly(&running, &unread) {
+            said!("{line}");
+        }
+        waiting.extend(noted?);
         Some(waiting)
     }
 
@@ -21379,6 +21392,53 @@ esac
             }
         });
         (begins, letting_go, lapsed, holding)
+    }
+
+    // Round -000012 on #738 (D): the log said nothing of a note unread,
+    // so nothing showed why its lane was never told idle nor ended.
+    #[tokio::test]
+    async fn a_job_note_unread_is_said_in_the_log_once_while_it_stays_unread() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
+        skiff.steers = dir.path().join("steer");
+        let running = dir.path().join("job-workflow/running");
+        fs::create_dir_all(&running).expect("the notes' folder");
+        let note = running.join("s-harbour.json");
+        fs::write(&note, "{\"own").expect("a torn note");
+        let now = jiff::Timestamp::now();
+        let said = |opens: String| {
+            let said = crate::lines::said();
+            said.iter().filter(|line| line.starts_with(&opens)).count()
+        };
+        let unread = || said(format!("the job note \"{}\" isn't JSON", note.display()));
+
+        let waiting = skiff.waiting_here(now);
+        let harbour = HashSet::from(["s-harbour".to_owned()]);
+        assert_eq!(waiting, Some(harbour), "unread, it counts as waiting");
+        assert_eq!(unread(), 1, "said as it is first found unread");
+        skiff.waiting_here(now);
+        assert_eq!(unread(), 1, "and no more while it stays so");
+        let whole = json!({"owner": 41, "started": 7, "jobs": []}).to_string();
+        fs::write(&note, whole).expect("a whole note");
+        assert_eq!(skiff.waiting_here(now), Some(HashSet::new()));
+        fs::write(&note, "{\"own").expect("a torn note");
+        skiff.waiting_here(now);
+        assert_eq!(unread(), 2, "read between, it is said again");
+
+        // The folder no folder, nothing can be listed, which is said
+        // though the read answers none.
+        fs::remove_dir_all(&running).expect("the folder goes");
+        fs::write(&running, "no folder").expect("a file in its place");
+        let unlisted = || {
+            let folder = running.display();
+            said(format!(
+                "the job notes' folder \"{folder}\" can't be listed ("
+            ))
+        };
+        assert_eq!(skiff.waiting_here(now), None, "unlisted, none is known");
+        assert_eq!(skiff.waiting_here(now), None);
+        assert_eq!(unlisted(), 1, "said once while it stays unlisted");
     }
 
     // Round -000012 on #738 (B): an orphan's end read its lane's leases
