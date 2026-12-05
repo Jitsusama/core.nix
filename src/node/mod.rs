@@ -37876,23 +37876,23 @@ esac
         let (mut link, fenced) = a_room_opening_nothing(dir.path());
         link.fences_held = false;
         declares_launcher(&dir.path().join("node.sock"), None);
+        // Asked of the start itself, since a relayed one is refused a step
+        // sooner by where it is placed, which would leave this refusal
+        // unread (round 000055, F2).
         let refused = link
-            .relayed_over("tern", fenced, true)
+            .start_here(
+                "skiff".to_owned(),
+                fenced,
+                Some(crate::declared::Kind::Fence),
+            )
             .await
             .expect_err("nothing starts without its launcher");
-        // Refused by what it takes before its start, or by the start
-        // itself where it gets that far: either way in one line, as the
-        // node's, never left to pi's own fence.
         assert!(
-            refused.contains(NO_LAUNCHER_APART)
-                || refused.ends_with(
-                    "declares no way to run a command as its strictly fenced sessions run"
-                ),
+            refused.contains(NO_LAUNCHER_APART),
             "refused as running apart with no launcher: {refused}"
         );
-        let why = relayed_why(&refused, "skiff").unwrap_or(&refused);
         assert!(
-            began_nothing_here(why, "skiff", None),
+            began_nothing_here(&refused, "skiff", None),
             "a refusal from before anything began: {refused}"
         );
         assert!(

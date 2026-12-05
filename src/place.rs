@@ -752,6 +752,24 @@ mod tests {
         );
     }
 
+    // Round 000055 (F4, F18): every command settles its realm, a read
+    // alone included, so one of a realm settled already writes nothing,
+    // as a machine's state a command may only read must allow.
+    #[test]
+    fn a_realm_settled_already_is_joined_with_nothing_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(dir.path().join("realm"), "work\n").expect("a realm is settled");
+        settle_realm(dir.path(), "work").expect("the settled realm is joined");
+        assert!(
+            settle_realm(dir.path(), "personal").is_err(),
+            "and another refused"
+        );
+        assert!(
+            !dir.path().join(".realm.lock").exists(),
+            "with no lock written for either"
+        );
+    }
+
     #[test]
     fn a_realm_record_a_cut_write_left_empty_is_settled_afresh() {
         let dir = tempfile::tempdir().expect("a temporary folder");
