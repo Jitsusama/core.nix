@@ -47,6 +47,27 @@ pub const KIND: &str = "hypha";
 /// runs, which no page bounds.
 pub const WITHIN: Duration = Duration::from_secs(30);
 
+/// How long a room's node has to answer for one quest, or for a
+/// document of one. A quest its own index doesn't hold it asks of the
+/// machine it hangs from: past the five seconds it waits on a look at
+/// its store, the ten it waits for a turn to ask and the ninety it
+/// waits on that machine's answer, after which it says what came of
+/// asking, and five more for that to be written and read. A reader
+/// that gave up sooner would leave its node asking for nobody, and
+/// its turn taken until that ask ended.
+pub const FAR_WITHIN: Duration = Duration::from_secs(110);
+
+/// How long the node asked `through` has to answer, for the index
+/// or, where `quest`, for one quest or a document of it: [`WITHIN`],
+/// and [`FAR_WITHIN`] where a room's node may ask another machine,
+/// which no command can tell beforehand that it will.
+const fn waits(through: Through<'_>, quest: bool) -> Duration {
+    match through {
+        Through::Worker(_) if quest => FAR_WITHIN,
+        _ => WITHIN,
+    }
+}
+
 /// The most bytes of one answer that are read: past a page of the
 /// index, 1 MiB of records, and past a document of 256 KiB with each
 /// byte of it escaped as JSON escapes a control, six for one.
@@ -82,8 +103,9 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
                 let no_id = "the index is listed from after a quest's id";
                 return Err(io::Error::other(no_id));
             }
-            let mut records = crate::swarm::records(socket, KIND, WITHIN)
-                .map_err(|error| unlisted(socket, error))?;
+            let within = waits(through, false);
+            let mut records = crate::swarm::records(socket, KIND, within)
+                .map_err(|error| unlisted(socket, error, within))?;
             records.retain(|record| {
                 let id = record["id"].as_str();
                 after.is_none_or(|after| id.is_some_and(|id| id > after))
@@ -92,11 +114,18 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
             Ok(json!({"records": records, "more": 0}))
         }
         Through::Worker(socket) => {
-            let named = after.map_or_else(|| json!({}), |after| json!({"after": after}));
-            answered(socket, &json!({"Hyphae": named}), "Hyphae")
-                .map_err(|error| older(through, error))
+            let (ask, within) = page(socket, after);
+            answered(socket, &ask, "Hyphae", within).map_err(|error| older(through, error))
         }
     }
+}
+
+/// What the room's node at `socket` is asked for a page of its
+/// index, from after `after`, and how long it has to answer.
+fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
+    let named = after.map_or_else(|| json!({}), |after| json!({"after": after}));
+    let within = waits(Through::Worker(socket), false);
+    (json!({"Hyphae": named}), within)
 }
 
 /// The quest `quest` as its node answers for it: `{"record"}`, and
@@ -109,6 +138,17 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
 /// as it does a quest it doesn't hold and a document the record
 /// doesn't name.
 pub fn show(through: Through<'_>, quest: &str, document: Option<&str>) -> io::Result<Value> {
+    let (socket, ask, within) = one(through, quest, document)?;
+    answered(socket, &ask, "Hypha", within).map_err(|error| older(through, error))
+}
+
+/// The socket `through` names, what its node is asked for the quest
+/// `quest` or for its `document`, and how long it has to answer.
+fn one<'a>(
+    through: Through<'a>,
+    quest: &str,
+    document: Option<&str>,
+) -> io::Result<(&'a Path, Value, Duration)> {
     let (socket, ask) = match through {
         Through::Node(socket) => {
             let ask = Request::Hypha {
@@ -125,7 +165,7 @@ pub fn show(through: Through<'_>, quest: &str, document: Option<&str>) -> io::Re
             (socket, json!({"Hyphae": named}))
         }
     };
-    answered(socket, &ask, "Hypha").map_err(|error| older(through, error))
+    Ok((socket, ask, waits(through, true)))
 }
 
 /// The refusal `error` of a node asked `through`, said as an older
@@ -151,10 +191,11 @@ fn older(through: Through<'_>, error: io::Error) -> io::Error {
 /// Why the node at `socket` listed no quests, from the `error` a read
 /// of the daemon interface gave: named as the node's, so nothing of
 /// it reads as this command's own output failing. That no node is
-/// there is said as every command says it.
-fn unlisted(socket: &Path, error: io::Error) -> io::Error {
+/// there is said as every command says it. Each piece of the list
+/// had `within` that long.
+fn unlisted(socket: &Path, error: io::Error, within: Duration) -> io::Error {
     match error.kind() {
-        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => unheard(socket, &error),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => unheard(socket, &error, within),
         _ if error.to_string().starts_with("no node answers at") => error,
         _ => io::Error::other(format!(
             "the node at {} didn't list its quests: {error}",
@@ -164,8 +205,9 @@ fn unlisted(socket: &Path, error: io::Error) -> io::Error {
 }
 
 /// What the node at `socket` answers `ask`, a line each way, taken
-/// from under `said` as it gave it; or its refusal, in its words.
-fn answered(socket: &Path, ask: &Value, said: &str) -> io::Result<Value> {
+/// from under `said` as it gave it, each way `within` that long; or
+/// its refusal, in its words.
+fn answered(socket: &Path, ask: &Value, said: &str, within: Duration) -> io::Result<Value> {
     use crate::client::{line_within, written_within};
     let stream = UnixStream::connect(socket).map_err(|error| {
         let nowhere = format!("no node answers at {}: {error}", socket.display());
@@ -173,8 +215,8 @@ fn answered(socket: &Path, ask: &Value, said: &str) -> io::Result<Value> {
     })?;
     let asked = format!("{ask}\n");
     let mut reading = io::BufReader::new(&stream);
-    let mut heard = || line_within(&stream, &mut reading, LONGEST, WITHIN);
-    let answer = match written_within(&stream, asked.as_bytes(), WITHIN) {
+    let mut heard = || line_within(&stream, &mut reading, LONGEST, within);
+    let answer = match written_within(&stream, asked.as_bytes(), within) {
         Ok(()) => heard(),
         // A node that refused the ask unread and hung up left its
         // refusal to read behind the write that broke.
@@ -183,7 +225,7 @@ fn answered(socket: &Path, ask: &Value, said: &str) -> io::Result<Value> {
             _ => Err(broke),
         },
     };
-    let answer = answer.map_err(|error| unheard(socket, &error))?;
+    let answer = answer.map_err(|error| unheard(socket, &error, within))?;
     if answer.is_empty() {
         let hung = format!(
             "the node at {} hung up before it answered",
@@ -218,9 +260,9 @@ fn answered(socket: &Path, ask: &Value, said: &str) -> io::Result<Value> {
     })
 }
 
-/// Why no answer of the node at `socket` was read, from the `error`
-/// its socket gave.
-fn unheard(socket: &Path, error: &io::Error) -> io::Error {
+/// Why no answer of the node at `socket` was read `within` the time
+/// it had, from the `error` its socket gave.
+fn unheard(socket: &Path, error: &io::Error, within: Duration) -> io::Error {
     let at = socket.display();
     match error.kind() {
         io::ErrorKind::InvalidData => io::Error::other(format!(
@@ -231,7 +273,7 @@ fn unheard(socket: &Path, error: &io::Error) -> io::Error {
         // it, which names neither the node nor the wait.
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => io::Error::new(
             error.kind(),
-            format!("the node at {at} didn't answer within {WITHIN:?}"),
+            format!("the node at {at} didn't answer within {within:?}"),
         ),
         // The node's socket failing is never this command's output
         // failing, so it keeps no kind that reads as that.
@@ -371,6 +413,9 @@ pub fn for_a_terminal(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::net::UnixListener;
+    use std::time::Instant;
+
     use super::*;
 
     // A document is another's words, a worker's among them, read from
@@ -382,6 +427,72 @@ mod tests {
         assert_eq!(
             shown, "# Dives\n\tfast\\u{1b}[2J\\u{202e}\\rand low\n",
             "each line and tab as written, each control and format character escaped"
+        );
+    }
+
+    // PROTOCOL.md, The Worker Socket: "A reader waits on such an ask
+    // longer than on one its own node answers: past the ten seconds
+    // and the ninety the node waits." The command gave every read
+    // thirty, so a room's read of a quest only the machine it hangs
+    // from holds gave up while its node still asked, and an answer
+    // that took longer was never read (KP0L6A d3065311).
+    #[test]
+    fn a_rooms_read_of_one_quest_waits_out_what_its_node_waits_on_the_machine_it_hangs_from() {
+        let socket = Path::new("worker.sock");
+        // A look at its own store, a turn to ask, and the answer.
+        let node = Duration::from_secs(5 + 10 + 90);
+        for document in [None, Some("README.md")] {
+            let (at, ask, far) = one(Through::Worker(socket), "QEST-A", document).expect("an ask");
+            assert_eq!(at, socket, "asked where the room's session was told");
+            assert_eq!(ask["Hyphae"]["quest"], json!("QEST-A"), "{ask}");
+            assert!(far > node, "longer than its node may take: {far:?}");
+            let late = io::Error::from(io::ErrorKind::TimedOut);
+            assert_eq!(
+                unheard(socket, &late, far).to_string(),
+                "the node at worker.sock didn't answer within 110s",
+                "and a node that took longer still is said to have had that long"
+            );
+        }
+        // Every other read is answered by the node asked alone:
+        // what the step each is made in hands back, and for a
+        // machine's list, which is made in none, what it asks.
+        let (_, _, machines) =
+            one(Through::Node(socket), "QEST-A", Some("README.md")).expect("a machine's ask");
+        for (read, within) in [
+            ("a machine's read of one quest", machines),
+            (
+                "the wait for a machine's index",
+                waits(Through::Node(socket), false),
+            ),
+            ("a page of a room's index", page(socket, None).1),
+        ] {
+            assert_eq!(within, WITHIN, "{read}");
+        }
+        // The wait a read is handed is the one it keeps and names,
+        // shown on a wait short enough to run out here (our councils
+        // 000049 and 000051): nothing takes this socket's connection
+        // up. A read that kept the wait every read had before would
+        // name this one and end six hundred times later.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let silent = dir.path().join("node.sock");
+        let _listening = UnixListener::bind(&silent).expect("a socket nobody answers at");
+        let (at, ask, _) = one(Through::Worker(&silent), "QEST-A", None).expect("an ask");
+        let began = Instant::now();
+        let unanswered = answered(at, &ask, "Hypha", Duration::from_millis(50))
+            .expect_err("an answer nobody gave");
+        let took = began.elapsed();
+        assert!(took < WITHIN, "ended by the wait it was handed: {took:?}");
+        assert!(
+            matches!(
+                unanswered.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ),
+            "a wait that ran out keeps its kind: {unanswered:?}"
+        );
+        assert_eq!(
+            unanswered.to_string(),
+            format!("the node at {} didn't answer within 50ms", silent.display()),
+            "named by the wait it was handed"
         );
     }
 }

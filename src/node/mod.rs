@@ -3871,6 +3871,31 @@ struct ToldQueue {
     fault: Mutex<Option<String>>,
 }
 
+/// The queue's record a node told of none looks for in its data home,
+/// which another account than its own keeps there, and what the node
+/// last said of it.
+#[derive(Default)]
+struct FoundQueue {
+    /// Where it is looked for; nowhere on a node with no data home.
+    file: Option<PathBuf>,
+    /// What the node last said of it on its log.
+    said: Mutex<FoundSaid>,
+}
+
+/// What a node last said of the record found in its data home.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+enum FoundSaid {
+    /// Nothing, as while nothing of that name is there.
+    #[default]
+    Nothing,
+    /// That it is read for this node's room.
+    Speaks,
+    /// That nobody keeps it.
+    Unkept,
+    /// That it can't be read, and why, but for the numbers in that.
+    Fault(String),
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -4000,6 +4025,9 @@ struct Shared<S> {
     /// The queue's record it was told of, which another account than
     /// its own keeps ([`Given::queue_record`]).
     queue_record: Option<Arc<ToldQueue>>,
+    /// The queue's record it looks for in its data home while it is
+    /// told of none.
+    found_queue: Arc<FoundQueue>,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -4272,6 +4300,7 @@ impl<S: Clone> Clone for Shared<S> {
             fences_held: self.fences_held,
             counts_busy: self.counts_busy,
             queue_record: self.queue_record.clone(),
+            found_queue: self.found_queue.clone(),
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -6134,6 +6163,10 @@ impl<S: Store> Shared<S> {
                     fault: Mutex::default(),
                 })
             }),
+            found_queue: Arc::new(FoundQueue {
+                file: facts::Sources::here().found_queue,
+                said: Mutex::default(),
+            }),
             starts_apart,
             asks: Asks::default(),
             said,
@@ -7754,6 +7787,69 @@ impl<S: Store> Shared<S> {
         *said = kind;
     }
 
+    /// Says what the queue's record found in this node's data home
+    /// ([`facts::Sources::found`]) does, each time that changes: that it
+    /// speaks for its room, that nobody keeps it, why it can't be read,
+    /// but for that fault's numbers, and that it is gone. One found
+    /// silences the room's own login's for as long as anything of its
+    /// name is there, so a door that stopped, or a folder left at the
+    /// name, would show only as a room that says no runs in hand. A
+    /// node told of a record says nothing here. What was last said
+    /// isn't kept past the node, so one started with none there says
+    /// nothing until one is, though one was there before it started,
+    /// and one started with one there says what that does.
+    fn say_found(&self) {
+        let Some(looked) = &self.found_queue.file else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        let sources = self.sources();
+        let read = sources.found().map(|found| room::told(found, now));
+        // One that went between the look and the read is gone: this
+        // node was told of no file, so none was told wrong.
+        let read = read.filter(|read| read.is_ok() || sources.found().is_some());
+        let does = match &read {
+            None => FoundSaid::Nothing,
+            Some(Ok(Some(_))) => FoundSaid::Speaks,
+            Some(Ok(None)) => FoundSaid::Unkept,
+            Some(Err(why)) => {
+                let lettered = why.chars().filter(|letter| !letter.is_ascii_digit());
+                FoundSaid::Fault(lettered.collect())
+            }
+        };
+        let mut said = self
+            .found_queue
+            .said
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *said == does {
+            return;
+        }
+        let at = looked.display();
+        match &read {
+            None => said!(
+                "the queue's record found in this node's data home is gone, so its own \
+                 login's is read for its room again: {at}"
+            ),
+            Some(Ok(Some(_))) => said!(
+                "a queue's record found in its data home is read for this node's room, \
+                 and its own login's is left unread while anything of that name is \
+                 there: {at}"
+            ),
+            Some(Ok(None)) => said!(
+                "the queue's record found in this node's data home is one nobody keeps, so \
+                 its room takes none and says no runs in hand, and its own login's stays \
+                 unread until nothing of that name is there: {at}"
+            ),
+            Some(Err(why)) => said!(
+                "the queue's record found in this node's data home can't be read, so its \
+                 room takes none, and its own login's stays unread until nothing of that \
+                 name is there: {why}"
+            ),
+        }
+        *said = does;
+    }
+
     /// Where this machine's facts are measured from.
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
@@ -7761,6 +7857,7 @@ impl<S: Store> Shared<S> {
             taken: self.builds.kept.clone(),
             busy: self.counts_busy,
             told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
+            found_queue: self.found_queue.file.clone(),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -7870,7 +7967,8 @@ impl<S: Store> Shared<S> {
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
     /// wants it, says where the queue's record it is told of stops or
-    /// starts reading, tells its links of its carries, judges which tree and
+    /// starts reading and what one found in its data home does, tells its
+    /// links of its carries, judges which tree and
     /// files networks stand, lets go of machines made whose time is up
     /// and that no link reaches, and takes away the tokens it was fed that
     /// ran out, answering what it runs on.
@@ -7878,6 +7976,7 @@ impl<S: Store> Shared<S> {
         let here = self.measure();
         let power = self.keep_measured(&here);
         self.say_told_fault();
+        self.say_found();
         tell_hosted(&here);
         self.hand_over(&here);
         drop(self.judge_sessions_apart());
@@ -13806,7 +13905,10 @@ impl<S: Store> Shared<S> {
     /// not shown unfenced asks, as `by` and `unfenced` say, it is judged
     /// in the stricter of its fence and the arrival's besides, as that
     /// look judges it, since the start asked next starts no looser than
-    /// its asker. The fence `one` declares is the one its start will:
+    /// its asker. One declaring none, bound for a machine whose node
+    /// says no person works there, is asked what that node weighs the
+    /// strict start it makes of it by too ([`weighed_strict_alone`]).
+    /// The fence `one` declares is the one its start will:
     /// the carry told next keeps or remembers the fence a session still
     /// running here runs in ([`Self::arrives_in`]), which its arrival
     /// declares in place of one a carry before it kept. A machine
@@ -13851,7 +13953,9 @@ impl<S: Store> Shared<S> {
                 }
                 Kind::None => ground::holds_none(to, declared, Some(kind)),
             };
-            lands.or_else(|| ground::turns_strict(to, Some(there), Some(kind)))
+            lands
+                .or_else(|| ground::turns_strict(to, Some(there), Some(kind)))
+                .or_else(|| weighed_strict_alone(kind, there, &self.machine))
         };
         let raised = asks_in(by, unfenced).map(|asks| kind.max(asks));
         look(kind)
@@ -16231,6 +16335,51 @@ enum Screen {
     /// An agent's held start: where its fence runs a command, and on no
     /// Mac, whose holder would start it outside any fence.
     Held,
+}
+
+/// Why the arrival of a session that ran in `kind` would be refused on
+/// `there`, a machine other than `this`, as its node weighs the strict
+/// start it makes of it, if it would. A node that says no person works
+/// there ([`facts::Attended::ByNone`]) takes the person's carry of an
+/// unfenced session as an agent's start, strictly fenced, and weighs
+/// it as it does any in that fence: by whether its launcher runs a
+/// command ([`ground::runs_nothing`]), which none does where it
+/// declares no strict fence (round 000099), and, on a Mac, whether its
+/// node fences a held start ([`ground::lifts_fence`]). That node may
+/// start it in the agent fence instead where it saw the session run
+/// in one, which nothing here can know. One that doesn't say who
+/// works there is asked neither, as it was before any node said: a
+/// person may work there, whose link's end starts it unfenced.
+fn weighed_strict_alone(
+    kind: crate::declared::Kind,
+    there: &facts::Machine,
+    this: &str,
+) -> Option<String> {
+    use crate::declared::Kind;
+    if kind != Kind::None || there.attended != facts::Attended::ByNone {
+        return None;
+    }
+    let one = std::slice::from_ref(there);
+    let mut misses = ground::lifts_fence(Kind::Strict, one);
+    misses.extend(ground::runs_nothing(Kind::Strict, this, Ok(()), one));
+    let why = [placement::LIFTS_FENCE, placement::RUNS_NOTHING]
+        .into_iter()
+        .find_map(|key| refused_on(&misses, &there.name, key))
+        .or_else(|| {
+            let fences = there.declared.as_ref().and_then(|said| said.fence.as_ref());
+            let strict = fences.is_some_and(|fences| fences.contains_key(&Kind::Strict));
+            (!strict).then(|| {
+                format!(
+                    "{} declares no way to run a command as its strictly fenced sessions run",
+                    there.name
+                )
+            })
+        })?;
+    Some(format!(
+        "{}'s node says no person works there, so it starts this one strictly fenced, \
+         and {why}",
+        there.name
+    ))
 }
 
 /// Why `machine` refused the work with the refusal `key`, where it did.
@@ -39134,6 +39283,13 @@ exec sleep 30 >/dev/null 2>&1
     /// A node on a calm machine named tern, told of the queue's record
     /// `queue.json` in `home`, which nobody keeps yet, and that file.
     fn told_of_a_record(home: &Path) -> (Shared<Memory>, PathBuf) {
+        let told = home.join("queue.json");
+        (on_a_calm_machine(home, Some(told.clone())), told)
+    }
+
+    /// A node on a calm machine named tern whose kernel's words are kept
+    /// in `home`, told of the queue's record `told` or of none.
+    fn on_a_calm_machine(home: &Path, told: Option<PathBuf>) -> Shared<Memory> {
         let procs = home.join("proc");
         fs::create_dir_all(procs.join("pressure")).expect("its pressure");
         let calm = "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
@@ -39146,9 +39302,8 @@ exec sleep 30 >/dev/null 2>&1
             "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
         )
         .expect("its kernel says it");
-        let told = home.join("queue.json");
         let given = Given {
-            queue_record: Some(told.clone()),
+            queue_record: told,
             processes: Processes::Folder(procs),
             ..bare("/nowhere/steer".into(), None)
         };
@@ -39163,7 +39318,77 @@ exec sleep 30 >/dev/null 2>&1
             given,
             to_dial,
         );
-        (tern, told)
+        tern
+    }
+
+    // Council 000050 on #1094: a record found in the data home silences
+    // its login's for as long as it is left there, and the node's log
+    // said nothing of it, so a door that stopped, or a folder left at
+    // the name, showed only as a room that hasn't said.
+    #[tokio::test]
+    async fn a_node_says_when_a_record_found_speaks_lapses_fails_and_goes() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let found = home.path().join("found-queue.json");
+        let _looking = facts::find_at(found.clone());
+        let tern = on_a_calm_machine(home.path(), None);
+        let said_of_it = || -> Vec<String> {
+            let named = |line: &String| line.contains("found-queue.json");
+            crate::lines::said().into_iter().filter(named).collect()
+        };
+        // Two minutes on, `node` has said `count` lines of it in all,
+        // the last one holding `word`.
+        let says = |node: &Shared<Memory>, count: usize, word: &str| {
+            node.each_minute();
+            node.each_minute();
+            let said = said_of_it();
+            let last = said.last().map_or("", String::as_str);
+            assert!(
+                said.len() == count && last.contains(word),
+                "two minutes on, line {count} of it says \"{word}\", once: {said:?}"
+            );
+        };
+        let asked = || {
+            let in_hand = tern.measure().room.and_then(|room| room.in_hand);
+            in_hand.map(|in_hand| in_hand.cores.said)
+        };
+        let record = |heartbeat: i64| {
+            let room = serde_json::json!({"vms": 0, "builds": 44, "running": {"run": 4},
+                "waiting": 0, "runningCores": {"said": 52, "unsaid": 0}});
+            serde_json::json!({"v": 1, "heartbeat": heartbeat, "room": room}).to_string()
+        };
+        let now = jiff::Timestamp::now().as_second();
+        says(&tern, 0, "");
+
+        fs::write(&found, record(now)).expect("its door keeps the record");
+        says(&tern, 1, "found in its data home");
+        assert_eq!(
+            asked(),
+            Some(52),
+            "and its room says the runs it has in hand"
+        );
+
+        fs::write(&found, record(now - 3600)).expect("a record nobody keeps");
+        says(&tern, 2, "nobody keeps");
+        assert_eq!(asked(), None, "and its room says no runs in hand");
+
+        // Where a record stops reading is its writer's to pick, so a
+        // fault that differs from the last only in its numbers is one.
+        fs::write(&found, "{").expect("no record");
+        tern.each_minute();
+        fs::write(&found, "{   ").expect("no record, stopping further on");
+        says(&tern, 3, "can't be read");
+        fs::remove_file(&found).expect("removed");
+        fs::create_dir(&found).expect("a folder at the name");
+        says(&tern, 4, "no plain file");
+
+        fs::remove_dir(&found).expect("removed");
+        says(&tern, 5, "is gone");
+
+        // A node told of a record reads that one, there or not, so of
+        // one found beside it, which it never reads, it says nothing.
+        fs::write(&found, record(now)).expect("its door keeps the record");
+        let (told, _) = told_of_a_record(home.path());
+        says(&told, 5, "is gone");
     }
 
     // On 5 December every room said it took no build while its queue
@@ -46526,7 +46751,7 @@ esac
         // holding an agent's session in each fence, to a Mac whose node
         // fences held starts, and to a room that declares nothing at
         // all; and an unfenced one's, asked no Mac rule nor the strict
-        // fence's launcher, since it arrives unfenced.
+        // fence's launcher where its node doesn't say who works there.
         for (session, to) in [
             ("s-harbour", "kite"),
             ("s-harbour", "pipit"),
@@ -46559,6 +46784,125 @@ esac
             matches!(&asked, Err(why) if why.contains(holds_none)
                 && why.contains("its asker runs strictly fenced")),
             "a strict agent's ask is judged in its own fence besides: {asked:?}"
+        );
+    }
+
+    // Round 000061 (F1): the person's ask of an unfenced session's
+    // arrival asked nothing of the strict fence where the far node says
+    // no person works, though that node starts it there as an agent's
+    // and refuses it by that fence's launcher and by its Mac rule, so
+    // the session was told to carry, ended here and started nowhere.
+    #[tokio::test]
+    async fn a_persons_carry_asks_the_strict_fence_where_no_person_works() {
+        use crate::declared::Kind;
+        use crate::facts::Attended;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (quests, dory) = (orchestrations(), dory_unfenced());
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &quests, &[dory], ("fence", UNFENCED)).await;
+        asks_as_person(&socket);
+        // Teal's strict fence runs nothing, rook declares none, gull is
+        // a Mac whose node fences no held start, pipit one whose node
+        // does, and kite is none of them: each as its node says who
+        // works there.
+        let worked_by = |name: &str, attended: Attended| {
+            person_reaches(&store, name, |one| {
+                one.attended = attended;
+                if name == "gull" || name == "pipit" {
+                    one.system = Some("macos".to_owned());
+                    one.fences_held = name == "pipit";
+                }
+                if name == "rook" {
+                    one.declared = None;
+                }
+                if name == "teal" {
+                    let fences = one.declared.as_mut().and_then(|said| said.fence.as_mut());
+                    let strict = fences.and_then(|fences| fences.get_mut(&Kind::Strict));
+                    strict.expect("its strict fence").runs.clear();
+                }
+            });
+        };
+        let alone = "node says no person works there, so it starts this one strictly fenced";
+        // Teal's launcher is what refuses, and rook's having none.
+        let launcher = "that its launcher accepts";
+        for (to, why, by_launcher) in [
+            ("teal", "teal declares no way to run a command", true),
+            ("rook", "rook declares no way to run a command", false),
+            (
+                "gull",
+                "gull is a Mac, where a strictly fenced session started held",
+                false,
+            ),
+        ] {
+            worked_by(to, Attended::ByNone);
+            let refused = takes_carried(&socket, "s-dory", to).await;
+            assert!(
+                matches!(&refused, Err(said) if said.contains("s-dory")
+                    && said.contains(alone) && said.contains(why)
+                    && said.contains(launcher) == by_launcher),
+                "{to}, where none works, starts it strict and refuses that: {refused:?}"
+            );
+            // A person's link's end there starts it unfenced, and one
+            // that doesn't say is asked nothing of the strict fence:
+            // what is left unasked, and no end meant (round 000099),
+            // since a node just back in reach says neither too.
+            for attended in [Attended::ByAPerson, Attended::Untold] {
+                worked_by(to, attended);
+                let taken = takes_carried(&socket, "s-dory", to).await;
+                assert!(taken.is_ok(), "{to}, {attended:?}, takes it: {taken:?}");
+            }
+        }
+        // One whose strict fence runs a command, and no Mac or a Mac
+        // whose node fences a held start, takes the strict start it
+        // makes of it.
+        for to in ["kite", "pipit"] {
+            worked_by(to, Attended::ByNone);
+            let taken = takes_carried(&socket, "s-dory", to).await;
+            assert!(taken.is_ok(), "{to}, where none works, takes it: {taken:?}");
+        }
+        // The rounds on the mend (5 December). One that declares the
+        // agent fence and no strict one, or itself and no fence at
+        // all, runs nothing strictly fenced either, as one that
+        // declares nothing.
+        for fences_said in [true, false] {
+            person_reaches(&store, "kite", |one| {
+                one.attended = Attended::ByNone;
+                let said = one.declared.as_mut().expect("what it declares");
+                if fences_said {
+                    let fences = said.fence.as_mut().expect("its fences");
+                    fences.remove(&Kind::Strict);
+                } else {
+                    said.fence = None;
+                }
+            });
+            let fenceless = takes_carried(&socket, "s-dory", "kite").await;
+            assert!(
+                matches!(&fenceless, Err(said) if said.contains("s-dory")
+                    && said.contains(alone)
+                    && said.contains("kite declares no way to run a command")
+                    && !said.contains(launcher)),
+                "one declaring no strict fence (its fences said: {fences_said}), where \
+                 none works, refuses it: {fenceless:?}"
+            );
+        }
+        // A session that ran fenced is asked nothing of that start,
+        // asked here of a room that keeps the fence an arrival
+        // declares and runs the agent's, where taking it is true at
+        // both ends. One that keeps none, as rook, starts it strict
+        // too and would refuse it there, which no look says yet, so
+        // that is left unasked rather than held as meant.
+        person_reaches(&store, "kite", |one| {
+            one.attended = Attended::ByNone;
+            one.arrival_fence = true.into();
+            let fences = one.declared.as_mut().and_then(|said| said.fence.as_mut());
+            fences.expect("its fences").remove(&Kind::Strict);
+        });
+        let fenced = takes_carried(&socket, "s-harbour", "kite").await;
+        assert!(
+            fenced.is_ok(),
+            "a room that keeps its fence is asked nothing of one that ran fenced: {fenced:?}"
         );
     }
 
@@ -47999,6 +48343,61 @@ esac
             raised.contains("gull is a Mac") && raised.contains("its asker runs fenced"),
             "not shown so, it is judged in the fence it asks in besides: {raised}"
         );
+        // Owed since that round: and the node reads that word of its
+        // asker as it weighs a carry ahead. Dory runs unfenced here,
+        // and an agent in the agent fence asks its arrival of gull.
+        // Skiff declares each fence, as an agent's ask is weighed
+        // against this machine's, so the ask shown unfenced is placed.
+        shared.declared = dir.path().join("declared.json");
+        let each = fenced_each_way("skiff", false).declared;
+        fs::write(
+            &shared.declared,
+            serde_json::to_vec(&each).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
+        shared.store.start_here("s-dory", dory_unfenced(), true);
+        shared.read_sessions();
+        person_reaches(&shared.store, "gull", |one| {
+            one.system = Some("macos".to_owned());
+        });
+        let raised = "its asker runs fenced, and starts nothing looser";
+        let shown = weighs_dory_to_gull(&mut shared, true).await;
+        assert!(
+            matches!(
+                &shown,
+                Ok(Response::Placement(Placement::Placed { machine, .. })) if machine == "gull"
+            ),
+            "shown unfenced, its ask raises nothing and is placed where it goes: {shown:?}"
+        );
+        let unshown = weighs_dory_to_gull(&mut shared, false).await;
+        assert!(
+            matches!(&unshown, Err(why) if why.contains("gull is a Mac") && why.contains(raised)),
+            "not shown so, it is weighed in the fence it asks in besides: {unshown:?}"
+        );
+    }
+
+    /// What `shared`, vouched as an agent in the agent fence that is
+    /// `shown` unfenced or isn't, answers the arrival of Dory on gull,
+    /// carried from skiff, weighed ahead as the person's form asks it.
+    async fn weighs_dory_to_gull(shared: &mut Shared<Memory>, shown: bool) -> Reply {
+        use crate::declared::Kind;
+        let quest = json!("QEST-20261115-HARBOR");
+        shared.vouched = Some(Arc::new(Vouched {
+            by: By::Agent(Kind::Fence),
+            charged: Some("s-harbour".to_owned()),
+            unfenced: shown.then(|| vec![("s-harbour".to_owned(), quest)]),
+            sprouted_from: None,
+        }));
+        let dory = crate::carry::Done {
+            session: "s-dory".to_owned(),
+            started_before: None,
+        };
+        let arrival = crate::carry::arriving("QEST-20261115-HARBOR", "skiff", "gull", &dory, None);
+        let taking = Taking {
+            starts: vec![arrival],
+            ordered: false,
+        };
+        shared.would_take(&taking).await
     }
 
     /// The cell the carried session `s-harbour` stands as, once a minute

@@ -198,6 +198,16 @@ pub struct Reading {
     /// Files unread together, and one that can't be looked at, keep
     /// readings short for as long as they stay so.
     pub whole: bool,
+    /// Whether a presence file still there was read as none: one this
+    /// account may not open, one given up unread, or one that says no
+    /// presence, as a file cut short, of two names or too large; not
+    /// one whose body reads and says no session's facts, which another
+    /// end may write. Whole all the same, such a reading says
+    /// nothing of that file's session, so what asks whether any
+    /// session names a thing can't take none read for none there.
+    /// Only the link's asking whether a session names a machine heeds
+    /// it yet.
+    pub left_out: bool,
 }
 
 impl Reading {
@@ -210,6 +220,7 @@ impl Reading {
             id: READ.fetch_add(1, Ordering::Relaxed),
             presences,
             whole: true,
+            left_out: false,
         }
     }
 

@@ -123,6 +123,19 @@ use tally::Counted;
 /// so a link never hands back a message the other end has already let go.
 const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+/// The most a `Have` names of messages, in the bytes their ids take
+/// in its line, which is longer by the living sessions it names and
+/// the little that wraps them: over a million ids as the mesh writes
+/// them. The newest that fit are named and the oldest left
+/// ([`newest_that_fit`]), so the line no longer grows with all a
+/// machine holds. It is set high, since each message left unnamed is
+/// one the other end sends again whole where it holds it. A line of
+/// that length has to cross inside [`SILENT_AFTER`], as every line
+/// does, which is some 270 KiB a second: a slower link to a machine
+/// that holds as much doesn't open, as it didn't before there was a
+/// most.
+const HAVE_LARGEST: usize = 48 << 20;
+
 /// How long, by when it was sent, a message held back from the other end
 /// stays held and kept for the next link: an hour. A worker's link holds
 /// back nearly every message, about 25,000 a day on a busy machine, so a
@@ -273,8 +286,9 @@ const UNSETTLED_SAID_EVERY: u32 = 450;
 pub enum Frame {
     /// Who this end is; always first.
     Hello(Hello),
-    /// The ids of every message this end holds within reach, and of its
-    /// machine's living sessions.
+    /// The ids of the messages this end holds within reach, the newest
+    /// that fit where they are past a most ([`HAVE_LARGEST`]), and of
+    /// its machine's living sessions.
     Have {
         /// Their ids.
         messages: Vec<String>,
@@ -1394,6 +1408,8 @@ async fn run_paced(
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         names_lapse: None,
+        names_next: None,
+        names_unsettled: 0,
         told_refused: HashSet::new(),
         told_by_id: VecDeque::new(),
         opened: now(),
@@ -2432,8 +2448,16 @@ fn pinned(
         && fresh
         && let Some(known) = known_as(store, said)
     {
+        // A name that only may be known is refused where a way keeps
+        // it or may, and never for the others this way reached: read
+        // short for as long as its folder fails, the store would else
+        // refuse every name new to it over a way that keeps another.
+        let (how, known, reached) = match &known {
+            Known::As(known) => ("knows", known, &reached[..]),
+            Known::Maybe(known) => ("may know", known, &[][..]),
+        };
         let first = format!(
-            "a machine first reached over {way} said hello as {said}, which this node knows \
+            "a machine first reached over {way} said hello as {said}, which this node {how} \
              as {known}"
         );
         // What the way reached may be this very name, so it is taken
@@ -2443,7 +2467,7 @@ fn pinned(
             said!("{why}, so it is refused");
             return Err(refusal(why));
         }
-        match anothers(store, &reached, said) {
+        match anothers(store, reached, said) {
             Some(anothers) => {
                 let why = format!("{first} and {anothers}");
                 said!("{why}, so it is refused");
@@ -2531,18 +2555,22 @@ fn anothers(store: &impl Store, reached: &[String], said: &str) -> Option<String
 /// store lists, which leaves out a record that doesn't read and every
 /// one where they can't be listed; and where even that can't be told
 /// the name is held known, since a name read as new is pinned and
-/// kept under whatever way says it first.
-fn known_as(store: &impl Store, said: &str) -> Option<String> {
+/// kept under whatever way says it first. A name no presence read
+/// names may be known all the same where the reading came up short
+/// ([`Reading::whole`]) or left a file out ([`Reading::left_out`]): a
+/// session or a stub it doesn't hold may name it.
+fn known_as(store: &impl Store, said: &str) -> Option<Known> {
     match store.machine_said(said) {
-        Ok(true) => return Some("a machine that said what it is".to_owned()),
+        Ok(true) => return Some(Known::As("a machine that said what it is".to_owned())),
         Ok(false) => {}
         Err(error) => {
-            return Some(format!(
+            return Some(Known::As(format!(
                 "a machine that may have said what it is, which can't be told ({error})"
-            ));
+            )));
         }
     }
-    let known = store.presences().into_iter().find_map(|presence| {
+    let reading = store.reading();
+    let known = reading.presences.iter().find_map(|presence| {
         let stubbed = presence
             .body
             .get(stubs::RELAYED_FROM)
@@ -2555,7 +2583,21 @@ fn known_as(store: &impl Store, said: &str) -> Option<String> {
             None
         }
     });
-    known.map(str::to_owned)
+    match known {
+        Some(known) => Some(Known::As(known.to_owned())),
+        None if reading.whole && !reading.left_out => None,
+        None => Some(Known::Maybe(
+            "a machine a session or a stub names, as not every presence could be read".to_owned(),
+        )),
+    }
+}
+
+/// What a store knows a name as ([`known_as`]), or may.
+enum Known {
+    /// As this, which it read.
+    As(String),
+    /// As this, which what it couldn't read may say.
+    Maybe(String),
 }
 
 /// Keeps that this store is linked with `machine`, as of now where it
@@ -3016,6 +3058,16 @@ struct End<S: Store> {
     /// without a name: the look after it judges those again, since no
     /// change in presence says a name came free so.
     names_lapse: Option<i64>,
+    /// When a look next judges them where the last pass had no reading
+    /// to judge by ([`Self::names_unsettled`]): a wait and no time of
+    /// day, so no clock set back puts it off.
+    names_next: Option<tokio::time::Instant>,
+    /// How many passes in a row had no reading to give a name back by,
+    /// presence moving through each made, or one failing or coming up
+    /// short: while any did, looks judge again, later the more passes
+    /// in a row did, as what moved presence may tell this end nothing
+    /// more.
+    names_unsettled: u32,
     /// Each session told its words signed with a name went no further,
     /// with that name, so what it said before the link opened is told
     /// once for as long as the link stands ([`Self::tell_refused`]).
@@ -3546,7 +3598,19 @@ impl<S: Store> End<S> {
     /// this end's machine, the carries its node ordered, its sessions and
     /// the talks it follows.
     async fn open(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        let messages = self.store.message_ids(self.reach);
+        let held = self.store.message_ids(self.reach);
+        let (messages, left, ahead) = newest_that_fit(held, HAVE_LARGEST, now());
+        if left > 0 {
+            said!(
+                "{} is told of {} messages held within reach, the newest by their stamps that \
+                 fit a Have of {HAVE_LARGEST} bytes of ids; the rest left unnamed: {left}, each \
+                 of which it sends again whole where it holds it, to be kept no second time; \
+                 taken as the oldest for a stamp over {} minutes ahead of this clock: {ahead}",
+                self.other,
+                messages.len(),
+                store::NOTED_WITHIN / 60_000
+            );
+        }
         let living = Some(self.living().await?.into_keys().collect());
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
@@ -5545,19 +5609,45 @@ impl<S: Store> End<S> {
     /// watch lost, since that may have been a holder's machine marked
     /// out of reach, and each minute's, since a watch may lose that
     /// and tell nothing; and at the look that finds the time read
-    /// last has come. Where presence moves through every reading made, the
-    /// time stands as last read, and the move brings another pass.
+    /// last has come. Where presence moves through every reading
+    /// made, or one fails or comes up short, the time stands as last
+    /// read and a look judges again: after two, then four, doubling
+    /// to [`UNSETTLED_LOOKS_MOST`], since what moved presence need
+    /// tell this end nothing more, and for as long no time read last
+    /// brings a pass of its own. A reading that came up short leaves
+    /// out each file it couldn't read, a holder's among them, so it
+    /// gives no name back, for as long as the store counts it short
+    /// ([`Reading::whole`]): a file it has given up on, as one
+    /// unread alone for half a minute, leaves a reading whole and its
+    /// session read as none.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if self.renamed.is_empty() {
             self.names_lapse = None;
+            self.names_next = None;
+            self.names_unsettled = 0;
             return Ok(());
         }
-        let Some(reading) = self.settled_presence().await else {
+        let settled = self.settled_presence().await;
+        let Some(reading) = settled.filter(|reading| reading.whole) else {
+            // Said once a run, and again hourly while none is made.
+            if self.names_unsettled.is_multiple_of(UNSETTLED_SAID_EVERY) {
+                said!(
+                    "gave {} no name back, with no whole reading presence didn't move \
+                     through, {} passes in a row; looks judge again until one is made",
+                    self.other,
+                    self.names_unsettled + 1
+                );
+            }
+            self.names_unsettled = self.names_unsettled.saturating_add(1);
+            let wait = LOOK_EVERY * looks_after(self.names_unsettled);
+            self.names_next = Some(tokio::time::Instant::now() + wait);
             return Ok(());
         };
+        self.names_unsettled = 0;
+        self.names_next = None;
         self.names_lapse = names_lapse(&reading.presences, now());
         let mut back = Vec::new();
         for (session, frame) in &self.renamed {
@@ -5598,8 +5688,9 @@ impl<S: Store> End<S> {
     /// A reading presence didn't move through, to give a name back by, or
     /// none where it can't be read or keeps moving: a session here parking
     /// as it is made must never have its name given to a worker's lane
-    /// ([`Self::settled_reading`]). None waits for no look, as a move
-    /// brings another pass; a reading that fails is said where it fails.
+    /// ([`Self::settled_reading`]). None is asked for again at a look
+    /// ([`Self::names_back`]), as what moved presence, or kept it
+    /// unread, may tell this end nothing more.
     async fn settled_presence(&mut self) -> Option<Arc<Reading>> {
         for _ in 0..SETTLING_READS {
             let moved = self.store.presence_moved();
@@ -6415,8 +6506,19 @@ impl<S: Store> End<S> {
             self.send_presence(writing).await?;
         }
         // Nor does any say that a name came free, its holder's
-        // machine seen out of reach for as long as a name is held.
-        if self.names_lapse.is_some_and(|lapses| now() >= lapses) {
+        // machine seen out of reach for as long as a name is held, or
+        // that a pass with no reading to judge by is due again. That
+        // one is due from half a look before its time: a pass arms
+        // it after its own readings, a moment past the look that
+        // brought it, and would else miss the look it means by that.
+        // While one waits so, the time a holder's names lapse brings
+        // no pass of its own: it stands as last read until a reading
+        // is made, and past, it would bring one at every look.
+        let due = match self.names_next {
+            Some(next) => tokio::time::Instant::now() + LOOK_EVERY / 2 >= next,
+            None => self.names_lapse.is_some_and(|lapses| now() >= lapses),
+        };
+        if due {
             self.names_back(writing).await?;
         }
         let now = tokio::time::Instant::now();
@@ -7225,7 +7327,7 @@ impl<S: Store> End<S> {
         }
         let (lacking, quests) = self
             .exchange
-            .as_ref()
+            .as_mut()
             .map_or((0, Vec::new()), Exchange::waiting_on);
         if self.handover.skipped_shares.load(Ordering::Relaxed) {
             said!(
@@ -8247,6 +8349,54 @@ fn reach_start(store: &impl Store, machine: &str) -> i64 {
         .linked_until(machine)
         .map_or(now, |until| until.saturating_sub(millis(KEEP_EVERY)))
         .max(week)
+}
+
+/// The newest of `ids` that fit `most` bytes of a `Have`'s line, by
+/// when each says it was sent, how many older are left out, and how
+/// many were taken as the oldest for a stamp ahead of `now`; all of
+/// them, as they came, where they fit. The newest are taken until one
+/// doesn't fit, so each named is newer than every one left, or of its
+/// millisecond and before it as they came. One whose id says it was
+/// sent more than [`store::NOTED_WITHIN`] after `now` is taken as sent
+/// long ago, as one that says no time is: an id is whatever an end
+/// said, and one stamped far ahead would else hold a newer one's
+/// place for good. Up to that far ahead it is the newest still, since
+/// two machines' clocks read a little apart. An id counts as the most
+/// bytes it could take in the line, its quotes and comma with it: six
+/// a byte where any of it is written escaped.
+fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>, usize, usize) {
+    let takes = |id: &String| {
+        let escaped = |byte: u8| byte < 0x20 || byte == b'"' || byte == b'\\';
+        let each = if id.bytes().any(escaped) { 6 } else { 1 };
+        id.len().saturating_mul(each).saturating_add(3)
+    };
+    let all = ids
+        .iter()
+        .fold(0_usize, |sum, id| sum.saturating_add(takes(id)));
+    if all <= most {
+        return (ids, 0, 0);
+    }
+    let ahead = now.saturating_add(store::NOTED_WITHIN);
+    let sent = |id: &String| store::folders::sent_at(id);
+    let stamped_ahead = ids
+        .iter()
+        .filter(|id| sent(id).is_some_and(|at| at > ahead))
+        .count();
+    ids.sort_by_cached_key(|id| std::cmp::Reverse(sent(id).filter(|at| *at <= ahead)));
+    let mut room = most;
+    let fit = ids
+        .iter()
+        .take_while(|id| {
+            let fits = takes(id) <= room;
+            if fits {
+                room -= takes(id);
+            }
+            fits
+        })
+        .count();
+    let left = ids.len() - fit;
+    ids.truncate(fit);
+    (ids, left, stamped_ahead)
 }
 
 fn now() -> i64 {
@@ -10572,6 +10722,222 @@ mod tests {
         assert!(
             waited.is_ok(),
             "the link didn't carry it within {PATIENCE:?}"
+        );
+    }
+
+    /// What skiff, holding a message of each of `ids` within its reach,
+    /// names in the `Have` it opens a link to kestrel with, and what
+    /// its log says of those it left unnamed.
+    async fn named_in_a_have(ids: &[String]) -> (Vec<String>, Vec<String>) {
+        let skiff = Memory::default();
+        for id in ids {
+            skiff.send_here(id, json!({"text": "said"}));
+        }
+        // A first link reaches back to nothing, so this is no first,
+        // and one long enough ago that a slow test's ids stay in reach.
+        skiff
+            .mark_linked("kestrel", now() - 60 * 60_000)
+            .expect("a memory store marks");
+        let before = crate::lines::said().len();
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
+        says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        // A Have at its most is 48 MiB through a small pipe, so it is
+        // given longer than a line is elsewhere.
+        let have = tokio::time::timeout(PATIENCE * 4, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff says its Have");
+                if let Ok(Frame::Have { messages, .. }) = serde_json::from_str(&line) {
+                    return messages;
+                }
+            }
+        })
+        .await;
+        let said = crate::lines::said().into_iter().skip(before);
+        (
+            have.expect("skiff says its Have in time"),
+            said.filter(|line| line.contains("left unnamed")).collect(),
+        )
+    }
+
+    /// A message id stamped `at`, `long` bytes in all, with `tag` after
+    /// its stamp.
+    fn long_id(at: i64, tag: &str, long: usize) -> String {
+        let id = format!("{at}-{tag}");
+        format!("{id}{}", "x".repeat(long - id.len()))
+    }
+
+    /// How many bytes of a `Have`'s line an id is counted as, where
+    /// none of it is written escaped: itself, its quotes and a comma.
+    const fn counted(id: usize) -> usize {
+        id + 3
+    }
+
+    /// A mebibyte.
+    const MIB: usize = 1 << 20;
+
+    // The ruling on a most for every line (KP0L6A, 5 December): a
+    // frame with no largest is bounded where it is made first. A Have
+    // named every message held within the week's reach in one line,
+    // so the line grew with what the machine held. The most is 48 MiB
+    // of ids, held here to the byte from both sides: ids counted at
+    // 48 MiB are all named, and a byte more leaves the oldest.
+    #[tokio::test]
+    async fn a_have_names_all_the_ids_that_fit_its_most_and_past_it_leaves_the_oldest() {
+        let first = now() - 60_000;
+        let mut ids: Vec<String> = (1..=48).map(|n| long_id(first + n, "p", MIB - 3)).collect();
+        // The newest is 18 bytes short, and the oldest is counted 18.
+        ids[47].truncate(MIB - 3 - 18);
+        ids.insert(0, format!("{first}-b"));
+        assert_eq!(
+            ids.iter().map(|id| counted(id.len())).sum::<usize>(),
+            48 * MIB
+        );
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named == ids,
+            "ids that fit the most are all named, as the store gave them: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+
+        // The oldest a byte longer is a byte past the most.
+        ids[0] = format!("{first}-bb");
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
+            "a byte past the most the newest that fit are named and the oldest left: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said.len(), 1, "which the log says once: {said:?}");
+        assert!(
+            said[0].contains("is told of 48 messages")
+                && said[0].contains("the rest left unnamed: 1,"),
+            "with how many it named and how many it left: {said:?}"
+        );
+    }
+
+    // Our council on the most of a Have: nothing held the order the
+    // ids are taken in, which two ends must cut alike, and an id
+    // stamped ahead of now took a newer one's place for good. One
+    // stamped up to ten minutes ahead, as a clock that runs fast
+    // stamps it, is the newest still; one past that is the oldest.
+    #[tokio::test]
+    async fn a_have_past_its_most_names_by_when_each_was_sent_until_one_does_not_fit() {
+        let (at, minute) = (now() - 60_000, 60_000);
+        // Oldest first, as sent: two short ones; two of one
+        // millisecond, the second a byte too long to be the 48th MiB;
+        // 44 of a MiB; the newest sent by now, spelled to sort before
+        // them all; one stamped nine minutes from now; and two past
+        // the ten, at eleven minutes and at a day.
+        let short = [format!("{at}-s1"), format!("{}-s2", at + 1)];
+        let tied = [
+            long_id(at + 2, "ta", MIB - 3),
+            long_id(at + 2, "tb", MIB - 2),
+        ];
+        let plain: Vec<String> = (0..44).map(|n| long_id(at + 3 + n, "p", MIB - 3)).collect();
+        let newest = format!("0{}", long_id(at + 100, "z", MIB - 4));
+        let soon = long_id(now() + 9 * minute, "n", MIB - 3);
+        let ahead = [
+            long_id(now() + 11 * minute, "a1", MIB - 3),
+            long_id(now() + 24 * 60 * minute, "a2", MIB - 3),
+        ];
+        let ids: Vec<String> = [&short[..], &tied, &plain, &ahead]
+            .concat()
+            .into_iter()
+            .chain([newest.clone(), soon.clone()])
+            .collect();
+
+        let (named, said) = named_in_a_have(&ids).await;
+        let named: BTreeSet<&String> = named.iter().collect();
+        assert!(
+            named.contains(&newest),
+            "the newest by its stamp is named, however its id is spelled"
+        );
+        assert!(
+            named.contains(&soon),
+            "as is one stamped nine minutes from now, which a fast clock may stamp"
+        );
+        assert!(
+            plain.iter().all(|id| named.contains(id)),
+            "and those sent after the cut"
+        );
+        assert!(
+            named.contains(&tied[0]) && !named.contains(&tied[1]),
+            "of two sent in one millisecond the first as the store gives them is taken first"
+        );
+        assert!(
+            !short.iter().any(|id| named.contains(id)),
+            "none older than the first that doesn't fit is named, though it would fit"
+        );
+        assert!(
+            !named.contains(&ahead[0]) && !named.contains(&ahead[1]),
+            "and one stamped eleven minutes from now, or a day, is taken as the oldest"
+        );
+        assert_eq!(named.len(), 47, "so 47 are named");
+        assert!(
+            said.len() == 1 && said[0].contains("the rest left unnamed: 5,"),
+            "and five said to be left: {said:?}"
+        );
+        assert!(
+            said[0].contains("ahead of this clock: 2"),
+            "two of them for their stamps, so a clock that is wrong shows: {said:?}"
+        );
+    }
+
+    // The same round: nothing held that an id written escaped is
+    // counted at the most it could take, or that the count stays over
+    // what is written. Eight ids all of a control byte past their
+    // stamps, each written six bytes a byte, are counted 24 bytes
+    // under the most, and written within a KiB of it.
+    #[tokio::test]
+    async fn a_have_counts_an_id_written_escaped_at_the_most_it_could_take() {
+        let at = now() - 60_000;
+        let escaped: Vec<String> = (1..=8)
+            .map(|n| {
+                let stamp = format!("{}-", at + n);
+                format!("{stamp}{}", "\u{1}".repeat(MIB - 1 - stamp.len()))
+            })
+            .collect();
+        let counted_escaped = |id: &String| 6 * id.len() + 3;
+        assert_eq!(
+            escaped.iter().map(counted_escaped).sum::<usize>(),
+            48 * MIB - 24
+        );
+        // An older id counted 24 is the last byte of the most.
+        let mut ids = vec![long_id(at, "f", 21)];
+        ids.extend(escaped);
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named == ids,
+            "ids counted at the most are all named: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+        let written = serde_json::to_string(&named).expect("ids are written");
+        assert!(
+            written.len() <= 48 * MIB && written.len() > 48 * MIB - 1024,
+            "what is written of them is under the count, and within a KiB of it: {}",
+            written.len()
+        );
+
+        // That older id a byte longer is left, for what the escaped
+        // could take.
+        ids[0] = long_id(at, "l", 22);
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
+            "a byte more leaves the oldest: {} of {} named",
+            named.len(),
+            ids.len()
+        );
+        assert!(
+            said.len() == 1 && said[0].contains("the rest left unnamed: 1,"),
+            "which the log says: {said:?}"
         );
     }
 
@@ -22721,6 +23087,171 @@ mod tests {
         until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
     }
 
+    // A pass that found presence moving through each reading left
+    // the name off the lane for a change in presence to bring back,
+    // and what moved presence need tell this end nothing more: an
+    // idle lane stayed without its quest's name though nobody held
+    // it (the rounds on #741 and #742, the link cell's rows 13 E and
+    // 14 D). The test owns the clock, as the one of a held word put
+    // again ever less often does: each wait is the one the link asked
+    // for, however busy the machine (the round on this change, 000006
+    // F1, F2, F8 and F16).
+    #[tokio::test(start_paused = true)]
+    async fn a_name_left_off_a_lane_as_presence_moved_comes_back_by_a_look() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub.clone(), true);
+        let (_end, _far_reading, _far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+
+        // The holder ends as presence moves through every reading, and
+        // nothing is told this end after: only looks bring a pass.
+        skiff.move_presence_as_read(true);
+        skiff.start_here("hub001", hub, false);
+        let waits = looks_between_passes(&skiff).await;
+        // The holder's end may bring a pass or two at once, seen here
+        // as one, so the first wait seen is two looks or four.
+        let most = u128::from(UNSETTLED_LOOKS_MOST);
+        assert!(
+            (2..most).contains(&waits[0])
+                && waits
+                    .windows(2)
+                    .all(|pair| pair[1] == (2 * pair[0]).min(most)),
+            "each pass with no reading doubles the wait, in looks, to the most: {waits:?}"
+        );
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "and no look gives the name back by a reading made as presence moved"
+        );
+
+        // Presence settles, which tells this end nothing.
+        skiff.move_presence_as_read(false);
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+    }
+
+    // A reading that came up short leaves out each file it couldn't
+    // read, so a holder here whose file went unread for a while read
+    // as holding nothing, and its name went to the worker's lane
+    // while it held it still (000006 F3 and F9). Nor did anything
+    // judge the lane again once the file read, which tells this end
+    // nothing (the second round, 000010 F2, F6 and F11).
+    #[tokio::test(start_paused = true)]
+    async fn a_name_isnt_given_back_by_a_reading_that_came_up_short() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub.clone(), true);
+        let (_end, far_reading, _far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+
+        skiff.refuse_presences(&["hub001"]);
+        two_cross(&skiff, &mut lines).await;
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "a holder left out of a short reading keeps its name"
+        );
+
+        // The holder ends unseen and its file reads again, neither
+        // told to this end: only a look brings the name back.
+        skiff.miss_start("hub001", hub, false);
+        skiff.refuse_presences(&[]);
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+    }
+
+    // The ten minutes a holder out of reach holds its names for ended
+    // while presence moved through every reading: the time read last
+    // stood, past, so every look brought a pass, whatever wait the
+    // pass before it had asked for (the second round on this change,
+    // 000010 F1, F5, F8 and F12).
+    #[tokio::test(start_paused = true)]
+    async fn a_holders_time_come_as_presence_moves_brings_no_pass_at_every_look() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub, true);
+        let far = json!({"session": "heron1", "addresses": ["QUEST2"], "groups": []});
+        skiff
+            .put_presence("heron1", "heron", &far)
+            .expect("its machine's word of it is kept");
+        let (_end, far_reading, _far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+
+        // Heron is seen out of reach, its ten minutes two seconds
+        // from their end, and a pass reads when they end.
+        let ends = now() + 2_000;
+        let seen = ends - millis(HOLDS_NAMES_OUT_OF_REACH);
+        skiff.miss_unreachable("heron1", "heron", seen - 3_600_000, Some(seen));
+        two_cross(&skiff, &mut lines).await;
+        // Presence moves through every reading from here, and nothing
+        // more is told. The ten minutes are counted by the wall's
+        // clock, which no test owns: what is left of the two seconds
+        // is waited out, the test's own clock standing still.
+        skiff.move_presence_as_read(true);
+        let left = Duration::from_millis(u64::try_from(ends - now()).unwrap_or(0));
+        tokio::task::spawn_blocking(move || std::thread::sleep(left))
+            .await
+            .expect("the ten minutes end");
+        let waits = looks_between_passes(&skiff).await;
+        let most = u128::from(UNSETTLED_LOOKS_MOST);
+        assert!(
+            (2..most).contains(&waits[0])
+                && waits
+                    .windows(2)
+                    .all(|pair| pair[1] == (2 * pair[0]).min(most)),
+            "a holder's time come brings a pass no sooner than the wait asked for: {waits:?}"
+        );
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "and the name another holds here stays off the lane"
+        );
+    }
+
+    /// Starts two sessions here in turn, each once the one before has
+    /// crossed to the worker whose end reads `lines`. A pass judges
+    /// the names kept off a lane before it says presence, so by the
+    /// second's crossing one begun after the first was started has
+    /// judged them.
+    async fn two_cross(
+        skiff: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+    ) {
+        for mark in ["zz-one", "zz-two"] {
+            skiff.start_here(mark, json!({"session": mark, "addresses": []}), true);
+            heard_until(
+                lines,
+                |frame| matches!(frame, Frame::Presence { session, .. } if session == mark),
+            )
+            .await;
+        }
+    }
+
+    /// How many looks lay between each two of the next five passes
+    /// that read presence in `skiff`, by the paused clock, on which a
+    /// pass's readings all come within half a look.
+    async fn looks_between_passes(skiff: &Memory) -> Vec<u128> {
+        let mut seen = skiff.readings_away();
+        let mut passes: Vec<tokio::time::Instant> = Vec::new();
+        let watched = tokio::time::timeout(4 * PATIENCE, async {
+            while passes.len() < 5 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                let read = skiff.readings_away();
+                if read == seen {
+                    continue;
+                }
+                seen = read;
+                let at = tokio::time::Instant::now();
+                match passes.last() {
+                    Some(last) if at - *last <= LOOK_EVERY / 2 => {}
+                    _ => passes.push(at),
+                }
+            }
+        })
+        .await;
+        assert!(watched.is_ok(), "no look judged the name again: {passes:?}");
+        let look = LOOK_EVERY.as_millis();
+        passes
+            .windows(2)
+            .map(|pair| ((pair[1] - pair[0]).as_millis() + look / 2) / look)
+            .collect()
+    }
+
     /// A worker's idle lane, lane01, that says `names` and its own, LANE01,
     /// over a worker's link to `skiff`, once skiff keeps it: the link, and
     /// the worker's end of it, which keeps it up for as long as it is held.
@@ -25522,6 +26053,254 @@ mod tests {
         assert_eq!(named, None, "tern was pinned all the same");
     }
 
+    // A machine known only by a session held of it, or a stub, was
+    // looked for in a reading of presence, and one that came up short
+    // of that session read the name as new: it was pinned and kept
+    // under a second way (the round on #1061's mend, 000080 F2, F13
+    // and F20, its own change by the owner's go there).
+    #[test]
+    fn a_name_known_by_a_session_alone_stays_another_ways_where_presence_reads_short() {
+        let store = Memory::default();
+        let said_over = |way: &str, name: &str| {
+            let named = OnceLock::new();
+            let refused = pinned(&store, Some(&named), Some(way), name);
+            (refused.map_err(|why| why.to_string()), named.get().cloned())
+        };
+        said_over("lent-link room-1", "tern")
+            .0
+            .expect("a name new to the store is pinned");
+        let body = json!({"session": "tern01", "addresses": ["SAK9FZ"], "groups": []});
+        store.start_elsewhere("tern01", "tern", body);
+        store.refuse_presences(&["tern01"]);
+
+        let (refused, named) = said_over("lent-link room-2", "tern");
+        let why = refused.expect_err("a machine a session left unread runs on was let in anew");
+        assert!(why.contains("another way in reaches"), "it says why: {why}");
+        assert!(
+            why.contains("may know"),
+            "and that it only may be known: {why}"
+        );
+        assert_eq!(named, None, "tern was pinned all the same");
+        assert_eq!(store.named_over("lent-link room-2"), None);
+        // A name no way keeps is nobody's to lose, so it is let in as
+        // a new one is, read short or not, over a way that keeps none
+        // and over one that keeps another: a reading may stay short
+        // for as long as its folder fails, and nothing new is locked
+        // out meanwhile (the round on the first try, 000081).
+        for (way, name) in [("lent-link room-2", "gull"), ("lent-link room-1", "wren")] {
+            let (let_in, named) = said_over(way, name);
+            let_in.expect("a name no way keeps is pinned while presence reads short");
+            assert_eq!(named.as_deref(), Some(name));
+        }
+        // What that costs: a name a session left unread does name,
+        // which no way keeps, is let in so too, over a way that keeps
+        // another, where read known it is refused (000091 F2, F12,
+        // F14 and F20: held here so the cost is one chosen).
+        let body = json!({"session": "egret1", "addresses": ["EGRET1"], "groups": []});
+        store.start_elsewhere("egret1", "egret", body);
+        store.refuse_presences(&["tern01", "egret1"]);
+        let (let_in, named) = said_over("lent-link room-1", "egret");
+        let_in.expect("a name no way keeps is pinned while its session reads short");
+        assert_eq!(named.as_deref(), Some("egret"));
+    }
+
+    // The same where a presence file still there says no presence:
+    // one cut short, as a crash may leave it, is kept as read and as
+    // none, in a reading that says it is whole and gave nothing up
+    // (the round on this change, 000091 F1, F8, F13 and F18). And a
+    // name that may be known is refused where a way's names can't be
+    // read, since that way may keep it (F3, F9 and F16).
+    #[test]
+    fn a_name_known_by_a_session_alone_stays_another_ways_where_its_presence_is_cut_short() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let open = || store::folders::Folders::open(&mesh, &claims).expect("the folders open");
+        let folders = open();
+        let said_over = |store: &store::folders::Folders, way: &str, name: &str| {
+            let named = OnceLock::new();
+            let refused = pinned(store, Some(&named), Some(way), name);
+            (refused.map_err(|why| why.to_string()), named.get().cloned())
+        };
+        said_over(&folders, "lent-link room-1", "tern")
+            .0
+            .expect("a name new to the store is pinned");
+        let body = json!({"session": "tern01", "addresses": ["SAK9FZ"], "groups": []});
+        folders
+            .put_presence("tern01", "tern", &body)
+            .expect("a session of tern's is held");
+        std::fs::write(mesh.join("presence").join("tern01.json"), "{")
+            .expect("its presence cut short");
+
+        // A node started again reads the folder afresh.
+        let again = open();
+        let (refused, named) = said_over(&again, "lent-link room-2", "tern");
+        let why = refused.expect_err("a machine a session cut short runs on was let in anew");
+        assert!(why.contains("another way in reaches"), "it says why: {why}");
+        assert!(
+            why.contains("may know"),
+            "and that it only may be known: {why}"
+        );
+        assert_eq!(named, None, "tern was pinned all the same");
+        assert_eq!(again.named_over("lent-link room-2"), None);
+        said_over(&again, "lent-link room-1", "gull")
+            .0
+            .expect("a name no way keeps is pinned over a way that keeps another");
+
+        // A way's names unread: a folder where its file would be.
+        let ways = || -> Vec<PathBuf> {
+            let files = std::fs::read_dir(&claims).expect("the claims are listed");
+            let files = files.flatten().map(|entry| entry.path());
+            files
+                .filter(|path| path.extension().is_some_and(|ends| ends == "way"))
+                .collect()
+        };
+        let before = ways();
+        again
+            .keep_named_over("lent-link room-3", "heron")
+            .expect("a third way keeps a name");
+        let file = ways().into_iter().find(|file| !before.contains(file));
+        let file = file.expect("the third way's file");
+        std::fs::remove_file(&file).expect("it is taken away");
+        std::fs::create_dir(&file).expect("a folder in its place");
+        let (refused, named) = said_over(&again, "lent-link room-4", "wren");
+        let why = refused.expect_err("a name that may be known was let in past a way unread");
+        assert!(
+            why.contains("can't be read may reach"),
+            "it says why: {why}"
+        );
+        assert_eq!(named, None, "wren was pinned all the same");
+
+        // Its presence written whole again, the reading leaves none
+        // out, and a name new to the node is held by no way unread:
+        // nothing here may know it (000093 F27).
+        again
+            .put_presence("tern01", "tern", &body)
+            .expect("its presence is whole again");
+        let (let_in, named) = said_over(&again, "lent-link room-4", "wren");
+        assert_eq!(let_in, Ok(()), "a new name was held, each presence read");
+        assert_eq!(named.as_deref(), Some("wren"));
+    }
+
+    // No machine's word is a lever on that: a presence it says of
+    // more than a mebibyte, by a link or a worker's socket, isn't
+    // written, so none it says is ever past what a file of the
+    // mesh's is read to and kept as none, and one whose body reads
+    // and says no session's facts leaves nothing out. A name new to
+    // the node is then held by no way unread (the rounds on this
+    // change, 000093 F28, 000001 F1 to F9, and 000004 F1 to F7).
+    #[test]
+    fn no_presence_a_machine_says_has_a_new_name_held_as_one_that_may_be_known() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let folders = store::folders::Folders::open(&mesh, &claims).expect("the folders open");
+        folders
+            .keep_named_over("lent-link room-3", "heron")
+            .expect("a way keeps a name");
+        // That way's names unread: a folder where its file would be.
+        let files = std::fs::read_dir(&claims).expect("the claims are listed");
+        let file = files
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ends| ends == "way"))
+            .expect("the way's file");
+        std::fs::remove_file(&file).expect("it is taken away");
+        std::fs::create_dir(&file).expect("a folder in its place");
+
+        // A mebibyte and a little, as written: far under what a file
+        // is read to, so nothing the node writes into one kept, as
+        // when its machine goes out of reach, brings it past that.
+        let padded = |session: &str, pad: usize| json!({"session": session, "addresses": [], "groups": [], "pad": "x".repeat(pad)});
+        for (session, put) in [
+            (
+                "long01",
+                folders.put_presence("long01", "tern", &padded("long01", 1 << 20)),
+            ),
+            (
+                "long02",
+                folders.put_own_presence("long02", &padded("long02", 1 << 20)),
+            ),
+        ] {
+            let why = put.expect_err("a presence past the most one may be was written");
+            assert_eq!(why.kind(), io::ErrorKind::InvalidData, "it says why: {why}");
+            assert!(
+                !mesh
+                    .join("presence")
+                    .join(format!("{session}.json"))
+                    .exists(),
+                "and nothing of {session} is left"
+            );
+        }
+        // One just short of the most is kept, and reads still once its
+        // machine is marked out of reach.
+        folders
+            .put_presence("near01", "tern", &padded("near01", (1 << 20) - 256))
+            .expect("a presence within the most is kept");
+        folders
+            .mark_unreachable("near01", "tern", 1_796_000_000_000, Some(1_796_000_000_001))
+            .expect("it is marked out of reach");
+        // One that says no session's facts is kept as it was said.
+        let odd = json!({"session": "odd01", "state": 5});
+        folders
+            .put_presence("odd01", "tern", &odd)
+            .expect("a presence whose facts don't read is kept");
+
+        // A node started again reads the folder afresh.
+        let again = store::folders::Folders::open(&mesh, &claims).expect("the folders open");
+        let named = OnceLock::new();
+        let let_in = pinned(&again, Some(&named), Some("lent-link room-4"), "wren");
+        assert_eq!(
+            let_in.map_err(|why| why.to_string()),
+            Ok(()),
+            "a new name was held by what a machine said of a session"
+        );
+        assert_eq!(named.get().map(String::as_str), Some("wren"));
+    }
+
+    // The same over the folders a node runs on, where a presence this
+    // account may not open is read as none in a reading that says it
+    // is whole (000081 F26 and F28). Root reads past a mode.
+    #[test]
+    fn a_name_known_by_a_session_alone_stays_another_ways_where_its_presence_is_shut() {
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let open = || store::folders::Folders::open(&mesh, &claims).expect("the folders open");
+        let folders = open();
+        pinned(
+            &folders,
+            Some(&OnceLock::new()),
+            Some("lent-link room-1"),
+            "tern",
+        )
+        .expect("a name new to the store is pinned");
+        let body = json!({"session": "tern01", "addresses": ["SAK9FZ"], "groups": []});
+        folders
+            .put_presence("tern01", "tern", &body)
+            .expect("a session of tern's is held");
+        let file = mesh.join("presence").join("tern01.json");
+        let shut = std::os::unix::fs::PermissionsExt::from_mode(0o000);
+        std::fs::set_permissions(&file, shut).expect("its presence shut to this account");
+
+        // A node started again reads the folder afresh.
+        let again = open();
+        let named = OnceLock::new();
+        let refused = pinned(&again, Some(&named), Some("lent-link room-2"), "tern")
+            .expect_err("a machine a session shut to this account runs on was let in anew");
+        let why = refused.to_string();
+        assert!(why.contains("another way in reaches"), "it says why: {why}");
+        assert_eq!(named.get(), None, "tern was pinned all the same");
+        assert_eq!(again.named_over("lent-link room-2"), None);
+        pinned(
+            &again,
+            Some(&OnceLock::new()),
+            Some("lent-link room-1"),
+            "gull",
+        )
+        .expect("a name no way keeps is pinned over a way that keeps another");
+    }
+
     // A way pinned to a name since the node started, as a links
     // file's line that reached a made machine is, wrote the name back
     // under its words at its next hello, though its way had forgotten
@@ -27461,6 +28240,47 @@ mod tests {
         assert!(
             !ended.is_finished(),
             "nothing tern said was let go, so the keep ends no link"
+        );
+    }
+
+    // A link another machine dialled is told of no record, whatever its
+    // node is told of, so for the minute its node doesn't answer it
+    // says the room by the one found in its own data home. Nothing
+    // showed that it looks there, and a room said by its own login's
+    // for that minute would read as idle with a door's runs in hand.
+    // Only a kernel that says its pressure feels a room for the runs to
+    // be said beside, so this is no test elsewhere, and asks nothing on
+    // a Linux that says none, as within some builders.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn an_end_whose_node_doesn_t_answer_says_its_room_by_the_record_found() {
+        if !std::path::Path::new("/proc/pressure/cpu").exists() {
+            return;
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let found = dir.path().join("queue.json");
+        let room = json!({"vms": 0, "builds": 44, "running": {"run": 4},
+            "waiting": 0, "runningCores": {"said": 52, "unsaid": 0}});
+        let heartbeat = jiff::Timestamp::now().as_second();
+        let kept = json!({"v": 1, "heartbeat": heartbeat, "room": room});
+        std::fs::write(&found, kept.to_string()).expect("its door keeps the record");
+        let _looking = facts::find_at(found);
+        let unanswered = Starting {
+            sources: None,
+            ..starting_in(dir.path())
+        };
+        let (mut lines, mut far) = skiff_starting(unanswered, top_and_child(dir.path(), None));
+        says(&mut far, &tern_opening(None)).await;
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let Some(Frame::Machine(skiff)) = heard.last() else {
+            panic!("skiff never said its machine: {heard:?}");
+        };
+        let in_hand = skiff.room.as_ref().and_then(|room| room.in_hand.as_ref());
+        assert_eq!(
+            in_hand.map(|in_hand| in_hand.cores.said),
+            Some(52),
+            "its node silent, skiff says the runs the record found has in hand: {:?}",
+            skiff.room
         );
     }
 
