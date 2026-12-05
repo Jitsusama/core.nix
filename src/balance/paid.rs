@@ -13,9 +13,9 @@
 //! set against cores whose use is unknown; `measured` says how many
 //! machines the cores are summed over, so fewer cores is told apart
 //! from fewer machines saying theirs. Likewise `holding` says how many
-//! say what sessions they hold: a node too old to say adds only those
-//! the mesh knows, so with fewer holding than take work the sessions
-//! are a least.
+//! say what sessions they hold: a node too old to say, or one whose
+//! facts are too old to place by, adds only those the mesh knows, so
+//! with fewer holding than take work the sessions are a least.
 //!
 //! It is no count of what is rented. Every figure is the counted
 //! machine's own word, as its row's is, which the node doesn't vouch
@@ -61,7 +61,8 @@ pub struct Paid {
     pub cores_busy: f64,
     /// How many of those that take work say now how many sessions they
     /// hold: with fewer than `ready`, `sessions` is a least. One whose
-    /// facts are too old to place by says what it held then, not now.
+    /// facts are too old to place by says what it held then, not now,
+    /// so it adds only the sessions the mesh knows running there.
     pub holding: usize,
     /// The sessions held on those that take work: for each, the more of
     /// what its node counts and what the mesh knows running there, as
@@ -117,12 +118,11 @@ pub(super) fn read(
             .filter(|one| one.machine == machine.name)
             .filter(|one| matches!(one.state, State::Busy | State::Idle))
             .count();
-        // What it held is as old as how busy it was: it still counts,
-        // as the least known, but not as said now.
-        carried.holding += usize::from(machine.holds.is_some() && !stale);
-        let held = machine
-            .holds
-            .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
+        // What it held is as old as how busy it was, and no least of
+        // what it holds now, so only those the mesh knows count for it.
+        let holds = machine.holds.filter(|_| !stale);
+        carried.holding += usize::from(holds.is_some());
+        let held = holds.map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
         carried.sessions = carried.sessions.saturating_add(known.max(held));
     }
     // Held to the cores counted, where that sum was held at its most.
