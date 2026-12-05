@@ -268,9 +268,13 @@ def loaded(desktop: Desktop) -> Iterator[None]:
         machine.succeed("systemctl is-active --quiet stress-build")
         yield
     finally:
-        print(keeps_pace.faulted(Path("/proc"), machine.pid, faults))
-        desktop.as_account("systemctl --user stop stress-jobs")
-        machine.succeed("systemctl stop stress-build")
+        # Said first, while the load's counts are its own, but never in the way of its stops:
+        # a read of the builder that fails must not leave the load running under the next.
+        try:
+            print(keeps_pace.faulted(Path("/proc"), machine.pid, faults))
+        finally:
+            desktop.as_account("systemctl --user stop stress-jobs")
+            machine.succeed("systemctl stop stress-build")
 
 
 def framed(desktop: Desktop) -> Json:

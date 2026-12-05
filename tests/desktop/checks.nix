@@ -8,7 +8,9 @@ in
 {
   # How keeps-pace counts what its builder stole from the guest in each turn,
   # and the share that gives, proven on the figures of a VM held back on a
-  # builder. Only the two files are copied, so a change to another area's
+  # builder; and how it reads, from a stand-in for the builder's /proc, where
+  # the VM's memory lies, which each load must pass, and what the builder's
+  # NUMA balancing took under a load. Only the two files are copied, so a change to another area's
   # file rebuilds none of this.
   a-loaded-desktop-counts-what-its-builder-took =
     pkgs.runCommandLocal "a-loaded-desktop-counts-what-its-builder-took" { }

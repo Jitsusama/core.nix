@@ -56,11 +56,13 @@ area's machine asks QEMU for that policy (tests/desktop/desktop.nix), and the ar
 the builder that the memory lies under it (placement) as each load starts, since a machine
 that lost it would time as noisily as before with every other subtest able to pass. Each
 load says as it ends what was taken under it (faulted): the builder's own count of NUMA
-hinting faults and of pages moved for them, which is every process's it runs and near
-nothing where balancing kept off, and the VM's processes' minor faults, which hold the
-guest's first touches too, so say less: the runs of sixteen starts took 3.4 and 3.8 million
-without the policy and 1.3 million with it. QEMU's heap, its stack and its screen's files
-stay under no policy; where the few thousand hinting faults left fell wasn't read, and they
+hinting faults and of pages moved for them, which is every process's it runs, so on a
+builder running other work it reads that work's and not the VM's (52 million under one
+load on 5 December, the VM's memory placed); how far the VM's own threads' counts of them
+rose, for the threads that lasted the load, which is the VM's alone; and the VM's
+processes' minor faults, which hold the guest's first touches too, so say less: the runs
+of sixteen starts took 3.4 and 3.8 million without the policy and 1.3 million with it.
+QEMU's heap, its stack and its screen's files stay under no policy; where the few thousand hinting faults left fell wasn't read, and they
 slowed no opening.
 """
 
@@ -234,38 +236,100 @@ def minor_faults(proc: Path, started: int) -> int:
     return sum(int(fields[7]) + int(fields[8]) for fields in stats)
 
 
-def hinted(proc: Path) -> tuple[int, int]:
+def hinted(proc: Path) -> tuple[int, int] | None:
     """Give the NUMA hinting faults a builder has taken and the pages it has moved for them.
 
-    Its kernel's own counts, for every process it runs, which only rise. None of either
-    where its kernel keeps no such count or won't say.
+    Its kernel's own counts, for every process it runs, which only rise, each read by its
+    whole name: numa_hint_faults_local is another count. Nothing where its kernel keeps no
+    such count or won't say, which is not a count of none.
     """
     counts: dict[str, str] = {}
     with contextlib.suppress(OSError):
         for line in (proc / "vmstat").read_text().splitlines():
             name, _, count = line.partition(" ")
             counts[name] = count
-    return int(counts.get("numa_hint_faults", 0)), int(counts.get("numa_pages_migrated", 0))
+    if "numa_hint_faults" not in counts or "numa_pages_migrated" not in counts:
+        return None
+    return int(counts["numa_hint_faults"]), int(counts["numa_pages_migrated"])
 
 
-def taken(proc: Path, started: int) -> tuple[int, int, int]:
-    """Give a VM's minor faults so far, then its builder's hinting faults and pages moved."""
-    return (minor_faults(proc, started), *hinted(proc))
+def thread_hints(proc: Path, started: int) -> dict[int, int]:
+    """Give the NUMA hinting faults each thread of a VM's processes has taken, by thread.
+
+    From each thread's own sched, the kernel's count for that thread alone, where the
+    builder's vmstat counts every process it runs. A thread that ends takes its count with
+    it, so two reads are compared thread by thread (faulted), never as sums. A thread whose
+    kernel says no such count, or that ended as this read, isn't given.
+    """
+    hints: dict[int, int] = {}
+    for pid in started_by(proc, started):
+        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+            for thread in sorted((proc / str(pid) / "task").iterdir()):
+                with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+                    for line in (thread / "sched").read_text(errors="replace").splitlines():
+                        name, _, count = line.partition(":")
+                        if name.strip() == "total_numa_faults":
+                            hints[int(thread.name)] = int(count)
+    return hints
 
 
-def faulted(proc: Path, started: int, before: tuple[int, int, int]) -> str:
+class Taken(NamedTuple):
+    """What a VM and its builder have taken so far, as one read of the builder's /proc gives it.
+
+    The VM's processes' minor faults, the builder's hinting faults and pages moved or nothing
+    where it says none, and each of the VM's threads' own hinting faults.
+    """
+
+    minor: int
+    builders: tuple[int, int] | None
+    threads: dict[int, int]
+
+
+def taken(proc: Path, started: int) -> Taken:
+    """Give what a VM and its builder have taken so far."""
+    return Taken(minor_faults(proc, started), hinted(proc), thread_hints(proc, started))
+
+
+def running(proc: Path, started: int) -> bool:
+    """Whether any of a VM's processes still runs, as the builder's /proc reads.
+
+    One ended and not yet waited for still has its line, which says so (Z, or X as it goes),
+    and holds no count to compare.
+    """
+    stats = started_stats(proc, started).values()
+    return any(stat and after_name(stat)[0] not in ("Z", "X") for stat in stats)
+
+
+def faulted(proc: Path, started: int, before: Taken) -> str:
     """Say what a VM and its builder took since a read that gave `before`.
 
-    A VM whose processes have ended has no count to take the earlier one from, so is said as
-    that rather than as a count below nothing.
+    The builder's counts are said as every process's, since they are, and the VM's threads'
+    own beside them, for the threads both reads found. A VM whose processes have ended has no
+    count to take the earlier one from, so is said as that rather than as a count below
+    nothing, and a builder that said no count at either read as that rather than as none.
     """
-    minor, hints, moved = (
-        now - then for now, then in zip(taken(proc, started), before, strict=True)
-    )
-    builders = f"the builder took {hints} NUMA hinting faults and moved {moved} pages"
-    if not any(started_stats(proc, started).values()):
+    now = taken(proc, started)
+    if before.builders is None or now.builders is None:
+        builders = "the builder said no count of NUMA hinting faults"
+    else:
+        hints, moved = (
+            after - then for after, then in zip(now.builders, before.builders, strict=True)
+        )
+        builders = (
+            f"every process on the builder took {hints} NUMA hinting faults between them"
+            f" and {moved} pages were moved"
+        )
+    if not running(proc, started):
         return f"under this load {builders}, the VM's processes ending before theirs were read"
-    return f"under this load {builders}, and the VM's processes took {minor} minor faults"
+    lasted = sorted(before.threads.keys() & now.threads.keys())
+    own = sum(now.threads[thread] - before.threads[thread] for thread in lasted)
+    threads = (
+        f"the {len(lasted)} of the VM's threads that lasted it took {own} of their own"
+        if lasted
+        else "the VM's threads said no count of their own"
+    )
+    minor = now.minor - before.minor
+    return f"under this load {builders}, {threads}, and its processes took {minor} minor faults"
 
 
 def placement(proc: Path, started: int) -> tuple[str, str | None]:
