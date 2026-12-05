@@ -71,6 +71,10 @@ fn day() -> Help {
         "cadence day --orchestrator O",
         "and its note sent to the orchestrator",
     )
+    .option(
+        "--place NAME=COVER,COVER",
+        "a place in Joel's order, highest first, by key prefix or owner",
+    )
     .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
     .exit(Exit::Failed, "the day couldn't be read, kept or sent")
 }
@@ -243,6 +247,8 @@ mod tests {
             "W",
             "--owner",
             "review=A",
+            "--place",
+            "typing=switch.,A",
         ],
         &["review"],
         &[
