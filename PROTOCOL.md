@@ -2281,7 +2281,9 @@ session says of itself:
   unfenced session is refused one whose strict fence holds no agent.
   A node
   easing itself never chooses a machine refused for its fence's
-  `runs` or the fence the session would start in. A
+  `runs`, the fence the session would start in or the strict one its
+  node may raise it to, and passes over before any session only a
+  machine no session, fenced or not, could be carried to. A
   worker is firm ground only where its `declared` says
   `takes_carries`, and never for a strict session, since a worker's
   strict fence is its own word, which no node holds it to.

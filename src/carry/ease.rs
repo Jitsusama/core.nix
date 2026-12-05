@@ -779,9 +779,11 @@ fn carried(
     };
     // The carry refuses a machine the start bringing a session back can't
     // run on, so each is left out before placing and the next machine is
-    // placed instead. A Mac takes only an unfenced session, so the
-    // machines are first screened as for one, and again for each cell.
-    let (peers, left_out) = bringing_back(peers, Some(Kind::None));
+    // placed instead. A Mac takes only an unfenced session and a machine
+    // that starts no agent's session unfenced only a fenced one, so the
+    // machines no session at all could go to are left out first, and
+    // the rest screened again for each cell.
+    let (peers, left_out) = bringing_any_back(peers);
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() {
@@ -1053,26 +1055,59 @@ fn best_alone(
     })
 }
 
+/// Why the start bringing back a session in the fence `kind`, carried
+/// to `machine`, would be refused there, if it would, as the carry's own
+/// look judges it as it is made: by the fence it would start in
+/// ([`ground::brought_back`]), and by the strict one its node may raise
+/// it to ([`ground::turns_strict`]).
+fn not_brought_back(machine: &Machine, kind: Option<Kind>) -> Option<String> {
+    ground::brought_back(
+        &machine.name,
+        machine.declared.as_ref(),
+        machine.system.as_deref(),
+        machine.fences_held,
+        kind,
+    )
+    .or_else(|| ground::turns_strict(&machine.name, Some(machine), kind))
+}
+
 /// Those of `peers` the start bringing back a session in the fence `kind`
 /// would run on, and why each other is left out.
 fn bringing_back(peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, Vec<String>) {
     let mut left_out = Vec::new();
     let taken = peers
         .iter()
+        .filter(|machine| match not_brought_back(machine, kind) {
+            Some(why) => {
+                left_out.push(why);
+                false
+            }
+            None => true,
+        })
+        .cloned()
+        .collect();
+    (taken, left_out)
+}
+
+/// Those of `peers` the start bringing back a session in some fence
+/// would run on, and why each other is left out: why an unfenced session
+/// isn't brought back there, the one most machines take. No one fence is
+/// the loosest ask, since a Mac takes only an unfenced session and a
+/// machine that starts no agent's session unfenced only a fenced one.
+fn bringing_any_back(peers: &[Machine]) -> (Vec<Machine>, Vec<String>) {
+    let mut left_out = Vec::new();
+    let taken = peers
+        .iter()
         .filter(|machine| {
-            let back = ground::brought_back(
-                &machine.name,
-                machine.declared.as_ref(),
-                machine.system.as_deref(),
-                machine.fences_held,
-                kind,
-            );
-            match back {
-                Some(why) => {
+            let fenced_goes = [Kind::Fence, Kind::Strict]
+                .into_iter()
+                .any(|kind| not_brought_back(machine, Some(kind)).is_none());
+            match not_brought_back(machine, Some(Kind::None)) {
+                Some(why) if !fenced_goes => {
                     left_out.push(why);
                     false
                 }
-                None => true,
+                _ => true,
             }
         })
         .cloned()
