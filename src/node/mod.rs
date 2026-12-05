@@ -15687,10 +15687,16 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             }
             return;
         }
-        if let Ok(Request::Carry { machine, reopens }) = request {
+        if let Ok(Request::Carry {
+            machine,
+            reopens,
+            hyphae,
+        }) = request
+        {
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
-            link::carried::to_link(&shared.asks, (&machine, reopens), lines, writing, taking).await;
+            let said = link::carried::Carries { reopens, hyphae };
+            link::carried::to_link(&shared.asks, (&machine, said), lines, writing, taking).await;
             return;
         }
         if let Ok(Request::Health) = request {
@@ -16532,7 +16538,8 @@ mod tests {
     use crate::store::memory::Memory;
 
     // Kept apart, so the tests of machines made from demand don't grow
-    // this file further.
+    // this file further, nor do those of what a link is handed.
+    mod carried;
     mod from_demand;
     // Kept apart for the same reason: a line that reached nobody.
     mod nowhere;

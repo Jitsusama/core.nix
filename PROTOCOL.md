@@ -3956,7 +3956,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens"}}` | `"Carrying"`, then what it asks of `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 
@@ -4010,9 +4010,14 @@ the node takes as `Hands` from that machine (Borrowing a Lend); a
 node that refuses it says why in its log, once for each reason.
 A link says `reopens` as it connects, since one older can't read a
 `Reopen`; to one that doesn't, the node hands none, and answers it
-itself as `<machine>'s link here is too old to carry a reopening`. A
-run isn't carried, nor a take: each goes only where this machine
-dialled. It lasts
+itself as `<machine>'s link here is too old to carry a reopening`.
+A link says `hyphae` likewise, since one older can't read a `Hypha`,
+and to one that doesn't the node answers a quest's ask itself as
+`<machine>'s link here is too old to carry a quest's ask`. A link
+that can't read a line ends its connection, and every ask waiting on
+it hears the link dropped, so the node answers such an ask and writes
+the link nothing of it. A run isn't carried, nor a take: each goes
+only where this machine dialled. The connection lasts
 until either hangs up, or until another link reaching the machine
 takes its place; an ask still waiting then hears that the link
 dropped.
