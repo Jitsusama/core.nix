@@ -1,8 +1,9 @@
 # The theme, for a website: a folder a site copies whole, holding the
 # theme's colours, type and space as CSS custom properties (theme.css,
 # written here from the theme), the defaults every page of Joel's sets on top
-# of them (base.css, written by hand beside this file), and the theme's two
-# faces cut small enough to send (fonts.py). Before it, every site copied the
+# of them (base.css, written by hand beside this file), four parts a page to
+# read is built from (parts.css, by hand too), and the theme's two faces cut
+# small enough to send (fonts.py). Before it, every site copied the
 # theme's hex values by hand, and each drifted from it: the old text colour
 # kept after the theme moved on, a muted made up, full font files of 1.5 MB.
 # The web-design skill beside it says how a site uses it.
@@ -404,8 +405,8 @@ pkgs.runCommandLocal "web-kit"
     # from these (modules/local-sites/site.nix) rather than copying by hand.
     passthru.looks = sides;
   }
-  # base.css reaches a browser without its comments, as each site's sheets
-  # do (bare-sheet.sh says how). theme.css keeps its few, since the sites'
+  # base.css and parts.css reach a browser without their comments, as each
+  # site's sheets do (bare-sheet.sh says how). theme.css keeps its few, since the sites'
   # home reads its grounds out of it as it is written. A sheet esbuild warns
   # on fails the kit's build here too, on purpose, and with it every
   # machine's: a lock bump that brings such a warning fails its checks
@@ -416,6 +417,8 @@ pkgs.runCommandLocal "web-kit"
     cp $cssPath $out/theme.css
     ${lib.getExe pkgs.bash} ${./bare-sheet.sh} ${lib.getExe pkgs.esbuild} \
       ${./base.css} $out/base.css
+    ${lib.getExe pkgs.bash} ${./bare-sheet.sh} ${lib.getExe pkgs.esbuild} \
+      ${./parts.css} $out/parts.css
     ${lib.concatStrings (
       lib.mapAttrsToList (file: font: ''
         ${python}/bin/python3 ${./fonts.py} ${lib.escapeShellArg font.source} $out/fonts/${file} \

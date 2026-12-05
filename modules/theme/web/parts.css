@@ -1,0 +1,165 @@
+/* Four parts a page to read is most often built from, on theme.css's
+   properties and after base.css: two drawings of one idea side by side, a
+   count, the pages of one site as a numbered thread, and rows that label
+   and decide. The Forest Floor drew them by hand first
+   (modules/theme/web/skill/examples/diagnosis.md), and they sit apart from
+   base.css so a page that uses none sends none. A site turns each to its
+   world after this sheet: its hues for how things stand and what they
+   become, its scale, its ornament. */
+
+/* Two drawings of one idea side by side: how it stands today, then what it
+   becomes. Each figure opens with a label saying which, over a hairline.
+   They sit level while both have room for their names, and stack, today
+   first, where they don't. */
+.paired {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--frames) var(--screen);
+  max-inline-size: calc(var(--measure) * 1.5);
+  margin-inline: auto;
+}
+
+.paired > figure > .label {
+  display: block;
+  margin-block-end: var(--mark);
+  padding-block-end: var(--mark);
+  border-block-end: 1px solid var(--rule);
+}
+
+/* A count: the number set large in the title's face with its unit small
+   and in the voice, what it counts in words beside it, and under those a
+   quiet line saying where it was read and when (.note). A number alone is
+   noise, so the block has no form without its words. */
+.tally {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: var(--mark) var(--screen);
+  align-items: start;
+  max-inline-size: calc(var(--measure) * 1.6);
+  margin-inline: auto;
+  padding-block-start: var(--frames);
+  border-block-start: 1px solid var(--rule);
+}
+
+.tally > .number {
+  --soft: var(--title-soft);
+  --wonk: var(--title-wonk);
+
+  color: var(--strong);
+  font-size: var(--step-display);
+  font-weight: var(--title-weight);
+  letter-spacing: -0.03em;
+  line-height: 0.9;
+  text-align: end;
+}
+
+.tally .unit {
+  --soft: var(--voice-soft);
+  --wonk: var(--voice-wonk);
+
+  margin-inline-start: var(--tie);
+  color: var(--tint);
+  font-size: var(--step-large);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* The pages of one site as a numbered thread, the same line on every page:
+   italic names, each led by its number in the mono and the tint, the page
+   being read in the strong text over a line of the tint. The numbers are
+   the list's own, counted here, so a page moved in the markup renumbers
+   every page's thread alike. Each name is a whole target tall. */
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--inset);
+  justify-content: center;
+  padding: 0;
+  counter-reset: pages;
+  list-style: none;
+}
+
+.pages > li {
+  counter-increment: pages;
+  white-space: nowrap;
+}
+
+.pages a {
+  --reach: max(0px, calc((var(--target) - 1lh) / 2));
+  --soft: var(--voice-soft);
+  --wonk: var(--voice-wonk);
+
+  display: inline-block;
+  padding-block: var(--reach);
+  font-style: italic;
+  text-decoration-line: none;
+}
+
+/* The number stands apart from the name, so the line under the page being
+   read runs under its name alone. */
+.pages a::before {
+  content: counter(pages, decimal-leading-zero);
+  display: inline-block;
+  margin-inline-end: var(--mark);
+  color: var(--tint);
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+  font-size: var(--step-small);
+  font-style: normal;
+  font-variation-settings: normal;
+  letter-spacing: 0.12em;
+}
+
+.pages a[aria-current="page"] {
+  color: var(--strong);
+  text-decoration-line: underline;
+  text-decoration-color: var(--tint);
+}
+
+/* Rows that say one thing each: a label a reader learns once (Retires,
+   Known When, Who, Missing) and a sentence or two beside it, parted by
+   hairlines. A list of descriptions, each pair in a div. The label is the
+   kit's label, so the rows read as furniture and the sentences as words. */
+.entries {
+  max-inline-size: calc(var(--measure) * 1.5);
+  margin-inline: auto;
+  border-block-start: 1px solid var(--rule);
+}
+
+.entries > div {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  gap: var(--tie) var(--inset);
+  padding-block: var(--apart);
+  border-block-end: 1px solid var(--rule);
+}
+
+.entries dt {
+  color: var(--label-colour);
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features), "case";
+  font-size: var(--step-small);
+  font-variation-settings: normal;
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+}
+
+.entries dd {
+  margin: 0;
+}
+
+/* Under a phone's width a count's number and a row's label sit over their
+   words rather than beside them. */
+@media (width < 34rem) {
+  .tally,
+  .entries > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tally > .number {
+    text-align: start;
+  }
+}

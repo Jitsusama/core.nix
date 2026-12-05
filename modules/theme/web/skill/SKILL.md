@@ -2,8 +2,9 @@
 name: web-design
 description: >
   How to design any website Joel sees or shares so it's as good as the ones
-  he's proud of: a way of thinking and a process, drawn from four of them
-  (a proposal, a tour, a site of several pages and a tracker), with a design language,
+  he's proud of: a way of thinking and a process, drawn from five of them
+  (a proposal, a tour, a site of several pages, a tracker and a diagnosis
+  with its plan), with a design language,
   worked examples, his rulings, the kit and the gates beside it, each
   loaded when the task needs it. Use before designing, building,
   restyling or writing any web page, site, web app, dashboard, status
@@ -13,11 +14,12 @@ description: >
 
 # Designing Joel's Websites
 
-Joel is proud of four sites, studied here under made-up names: a proposal
-(the Ledger), a tour (the Crossing), a site of several pages (the Spring)
-and a tracker (Slack Water). Each was designed. Each has a world of its own (a book with a
-seal, a harbour at night, water under stone, slack water where rivers
-meet), a first screen that carries the whole idea in type and one drawing,
+Joel is proud of five sites, studied here under made-up names: a proposal
+(the Ledger), a tour (the Crossing), a site of several pages (the Spring),
+a tracker (Slack Water) and a diagnosis with its plan (the Forest Floor).
+Each was designed. Each has a world of its own (a book with a seal, a
+harbour at night, water under stone, slack water where rivers meet, a
+forest floor at night), a first screen that carries the whole idea in type and one drawing,
 and a voice. On 15 November 2026 five newer pages, built from a long list
 of rules on one shared kit, all came out the same: left-aligned, a tiny
 mark, the key line as a bar of chrome, mono labels everywhere, rows in
@@ -57,7 +59,10 @@ answers: every later choice is judged against them.
    to the kit's defaults, and that's the engineered page.
 5. **What's the one drawing?** The figure that explains the idea at a
    glance, drawn in the world's own terms. It's on the first screen or
-   just under it. A page with words alone has failed before it starts.
+   just under it. A page with words alone has failed before it starts. A
+   page arguing that something should change draws it twice, how it
+   stands today beside what it becomes, and a page proposing something he
+   would look at or use sketches that thing (`examples/diagnosis.md`).
 
 ## The Process
 
@@ -66,7 +71,8 @@ answers: every later choice is judged against them.
    pictures: a proposal or an essay starts from `proposal.md`, a guided
    walk from `tour.md`, a site of several pages with a live proof from
    `site-of-pages.md`, an interface or anything worked in all day from
-   `tracker.md`, and a home, an index or a list of places from the
+   `tracker.md`, a diagnosis, a plan or any case made of counts and
+   changes in order from `diagnosis.md`, and a home, an index or a list of places from the
    Your Sites home itself (`modules/local-sites/home/`, in `rulings.md`'s
    What He's Loved). Where another skill layers the real sites' studies over
    these, read those too. Read `what-went-wrong.md` once, so you know the
@@ -100,8 +106,8 @@ answers: every later choice is judged against them.
 
 ## What His Loved Sites Share
 
-Whatever the world, these held on all four, and none of the five he
-turned down had them:
+Whatever the world, these held on every one of them, and none of the five
+he turned down had them:
 
 - **Type is the design.** A huge, soft, wonky serif title with an italic
   turn in the tint; an italic lede; small tracked mono only for eyebrows,
@@ -123,6 +129,20 @@ turned down had them:
   that hand over to the next part, folds that ask the reader's question,
   and a little whimsy at the thresholds.
 
+## What Becomes the Default
+
+On 5 December 2026 he said of the Forest Floor, "i really love the visuals and
+style ... they are beautiful and the text is pretty nice to read. how can we
+make everything default to those design and text, and layout concepts?" What
+he asked to be the default is its way of making, and that is now in these
+files: the pair of drawings and the sketch (`language.md`, Figures), the count
+that says where and when it was read and the row that labels and decides
+(`writing.md`, Words That Label and Decide), the thread of pages, and the four
+parts the kit now carries (`sites.md`, The Kit). Its world is not the default.
+The forest floor, its five pigments and its mark stay that site's, and the
+next site makes its own, or it's the 15 November pages again in a nicer
+colour.
+
 ## Beside This File
 
 Load each when its step needs it, not before.
@@ -133,6 +153,7 @@ Load each when its step needs it, not before.
 | `examples/tour.md` | modelling a guided tour, a walk with stepped diagrams |
 | `examples/site-of-pages.md` | modelling a site of several pages, a replay as the hero |
 | `examples/tracker.md` | modelling an interface, a tracker, a live dashboard |
+| `examples/diagnosis.md` | modelling a diagnosis, a plan, counts and changes in order, sketches of something he would use |
 | `examples/what-went-wrong.md` | once per site, to know the engineered page on sight |
 | `language.md` | choosing the world's materials: type, colour, space, ornament, figures, motion, words |
 | `writing.md` | writing any words on the page |
