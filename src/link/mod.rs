@@ -18893,6 +18893,51 @@ mod tests {
         );
     }
 
+    // Council 000039, where a worker's begun quest met this rule: an end
+    // served as a worker only for speaking of a quest undeclared, as a
+    // machine of the person's own whose node is slow is, had each quest
+    // it named that this machine didn't know taken up as one a worker
+    // began, and marked so for good, though the link ends the minute its
+    // node answers.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_served_as_a_worker_for_speaking_undeclared_begins_no_quest() {
+        const NEW: &str = "QEST-20261205-BEGUN1";
+        let names_new = || {
+            Frame::Share(Say::Shares {
+                quests: vec![NEW.to_owned()],
+                scratch: BTreeMap::new(),
+                clones: BTreeMap::new(),
+                ended: BTreeSet::new(),
+                above: BTreeSet::new(),
+            })
+        };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (undeclared, declared) = (dir.path().join("undeclared"), dir.path().join("declared"));
+        let home = top_and_child(&undeclared, None);
+        let starting = starting_declaring(&undeclared, &declares(false));
+        let (mut lines, mut far, _ended) = skiff_ending(starting, home.clone());
+        let mut said = tern_opening(None);
+        said.push(names_new());
+        shares_unasked(&mut lines, &mut far, said, 1).await;
+        assert!(
+            !home.ledgers().shares(NEW),
+            "tern, undeclared, names a quest skiff doesn't know, and skiff takes up none \
+             as one a worker began on the word of an end that never said it is one"
+        );
+
+        let home = top_and_child(&declared, None);
+        let starting = starting_declaring(&declared, &declares(false));
+        let (mut lines, mut far, _ended) = skiff_ending(starting, home.clone());
+        let mut said = tern_opening(Some(declares(true)));
+        said.push(names_new());
+        shares_unasked(&mut lines, &mut far, said, 1).await;
+        assert!(
+            home.ledgers().shares(NEW),
+            "tern, which declares itself a worker, names the same, and skiff takes it up \
+             as one tern began"
+        );
+    }
+
     // A room whose declaration reads as nothing for one keep says so. A
     // lasting machine that took that at its word ended the link, and
     // shared with the room as the person's own on the next.
