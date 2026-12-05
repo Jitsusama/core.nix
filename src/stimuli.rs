@@ -343,6 +343,7 @@ mod tests {
         for text in [
             r#"{"say": ["github"], "loudness": 11}"#,
             r#"{"say": ["fax"]}"#,
+            r#"{"say": ["github", "changes"]}"#,
             "not json",
         ] {
             fs::write(&file, text).expect("written");

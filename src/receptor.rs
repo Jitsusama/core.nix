@@ -120,6 +120,14 @@ impl Source {
         Self::EACH.into_iter().find(|each| each.name() == name)
     }
 
+    /// The source `name` names: one of the seven, or else `changes` or
+    /// any name a table of senses could say. It answers for the seven
+    /// alone yet.
+    #[must_use]
+    pub fn of(name: &str) -> Option<Self> {
+        Self::named(name)
+    }
+
     /// The network its receptors join, such as `outside.slack`.
     #[must_use]
     pub fn network(self) -> String {
@@ -593,7 +601,11 @@ pub fn judged(
 /// The daemon interface's records of `receptors`, those of `machine`, by
 /// key, each heard when it last read its source.
 #[must_use]
-pub fn records(receptors: &BTreeMap<Source, Record>, machine: &str) -> BTreeMap<String, Value> {
+pub fn records(
+    receptors: &BTreeMap<Source, Record>,
+    machine: &str,
+    _wanted: impl Fn(&Source) -> Option<usize>,
+) -> BTreeMap<String, Value> {
     receptors
         .values()
         .map(|record| {
@@ -738,6 +750,81 @@ mod tests {
                 addressed: 1,
             },
         }
+    }
+
+    /// A record as [`slack`]'s, of the source `name` names.
+    fn of(name: &str) -> Record {
+        Record {
+            source: Source::of(name).expect("a receptor's source"),
+            ..slack()
+        }
+    }
+
+    #[test]
+    fn a_receptor_may_be_of_changes_or_of_a_source_a_table_could_say() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        for name in ["changes", "threads"] {
+            let path = write(&folder, "work", of(name)).expect("written");
+            assert_eq!(path, folder.join(format!("{name}.json")));
+        }
+        let read = judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true));
+        let sources: Vec<String> = read.keys().map(|each| each.name().to_owned()).collect();
+        assert_eq!(
+            sources,
+            ["changes", "threads"],
+            "each is read back by its own name"
+        );
+        assert_eq!(
+            Source::of("slack"),
+            Some(Source::Slack),
+            "one of the seven is itself"
+        );
+        for none in [
+            "",
+            "Threads",
+            "thread-s",
+            "threads2",
+            "abcdefghijklmnopq",
+            "sensed",
+        ] {
+            assert_eq!(Source::of(none), None, "{none:?} is no receptor's source");
+        }
+        assert_eq!(
+            Source::named("changes"),
+            None,
+            "and only the seven are named as sources that speak"
+        );
+    }
+
+    #[test]
+    fn a_record_says_how_many_units_are_wanted_of_it_by_the_nodes_count_alone() {
+        let mail = Record {
+            source: Source::Mail,
+            ..slack()
+        };
+        let receptors = BTreeMap::from([(Source::Slack, slack()), (Source::Mail, mail)]);
+        let wanted = |source: &Source| (*source == Source::Slack).then_some(2);
+        let served = records(&receptors, "kestrel", wanted);
+        let said: Vec<(&str, &Value)> = served
+            .iter()
+            .map(|(key, record)| (key.as_str(), &record["wanted"]))
+            .collect();
+        assert_eq!(
+            said,
+            [("receptor:slack", &Value::from(2))],
+            "the node's count is said, and a receptor it keeps none of is left out"
+        );
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        write(&folder, "work", slack()).expect("written");
+        let mut planted = serde_json::to_value(slack()).expect("json");
+        planted["wanted"] = 9.into();
+        fs::write(folder.join("slack.json"), planted.to_string()).expect("planted");
+        assert!(
+            judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true)).is_empty(),
+            "a file that says the count itself is malformed"
+        );
     }
 
     #[test]

@@ -123,6 +123,47 @@ fn what_a_receptor_read_never_reaches_its_file() {
 }
 
 #[test]
+fn a_receptor_of_changes_or_a_said_source_says_how_it_stands_and_names_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let pid = std::process::id().to_string();
+    let standing = ["--state", "quiet", "--every", "60", "--pid", pid.as_str()];
+    let folder = dir.path().join("receptors");
+    for source in ["changes", "threads"] {
+        let words: Vec<&str> = [source].iter().chain(&standing).copied().collect();
+        let said = say(dir.path(), &words);
+        assert!(said.status.success(), "a receptor of {source} is taken");
+        let file = folder.join(format!("{source}.json"));
+        let record: serde_json::Value =
+            serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
+        assert_eq!(record["source"], serde_json::json!(source));
+        assert!(record.get("wanted").is_none(), "the count is the node's");
+    }
+    for refused in [
+        vec!["sensed"],
+        vec!["Threads"],
+        vec!["changes", "--owner", "jsama", "--item", "jsama/tern#12"],
+        vec!["threads", "--event", "abc123"],
+        vec!["changes", "--wanted", "3"],
+    ] {
+        let words: Vec<&str> = refused.iter().chain(&standing).copied().collect();
+        let said = say(dir.path(), &words);
+        assert!(!said.status.success(), "{refused:?} was taken");
+    }
+    let mut left: Vec<String> = fs::read_dir(&folder)
+        .expect("listed")
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort_unstable();
+    assert_eq!(
+        left,
+        ["changes.json", "threads.json"],
+        "nothing is written under the tray's name, nor any item of a source that counts \
+         nothing for its person"
+    );
+}
+
+#[test]
 fn counts_that_cant_be_are_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let pid = std::process::id().to_string();

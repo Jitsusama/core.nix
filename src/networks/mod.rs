@@ -375,6 +375,10 @@ pub struct Cell {
     /// How many signals a receptor brought in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub counts: Option<crate::receptor::Counts>,
+    /// How many units cells of a receptor's machine want of its source,
+    /// as its node counts them: none is a receptor no cell wants.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wanted: Option<u64>,
     /// What a builder takes, boxed, as every session's cell carries
     /// none and ten thousand of them would hold its room for nothing.
     #[serde(skip_serializing_if = "Option::is_none")]

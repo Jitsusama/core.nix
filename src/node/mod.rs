@@ -7604,6 +7604,7 @@ impl<S: Store> Shared<S> {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
             &self.machine,
+            |_| None,
         )
     }
 
