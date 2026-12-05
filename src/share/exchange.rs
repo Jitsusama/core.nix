@@ -10068,6 +10068,34 @@ mod tests {
         );
     }
 
+    // The Mac's round on that change, 5 December: what is asked of a
+    // worker now stands as it says what it shares again, and a file
+    // whose ask had lapsed stood with it after the worker said it
+    // deleted, waited on until the link was made again, so a machine
+    // leaving was held for a file there was none of.
+    #[test]
+    fn a_lapsed_ask_of_a_file_the_worker_then_deletes_is_waited_on_no_more() {
+        const NOTES: &str = "record/attachments/notes.md";
+        let (_skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let named = BTreeMap::from([(NOTES.to_owned(), terns("tern's\n", 1))]);
+        let wants = near.written_by_worker(QUEST, &named);
+        assert_eq!(asked(&wants), [(QUEST, NOTES)], "the file is asked for");
+        near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(near.waiting(), 1, "its ask lapsed, it is waited on still");
+
+        let deleted = State {
+            hash: None,
+            version: terns("", 2).version,
+        };
+        near.written_by_worker(QUEST, &BTreeMap::from([(NOTES.to_owned(), deleted)]));
+
+        assert_eq!(
+            near.waiting(),
+            0,
+            "said deleted, there is nothing of it to wait on"
+        );
+    }
+
     // A quest this machine knows is none a worker began: one another
     // worker began, one whose record is here unshared, one this machine
     // stopped sharing, and one that worker began before that was taken
