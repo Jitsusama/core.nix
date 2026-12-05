@@ -298,12 +298,25 @@ same code, each line a JSON value:
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
    answers (`re`) a message from a peer there; or where its addressing
-   can't be judged, as when it names no target, a target that is
-   neither, or a peer no presence this end holds names. A presence of
-   a machine no link has reached for ten minutes names none, so a
-   message for its peers goes over every link, a worker's too, as one
-   for a peer no presence names does; one out of reach for less counts
-   where it was, since every machine reads so just after a node
+   can't be judged, as when it names no target or a target that is
+   neither. One for a peer no presence this end holds names goes over
+   every link but a worker's, since that end may pass it on; a worker
+   passes no message on, so there it is held back until a session of
+   the worker's own says it is reached by that address, as one its
+   presence lists or as its own id. What the session said counts,
+   whatever this end kept of that presence: one kept without a name
+   another session holds, held back to be judged, or not taken, is
+   heard by its address on its machine all the same. A session the
+   worker's Have says still lives counts as saying what its presence
+   kept here from before says, so what was sent to it while the
+   worker was out of reach goes as the link catches up. A message held
+   back so goes only if the session says so within the hour after it
+   was sent, as below; until this rule it went to every worker at
+   once, of use to none. One for a group no presence names goes over
+   every link. A presence of a machine no link has
+   reached for ten minutes names none, so a message for its peers goes
+   as one for a peer no presence names does; one out of reach for less
+   counts where it was, since every machine reads so just after a node
    starts, while its links come back. A group is
    judged only over a link to a worker, which passes no message on;
    over any other link a message for a group goes, since presences
@@ -319,8 +332,9 @@ same code, each line a JSON value:
    and as the link ends, and judged again there, as its Have is
    answered and each minute after, though it was sent before that
    link's reach, while the mark stays at the last word heard. So one
-   held back for a peer whose machine then stays out of reach goes
-   within a minute of the ten, if it was sent within the hour. One
+   held back for a peer whose machine then stays out of reach goes,
+   over a link not a worker's, within a minute of the ten, if it was
+   sent within the hour. One
    sent over an hour ago is held, judged
    and kept no more, since a worker's link holds back nearly every
    message. One let go stays kept, within the week, until a later

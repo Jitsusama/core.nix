@@ -192,6 +192,12 @@ const RETURN_WATCHED: Duration = Duration::from_secs(10 * 60);
 /// How many ends carried out are remembered so at once.
 const MOST_ENDED: usize = 64;
 
+/// The most sessions a link holds a worker's own word of what reaches
+/// them for ([`End::spoke`]): a worker says what it likes, and each is
+/// held for the life of the link or until it says the session ended. One
+/// past these is reached by what was kept of its presence alone.
+const MOST_SPOKEN: usize = 1024;
+
 /// How many readings a pass over a worker's unkept words makes, while
 /// presence moves as each is made, before it leaves them to the next.
 const SETTLING_READS: usize = 3;
@@ -616,6 +622,7 @@ async fn run_paced(
         has: HashSet::new(),
         held_back,
         routes: HashMap::new(),
+        spoken: HashMap::new(),
         sent: BTreeMap::new(),
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
@@ -1706,6 +1713,12 @@ struct End<S> {
     /// as it last said, so the messages held back are judged again only
     /// when that moves.
     routes: HashMap<String, Value>,
+    /// What each session of its own a worker sent says it is reached by
+    /// ([`usable::Reached`]), as it last said and before any of it was
+    /// judged, so a message for a peer no presence names goes to the
+    /// worker whose session says that address, whatever was kept of its
+    /// presence. No more than [`MOST_SPOKEN`] sessions' are held.
+    spoken: HashMap<String, usable::Reached>,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// Each living session's presence as last heard, so a patch the other
@@ -2289,6 +2302,48 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
+        let spoke = self.worker && self.spoke(&frame);
+        self.take_as_judged(frame, writing).await?;
+        // What a worker's session says it is reached by stands however
+        // its presence was taken, as said, without a name, or not at
+        // all, so what was held back for it goes now.
+        self.send_held_back(spoke, writing).await
+    }
+
+    /// Takes what the other end has: the `messages` it holds and the
+    /// sessions `living` there, where it names them. What an earlier
+    /// link to that machine left out of reach is settled now: those
+    /// still living come again as presences, and the rest have ended.
+    /// An end that names none can't say, so all go, and the living come
+    /// again. A worker's at its home node go only after a while, as one
+    /// it said had ended does, and what its living sessions said before
+    /// they were reached by still counts ([`Self::spoke_before`]).
+    async fn take_have(
+        &mut self,
+        messages: Vec<String>,
+        living: Option<Vec<String>>,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let living: HashSet<String> = living.into_iter().flatten().collect();
+        if self.holds_ends() {
+            self.hold_unnamed(&living);
+        } else {
+            store::let_go(&self.store, &self.other, |session| living.contains(session));
+        }
+        if self.worker {
+            self.spoke_before(&living);
+        }
+        self.has.extend(messages);
+        self.catch_up(writing).await
+    }
+
+    /// Takes `frame` as this end judges it: a worker's is refused where
+    /// it may not say it, and any other is taken as said.
+    async fn take_as_judged(
+        &mut self,
+        frame: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
         let refused = if self.worker {
             self.refused_of_worker(&frame).await
         } else {
@@ -2299,22 +2354,7 @@ impl<S: Store> End<S> {
         }
         match frame {
             Frame::Hello(_) => return Err(refusal("the other end said hello twice".to_owned())),
-            Frame::Have { messages, living } => {
-                // What an earlier link to that machine left out of reach is
-                // settled now: those still living come again as presences,
-                // and the rest have ended. An end that names none can't
-                // say, so all go, and the living come again. A worker's
-                // at its home node go only after a while, as one it
-                // said had ended does.
-                let living: HashSet<String> = living.into_iter().flatten().collect();
-                if self.holds_ends() {
-                    self.hold_unnamed(&living);
-                } else {
-                    store::let_go(&self.store, &self.other, |session| living.contains(session));
-                }
-                self.has.extend(messages);
-                self.catch_up(writing).await?;
-            }
+            Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
             Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // Made whole as it was heard ([`Self::hear`]), so none comes.
@@ -2325,6 +2365,7 @@ impl<S: Store> End<S> {
                 // inside the hold.
                 self.unkept.remove(&session);
                 self.moving.remove(&session);
+                self.spoken.remove(&session);
                 // Nor does the presence it last said whole come back as
                 // a name it was kept without comes free
                 // ([`Self::names_back`]): that word is from before its
@@ -3346,6 +3387,7 @@ impl<S: Store> End<S> {
         self.carried.remove(session);
         self.lived.remove(session);
         self.routes.remove(session);
+        self.spoken.remove(session);
         self.unkept.remove(session);
         self.unproven.remove(session);
         self.stripped.remove(session);
@@ -5052,6 +5094,7 @@ impl<S: Store> End<S> {
             if judged {
                 let lives = lives.get_or_insert_with(|| {
                     usable::Lives::of(&self.store.presences(), &self.other, self.worker, now())
+                        .hearing(self.spoken.values())
                 });
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
                     self.held_back.changed |= self.held_back.ids.insert(id);
@@ -5100,6 +5143,52 @@ impl<S: Store> End<S> {
         }
         let held: Vec<String> = self.held_back.ids.iter().cloned().collect();
         self.send_messages(held, writing, true).await
+    }
+
+    /// Notes what `frame`, a presence a worker said of a session of its
+    /// own, says that session is reached by, and answers whether that
+    /// moved: its first, or one naming other addresses. It is noted as
+    /// said, before the presence is judged, since a session whose
+    /// presence is kept without a name, held back or not taken hears its
+    /// address on its machine all the same. Anything else, and a session
+    /// past [`MOST_SPOKEN`], is left alone.
+    fn spoke(&mut self, frame: &Frame) -> bool {
+        let Frame::Presence { session, body, .. } = frame else {
+            return false;
+        };
+        if body.get(stubs::RELAYED_FROM).is_some() || !speaks_for(body, &self.other) {
+            return false;
+        }
+        let said = usable::Reached::said(session, body);
+        match self.spoken.get(session) {
+            Some(before) if *before == said => return false,
+            None if self.spoken.len() >= MOST_SPOKEN => return false,
+            _ => {}
+        }
+        self.spoken.insert(session.clone(), said);
+        true
+    }
+
+    /// Counts as said, for each session the far end's Have says still
+    /// lives, what its presence kept here from an earlier link says it
+    /// is reached by. A worker out of reach ten minutes has its
+    /// presences counted as gone until each is said again, so what was
+    /// sent to its sessions meanwhile would wait for them, and one over
+    /// an hour old could be set aside at the minute's keep before they
+    /// came, never to be sent; counted so, it goes as the link catches
+    /// up. No more than [`MOST_SPOKEN`] are counted.
+    fn spoke_before(&mut self, living: &HashSet<String>) {
+        for presence in self.store.presences() {
+            if self.spoken.len() >= MOST_SPOKEN {
+                return;
+            }
+            if presence.elsewhere.as_deref() == Some(self.other.as_str())
+                && living.contains(&presence.session)
+            {
+                let said = usable::Reached::said(&presence.session, &presence.body);
+                self.spoken.entry(presence.session).or_insert(said);
+            }
+        }
     }
 
     /// Takes `presence`, a session's the other end sent, and sends the
