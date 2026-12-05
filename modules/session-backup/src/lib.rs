@@ -42,7 +42,8 @@
 //!
 //! While Joel is at the machine, or in a call, a copy goes up no faster
 //! than the settings' `bytesPerMinute`, so a run leaves the home line to
-//! him; while he's away it goes as fast as the line takes it (pace.rs).
+//! him; while he's away it goes no faster than `awayBytesPerMinute`, since
+//! his agents' links and the house still share the line (pace.rs).
 //!
 //! It signs in as the account's gcloud application-default login, refreshing
 //! its token straight from Google's endpoint (token.rs) rather than running

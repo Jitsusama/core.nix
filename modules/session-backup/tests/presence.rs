@@ -29,6 +29,7 @@ fn here(marked: bool, ago: Option<u64>, call: &[&str]) -> bool {
     }
     Pace {
         per_minute: 6_000,
+        away_per_minute: None,
         mark: Some(mark),
         seen: Some(seen),
         after: Duration::from_secs(600),

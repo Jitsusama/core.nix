@@ -186,6 +186,10 @@ fn pace(value: &Value) -> Option<Pace> {
     });
     Some(Pace {
         per_minute,
+        away_per_minute: value
+            .get("awayBytesPerMinute")
+            .and_then(Value::as_u64)
+            .filter(|rate| *rate > 0),
         mark,
         seen: path("seen"),
         after: Duration::from_secs(

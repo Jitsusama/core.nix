@@ -1,6 +1,7 @@
-//! A copy's pace: no faster than its rate while Joel is at the machine, at
-//! once while he isn't. Time is the tests' own, so bytes are judged against
-//! the time the pacer was given, and no case waits on the wall clock.
+//! A copy's pace: no faster than its rate while Joel is at the machine,
+//! and while he isn't, no faster than its away rate, or at once without
+//! one. Time is the tests' own, so bytes are judged against the time the
+//! pacer was given, and no case waits on the wall clock.
 
 use std::cell::Cell;
 use std::fs;
@@ -41,7 +42,21 @@ impl Presence for Until {
     }
 }
 
+/// Joel at the machine or away, as the test last told it.
+#[derive(Clone, Default)]
+struct Told(Rc<Cell<bool>>);
+
+impl Presence for Told {
+    fn here(&mut self) -> bool {
+        self.0.get()
+    }
+}
+
 const PER_MINUTE: u64 = 6_000;
+
+/// The away rate the cases pace to: ten times his, so a case can tell
+/// which of the two a copy went at.
+const AWAY_PER_MINUTE: u64 = 60_000;
 
 /// Reads `paced`, paced to `per_minute`, to its end in reads of `chunk`,
 /// checking after each that what it handed out stayed within what the
@@ -131,6 +146,7 @@ fn a_run_says_its_copies_waited_while_joel_was_there() {
     // A step of 100 bytes, less than any sealed copy, so a copy must wait.
     there.config.pace = Some(Pace {
         per_minute: PER_MINUTE,
+        away_per_minute: None,
         mark: Some(mark),
         seen: None,
         after: Duration::from_secs(600),
@@ -157,6 +173,7 @@ fn a_run_with_joel_away_says_it_waited_for_nothing() {
     let mut away = Account::new(&google);
     away.config.pace = Some(Pace {
         per_minute: PER_MINUTE,
+        away_per_minute: None,
         mark: Some(away.root.join("someone-at-the-machine")),
         seen: None,
         after: Duration::from_secs(600),
@@ -171,6 +188,35 @@ fn a_run_with_joel_away_says_it_waited_for_nothing() {
     let done = away.run().unwrap();
     assert_eq!(done.sent, 1, "the copy went");
     assert_eq!(done.paced, Duration::ZERO, "nothing held it back");
+}
+
+#[test]
+fn a_run_with_joel_away_says_its_copies_waited_on_the_away_rate() {
+    let google = StandIn::start();
+    let mut away = Account::new(&google);
+    // A step of 100 bytes, less than any sealed copy, so a copy must wait
+    // though nothing says he's there.
+    away.config.pace = Some(Pace {
+        per_minute: PER_MINUTE * 100,
+        away_per_minute: Some(PER_MINUTE),
+        mark: Some(away.root.join("someone-at-the-machine")),
+        seen: None,
+        after: Duration::from_secs(600),
+        call: Vec::new(),
+    });
+    away.log(
+        "--home-a--",
+        "2026-10-01_one.jsonl",
+        "{\"one\":1}\n",
+        3 * DAY,
+    );
+    let done = away.run().unwrap();
+    assert_eq!(done.sent, 1, "the copy still went");
+    assert!(
+        done.paced >= STEP,
+        "a copy larger than an away step said it waited {:?}",
+        done.paced
+    );
 }
 
 #[test]
@@ -209,6 +255,121 @@ fn while_joel_is_away_a_copy_goes_at_once() {
         "a copy waited with nobody at the machine"
     );
     assert_eq!(paced.held(), Duration::ZERO, "nothing held it back");
+}
+
+#[test]
+fn while_joel_is_away_a_copy_goes_no_faster_than_its_away_rate() {
+    let clock = Kept::default();
+    let ten_minutes = vec![7; usize::try_from(AWAY_PER_MINUTE * 10).unwrap()];
+    let presence = Until {
+        clock: clock.clone(),
+        leaves: Duration::ZERO,
+    };
+    let mut paced = Paced::new(&ten_minutes[..], presence, clock.clone(), PER_MINUTE)
+        .away(Some(AWAY_PER_MINUTE));
+    let read = read_within(&mut paced, &clock, AWAY_PER_MINUTE, 4096, Duration::MAX);
+    assert_eq!(read, ten_minutes.len());
+    assert!(
+        clock.now() >= Duration::from_mins(9),
+        "ten minutes' worth at the away rate went up in {:?}",
+        clock.now(),
+    );
+    // Six hundred steps of 1,000 bytes and the one that finds the end: a
+    // copy held to his rate while he's away would take ten times as long.
+    assert!(
+        clock.now() <= Duration::from_secs(601),
+        "ten minutes' worth at the away rate took {:?}",
+        clock.now(),
+    );
+    assert_eq!(
+        paced.held(),
+        clock.now(),
+        "the kept clock moves only while the pacer waits"
+    );
+}
+
+#[test]
+fn an_away_rate_of_nothing_is_no_rate() {
+    let clock = Kept::default();
+    let all = vec![7; 1 << 20];
+    let presence = Until {
+        clock: clock.clone(),
+        leaves: Duration::ZERO,
+    };
+    let mut paced = Paced::new(&all[..], presence, clock.clone(), PER_MINUTE).away(Some(0));
+    let mut read = Vec::new();
+    paced.read_to_end(&mut read).unwrap();
+    assert_eq!(read.len(), all.len());
+    assert_eq!(
+        clock.now(),
+        Duration::ZERO,
+        "a rate of nothing held a copy back, which would never end"
+    );
+}
+
+#[test]
+fn once_joel_leaves_the_rest_goes_at_its_away_rate() {
+    let clock = Kept::default();
+    let leaves = Duration::from_mins(1);
+    let after = 5;
+    let all = vec![7; usize::try_from(PER_MINUTE + AWAY_PER_MINUTE * after).unwrap()];
+    let presence = Until {
+        clock: clock.clone(),
+        leaves,
+    };
+    let mut paced =
+        Paced::new(&all[..], presence, clock.clone(), PER_MINUTE).away(Some(AWAY_PER_MINUTE));
+    let steps = usize::try_from((PER_MINUTE + AWAY_PER_MINUTE) / 60).unwrap();
+    let mut buf = vec![0; 4096];
+    let mut total = 0;
+    loop {
+        let read = paced.read(&mut buf).unwrap();
+        if read == 0 {
+            break;
+        }
+        total += read;
+        let now = clock.now();
+        let his = u128::from(PER_MINUTE) * now.min(leaves).as_millis() / 60_000;
+        let away = u128::from(AWAY_PER_MINUTE) * now.saturating_sub(leaves).as_millis() / 60_000;
+        let earned = usize::try_from(his + away).unwrap();
+        assert!(
+            total <= earned + steps,
+            "handed out {total} bytes by {now:?}, past the {earned} its two rates earned",
+        );
+    }
+    assert_eq!(total, all.len());
+    assert!(
+        clock.now() <= leaves + Duration::from_mins(after) + STEP * 2,
+        "five minutes' worth at the away rate took {:?} after he left",
+        clock.now().saturating_sub(leaves),
+    );
+}
+
+#[test]
+fn a_step_earned_away_is_not_spent_at_his_rate() {
+    // His rate earns less than a byte a second here, so the look after he
+    // comes back earns nothing, and only holding the allowance on every
+    // look keeps the away step's 1,000 bytes from going at once.
+    let his = 30;
+    let clock = Kept::default();
+    let all = vec![7; 1 << 20];
+    let presence = Told::default();
+    let mut paced =
+        Paced::new(&all[..], presence.clone(), clock.clone(), his).away(Some(AWAY_PER_MINUTE));
+    let mut few = [0; 10];
+    assert_eq!(
+        paced.read(&mut few).unwrap(),
+        10,
+        "an away step's first bytes"
+    );
+    presence.0.set(true);
+    clock.0.set(clock.now() + STEP);
+    let mut buf = vec![0; 1 << 20];
+    let read = paced.read(&mut buf).unwrap();
+    assert!(
+        read <= 1,
+        "he came back and one read took {read} bytes, earned at the away rate"
+    );
 }
 
 #[test]
@@ -257,8 +418,26 @@ fn a_pace_needs_a_rate() {
     }))
     .unwrap();
     assert_eq!(pace.per_minute, 6_000_000);
+    assert_eq!(pace.away_per_minute, None, "no away rate was named");
     assert_eq!(pace.mark, Some(PathBuf::from("/run/a-mark")));
     assert_eq!(pace.seen, Some(PathBuf::from("/state/seen")));
     assert_eq!(pace.after, Duration::from_secs(600));
     assert_eq!(pace.call, ["calls", "--quiet"]);
+}
+
+#[test]
+fn a_pace_reads_its_away_rate() {
+    let away = |rate: serde_json::Value| {
+        pace_of(&json!({ "bytesPerMinute": 6_000_000, "awayBytesPerMinute": rate }))
+            .unwrap()
+            .away_per_minute
+    };
+    assert_eq!(away(json!(10_000_000)), Some(10_000_000));
+    assert_eq!(away(json!(null)), None, "null paces no away copy");
+    assert_eq!(away(json!(0)), None, "a rate of nothing is no rate");
+    assert_eq!(
+        pace_of(&json!({ "awayBytesPerMinute": 10_000_000 })),
+        None,
+        "an away rate alone paces nothing, as the module never writes one alone"
+    );
 }

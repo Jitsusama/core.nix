@@ -73,7 +73,8 @@ let
         ;
       inherit (cfg) credentials identities;
       # While Joel is at the machine or in a call, a copy goes up no faster
-      # than this, so a run leaves the home line to him (src/pace.rs). The
+      # than this, so a run leaves the home line to him, and while he's
+      # away no faster than the away rate, when one is set (src/pace.rs). The
       # mark is swayidle-away's, named within the runtime folder the run
       # finds; the minutes are rhythm's. The call program asks about every
       # machine of his, not this one alone as night-shift's does, since a
@@ -83,7 +84,7 @@ let
           null
         else
           {
-            inherit (cfg.pace) bytesPerMinute afterSeconds;
+            inherit (cfg.pace) bytesPerMinute awayBytesPerMinute afterSeconds;
             mark = "someone-at-the-machine";
             seen = "${config.xdg.stateHome}/rhythm/seen";
             call = [ (lib.getExe (pkgs.callPackage ../calls/package.nix { })) ];
@@ -186,13 +187,27 @@ in
       bytesPerMinute = lib.mkOption {
         description = ''
           The most a copy sends in a minute while Joel is at the machine or
-          in a call; while he's away it goes as fast as the line takes it.
+          in a call; while he's away `awayBytesPerMinute` holds it.
           The default is under a tenth of a home line's upload: one run sent
           254 MB in ten minutes on 3 December, up to 39 MB a minute, while
-          a call shared the line. Null never paces a copy.
+          a call shared the line. Null never paces a copy, at the machine
+          or away.
         '';
         type = lib.types.nullOr lib.types.ints.positive;
         default = 6000000;
+      };
+      awayBytesPerMinute = lib.mkOption {
+        description = ''
+          The most a copy sends in a minute while Joel is away from the
+          machine. The line is shared then too, by the links his agents
+          work over and by the rest of the house: a run with him away sent
+          93 MB of sealed logs on 5 December, up to 43 MB a minute. The
+          default is about a seventh of a home line's upload, so a busy
+          day's 250 MB takes 25 minutes of the hour between runs. Null lets
+          an away copy go as fast as the line takes it.
+        '';
+        type = lib.types.nullOr lib.types.ints.positive;
+        default = 10000000;
       };
       afterSeconds = lib.mkOption {
         description = ''
