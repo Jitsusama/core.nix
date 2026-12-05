@@ -318,6 +318,7 @@ impl World {
             refuse_while: Vec::new(),
             follower_tells: None,
             trusted_builders: Vec::new(),
+            built_elsewhere: None,
             holds: None,
             power_supplies: root.join("power"),
             cpu_pressure: root.join("pressure"),
