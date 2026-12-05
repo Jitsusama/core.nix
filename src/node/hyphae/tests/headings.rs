@@ -78,8 +78,37 @@ fn a_readme_whose_read_fails_part_way_says_nothing_of_itself() {
         said(failing).is_err(),
         "half a README read is none read, so it is read again and never kept as it stood"
     );
-    // A line that is no text ends what is read, as the file's end
-    // does: what came before it is the README's own.
-    let no_text = said(&b"# Alder\n\xff\xfe\n# Birch\n"[..]).expect("read");
-    assert_eq!(no_text.title.as_deref(), Some("Alder"));
+}
+
+#[test]
+fn a_line_that_is_no_text_ends_what_is_read_of_a_readme_wherever_it_falls() {
+    // As the file's end does: what came before it is the README's
+    // own, and nothing after it is read, in the front matter or past
+    // it.
+    for (readme, title, status) in [
+        (
+            &b"---\nstatus: active\n---\n\xff\xfe\n# Birch\n"[..],
+            None,
+            Some("active"),
+        ),
+        (
+            &b"---\nstatus: active\n\xff\xfe\n---\n# Birch\n"[..],
+            None,
+            Some("active"),
+        ),
+        (&b"\xff\xfe\n# Birch\n"[..], None, None),
+        (
+            &b"# Alder\n\xff\xfe\n---\nstatus: active\n---\n"[..],
+            Some("Alder"),
+            None,
+        ),
+    ] {
+        let read = said(readme).expect("read");
+        assert_eq!(
+            (read.title.as_deref(), read.status.as_deref()),
+            (title, status),
+            "of {:?}",
+            String::from_utf8_lossy(readme)
+        );
+    }
 }

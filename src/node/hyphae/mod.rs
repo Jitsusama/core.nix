@@ -585,3 +585,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         Arc::clone(&self.hyphae).keep(ROUND).await;
     }
 }
+
+/// What looks at a store for the index, which a test puts its own in
+/// the place of.
+#[cfg(test)]
+trait Walk: Send + Sync {
+    /// The record of each quest `store` holds.
+    fn index(&self, store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed>;
+}
+
+#[cfg(test)]
+impl Hyphae {
+    /// Nothing looked at yet, the quests of `store` to be read by
+    /// looks that `walk` makes in the store's place; a reader waits
+    /// on one no longer than `patience`. A stub: no look asks `walk`
+    /// anything yet, and each walks the store itself.
+    fn walking(store: PathBuf, patience: Duration, _walk: impl Walk + 'static) -> Self {
+        Self::held_to(Some(store), MOST, patience)
+    }
+}

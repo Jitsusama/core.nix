@@ -111,6 +111,22 @@ fn a_hypha_is_heard_when_the_newest_of_its_documents_changed_and_never_after_now
         "the newest that has come"
     );
     assert_eq!(indexed(store), ahead, "and the next look says the same");
+    // One written just now is dated no later than the clock a look
+    // reads once it has measured it, and where every one is dated
+    // ahead the record is heard at nought.
+    write(store, "QEST-FRESH/README.md", README);
+    changed(
+        store,
+        &format!("{KESTRL}/README.md"),
+        now.as_secs() + 10 * 365 * 24 * 3600,
+    );
+    let records = indexed(store);
+    let fresh = records["hypha:QEST-FRESH"]["heard"].as_u64();
+    assert!(
+        fresh.is_some_and(|heard| u128::from(heard) >= now.as_millis() - 1_000),
+        "heard as it was written: {fresh:?}"
+    );
+    assert_eq!(records[&format!("hypha:{KESTRL}")]["heard"], json!(0));
 }
 
 #[test]
@@ -604,24 +620,38 @@ fn a_reader_that_finds_a_look_under_way_takes_what_the_look_before_found() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = dir.path().to_owned();
     write(&store, &format!("{KESTRL}/README.md"), README);
-    let hyphae = Arc::new(Hyphae::at(Some(store.clone())));
+    // A look held open, and readers that wait on one far longer than
+    // this test waits on them.
+    let (hyphae, looks) = looks::held(&store, Duration::from_secs(600));
+    let hyphae = Arc::new(hyphae);
     let began = Instant::now();
+    let (answered, answers) = std::sync::mpsc::channel();
+    let reader = || {
+        let (hyphae, answered) = (Arc::clone(&hyphae), answered.clone());
+        std::thread::spawn(move || {
+            hyphae.ready(began);
+            // The test may have ended; then nobody hears it.
+            let _ = answered.send(held(&hyphae));
+        });
+    };
     // Before any look has ended, readers asking at once wait on the
-    // one look made, and each finds what it found.
-    let readers: Vec<_> = (0..4)
-        .map(|_| {
-            let hyphae = Arc::clone(&hyphae);
-            std::thread::spawn(move || {
-                hyphae.ready(began);
-                held(&hyphae)
-            })
-        })
-        .collect();
-    for reader in readers {
+    // one look made: the one whose ask began it is waiting by the
+    // time the look is under way, and the rest find it so.
+    reader();
+    looks.under_way();
+    for _ in 0..3 {
+        reader();
+    }
+    assert!(
+        answers.try_recv().is_err(),
+        "nobody is answered while the first look is under way"
+    );
+    looks.end_walked();
+    for _ in 0..4 {
         assert_eq!(
-            reader.join().expect("the reader ends"),
+            answers.recv_timeout(PATIENCE).expect("woken as it ends"),
             [KESTRL],
-            "the first look is waited for"
+            "each is answered as the look ends, with what it found"
         );
     }
     // Once one has, a reader that finds a look under way, which this
@@ -629,10 +659,11 @@ fn a_reader_that_finds_a_look_under_way_takes_what_the_look_before_found() {
     // nothing.
     write(&store, "QEST-20261116-OSPREY/README.md", README);
     hyphae.looking().under_way = Some(Instant::now());
-    assert_eq!(hyphae.ready(began + Duration::from_secs(5)), None);
+    assert_eq!(hyphae.ready(began + Duration::from_secs(60)), None);
     assert_eq!(held(&hyphae), [KESTRL], "what the look before found");
     hyphae.looking().under_way = None;
-    assert_eq!(hyphae.ready(began + Duration::from_secs(5)), None);
+    looks.end_walked();
+    assert_eq!(hyphae.ready(began + Duration::from_secs(60)), None);
     assert_eq!(held(&hyphae).len(), 2);
 }
 

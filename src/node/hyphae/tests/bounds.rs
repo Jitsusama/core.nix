@@ -26,6 +26,15 @@ fn no_text(at: u8) -> OsString {
     OsStr::from_bytes(&[b'a', 0xff, b'0' + at]).to_owned()
 }
 
+/// Whether this test proves nothing here, for `why`, which it says
+/// where a green would else read as proof.
+fn proves_nothing(here: bool, why: &str) -> bool {
+    if here {
+        eprintln!("proved nothing: {why}");
+    }
+    here
+}
+
 /// The lines of the log that say how the store stands past a most.
 fn stood() -> Vec<String> {
     crate::lines::said()
@@ -36,8 +45,8 @@ fn stood() -> Vec<String> {
 
 #[test]
 fn a_documents_folder_that_cant_be_listed_is_passed_over_and_stops_no_look() {
-    // Root lists a folder whatever its mode says.
-    if rustix::process::geteuid().is_root() {
+    let root = rustix::process::geteuid().is_root();
+    if proves_nothing(root, "root lists a folder whatever its mode says") {
         return;
     }
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -74,7 +83,7 @@ fn a_look_walks_no_more_entries_of_every_quests_folders_than_its_most_in_all() {
         }
     }
     let most = Most {
-        walked_in_all: 4,
+        walked_in_all: 5,
         ..MOST
     };
     let found = index(store, &mut Read::new(), &most).expect("the store is read");
@@ -96,7 +105,7 @@ fn a_look_walks_no_more_entries_of_every_quests_folders_than_its_most_in_all() {
             &records["hypha:QEST-B"]["more"],
             &records["hypha:QEST-C"]["more"],
         ),
-        (&Value::Null, &json!(1), &json!(1)),
+        (&Value::Null, &json!(2), &json!(1)),
         "and each says its list was cut, as the entries the look had left for it, one at least"
     );
     let within = index(store, &mut Read::new(), &MOST).expect("the store is read");
@@ -104,13 +113,17 @@ fn a_look_walks_no_more_entries_of_every_quests_folders_than_its_most_in_all() {
     // Said in the log, once while it stays so.
     let hyphae = Hyphae::held_to(Some(store.to_owned()), most, PATIENCE);
     let began = Instant::now();
-    hyphae.ready(began);
-    hyphae.ready(began + Duration::from_secs(2));
+    assert_eq!(hyphae.ready(began), None, "a look");
+    assert_eq!(
+        hyphae.ready(began + Duration::from_secs(60)),
+        None,
+        "and one more"
+    );
     let said = stood();
     assert!(
         said.len() == 1
             && said[0].contains(
-                "holds 2 quests whose folders a look had no entries left to walk, past the 4 it \
+                "holds 2 quests whose folders a look had no entries left to walk, past the 5 it \
                  walks"
             ),
         "the log says how many: {said:?}"
@@ -125,9 +138,8 @@ fn an_entry_named_in_no_text_counts_toward_what_a_look_walks() {
     let plans = store.join("QEST-A/plans");
     fs::create_dir_all(&plans).expect("a folder");
     for at in 0..3 {
-        // A file system that keeps only names that are text holds
-        // none of these to count.
-        if fs::write(plans.join(no_text(at)), "named in no text").is_err() {
+        let kept = fs::write(plans.join(no_text(at)), "named in no text").is_ok();
+        if proves_nothing(!kept, "this file system keeps only names that are text") {
             return;
         }
         fs::write(store.join(no_text(at)), "named in no text").expect("written");
@@ -152,8 +164,8 @@ fn an_entry_named_in_no_text_counts_toward_what_a_look_walks() {
 
 #[test]
 fn a_readme_that_cant_be_opened_costs_a_look_nothing_of_what_it_reads() {
-    // Root opens a file whatever its mode says.
-    if rustix::process::geteuid().is_root() {
+    let root = rustix::process::geteuid().is_root();
+    if proves_nothing(root, "root opens a file whatever its mode says") {
         return;
     }
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -199,7 +211,7 @@ fn a_look_says_how_many_quests_it_left_unread_for_want_of_bytes() {
     assert_eq!(unread(&mut read), (2, 1));
     assert_eq!(unread(&mut read), (3, 0), "and none once each was read");
     let hyphae = Hyphae::held_to(Some(store.to_owned()), most, PATIENCE);
-    hyphae.ready(Instant::now());
+    assert_eq!(hyphae.ready(Instant::now()), None, "a look");
     let said = stood();
     assert!(
         said.len() == 1
@@ -227,10 +239,12 @@ fn a_store_past_what_a_look_holds_is_said_in_the_log_once_while_it_stays_so() {
     };
     let hyphae = Hyphae::held_to(Some(store.to_owned()), most, PATIENCE);
     let began = Instant::now();
-    hyphae.ready(began);
+    assert_eq!(hyphae.ready(began), None, "a look");
     assert_eq!(hyphae.records().len(), 2, "held to its most");
-    hyphae.ready(began + Duration::from_secs(2));
-    hyphae.ready(began + Duration::from_secs(4));
+    for later in [60, 120] {
+        let asked = began + Duration::from_secs(later);
+        assert_eq!(hyphae.ready(asked), None, "and one more");
+    }
     let said = stood();
     assert_eq!(
         said,

@@ -9,11 +9,14 @@ area, each a module of `tests.rs`:
   README that can't be opened costs nothing, and the log says what a
   look left out, once while it stays so.
 - `headings.rs`: which line of a README is its title, behind a mark
-  of byte order and past a fence that closes only on its own, and
-  that a read failing part way says nothing of the README.
+  of byte order and past a fence that closes only on its own; that a
+  line that is no text ends what is read wherever it falls; and that
+  a read failing part way says nothing of the README.
 - `looks.rs`: how long a reader waits on a look, which is made on a
   thread of its own: no longer than the node's wait, after which the
-  look goes on and the log says so once.
+  look goes on and the log says so once while looks stay so slow. A
+  look that stops reads as a store that can't be read. Its looks are
+  held open and ended by the test, which `tests.rs` uses too.
 - `quiet.rs`: what a record never says though the store wrote it. A
   title, a status, a priority or a parent shaped like a token says
   nothing, since the document holding it is kept when it is asked
