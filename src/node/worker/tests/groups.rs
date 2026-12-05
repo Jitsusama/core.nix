@@ -544,9 +544,11 @@ async fn a_watchs_first_state_holds_only_what_its_session_hears_and_asked_for() 
         let listed = said_here("a", "#repo/mycelium", json!({}));
         said_here("b", "#repo/another", json!({}));
         let parking = said_here("c", "#machine", json!({"intent": "hold"}));
-        said_here("e", "@16V6F4", json!({"re": parking}));
-        // Said last, so it is the one a first state is waited for.
         let end = said_here("d", "@16V6F4", json!({"re": parking, "endsHold": true}));
+        said_here("e", "@16V6F4", json!({"re": parking}));
+        // Said last, to a group it lists, so it is the one a first
+        // state is waited for, and nothing judged below is.
+        let last = said_here("f", "#repo/mycelium", json!({}));
 
         let first = |groups: Option<&str>| {
             let mut watch = Client::connect(&worker).patient(Duration::from_secs(10));
@@ -567,7 +569,7 @@ async fn a_watchs_first_state_holds_only_what_its_session_hears_and_asked_for() 
         // heard is all of them read: a first state asked sooner held
         // fewer, or none, and this failed on a busy machine.
         let began = Instant::now();
-        while !first(None).contains(&end) {
+        while !first(None).contains(&last) {
             assert!(
                 began.elapsed() < Duration::from_secs(10),
                 "the node read what was said"
@@ -576,12 +578,12 @@ async fn a_watchs_first_state_holds_only_what_its_session_hears_and_asked_for() 
         }
         assert_eq!(
             first(None),
-            [listed.clone(), parking.clone(), end.clone()],
+            [listed.clone(), parking.clone(), end.clone(), last.clone()],
             "what went to a group it lists, the machine's hold and its end"
         );
         assert_eq!(
             first(Some("repo.*")),
-            [listed],
+            [listed, last],
             "narrowed to its repositories"
         );
         assert_eq!(
