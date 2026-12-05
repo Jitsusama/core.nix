@@ -113,7 +113,7 @@ use installed::{build, hand_over, handed, newer};
 use landed::{Fell, Left, Merged, boarded_at, keep_landed, keep_left, rode};
 use landing::{Landing, land};
 use pulls::aboard;
-pub use pulls::drafted;
+pub use pulls::{drafted, numbered};
 use splitting::{After, Splitting, UNTAKEN_FOR};
 
 /// A change waiting on the train.

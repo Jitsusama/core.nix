@@ -221,8 +221,10 @@ fn listed_by_subtests(tests: &[String], list: &serde_json::Value) -> Option<Stri
         })
         .then(|| {
             "(a quarantined test's failure in the subtests named blocks nothing where \
-             changed-checks --build builds it, which keeps its pass; built alone it keeps \
-             none while they fail, and ready holds the head)"
+             changed-checks --build builds it with every VM test the change moved, which \
+             keeps its pass at this commit when all of it passes, unless nix-offload \
+             replayed the change; built alone it keeps none while they fail, and ready \
+             holds the head)"
                 .to_owned()
         })
 }
@@ -422,7 +424,12 @@ mod tests {
         };
         let said = listed_by_subtests(&names(&["vm-c", "vm-a"]), &list)
             .expect("a test main lists by subtests was named with no word on its pass");
-        for part in ["changed-checks --build", "built alone it keeps none"] {
+        for part in [
+            "changed-checks --build",
+            "built alone it keeps none",
+            "with every VM test the change moved",
+            "unless nix-offload replayed the change",
+        ] {
             assert!(said.contains(part), "the word lacks {part:?}: {said}");
         }
         assert_eq!(

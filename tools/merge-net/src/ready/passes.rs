@@ -35,7 +35,11 @@
 //! a failure in the listed subtests alone, as the net judges one, and
 //! nix-offload keeps the test's pass with that run's: the way through
 //! a listed subtest that fails every time, which running the check
-//! alone again never ends.
+//! alone again never ends. That run builds every VM test the change
+//! moved and keeps a pass only when all of it passes, and one
+//! nix-offload replayed onto a main a lent builder keeps is kept under
+//! the replay's commit, which isn't the commit merged (round 2 of
+//! #8135); a machine no builder is lent to replays none.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -237,7 +241,10 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
              . checks.{SYSTEM}.NAME, which keeps its pass. Subtests sent with run-subtests \
              pass none of these. One that main's quarantine list names subtests of keeps \
              no pass that way while those fail: changed-checks --build at the clean tree \
-             builds it whole, excuses a failure in those alone and keeps its pass.",
+             builds it whole, excuses a failure in those alone and keeps its pass. That \
+             run builds every VM test the change moved and keeps a pass only when all of \
+             it passes; where nix-offload says it replayed the change, the pass is kept \
+             under the replay's commit, which ready doesn't read.",
             owed.whole.join(" ")
         );
     }
@@ -259,12 +266,44 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
     }
     let _ = write!(
         said,
-        " Where another machine ran one, copy the commit's lines from that machine's \
-         nix-offload record (passed/COMMIT in its state folder) into {}, making the folder, \
-         and merge again",
-        brought(root, commit).display()
+        " Where another machine ran one, copy the commit's lines from {THEIRS} to {}, and \
+         merge again",
+        ours(root, commit)
     );
     said
+}
+
+/// Where another machine keeps its record of a commit, as a refusal
+/// names it: its keeper's where it runs one, else the account's own
+/// (`record_of`).
+const THEIRS: &str = "that machine's nix-offload record of it (/var/lib/nix-offload-passed/COMMIT \
+                      where it runs the keeper, else passed/COMMIT in nix-offload's state \
+                      folder)";
+
+/// Where a record brought for `commit` goes, as a refusal names it: a
+/// file, in a folder that may need making. Round 1 of #8139: "into
+/// PATH, making the folder" read as a folder named for the commit.
+fn ours(root: &Path, commit: &str) -> String {
+    format!(
+        "the file {} here, making its folder passed-elsewhere",
+        brought(root, commit).display()
+    )
+}
+
+/// What `ready` says of `commit` when no gate passed at it, here or
+/// brought, nor at an earlier commit of the same change.
+pub fn ungated(root: &Path, commit: &str) -> String {
+    format!(
+        "no changed-checks run that built what it named passed at {}, or at an earlier \
+         commit of the same change; run changed-checks there, committed so it's sent, and \
+         merge again. Where another machine ran it, copy {THEIRS} to {}, ask merge-net \
+         needs here, which reads what that run named, and merge again. A record of an \
+         earlier commit of the change goes beside it under that commit's own name, never \
+         this head's: its lines name no commit, so under another's name they would read \
+         as that one's run",
+        short(commit),
+        ours(root, commit)
+    )
 }
 
 #[cfg(test)]
@@ -449,10 +488,28 @@ mod tests {
             "run-subtests --there NAME WORDS",
             "changed-checks --build at the clean tree",
             "excuses a failure in those alone and keeps its pass",
-            "passed/COMMIT",
-            "/state/passed-elsewhere/0123456789abcdef",
+            "keeps a pass only when all of it passes",
+            "under the replay's commit, which ready doesn't read",
+            "/var/lib/nix-offload-passed/COMMIT where it runs the keeper",
+            "else passed/COMMIT in nix-offload's state folder",
+            "to the file /state/passed-elsewhere/0123456789abcdef here, making its folder",
         ] {
             assert!(said.contains(part), "the refusal lacks {part:?}: {said}");
+        }
+        let ungated = ungated(Path::new("/state"), "0123456789abcdef");
+        for part in [
+            "no changed-checks run that built what it named passed at 0123456789ab",
+            "/var/lib/nix-offload-passed/COMMIT where it runs the keeper",
+            "to the file /state/passed-elsewhere/0123456789abcdef here, making its folder",
+            "ask merge-net needs here",
+            // Round 1 of #8142: the words named only the head's file, so
+            // an earlier commit's record was steered under the head's name.
+            "under that commit's own name, never this head's",
+        ] {
+            assert!(
+                ungated.contains(part),
+                "the word on a head no gate passed at lacks {part:?}: {ungated}"
+            );
         }
         assert!(
             !said.contains("pattern"),
