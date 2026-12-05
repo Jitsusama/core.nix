@@ -25,8 +25,8 @@ use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, SLIPS, UNRUN, UNSEEN,
-    UNTESTED, apps, at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site,
-    spared, told_late, unproven, wear, worst,
+    UNTAKEN, UNTESTED, apps, at_risk, causes, held_for_good, held_unseen, holds,
+    parent_of_childless, rounds, ruled, site, spared, told_late, unproven, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -72,6 +72,16 @@ const RULED_SPELL: i64 = 50 * 60;
 /// second run in the hour asks only what is left of the cap.
 pub(super) const OWNERS_HOURLY: usize = 6;
 
+/// How many cells one hour newly asks of themselves, the rest left to
+/// the hours after: a line that climbs to no cell above it falls to the
+/// cell it is about, and each is a question of its own that starts a
+/// turn, which idle.rs holds to `WAKE_AT_MOST` a tick for the memory a
+/// host's worth of turns takes at once.
+const SELVES_HOURLY: usize = 4;
+
+/// What opens the key of each measure of the quests no cell runs.
+const QUESTS: &str = "quests-";
+
 /// The kind of what the hour files for its owner by name, red lines among
 /// them, marked `red`: those go late as one count, and which keep a late
 /// line of their own is listed once, at `red`.
@@ -93,15 +103,23 @@ fn quoted(text: &str) -> String {
 /// What a routed line names, by what stays while it's red: a cell by its
 /// address, the first word of a line that goes on to say how long it's
 /// been idle; a report by its quest and id, before how long ago it was
-/// drafted; and anything else, as a file by its path, by its whole line.
+/// drafted; a parent's children no cell took up by the parent, so the
+/// line is the same one as children leave it or join it, asked once a
+/// day and not at each; and anything else, as a file by its path, by
+/// its whole line.
 /// A whole line that changes as it waits asks again, which is noise; a
 /// name shared by two things would leave the second unasked, so a line
 /// not known to open with its cell never takes its first word, though a
 /// sentence it quotes opens with one.
 fn name_of(key: &str, line: &str) -> String {
     let first = line.split_whitespace().next().unwrap_or_default();
+    let parent = Some(line)
+        .filter(|_| key == UNTAKEN)
+        .and_then(parent_of_childless);
     if OPENS_WITH_CELL.contains(&key) && address(first) {
         first.to_owned()
+    } else if let Some(parent) = parent {
+        format!("children of {parent}")
     } else if key == REPORTS {
         line.split_once(", drafted ")
             .map_or(line, |(named, _)| named)
@@ -431,6 +449,9 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
                 let names = lines.iter().map(|f| name_of(&m.key, f)).collect();
                 let (things, closes) = match (m.class, m.key.as_str()) {
                     (Class::Cells, REPORTS) => ("reports", "none of them is left"),
+                    (Class::Cells, key) if key.starts_with(QUESTS) => {
+                        ("quests", "none of them is left")
+                    }
                     (Class::Cells, _) => ("cells", "none of them is left"),
                     (Class::Slip, holds::KEY) => ("holds", "none of them is left"),
                     (Class::Slip, _) => ("dates", "none of them is left"),
@@ -1445,6 +1466,51 @@ fn owners_asked(
     asked
 }
 
+/// Whether `one`, filed from `m`, asks a cell of itself: a line of the
+/// cells' that opens with its owner's address, in any case, which is a
+/// cell's own or that of the quest it is named for.
+fn asks_itself(m: &Measure, one: &Filed) -> bool {
+    let opens = |name: &String| {
+        name.split_whitespace()
+            .next()
+            .is_some_and(|first| first.eq_ignore_ascii_case(&one.owner))
+    };
+    m.class == Class::Cells && one.names.iter().any(opens)
+}
+
+/// The keys of `filings` that wait for a later hour: an ask of an owner
+/// of a slip, a date at risk or a hold past the hour's cap (see
+/// `owners_asked`), and an ask of a cell about itself past the first
+/// [`SELVES_HOURLY`] this hour would newly put, in the order filed. One
+/// among `moves` is put whatever its owner heard, so it takes a place;
+/// a key filed twice takes one.
+fn waiting(
+    ledger: &mut [Entry],
+    measures: &[Measure],
+    filings: &[(&Measure, Filed)],
+    (moves, now): (&BTreeSet<String>, i64),
+) -> BTreeSet<String> {
+    let asked = owners_asked(ledger, measures, filings, now);
+    let (mut seen, mut selves) = (BTreeSet::new(), 0);
+    let mut waits = BTreeSet::new();
+    for (m, one) in filings {
+        if owner_in(m, &one.key).is_some() {
+            if !asked.contains(&one.key) {
+                waits.insert(one.key.clone());
+            }
+        } else if asks_itself(m, one)
+            && seen.insert(one.key.as_str())
+            && (moves.contains(&one.key) || unheard(ledger, one, now).is_some())
+        {
+            selves += 1;
+            if selves > SELVES_HOURLY {
+                waits.insert(one.key.clone());
+            }
+        }
+    }
+    waits
+}
+
 /// Files the hour's drag in the loop's ledger as a must of kind `drag`,
 /// due a day on, unless it's open there already, and closes each drag
 /// filed before that is back in, with its fix shown where it's held to
@@ -1457,7 +1523,8 @@ fn owners_asked(
 /// instead once a day, its worst alone, and a pain by its hearer. Each is
 /// owed once while open, and asked at most once in the day it was given,
 /// though one whose measure names a new owner moves to it and is asked of
-/// it at once, at most once a day (`moving`).
+/// it at once, at most once a day (`moving`). An hour newly asks at most
+/// [`SELVES_HOURLY`] cells of themselves (`waiting`).
 /// Nobody keeps the dates or the asks list since 29 November, so a line
 /// left to their keeper is asked of no one; nor, unless `asking` says so,
 /// is a slipped date, a date at risk or a miss, and an ask about one still
@@ -1540,14 +1607,14 @@ pub fn file_asking(
         .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
         .filter(|(m, one)| one.owner != unproven::KEEPER && asking.of(m))
         .collect();
-    let asked_now = owners_asked(ledger, measures, &filings, now);
     let mut moves = moving(ledger, &filings, now);
+    let waits = waiting(ledger, measures, &filings, (&moves, now));
     let mut told = Vec::new();
     for (m, one) in filings {
         let Some((heard, owner_moved)) = heard_or_moved(ledger, &one, &mut moves, now) else {
             continue;
         };
-        if owner_in(m, &one.key).is_some() && !asked_now.contains(&one.key) {
+        if waits.contains(&one.key) {
             continue;
         }
         let key = one.key.clone();
@@ -3595,6 +3662,108 @@ mod tests {
                 && told[0].1.contains("once none of them is left"),
             "a reports drag spoke of cells, or of a figure it doesn't wait for: {}",
             told[0].1
+        );
+    }
+
+    /// A parent's children no cell took up are one line, named by the
+    /// parent: at 04:10 on 5 December seven parents had between four and
+    /// thirteen such children each, and a line named by its words would
+    /// ask its parent again as each child came or went.
+    #[test]
+    fn a_parents_children_are_asked_of_it_once_a_day_as_they_come_and_go() {
+        let two = "2 children of PARENT active with no cell: AAAAAA, BBBBBB";
+        assert_eq!(
+            name_of(UNTAKEN, two),
+            "children of PARENT",
+            "a parent's children weren't named by their parent"
+        );
+        let alone = "AAAAAA driving, no cell the node knows";
+        assert_eq!(
+            name_of(UNTAKEN, alone),
+            alone,
+            "a quest under no parent wasn't named by its line"
+        );
+        assert_eq!(
+            name_of("quests-cells-ended", two),
+            two,
+            "another measure's line was named as a parent's children"
+        );
+        let untaken = |line: &str| {
+            let mut m = measure(UNTAKEN, Class::Cells, 1.0, Some(0.0));
+            m.behind = vec![format!("{line} · PARENT")];
+            m
+        };
+        let mut ledger = Vec::new();
+        let mut asked = |line: &str, at: i64| file(&mut ledger, &[untaken(line)], "2026-12-05", at);
+        let told = asked(two, 1000);
+        assert_eq!(told.len(), 1, "the parent wasn't asked of its children");
+        assert!(
+            told[0].0 == "PARENT" && told[0].1.contains("these of its quests are yours"),
+            "the parent wasn't asked, or its quests were called cells: {told:?}"
+        );
+        let fewer = "1 child of PARENT active with no cell: BBBBBB";
+        assert!(
+            asked(fewer, 4600).is_empty(),
+            "the parent was asked again while its ask stood open"
+        );
+        let mut none = untaken(fewer);
+        none.now = 0.0;
+        none.behind.clear();
+        file(&mut ledger, &[none], "2026-12-05", 8200);
+        assert!(
+            ledger.iter().all(|e| !e.open),
+            "the ask stayed open with no child left"
+        );
+        let mut asked = |line: &str, at: i64| file(&mut ledger, &[untaken(line)], "2026-12-05", at);
+        let more = "3 children of PARENT active with no cell: BBBBBB, CCCCCC, DDDDDD";
+        assert!(
+            asked(more, 11_800).is_empty(),
+            "the parent was asked again within the day as its children changed"
+        );
+        assert_eq!(
+            asked(more, 1000 + DAY + 1).len(),
+            1,
+            "the parent wasn't asked again a day on"
+        );
+    }
+
+    /// A line that climbs to no cell above falls to the cell it is about,
+    /// each a question of its own that starts a turn, and nothing bounded
+    /// a host's worth of them in one hour.
+    #[test]
+    fn an_hour_newly_asks_at_most_four_cells_of_themselves_and_the_rest_in_the_hours_after() {
+        let mut idle = measure("cells-idle", Class::Cells, 7.0, Some(0.0));
+        idle.behind = ["AAAAAA", "BBBBBB", "CCCCCC", "dddddd", "EEEEEE", "FFFFFF"]
+            .iter()
+            .map(|cell| {
+                format!(
+                    "{cell} idle 30 min: write it · {}",
+                    cell.to_ascii_uppercase()
+                )
+            })
+            .chain(["GGGGGG idle 30 min: write it · ORCH".to_owned()])
+            .collect();
+        let mut parked = measure("quests-parked-past-start", Class::Cells, 1.0, Some(0.0));
+        parked.behind = vec!["HHHHHH driving, parked past its start · HHHHHH".to_owned()];
+        let both = [idle, parked];
+        let mut ledger = Vec::new();
+        let first = told_to(file(&mut ledger, &both, "2026-12-05", 1000));
+        assert_eq!(
+            first,
+            ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "ORCH"],
+            "the first hour didn't ask four cells of themselves, one in another case \
+             among them, and the cell above another beside them"
+        );
+        let next = told_to(file(&mut ledger, &both, "2026-12-05", 4600));
+        assert_eq!(
+            next,
+            ["EEEEEE", "FFFFFF", "HHHHHH"],
+            "the next hour didn't ask the cells the cap left, a quest's own among them"
+        );
+        let last = told_to(file(&mut ledger, &both, "2026-12-05", 8200));
+        assert!(
+            last.is_empty(),
+            "a cell asked already was asked again: {last:?}"
         );
     }
 
