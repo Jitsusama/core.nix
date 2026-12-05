@@ -6735,8 +6735,11 @@ wait begins, and from then on reads by that session's own records, so
 a cell that takes the address later is told nothing through it.
 Another cell's record moving tells it nothing. One session waits by
 four asks at once and a fifth is refused; an asker that hangs up
-leaves its wait. A node of a build before this answers at once, as it
-does a plain read.
+leaves its wait. A wait is an ask of its own to the node, so one of a
+build that can't wait refuses it and the command ends 69: were it a
+word more on a plain read, such a node would answer at once, which
+reads as nothing having moved, and a caller that waits again would
+ask on and on.
 
 The node answers only the session that is that cell: the one proved
 to ask, as the session a run's work trees stand in is proved, whose
