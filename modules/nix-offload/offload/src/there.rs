@@ -294,14 +294,16 @@ impl Asked {
     /// commit. Nothing applied, copied back or brought here, whose output
     /// is wanted, and nothing but checks, which are built for their passing.
     pub fn kept_at(&self) -> Option<passed::At> {
+        self.checks_alone().then(|| self.at()).flatten()
+    }
+
+    /// Whether what's asked is checks alone, built for their passing.
+    fn checks_alone(&self) -> bool {
         let checks = self
             .attributes
             .iter()
             .all(|attribute| attribute.starts_with("checks."));
-        if self.derivations || self.apply.is_some() || self.out.is_some() || self.print || !checks {
-            return None;
-        }
-        self.at()
+        checks && !self.derivations && self.apply.is_none() && self.out.is_none() && !self.print
     }
 
     /// Where the flake is, and what's run as one line, when what's asked
@@ -309,16 +311,38 @@ impl Asked {
     /// pictures copied back: run again at the same commit with the same
     /// words, they pass again and take the same pictures.
     pub fn subtests_at(&self) -> Option<(passed::At, String)> {
+        let run = self.subtests_run()?;
+        Some((self.at()?, run))
+    }
+
+    /// What's run as one line, when what's asked is a VM test's subtests
+    /// with their pictures copied back.
+    fn subtests_run(&self) -> Option<String> {
         let ([attribute], Some(apply), Some(_)) =
             (self.attributes.as_slice(), &self.apply, &self.out)
         else {
             return None;
         };
         let subtests = attribute.starts_with("legacyPackages.") && attribute.ends_with(".subtests");
-        if self.derivations || self.print || !subtests {
+        (subtests && !self.derivations && !self.print).then(|| format!("{attribute} {apply}"))
+    }
+
+    /// How the folder was asked for, when that alone is why a run whose
+    /// passing is otherwise kept keeps none: as a `path:` flake or with a
+    /// query of its own. Such a run is built again each time it's asked,
+    /// so it says why (#8168's review, F20). None for what keeps no pass
+    /// anyway, and for a folder asked for as git tracks it.
+    pub fn unkept_as_asked(&self) -> Option<&'static str> {
+        folder_of(&self.flake)?;
+        let keeps = self.checks_alone() || self.subtests_run().is_some();
+        if !keeps || as_git_tracks(&self.flake) {
             return None;
         }
-        Some((self.at()?, format!("{attribute} {apply}")))
+        Some(if self.flake.starts_with("path:") {
+            "as a `path:` flake, which reads what git doesn't track"
+        } else {
+            "with a query of its own, which may read another commit than the tree's"
+        })
     }
 
     /// Where the flake is in its repository, when a commit names all it

@@ -6861,14 +6861,27 @@ fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass(
         kept, 1,
         "the subtests' pass wasn't kept at the tree's commit"
     );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !said.contains("pass isn't kept"),
+        "a run whose pass was kept said it wasn't: {said}"
+    );
 
     let asked = format!("{tree}?rev={}", changed.head);
     for out in ["second", "third"] {
         let ran = subtests(&asked, out);
         assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
-            !String::from_utf8_lossy(&ran.stderr).contains("already"),
+            !said.contains("already"),
             "a folder asked for with a query took the tree's pass: {ran:?}"
+        );
+        // #8168's review, F20: each such run is built again, so it says why.
+        assert!(
+            said.contains("with a query of its own")
+                && said.contains("so its pass isn't kept")
+                && said.contains("ask for the folder alone to keep one"),
+            "a query's run that kept no pass didn't say why: {said}"
         );
     }
     let calls = builds();
@@ -6885,6 +6898,20 @@ fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass(
         changed.kept_at(&changed.head).len(),
         kept,
         "what a query built was kept as passed at the tree's commit"
+    );
+
+    // The folder as a `path:` flake keeps none either, and says its own why.
+    let ran = subtests(&format!("path:{tree}"), "fourth");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert!(
+        said.contains("as a `path:` flake") && said.contains("so its pass isn't kept"),
+        "a `path:` run that kept no pass didn't say why: {said}"
+    );
+    assert_eq!(
+        changed.kept_at(&changed.head).len(),
+        kept,
+        "what a `path:` flake built was kept as passed at the tree's commit"
     );
 }
 

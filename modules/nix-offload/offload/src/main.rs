@@ -1966,8 +1966,17 @@ impl Kept {
     /// and its tree has moved since the run began. A build here reads the
     /// tree's files as they stand when Nix starts, not the commit the run
     /// was pinned at, so its pass would be kept where it wasn't built; a
-    /// builder is sent that commit, whatever the tree does meanwhile.
+    /// builder is sent that commit, whatever the tree does meanwhile. A
+    /// folder asked for in a way that keeps no pass says so, since it's
+    /// built again each time.
     fn keep_as_built(&self, asked: &there::Asked, here: bool, scratch: &Path) {
+        if let Some(how) = asked.unkept_as_asked() {
+            eprintln!(
+                "nix-offload: the folder was asked for {how}, so its pass isn't kept and it's \
+                 built again each time; ask for the folder alone to keep one"
+            );
+            return;
+        }
         let keeps = self.checks.is_some() || self.subtests.is_some();
         if here
             && keeps
