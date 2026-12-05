@@ -602,6 +602,75 @@ fn remote_head(config: &Config, repository: &str, branch: &str) -> Result<String
     }
 }
 
+/// The system built elsewhere at `heads`, as the config's command says
+/// once it has brought it into the store: its last line names its store
+/// path, or nothing while none is built at those heads yet. A command that
+/// fails, or names something other than a store path, says why, so the
+/// follower asks nothing at those heads rather than having them built
+/// here. Each head is given as NAME=COMMIT after the command's own
+/// arguments, as an ask names it (`named`).
+pub fn built_elsewhere(said: &[String], heads: &Followed) -> Result<Option<String>, String> {
+    let (program, args) = said
+        .split_first()
+        .ok_or("the command for a system built elsewhere is empty")?;
+    let mut command = Command::new(program);
+    let output = asking_nobody(&mut command)
+        .args(args)
+        .args(
+            named(heads)
+                .into_iter()
+                .map(|(name, commit)| format!("{name}={commit}")),
+        )
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| format!("{program}: {e}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let last = stderr.lines().last().unwrap_or("it said nothing").trim();
+        return Err(format!("{program} ended {}: {last}", output.status));
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    match stdout.lines().map(str::trim).rfind(|line| !line.is_empty()) {
+        None => Ok(None),
+        Some(path) if crate::elsewhere::is_store_path(path) => Ok(Some(path.to_owned())),
+        Some(other) => Err(format!("{program} named {other:?}, not a store path")),
+    }
+}
+
+/// Each head as an ask names it: main as `self`, each followed input by
+/// its own name.
+pub fn named(heads: &Followed) -> Vec<(String, String)> {
+    heads
+        .iter()
+        .map(|(name, commit)| {
+            let name = if name == MAIN {
+                crate::update::OWN
+            } else {
+                name
+            };
+            (name.to_owned(), commit.clone())
+        })
+        .collect()
+}
+
+/// The follower's ask for `system`, built elsewhere at `heads`: main's
+/// commit as `self` and the system, since an ask naming a system names no
+/// other input (its own `built-with` says those); none when main's head
+/// isn't known.
+pub fn with_system(heads: &Followed, system: &str) -> Option<Vec<(String, String)>> {
+    let main = heads.get(MAIN)?;
+    Some(vec![
+        (crate::update::OWN.to_owned(), main.clone()),
+        (crate::update::SYSTEM.to_owned(), system.to_owned()),
+    ])
+}
+
+/// Why a system built elsewhere isn't asked for when main's head isn't
+/// known.
+pub fn no_main() -> String {
+    "main's head isn't known, and a system built elsewhere is asked for at it".to_owned()
+}
+
 /// Keeps a command the follower runs from asking anyone for a login. It
 /// runs in the account's session from the moment the account signs in,
 /// before the credential broker that hands out its host's tokens is up,
@@ -739,6 +808,74 @@ pub(crate) mod tests {
     fn a_hosted_main_is_where_its_folder_last_changed() {
         let hosted = hosted_saying(&format!("echo a warning first; echo {COMMIT}"));
         assert_eq!(folder_head(&hosted, None).as_deref(), Some(COMMIT));
+    }
+
+    /// A command for a system built elsewhere that runs `script`, which
+    /// reads the heads as its arguments.
+    fn built_by(script: &str) -> Vec<String> {
+        ["sh", "-c", script, "built"].map(str::to_owned).to_vec()
+    }
+
+    #[test]
+    fn a_system_built_elsewhere_is_the_one_its_command_names_at_the_heads() {
+        let other = "b".repeat(40);
+        let heads = Followed::from([
+            (MAIN.to_owned(), COMMIT.to_owned()),
+            ("core".to_owned(), other.clone()),
+        ]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let script = format!(
+            "[ \"$1\" = self={COMMIT} ] && [ \"$2\" = core={other} ] && [ $# = 2 ] || exit 9; \
+             echo copying it in first; echo {system}; echo"
+        );
+        assert_eq!(
+            built_elsewhere(&built_by(&script), &heads),
+            Ok(Some(system)),
+            "the command wasn't given main as self and core by name, or its path wasn't taken"
+        );
+        assert_eq!(
+            built_elsewhere(&built_by("true"), &heads),
+            Ok(None),
+            "a command naming nothing was taken for a system"
+        );
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        assert_eq!(
+            with_system(&heads, &system),
+            Some(vec![
+                ("self".to_owned(), COMMIT.to_owned()),
+                ("system".to_owned(), system.clone()),
+            ]),
+            "the ask for a built system didn't name main as self and the system alone"
+        );
+        let no_main = Followed::from([("core".to_owned(), other)]);
+        assert_eq!(
+            with_system(&no_main, &system),
+            None,
+            "a system was asked for with no main head"
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_that_fails_says_why() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let failed = built_elsewhere(&built_by("echo the door is away >&2; exit 3"), &heads);
+        assert!(
+            failed
+                .as_ref()
+                .is_err_and(|why| why.contains("the door is away")),
+            "a failed command didn't say its last words: {failed:?}"
+        );
+        let wrong = built_elsewhere(&built_by("echo /nix/store/short"), &heads);
+        assert!(
+            wrong
+                .as_ref()
+                .is_err_and(|why| why.contains("not a store path")),
+            "a command naming no store path wasn't refused: {wrong:?}"
+        );
+        assert!(
+            built_elsewhere(&[], &heads).is_err(),
+            "an empty command wasn't refused"
+        );
     }
 
     #[test]
