@@ -222,7 +222,9 @@
           # A file's source where that's a file in the flake, given as a
           # path or as a string naming one, since the source is what's
           # linked; else its text, from which a build makes the source;
-          # null where only a build could say it.
+          # null where only a build could say it. Text beside a built source
+          # is trusted: NixOS refuses text beside a source it didn't make,
+          # and only the build's name tells home-manager's apart.
           inFlake =
             source:
             builtins.isString source
@@ -470,7 +472,10 @@
               halves = lib.splitString "@" unit;
               template = "${lib.head halves}@.${lib.last (lib.splitString "." unit)}";
               owns = [ unit ] ++ lib.optional (lib.length halves > 1) template;
-              written = lib.any (entry: entry.whole && lib.elem entry.unit owns) reached;
+              # A prefix's drop-ins reach every unit under it, which its own
+              # whole file never writes.
+              prefix = lib.hasSuffix "-" (lib.removeSuffix ".${type}" (lib.head halves));
+              written = !prefix && lib.any (entry: entry.whole && lib.elem entry.unit owns) reached;
               placed = lib.any (type: lib.hasSuffix ".${type}" unit) [
                 "service"
                 "socket"
@@ -984,7 +989,7 @@
           said = "foo-@one.service at 64G, in ${wrote}/foo-@one.service.d/c.conf";
         }
         {
-          puts = [ (userUnit "probe.service" "[Socket]\nSlice=app.slice\n${ceiling "65G"}") ];
+          puts = [ (userUnit "probe.service" "[Socket]\nSlice=app.slice\n${service "65G"}") ];
           said = "probe.service at 65G, in ${units}";
         }
         {
@@ -994,7 +999,7 @@
         {
           puts = [
             (section "services" "probe" {
-              Install.WantedBy = "default.target \\";
+              Install.WantedBy = [ "default.target \\" ];
               Service.Slice = "agents.slice";
               Service.MemoryZSwapMax = "67G";
             })
@@ -1009,6 +1014,31 @@
             })
           ];
           said = "agents.slice at 30G, in ${wrote}/agents.slice.d/both.conf";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/dir.conf" ] {
+              text = "[Slice]\nMemoryLow=1G\n";
+              source = ./.;
+            })
+          ];
+          said = "agents.slice in ${wrote}/agents.slice.d/dir.conf, ${blind}";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/text.conf" ] {
+              text = slice "68G";
+              source = builtDrv;
+            })
+          ];
+          said = "agents.slice at 68G, in ${wrote}/agents.slice.d/text.conf";
+        }
+        {
+          puts = [
+            (wholeUnit "foo-.service" "[Service]\nExecStart=foo\n")
+            (etcFile "systemd/user/foo-.service.d/c.conf" (service "69G"))
+          ];
+          said = "foo-.service at 69G, in ${wrote}/foo-.service.d/c.conf";
         }
         {
           puts = [ (etcFile "/systemd/user//./agents.slice.d///c.conf" (slice "57G")) ];
@@ -1206,6 +1236,10 @@
         {
           puts = [ (userUnit "probe.timer" "[Timer]\n${ceiling "1G"}") ];
           said = "a timer, a type that takes no slice";
+        }
+        {
+          puts = [ (wholeUnit "probe.service" "[Socket]\nSlice=agents.slice\n${service "1G"}") ];
+          said = "a Slice= under another type's section, which systemd ignores";
         }
         {
           puts = [ (built "systemd/user/probe.timer.d/built.conf") ];
