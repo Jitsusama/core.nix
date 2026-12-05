@@ -121,13 +121,13 @@ impl Read {
         )
     }
 
-    /// The lines for a node whose cells want `cover`: each unit said
-    /// something of that the cover holds, a line each.
-    pub fn found(&self, cover: &[Unit]) -> String {
+    /// The lines for a node whose cells want `wanted`: each unit said
+    /// something of that one of those holds, a line each.
+    pub fn found(&self, wanted: &[Unit]) -> String {
         let held = self
             .held
             .iter()
-            .filter(|(unit, _)| cover.iter().any(|wanted| wanted.holds(unit)));
+            .filter(|(unit, _)| wanted.iter().any(|wanted| wanted.holds(unit)));
         lines(held.map(|(unit, held)| {
             let mut line = json!({"unit": unit.as_str(), "fields": held.fields});
             if let Some(ends) = held.ends
@@ -274,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn a_node_is_handed_only_what_its_own_cover_holds() {
+    fn a_node_is_handed_only_what_its_own_cells_want() {
         let mut read = Read::default();
         for said in [
             "changes/git.example/jsama/tern/12",

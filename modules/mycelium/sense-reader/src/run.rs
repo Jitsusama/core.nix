@@ -173,10 +173,17 @@ mod tests {
 
     #[test]
     fn a_program_past_its_time_is_stopped_with_what_it_started() {
-        let ran = script("sleep 600 & echo $!; wait", b"", Duration::from_millis(300));
+        // Three seconds, since the script must have said which sleep it
+        // started before its time is up, and a loaded machine starts a
+        // shell late.
+        let ran = script("sleep 600 & echo $!; wait", b"", Duration::from_secs(3));
         assert!(ran.stopped, "it ran past its time");
         assert_eq!(ran.code, None, "a signal ended it");
         let started = String::from_utf8_lossy(&ran.said).trim().to_owned();
+        assert!(
+            started.parse::<u32>().is_ok(),
+            "it was stopped before it said which sleep it started: {started:?}"
+        );
         // The sleep was signalled with the script, and ends a moment
         // after it: gone, or ended and not yet reaped, is ended.
         let ended = || {
