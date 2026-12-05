@@ -295,7 +295,8 @@ impl Places {
     /// quest's record comes home, each file only where built on this
     /// machine's copy and otherwise put beside it, never its harness log
     /// and never a deletion. Giving it again with
-    /// [`Self::give`] takes the writing back.
+    /// [`Self::give`] takes the writing back; sharing it again with
+    /// [`Self::offer_to`] doesn't.
     ///
     /// # Errors
     ///
@@ -538,13 +539,20 @@ impl Places {
 
     /// Shares `quest` as [`Self::offer`] does, asked for machine `to`,
     /// and gives it to `to`, so a worker there is served it; nothing
-    /// above it is given, so a worker is served the quest alone.
+    /// above it is given, so a worker is served the quest alone. One
+    /// given it to write already ([`Self::give_to_write`]) stays given
+    /// so: a share that says nothing of writing takes none back, as a
+    /// room's start shares the quests above its lanes' with no word of
+    /// it, to a room where a seat may write one.
     ///
     /// # Errors
     ///
     /// As [`Self::offer`], or when the gift can't be marked.
     pub fn offer_to(&self, to: &str, quest: &str, scratch: &[String]) -> io::Result<String> {
         let said = self.offer(quest, scratch)?;
+        if may_be_machine(to) && self.given_to_write(to, quest) {
+            return Ok(said);
+        }
         self.give(to, quest).map_err(|error| {
             io::Error::new(
                 error.kind(),

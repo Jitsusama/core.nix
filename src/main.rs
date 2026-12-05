@@ -1650,7 +1650,8 @@ struct Sharing {
     /// what a session there writes of its record comes home: each file
     /// only where built on this machine's copy, and otherwise put beside
     /// it, never its harness log and never a deletion. Sharing it again to
-    /// that machine without `--write` takes the writing back.
+    /// that machine without `--write` leaves it given so, and `mycelium
+    /// unshare --from` takes it back, writing and all.
     #[arg(long, requires = "to")]
     write: bool,
 }

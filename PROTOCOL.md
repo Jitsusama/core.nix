@@ -1527,7 +1527,9 @@ said `above` carries no mark, so it never stops.
 A worker is served only the quests given to it, and nothing it writes
 of one is taken, unless it was given to write: `mycelium share QEST-...
 --to MACHINE --wait --write` marks it so in `given`, and sharing it
-again to that machine without `--write` takes the writing back. Of a
+again to that machine without `--write` leaves it marked so, since a
+share that says nothing of writing takes none back: `mycelium unshare
+QEST-... --from MACHINE` takes the quest back, writing and all. Of a
 quest given to write, the files of its record the worker holds other
 than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
