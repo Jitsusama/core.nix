@@ -411,12 +411,6 @@ impl Follower {
         self.telling.told();
     }
 
-    /// Counts `why`, what `Refused::answered` gave of a system built
-    /// elsewhere refused for an hour, as to be told.
-    pub fn cant_take(&mut self, why: &str) {
-        self.telling.waits(why);
-    }
-
     /// Why the machine can't update, once each time it stops being able
     /// to, at `wall`, in seconds since 1970 (`crate::tell`).
     pub fn to_tell(&mut self, wall: u64) -> Option<String> {
@@ -873,19 +867,10 @@ const _: () = assert!(
     "a refused system held back past a busy check's stretch would start a new stretch each ask"
 );
 
-/// How long a system built elsewhere is refused for the same words, where
-/// they name the system, before the person is told the machine can't take
-/// it: an hour, since main's newest is meant to be live within one, and a
-/// refusal naming the system is of the system itself (its key, its machine,
-/// its commits), which no call or pause ending lifts. One that doesn't name
-/// it, as for being busy, is never told, since it passes by itself.
-pub const REFUSED_TOLD_AFTER: Duration = Duration::from_hours(1);
-
 /// The system built elsewhere the daemon last refused, held back at the
-/// heads it was asked at until `REFUSED_AGAIN` has passed, how many asks
-/// running it was refused for the same words and since when, so a refusal
-/// that never lifts is said as one, and told once it has stood
-/// `REFUSED_TOLD_AFTER`.
+/// heads it was asked at until `REFUSED_AGAIN` has passed, and how many
+/// asks running it was refused for the same words, so a refusal that
+/// never lifts is said as one.
 #[derive(Debug, Default)]
 pub struct Refused {
     held: Option<Held>,
@@ -898,10 +883,6 @@ struct Held {
     why: String,
     when: Instant,
     times: u32,
-    /// When the first refusal of this run came.
-    since: Instant,
-    /// Whether this run has been told.
-    told: bool,
 }
 
 impl Refused {
@@ -928,54 +909,35 @@ impl Refused {
     /// Keeps how an ask for `system` at `heads` ended at `now`: a refusal,
     /// other than for a held change a person may grant, holds it back; an
     /// ask that never reached the daemon (no `ending`) changes nothing,
-    /// since nothing was judged; any other ending lets it go. Gives what
-    /// to tell the person, once a run of refusals naming the system has
-    /// stood `REFUSED_TOLD_AFTER`, and only once for the run.
+    /// since nothing was judged; any other ending lets it go.
     pub fn answered(
         &mut self,
         heads: &Followed,
         system: &str,
         ending: Option<&Line>,
         now: Instant,
-    ) -> Option<String> {
+    ) {
         match ending {
-            None => None,
+            None => {}
             Some(Line::Refused { why, .. }) if !why.starts_with(NEEDS_HOLD) => {
-                let run = self.held.as_ref().filter(|held| {
-                    held.heads == *heads && held.system == system && held.why == *why
-                });
-                let times = run.map_or(1, |held| held.times.saturating_add(1));
-                let since = run.map_or(now, |held| held.since);
-                let told = run.is_some_and(|held| held.told);
-                let tell = !told
-                    && why.contains(system)
-                    && now.duration_since(since) >= REFUSED_TOLD_AFTER;
+                let times = self
+                    .held
+                    .as_ref()
+                    .filter(|held| {
+                        held.heads == *heads && held.system == system && held.why == *why
+                    })
+                    .map_or(1, |held| held.times.saturating_add(1));
                 self.held = Some(Held {
                     heads: heads.clone(),
                     system: system.to_owned(),
                     why: why.clone(),
                     when: now,
                     times,
-                    since,
-                    told: told || tell,
                 });
-                tell.then(|| refused_for_an_hour(system, times, why))
             }
-            Some(_) => {
-                self.held = None;
-                None
-            }
+            Some(_) => self.held = None,
         }
     }
-}
-
-/// What the person is told of `system`, refused `times` asks running for
-/// `why` for an hour.
-fn refused_for_an_hour(system: &str, times: u32, why: &str) -> String {
-    format!(
-        "this machine has refused the system built elsewhere for an hour, {times} asks \
-         running, so it hasn't updated itself since; it takes the next one built: {system}: {why}"
-    )
 }
 
 /// Keeps a command the follower runs from asking anyone for a login. It
@@ -1423,68 +1385,6 @@ pub(crate) mod tests {
             never.holding(&heads, now),
             None,
             "a held change a person may grant held the system back"
-        );
-    }
-
-    #[test]
-    fn a_refusal_naming_the_system_is_told_once_it_has_stood_an_hour() {
-        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
-        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
-        let refused = |why: &str| Line::Refused {
-            commit: None,
-            why: why.to_owned(),
-        };
-        let unsigned = refused(&format!("path '{system}' is not signed by a trusted key"));
-        let busy = refused("a call is on");
-        let now = Instant::now();
-        let after = |minutes: u64| now + Duration::from_mins(minutes);
-        let mut held = Refused::default();
-        assert_eq!(
-            held.answered(&heads, &system, Some(&unsigned), now),
-            None,
-            "a first refusal was told"
-        );
-        assert_eq!(
-            held.answered(&heads, &system, Some(&unsigned), after(59)),
-            None,
-            "a refusal was told before it stood an hour"
-        );
-        let told = held.answered(&heads, &system, Some(&unsigned), after(60));
-        assert!(
-            told.as_deref()
-                .is_some_and(|why| why.contains("3 asks running")
-                    && why.ends_with(&format!(
-                        "{system}: path '{system}' is not signed by a trusted key"
-                    ))),
-            "a refusal naming the system that stood an hour wasn't told as one: {told:?}"
-        );
-        assert_eq!(
-            held.answered(&heads, &system, Some(&unsigned), after(70)),
-            None,
-            "a run of refusals was told twice"
-        );
-        let mut calls = Refused::default();
-        for minutes in [0, 30, 61, 120] {
-            assert_eq!(
-                calls.answered(&heads, &system, Some(&busy), after(minutes)),
-                None,
-                "a refusal that doesn't name the system was told at {minutes} minutes"
-            );
-        }
-        let mut lifted = Refused::default();
-        lifted.answered(&heads, &system, Some(&unsigned), now);
-        lifted.answered(&heads, &system, Some(&Line::Fetching), after(30));
-        assert_eq!(
-            lifted.answered(&heads, &system, Some(&unsigned), after(61)),
-            None,
-            "a refusal after an ask that went on was timed from the one before"
-        );
-        lifted.answered(&heads, &system, None, after(100));
-        assert!(
-            lifted
-                .answered(&heads, &system, Some(&unsigned), after(121))
-                .is_some(),
-            "an ask the daemon never heard broke a run of refusals"
         );
     }
 

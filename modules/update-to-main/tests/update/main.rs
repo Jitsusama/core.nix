@@ -4822,9 +4822,21 @@ fn a_hold_asked_while_a_built_system_waits_for_quiet_refuses_it() {
     );
 }
 
-/// Asks a system built elsewhere at `own`, which `world` refuses, saying
-/// `why`, leaving `running` running and building nothing.
+/// Asks a system built elsewhere at `own`, which `world` refuses for the
+/// system or the ask itself, opening as the follower tells after an hour
+/// (`update::NOT_TAKEN`), saying `why`, leaving `running` running and
+/// building nothing.
 fn refuses_the_built(world: &World, own: &str, path: &str, why: &str, running: &Path) {
+    let said = refused_the_built(world, own, path, why, running);
+    assert!(
+        said.starts_with(update::NOT_TAKEN),
+        "a refusal of the system itself doesn't open as one: {said}"
+    );
+}
+
+/// `refuses_the_built` for a refusal that isn't of the system itself, as
+/// for a hold, which a follower never tells as one: what it said.
+fn refused_the_built(world: &World, own: &str, path: &str, why: &str, running: &Path) -> String {
     let builds = world.builds();
     let Line::Refused { why: said, .. } = asked_at(world, &[("self", own), ("system", path)])
     else {
@@ -4836,6 +4848,7 @@ fn refuses_the_built(world: &World, own: &str, path: &str, why: &str, running: &
     );
     assert_eq!(world.running(), running, "a refused system runs");
     assert_eq!(world.builds(), builds, "a refused system was built here");
+    said
 }
 
 /// A system built elsewhere is switched to only when Nix verifies a
@@ -4912,7 +4925,11 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
     fs::write(system.join("built-from"), &second).unwrap();
     let held = world.config.state.join("held.json");
     fs::write(&held, "not json").unwrap();
-    refuses_the_built(&world, &second, &path, "the holds file doesn't read", &ran);
+    let unread = refused_the_built(&world, &second, &path, "the holds file doesn't read", &ran);
+    assert!(
+        !unread.starts_with(update::NOT_TAKEN),
+        "a hold's refusal opens as one of the system itself: {unread}"
+    );
     fs::remove_file(&held).unwrap();
     held::ask(
         &world.config,
