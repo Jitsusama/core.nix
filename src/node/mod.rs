@@ -3871,6 +3871,31 @@ struct ToldQueue {
     fault: Mutex<Option<String>>,
 }
 
+/// The queue's record a node told of none looks for in its data home,
+/// which another account than its own keeps there, and what the node
+/// last said of it.
+#[derive(Default)]
+struct FoundQueue {
+    /// Where it is looked for; nowhere on a node with no data home.
+    file: Option<PathBuf>,
+    /// What the node last said of it on its log.
+    said: Mutex<FoundSaid>,
+}
+
+/// What a node last said of the record found in its data home.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+enum FoundSaid {
+    /// Nothing, as while nothing of that name is there.
+    #[default]
+    Nothing,
+    /// That it is read for this node's room.
+    Speaks,
+    /// That nobody keeps it.
+    Unkept,
+    /// That it can't be read, and why, but for the numbers in that.
+    Fault(String),
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -4000,6 +4025,9 @@ struct Shared<S> {
     /// The queue's record it was told of, which another account than
     /// its own keeps ([`Given::queue_record`]).
     queue_record: Option<Arc<ToldQueue>>,
+    /// The queue's record it looks for in its data home while it is
+    /// told of none.
+    found_queue: Arc<FoundQueue>,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -4272,6 +4300,7 @@ impl<S: Clone> Clone for Shared<S> {
             fences_held: self.fences_held,
             counts_busy: self.counts_busy,
             queue_record: self.queue_record.clone(),
+            found_queue: self.found_queue.clone(),
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -6134,6 +6163,10 @@ impl<S: Store> Shared<S> {
                     fault: Mutex::default(),
                 })
             }),
+            found_queue: Arc::new(FoundQueue {
+                file: facts::Sources::here().found_queue,
+                said: Mutex::default(),
+            }),
             starts_apart,
             asks: Asks::default(),
             said,
@@ -7754,6 +7787,69 @@ impl<S: Store> Shared<S> {
         *said = kind;
     }
 
+    /// Says what the queue's record found in this node's data home
+    /// ([`facts::Sources::found`]) does, each time that changes: that it
+    /// speaks for its room, that nobody keeps it, why it can't be read,
+    /// but for that fault's numbers, and that it is gone. One found
+    /// silences the room's own login's for as long as anything of its
+    /// name is there, so a door that stopped, or a folder left at the
+    /// name, would show only as a room that says no runs in hand. A
+    /// node told of a record says nothing here. What was last said
+    /// isn't kept past the node, so one started with none there says
+    /// nothing until one is, though one was there before it started,
+    /// and one started with one there says what that does.
+    fn say_found(&self) {
+        let Some(looked) = &self.found_queue.file else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        let sources = self.sources();
+        let read = sources.found().map(|found| room::told(found, now));
+        // One that went between the look and the read is gone: this
+        // node was told of no file, so none was told wrong.
+        let read = read.filter(|read| read.is_ok() || sources.found().is_some());
+        let does = match &read {
+            None => FoundSaid::Nothing,
+            Some(Ok(Some(_))) => FoundSaid::Speaks,
+            Some(Ok(None)) => FoundSaid::Unkept,
+            Some(Err(why)) => {
+                let lettered = why.chars().filter(|letter| !letter.is_ascii_digit());
+                FoundSaid::Fault(lettered.collect())
+            }
+        };
+        let mut said = self
+            .found_queue
+            .said
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *said == does {
+            return;
+        }
+        let at = looked.display();
+        match &read {
+            None => said!(
+                "the queue's record found in this node's data home is gone, so its own \
+                 login's is read for its room again: {at}"
+            ),
+            Some(Ok(Some(_))) => said!(
+                "a queue's record found in its data home is read for this node's room, \
+                 and its own login's is left unread while anything of that name is \
+                 there: {at}"
+            ),
+            Some(Ok(None)) => said!(
+                "the queue's record found in this node's data home is one nobody keeps, so \
+                 its room takes none and says no runs in hand, and its own login's stays \
+                 unread until nothing of that name is there: {at}"
+            ),
+            Some(Err(why)) => said!(
+                "the queue's record found in this node's data home can't be read, so its \
+                 room takes none, and its own login's stays unread until nothing of that \
+                 name is there: {why}"
+            ),
+        }
+        *said = does;
+    }
+
     /// Where this machine's facts are measured from.
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
@@ -7761,6 +7857,7 @@ impl<S: Store> Shared<S> {
             taken: self.builds.kept.clone(),
             busy: self.counts_busy,
             told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
+            found_queue: self.found_queue.file.clone(),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -7870,7 +7967,8 @@ impl<S: Store> Shared<S> {
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
     /// wants it, says where the queue's record it is told of stops or
-    /// starts reading, tells its links of its carries, judges which tree and
+    /// starts reading and what one found in its data home does, tells its
+    /// links of its carries, judges which tree and
     /// files networks stand, lets go of machines made whose time is up
     /// and that no link reaches, and takes away the tokens it was fed that
     /// ran out, answering what it runs on.
@@ -7878,6 +7976,7 @@ impl<S: Store> Shared<S> {
         let here = self.measure();
         let power = self.keep_measured(&here);
         self.say_told_fault();
+        self.say_found();
         tell_hosted(&here);
         self.hand_over(&here);
         drop(self.judge_sessions_apart());
@@ -39125,6 +39224,13 @@ exec sleep 30 >/dev/null 2>&1
     /// A node on a calm machine named tern, told of the queue's record
     /// `queue.json` in `home`, which nobody keeps yet, and that file.
     fn told_of_a_record(home: &Path) -> (Shared<Memory>, PathBuf) {
+        let told = home.join("queue.json");
+        (on_a_calm_machine(home, Some(told.clone())), told)
+    }
+
+    /// A node on a calm machine named tern whose kernel's words are kept
+    /// in `home`, told of the queue's record `told` or of none.
+    fn on_a_calm_machine(home: &Path, told: Option<PathBuf>) -> Shared<Memory> {
         let procs = home.join("proc");
         fs::create_dir_all(procs.join("pressure")).expect("its pressure");
         let calm = "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
@@ -39137,9 +39243,8 @@ exec sleep 30 >/dev/null 2>&1
             "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
         )
         .expect("its kernel says it");
-        let told = home.join("queue.json");
         let given = Given {
-            queue_record: Some(told.clone()),
+            queue_record: told,
             processes: Processes::Folder(procs),
             ..bare("/nowhere/steer".into(), None)
         };
@@ -39154,7 +39259,77 @@ exec sleep 30 >/dev/null 2>&1
             given,
             to_dial,
         );
-        (tern, told)
+        tern
+    }
+
+    // Council 000050 on #1094: a record found in the data home silences
+    // its login's for as long as it is left there, and the node's log
+    // said nothing of it, so a door that stopped, or a folder left at
+    // the name, showed only as a room that hasn't said.
+    #[tokio::test]
+    async fn a_node_says_when_a_record_found_speaks_lapses_fails_and_goes() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let found = home.path().join("found-queue.json");
+        let _looking = facts::find_at(found.clone());
+        let tern = on_a_calm_machine(home.path(), None);
+        let said_of_it = || -> Vec<String> {
+            let named = |line: &String| line.contains("found-queue.json");
+            crate::lines::said().into_iter().filter(named).collect()
+        };
+        // Two minutes on, `node` has said `count` lines of it in all,
+        // the last one holding `word`.
+        let says = |node: &Shared<Memory>, count: usize, word: &str| {
+            node.each_minute();
+            node.each_minute();
+            let said = said_of_it();
+            let last = said.last().map_or("", String::as_str);
+            assert!(
+                said.len() == count && last.contains(word),
+                "two minutes on, line {count} of it says \"{word}\", once: {said:?}"
+            );
+        };
+        let asked = || {
+            let in_hand = tern.measure().room.and_then(|room| room.in_hand);
+            in_hand.map(|in_hand| in_hand.cores.said)
+        };
+        let record = |heartbeat: i64| {
+            let room = serde_json::json!({"vms": 0, "builds": 44, "running": {"run": 4},
+                "waiting": 0, "runningCores": {"said": 52, "unsaid": 0}});
+            serde_json::json!({"v": 1, "heartbeat": heartbeat, "room": room}).to_string()
+        };
+        let now = jiff::Timestamp::now().as_second();
+        says(&tern, 0, "");
+
+        fs::write(&found, record(now)).expect("its door keeps the record");
+        says(&tern, 1, "found in its data home");
+        assert_eq!(
+            asked(),
+            Some(52),
+            "and its room says the runs it has in hand"
+        );
+
+        fs::write(&found, record(now - 3600)).expect("a record nobody keeps");
+        says(&tern, 2, "nobody keeps");
+        assert_eq!(asked(), None, "and its room says no runs in hand");
+
+        // Where a record stops reading is its writer's to pick, so a
+        // fault that differs from the last only in its numbers is one.
+        fs::write(&found, "{").expect("no record");
+        tern.each_minute();
+        fs::write(&found, "{   ").expect("no record, stopping further on");
+        says(&tern, 3, "can't be read");
+        fs::remove_file(&found).expect("removed");
+        fs::create_dir(&found).expect("a folder at the name");
+        says(&tern, 4, "no plain file");
+
+        fs::remove_dir(&found).expect("removed");
+        says(&tern, 5, "is gone");
+
+        // A node told of a record reads that one, there or not, so of
+        // one found beside it, which it never reads, it says nothing.
+        fs::write(&found, record(now)).expect("its door keeps the record");
+        let (told, _) = told_of_a_record(home.path());
+        says(&told, 5, "is gone");
     }
 
     // On 5 December every room said it took no build while its queue
