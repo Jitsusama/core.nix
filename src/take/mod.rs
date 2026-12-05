@@ -15,7 +15,9 @@
 //! needs, and may hold a cache many hands fill. The build itself must
 //! be signed by the one key the node was given ([`Given::key`]), asked
 //! of nix with that key alone trusted, and a node given none takes no
-//! mycelium. The harness's own unit holds a harness to its key.
+//! mycelium. A harness is held to the keys nix trusts, and its unit
+//! takes it only by the hash nix's record of the path holds, which
+//! the signature checked here is over ([`harness::hash_said`]).
 //!
 //! Nix asks no signature of a content-addressed path, which its own
 //! content names, so anyone who can add to the store can make one. The
@@ -440,8 +442,10 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     match take.kind {
         Kind::Mycelium => mycelium(given, take).await,
         Kind::Harness => {
-            fetched(given, &take.path, None, None).await?;
-            harness::ask(&given.harness, &take.path).await?;
+            // What its unit takes it by, so root takes the build signed.
+            let described = fetched(given, &take.path, None, None).await?;
+            let hash = harness::hash_said(&take.path, &described)?;
+            harness::ask(&given.harness, &take.path, &hash).await?;
             let taken = Taken::now(take, TOOK, None);
             keep(&given.kept, &taken);
             Ok(taken.value())
@@ -629,13 +633,13 @@ fn names_take(said: &[u8]) -> bool {
 /// and all it needs are signed by a key nix trusts, and that it is no
 /// content-addressed path itself, of which nix asks none. Where it must
 /// be signed by the one `key`, nix is first asked of the path alone
-/// with that key alone trusted.
+/// with that key alone trusted. Answers what nix described it as.
 async fn fetched(
     given: &Given,
     path: &Path,
     root: Option<&Path>,
     key: Option<&str>,
-) -> Result<(), String> {
+) -> Result<Vec<u8>, String> {
     let realise: Vec<&OsStr> = match root {
         Some(root) => rooted::held_by(root).to_vec(),
         None => vec![OsStr::new("--realise")],
@@ -656,7 +660,8 @@ async fn fetched(
     said(&given.verify, &verify, path, "find signed").await?;
     let describe = ["path-info", "--json"].map(OsStr::new);
     let described = said(&given.verify, &describe, path, "describe").await?;
-    signed(path, &described)
+    signed(path, &described)?;
+    Ok(described)
 }
 
 /// Why the build at `path`, which nix found signed, isn't known to be,

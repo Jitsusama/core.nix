@@ -6424,9 +6424,9 @@ impl<S: Store> Shared<S> {
         self.read_reached_apart(&asking);
         for (ask, why) in asking.refused() {
             let shared = self.clone();
+            let who = format!("{} ({})", Self::asker(&ask), ask.want.escape_debug());
+            said!("the secret ask from {who} wasn't put: {why}");
             tokio::spawn(async move {
-                let who = format!("{} ({})", Self::asker(&ask), ask.want.escape_debug());
-                said!("the secret ask from {who} wasn't put: {why}");
                 let of = format!("the session of the secret ask from {who}");
                 let told = [" was told it wasn't put", " can't be told it wasn't put"];
                 let told = told.map(|told| format!("{of}{told}"));
@@ -6434,6 +6434,15 @@ impl<S: Store> Shared<S> {
                     .answer_ask(&ask, &secret_asks::unasked(&why), told)
                     .await;
             });
+        }
+        // A room names its wants, so what is said of those refused is
+        // paced, with one line for the rest after those that are said.
+        for machine in asking.paced() {
+            let (machine, each) = (machine.escape_debug(), secret_asks::REFUSALS_EACH);
+            said!(
+                "more secret asks from {machine} weren't put: {each} refusals a minute \
+                 are said for a machine, so the rest wait"
+            );
         }
         for (ask, stopped) in new {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
@@ -6460,7 +6469,7 @@ impl<S: Store> Shared<S> {
                 let of = format!("the secret ask from {who}");
                 let answered = [" was answered", " can't be answered"];
                 let answered = answered.map(|answered| format!("{of}{answered}"));
-                shared.answer_ask(&ask, &line, answered).await;
+                shared.answer_kept(&asking, &ask, &line, answered).await;
             });
         }
     }
@@ -6494,6 +6503,97 @@ impl<S: Store> Shared<S> {
             Ok(_) => said!("{sent}"),
             Err(error) => said!("{unsent}: {error}"),
         }
+    }
+
+    /// Answers `ask` with `line` as [`Self::answer_ask`] does, but
+    /// keeps an answer its machine can't be given just then, out of
+    /// reach or its inbox refusing it ([`secret_asks::unwritten`]). It
+    /// is steered again at each word of the sessions `asking` judges,
+    /// for [`secret_asks::ANSWER_KEPT`] at most and while its session
+    /// still stands there to take it ([`secret_asks::awaited`]), which
+    /// is asked before each time it is steered again: the person
+    /// answered, and nothing asks them for that want again. The log
+    /// says once that it waits, and why one kept is let go. One that
+    /// may have been written is never steered twice, and no more are
+    /// kept for a machine at once than [`secret_asks::Asking::keeping`]
+    /// has places for.
+    async fn answer_kept(
+        &self,
+        asking: &secret_asks::Asking,
+        ask: &secret_asks::Ask,
+        line: &str,
+        said: [String; 2],
+    ) {
+        let [sent, unsent] = said;
+        let answer = secret_asks::answer(&ask.want, line);
+        let mut judged = asking.judged();
+        let kept = tokio::time::sleep(secret_asks::ANSWER_KEPT);
+        tokio::pin!(kept);
+        // Its place among those kept for its machine, once it is kept.
+        let mut keeping = None;
+        loop {
+            let failed = keeping.is_some();
+            // The person was shown who asked, so the answer is for that
+            // session, not another come to go by its address.
+            let sessions = self.lock().state.sessions();
+            if secret_asks::anothers(&sessions, ask) {
+                let address = ask.address.escape_debug();
+                said!("{unsent}: another session goes by {address} there now");
+                return;
+            }
+            // One kept is steered again only for a session that still
+            // stands there to take it, and for no longer than it is kept.
+            if failed && let Some(why) = self.kept_no_more(ask, kept.is_elapsed()) {
+                said!("{unsent}: {why}");
+                return;
+            }
+            // The person was shown the machine it asked from, so its
+            // answer is for the session there and no other.
+            let there = Some(&ask.machine[..]);
+            let Err(error) = self.steer_where(&ask.address, &answer, there).await else {
+                said!("{sent}");
+                return;
+            };
+            // Only one known to have written nothing is kept, and its
+            // session may have said more while it was steered.
+            let over = self.kept_no_more(ask, kept.is_elapsed());
+            if !secret_asks::unwritten(&error) || (over.is_some() && !failed) {
+                said!("{unsent}: {error}");
+                return;
+            }
+            if let Some(why) = over {
+                said!("{unsent}: {why}");
+                return;
+            }
+            if !failed {
+                // No more are kept for a machine than it may have asks
+                // before the person, so a room can't pile them up.
+                match asking.keeping(&ask.machine) {
+                    Ok(place) => keeping = Some(place),
+                    Err(full) => {
+                        said!("{unsent}: {error}; {full}");
+                        return;
+                    }
+                }
+                said!("{unsent} yet: {error}");
+            }
+            // The watch is the asking's own, which outlives this.
+            tokio::select! {
+                _ = judged.changed() => {}
+                () = &mut kept => {}
+            }
+        }
+    }
+
+    /// Why an answer kept for `ask` is kept no longer, where it isn't,
+    /// `elapsed` saying whether its time is up. What it was kept for
+    /// may hold no more by then, so the log says this.
+    fn kept_no_more(&self, ask: &secret_asks::Ask, elapsed: bool) -> Option<&'static str> {
+        let sessions = self.lock().state.sessions();
+        if !secret_asks::awaited(&sessions, ask) {
+            return Some("its session no longer stands there to take it");
+        }
+        elapsed.then_some("it was kept an hour and its machine couldn't be given it")
     }
 
     /// Says that the secret ask from `who` was taken back, and why.
@@ -9509,7 +9609,9 @@ impl<S: Store> Shared<S> {
     /// watches when one rose.
     async fn see_fences(self) {
         let mut told = self.said.sessions.subscribe();
-        let began = Arc::new(asker::Began::default());
+        // The gathering's own, so a session either look raises is said
+        // once between them.
+        let began = Arc::clone(&self.sensing.began);
         loop {
             let looked = tokio::time::Instant::now();
             let (claims, processes, hosts, logs, began) = (
@@ -16617,8 +16719,19 @@ mod tests {
             worker: None,
             gates: None,
             builds: builds_of(socket),
-            secret_asks: Vec::new(),
+            secret_asks: asks_secrets_with(socket),
         }
+    }
+
+    /// The command a node on `socket` runs for each secret ask: the
+    /// script a test of those leaves beside the socket before its node
+    /// starts, as `secret-asks`, and none where it left none.
+    fn asks_secrets_with(socket: &Path) -> Vec<String> {
+        let script = fs::read_to_string(socket.with_file_name("secret-asks"));
+        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
+        script
+            .map(|script| run(script).to_vec())
+            .unwrap_or_default()
     }
 
     /// What a node on `socket` takes builds with, each place beside it: a
@@ -26684,6 +26797,114 @@ esac
         }
     }
 
+    // 259FDF08 (b7da977f) on #803, and #720's fix-after: nothing drove
+    // a secret ask's answer over a real link into its room's inbox, and
+    // an answer its room couldn't be given just then was dropped.
+    #[tokio::test]
+    async fn a_secret_asks_answer_lands_in_its_rooms_inbox_once_it_can() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        for machine in ["kestrel", "skiff"] {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir.path().join(machine))
+                .expect("the node's folder");
+        }
+        let answers = r#"cat > /dev/null; echo '{"state":"ran"}'"#;
+        fs::write(near_socket.with_file_name("secret-asks"), answers).expect("a command");
+        let far_store = Memory::default();
+        let held = hold_a_session(dir.path(), &far_store);
+        // It wants two asks, one more than a session may have at once.
+        let wants = ["2026-10-29T06:00:00Z", "2026-10-29T06:01:00Z"].map(|since| {
+            let id = format!("secret-ask@{since}");
+            json!({"id": id, "kind": "secret-ask", "since": since, "asked": "{}"})
+        });
+        let wanting = |groups: &[&str]| {
+            json!({
+                "session": "0e50", "addresses": ["SAK9FZ"], "groups": groups,
+                "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242}, "wanting": wants,
+            })
+        };
+        far_store.start_here("0e50", wanting(&[]), true);
+        std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
+        // A file stands where kestrel's inbox for it would be made.
+        let inbox = inboxes(&far_socket).join("SAK9FZ");
+        fs::create_dir_all(inboxes(&far_socket)).expect("the inboxes are made");
+        fs::write(&inbox, "").expect("a file in its place");
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store.clone(),
+            socket: far_socket,
+            held,
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        let near_store = Memory::default();
+        let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        let who = "the secret ask from SAK9FZ on kestrel";
+        let unanswered = node_says("can't be answered yet").await;
+        assert!(
+            unanswered.starts_with(&format!("{who} can't be answered yet: ")),
+            "the answer is kept while its room can't take it: {unanswered}"
+        );
+        // What the want past its bound is told is said once and not
+        // kept: a room names its wants, and no word of the person's is
+        // lost with it.
+        let untold = node_says("06:01:00Z) can't be told it wasn't put: ").await;
+        assert!(
+            untold.contains(": its inbox refused it: "),
+            "what a refused want is told is not kept: {untold}"
+        );
+        // Its inbox can be made now, and its session says more: a group
+        // is a word a link sends at once, where a later time waits.
+        fs::remove_file(&inbox).expect("the file goes");
+        far_store.start_here("0e50", wanting(&["#asks"]), true);
+        node_says("the secret ask from SAK9FZ on kestrel was answered").await;
+        let mut sent: Vec<_> = fs::read_dir(&inbox)
+            .expect("kestrel's inbox for it is made")
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+            .map(|entry| {
+                let steer = fs::read_to_string(entry.path()).expect("the steer is read");
+                let steer: Value = serde_json::from_str(&steer).expect("a steer");
+                assert_eq!(steer["act"], "answer", "each is an answer: {steer}");
+                let said = |name: &str| steer[name].as_str().map(str::to_owned);
+                (said("want"), said("other"))
+            })
+            .collect();
+        sent.sort();
+        let said = |want: &str, other: &str| (Some(want.to_owned()), Some(other.to_owned()));
+        let kept = [said(
+            "secret-ask@2026-10-29T06:00:00Z",
+            r#"{"state":"ran"}"#,
+        )];
+        assert_eq!(
+            sent, kept,
+            "the answer is in its inbox there, once, and alone"
+        );
+    }
+
+    /// The first line the node says that holds `part`, once it has.
+    async fn node_says(part: &'static str) -> String {
+        // Nothing tells the test when the node says a line, so it looks
+        // again every few milliseconds until its log holds one.
+        let saying = async {
+            loop {
+                let said = crate::lines::said();
+                if let Some(line) = said.into_iter().find(|line| line.contains(part)) {
+                    return line;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let line = tokio::time::timeout(PATIENCE, saying).await;
+        line.unwrap_or_else(|_| panic!("the node says a line holding {part:?}"))
+    }
+
     #[tokio::test]
     async fn another_machines_node_starts_joins_and_steers_its_sessions_for_this_one() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -27286,8 +27507,8 @@ esac
     /// Stand-ins for nix beside the node on `socket`, in a folder that is
     /// already there: its `nix-store` fetches every path, and its `nix`
     /// finds every path signed but one naming `unsigned`, refused in
-    /// words of its own, and describes each as no content-addressed one.
-    /// Its store is made beside them.
+    /// words of its own, and describes each as no content-addressed one,
+    /// its hash `sha256-AAAA`. Its store is made beside them.
     fn stand_in_nix(socket: &Path) -> PathBuf {
         crate::stand_in::program(&socket.with_file_name("nix-store"), "#!/bin/sh\n");
         crate::stand_in::program(
@@ -27319,7 +27540,15 @@ esac
             };
             let _ = fs::remove_file(&ask);
             let next = profiles.join(".node-harness.next");
-            if std::os::unix::fs::symlink(asked.trim(), &next).is_ok() {
+            // An ask is the path and, after a space, the hash it must
+            // have, and one that names another, or none, is refused.
+            let mut words = asked.split_whitespace();
+            let (Some(path), Some("sha256-AAAA"), None) =
+                (words.next(), words.next(), words.next())
+            else {
+                return;
+            };
+            if std::os::unix::fs::symlink(path, &next).is_ok() {
                 let _ = fs::rename(&next, profiles.join("node-harness"));
             }
         })
