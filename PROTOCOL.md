@@ -2884,12 +2884,13 @@ window, which a start from another machine never reads. One the
 machine raised to that fence from none is refused as `unfenced`,
 saying it raised it, as its other refusals past that raise are. The
 agent is the program its `agents` names for the realm, or `pi`, by
-its file name whatever path names it, as the command's first word or
-the first word of the script `sh -c` runs, after at most `env` and
-the variables set before it, whatever its arguments; a sprout's
-command; and a carried session's arrival, though not the arrival of
-a quest's own trees, which starts no session. It is told this wide
-since telling one only refuses. Any other command held in that
+its file name whatever path names it, as the command's first word
+after at most `env` and the variables set before it, or so in the
+script `sh -c` runs, past an `exec` there, whatever its arguments,
+and no other shape a script may take; a sprout's command; and a
+carried session's arrival, though not the arrival of a quest's own
+trees, which starts no session. It is told this wide since telling
+one only refuses. Any other command held in that
 fence, and every run in it, starts as before, and a node from before
 the word reads none and starts the agent as it did. A declaration
 that can't be read refuses nothing so: the launcher holds the fence.

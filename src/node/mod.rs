@@ -5124,9 +5124,9 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
 /// of `pi`: a carried session's arrival, though never the arrival of a
 /// quest's own trees, which starts none ([`crate::carry::arrives`]); a
 /// sprout's own command; or that program, by its file name whatever
-/// path names it, as its first word, or as the first word of the script
-/// `sh -c` runs, after at most `env` and the variables set before it,
-/// whatever its arguments. Wider than [`fences_itself`], which lets only
+/// path names it, as its first word after at most `env` and the
+/// variables set before it, or so in the script `sh -c` runs, past an
+/// `exec` there, whatever its arguments. Wider than [`fences_itself`], which lets only
 /// some arguments and no path by, since a match there loosens and one
 /// here only refuses: a fence that holds no session of the agent's
 /// ([`crate::declared::Doors::holds_no_agent`]) holds none however it
@@ -5138,7 +5138,7 @@ fn starts_the_agent(command: &[String], agent: &str) -> bool {
     if crate::carry::arrives(command).is_some() || sprout::is_a_sprouts(command) {
         return true;
     }
-    let sets = |word: &String| {
+    let sets = |word: &str| {
         word.split_once('=').is_some_and(|(name, _)| {
             !name.is_empty()
                 && !name.starts_with(|first: char| first.is_ascii_digit())
@@ -5155,7 +5155,15 @@ fn starts_the_agent(command: &[String], agent: &str) -> bool {
         _ => command,
     };
     let program = match run {
-        [sh, c, script, ..] if sh == "sh" && c == "-c" => script.split(' ').next(),
+        [sh, c, script, ..] if sh == "sh" && c == "-c" => {
+            // What its shell hands over to, and what `env` runs there.
+            let mut words = script.split_whitespace().peekable();
+            words.next_if_eq(&"exec");
+            if words.next_if_eq(&"env").is_some() {
+                while words.next_if(|word| sets(word)).is_some() {}
+            }
+            words.next()
+        }
         [program, ..] => Some(program.as_str()),
         [] => None,
     };
