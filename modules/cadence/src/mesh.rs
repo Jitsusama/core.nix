@@ -555,39 +555,57 @@ pub fn logs_written(logs: &Path) -> BTreeMap<String, i64> {
     written
 }
 
-/// When each session under `logs` last worked, in seconds, by session id:
-/// the newest reply or tool result its log holds, of those written at
+/// What the session logs under a folder hold, in seconds, by session id.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    /// When each last worked: its newest reply or tool result.
+    pub worked: BTreeMap<String, i64>,
+    /// When each last said anything, a reply cut short among them: a
+    /// model call its presence counts as a turn leaves one, whether or
+    /// not it was work.
+    pub said: BTreeMap<String, i64>,
+}
+
+/// What each session's log under `logs` holds, of those written at
 /// `since` or later. A host writes a log as it resumes a session, with no
 /// turn taken (idle.rs, 18 November), and a restart or midnight clears a
 /// presence's last turn, so when a log was written says nothing of work;
 /// what it holds does, read from its end back.
 #[must_use]
-pub fn logs_worked(logs: &Path, since: i64) -> BTreeMap<String, i64> {
-    let mut worked = BTreeMap::new();
+pub fn logs_held(logs: &Path, since: i64) -> Held {
+    let mut held = Held::default();
+    let newest = |of: &mut BTreeMap<String, i64>, session: &str, at: i64| {
+        let kept = of.entry(session.to_owned()).or_insert(at);
+        *kept = (*kept).max(at);
+    };
     for (session, log, written) in session_logs(logs) {
         if written < since {
             continue;
         }
-        if let Some(at) = last_worked(&log) {
-            let newest = worked.entry(session).or_insert(at);
-            *newest = (*newest).max(at);
+        let Some((said, worked)) = last_said(&log) else {
+            continue;
+        };
+        newest(&mut held.said, &session, said);
+        if let Some(at) = worked {
+            newest(&mut held.worked, &session, at);
         }
     }
-    worked
+    held
 }
 
 /// How much of a log's end is read first for its last work: a megabyte,
 /// which holds most turns' ends.
 const TAIL: u64 = 1 << 20;
 
-/// When the log at `log` last held work, in seconds, as `worked_at`
-/// reads a line. Its last `TAIL` bytes are read first, and eight times
+/// When the log at `log` last said anything, and when it last held
+/// work, in seconds, as `said_at` reads a line; none when it says
+/// nothing. Its last `TAIL` bytes are read first, and eight times
 /// as far back each time they hold none, to the whole log: one tool
 /// result, an image's say, or a run of what a session was only given
 /// can outrun any tail, and a log read as holding no work says its
 /// session did none. A read begun mid-line opens with a line's end,
 /// which is no entry and is passed over.
-fn last_worked(log: &Path) -> Option<i64> {
+fn last_said(log: &Path) -> Option<(i64, Option<i64>)> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = fs::File::open(log).ok()?;
     let size = file.metadata().ok()?.len();
@@ -597,35 +615,39 @@ fn last_worked(log: &Path) -> Option<i64> {
         file.seek(SeekFrom::Start(from)).ok()?;
         let mut tail = Vec::new();
         file.read_to_end(&mut tail).ok()?;
-        let worked = String::from_utf8_lossy(&tail)
-            .lines()
-            .rev()
-            .find_map(worked_at);
+        let text = String::from_utf8_lossy(&tail);
+        let mut said = text.lines().rev().filter_map(said_at);
+        let newest = said.next();
+        let worked = newest
+            .into_iter()
+            .chain(said)
+            .find_map(|(at, work)| work.then_some(at));
         if worked.is_some() || from == 0 {
-            return worked;
+            return newest.map(|(at, _)| (at, worked));
         }
         span = span.saturating_mul(8);
     }
 }
 
-/// When `line` of a log says its session worked, in seconds: a reply or
-/// a tool's result. A reply pi marks as cut short, by an error or by
-/// being stopped, isn't work: it writes one when a request fails or is
-/// called off (200 of them in one session's log on 4 December 2026), so
-/// a session stuck asking again would read as at work by them.
-fn worked_at(line: &str) -> Option<i64> {
+/// When `line` of a log says its session said something, in seconds: a
+/// reply or a tool's result; and whether that was work. A reply pi marks
+/// as cut short, by an error or by being stopped, isn't work: it writes
+/// one when a request fails or is called off (200 of them in one
+/// session's log on 4 December 2026), so a session stuck asking again
+/// would read as at work by them.
+fn said_at(line: &str) -> Option<(i64, bool)> {
     let entry: serde_json::Value = serde_json::from_str(line).ok()?;
     let message = &entry["message"];
     let role = message["role"].as_str();
-    let cut = matches!(message["stopReason"].as_str(), Some("error" | "aborted"));
-    if entry["type"] != "message" || !matches!(role, Some("assistant" | "toolResult")) || cut {
+    if entry["type"] != "message" || !matches!(role, Some("assistant" | "toolResult")) {
         return None;
     }
+    let cut = matches!(message["stopReason"].as_str(), Some("error" | "aborted"));
     let at = entry["timestamp"]
         .as_str()?
         .parse::<jiff::Timestamp>()
         .ok()?;
-    Some(at.as_second())
+    Some((at.as_second(), !cut))
 }
 
 /// Each session log under `logs`: its session, its path and when it was
@@ -750,9 +772,9 @@ mod tests {
             entry("session", None, "2026-11-18T10:18:00Z"),
         )
         .unwrap();
-        let worked: Vec<(String, i64)> = logs_worked(dir.path(), 0).into_iter().collect();
+        let worked: Vec<(String, i64)> = logs_held(dir.path(), 0).worked.into_iter().collect();
         let written = logs_written(dir.path())["s-resumed"];
-        let since = [written, written + 1].map(|since| logs_worked(dir.path(), since).len());
+        let since = [written, written + 1].map(|since| logs_held(dir.path(), since).worked.len());
         assert_eq!(
             (worked, since),
             (
@@ -772,8 +794,9 @@ mod tests {
 
     /// A log's last work is found however far back from its end it lies,
     /// past one long entry or a long run of what it was only given; a
-    /// reply cut short by an error or a stop isn't work, and only a file
-    /// pi wrote is read, never a link by a log's name.
+    /// reply cut short by an error or a stop isn't work, though it is
+    /// said, alone in a log or after its work; and only a file pi wrote
+    /// is read, never a link by a log's name.
     #[test]
     fn a_log_s_last_work_is_found_far_back_and_a_cut_reply_isnt_work() {
         let dir = tempfile::tempdir().unwrap();
@@ -824,6 +847,11 @@ mod tests {
                     entry("message", "assistant", "aborted", "", then),
                 ],
             ),
+            // Nothing but a reply that failed.
+            (
+                "s-failed",
+                vec![entry("message", "assistant", "error", "", then)],
+            ),
         ];
         for (session, lines) in &cases {
             let path = folder.join(format!("2026-11-09T03-32-08-305Z_{session}.jsonl"));
@@ -835,17 +863,34 @@ mod tests {
         )
         .unwrap();
         let at = |at: &str| at.parse::<jiff::Timestamp>().unwrap().as_second();
-        let worked: Vec<(String, i64)> = logs_worked(dir.path(), 0).into_iter().collect();
+        let held = logs_held(dir.path(), 0);
+        let of = |sessions: &[(&str, &str)]| -> BTreeMap<String, i64> {
+            sessions
+                .iter()
+                .map(|(session, when)| ((*session).to_owned(), at(when)))
+                .collect()
+        };
+        let worked = [
+            ("s-buried", first),
+            ("s-cut", first),
+            ("s-far", first),
+            ("s-long", then),
+        ];
+        let said = [
+            ("s-buried", first),
+            ("s-cut", then),
+            ("s-failed", then),
+            ("s-far", first),
+            ("s-long", then),
+        ];
         assert_eq!(
-            worked,
-            [
-                ("s-buried".to_owned(), at(first)),
-                ("s-cut".to_owned(), at(first)),
-                ("s-far".to_owned(), at(first)),
-                ("s-long".to_owned(), at(then)),
-            ],
+            held,
+            Held {
+                worked: of(&worked),
+                said: of(&said),
+            },
             "work past a long entry or a long run was missed, a cut reply read as \
-             work, or a link by a log's name was read"
+             work or not as said, or a link by a log's name was read"
         );
     }
 

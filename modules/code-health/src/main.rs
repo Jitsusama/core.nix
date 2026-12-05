@@ -29,7 +29,8 @@
 //!
 //!     code-health --repo NAME=CHECKOUT... [--ref NAME=REF]...
 //!         [--under NAME=FOLDER]... [--target NAME/MEASURE=FIGURE]...
-//!         [--owner NAME[/MEASURE|:FOLDER]=OWNER]... [--into FOLDER]
+//!         [--owner NAME[/MEASURE|:FOLDER]=OWNER]... [--held-in NAME=FILE]...
+//!         [--into FOLDER]
 //!
 //! A repository is read at `origin/main` unless `--ref` names another, and
 //! whole unless `--under` names the folder that's it in a larger one,
@@ -38,7 +39,10 @@
 //! one's top. A target or an owner names one of the measures it reads, so
 //! a misspelt one is refused rather than left unjudged; an owner of a
 //! FOLDER, said from the repository's top as its files are, owns what the
-//! hour names in it (options.rs).
+//! hour names in it (options.rs). A repository that holds itself to
+//! figures of its own says them in the file `--held-in` names, by its
+//! path as its files are said, and is judged by them as the ref read
+//! holds them, ahead of the targets its machine gives (own.rs).
 //!
 //!     code-health stale TREE WAITING
 //!
@@ -56,6 +60,11 @@
 //! TREE, so the change raising it is asked of its author at review, and
 //! says each under its figure, so the figure is lowered to keep it
 //! (held.rs).
+//!
+//!     code-health own FILE
+//!
+//! says the figures the file FILE holds as `--held-in` reads it, so a
+//! repository's checks see the hour reads them as its own tools do.
 
 mod attributes;
 mod git;
@@ -67,6 +76,7 @@ mod merges;
 mod notes;
 mod opening;
 mod options;
+mod own;
 mod reached;
 mod stale;
 mod terraform;
@@ -151,6 +161,10 @@ fn help() -> Help {
         "--target NAME/MEASURE=FIGURE",
         "the most a measure should be, for the hour's file",
     )
+    .option(
+        "--held-in NAME=FILE",
+        "the file of it that says the figures it holds itself at",
+    )
     .option("--set-on NAME/MEASURE=DAY", "the day a target was set")
     .option("--note NAME/MEASURE=WORDS", "why a target is what it is")
     .option(
@@ -166,7 +180,7 @@ fn help() -> Help {
     .exit(
         Exit::Refused,
         "stale: a comment names what's gone, or the list what's back; \
-         held: a count is above its figure",
+         held: a count is above its figure; own: the file's figures can't be read",
     )
 }
 
@@ -281,12 +295,28 @@ fn stray_owners(
     stray.into_iter().map(str::to_owned).collect()
 }
 
+/// What each of `repos` is judged by, held to its own figures in `theirs`
+/// where it gave them (own.rs), each it couldn't be held to warned of.
+fn judged_by(
+    context: &Context,
+    repos: BTreeMap<String, options::Repo>,
+    theirs: &BTreeMap<String, Result<own::Own, String>>,
+) -> BTreeMap<String, hour::Judged> {
+    let (judged, cautions) = own::judged(repos, theirs);
+    for said in cautions {
+        let _ = context.tell("caution", "warning", &said);
+    }
+    judged
+}
+
 /// What a mode run over one change's tree says, `stale` or `held`, or
-/// `None` when the words given name neither, so they're the hourly read's.
+/// over a file of a repository's own figures, `own`; `None` when the
+/// words given name none of them, so they're the hourly read's.
 fn change_mode(context: &Context) -> Option<Result<(), Failure>> {
     match context.args.as_slice() {
         [mode, tree, waiting] if mode == "stale" => Some(stale_held(context, tree, waiting)),
         [mode, tree, given @ ..] if mode == "held" => Some(held_counts(context, tree, given)),
+        [mode, file] if mode == "own" => Some(own::said(context, file)),
         _ => None,
     }
 }
@@ -301,10 +331,12 @@ fn run(context: &Context) -> Result<(), Failure> {
     let mut figures = BTreeMap::new();
     let mut named = BTreeMap::new();
     let mut left_out = BTreeMap::new();
+    let mut theirs = BTreeMap::new();
     for (name, repo) in &repos {
         match git::files_in(&repo.checkout, &repo.reference, &repo.under) {
             Ok((paths, files)) => {
                 let stray = stray_owners(context, name, repo, &paths);
+                theirs.extend(own::of(repo, &files).map(|own| (name.clone(), own)));
                 let roots = git::roots(&repo.under);
                 let mut health = measure::measure(&paths, &files, &roots);
                 let count = stray.len();
@@ -355,10 +387,7 @@ fn run(context: &Context) -> Result<(), Failure> {
     let now = Zoned::now();
     let date = now.strftime("%Y-%m-%d").to_string();
     write(&into, &date, &figures, &named).map_err(|what| Failure::new(Exit::Failed, what))?;
-    let judged = repos
-        .into_iter()
-        .map(|(name, repo)| (name, repo.judged))
-        .collect();
+    let judged = judged_by(context, repos, &theirs);
     let before = fs::read_to_string(into.join("hour.json"))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok());

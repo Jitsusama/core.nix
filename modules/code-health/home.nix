@@ -11,7 +11,9 @@
 # says nothing of what it is and what no tofu test tests.
 # It writes hour.json beside them, each figure against the target and
 # owner a repository's `targets`, `owner` and `owners` give it, with the
-# reason its `notes` give a target, for cadence's hour to tell Joel, and the
+# reason its `notes` give a target, for cadence's hour to tell Joel, a
+# repository's own figures in the file its `heldIn` names taken ahead of
+# its `targets` as the ref read holds them, and the
 # figure the hour before, with the first files counted, those of a file
 # holding more than the day before's counts by file first, and each of
 # those files' entries by the owner `folders` gives its folder;
@@ -133,6 +135,12 @@ in
             ];
             description = "The repository's folders in a larger one, each path said from its top when there are several; the whole one when none.";
           };
+          heldIn = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "tests/rules/held-counts.nix";
+            description = "The file of the repository that says the figures it holds itself at and the day each was set, as core's tests/rules/held-counts.nix does, by its path as the repository's files are said. Each figure it gives is read at the ref and judged by ahead of the measure's target here, so a figure raised in the repository holds from the hour it's merged rather than from the machine's next build; with none, or a file that can't be read, the targets here hold alone.";
+          };
           targets = lib.mkOption {
             type = lib.types.attrsOf lib.types.number;
             default = { };
@@ -220,6 +228,10 @@ in
                 "--under"
                 "${name}=${folder}"
               ]) repo.under
+              ++ lib.optionals (repo.heldIn != null) [
+                "--held-in"
+                "${name}=${repo.heldIn}"
+              ]
             ) cfg.repos
           )
           ++ judged

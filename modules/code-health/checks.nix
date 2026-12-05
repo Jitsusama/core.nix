@@ -100,7 +100,8 @@
   # systemd would unescape the one and end the line at the others, and
   # code-health would stop for every repository; so is a set day that isn't
   # on the calendar or names a measure with no target, which code-health
-  # would refuse.
+  # would refuse. The file a repository says its own figures in is handed
+  # too, so the hour holds it where the ref read does.
   code-health-reads-hourly-against-targets =
     let
       judgedBy =
@@ -117,6 +118,7 @@
                   notes.long-files = note;
                   owner = "someone";
                   owners.suppressions = "another";
+                  heldIn = "rules/held.nix";
                 };
               }
             ];
@@ -148,7 +150,7 @@
       refusedDay = setOn: refusedFrom (dayed setOn);
     in
     holds "code-health-reads-hourly-against-targets"
-      "code-health doesn't read each hour, or isn't handed a repository's targets, the days they were set, notes and owners, or a day it would refuse was built."
+      "code-health doesn't read each hour, or isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
       (
         home.systemd.user.timers.code-health.Timer.OnCalendar == "hourly"
         && handed [
@@ -184,7 +186,58 @@
           "--owner"
           "some/suppressions=another"
         ]
+        && handed [
+          "--held-in"
+          "some=rules/held.nix"
+        ]
       );
+  # The hour holds a repository to the figures the ref read holds in the
+  # file it names, ahead of its machine's, so a figure raised with its
+  # reason holds from the hour it's merged: read from the machine alone,
+  # core's raised figures were asked of a folder's owner as counts past
+  # the figure of the copy the machine was last built from. A file that
+  # can't be read leaves the machine's target holding, and is warned of
+  # (held-where-its-ref-does.sh).
+  code-health-holds-a-repository-where-its-ref-does =
+    pkgs.runCommandLocal "code-health-holds-a-repository-where-its-ref-does"
+      {
+        nativeBuildInputs = [
+          (pkgs.callPackage ./package.nix { })
+          pkgs.git
+          pkgs.python3
+        ];
+      }
+      ''
+        HOME=$TMPDIR bash ${./held-where-its-ref-does.sh}
+        touch $out
+      '';
+  # Core's own held figures reach the hour from held-counts.nix as the ref
+  # read holds it, which code-health reads line by line rather than as Nix
+  # does. It says here each figure and day of that file as the flake gives
+  # them to core's own check, so a figure written in a form it would
+  # misread, or leave out, fails at the change that wrote it rather than
+  # in an hour's warning on a machine.
+  code-health-reads-held-counts-as-the-flake-does =
+    let
+      inherit (self.lib.heldCounts) held setOn;
+      wanted = pkgs.lib.concatMapStrings (measure: ''
+        ${measure}=${toString held.${measure}} ${setOn.${measure}}
+      '') (builtins.attrNames held);
+    in
+    pkgs.runCommandLocal "code-health-reads-held-counts-as-the-flake-does"
+      {
+        nativeBuildInputs = [ (pkgs.callPackage ./package.nix { }) ];
+        inherit wanted;
+        passAsFile = [ "wanted" ];
+      }
+      ''
+        code-health own ${../../tests/rules/held-counts.nix} > read
+        if ! diff "$wantedPath" read; then
+          echo "code-health reads held-counts.nix otherwise than the flake does (above: the flake's, then code-health's)."
+          exit 1
+        fi
+        touch $out
+      '';
 
   # clippy finds nothing in code-health, its tests included.
   code-health-passes-clippy = passesClippy "code-health-passes-clippy" (

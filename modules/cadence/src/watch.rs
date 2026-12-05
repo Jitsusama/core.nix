@@ -82,6 +82,8 @@ pub struct Snapshot {
     pub watcher_alive: bool,
     /// The watcher's session, for the orchestrator to restart it by.
     pub watcher_session: Option<String>,
+    /// The machine that session was last on, when it isn't this one.
+    pub watcher_on: Option<String>,
     /// When the watcher last sent the orchestrator a card.
     pub last_card: Option<i64>,
     /// The ids the watcher's messages answer.

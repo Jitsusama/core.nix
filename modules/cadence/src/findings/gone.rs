@@ -51,7 +51,7 @@ pub fn owners(
 /// the day can read whether its owner is on a finding: its newest
 /// presence runs, or is parked for its holder to start again, and worked
 /// within `QUIET_AT_MOST`: ended a turn, or, by `logged`, its log last
-/// held a reply or tool result that recently, as `mesh::logs_worked`
+/// held a reply or tool result that recently, as `mesh::logs_held`
 /// reads it. The log stands in once midnight or a host's restart clears
 /// a turn from the presence, and what it holds, not when it was written,
 /// says when, since a host writes a log as it resumes it and rewrites a
