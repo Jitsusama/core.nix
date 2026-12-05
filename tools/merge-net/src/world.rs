@@ -568,7 +568,10 @@ impl Real {
             return Err(why);
         }
         if !checked.success() {
-            let failed = unbuilt(lines_of(&log));
+            // This run's failures alone: a round tried again writes after
+            // the one before, whose failures would stand in for one of
+            // this round's that names no check, and land it.
+            let failed = unbuilt(lines_since(&log, before));
             let new: Vec<&String> = failed
                 .iter()
                 .filter(|check| !self.fails_at(&cut_from, check))
