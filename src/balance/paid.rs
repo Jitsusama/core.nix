@@ -12,7 +12,10 @@
 //! ([`STALE_SECONDS`]), adds none of its cores, so busy cores are never
 //! set against cores whose use is unknown; `measured` says how many
 //! machines the cores are summed over, so fewer cores is told apart
-//! from fewer machines saying theirs.
+//! from fewer machines saying theirs. Likewise `holding` says how many
+//! say what sessions they hold: a node too old to say adds only those
+//! the mesh knows, so with fewer holding than take work the sessions
+//! are a least.
 //!
 //! It is no count of what is rented. Every figure is the counted
 //! machine's own word, as its row's is, which the node doesn't vouch
@@ -20,8 +23,16 @@
 //! leaves out one past the end it was made to, and, while the node's
 //! book of what it made is in doubt, one that costs money with no end
 //! known; a machine rented that never linked is not among them either.
-//! Only a provider can say those. A machine declaring fewer cores than
-//! it lists says a share of all it lists, so its busy cores read low.
+//! Only a provider can say those, and with none left in the answer the
+//! reading says no `paid` at all, as one from a build before this
+//! does: nothing said is not none rented. A node's own reading as it
+//! looks to ease itself is made before it marks the machines it hasn't
+//! heard again as out of reach, so the `paid` kept in a line of what
+//! it did may count one as taking work that the command would not.
+//!
+//! A machine declaring fewer cores than it lists says a share of all
+//! it lists, so its busy cores read low, and one that runs within
+//! another counted here adds its cores beside its host's.
 
 use serde::{Deserialize, Serialize};
 
@@ -48,6 +59,9 @@ pub struct Paid {
     pub cores: u32,
     /// How many of those cores are busy, to a hundredth of a core.
     pub cores_busy: f64,
+    /// How many of those that take work say how many sessions they
+    /// hold: with fewer than `ready`, `sessions` is a least.
+    pub holding: usize,
     /// The sessions held on those that take work: for each, the more of
     /// what its node counts and what the mesh knows running there, as
     /// placement fills a machine, since a node counts starts no mesh
@@ -100,6 +114,7 @@ pub(super) fn read(
             .filter(|one| one.machine == machine.name)
             .filter(|one| matches!(one.state, State::Busy | State::Idle))
             .count();
+        carried.holding += usize::from(machine.holds.is_some());
         let held = machine
             .holds
             .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));

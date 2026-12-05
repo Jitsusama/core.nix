@@ -133,20 +133,39 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
 }
 
 /// What the machines that cost money carry, as the head says it: how
-/// many there are, are stopped and take work, and, of those that take
-/// work, how many of their cores are busy, on how many where not all
-/// say, and the sessions held there. Those that take work come last, so
-/// the cores and sessions after them read as theirs.
+/// many there are, are stopped, are out of reach and take work, the
+/// sessions those that take work hold, as a least where not all say
+/// theirs, and how many of their cores are busy, on how many where not
+/// all say. Those that take work come last with their sessions beside
+/// them, so the sessions read as all of theirs and the cores after as
+/// those of the ones that say.
 fn carried(paid: &Paid) -> String {
     let cost = if paid.machines == 1 { "costs" } else { "cost" };
     let mut said = format!("{} {cost} money", paid.machines);
     if paid.stopped > 0 {
         let _ = write!(said, ", {} stopped", paid.stopped);
     }
+    let unreached = paid
+        .machines
+        .saturating_sub(paid.ready.saturating_add(paid.stopped));
+    if unreached > 0 {
+        let _ = write!(said, ", {unreached} out of reach");
+    }
     let _ = write!(said, ", {} ready", paid.ready);
     if paid.ready == 0 {
         return said;
     }
+    let least = if paid.holding < paid.ready {
+        "at least "
+    } else {
+        ""
+    };
+    let sessions = if paid.sessions == 1 {
+        "session"
+    } else {
+        "sessions"
+    };
+    let _ = write!(said, " with {least}{} {sessions}", paid.sessions);
     if paid.cores > 0 {
         let share = paid.cores_busy / f64::from(paid.cores) * 100.0;
         if paid.measured < paid.ready {
@@ -168,12 +187,6 @@ fn carried(paid: &Paid) -> String {
     } else {
         said.push_str(": no cores said");
     }
-    let sessions = if paid.sessions == 1 {
-        "session"
-    } else {
-        "sessions"
-    };
-    let _ = write!(said, ", {} {sessions}", paid.sessions);
     said
 }
 
