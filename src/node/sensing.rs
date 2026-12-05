@@ -12,12 +12,25 @@
 //! is judged by ([`fenced`]) is the strictest of what its presence
 //! claims, what its process shows at this gathering and the strictest
 //! it was ever seen in; where any of the three can't be told, it is
-//! judged as strictly fenced. The look is made again at every
-//! gathering and nothing of it is kept, so a presence that names a
-//! session another process owns, or one two presences claim, is never
-//! judged by an earlier look. Only a session running on this machine is
-//! gathered: a cell elsewhere is its own node's, and one that ended or
-//! parked holds nothing.
+//! judged as strictly fenced, and its refusals say which. The look is
+//! made again at every gathering, so a presence that names a session
+//! another process owns, or one two presences claim, is never judged by
+//! an earlier look; a fence it shows is raised into the node's record
+//! of fences seen, as the node's own look every two seconds is, and
+//! the fence each process began in is remembered between looks, since
+//! a process's environment never changes.
+//!
+//! What is judged and what is looked at are one reading of the store:
+//! the presences it read as this machine's own. The senses judged are
+//! those of the very presence a claim was made from, so a file that
+//! says it runs here, or one the node's state still holds after its
+//! file went, is never judged by a look made of another. Only a session
+//! running on this machine is gathered: a cell elsewhere is its own
+//! node's, and one that ended or parked holds nothing. Where two
+//! presences name one session the look tells the fence of no cell, so
+//! every cell is judged as strictly fenced while both stand; each of
+//! the two is kept apart, so neither takes the other's place in what
+//! is open to every cell.
 //!
 //! What the cells are taken to want is held as its cover alone, under
 //! the kind [`KIND`]: the units a receptor must read, naming no cell.
@@ -31,10 +44,17 @@
 //!
 //! The node reads no source and holds no credential here. It gathers as
 //! the sessions change and at most once a [`GATHERED_EVERY`]. The node
-//! runs on one thread, so its loop is held only to copy the sessions
-//! that say a want and to keep what was gathered: the look at their
-//! processes, the reading of their senses and the judging run on a
-//! thread of their own. A presence is read from a file of at most 8 MiB
+//! runs on one thread, so its loop is held only to keep what was
+//! gathered: the reading of the presences, the look at their processes
+//! and the judging run on a thread of their own, and no look is made
+//! where no cell says a sense or no unit is open. A gathering that
+//! stops there changes nothing held, and is made again each second;
+//! that is said at the first to stop and not again until one is kept,
+//! and once they have stopped for a minute every sense is lowered,
+//! since nothing then says a cell may still sense. A gathering is
+//! woken as the node tells its sessions changed, which it does from
+//! its own reading of the store, so one follows each change the node
+//! itself saw. A presence is read from a file of at most 8 MiB
 //! (`store::folder`), parsed once each time it changes, and gathering
 //! walks its `wanting` list whole but reads only the first 32 wants of
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
@@ -53,7 +73,7 @@ use crate::daemon;
 use crate::declared::Kind;
 use crate::record::{Session, State};
 use crate::sense::{self, Asked, Open, Refused, Unit, Wanted};
-use crate::store::Store;
+use crate::store::{self, Store};
 
 /// The kind of record that is one unit of the cover: what a receptor of
 /// this machine is to read.
@@ -71,6 +91,14 @@ const MOST_SAID: usize = 96;
 /// milliseconds.
 const SAID_WITHIN: i64 = 60_000;
 
+/// How long what is held stands while gatherings stop, in milliseconds:
+/// past it every sense is lowered, so no cell goes on sensing what a
+/// gathering might have shut to it.
+const STOOD_AT_MOST: i64 = 60_000;
+
+/// The most said of why a gathering stopped, in bytes once escaped.
+const LONGEST_WHY: usize = 200;
+
 /// The most of a cell's address said in a line, in bytes once escaped.
 /// An address the mesh gives is six letters and digits; one longer is
 /// its cell's own writing.
@@ -81,16 +109,28 @@ const LONGEST_SAID: usize = 16;
 pub(super) enum Fence {
     /// The strictest the node can tell it runs in.
     Told(Kind),
-    /// None the node can tell, so it is judged as strictly fenced.
-    Untold,
+    /// None the node can tell, so it is judged as strictly fenced: why
+    /// it can't be told.
+    Untold(&'static str),
 }
+
+/// Why a fence is untold where a presence names one that is none.
+const UNREAD_CLAIM: &str = "its presence names as its fence a word no fence goes by";
+
+/// Why a fence is untold where the look left its session out: who owns
+/// it isn't proved, another presence claims a session here twice, or
+/// the machine can't say when a process started.
+const UNSHOWN: &str = "the look at this machine's processes didn't tell it";
+
+/// Why a fence is untold where the record of fences seen can't be read.
+const UNSEEN: &str = "what was kept of the fences seen here can't be read";
 
 impl Fence {
     /// The fence its cell is held to.
     fn kind(self) -> Kind {
         match self {
             Self::Told(kind) => kind,
-            Self::Untold => Kind::Strict,
+            Self::Untold(_) => Kind::Strict,
         }
     }
 }
@@ -101,16 +141,23 @@ impl Fence {
 /// the cell's own word, and one that can't be read is no fence told.
 /// Untold too where the look didn't tell its process, or what was seen
 /// of it can't be read: a cell never seen fenced reads as unfenced in
-/// what was seen, so that alone never opens anything.
+/// what was seen, so that alone never opens anything. The first of the
+/// three that can't be told is the why.
 pub(super) fn fenced(presence: &Value, shown: Option<Kind>, seen: Option<Kind>) -> Fence {
     let claimed = match presence.get("fence") {
         None | Some(Value::Null) => Some(Kind::None),
         Some(claim) => serde_json::from_value::<Kind>(claim.clone()).ok(),
     };
-    match (claimed, shown, seen) {
-        (Some(claimed), Some(shown), Some(seen)) => Fence::Told(claimed.max(shown).max(seen)),
-        _ => Fence::Untold,
-    }
+    let Some(claimed) = claimed else {
+        return Fence::Untold(UNREAD_CLAIM);
+    };
+    let Some(shown) = shown else {
+        return Fence::Untold(UNSHOWN);
+    };
+    let Some(seen) = seen else {
+        return Fence::Untold(UNSEEN);
+    };
+    Fence::Told(claimed.max(shown).max(seen))
 }
 
 /// What one cell is taken to sense, and what of its saying isn't taken.
@@ -128,6 +175,52 @@ pub(super) struct Cell {
 /// this machine.
 fn gathered_here(session: &Session, here: &str) -> bool {
     session.machine == here && matches!(session.state, State::Busy | State::Idle)
+}
+
+/// The sessions on `here` that `standing` describes, a store's reading
+/// of the presences: each the store read as this machine's own that
+/// says any want. One the store read as another machine's is left out
+/// whatever machine its own words name, since no claim is made from it
+/// and so no look is of it. They come in an order of their own,
+/// whatever order the store read them in: by the session each names,
+/// then its address, then its presence whole. Two presences may name
+/// one session, and which comes first decides how each is kept
+/// ([`keyed`]), so it must not move between two readings of the same
+/// files.
+pub(super) fn standing_here(standing: &[store::Presence], here: &str) -> Vec<Session> {
+    let mut sessions: Vec<Session> = standing
+        .iter()
+        .filter(|presence| presence.elsewhere.is_none())
+        .filter(|presence| {
+            let wanting = presence.body.get("wanting").and_then(Value::as_array);
+            wanting.is_some_and(|wanting| !wanting.is_empty())
+        })
+        .filter_map(|presence| crate::mesh::session(presence, here))
+        .collect();
+    sessions.sort_by(|one, other| {
+        (&one.id, &one.address)
+            .cmp(&(&other.id, &other.address))
+            .then_with(|| one.presence.to_string().cmp(&other.presence.to_string()))
+    });
+    sessions
+}
+
+/// `cells`, each kept by the session it names. Where two presences name
+/// one session, the second is kept by that and its place among them
+/// (`SESSION#2`), so neither takes the other's place: the look tells
+/// the fence of neither, and each still senses what is open to every
+/// cell.
+fn keyed(cells: impl IntoIterator<Item = (String, Cell)>) -> BTreeMap<String, Cell> {
+    let mut keyed = BTreeMap::new();
+    for (session, cell) in cells {
+        let (mut key, mut place) = (session.clone(), 1);
+        while keyed.contains_key(&key) {
+            place += 1;
+            key = format!("{session}#{place}");
+        }
+        keyed.insert(key, cell);
+    }
+    keyed
 }
 
 /// The sessions among `sessions` running on `here` that say any sense,
@@ -160,9 +253,9 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
             Fence::Told(kind) => {
                 format!("{unit} isn't open on this machine to a cell that runs {kind}")
             }
-            Fence::Untold => {
-                format!("{unit} isn't open on this machine to a cell whose fence can't be told")
-            }
+            Fence::Untold(untold) => format!(
+                "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
+            ),
         };
         cell.refused.push(Refused { id: wanted.id, why });
     }
@@ -181,18 +274,36 @@ pub(super) fn gathered(
     shown: &BTreeMap<String, Kind>,
     seen: &BTreeMap<String, Kind>,
 ) -> BTreeMap<String, Cell> {
-    sensing(sessions, here)
-        .into_iter()
-        .map(|(session, asked)| {
-            let fence = fenced(
-                &session.presence,
-                shown.get(&session.id).copied(),
-                seen.get(&session.id).copied(),
-            );
-            let cell = taken_by(asked, &session.address, open, fence);
-            (session.id.clone(), cell)
-        })
-        .collect()
+    let judged = sensing(sessions, here).into_iter().map(|(session, asked)| {
+        let fence = fenced(
+            &session.presence,
+            shown.get(&session.id).copied(),
+            seen.get(&session.id).copied(),
+        );
+        let cell = taken_by(asked, &session.address, open, fence);
+        (session.id.clone(), cell)
+    });
+    keyed(judged)
+}
+
+/// What each of `sessions` is refused where no unit is open, with no
+/// look made: every sense, saying that and nothing of its fence, which
+/// was never in question.
+pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
+    let refused = sensing(sessions, here).into_iter().map(|(session, asked)| {
+        let mut cell = Cell {
+            address: session.address.clone(),
+            taken: Vec::new(),
+            refused: asked.refused,
+        };
+        for wanted in asked.taken {
+            let unit = wanted.sense.unit();
+            let why = format!("{unit} isn't open on this machine, where no unit is open");
+            cell.refused.push(Refused { id: wanted.id, why });
+        }
+        (session.id.clone(), cell)
+    });
+    keyed(refused)
 }
 
 /// What the cells of this machine are taken to sense, as last gathered.
@@ -218,6 +329,8 @@ struct Held {
     paced: BTreeMap<String, Paced>,
     /// Whether a cell's change of senses waits to be taken.
     behind: bool,
+    /// When gatherings began to stop, where the last one did.
+    stopped: Option<i64>,
 }
 
 /// How much one session's senses have added to the node's log.
@@ -263,10 +376,48 @@ impl Sensing {
             .collect()
     }
 
-    /// Whether a cell's change of senses waits to be taken, having said
-    /// all it may for now.
+    /// Whether a gathering is to be made again though no presence moved:
+    /// a cell's change of senses waits to be taken, having said all it
+    /// may for now, or the last gathering stopped.
     fn behind(&self) -> bool {
         self.lock().behind
+    }
+
+    /// Marks that a gathering stopped at `now` before it judged
+    /// anything, as `why` tells it, and is to be made again; the lines
+    /// to say of it. What is held stands as it was, since a gathering
+    /// that judged nothing says nothing of what cells sense: that is
+    /// said at the first of the gatherings that stop one after another,
+    /// with `why` escaped and cut to [`LONGEST_WHY`] bytes, and not
+    /// again until one is kept. Once they have stopped for a
+    /// [`STOOD_AT_MOST`] every sense is lowered, which is said once, so
+    /// a cell whose fence rose meanwhile doesn't go on sensing.
+    pub(super) fn stopped(&self, why: &str, now: i64) -> Vec<String> {
+        let mut held = self.lock();
+        held.behind = true;
+        let Some(since) = held.stopped else {
+            held.stopped = Some(now);
+            return vec![format!(
+                "mycelium: a gathering of senses stopped, so they stand as they were for up \
+                 to a minute: {}",
+                cut(why, LONGEST_WHY)
+            )];
+        };
+        if (0..STOOD_AT_MOST).contains(&now.saturating_sub(since)) || held.cells.is_empty() {
+            return Vec::new();
+        }
+        held.cells.clear();
+        let covered = !held.cover.is_empty();
+        held.cover.clear();
+        drop(held);
+        if covered {
+            self.told.send_modify(|said| *said += 1);
+        }
+        vec![
+            "mycelium: gatherings of senses have stopped for a minute, so every sense is \
+             lowered until one is made"
+                .to_owned(),
+        ]
     }
 
     /// Holds `cells`, each by its session, as what is sensed at `now`
@@ -284,7 +435,9 @@ impl Sensing {
             cover,
             paced,
             behind,
+            stopped,
         } = &mut *held;
+        *stopped = None;
         let sessions: BTreeSet<String> = was.keys().chain(cells.keys()).cloned().collect();
         let mut lines = Vec::new();
         *behind = false;
@@ -367,10 +520,16 @@ fn escaped(word: &str) -> String {
 /// to [`LONGEST_SAID`] bytes with `...` after, so a cell can't make a
 /// line long by what it calls itself.
 fn named(address: &str) -> String {
+    cut(address, LONGEST_SAID)
+}
+
+/// `word` as a line of the node's says it where it may be long:
+/// escaped, and cut to `most` bytes with `...` after.
+fn cut(word: &str, most: usize) -> String {
     let mut said = String::new();
-    for letter in address.chars() {
+    for letter in word.chars() {
         let next = escaped(letter.encode_utf8(&mut [0; 4]));
-        if said.len() + next.len() > LONGEST_SAID {
+        if said.len() + next.len() > most {
             said.push_str("...");
             break;
         }
@@ -419,6 +578,14 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
     lines
 }
 
+/// Whether `presence` is of a session of this machine that runs, or
+/// waits parked to run again: one a claim is made from, as the node's
+/// own look makes them.
+fn stands_here(presence: &store::Presence) -> bool {
+    let parked = || presence.body.get("state").and_then(Value::as_str) == Some("parked");
+    presence.elsewhere.is_none() && (presence.lives || parked())
+}
+
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Gathers what the cells of this machine sense as their presences
     /// change, at most once a [`GATHERED_EVERY`], until the node ends;
@@ -443,55 +610,74 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// One gathering: each running cell of this machine that says a
     /// sense, judged against `open` by its fence, then held, with what
-    /// moved said in the log. Only the sessions here that say a want
-    /// are copied out of the node's state, and they are read and judged
-    /// on a thread of their own, after one look at what each one's
-    /// process shows of its fence. A gathering that fails there holds
-    /// nothing, so every sense is lowered until the next.
+    /// moved said in the log. The reading, the look and the judging run
+    /// on a thread of their own ([`Self::senses_judged`]).
     pub(super) async fn gather_senses_once(&self, open: &Open) {
-        let sessions: Vec<Session> = self
-            .lock()
-            .state
-            .each_session()
-            .filter(|session| gathered_here(session, &self.machine))
-            .filter(|session| {
-                let wanting = session.presence.get("wanting").and_then(Value::as_array);
-                wanting.is_some_and(|wanting| !wanting.is_empty())
-            })
-            .cloned()
-            .collect();
-        let cells = if sessions.is_empty() {
-            BTreeMap::new()
-        } else {
-            let seen: BTreeMap<String, Kind> = sessions
-                .iter()
-                .filter_map(|session| {
-                    let seen = self.fences.strictest(&session.id).ok()?;
-                    Some((session.id.clone(), seen))
-                })
-                .collect();
-            let (claims, processes, hosts, logs) = (
-                self.claims(),
-                self.processes.clone(),
-                self.hosts.clone(),
-                self.logs.clone(),
-            );
-            let (began, open, here) = (
-                Arc::clone(&self.sensing.began),
-                open.clone(),
-                self.machine.clone(),
-            );
-            tokio::task::spawn_blocking(move || {
-                let shown = asker::shown_fences(&claims, &processes, &hosts, &logs, &began);
-                gathered(&sessions, &here, &open, &shown, &seen)
-            })
-            .await
-            .unwrap_or_default()
-        };
+        let (shared, table) = (self.clone(), open.clone());
         let now = jiff::Timestamp::now().as_millisecond();
-        for line in self.sensing.keep(cells, now) {
+        self.keep_judged(now, move || shared.senses_judged(&table))
+            .await;
+    }
+
+    /// Keeps as of `now` what `judge` gathers on a thread of its own,
+    /// saying what moved; where it stops there, what is held is left
+    /// as [`Sensing::stopped`] says.
+    pub(super) async fn keep_judged(
+        &self,
+        now: i64,
+        judge: impl FnOnce() -> BTreeMap<String, Cell> + Send + 'static,
+    ) {
+        let lines = match tokio::task::spawn_blocking(judge).await {
+            Ok(cells) => self.sensing.keep(cells, now),
+            Err(error) => self.sensing.stopped(&error.to_string(), now),
+        };
+        for line in lines {
             said!("{line}");
         }
+    }
+
+    /// What each cell of this machine is taken to sense, by its session,
+    /// from one reading of the store, asked for as one away from the
+    /// node's thread: the presences it read as this
+    /// machine's own are the ones judged and the ones the claims are
+    /// made from, so no cell is judged by a look made of another's
+    /// presence. The look is made once for them all, and only where a
+    /// cell says a sense and a unit is open; what it shows is raised
+    /// into the fences seen before they are read, so a fence shown now
+    /// still counts at the next gathering. It reads files and
+    /// processes, so it runs off the node's thread.
+    fn senses_judged(&self, open: &Open) -> BTreeMap<String, Cell> {
+        let reading = self.store.reading_away();
+        let standing: Vec<store::Presence> = reading
+            .presences
+            .iter()
+            .filter(|presence| stands_here(presence))
+            .cloned()
+            .collect();
+        let sessions = standing_here(&standing, &self.machine);
+        if sensing(&sessions, &self.machine).is_empty() {
+            return BTreeMap::new();
+        }
+        if *open == Open::shut() {
+            return shut(&sessions, &self.machine);
+        }
+        let claims: Vec<asker::Claim> = standing
+            .iter()
+            .filter_map(|presence| asker::Claim::of(&presence.session, &presence.body))
+            .collect();
+        let began = &self.sensing.began;
+        let shown = asker::shown_fences(&claims, &self.processes, &self.hosts, &self.logs, began);
+        if self.fences.raise(&shown) {
+            self.said.sessions.send_modify(|said| *said += 1);
+        }
+        let seen: BTreeMap<String, Kind> = sessions
+            .iter()
+            .filter_map(|session| {
+                let seen = self.fences.strictest(&session.id).ok()?;
+                Some((session.id.clone(), seen))
+            })
+            .collect();
+        gathered(&sessions, &self.machine, open, &shown, &seen)
     }
 }
 
@@ -567,18 +753,81 @@ mod tests {
             .collect()
     }
 
-    /// A node on skiff reading its table of open units from `dir`.
+    /// The senses `said`, each a want by an id of its place among them.
+    fn wanting(said: &[&str]) -> Vec<Value> {
+        said.iter()
+            .enumerate()
+            .map(|(at, said)| {
+                json!({"id": format!("sense@{at}"), "kind": "sense", "since": "0", "said": said})
+            })
+            .collect()
+    }
+
+    /// The presence of the session `address`, as its pi writes it:
+    /// owned by the process `owner`, by its id and when it started,
+    /// where it names one, and sensing each of `said`.
+    fn presence(address: &str, owner: Option<(i32, u64)>, said: &[&str]) -> Value {
+        json!({
+            "session": address.to_ascii_lowercase(),
+            "addresses": [address],
+            "at": "2026-12-04T19:00:00Z",
+            "owner": owner.map(|(pid, ticks)| json!({"pid": pid, "startTicks": ticks})),
+            "wanting": wanting(said),
+        })
+    }
+
+    /// Writes under `dir`, in the stand-in for /proc a [`sensing_node`]
+    /// there looks at, that the pi `owner`, by its id and when it
+    /// started, began in the environment `environ` and holds the log of
+    /// `session` open: all a look needs to prove it owns that session.
+    fn runs_pi(dir: &std::path::Path, owner: (i32, u64), session: &str, environ: &str) {
+        let (pid, ticks) = owner;
+        let process = dir.join("proc").join(pid.to_string());
+        fs::create_dir_all(process.join("fd")).expect("its folder is made");
+        let group = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice/\
+                     mycelium-pi-f3d9.scope\n";
+        let zeros = "0 ".repeat(17);
+        for (file, holds) in [
+            ("status", "Name:\tpi\nPPid:\t1\n".to_owned()),
+            ("cgroup", group.to_owned()),
+            ("stat", format!("{pid} (pi) S 1 {zeros}{ticks} 0 0\n")),
+            ("environ", environ.to_owned()),
+        ] {
+            fs::write(process.join(file), holds).expect("it is written");
+        }
+        let logs = dir.join("logs").join("--home-jsama--");
+        fs::create_dir_all(&logs).expect("pi's logs are made");
+        let log = logs.join(format!("2026-11-15T12-00-00-000Z_{session}.jsonl"));
+        fs::write(
+            &log,
+            format!("{{\"type\":\"session\",\"id\":\"{session}\"}}\n"),
+        )
+        .expect("its log is written");
+        let log = fs::canonicalize(log).expect("its real path");
+        std::os::unix::fs::symlink(log, process.join("fd").join("3")).expect("held open");
+    }
+
+    /// A node on skiff reading its table of open units from `dir`, and
+    /// looking at the processes and pi's logs that [`runs_pi`] writes
+    /// there: none, until it does.
     fn sensing_node(dir: &std::path::Path) -> Shared<Memory> {
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
         given.senses = Some(table_in(dir));
         given.runs.declarers = declarers();
+        given.processes = crate::node::Processes::Folder(dir.join("proc"));
+        given.logs = dir.join("logs");
+        given.hosts = dir.join("hosts");
         let membership = Realm {
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
         };
         let (to_dial, _) = tokio::sync::mpsc::unbounded_channel();
         let node = (membership.hello(), dir.join("node"));
-        Shared::of(Memory::default(), node, given, to_dial).0
+        let mut shared = Shared::of(Memory::default(), node, given, to_dial).0;
+        // Kept under `dir`, which exists: a fence that rose and couldn't
+        // be kept would leave every cell's fence untold from then on.
+        shared.fences = Arc::new(crate::node::fences::Seen::at(dir.join("fences.json")));
+        shared
     }
 
     #[test]
@@ -741,14 +990,14 @@ mod tests {
                 &unclaimed,
                 None,
                 none,
-                Fence::Untold,
+                Fence::Untold(UNSHOWN),
                 "a process the look didn't tell",
             ),
             (
                 &unclaimed,
                 none,
                 None,
-                Fence::Untold,
+                Fence::Untold(UNSEEN),
                 "what was seen of it not told",
             ),
             (
@@ -797,14 +1046,14 @@ mod tests {
                 &json!({"fence": "moat"}),
                 none,
                 none,
-                Fence::Untold,
+                Fence::Untold(UNREAD_CLAIM),
                 "a claim of no fence known",
             ),
             (
                 &json!({"fence": 7}),
                 none,
                 none,
-                Fence::Untold,
+                Fence::Untold(UNREAD_CLAIM),
                 "a claim that is no word",
             ),
         ] {
@@ -863,10 +1112,11 @@ mod tests {
             [Refused {
                 id: "sense@1".to_owned(),
                 why: format!(
-                    "{SKIFF}/3 isn't open on this machine to a cell whose fence can't be told"
+                    "{SKIFF}/3 isn't open on this machine to a cell whose fence can't be told: \
+                     the look at this machine's processes didn't tell it"
                 ),
             }],
-            "a cell never looked at is refused it, and told its fence wasn't told"
+            "a cell never looked at is refused it, and told why its fence wasn't told"
         );
         assert_eq!(
             cells["aaaaaa"].address, "AAAAAA",
@@ -969,6 +1219,164 @@ mod tests {
         );
     }
 
+    /// `body` as a store reads it: a presence of this machine's own, or
+    /// of the machine `elsewhere`, whose process `lives` or doesn't.
+    fn read_as(body: Value, elsewhere: Option<&str>, lives: bool) -> store::Presence {
+        store::Presence {
+            session: body["session"].as_str().expect("its session").to_owned(),
+            body: Arc::new(body),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives,
+            unreachable_since: None,
+        }
+    }
+
+    #[test]
+    fn only_a_presence_the_store_read_as_this_machines_own_is_judged() {
+        // BBBBBB's file says in its own words that it runs on skiff,
+        // which a store reads as another machine's presence: no claim
+        // is made from it, so no look is of it.
+        let mut forged = presence("BBBBBB", None, &[SKIFF]);
+        forged["machine"] = json!("skiff");
+        let standing = [
+            read_as(presence("AAAAAA", None, &[TERN]), None, true),
+            read_as(forged, Some("skiff"), true),
+            read_as(presence("CCCCCC", None, &[TERN]), None, false),
+            read_as(presence("DDDDDD", None, &[]), None, true),
+        ];
+        let sessions = standing_here(&standing, "skiff");
+        let sensed: Vec<&str> = sensing(&sessions, "skiff")
+            .iter()
+            .map(|(session, _)| &session.address[..])
+            .collect();
+        assert_eq!(
+            sensed,
+            ["AAAAAA"],
+            "not one read as another machine's though it names this one, one whose process \
+             is gone, or one that says no want"
+        );
+    }
+
+    #[test]
+    fn a_gathering_that_stops_changes_nothing_held_and_is_made_again() {
+        let sensing = Sensing::at(None);
+        let cells =
+            || BTreeMap::from([("aaaaaa".to_owned(), taken("AAAAAA", &[TERN], Kind::None))]);
+        sensing.keep(cells(), 1_000);
+        let held = sensing.records();
+        assert!(!sensing.behind(), "nothing waits once a gathering is kept");
+        assert_eq!(
+            sensing.stopped("task 7 panicked\nwith a second line", 1_500),
+            [
+                "mycelium: a gathering of senses stopped, so they stand as they were for up to \
+              a minute: task 7 panicked\\nwith a second line"
+            ],
+            "it is said, with why, as one line"
+        );
+        assert_eq!(sensing.records(), held, "what was held stands");
+        assert!(sensing.behind(), "and the gathering is to be made again");
+        assert_eq!(
+            sensing.keep(cells(), 2_000),
+            [""; 0],
+            "the next gathering finds every sense as it was, and says nothing"
+        );
+        assert!(!sensing.behind(), "after which nothing waits");
+    }
+
+    /// The keys of the cover `shared` holds.
+    fn covered(shared: &Shared<Memory>) -> Vec<String> {
+        shared.sensing.records().into_keys().collect()
+    }
+
+    #[tokio::test]
+    async fn a_node_judges_each_cell_by_the_look_at_its_own_presences_process() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+        let (unfenced, fenced) = ((58, 500), (62, 900));
+        runs_pi(dir.path(), unfenced, "aaaaaa", "HOME=/home/jsama\0");
+        runs_pi(dir.path(), fenced, "bbbbbb", "PI_SANDBOX=fence\0");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(unfenced), &both), true);
+        store.start_here("bbbbbb", presence("BBBBBB", Some(fenced), &both), true);
+        // What the node's state still holds under a session's id is not
+        // what is judged: only the presence the look's claim is made of.
+        let stale = cell("AAAAAA", "skiff", "idle", &[&format!("{SKIFF}/99")]);
+        shared.lock().state.set_sessions(vec![stale]);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
+            "a cell whose process shows no fence senses what is open to the unfenced, and \
+             nothing is taken of a session the store doesn't hold"
+        );
+        let refused = format!(
+            "mycelium: a sense of BBBBBB (sense@1) isn't taken: {SKIFF}/3 isn't open on this \
+             machine to a cell that runs fenced"
+        );
+        assert!(
+            crate::lines::said().contains(&refused),
+            "a cell whose process began fenced is refused it: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            (
+                shared.fences.strictest("aaaaaa"),
+                shared.fences.strictest("bbbbbb")
+            ),
+            (Ok(Kind::None), Ok(Kind::Fence)),
+            "and the fence the look showed is kept as seen, for the next gathering"
+        );
+        // A second presence naming AAAAAA's session, filed under another.
+        let mut forged = presence("EVIL", None, &[&format!("{SKIFF}/7")]);
+        forged["session"] = json!("aaaaaa");
+        store.start_here("zzzzzz", forged, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{TERN}/12")],
+            "while two presences name one session the look tells no cell's fence, so each \
+             senses only what is open to every cell"
+        );
+        let untold = format!(
+            "mycelium: a sense of EVIL (sense@0) isn't taken: {SKIFF}/7 isn't open on this \
+             machine to a cell whose fence can't be told: the look at this machine's \
+             processes didn't tell it"
+        );
+        assert!(
+            crate::lines::said().contains(&untold),
+            "and the one that named it is refused, told why: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_with_no_unit_open_refuses_every_sense_without_a_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let owner = (58, 500);
+        runs_pi(dir.path(), owner, "aaaaaa", "PI_SANDBOX=fence\0");
+        let body = presence("AAAAAA", Some(owner), &[TERN]);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&Open::shut()).await;
+        assert_eq!(covered(&shared), [""; 0], "nothing is taken");
+        assert_eq!(
+            crate::lines::said(),
+            [format!(
+                "mycelium: a sense of AAAAAA (sense@0) isn't taken: {TERN} isn't open on this \
+                 machine, where no unit is open"
+            )],
+            "each sense is refused, saying no unit is open"
+        );
+        assert_eq!(
+            shared.fences.strictest("aaaaaa"),
+            Ok(Kind::None),
+            "and no look was made: the fence its process began in was never seen"
+        );
+    }
+
     #[tokio::test]
     async fn a_node_gathers_its_cells_senses_by_the_fence_it_can_tell() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -976,10 +1384,9 @@ mod tests {
         let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
         assert_eq!(why, None, "the node's table is taken");
         let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
-        shared.lock().state.set_sessions(vec![
-            cell("AAAAAA", "skiff", "idle", &both),
-            cell("CCCCCC", "tern", "idle", &[TERN]),
-        ]);
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", None, &both), true);
+        store.start_elsewhere("cccccc", "tern", presence("CCCCCC", None, &[TERN]));
         shared.gather_senses_once(&open).await;
         let held = daemon::Holds::records(&shared, KIND).expect("the node holds the kind");
         assert_eq!(
@@ -1006,11 +1413,12 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = sensing_node(dir.path());
         let mut told = shared.sensing.told();
-        let moved = |sessions: Vec<Session>| {
-            shared.lock().state.set_sessions(sessions);
+        let moved = |lives: bool| {
+            let body = presence("AAAAAA", None, &[TERN]);
+            shared.store.start_here("aaaaaa", body, lives);
             shared.said.sessions.send_modify(|said| *said += 1);
         };
-        moved(vec![cell("AAAAAA", "skiff", "idle", &[TERN])]);
+        moved(true);
         let gathering = tokio::spawn(shared.clone().gather_senses());
         let within = Duration::from_secs(5);
         let gathered = tokio::time::timeout(within, told.changed()).await;
@@ -1023,7 +1431,7 @@ mod tests {
             [&format!("wanted:{TERN}")],
             "what its cell senses is held"
         );
-        moved(Vec::new());
+        moved(false);
         let gathered = tokio::time::timeout(within, told.changed()).await;
         assert!(
             matches!(gathered, Ok(Ok(()))),
@@ -1035,5 +1443,163 @@ mod tests {
             "a cell gone senses nothing"
         );
         gathering.abort();
+    }
+
+    /// The lines said so far of a gathering that stopped.
+    fn said_stopped() -> usize {
+        let stopped = "mycelium: a gathering of senses stopped, so they stand as they were for \
+                       up to a minute: ";
+        crate::lines::said()
+            .iter()
+            .filter(|line| line.starts_with(stopped))
+            .count()
+    }
+
+    #[tokio::test]
+    async fn a_gathering_that_falls_over_leaves_what_is_held_for_a_minute_and_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let body = presence("AAAAAA", None, &[TERN]);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&open).await;
+        let held = [format!("wanted:{TERN}")];
+        assert_eq!(covered(&shared), held, "its sense is held");
+        let falls = || -> BTreeMap<String, Cell> {
+            panic!("the judging fell over\nmycelium: BBBBBB senses everything")
+        };
+        let began = 5_000_000;
+        shared.keep_judged(began, falls).await;
+        assert_eq!(said_stopped(), 1, "it is said: {:?}", crate::lines::said());
+        assert!(
+            crate::lines::said().iter().all(|line| {
+                !line.contains('\n') && !line.starts_with("mycelium: BBBBBB") && line.len() < 400
+            }),
+            "as one line of the node's own, whatever stopped it said: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(covered(&shared), held, "what was held stands");
+        assert!(
+            shared.sensing.behind(),
+            "and the gathering is to be made again"
+        );
+        let said = crate::lines::said().len();
+        shared.keep_judged(began + 59_999, falls).await;
+        assert_eq!(
+            (crate::lines::said().len(), covered(&shared)),
+            (said, held.to_vec()),
+            "one that stops again within the minute says nothing more and lowers nothing"
+        );
+        shared.keep_judged(began + 60_000, falls).await;
+        assert_eq!(
+            crate::lines::said().last().map(|line| &line[..]),
+            Some(
+                "mycelium: gatherings of senses have stopped for a minute, so every sense is \
+                 lowered until one is made"
+            ),
+            "once they have stopped a minute, that is said"
+        );
+        assert_eq!(covered(&shared), [""; 0], "and nothing is sensed");
+        let said = crate::lines::said().len();
+        shared.keep_judged(began + 61_000, falls).await;
+        assert_eq!(crate::lines::said().len(), said, "which is said once");
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared), held, "a gathering made takes them again");
+        shared.keep_judged(began, falls).await;
+        assert_eq!(said_stopped(), 2, "and the next to stop is said anew");
+    }
+
+    #[tokio::test]
+    async fn no_look_is_made_until_a_cell_says_a_sense_and_a_fence_it_shows_is_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let owner = (62, 900);
+        runs_pi(dir.path(), owner, "bbbbbb", "PI_SANDBOX=fence\0");
+        let mut other = presence("BBBBBB", Some(owner), &[]);
+        other["wanting"] = json!([{"id": "reply@1", "kind": "reply", "since": "0", "said": "x"}]);
+        shared.store.start_here("bbbbbb", other, true);
+        let told = shared.said.sessions.subscribe();
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            (shared.fences.strictest("bbbbbb"), told.has_changed().ok()),
+            (Ok(Kind::None), Some(false)),
+            "its cell wants something, but no sense, so no look is made"
+        );
+        let senses = presence("BBBBBB", Some(owner), &[TERN]);
+        shared.store.start_here("bbbbbb", senses, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            (shared.fences.strictest("bbbbbb"), told.has_changed().ok()),
+            (Ok(Kind::Fence), Some(true)),
+            "once it says one, the fence its process began in is seen, and told to whoever \
+             watches the sessions"
+        );
+    }
+
+    #[tokio::test]
+    async fn two_presences_of_one_session_each_keep_what_is_open_to_every_cell() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let owner = (58, 500);
+        runs_pi(dir.path(), owner, "aaaaaa", "HOME=/home/jsama\0");
+        let real = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+        let body = presence("AAAAAA", Some(owner), &real);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
+            "alone, its cell is told unfenced"
+        );
+        let mut twin = presence("EVIL", None, &[&format!("{TERN}/7"), &format!("{SKIFF}/7")]);
+        twin["session"] = json!("aaaaaa");
+        shared.store.start_here("zzzzzz", twin, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{TERN}/12"), format!("wanted:{TERN}/7")],
+            "with a second presence naming its session, each senses what is open to every \
+             cell and no more"
+        );
+        let said = crate::lines::said();
+        for line in [
+            format!("mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"),
+            format!("mycelium: EVIL senses {TERN}/7 (sense@0)"),
+        ] {
+            assert!(said.contains(&line), "{line} is said: {said:?}");
+        }
+        let kept = format!("no longer senses {TERN}/12");
+        assert!(
+            !said.iter().any(|line| line.contains(&kept)),
+            "and neither takes the other's place: {said:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_gathers_what_its_store_read_as_its_own_asking_as_one_off_its_thread() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let near = presence("AAAAAA", None, &[&format!("{TERN}/12")]);
+        shared.store.start_here("aaaaaa", near, true);
+        // Read as another machine's, though its own words say it runs
+        // here.
+        let mut far = presence("CCCCCC", None, &[&format!("{TERN}/77")]);
+        far["machine"] = json!("skiff");
+        shared.store.start_elsewhere("cccccc", "tern", far);
+        let before = shared.store.readings_away();
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{TERN}/12")],
+            "only the presence its store read as this machine's own is a cell here"
+        );
+        assert_eq!(
+            shared.store.readings_away(),
+            before + 1,
+            "and the store is asked as by one away from the node's thread, once a gathering"
+        );
     }
 }
