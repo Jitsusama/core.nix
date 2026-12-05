@@ -1645,9 +1645,14 @@ const fn heard_ahead(frame: &Frame) -> bool {
 /// up, every ten minutes after and within a minute of a cut
 /// ([`hands`]), so where shares take minutes one stands behind a kept
 /// run as a matter of course, and it held every steer behind it as
-/// the carries had. Hearing it gives this machine's node the lend,
-/// of which a run reads nothing, and each is heard in the order it
-/// was handed.
+/// the carries had. Hearing it gives this machine's node the lend
+/// and the feeds handed with it, or takes both back, and hearing a
+/// run only hands the run on: a lend handed behind a run was ever
+/// taken as the run ran, so a run said before one has no claim on
+/// what it leaves or takes away. Each is heard in the order it was
+/// handed. Only the run is passed: a lend handed behind anything else
+/// that waits, a start, a carry or a take among them, waits the
+/// shares out with it, one taken back as much as one given.
 ///
 /// Every other ask follows the run, and nothing passes a run that
 /// doesn't pass the shares before it. What stops it must find it
@@ -1655,8 +1660,10 @@ const fn heard_ahead(frame: &Frame) -> bool {
 /// A take, an end and a lend pass the shares said before them where
 /// no run is kept there ([`heard_ahead`]). Behind one kept they wait
 /// those shares out with it, and so does what is said after them, a
-/// person's end among them: each is asked as a run is, and whether
-/// its asker meant it to follow the run can't be told here.
+/// person's end among them: a take and an end are asked as a run is,
+/// and whether their asker meant them to follow the run can't be told
+/// here. A lend reads nothing a run leaves and waits all the same:
+/// it is left as it was, its case not weighed.
 const fn passes_a_run(frame: &Frame) -> bool {
     jumps_shares(frame)
         || matches!(
