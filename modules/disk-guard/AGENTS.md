@@ -448,8 +448,11 @@ or launchd, and [`home.nix`][2] the account's.
   at a mebibyte a second or more, with a file open on that disk: it and its
   descendants move into a scope of their own, which is frozen. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
-  writer just moved in settles, and one left running in its own scope is
-  frozen there at a later look. Never the guard,
+  writer just moved in settles. A freeze given up on is thawed, so the
+  writer isn't left stopped with nothing saying so, and a minute on, the
+  writer it left in its scope is frozen there, by its pid and start. Any
+  other writer in a scope of the guard's was frozen and thawed, and is left
+  alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk
   is no longer nearly full, or by `disk-guard thaw`, after which it's never frozen
   again.

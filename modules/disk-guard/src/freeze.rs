@@ -10,6 +10,8 @@ pub fn unit_for(pid: u32) -> String {
 /// stand-in for one.
 pub trait Freeze {
     fn freeze(&mut self, unit: &str, pids: &[u32], description: &str) -> Result<(), String>;
+    /// Freezes `unit` where it stands, a scope a failed freeze left.
+    fn freeze_in_place(&mut self, unit: &str) -> Result<(), String>;
     fn thaw(&mut self, unit: &str) -> Result<(), String>;
     fn frozen(&mut self, unit: &str) -> Result<bool, String>;
 }

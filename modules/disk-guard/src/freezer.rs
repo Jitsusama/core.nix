@@ -21,14 +21,24 @@ pub const PATTERN: &str = "disk-guard-freeze-*.scope";
 /// How long a new scope may take to start before it's frozen.
 const STARTING: Duration = Duration::from_secs(2);
 
-/// How many times a freeze is asked for before the guard gives up until its
-/// next look. systemd cancels a freeze when the scope's cgroup events read
-/// not yet frozen while it freezes, which a writer just moved in can bring:
-/// in a VM it said "Unit now thawed" 4 ms after the scope started, while
-/// the kernel went on to freeze it, and since systemd then heeds no freezer
-/// event it didn't start, it called the scope running from there on. Asked
-/// again it reads the kernel's state first, answering at once when frozen.
+/// How many times a freeze systemd cancels is asked for before the guard
+/// gives up until a later look. systemd cancels a freeze when the scope's
+/// cgroup events read not yet frozen while it freezes, which a writer just
+/// moved in can bring: in a VM it said "Unit now thawed" 4 ms after the
+/// scope started, while the kernel went on to freeze it, and since systemd
+/// then heeds no freezer event it didn't start, it called the scope running
+/// from there on. Asked again it reads the kernel's state first, answering
+/// at once when frozen. Any other failure is final for the look, as asking
+/// again would only stall the guard's loop on a critically full disk.
 const FREEZE_TRIES: u32 = 3;
+
+/// What systemd answers a freeze it cancelled with.
+const FREEZE_CANCELLED: &str = "org.freedesktop.systemd1.FreezeCancelled";
+
+/// Whether `error` is systemd cancelling a freeze.
+fn cancelled(error: &zbus::Error) -> bool {
+    matches!(error, zbus::Error::MethodError(name, ..) if name.as_str() == FREEZE_CANCELLED)
+}
 
 /// A unit as `ListUnitsByPatterns` lists it.
 type Listed = (
@@ -57,6 +67,10 @@ pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Vec<String>> {
 impl Freeze for Freezer {
     fn freeze(&mut self, unit: &str, pids: &[u32], description: &str) -> Result<(), String> {
         Freezer::freeze(self, unit, pids, description).map_err(|error| error.to_string())
+    }
+
+    fn freeze_in_place(&mut self, unit: &str) -> Result<(), String> {
+        Freezer::freeze_in_place(self, unit).map_err(|error| error.to_string())
     }
 
     fn thaw(&mut self, unit: &str) -> Result<(), String> {
@@ -97,6 +111,10 @@ impl Freeze for Session {
         self.with(|freezer| freezer.freeze(unit, pids, description))
     }
 
+    fn freeze_in_place(&mut self, unit: &str) -> Result<(), String> {
+        self.with(|freezer| freezer.freeze_in_place(unit))
+    }
+
     fn thaw(&mut self, unit: &str) -> Result<(), String> {
         self.with(|freezer| freezer.thaw(unit))
     }
@@ -116,21 +134,34 @@ impl Freezer {
         Freezer { connection }
     }
 
-    /// Moves `pids` into a new scope named `unit` and freezes it, or freezes
-    /// it in place when a freeze systemd cancelled left it running.
+    /// Moves `pids` into a new scope named `unit` and freezes it.
     pub fn freeze(&self, unit: &str, pids: &[u32], description: &str) -> zbus::Result<()> {
-        let state = self.property(unit, "ActiveState");
-        if !state.is_ok_and(|state| state == "active") {
-            self.start(unit, pids, description)?;
-        }
+        self.start(unit, pids, description)?;
+        self.freeze_in_place(unit)
+    }
+
+    /// Freezes `unit` where it stands, asking again while systemd cancels.
+    /// Given up on, it's thawed: the kernel may finish a freeze systemd
+    /// called cancelled, which would stop the writer with nothing saying so
+    /// and nothing ever thawing it, where running it can be tried again.
+    pub fn freeze_in_place(&self, unit: &str) -> zbus::Result<()> {
         let mut tries = 1;
         loop {
             match self.manager("FreezeUnit", &unit) {
-                Err(_) if tries < FREEZE_TRIES => {
+                Err(error) if cancelled(&error) && tries < FREEZE_TRIES => {
+                    say!("disk-guard: systemd cancelled freezing {unit}, so it's asked again");
                     tries += 1;
                     std::thread::sleep(Duration::from_millis(100));
                 }
-                asked => return asked,
+                Err(error) => {
+                    return match self.thaw(unit) {
+                        Ok(()) => Err(error),
+                        Err(thawing) => Err(zbus::Error::Failure(format!(
+                            "{error}, and thawing it after failed too: {thawing}"
+                        ))),
+                    };
+                }
+                Ok(()) => return Ok(()),
             }
         }
     }

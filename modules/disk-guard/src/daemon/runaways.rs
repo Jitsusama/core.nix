@@ -23,6 +23,11 @@ use std::{fs, io};
 /// disk once critically full: anything slower isn't worth stopping.
 pub(super) const RUNAWAY: f64 = 1024.0 * 1024.0;
 
+/// How long after a failed freeze the writer it left in its scope is tried
+/// again, in seconds: a freeze that keeps failing costs a journal line and
+/// a call to systemd a minute, rather than one at every five-second look.
+const REFREEZE_AFTER: f64 = 60.0;
+
 /// Whether process `pid` has a file open on the filesystem `device`.
 pub(super) fn writes_on(processes: &Path, pid: u32, device: u64) -> bool {
     let Ok(fds) = fs::read_dir(processes.join(pid.to_string()).join("fd")) else {
@@ -78,6 +83,29 @@ pub(super) fn thaw(
     }
     memory.frozen = still;
     Ok(())
+}
+
+/// Whether `writer` may be frozen, and if so whether where it stands: a
+/// writer a failed freeze left in its own scope is, by its pid and start,
+/// while any other in a scope of the guard's was frozen and thawed, so is
+/// left alone, as is anything of a session's, another account's or the
+/// guard's own.
+fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> Option<bool> {
+    let this = (writer.pid, writer.start);
+    let cgroup = writer.cgroup.as_deref()?;
+    let in_place = cgroup.ends_with(&format!("/{}", crate::freeze::unit_for(writer.pid)))
+        && memory
+            .unfrozen
+            .iter()
+            .any(|&(pid, start, at)| (pid, start) == this && wall - at >= REFREEZE_AFTER);
+    let freezable = writer.rate >= RUNAWAY
+        && writer.pid != std::process::id()
+        && !memory.spared.contains(&this)
+        && !memory.frozen.iter().any(|frozen| frozen.pid == writer.pid)
+        && cgroup.starts_with(&format!("/user.slice/user-{me}.slice/user@{me}.service/"))
+        && !cgroup.contains("/session.slice/")
+        && (!cgroup.contains("disk-guard") || in_place);
+    freezable.then_some(in_place)
 }
 
 /// How often the guard looks for an owner that has ended: a tree's last
@@ -228,34 +256,24 @@ impl Guard {
         };
         // SAFETY: geteuid only reads the process's own credentials.
         let me = unsafe { libc::geteuid() };
-        // A process spared is spared while it lives; a pid reused is another.
-        self.memory.spared.retain(|&(pid, start)| {
+        // A process spared, or left by a failed freeze, is remembered while
+        // it lives; a pid reused is another.
+        let alive = |pid: u32, start: u64| {
             samples
                 .iter()
                 .any(|sample| sample.pid == pid && sample.start == start)
-        });
+        };
+        self.memory.spared.retain(|&(pid, start)| alive(pid, start));
+        self.memory
+            .unfrozen
+            .retain(|&(pid, start, _)| alive(pid, start));
         let Some(writer) = self.writers.dominant(WRITING_WINDOW, tick.wall) else {
             return Ok(());
         };
-        let freezable = writer.rate >= RUNAWAY
-            && writer.pid != std::process::id()
-            && !self.memory.spared.contains(&(writer.pid, writer.start))
-            && !self
-                .memory
-                .frozen
-                .iter()
-                .any(|frozen| frozen.pid == writer.pid)
-            && writer.cgroup.as_deref().is_some_and(|cgroup| {
-                // A writer a failed freeze left in a scope of its own, which
-                // nobody thawed as it was never frozen, is frozen in place.
-                let own = format!("/{}", crate::freeze::unit_for(writer.pid));
-                cgroup.starts_with(&format!("/user.slice/user-{me}.slice/user@{me}.service/"))
-                    && !cgroup.contains("/session.slice/")
-                    && (!cgroup.contains("disk-guard") || cgroup.ends_with(&own))
-            });
-        if !freezable {
+        let Some(in_place) = freezable(&writer, &self.memory, me, tick.wall) else {
             return Ok(());
-        }
+        };
+        let unit = crate::freeze::unit_for(writer.pid);
         // A critically full disk whose last pass found nothing left, and that
         // the writer has a file open on.
         let Some((path, band)) = self
@@ -272,7 +290,6 @@ impl Guard {
         else {
             return Ok(());
         };
-        let unit = crate::freeze::unit_for(writer.pid);
         let pids = writers::descendants(&samples, writer.pid);
         let description = format!(
             "{} (pid {}), frozen by disk-guard for filling {}",
@@ -280,7 +297,16 @@ impl Guard {
             writer.pid,
             path.display()
         );
-        let outcome = match freeze.freeze(&unit, &pids, &description) {
+        let asked = if in_place {
+            freeze.freeze_in_place(&unit)
+        } else {
+            freeze.freeze(&unit, &pids, &description)
+        };
+        let this = (writer.pid, writer.start);
+        self.memory
+            .unfrozen
+            .retain(|&(pid, start, _)| (pid, start) != this);
+        let outcome = match asked {
             Ok(()) => {
                 self.memory.frozen.push(Frozen {
                     unit,
@@ -292,7 +318,10 @@ impl Guard {
                 });
                 Outcome::Reclaimed
             }
-            Err(why) => Outcome::Failed(why),
+            Err(why) => {
+                self.memory.unfrozen.push((this.0, this.1, tick.wall));
+                Outcome::Failed(why)
+            }
         };
         self.journal.write(&Line::Action {
             at: tick.wall,
