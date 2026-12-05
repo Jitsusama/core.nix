@@ -40,8 +40,11 @@ struct Opened {
 struct Held {
     messages: BTreeMap<String, Value>,
     presences: BTreeMap<String, Presence>,
-    /// The sessions the node holds a presence of, as the folders keep
-    /// what it wrote of each, whatever is written over one since.
+    /// The sessions the node holds a presence of, whatever is written
+    /// over one since: kept for the node's leases alone, where the
+    /// folders keep what it wrote of each and stand it in a reading
+    /// too, and shared with a store opened apart, where the folders'
+    /// is each opening's own.
     own: BTreeSet<String>,
     /// The presences of sessions elsewhere let go, the latest for each
     /// session and machine kept for good, since memory holds no times to
@@ -549,14 +552,12 @@ impl Held {
     }
 
     /// Whether what is kept of `session` stands for one, as the folders
-    /// judge a file: another machine's, or this machine's living, parked
-    /// or woken.
+    /// judge a file: another machine's, or this machine's living and
+    /// not said ended, parked in this boot, or woken.
     fn stands(&self, session: &str) -> bool {
-        self.presences.get(session).is_some_and(|was| {
-            was.elsewhere.is_some()
-                || was.lives
-                || was.body.get("state").and_then(Value::as_str) == Some("parked")
-        }) || self.woken_here(session)
+        (self.presences.contains_key(session) && !self.ended_here(session))
+            || self.parked_here(session)
+            || self.woken_here(session)
     }
 
     /// Whether `session` is one a pi host here woke whose pi hasn't named
@@ -1095,9 +1096,15 @@ impl Store for Memory {
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
         let mut held = self.held();
         let mine = i64::from(std::process::id());
-        // As the folders judge it: the node holds the session, and what
-        // is kept over its presence is its own, or nothing that reads,
-        // or another's that stands for no session.
+        // As the folders judge it: one the store can't read says
+        // nothing of whose the session is.
+        if held.own.contains(session) && held.unread.contains(session) {
+            let refused = io::Error::from(io::ErrorKind::PermissionDenied);
+            return Err(super::presence_unread(session, &refused));
+        }
+        // The node holds the session, and what is kept over its
+        // presence is its own, or nothing that reads, or another's
+        // that stands for no session.
         let owned = held.own.contains(session)
             && held.presences.get(session).is_none_or(|was| {
                 if was.body.pointer("/owner/pid").and_then(Value::as_i64) == Some(mine) {

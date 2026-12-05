@@ -307,6 +307,17 @@ pub(crate) fn not_the_nodes(session: &str) -> io::Error {
     )
 }
 
+/// The refusal of leases for `session`, whose presence here the store
+/// couldn't open or read for `error`, so that it says nothing of
+/// whose the session is.
+#[must_use]
+pub(crate) fn presence_unread(session: &str, error: &io::Error) -> io::Error {
+    io::Error::new(
+        error.kind(),
+        format!("the presence of {session} here couldn't be read: {error}"),
+    )
+}
+
 /// A store's changes as they happen, until this is dropped.
 pub struct Changes {
     /// Each change, in the order it was seen.
