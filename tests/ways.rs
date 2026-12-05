@@ -1,17 +1,21 @@
 //! A node told its machine's own way and where to write the ways it
 //! holds: the file it writes names each machine it holds a way for,
 //! its own among them, and none whose way is misshapen, lapsed, said
-//! from a time to come or more than it holds.
+//! from a time to come or more than it holds. And its links, which say
+//! those ways to the machines they reach and keep the ways those say.
 
 use std::ffi::OsStr;
 use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Stdio};
-use std::time::Duration;
+use std::process::{Child, ChildStdin, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use jiff::{SignedDuration, Timestamp};
 use process::{made, mycelium};
+use serde_json::{Value, json};
 
 mod process;
 
@@ -210,5 +214,418 @@ fn a_node_told_another_machines_way_as_its_own_says_none() {
     assert!(
         held.is_empty(),
         "it holds a way it was told as its own that names another: {held:?}"
+    );
+}
+
+/// The far end of a link dialled beside a node, which the test plays.
+struct Far {
+    end: Running,
+    says: mpsc::Receiver<String>,
+    hears: ChildStdin,
+}
+
+impl Far {
+    /// The next frame the end says, within what is left until `by`.
+    fn next(&self, by: Instant) -> Value {
+        let left = by.saturating_duration_since(Instant::now());
+        let line = (self.says.recv_timeout(left))
+            .unwrap_or_else(|_| panic!("the link said no more of what was waited for"));
+        serde_json::from_str(&line).unwrap_or_else(|error| panic!("no JSON line ({error}): {line}"))
+    }
+
+    /// Says `frame` to the end.
+    fn say(&mut self, frame: &Value) {
+        writeln!(self.hears, "{frame}").expect("the far end says it");
+    }
+
+    /// The ways the end says next, each as its line.
+    fn ways(&self) -> Vec<String> {
+        let by = Instant::now() + PATIENCE;
+        loop {
+            let frame = self.next(by);
+            if let Some(ways) = frame["Ways"]["ways"].as_array() {
+                return ways
+                    .iter()
+                    .map(|said| said["way"].as_str().unwrap_or_default().to_owned())
+                    .collect();
+            }
+        }
+    }
+
+    /// Says what the end said its machine declares back to it as this
+    /// end's own, so both declare the same: what its node answered,
+    /// never what an end says while its node is slow to.
+    fn declares_as_it_does(&mut self, far: &str) {
+        let by = Instant::now() + PATIENCE;
+        let mut theirs = loop {
+            let frame = self.next(by);
+            if frame["Machine"]["declared"].is_object() {
+                break frame;
+            }
+        };
+        theirs["Machine"]["name"] = json!(far);
+        self.say(&theirs);
+    }
+
+    /// Waits until the end says what its node answered its machine
+    /// declares, nothing or not, so what is said after is heard by an
+    /// end that knows what it is.
+    fn knows_what_it_is(&self) {
+        let by = Instant::now() + PATIENCE;
+        loop {
+            let said = &self.next(by)["Machine"];
+            if said["declared"].is_object() || said["declares_nothing"] == json!(true) {
+                return;
+            }
+        }
+    }
+
+    /// What the end's log said, once the far end hung up and it ended.
+    fn ended(self) -> String {
+        let Self {
+            mut end,
+            says,
+            hears,
+        } = self;
+        drop(hears);
+        while says
+            .recv_timeout(PATIENCE)
+            .is_ok_and(|line| !line.is_empty())
+        {}
+        let mut log = String::new();
+        let mut errors = end.0.stderr.take().expect("its log is kept");
+        errors.read_to_string(&mut log).expect("its log is read");
+        log
+    }
+}
+
+/// A link's end beside `home`'s node, come in by a key pinned to
+/// `far`, once the far end said hello as that machine, the one that
+/// made this one where `maker`, in a hello otherwise the end's own
+/// that says it passes ways.
+fn linked(home: &Path, far: &str, maker: bool) -> Far {
+    linked_after(home, far, maker, || ())
+}
+
+/// A link's end as [`linked`] gives it, with `first` done once the end
+/// said its hello and before the far end says its own: ahead of
+/// anything the end asks its node about a link that stands.
+fn linked_after(home: &Path, far: &str, maker: bool, first: impl FnOnce()) -> Far {
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+    let mut end = Running(
+        mycelium(home, &["ssh", "--from", far])
+            .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the link starts"),
+    );
+    let mut said = BufReader::new(end.0.stdout.take().expect("what it says is kept"));
+    let mut hello = String::new();
+    said.read_line(&mut hello).expect("its hello is read");
+    let mut ours: Value = serde_json::from_str(&hello)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {hello}"));
+    ours["Hello"]["machine"] = json!(far);
+    ours["Hello"]["releases"] = json!(maker);
+    ours["Hello"]["ways"] = json!(true);
+    first();
+    let mut hears = end.0.stdin.take().expect("what it hears is kept");
+    writeln!(hears, "{ours}").expect("the far end says hello");
+    let (telling, says) = mpsc::channel();
+    std::thread::spawn(move || {
+        loop {
+            let mut line = String::new();
+            let read = said.read_line(&mut line);
+            let over = !matches!(read, Ok(read) if read > 0);
+            if telling.send(line).is_err() || over {
+                break;
+            }
+        }
+    });
+    Far { end, says, hears }
+}
+
+/// The frame that says `ways`, each a line and how long ago its own
+/// machine said it, or how long from now where that is less than
+/// nothing.
+fn saying(ways: &[(String, SignedDuration)]) -> Value {
+    let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+    let ways: Vec<Value> = ways
+        .iter()
+        .map(|(way, ago)| json!({"way": way, "at": (now - *ago).to_string()}))
+        .collect();
+    json!({"Ways": {"ways": ways}})
+}
+
+/// The way kept in `file` once it is: who it was heard from, and its
+/// line.
+fn kept(home: &Path, file: &Path) -> (String, String) {
+    made(home, file, PATIENCE);
+    let text = fs::read_to_string(file).expect("the way is read");
+    let (heard, line) = text.split_once('\n').expect("a way is two lines");
+    let from = heard
+        .strip_prefix("# heard from ")
+        .and_then(|heard| heard.split_once(" at "))
+        .unwrap_or_else(|| panic!("a way says no machine it was heard from: {text}"));
+    (from.0.to_owned(), line.trim_end().to_owned())
+}
+
+/// A node serving in `home` as kestrel, told its own way, at
+/// 10.0.0.7, and where to write those it holds, with the folder it
+/// keeps them in, its own kept there already.
+fn kestrel(home: &Path) -> (Running, PathBuf) {
+    let ways = kept_in(home);
+    let own = home.join("way");
+    fs::write(&own, format!("{}\n", way("kestrel", "10.0.0.7"))).expect("its own way");
+    let node = serving(home, &own, &home.join("told"));
+    // Kept there for its links to say, which none said before it.
+    made(home, &ways.join("kestrel"), PATIENCE);
+    (node, ways)
+}
+
+/// Declares `home`'s machine a worker, as a room is: one paid for.
+fn a_worker(home: &Path) {
+    let config = home.join("c").join("mycelium");
+    fs::create_dir_all(&config).expect("its configuration's folder is made");
+    let fence = json!({"builders": [], "forges": [], "secrets": []});
+    let declared = json!({
+        "reach": [], "outlives": [], "costs_money": true, "taints": [],
+        "fence": {"none": fence, "fence": fence, "strict": fence},
+    });
+    fs::write(config.join("declared.json"), declared.to_string())
+        .expect("what it declares is written");
+}
+
+// A room made while the others can't reach home is linked by none of
+// them: home's writer is the one thing that tells a room its siblings.
+// The machine that made a room is the one it believes of every other,
+// so what that says of a sibling is kept as said (the owner's go for
+// the slice with no hub, 5 December 2026).
+#[test]
+fn a_link_keeps_the_ways_the_machine_that_made_its_own_says() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "skiff", true);
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "10.0.0.1"), minute),
+        (way("osprey", "10.0.0.8"), minute),
+    ]));
+
+    assert_eq!(
+        kept(home, &ways.join("osprey")),
+        ("skiff".to_owned(), way("osprey", "10.0.0.8")),
+        "a way its maker passed on is kept as heard from it"
+    );
+    assert_eq!(
+        kept(home, &ways.join("skiff")),
+        ("skiff".to_owned(), way("skiff", "10.0.0.1")),
+        "its maker's own way is kept as its own word"
+    );
+}
+
+// What one room holds reaches the next by whichever link stands, its
+// own way first, since that is what lets the other's passing on be
+// believed; a way is never said back to the end it came from.
+#[test]
+fn a_link_says_the_ways_its_machine_holds_its_own_first() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let hour = SignedDuration::from_hours(1);
+    let ways = kept_in(home);
+    heard(&ways, "osprey", &way("osprey", "10.0.0.8"), "osprey", hour);
+    heard(&ways, "heron", &way("heron", "10.0.0.9"), "skiff", hour);
+    heard(&ways, "skiff", &way("skiff", "10.0.0.1"), "skiff", hour);
+    let (_node, _) = kestrel(home);
+
+    let far = linked(home, "skiff", true);
+
+    assert_eq!(
+        far.ways(),
+        [way("kestrel", "10.0.0.7"), way("osprey", "10.0.0.8")],
+        "it says its own way, then each it holds that the other end didn't say"
+    );
+}
+
+// A way heard is written over by no other machine's word of it, so one
+// room can't point its siblings' links for another at itself; and none
+// is kept that this node would refuse on reading it.
+#[test]
+fn a_link_keeps_no_way_passed_on_over_one_it_holds() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let hour = SignedDuration::from_hours(1);
+    let ways = kept_in(home);
+    heard(&ways, "osprey", &way("osprey", "10.0.0.8"), "osprey", hour);
+    let (_node, _) = kestrel(home);
+    let mut far = linked(home, "skiff", true);
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "10.0.0.66"), minute),
+        (way("kestrel", "10.0.0.66"), minute),
+        (way("heron", "10.0.0.9"), -(hour * 2)),
+        (way("crane", "crane.local"), minute),
+        (way("gull", "10.0.0.11"), hour * 25),
+        (way("tern", "10.0.0.10"), minute),
+    ]));
+
+    // Kept in the order said, so the rest were judged before it.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("skiff".to_owned(), way("tern", "10.0.0.10")),
+        "the last way said is kept"
+    );
+    assert_eq!(
+        kept(home, &ways.join("osprey")),
+        ("osprey".to_owned(), way("osprey", "10.0.0.8")),
+        "a way held was written over by another machine's word of it"
+    );
+    assert_eq!(
+        kept(home, &ways.join("kestrel")),
+        ("kestrel".to_owned(), way("kestrel", "10.0.0.7")),
+        "this machine's own way was written over by one it heard"
+    );
+    for refused in ["heron", "crane", "gull"] {
+        assert!(
+            !ways.join(refused).exists(),
+            "a way to {refused} is kept that the node would refuse or let lapse"
+        );
+    }
+}
+
+// Two rooms link each other, and neither made the other. What a
+// sibling passes on is believed once it has said its own way over its
+// own link, which is what home's writer let in, and not before.
+#[test]
+fn a_sibling_passes_on_ways_once_it_has_said_its_own() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("heron", "10.0.0.9"), minute),
+        (way("osprey", "10.0.0.8"), minute),
+        (way("tern", "10.0.0.10"), minute),
+    ]));
+
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("osprey".to_owned(), way("tern", "10.0.0.10")),
+        "a way a sibling passed on after its own is kept as heard from it"
+    );
+    assert_eq!(
+        kept(home, &ways.join("osprey")),
+        ("osprey".to_owned(), way("osprey", "10.0.0.8")),
+        "the sibling's own way is kept as its own word"
+    );
+    assert!(
+        !ways.join("heron").exists(),
+        "a way passed on by a sibling that had yet to say its own is kept"
+    );
+    assert!(
+        far.ways().contains(&way("kestrel", "10.0.0.7")),
+        "it says its own way to a sibling"
+    );
+}
+
+// Any end can say in its hello that it made this machine, and one
+// nobody made keeps the first that does as its maker. Every machine
+// made is a worker, so a maker's word of ways counts only on one, and
+// a lasting machine keeps none from an end that says it made it (our
+// council, 5 December 2026).
+#[test]
+fn a_machine_that_is_no_worker_keeps_no_way_from_one_that_says_it_made_it() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "skiff", true);
+    far.knows_what_it_is();
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "10.0.0.1"), minute),
+        (way("osprey", "10.0.0.8"), minute),
+    ]));
+    let log = far.ended();
+
+    assert!(
+        log.contains("said ways it holds, which are let go"),
+        "its log says nothing of ways let go: {log}"
+    );
+    for unkept in ["skiff", "osprey"] {
+        assert!(
+            !ways.join(unkept).exists(),
+            "a way to {unkept} is kept on a machine nobody made, from one that says it did"
+        );
+    }
+}
+
+// What a machine declares is its node's to say, and a link asks it
+// as it opens. Until it answers, an end can't tell a worker from a
+// machine nobody made, so what one that says it made it says of ways
+// is neither kept nor let go: it waits, and the log says so (our
+// council's second round, 5 December 2026).
+#[test]
+fn a_makers_ways_wait_while_the_node_has_yet_to_say_what_its_machine_declares() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (node, ways) = kestrel(home);
+    // The node goes once the link stands, so it answers nothing the
+    // end asks it from its hello on.
+    let mut far = linked_after(home, "skiff", true, || drop(node));
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "10.0.0.1"), minute),
+        (way("osprey", "10.0.0.8"), minute),
+    ]));
+    let log = far.ended();
+
+    assert!(
+        log.contains("said ways it holds, which wait"),
+        "its log says nothing of ways that wait: {log}"
+    );
+    for unkept in ["skiff", "osprey"] {
+        assert!(
+            !ways.join(unkept).exists(),
+            "a way to {unkept} is kept before the node said what its machine declares"
+        );
+    }
+}
+
+// A person's lasting machines keep their links by what the person
+// declares, so ways cross no link between two of them, nor between one
+// and a machine it didn't make.
+#[test]
+fn ways_cross_no_link_between_machines_that_are_neither_kin_nor_both_workers() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "osprey", false);
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[(way("osprey", "10.0.0.8"), minute)]));
+    let log = far.ended();
+
+    assert!(
+        log.contains("said ways it holds, which are let go"),
+        "its log says nothing of ways let go: {log}"
+    );
+    assert!(
+        !ways.join("osprey").exists(),
+        "a way is kept from a machine that neither made this one nor is a worker beside it"
     );
 }

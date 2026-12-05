@@ -146,6 +146,12 @@ pub struct Hello {
     /// and none is asked of it.
     #[serde(default)]
     pub hyphae: bool,
+    /// Whether it says the ways its machine holds to machines like its
+    /// own and keeps those it is said ([`Frame::Ways`](super::Frame::Ways));
+    /// an end older than this skips the frame, as one it can't read, so
+    /// none is sent it.
+    #[serde(default)]
+    pub ways: bool,
 }
 
 /// Which machines a node links with.
@@ -372,6 +378,7 @@ impl Membership for Realm {
             patches: true,
             takes: true,
             hyphae: true,
+            ways: true,
         }
     }
 

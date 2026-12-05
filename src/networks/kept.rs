@@ -68,6 +68,7 @@ macro_rules! record_fields {
     ("swarm", Whole),
     ("systems", Whole),
     ("title", Whole),
+    ("wanted", Whole),
     ("wants", Whole),
     ("within", Whole),
     ("working_on", Whole),

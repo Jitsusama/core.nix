@@ -682,7 +682,12 @@ impl Places {
     ///
     /// When what is kept can't be listed, or a mark can't be taken
     /// away or written, the first such fault: what stands then may
-    /// name a pair no longer said, which the log says.
+    /// name a pair no longer said, which the log says. So that no
+    /// reader takes such a record for the maker's word
+    /// ([`Self::sibling_given`]), a file `siblings-unkept` is left
+    /// beside it until a keep next ends with no fault, where the disk
+    /// takes one; a disk that takes none leaves the record standing
+    /// as it was.
     fn keep_siblings_given(&self, kept: &BTreeSet<(String, String)>) -> io::Result<()> {
         let siblings = self.state.join("siblings");
         let gone = |error: &io::Error| {
@@ -741,7 +746,91 @@ impl Places {
                 fault.get_or_insert(error);
             }
         }
+        let unkept = self.state.join(SIBLINGS_UNKEPT);
+        if fault.is_some() {
+            let _ = fs::write(&unkept, "");
+        } else if let Err(error) = fs::remove_file(&unkept)
+            && !gone(&error)
+        {
+            fault = Some(error);
+        }
         fault.map_or(Ok(()), Err)
+    }
+
+    /// Whether the end that made this machine said `machine` was
+    /// given `quest` ([`Self::keep_siblings_given`]): its mark is a
+    /// file there, in folders that are each a folder and no link, as
+    /// that keeps them. A name that is no machine's or no quest's was
+    /// never kept, and nor was any record where no machine is kept as
+    /// the one that made this ([`Self::made_by`]).
+    ///
+    /// # Errors
+    ///
+    /// When this machine can't say: the name of its maker can't be
+    /// read; the record was last kept with a fault, so it may name a
+    /// pair its maker no longer says; a folder on the way is a link;
+    /// or the mark can't be looked at, for any reason but that it, or
+    /// a folder it would lie in, isn't there. The error names what
+    /// couldn't be looked at, and the pair only where the pair's
+    /// folder is there, so no asker picks the name by the quest it
+    /// asks for.
+    pub fn sibling_given(&self, machine: &str, quest: &str) -> io::Result<bool> {
+        if !sibling_name(machine) || !is_quest(quest) {
+            return Ok(false);
+        }
+        let named = |name: &str, error: &io::Error| {
+            io::Error::new(error.kind(), format!("{name}: {error}"))
+        };
+        let gone = |error: &io::Error| {
+            let kind = error.kind();
+            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
+        };
+        match fs::read_to_string(self.state.join(MADE_BY)) {
+            Ok(maker) if sibling_name(maker.trim()) => {}
+            Ok(_) => {
+                let unfit = format!("{MADE_BY}: names no machine");
+                return Err(io::Error::new(io::ErrorKind::InvalidData, unfit));
+            }
+            Err(error) if gone(&error) => return Ok(false),
+            Err(error) => return Err(named(MADE_BY, &error)),
+        }
+        match fs::symlink_metadata(self.state.join(SIBLINGS_UNKEPT)) {
+            Ok(_) => {
+                let unkept = format!("{SIBLINGS_UNKEPT}: the record wasn't kept as last said");
+                return Err(io::Error::other(unkept));
+            }
+            Err(error) if gone(&error) => {}
+            Err(error) => return Err(named(SIBLINGS_UNKEPT, &error)),
+        }
+        // Each folder on the way, with the name of what is searched
+        // to find it: a fault looking one up is its parent's.
+        let siblings = self.state.join("siblings");
+        let folder = siblings.join(machine);
+        let pair = folder.join(quest);
+        let (of_all, of_machine) = ("siblings".to_owned(), format!("siblings/{machine}"));
+        let of_pair = format!("{of_machine}/{quest}");
+        let way = [
+            (&siblings, &of_all, &of_all),
+            (&folder, &of_all, &of_machine),
+            (&pair, &of_machine, &of_pair),
+        ];
+        for (path, above, name) in way {
+            match fs::symlink_metadata(path) {
+                Ok(found) if found.is_dir() => {}
+                Ok(found) if found.file_type().is_symlink() => {
+                    let linked = format!("{name}: is a link, where the record keeps a folder");
+                    return Err(io::Error::other(linked));
+                }
+                Ok(_) => return Ok(false),
+                Err(error) if gone(&error) => return Ok(false),
+                Err(error) => return Err(named(above, &error)),
+            }
+        }
+        match fs::symlink_metadata(pair.join(SIBLING_GIVEN)) {
+            Ok(mark) => Ok(mark.is_file()),
+            Err(error) if gone(&error) => Ok(false),
+            Err(error) => Err(named(&of_pair, &error)),
+        }
     }
 
     /// Which machine is kept as the one that made this, where it is
@@ -1872,6 +1961,11 @@ const SIBLING_GIVEN: &str = "given";
 /// made this one ([`Places::made_by`]).
 const MADE_BY: &str = "made-by";
 
+/// The file, under the shares' state, that says the record of which
+/// machines were given which quests was last kept with a fault
+/// ([`Places::keep_siblings_given`]).
+const SIBLINGS_UNKEPT: &str = "siblings-unkept";
+
 /// Whether `name` is one a machine is told and keeps as another
 /// given a quest: a machine's ([`may_be_machine`]) that is a mesh
 /// name too, as the hello of a link to it will say it, so no dot and
@@ -2336,6 +2430,13 @@ impl Exchange {
     #[must_use]
     pub fn places(&self) -> &Places {
         &self.places
+    }
+
+    /// Whether the other end's machine is the one kept as having made
+    /// this one ([`Self::made`]).
+    #[must_use]
+    pub const fn made_by_the_other(&self) -> bool {
+        matches!(self.made, Made::ByTheOther)
     }
 
     /// This end's talk where the two hellos say which end `made` the
