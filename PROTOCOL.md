@@ -3144,16 +3144,23 @@ refuses a held start of the agent in that fence, in one line and
 before anything begins, as `<machine> can't start this held session
 strictly fenced: it declares that no agent's session starts in that
 fence there, ...`: its launcher would refuse it only in the held
-window, which a start from another machine never reads. The agent is
-the program its `agents` names for the realm, or `pi`, named bare as
-the command's first word or the first word of the script `sh -c`
-runs, after at most `env` and the variables set before it, whatever
-its arguments; a sprout's command; and a carried session's arrival.
-Any other command held in that fence, and every run in it, starts as
-before, and a node from before the word reads none and starts the
-agent as it did. Placement elsewhere doesn't yet pass such a machine
-over, so the start is refused there rather than sent on; a carry is
-refused before any session is told to carry (Carrying A Quest).
+window, which a start from another machine never reads. One the
+machine raised to that fence from none is refused as `unfenced`,
+saying it raised it, as its other refusals past that raise are. The
+agent is the program its `agents` names for the realm, or `pi`, by
+its file name whatever path names it, as the command's first word
+after at most `env` and the variables set before it, or so in the
+script `sh -c` runs, past an `exec` there, whatever its arguments,
+and no other shape a script may take; a sprout's command; and a
+carried session's arrival, though not the arrival of a quest's own
+trees, which starts no session. It is told this wide since telling
+one only refuses. Any other command held in that
+fence, and every run in it, starts as before, and a node from before
+the word reads none and starts the agent as it did. A declaration
+that can't be read refuses nothing so: the launcher holds the fence.
+Placement elsewhere doesn't yet pass such a machine over, so the
+start is refused there rather than sent on; a carry is refused
+before any session is told to carry (Carrying A Quest).
 A node says a
 fence's `runs` in its `Machine` only where its own launcher takes them
 (below), and none where it refuses them, so another machine judges it

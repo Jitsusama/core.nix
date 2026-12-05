@@ -176,7 +176,7 @@ const NO_LAUNCHER_APART: &str = "its sessions run as an account of their own and
 /// holds none ([`crate::declared::Doors::holds_no_agent`]), after
 /// [`LAUNCHER_REFUSED`] and the fence.
 const NO_AGENT_HELD: &str = "it declares that no agent's session starts in that fence there, \
-     which runs commands alone, so start it on another machine or there in another fence";
+     which runs commands alone, so start it on another machine";
 /// Why a machine whose sessions run apart refuses an unfenced start,
 /// after [`LAUNCHER_REFUSED`] and the word unfenced, before why its
 /// agent fence's launcher refused it.
@@ -5225,22 +5225,24 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
 }
 
 /// Whether `command` starts a session of the realm's `agent` program, or
-/// of `pi`, as a machine's launcher tells a session from a command: a
-/// carried session's arrival, a sprout's own command, or that program
-/// named bare as its first word, or as the first word of the script
-/// `sh -c` runs, after at most `env` and the variables set before it,
-/// whatever its arguments. Wider than [`fences_itself`], which lets only
-/// some arguments by: a fence that holds no session of the agent's
+/// of `pi`: a carried session's arrival, though never the arrival of a
+/// quest's own trees, which starts none ([`crate::carry::arrives`]); a
+/// sprout's own command; or that program, by its file name whatever
+/// path names it, as its first word after at most `env` and the
+/// variables set before it, or so in the script `sh -c` runs, past an
+/// `exec` there, whatever its arguments. Wider than [`fences_itself`], which lets only
+/// some arguments and no path by, since a match there loosens and one
+/// here only refuses: a fence that holds no session of the agent's
 /// ([`crate::declared::Doors::holds_no_agent`]) holds none however it
 /// is told.
 fn starts_the_agent(command: &[String], agent: &str) -> bool {
-    if crate::carry::ordered_arrival(command).is_some()
-        || crate::carry::unordered_arrival(command).is_some()
-        || sprout::is_a_sprouts(command)
-    {
+    fn named(program: &str) -> Option<&std::ffi::OsStr> {
+        Path::new(program).file_name()
+    }
+    if crate::carry::arrives(command).is_some() || sprout::is_a_sprouts(command) {
         return true;
     }
-    let sets = |word: &String| {
+    let sets = |word: &str| {
         word.split_once('=').is_some_and(|(name, _)| {
             !name.is_empty()
                 && !name.starts_with(|first: char| first.is_ascii_digit())
@@ -5257,11 +5259,21 @@ fn starts_the_agent(command: &[String], agent: &str) -> bool {
         _ => command,
     };
     let program = match run {
-        [sh, c, script, ..] if sh == "sh" && c == "-c" => script.split(' ').next(),
+        [sh, c, script, ..] if sh == "sh" && c == "-c" => {
+            // What its shell hands over to, and what `env` runs there.
+            let mut words = script.split_whitespace().peekable();
+            words.next_if_eq(&"exec");
+            if words.next_if_eq(&"env").is_some() {
+                while words.next_if(|word| sets(word)).is_some() {}
+            }
+            words.next()
+        }
         [program, ..] => Some(program.as_str()),
         [] => None,
     };
-    program.is_some_and(|program| program == agent || program == "pi")
+    program
+        .and_then(named)
+        .is_some_and(|program| Some(program) == named(agent) || program == "pi")
 }
 
 /// Whether `script`, as a harness's held spawn gives `sh -c` it, is the
@@ -13506,16 +13518,22 @@ impl<S: Store> Shared<S> {
         // A fence that holds no session of the agent's, as this machine
         // declares, starts none: its launcher would refuse it only in
         // the held window, which a start from another machine never
-        // reads, so it was answered as started (PUR3W9 40338bb0).
+        // reads, so it was answered as started (PUR3W9 40338bb0). The
+        // launcher still holds the fence, not this: a declaration that
+        // can't be read refuses nothing here and starts as it did.
         if let Some(kind) = fence
             && declared
                 .as_ref()
                 .is_some_and(|declared| declared.holds_no_agent(kind))
             && starts_the_agent(&asked.command, &agent)
         {
-            return Err(format!(
-                "{machine}{LAUNCHER_REFUSED}{kind}: {NO_AGENT_HELD}"
-            ));
+            // One raised from no fence says so, since its caller asked
+            // for none.
+            return Err(if raised {
+                format!("{machine}{LAUNCHER_REFUSED}unfenced: {UNFENCED_APART}{NO_AGENT_HELD}")
+            } else {
+                format!("{machine}{LAUNCHER_REFUSED}{kind}: {NO_AGENT_HELD}")
+            });
         }
         // A Mac whose pi lays its own fence round each command it runs,
         // as its configuration says, leaves pi to fence itself as Linux
@@ -38610,9 +38628,8 @@ esac
     #[tokio::test]
     async fn a_fence_declaring_it_holds_no_agent_refuses_the_agents_start() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let (link, fenced) = a_room_opening_nothing(dir.path());
         let given = dir.path().join("given");
-        link.fences_held = false;
         declares_no_agent_held(&link.declared, "strict");
         let strict = |command: Vec<String>| Start {
             work: Work {
@@ -38626,10 +38643,15 @@ esac
             ..fenced.clone()
         };
         let words = |words: &[&str]| words.iter().map(|&word| word.to_owned()).collect();
-        let agents: [Vec<String>; 3] = [
+        // Named by its path too, as a room's relays name its kit's pi,
+        // which the room itself holds strict where it can't tell what
+        // it opens (council 000021 F1).
+        let agents: [Vec<String>; 5] = [
             words(&["pi"]),
             words(&["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "sh", "-c", "pi"]),
             sprout::command("hello", None),
+            words(&[PERSONS_PI, "tidy the docs"]),
+            words(&["/tmp/skiff/pi", "tidy the docs"]),
         ];
         for command in agents {
             let said = command.join(" ");
@@ -38645,6 +38667,10 @@ esac
                 "`{said}` is refused in one line, naming the fence: {refused}"
             );
             assert!(!refused.contains('\n'), "in one line: {refused}");
+            assert!(
+                !refused.contains("another fence"),
+                "it sends no asker to a looser fence, which an agent can't ask: {refused}"
+            );
             let why = relayed_why(&refused, "skiff").unwrap_or(&refused);
             assert!(
                 began_nothing_here(why, "skiff", None),
@@ -38665,6 +38691,134 @@ esac
             fenced_as(&link, &given, true, agent).await,
             Some("FENCED=fence"),
             "and the agent is still held in a fence that declares no such thing"
+        );
+    }
+
+    // Council 000021 (F1, F5): what a fence holding no agent refuses is
+    // told wide, since telling one only refuses: the program by its file
+    // name, whatever path names it, and a carried session's arrival, but
+    // never the arrival of a quest's own trees, which starts no session.
+    #[test]
+    fn a_fence_holding_no_agent_tells_the_agent_by_any_path_and_no_trees_arrival() {
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let arrival = |session: &str, ordered: bool| {
+            let ordered = ordered.then(|| crate::carry::Ordered {
+                by: "WCJQSG".to_owned(),
+                why: "to spread load".to_owned(),
+            });
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            crate::carry::arriving(
+                "QEST-20261107-HARBOR",
+                "tern",
+                "skiff",
+                &one,
+                ordered.as_ref(),
+            )
+            .command
+        };
+        for agents in [
+            words(&[PERSONS_PI]),
+            words(&["/nix/store/0kit-pi/bin/pi", "--session", "s-wren"]),
+            words(&["env", "PI_SPAWNER=x", "/tmp/skiff/pi", "tidy the docs"]),
+            words(&["sh", "-c", "/usr/bin/pi --session s-wren"]),
+            arrival("s-harbour", false),
+            arrival("s-harbour", true),
+        ] {
+            assert!(
+                starts_the_agent(&agents, "pi"),
+                "starts the agent: {agents:?}"
+            );
+        }
+        assert!(
+            starts_the_agent(&words(&["/opt/bin/codex", "resume"]), "codex"),
+            "the realm's own agent by a path"
+        );
+        assert!(
+            starts_the_agent(&words(&["codex"]), "/opt/bin/codex"),
+            "and bare where the realm names it by one"
+        );
+        for commands in [
+            arrival("QEST-20261107-HARBOR", false),
+            arrival("QEST-20261107-HARBOR", true),
+            words(&["pix"]),
+            words(&["/usr/bin/pi-carry", "where"]),
+            words(&["/usr/bin/pi/tool"]),
+            words(&["echo", "pi"]),
+            words(&["sh", "-c", "echo pi"]),
+            words(&["sleep", "60"]),
+            Vec::new(),
+        ] {
+            assert!(
+                !starts_the_agent(&commands, "pi"),
+                "a command, which the fence still holds: {commands:?}"
+            );
+        }
+    }
+
+    // 259FDF08 (a4590872): a script that hands its shell to the agent,
+    // an `exec` before it, or sets its variables itself, starts the
+    // agent as much as one naming it bare, and a fence holding none
+    // refuses it.
+    #[test]
+    fn a_fence_holding_no_agent_tells_a_script_that_execs_the_agent() {
+        let script = |script: &str| ["sh", "-c", script].map(str::to_owned).to_vec();
+        for agents in [
+            "exec pi",
+            "exec /run/current-system/sw/bin/pi --session s-wren",
+            "  exec  pi",
+            "env PI_SPAWNER=x pi",
+            "exec env PI_SPAWNER=x PI_OWNER=y /usr/bin/pi tidy",
+        ] {
+            assert!(
+                starts_the_agent(&script(agents), "pi"),
+                "starts the agent: sh -c {agents:?}"
+            );
+        }
+        for commands in [
+            "exec echo pi",
+            "exec",
+            "execpi",
+            "exec env PI_SPAWNER=x",
+            "env PI_SPAWNER=x echo pi",
+            "exec exec pi",
+        ] {
+            assert!(
+                !starts_the_agent(&script(commands), "pi"),
+                "a command, which the fence still holds: sh -c {commands:?}"
+            );
+        }
+    }
+
+    // Council 000021 (F17): a start a room raised from no fence to its
+    // agent fence, refused there as holding no agent, says the fence the
+    // asker named and that the room raised it, as each refusal past the
+    // raise does, never a fence nobody asked for.
+    #[tokio::test]
+    async fn a_start_raised_to_a_fence_holding_no_agent_is_refused_as_unfenced() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, _theirs) = skiff_apart(dir.path(), true);
+        declares_agent_fence(&link.declared, |_| {});
+        declares_no_agent_held(&link.declared, "fence");
+        let asked = unfenced_pi(vec![Need::Machine("skiff".to_owned())], None);
+        let refused = link
+            .relayed("tern", asked)
+            .await
+            .expect_err("a fence holding no agent starts none");
+        assert!(
+            refused.contains(
+                "skiff can't start this held session unfenced: its sessions run as an \
+                 account of their own, so it starts an unfenced one in its agent fence, \
+                 and it declares that no agent's session starts in that fence there"
+            ),
+            "refused as the asker named it, saying the room raised it: {refused}"
+        );
+        assert!(!refused.contains('\n'), "in one line: {refused}");
+        assert!(
+            !dir.path().join("given").exists(),
+            "its holder was given nothing"
         );
     }
 
