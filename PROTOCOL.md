@@ -10723,10 +10723,17 @@ starts at once, as before.
 A holder may ask `{"TurnTold": {"session"}}` instead, and is given
 its turn the same way, told while it waits: where its turn isn't
 given at once the node answers `"Waits"` as the wait begins and again
-each second, and then `"Turn"`. A node that took the ask and says
-nothing for many of those seconds won't answer, which a holder asking
-`"Turn"` can't tell from its place in the queue. A holder the node
-can't tell has gone, and leaves the queue as one that hangs up does.
+each second, and then `"Turn"`. A turn given as it is asked is
+answered `"Turn"` with no `"Waits"` before it, and a second of the
+holder's own that finds its turn given says `"Turn"` in place of
+that second's `"Waits"`. A turn given between its seconds, as by
+another holder's look, an ask or a start weighed, which is most
+turns where more than one holder waits, follows the `"Waits"` its
+last second said, by anything up to a second. A node that took the
+ask and says nothing for many of those seconds won't answer, which a
+holder asking `"Turn"` can't tell from its place in the queue. A
+holder the node can't tell has gone, and leaves the queue as one
+that hangs up does.
 
 A holder asks so first. Once it has heard `"Waits"`, one that then
 hears nothing for 10 seconds starts its program, as it does where
