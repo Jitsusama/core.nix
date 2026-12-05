@@ -192,6 +192,23 @@ it("rings the networks round the machines, branches out past their parent", () =
   assert.ok(out > parent, `a branch stood ${out} out, no further than its parent at ${parent}`);
 });
 
+it("fans a hub's branches out by their rank, whatever they are named", () => {
+  // A name is a title the cell at a branch's head writes itself.
+  const laidOut = (names: readonly [string, string]): Layout => {
+    const one = hubOf("one", { name: names[0], within: "root", rank: 1 });
+    const two = hubOf("two", { name: names[1], within: "root", rank: 2 });
+    const realm = realmOf([hubOf("root", { children: [two, one] }), one, two], [], [], true);
+    const seeds: Seeds = new Map();
+    sow(seeds, realm);
+    return layOut(realm, seeds);
+  };
+  const [named, renamed] = [laidOut(["a", "b"]), laidOut(["b", "a"])];
+  assert.notDeepEqual(where(named, "one"), where(named, "two"), "two branches took one place");
+  for (const key of ["one", "two"]) {
+    assert.deepEqual(where(renamed, key), where(named, key), `${key} moved for a new name`);
+  }
+});
+
 it("puts the receptors above everything and the builders below", () => {
   const edge = hubOf("#outside", { edge: true });
   const net = hubOf("net", { machine: "kestrel" });

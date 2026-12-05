@@ -190,6 +190,27 @@ it("the forest is the same however the cells, starts and ties are told", () => {
   assert.deepEqual([...again.kids], [...told.kids]);
 });
 
+it("the forest is the same whichever end of a tie the node wrote first", () => {
+  // GULL01 talks as much with KITE01 as with TERN01, which carries more
+  // than it for its talk with SKIFF1. Of two ties as strong the one with
+  // the cell first by name is GULL01's strongest, and KITE01 carries
+  // less than GULL01, so GULL01 stands by none however its ties are said.
+  const cells = ["GULL01", "KITE01", "TERN01", "SKIFF1"];
+  const said = (flipped: boolean): Talk[] => [
+    flipped ? tie("KITE01", "GULL01", 5) : tie("GULL01", "KITE01", 5),
+    tie("GULL01", "TERN01", 5),
+    tie("TERN01", "SKIFF1", 20),
+  ];
+  const [one, other] = [weaveOf(cells, [], said(false)), weaveOf(cells, [], said(true))];
+  assert.equal(one.stems.get("GULL01"), undefined, "its strongest tie is with a lighter cell");
+  assert.deepEqual(stemsOf(other.stems), stemsOf(one.stems));
+  assert.deepEqual(other.roots, one.roots);
+  // A pair said twice counts as it was first said, whichever way round.
+  const twice = weaveOf(cells, [], [...said(false), tie("KITE01", "GULL01", 9)]);
+  assert.equal(twice.talks.get("GULL01")?.get("KITE01"), 5);
+  assert.equal(twice.talks.get("KITE01")?.get("GULL01"), 5);
+});
+
 it("a cell keeps the stem it had while that tie carries a fair share of its strongest", () => {
   const cells = ["OSPREY", "TERN01", "GULL01"];
   const first = [
@@ -211,7 +232,7 @@ it("a cell keeps the stem it had while that tie carries a fair share of its stro
   const fresh = weaveOf(cells, [], moved);
   assert.equal(fresh.stems.get("TERN01")?.from, "GULL01", "fresh, it moves");
   assert.deepEqual(fresh.roots, ["GULL01"], "and so does the middle");
-  const kept = weaveOf(cells, [], moved, before.stems);
+  const kept = weaveOf(cells, [], moved, before);
   assert.deepEqual(
     stemsOf(kept.stems),
     {
@@ -230,7 +251,7 @@ it("a cell keeps the stem it had while that tie carries a fair share of its stro
     tie("OSPREY", "GULL01", 6),
     tie("TERN01", "GULL01", far),
   ];
-  assert.equal(weaveOf(cells, [], gone, before.stems).stems.get("TERN01")?.from, "GULL01");
+  assert.equal(weaveOf(cells, [], gone, before).stems.get("TERN01")?.from, "GULL01");
 });
 
 it("which of two cells is the middle holds while their talk crosses by a little", () => {
@@ -248,7 +269,7 @@ it("which of two cells is the middle holds while their talk crosses by a little"
   assert.equal(before.stems.get("KITE01")?.from, "OSPREY");
 
   assert.deepEqual(weaveOf(cells, [], told(3)).roots, ["KITE01"], "fresh, the middle moves");
-  const crossed = weaveOf(cells, [], told(3), before.stems);
+  const crossed = weaveOf(cells, [], told(3), before);
   assert.deepEqual(crossed.roots, ["OSPREY"], "kept, it holds");
   assert.deepEqual(stemsOf(crossed.stems), {
     HERON1: { from: "KITE01", by: "talks", strength: 3, most: true },
@@ -257,17 +278,44 @@ it("which of two cells is the middle holds while their talk crosses by a little"
   });
 
   const far = 8 / KEEP_SHARE - 6 + 1;
-  const traded = weaveOf(cells, [], told(far), before.stems);
+  const traded = weaveOf(cells, [], told(far), before);
   assert.deepEqual(traded.roots, ["KITE01"], "past twice its talk, they trade");
   assert.equal(traded.stems.get("OSPREY")?.from, "KITE01");
 });
 
+it("a cell standing by none stays so while the one it talks with most carries a little more", () => {
+  // OSPREY talks most with TERN01, which SKIFF1 made, and carries a
+  // little more than it. A line more to TERN01 from elsewhere tips that:
+  // fresh, OSPREY would stand by TERN01 and its ground leave the ring;
+  // kept, it stays until TERN01 carries twice its talk.
+  const cells = ["OSPREY", "TERN01", "SKIFF1", "GULL01", "KITE01"];
+  const made = [{ cell: "TERN01", by: "SKIFF1" }];
+  const told = (terns: number): Talk[] => [
+    tie("OSPREY", "TERN01", 5),
+    tie("OSPREY", "GULL01", 0.2),
+    tie("TERN01", "KITE01", terns),
+  ];
+  const before = weaveOf(cells, made, told(0.1));
+  assert.deepEqual(before.roots, ["OSPREY", "SKIFF1"]);
+
+  const fresh = weaveOf(cells, made, told(0.3));
+  assert.equal(fresh.stems.get("OSPREY")?.from, "TERN01", "fresh, it stands by TERN01");
+  const kept = weaveOf(cells, made, told(0.3), before);
+  assert.equal(kept.stems.get("OSPREY"), undefined, "kept, it stands by none still");
+  assert.deepEqual(kept.roots, before.roots, "and the ring is as it was");
+
+  const far = 5.2 / KEEP_SHARE - 5 + 1;
+  const moved = weaveOf(cells, made, told(far), before);
+  assert.equal(moved.stems.get("OSPREY")?.from, "TERN01", "past twice its talk, it moves");
+});
+
 it("a kept stem gives way to a maker, to a tie that ended and to one that would loop", () => {
   const cells = ["OSPREY", "TERN01", "GULL01"];
-  const before = new Map<string, Stem>([
+  const stems = new Map<string, Stem>([
     ["TERN01", { from: "OSPREY", by: "talks", strength: 4, most: true }],
     ["GULL01", { from: "TERN01", by: "made" }],
   ]);
+  const before = { stems, roots: ["OSPREY"] };
   const ties = [tie("TERN01", "OSPREY", 4)];
   const made = [{ cell: "TERN01", by: "GULL01" }];
   assert.deepEqual(weaveOf(cells, made, ties, before).stems.get("TERN01"), {

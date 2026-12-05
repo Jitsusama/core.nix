@@ -87,10 +87,13 @@ REDRAWN_MS = 2500
 # What node.json's realm comes to on the map, every part of the count.
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
-# What a first visit to the map may cost, drawn from the stand-in's cells: its
+# What the map may cost to open, drawn from the stand-in's cells: its
 # measured cost when this line was last set, 38 files, 731.6 KB and 626
 # elements, once the map is laid out by its cells with the layout by quest
-# still carried beside it for the older cases, plus room for four
+# still carried beside it for the older cases. The files and kilobytes are
+# what any visit loads; the elements are counted on the layout by quest
+# (?by=quests), not the one a visit gets, whose count is the next change's
+# to measure and hold. To that is added room for four
 # files, 8 KB and 16 elements, so most changes never touch the line and
 # parallel ones never clash on it. The room lets the
 # map grow that much unnoticed. Every run's summary says what the map cost, and
@@ -5006,6 +5009,18 @@ def untied_served(tmp_path: Path) -> Iterator[Served]:
         stand_in.leave()
 
 
+@pytest.fixture
+def tied_late(tmp_path: Path) -> Iterator[tuple[Served, StandIn]]:
+    """Serve the realm from a node that holds back who talks with whom until asked."""
+    stand_in = StandIn(tmp_path / "late.sock", "node", made_and_talking()).start()
+    stand_in.withhold("tie")
+    try:
+        for served in serve(tmp_path, stand_in):
+            yield served, stand_in
+    finally:
+        stand_in.leave()
+
+
 def laid_out(page: Page, talk: int = len(TALKING)) -> dict[str, list[int]]:
     """Say where the map puts each cell, once it has drawn who made whom and `talk` arcs."""
     page.wait_for_function(
@@ -5177,11 +5192,29 @@ def test_a_cell_that_only_talks_has_no_ring_and_says_so(
         expect(body, "the cell didn't say how it stands").to_contain_text(
             "stands by no other, with none standing by it, and talks with 1 cell"
         )
+        # A second tie fainter still is one the map may not draw, and the
+        # cell talks with two all the same: its words, its drawer's count,
+        # its rows and its ground's words all go by the ties the node said.
+        fainter = tie(ON_ITS_OWN, "TERN02", 0.05)
+        faint_node.tell("tie", changed=[fainter])
+        expect(body, "the cell's words didn't count a tie undrawn").to_contain_text(
+            "and talks with 2 cells", timeout=PACE_MS
+        )
+        fold = body.locator("details.where")
+        expect(fold.locator("summary .sum"), "the summary counted otherwise").to_contain_text(
+            "talks with 2"
+        )
+        if fold.get_attribute("open") is None:
+            fold.locator("summary").click()
+        rows = fold.locator("h3:text-is('Talks With') + ul.rows > li")
+        expect(rows, "the rows listed other cells than were counted").to_have_count(2)
+        page.evaluate(f"location.hash = '#net=cell.{ON_ITS_OWN}'")
+        expect(body, "its ground counted otherwise").to_contain_text("It talks with 2 cells.")
+        faint_node.tell("tie", gone=[str(fainter["key"])])
+        expect(body, "its ground kept a tie that went").to_contain_text("It talks with 1 cell.")
         # Its ground is its own only while it talks. Open as the tie
         # ends, the ground gives way to the cell and says so, rather
         # than shutting with no word and leaving an address that opens nothing.
-        page.evaluate(f"location.hash = '#net=cell.{ON_ITS_OWN}'")
-        expect(body, "its ground didn't open again").to_contain_text("It talks with 1 cell.")
         faint_node.tell("tie", gone=[f"tie:{one}~{other}" for one, other in FAINT])
         expect(body, "the cell's own drawer didn't take its ground's place").to_contain_text(
             "standing alone", timeout=PACE_MS
@@ -5193,6 +5226,34 @@ def test_a_cell_that_only_talks_has_no_ring_and_says_so(
         expect(page.locator("#where"), "nothing said why the drawer changed").to_contain_text(
             "No cell stands by"
         )
+    finally:
+        opened.close()
+
+
+# A ground formed by talk is none until the node has said who talks with
+# whom, and the map draws its first reading without waiting for that. An
+# address naming such a ground is kept as given until then, the cell's own
+# drawer open meanwhile, so which socket answered first never decides
+# whether a link to a ground opens it.
+def test_an_address_naming_a_ground_is_kept_until_the_ties_are_heard(
+    browser: Browser, tied_late: tuple[Served, StandIn]
+) -> None:
+    (root, _), node = tied_late
+    address = "#net=cell.HERON1"
+    opened = Opened(browser, f"{root}mycelium/{address}", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_counts(page, COUNTED, "the map didn't draw before the ties were heard")
+        the_drawer_is(page, HEADED["HERON1"], why="the cell's drawer wasn't open meanwhile")
+        page.wait_for_timeout(REDRAWN_MS)
+        assert page.evaluate("location.hash") == address, (
+            "the address was rewritten before the ties were heard"
+        )
+        node.answer("tie")
+        expect(
+            page.locator("#panel-body"), "the ground never opened once the ties were heard"
+        ).to_contain_text("A cell with 1 cell standing by it", timeout=PACE_MS)
+        assert page.evaluate("location.hash") == address, "the ground's address was let go"
     finally:
         opened.close()
 
@@ -5254,10 +5315,54 @@ def test_an_address_naming_a_network_brings_its_cells_forward(
             "repo.harbour", timeout=PACE_MS
         )
         expect(page.locator("#find-count"), "find didn't count its cells").to_have_text("3 matches")
-        expect(
-            page.locator("#where"), "the page didn't say where the address went"
-        ).to_contain_text("repo.harbour is a word in the drawer of 3 cells")
+        where = page.locator("#where")
+        expect(where, "the page didn't say where the address went").to_contain_text(
+            "find reads repo.harbour on 3 cells"
+        )
         assert page.evaluate("location.hash") == "", "the address still named a place not drawn"
+        # The count said is find's own, of whatever find reads the name
+        # on, so the words and the cells brought forward never differ.
+        page.evaluate("location.hash = '#net=quest.skiff1.tern02'")
+        expect(where, "the page counted by another rule than find").to_contain_text(
+            "find reads quest.skiff1.tern02 on 2 cells"
+        )
+        expect(page.locator("#find-count"), "find counted otherwise").to_have_text("2 matches")
+    finally:
+        opened.close()
+
+
+# An address that names nothing now says what became of it and is let go:
+# a network no cell carries, the ground of a cell that has left the map,
+# and the cells alone once none stands alone, open or not.
+def test_an_address_naming_nothing_now_says_so_and_is_let_go(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/#net=quest.gone", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        where = page.locator("#where")
+        expect(where, "a network no cell carries wasn't said so").to_contain_text(
+            "find reads quest.gone on no cell here", timeout=PACE_MS
+        )
+        expect(page.locator("#find"), "find opened on nothing").to_be_hidden()
+        assert page.evaluate("location.hash") == "", "the address still named a network"
+        page.evaluate("location.hash = '#net=cell.GONE00'")
+        expect(where, "the ground of a cell not here was read as a network").to_contain_text(
+            "The cell GONE00 is not on the map now"
+        )
+        assert page.evaluate("location.hash") == "", "the address still named a cell not here"
+        # Open as the last cell alone comes to talk, the cells alone say
+        # that none is left, rather than shutting with no word.
+        page.wait_for_function(f"(p => p.talk === {len(TALKING)})({PAINTED})", timeout=PACE_MS)
+        page.evaluate("location.hash = '#net=%23alone'")
+        the_drawer_is(page, "Alone", why="the cells alone never opened")
+        made_node.tell("tie", changed=[tie(ON_ITS_OWN, HEARD, 0.1)])
+        expect(where, "the cells alone shut with no word").to_contain_text(
+            "No cell stands alone now", timeout=PACE_MS
+        )
+        assert page.evaluate("location.hash") == "", "the address kept a ground that is none"
     finally:
         opened.close()
 
@@ -5368,8 +5473,31 @@ def test_a_machine_says_no_line_runs_to_it(browser: Browser, made_served: Served
         expect(steps.first, "the trail didn't start at the whole map").to_contain_text(
             "The whole map"
         )
+        # Opening a ground frames its cells and nothing more: no line runs
+        # to a machine, so with the machines shown the ground fills as much
+        # of the map as with them hidden.
+        shown = alone_framed(page)
+        page.locator("#map-view").focus()
+        page.keyboard.press("m")
+        expect(page.locator("#world g.machine").first, "m hid no machine").not_to_be_visible()
+        hidden = alone_framed(page)
+        assert abs(shown - hidden) <= hidden / 50, (
+            f"the cells alone were framed {shown:.0f} px wide with the machines shown "
+            f"and {hidden:.0f} px with them hidden"
+        )
     finally:
         opened.close()
+
+
+def alone_framed(page: Page) -> float:
+    """Open the cells alone afresh and say how wide the map then draws their ground."""
+    page.evaluate("location.hash = ''")
+    page.evaluate("location.hash = '#net=%23alone'")
+    the_drawer_is(page, "Alone", why="the cells alone never opened")
+    page.wait_for_timeout(REDRAWN_MS)
+    box = page.locator('#world g.hub[data-key="h:#alone"]').bounding_box()
+    assert box is not None, "the cells alone weren't drawn"
+    return float(box["width"])
 
 
 def test_a_map_laid_out_by_its_cells_reaches_every_cell(
@@ -5379,8 +5507,10 @@ def test_a_map_laid_out_by_its_cells_reaches_every_cell(
     opened = Opened(browser, f"{root}mycelium/?reach", SIZES[-1], "dark")
     try:
         html = opened.page.locator("html")
-        expect(html, "the map never said its reach").to_have_attribute(
-            "data-reach", re.compile("."), timeout=PACE_MS
+        # The answer is waited for until it has judged talk: a reading
+        # drawn before the ties were heard judges none, and says so.
+        expect(html, "the map never said a reach that judged talk").to_have_attribute(
+            "data-reach", re.compile(rf'"talk":{len(TALKING)}\b'), timeout=PACE_MS
         )
         said = json.loads(html.get_attribute("data-reach") or "{}")
         assert said["cells"] == CELLS, f"the map reached {said['cells']} of {CELLS} cells"

@@ -341,6 +341,25 @@ it("what a cell split from made it too, said once where its start names the same
   ]);
 });
 
+// What a cell says of itself moves only itself. A cell listing others as
+// split into it would else draw to its side every cell the book names no
+// maker for.
+it("a cell another lists as split into it is not made by it", () => {
+  const forages = [
+    forage("KESTRL", { split_into: ["TERN01", "GULL01"] }),
+    forage("TERN01", { split_from: "KESTRL" }),
+    forage("GULL01", {}),
+  ];
+  const cells = [
+    record("KESTRL", "kestrel"),
+    record("TERN01", "kestrel"),
+    record("GULL01", "kestrel"),
+  ];
+  const now = nowOf(told(forages, cells), AT);
+  assert.deepEqual(now.made, [{ cell: "TERN01", by: "KESTRL", split: true }]);
+  assert.equal(now.split.length, 2, "its drawer still says what lists it, as the forage page does");
+});
+
 // A forage can outlast its cell. Now counts the makings the node names, so
 // one of a cell the map doesn't draw would be counted and never shown.
 it("a making is said only of a cell the map draws", () => {

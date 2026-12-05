@@ -454,18 +454,21 @@ import ./ask-checks.nix args
   # it's looking again, before a stand-in for its browser test opens; it
   # keeps each answer whole for the next run, says nothing on the way as
   # JSON, and hands pytest a test in a folder of its own, never the Nix
-  # store, which pytest would list whole first
+  # store, which pytest would list whole first; and an answer that judged
+  # no talk, the node having said none, says so
   # (tests/map-check-answers-soon.sh).
   mycelium-map-check-answers-soon =
     let
       # Stands in for pytest and the browser: says what was beside the test
-      # and what had been said on the way before it was opened, then answers.
+      # and what had been said on the way before it was opened, then answers,
+      # with MAP_CHECK_TALK as how many ties the map judged by where it is set.
       slowly = pkgs.writeShellScript "slow-map-test" ''
         test=''${*: -1}
         ls -A "''${test%/*}" > "$MAP_CHECK_BESIDE"
         cat "$MAP_CHECK_ERR" > "$MAP_CHECK_BEFORE"
-        printf '%s' '{"at":"2026-01-02T14:09:54.139Z","cells":3,"count":0,"failures":[]}' \
+        printf '%s' '{"at":"2026-01-02T14:09:54.139Z","cells":3,"count":0,"failures":[]' \
           > "$MAP_CHECK_SAID"
+        printf '%s}' "''${MAP_CHECK_TALK:+,\"talk\":$MAP_CHECK_TALK}" >> "$MAP_CHECK_SAID"
       '';
       check = import ./map-check.nix {
         inherit lib pkgs;

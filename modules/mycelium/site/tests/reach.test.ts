@@ -76,7 +76,7 @@ it("a map that draws every cell where it belongs misses nothing", () => {
     now,
     drew({ KESTRL: "orchestration.kestrl", TERN01: "orchestration.kestrl" }),
   );
-  assert.deepEqual(reach, { at: AT, cells: 2, count: 0, failures: [] });
+  assert.deepEqual(reach, { at: AT, cells: 2, count: 0, failures: [], talk: null });
 });
 
 it("a cell of an orchestration drawn alone is named, with its lead to tell", () => {
@@ -127,7 +127,7 @@ it("a cell the node says a drawn cell made, drawn apart from it, is named", () =
   stood("TERN02", "KESTRL");
   const byCells = (): Model => ({ ...model, aside: true });
   assert.deepEqual(reachOf(now, byCells()).failures, [
-    { cell: "TERN01", orchestration: null, owner: "TERN01", why: "apart from its maker" },
+    { cell: "TERN01", orchestration: null, why: "apart from its maker" },
   ]);
   assert.deepEqual(reachOf(now, model).failures, [], "a map laid out otherwise hangs none");
   stood("TERN01", "KESTRL");
@@ -166,11 +166,46 @@ it("a cell drawn alone though it talks with a cell drawn is named", () => {
       { ends: ["TERN01", "KESTRL"] as const, strength: 0.1 },
       { ends: ["TERN02", "ENDED1"] as const, strength: 9 },
       { ends: ["TERN02", "KESTRL"] as const, strength: 0 },
+      { ends: ["TERN02", "mail@skiff"] as const, strength: 5 },
     ],
   };
-  const drawn = drew({ KESTRL: "orchestration.kestrl", TERN01: "#alone", TERN02: "#alone" });
-  assert.deepEqual(reachOf(now, { ...drawn, aside: true }).failures, [
-    { cell: "TERN01", orchestration: null, owner: "TERN01", why: "alone though it talks" },
+  const drawn = drew({
+    KESTRL: "orchestration.kestrl",
+    TERN01: "#alone",
+    TERN02: "#alone",
+    "mail@skiff": "#alone",
+  });
+  // The weave lays out sessions alone, so talk with a receptor joins none.
+  const heard = drawn.byAddress.get("mail@skiff");
+  assert.ok(heard);
+  (drawn.byAddress as Map<string, typeof heard>).set("mail@skiff", { ...heard, kind: "receptor" });
+  // Nobody is named to tell: the node said where the cell belongs and
+  // the page put it elsewhere, which no cell can mend.
+  const reach = reachOf(now, { ...drawn, aside: true });
+  assert.deepEqual(reach.failures, [
+    { cell: "TERN01", orchestration: null, why: "alone though it talks" },
+  ]);
+  assert.equal(reach.talk, 4, "the answer says how many ties it judged by");
+  const untold = reachOf({ ...now, ties: null }, { ...drawn, aside: true });
+  assert.deepEqual([untold.failures, untold.talk], [[], null], "and that it was told of none");
+});
+
+// Laid out by its cells the map draws no hub for an orchestration, so
+// the lead to tell is read off the cell whose record says it leads it.
+it("a lead is read off the reading where the map draws no hub for its orchestration", () => {
+  const now = reading([
+    { name: "KESTRL", type: "session", networks: [], leads: ["orchestration.kestrl"] },
+    { name: "TERN02", type: "session", networks: ["orchestration.kestrl"] },
+  ]);
+  const alone = hubs.get("#alone");
+  assert.ok(alone);
+  const model: Model = {
+    hubs: new Map([["#alone", alone]]),
+    byAddress: new Map([["KESTRL", { address: "KESTRL", hub: null, loose: alone }]]),
+    aside: true,
+  };
+  assert.deepEqual(reachOf(now, model).failures, [
+    { cell: "TERN02", orchestration: "kestrl", owner: "KESTRL", why: "unreachable" },
   ]);
 });
 
