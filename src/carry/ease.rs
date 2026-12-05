@@ -1056,19 +1056,10 @@ fn best_alone(
 }
 
 /// Why the start bringing back a session in the fence `kind`, carried
-/// to `machine`, would be refused there, if it would, as the carry's own
-/// look judges it as it is made: by the fence it would start in
-/// ([`ground::brought_back`]), and by the strict one its node may raise
-/// it to ([`ground::turns_strict`]).
+/// to `machine`, would be refused there, if it would, by the look the
+/// carry itself makes as it is made ([`ground::refused_there`]).
 fn not_brought_back(machine: &Machine, kind: Option<Kind>) -> Option<String> {
-    ground::brought_back(
-        &machine.name,
-        machine.declared.as_ref(),
-        machine.system.as_deref(),
-        machine.fences_held,
-        kind,
-    )
-    .or_else(|| ground::turns_strict(&machine.name, Some(machine), kind))
+    ground::refused_there(&machine.name, Some(machine), kind)
 }
 
 /// Those of `peers` the start bringing back a session in the fence `kind`

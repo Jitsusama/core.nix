@@ -466,6 +466,20 @@ pub fn turns_strict(to: &str, there: Option<&Machine>, kind: Option<Kind>) -> Op
     })
 }
 
+/// Why the start that brings a session running in `kind`, carried to
+/// `to`, back would be refused on `there`, if it would: by the fence it
+/// would start in ([`brought_back`]), then by the strict one its node
+/// may raise it to ([`turns_strict`]). The one look a node makes before
+/// a carry of its own and easing makes of each machine it might choose,
+/// so easing chooses no carry that look then refuses.
+#[must_use]
+pub fn refused_there(to: &str, there: Option<&Machine>, kind: Option<Kind>) -> Option<String> {
+    let declared = there.and_then(|machine| machine.declared.as_ref());
+    let system = there.and_then(|machine| machine.system.as_deref());
+    let fences_held = there.is_some_and(|machine| machine.fences_held);
+    brought_back(to, declared, system, fences_held, kind).or_else(|| turns_strict(to, there, kind))
+}
+
 /// Why a session in the fence `kind` may not be carried by a node from
 /// `here`, a machine of the system `ours`, to `to`, one of `theirs`, if it
 /// may not. A strict session goes only between machines of one system,
