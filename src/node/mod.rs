@@ -152,6 +152,11 @@ const PAST_ROOM_LASTS_LEAST: jiff::SignedDuration = jiff::SignedDuration::from_h
 /// ([`refused_for_one_session`]).
 const PAST_ROOM_PASSED_OVER: i64 = 10 * 60_000;
 
+/// The most machines a start is asked of past the first, each after
+/// the one before answered it hasn't the folder the start names
+/// ([`Shared::asked_where_its_folder_is`]).
+const FOLDER_ASKED_OF_MOST: usize = 3;
+
 /// What a node answers a start relayed to it that it would place on
 /// another machine, named after it; and the words a machine, named
 /// before each, answers one it doesn't take now, why after it, or can't
@@ -1483,6 +1488,49 @@ fn here_where_it_lacks_its_folder(
         }
         (reply, _) => Err(reply),
     }
+}
+
+/// `chosen`'s refusal of `asked` as placement is told it for the rest
+/// of this start's placing, where `reply`, its answer, says it hasn't
+/// the folder `asked` names, so began nothing, and `asked` names no
+/// machine by a need, so may go to another; none otherwise, nor for
+/// `here`, this machine, which a start refused here is never asked of
+/// again, nor for a strict start naming no need, which comes straight
+/// back here, where its folder was found
+/// ([`here_where_it_lacks_its_folder`]).
+fn lacks_its_folder((chosen, here): (&str, &str), asked: &Start, reply: &Reply) -> Option<Miss> {
+    let Err(why) = reply else {
+        return None;
+    };
+    let folder = asked.folder.as_deref()?;
+    let names = |need: &Need| matches!(need, Need::Machine(_));
+    let back_here = asked.strict && asked.work.needs.is_empty();
+    let elsewhere = chosen != here && !back_here && !asked.work.needs.iter().any(names);
+    (elsewhere && start::lacks_folder(why, chosen, folder)).then(|| Miss {
+        machine: chosen.to_owned(),
+        because: vec![placement::Because::Refuses(crate::declared::Taint {
+            key: placement::LACKS_FOLDER.to_owned(),
+            effect: crate::declared::Effect::Never,
+            why: why.clone(),
+        })],
+    })
+}
+
+/// What asking a start of the machines placement chose, one after
+/// another, came to ([`Shared::asked_where_its_folder_is`]).
+enum Sought {
+    /// The machine last asked, when it was weighed there, and its
+    /// answer, where that isn't one [`lacks_its_folder`] takes.
+    Answered(String, jiff::Timestamp, Reply),
+    /// No machine asked had the start's folder, so it weighs on none of
+    /// them: the last one's refusal, and whether placement, with each
+    /// passed over, then chose this machine.
+    Lacked {
+        /// The refusal of the machine last asked.
+        why: String,
+        /// Whether placement then chose this machine.
+        here: bool,
+    },
 }
 
 /// The places work can begin in under `home`, listed as a sprout is
@@ -7452,7 +7500,20 @@ impl<S: Store> Shared<S> {
         screen: Screen,
         admits: &Admits,
     ) -> (placement::Decision, jiff::Timestamp) {
-        let (record, now) = self.weigh(work, counts, fence, screen, admits);
+        self.decided_passing(work, counts, (fence, screen, admits), &[])
+    }
+
+    /// Where `work` is placed, as [`Shared::decided`] says and keeps it,
+    /// with each machine `passed` names refused besides, for why it
+    /// says: one that already answered this start it couldn't begin it.
+    fn decided_passing(
+        &self,
+        work: &Work,
+        counts: Counts,
+        (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
+        passed: &[Miss],
+    ) -> (placement::Decision, jiff::Timestamp) {
+        let (record, now) = self.weigh(work, counts, (fence, screen, admits), passed);
         if let Some(log) = &self.placements {
             let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
             if let Err(error) = log.keep(&record, day) {
@@ -7487,20 +7548,20 @@ impl<S: Store> Shared<S> {
         screen: Screen,
         admits: &Admits,
     ) -> placement::Decision {
-        self.weigh(work, Counts::Never, fence, screen, admits)
+        self.weigh(work, Counts::Never, (fence, screen, admits), &[])
             .0
             .decision
     }
 
     /// The placement of `work`, as [`Shared::place`] says it, and when it
     /// was weighed, counting the start `counts` says but keeping nothing.
+    /// Each machine `passed` names is refused besides, for why it says.
     fn weigh(
         &self,
         work: &Work,
         counts: Counts,
-        fence: Option<crate::declared::Kind>,
-        screen: Screen,
-        admits: &Admits,
+        (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
+        passed: &[Miss],
     ) -> (placements::Record, jiff::Timestamp) {
         // Measured before the lock is taken, since measuring reads this
         // machine and the store. This machine, first, is never booked.
@@ -7553,6 +7614,7 @@ impl<S: Store> Shared<S> {
                 refused
             })
             .unwrap_or_default();
+        refused.extend(passed.iter().cloned());
         // This machine is measured first, so work asked on a worker stays
         // there unless it names another.
         let work = &placement::asked_on(work, &machines[0], &machines);
@@ -12527,40 +12589,112 @@ impl<S: Store> Shared<S> {
     }
 
     /// Starts `asked`, asked at `at`, on `machine`, where placement chose
-    /// it when `weighed`, in `fence` behind `screen`; or here where
-    /// `machine` hasn't its folder ([`here_where_it_lacks_its_folder`]),
-    /// within the same start.
+    /// it when `weighed`, in `fence` behind `screen`; or on the machine
+    /// placement chooses next where that one hasn't its folder
+    /// ([`Self::asked_where_its_folder_is`]); or here, where placement
+    /// then chooses this machine, or at once for a strict start naming
+    /// no need ([`here_where_it_lacks_its_folder`]), within the same
+    /// start.
     async fn started_where_placed(
         &self,
-        (machine, weighed): (String, jiff::Timestamp),
+        placed: (String, jiff::Timestamp),
         asked: Start,
-        (at, fence, screen, admits): (i64, Option<crate::declared::Kind>, Screen, &Admits),
+        ground: (i64, Option<crate::declared::Kind>, Screen, &Admits),
     ) -> Reply {
-        let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
-        let fenced = (starts_in(fence, screen), within);
-        let named = hold::turn::sessions_named(&asked.command);
-        let reply = self.start_on(machine.clone(), asked.clone(), fenced).await;
-        // Refused by its machine's own hold, alone or as a relay taken as
-        // an agent's, it began nothing there, so it weighs there no longer
-        // (followups 454 and 495).
-        if let Err(why) = &reply
-            && held_there_already(why, &machine, &named)
-        {
-            self.lock().starts.unplaced(&machine, weighed);
-        }
-        let chosen = (machine.as_str(), self.machine.as_str());
-        let (pinned, why) = match here_where_it_lacks_its_folder(chosen, asked, reply) {
-            Ok(instead) => instead,
-            Err(reply) => return reply,
+        let (at, fence, screen, admits) = ground;
+        let (pinned, why) = match self.asked_where_its_folder_is(placed, &asked, ground).await {
+            Sought::Answered(machine, weighed, reply) => {
+                let chosen = (machine.as_str(), self.machine.as_str());
+                let (pinned, why) = match here_where_it_lacks_its_folder(chosen, asked, reply) {
+                    Ok(instead) => instead,
+                    Err(reply) => return reply,
+                };
+                // Quoted, since the folder in it is one the asker chose.
+                let said = why.escape_debug();
+                said!("a start placed on {machine} is placed here instead, as {said}");
+                // Nothing began there, so it weighs there no longer.
+                self.lock().starts.unplaced(&machine, weighed);
+                (pinned, why)
+            }
+            Sought::Lacked { why, here: false } => return Err(why),
+            Sought::Lacked { why, here: true } => {
+                let said = why.escape_debug();
+                said!("a start no machine asked has the folder of is placed here, as {said}");
+                let mut pinned = asked;
+                let here = Need::Machine(self.machine.clone());
+                pinned.work.needs.push(here);
+                (pinned, why)
+            }
         };
-        // Quoted, since the folder in it is one the asker chose.
-        let said = why.escape_debug();
-        said!("a start placed on {machine} is placed here instead, as {said}");
-        // Nothing began there, so it weighs there no longer.
-        self.lock().starts.unplaced(&machine, weighed);
         self.placed_here((pinned, at), fence, screen, admits)
             .await
             .map_err(|again| format!("{why}{AND_HERE}{again}"))
+    }
+
+    /// Asks `asked`, asked at `at`, of `machine`, where placement chose it
+    /// when `weighed`, and, each time the machine asked answers that it
+    /// hasn't the folder the start names ([`lacks_its_folder`]), of the
+    /// other machine placement chooses with each such machine refused:
+    /// it began nothing there, so it weighs there no longer, and a room
+    /// that hasn't a folder doesn't fail a start the next room has it
+    /// for. It asks no more than [`FOLDER_ASKED_OF_MOST`] machines so,
+    /// and none once only [`RELAYED_ANSWERED_LEAST`] is left of the
+    /// start's while, nor where placement would take it here, which is
+    /// its caller's to place, or nowhere. However it stops, the start
+    /// weighs on no machine that hadn't its folder.
+    async fn asked_where_its_folder_is(
+        &self,
+        (mut machine, mut weighed): (String, jiff::Timestamp),
+        asked: &Start,
+        (at, fence, screen, admits): (i64, Option<crate::declared::Kind>, Screen, &Admits),
+    ) -> Sought {
+        let named = hold::turn::sessions_named(&asked.command);
+        let mut lacking: Vec<Miss> = Vec::new();
+        loop {
+            let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
+            let fenced = (starts_in(fence, screen), within);
+            let reply = self.start_on(machine.clone(), asked.clone(), fenced).await;
+            // Refused by its machine's own hold, alone or as a relay taken
+            // as an agent's, it began nothing there, so it weighs there no
+            // longer (followups 454 and 495).
+            if let Err(why) = &reply
+                && held_there_already(why, &machine, &named)
+            {
+                self.lock().starts.unplaced(&machine, weighed);
+            }
+            let chosen = (machine.as_str(), self.machine.as_str());
+            let lacked = lacks_its_folder(chosen, asked, &reply).zip(reply.as_ref().err().cloned());
+            let Some((miss, why)) = lacked else {
+                return Sought::Answered(machine, weighed, reply);
+            };
+            // It began nothing there, so it weighs there no longer,
+            // whether or not another machine is asked.
+            self.lock().starts.unplaced(&machine, weighed);
+            let left = relayed_within(at, jiff::Timestamp::now().as_millisecond());
+            if lacking.len() >= FOLDER_ASKED_OF_MOST || left <= RELAYED_ANSWERED_LEAST {
+                return Sought::Lacked { why, here: false };
+            }
+            lacking.push(miss);
+            let ground = (fence, screen, admits);
+            let (decision, again) =
+                self.decided_passing(&placed_as(asked), Counts::Always, ground, &lacking);
+            match decision.placement {
+                Placement::Placed { machine: next, .. } if next != self.machine => {
+                    said!(
+                        "a start placed on {machine}, which hasn't its folder, is asked of {next}"
+                    );
+                    (machine, weighed) = (next, again);
+                }
+                Placement::Placed { machine: here, .. } => {
+                    // Its caller's to place here, counted then.
+                    self.lock().starts.unplaced(&here, again);
+                    return Sought::Lacked { why, here: true };
+                }
+                Placement::Pending { .. } | Placement::Refused { .. } => {
+                    return Sought::Lacked { why, here: false };
+                }
+            }
+        }
     }
 
     /// Starts `asked`, asked at `at`, here where placement takes it here,
