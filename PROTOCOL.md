@@ -1266,7 +1266,8 @@ Three seams shape a link:
   kept so is this node's record of the session: while no link with
   its machine stands the record reads out of reach, as any does, and
   a stub of it told to other machines stands 20 seconds from the
-  link's drop, as said of stubs below, then goes, and comes back
+  link's drop, or a little longer from a link let in with its
+  machine since, as said of stubs below, then goes, and comes back
   with the session's presence. A session returns by a presence
   of it that this node keeps, whole or without a name another session
   holds, said since its end, or, while the link that heard its end
@@ -1523,14 +1524,28 @@ Three seams shape a link:
   has been down 20 seconds, as long as a worker's word of an end is
   held above: a stub told stands through a shorter drop, as a
   worker's node replaced as it runs makes, so its session neither
-  ends nor begins again at the machines told of it. The 20 seconds
-  count from the drop whatever links come since, so a node back
-  later, whose sessions return inside the hold its `Have` began,
-  still has them end and begin again where their stubs were told. A
-  machine linked while the link is down is told no stub of the
-  session until its presence comes again, and a session that went
-  with its machine reads as living those 20 seconds longer where its
-  stub was told. What is said to a stub
+  ends nor begins again at the machines told of it. Where a link is
+  let in with that machine before the stub has ended, the stub
+  stands 22 seconds from then instead: the hold this node began at
+  that link's `Have`, and two looks more, so a session that returns
+  inside that hold stands wherever its stub was told, and one that
+  doesn't ends there as its record goes here. A link let in past
+  the first 20 seconds counts as let in at their end, so no stub
+  stands more than 42 seconds from the drop, however often its
+  machine links again without saying its sessions. A link let in
+  once the stub has ended
+  still has its sessions end and begin again where their stubs were
+  told, and so has a session this node holds past its hold, a word
+  of it waiting to be judged. A mark of being out of reach dated
+  more than a second
+  ahead of this node's clock stands for nothing, and where two
+  machines carry one session, one of them out of reach, the stub
+  told is of the one a link carries. A machine linked while the
+  link is down is told no stub of the session until its presence
+  comes again, and a session that went with its machine reads as
+  living that much longer where its stub was told. A node says in
+  its log how many sessions a link is told ended so. What is said to
+  a stub
   crosses this node, judged as ever, and waits here for the link
   where none carries its session. Stubs come from what the link's
   own store holds, so only sessions of this realm cross, and no flow
