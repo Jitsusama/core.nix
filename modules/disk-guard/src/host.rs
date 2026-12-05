@@ -264,6 +264,9 @@ pub struct Reclaim<'a> {
     stale: bool,
     /// The store's paths the system refused to let a delete change.
     refused: Vec<String>,
+    /// The store's paths Nix deleted this pass.
+    taken: Vec<String>,
+    spacing: DeleteSpacing,
     deletes: Deletes,
     /// Whether the system daemon this asked kept the store's garbage for
     /// its rest or a writer, so a pass reaching for room waits with it.
@@ -284,31 +287,34 @@ pub struct Reclaim<'a> {
 /// What a pass's deletes of Nix's garbage came to. Nix ends each delete
 /// it runs by reading every entry of its links folder, minutes whatever it
 /// deleted, so short of nearly full a pass makes one and the guard rests
-/// after it, and nearly full too once the last freed too little.
+/// after it, and nearly full too once the last took too little.
 #[derive(Clone, Copy, Debug, Default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is a fact of its own about a pass's deletes; `little` and `goes_on` qualify \
-              `spaced`"
-)]
 pub struct Deletes {
     /// How long the last delete Nix ran this pass took, in seconds: the
     /// one a rest follows, as a pass nearly full runs them back to back
     /// and a sum of those would hold the next for hours.
     pub last: Option<f64>,
+    /// Whether garbage was kept for the rest after the last delete, so an
+    /// account's ask that took none is answered waiting.
+    pub rested: bool,
+    /// Whether garbage was kept for another process writing Nix's
+    /// database, which ends a pass reaching for room whatever spaced it:
+    /// the garbage waits for a lock, not for having taken too little.
+    pub writer_kept: bool,
+}
+
+impl Deletes {
     /// Whether garbage was kept for the rest or for another process
     /// writing Nix's database, so it's looked at again once that's over:
     /// a pass of another kind may meet it, and nothing else would.
-    pub again: bool,
-    /// What the listing sized the garbage this pass's deletes took at, when
-    /// Nix ran and took some: a delete that failed, was refused, put off or
-    /// held whole by temporary roots takes none, and so says nothing of
-    /// what the store's garbage frees.
-    pub listed: Option<u64>,
-    /// Whether garbage was kept for another process writing Nix's
-    /// database, which ends a pass reaching for room whatever spaced it:
-    /// the garbage waits for a lock, not for having freed too little.
-    writer_kept: bool,
+    pub fn again(&self) -> bool {
+        self.rested || self.writer_kept
+    }
+}
+
+/// How a pass spaces its deletes of Nix's garbage.
+#[derive(Clone, Copy, Debug, Default)]
+struct DeleteSpacing {
     /// Whether the guard's rest after the last delete still ran as the
     /// pass began, so it makes none short of nearly full.
     resting: bool,
@@ -319,29 +325,13 @@ pub struct Deletes {
     /// whatever the disk reads, and any account may ask in any band.
     spaced: bool,
     /// Whether they're spaced only as the deletes before took too little on
-    /// a nearly full disk, so a batch the listing sizes at [`DELETE_PAYS`]
-    /// or more isn't spaced at all, since it isn't the little the rest is
-    /// for, whoever asked.
+    /// a nearly full disk. A batch the listing sizes at [`DELETE_PAYS`] or
+    /// more then isn't spaced at all, since it isn't the little the rest is
+    /// for, whoever asked; and garbage kept for the rest doesn't end a pass
+    /// reaching for room, as what else it would take, a GiB batch behind
+    /// it included, is what the disk needs when its garbage frees so
+    /// little.
     little: bool,
-    /// Whether garbage kept for that rest for little doesn't end a pass
-    /// reaching for room: what else it would take is what the disk needs
-    /// when its garbage frees so little. An account's ask keeps none of
-    /// this, as it reads any answer but `waiting` as its garbage taken.
-    goes_on: bool,
-}
-
-/// How a pass's deletes meet a nearly full disk's rest for little.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ForLittle {
-    /// They aren't spaced only for little: short of nearly full, or not
-    /// spaced at all.
-    No,
-    /// Spaced only for little, garbage kept for it still ends a pass
-    /// reaching for room, as an account's ask does.
-    Waits,
-    /// Spaced only for little, a pass reaching for room goes on past the
-    /// garbage kept for it, as the guard's own passes do.
-    GoesOn,
 }
 
 /// Another filesystem the guard watches, as it was when a pass began.
@@ -377,6 +367,8 @@ impl<'a> Reclaim<'a> {
             gentle: false,
             stale: false,
             refused: Vec::new(),
+            taken: Vec::new(),
+            spacing: DeleteSpacing::default(),
             deletes: Deletes::default(),
             system_waits: false,
             band: Band::Healthy,
@@ -456,16 +448,17 @@ impl<'a> Reclaim<'a> {
     }
 
     /// For a pass on a store whose disk the guard last measured short of
-    /// nearly full, or nearly full after a delete that freed too little,
+    /// nearly full, or nearly full after deletes that took too little,
     /// `spaced`, which spaces its deletes, and begun while the guard rests
-    /// after its last delete, `resting`; `little` says how it meets a rest
-    /// only for deletes that took too little.
+    /// after its last delete, `resting`; `little` says it's spaced only
+    /// for deletes that took too little.
     #[must_use]
-    pub fn spacing_deletes(mut self, spaced: bool, resting: bool, little: ForLittle) -> Self {
-        self.deletes.spaced = spaced;
-        self.deletes.resting = resting;
-        self.deletes.little = spaced && little != ForLittle::No;
-        self.deletes.goes_on = spaced && little == ForLittle::GoesOn;
+    pub fn spacing_deletes(mut self, spaced: bool, resting: bool, little: bool) -> Self {
+        self.spacing = DeleteSpacing {
+            resting,
+            spaced,
+            little: spaced && little,
+        };
         self
     }
 
@@ -484,8 +477,8 @@ impl<'a> Reclaim<'a> {
     /// nearly full a pass deletes once, and none while the guard rests
     /// after the last; and none while another process writes Nix's
     /// database, which would wait on it and keep that writer waiting.
-    /// Nearly full and past, room comes first, unless the last delete freed
-    /// too little and the batch of `size` is small too.
+    /// Nearly full and past, room comes first, unless the deletes took too
+    /// little and the batch of `size` is small too.
     fn collect(
         &mut self,
         nix: PathBuf,
@@ -497,14 +490,13 @@ impl<'a> Reclaim<'a> {
         if self.stale {
             return Outcome::Kept("its listing was found stale this pass".to_owned());
         }
-        let spaced = self.deletes.spaced && !(self.deletes.little && size >= DELETE_PAYS);
+        let spaced = self.spacing.spaced && !(self.spacing.little && size >= DELETE_PAYS);
         if spaced {
-            if self.deletes.resting || self.deletes.last.is_some() {
-                self.deletes.again = true;
+            if self.spacing.resting || self.deletes.last.is_some() {
+                self.deletes.rested = true;
                 return Outcome::Kept("Nix's deletes rest, each reading all its links".to_owned());
             }
             if crate::nix_database::database_written(database) {
-                self.deletes.again = true;
                 self.deletes.writer_kept = true;
                 return Outcome::Kept("another process is writing Nix's database".to_owned());
             }
@@ -531,21 +523,15 @@ impl<'a> Reclaim<'a> {
         let outcome = match deleting {
             Ok(Ok(deleted)) if deleted.put_off => {
                 self.refused.extend(deleted.refused);
-                self.deletes.again = true;
                 self.deletes.writer_kept = true;
                 Outcome::Kept("another process is writing Nix's database".to_owned())
             }
             Ok(Ok(deleted)) => {
                 let all = deleted.refused.len() == tried;
                 self.refused.extend(deleted.refused);
+                self.taken.extend(deleted.taken);
                 if all {
                     return Outcome::Kept("the system refuses to let it go".to_owned());
-                }
-                // Credited at the batch's whole listed size, though Nix may
-                // have left some as come alive: a delete reports no more.
-                if deleted.ran {
-                    let listed = self.deletes.listed.unwrap_or(0).saturating_add(size);
-                    self.deletes.listed = Some(listed);
                 }
                 Outcome::Reclaimed
             }
@@ -560,6 +546,12 @@ impl<'a> Reclaim<'a> {
     /// later pass need try.
     pub fn take_refused(&mut self) -> Vec<String> {
         std::mem::take(&mut self.refused)
+    }
+
+    /// The store's paths Nix deleted this pass, each as a delete names it,
+    /// which the listing sizes.
+    pub fn take_taken(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.taken)
     }
 
     /// What this pass's deletes came to.
@@ -637,7 +629,8 @@ impl Reclaimer for Reclaim<'_> {
     }
 
     fn waiting(&self) -> bool {
-        (self.deletes.again && (!self.deletes.goes_on || self.deletes.writer_kept))
+        (self.deletes.rested && !self.spacing.little)
+            || self.deletes.writer_kept
             || self.system_waits
     }
 

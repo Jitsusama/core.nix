@@ -3,6 +3,7 @@
 //! that needs it, journalling what it did and keeping what it learned.
 
 mod asked;
+mod deletes;
 mod hearing;
 mod nix_garbage;
 mod passes;
@@ -302,13 +303,10 @@ pub struct Guard {
     collect_rest: Option<(f64, f64)>,
     /// The paths such a pass left, which bring no pass while it rests.
     left_by_collect: BTreeSet<String>,
-    /// Until when, in wall seconds, Nix's deletes rest after the last,
-    /// short of nearly full, or nearly full while they take too little.
-    deletes_rest: Option<f64>,
-    /// Whether the store's deletes on its nearly full disk take too little
-    /// to go back to back, as [`crate::band::unpaid_after`] keeps it after
-    /// each pass on that disk, so the next there rests too.
-    deletes_unpaid: bool,
+    /// How Nix's deletes rest after the last, short of nearly full, or
+    /// nearly full while they take too little, as passes on the store's
+    /// disk judge it.
+    delete_rest: crate::band::DeleteRest,
     /// A run linking the store's identical files: when it began, what
     /// stops it, and where it tells how it ended.
     dedupe_out: Option<DedupeOut>,

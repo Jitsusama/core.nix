@@ -14,7 +14,7 @@ use std::path::Path;
 /// Like Nix it looks at the paths in order of their names, which in the
 /// store is their hashes', and names the first it finds alive. The paths
 /// come on its standard input, one a line, and nowhere else.
-fn deleting_nix(dir: &Path) -> std::path::PathBuf {
+pub(crate) fn deleting_nix(dir: &Path) -> std::path::PathBuf {
     script(
         &dir.join("nix"),
         &format!(
@@ -51,6 +51,11 @@ fn a_batch_is_deleted_without_what_came_alive_or_is_already_gone() {
     assert!(
         !Path::new(&path("a")).exists() && !Path::new(&path("b")).exists(),
         "the paths that never came alive were kept"
+    );
+    assert_eq!(
+        deleted.taken,
+        vec![path("a"), path("b")],
+        "what Nix deleted, and only that"
     );
     assert!(Path::new(&path("live")).exists(), "alive, so kept");
     let runs = fs::read_to_string(dir.path().join("runs")).unwrap();
@@ -209,6 +214,10 @@ fn a_batch_left_with_nothing_isnt_put_off_for_a_writer() {
         !deleted.put_off,
         "put off a batch with nothing left: {deleted:?}"
     );
+    assert!(
+        deleted.ran && deleted.taken.is_empty(),
+        "Nix ran and took nothing: {deleted:?}"
+    );
 }
 
 #[test]
@@ -253,15 +262,15 @@ fn deletes_are_spaced_short_of_nearly_full_but_not_for_the_guards_own_forecast()
 }
 
 #[test]
-fn nearly_full_deletes_are_spaced_after_one_that_freed_too_little_but_not_critically_full() {
+fn nearly_full_deletes_are_spaced_after_ones_that_took_too_little_but_not_critically_full() {
     use disk_guard::band::{Band, spaces_deletes};
     assert!(
         spaces_deletes(Band::NearlyFull, None, true),
-        "a nearly full disk deleted again at once after a delete that freed too little"
+        "a nearly full disk deleted again at once after deletes that took too little"
     );
     assert!(
         spaces_deletes(Band::NearlyFull, Some(Band::NearlyFull), true),
-        "the guard's own nearly full pass deleted again at once after one that freed too little"
+        "the guard's own nearly full pass deleted again at once after ones that took too little"
     );
     assert!(
         !spaces_deletes(Band::NearlyFull, Some(Band::CriticallyFull), true),
@@ -309,8 +318,8 @@ fn only_a_delete_made_nearly_full_that_took_little_starts_the_rest_and_one_that_
         unpaid_after(false, Band::NearlyFull, Some(DELETE_PAYS - 1)),
         "just under the floor paid"
     );
-    // A delete that failed, was refused, put off or held whole by temporary
-    // roots took nothing, and so says nothing of what the garbage frees.
+    // A delete that failed, was refused, put off, or held or come alive
+    // whole took nothing, and so says nothing of what the garbage frees.
     assert!(
         unpaid_after(true, Band::NearlyFull, None),
         "a pass whose delete took nothing ended the rest"
@@ -332,13 +341,4 @@ fn a_rest_for_little_is_four_times_the_delete_at_most_half_an_hour_and_one_short
     // times, a fifth of the store's time, however long that is.
     crate::assert_exactly(delete_rest(1800.0, false), DELETE_REST * 1800.0);
     crate::assert_exactly(DELETE_REST, 4.0);
-}
-
-#[test]
-fn a_rest_for_little_is_said_as_it_begins_and_not_again_while_it_holds() {
-    use disk_guard::band::rest_begins;
-    assert!(rest_begins(false, true), "a rest began unsaid");
-    assert!(!rest_begins(true, true), "said again while it held");
-    assert!(!rest_begins(true, false), "said as it ended");
-    assert!(!rest_begins(false, false), "said with no rest");
 }

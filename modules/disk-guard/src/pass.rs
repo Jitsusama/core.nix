@@ -186,16 +186,15 @@ pub fn told(report: &Report, seconds: f64, when: &str) -> Option<String> {
 /// The line a pass on a nearly full disk leaves, said at `when`, when its
 /// deletes took only garbage the listing sized at `listed`, the last in
 /// `took` seconds, so the next delete waits at least `rest` seconds, and
-/// then for no other process to be writing Nix's database: what fills the
-/// disk then is more than the garbage Nix can let go and whatever else the
-/// pass took, so the guard says so, for someone to judge what it doesn't
-/// take, rather than read Nix's links folder again and again for as little.
+/// then for no other process to be writing Nix's database. It says only
+/// what is known, that Nix's garbage frees too little to delete back to
+/// back: the pass may have taken much else, caches beside it, so what
+/// fills the disk is no part of it.
 pub fn unpaid_line(listed: u64, took: f64, rest: f64, when: &str) -> String {
     format!(
-        "disk-guard: at {when} a delete while nearly full took only {} of garbage in \
-         {took:.1} s, under the {} that pays for one, so the next waits at least \
-         {rest:.0} s: what fills the disk is mostly what the guard doesn't take, for \
-         someone to judge",
+        "disk-guard: at {when} a pass's deletes while nearly full took only {} of garbage \
+         as listed, the last in {took:.1} s, under the {} that pays for one, so the next \
+         waits at least {rest:.0} s: Nix's garbage frees too little to delete back to back",
         crate::units::shown(listed),
         crate::units::shown(crate::band::DELETE_PAYS)
     )

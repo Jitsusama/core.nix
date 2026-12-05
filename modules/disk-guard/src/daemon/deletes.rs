@@ -1,0 +1,123 @@
+//! How the guard spaces Nix's deletes of the store's garbage: how a pass
+//! meets the rest after the last, what its deletes took, and how the rest
+//! is judged and told after it, as [`crate::band::DeleteRest`] keeps it.
+
+use super::passes::WARNING_LEVEL;
+use super::{Guard, Why};
+use crate::band::{Band, DELETE_PAYS, PassDeletes};
+use crate::clock::Tick;
+use crate::host::Deletes;
+use crate::pass::End;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+/// How a pass spaces its Nix deletes on a watched filesystem.
+pub(super) struct Spacing {
+    /// Where the filesystem is mounted.
+    pub path: PathBuf,
+    /// Its band as the guard last measured it, which a pass on the store's
+    /// disk judges its deletes' rest by.
+    pub band: Band,
+    /// Whether its deletes are spaced: one a pass, none while they rest
+    /// or another process writes Nix's database.
+    pub spaced: bool,
+    /// Whether they're spaced only as the deletes before took too little
+    /// on a nearly full disk.
+    pub little: bool,
+}
+
+/// Whether a pass for an account's ask ends waiting, as an ask whose
+/// garbage its deletes' rest kept, and which took none, does however else
+/// it ended short of room: the asker reads any other end as its garbage
+/// taken. The pass goes on past what the rest keeps meanwhile, so a batch
+/// of a GiB or more behind it still goes.
+pub(super) fn ends_waiting(end: &End, why: Why, deletes: Deletes, taken: &[String]) -> bool {
+    why == Why::Collect
+        && deletes.rested
+        && taken.is_empty()
+        && matches!(end, End::Exhausted | End::Stalled | End::Unfinished)
+}
+
+impl Guard {
+    /// How a pass on the watched filesystem `device`, made `band` for
+    /// `why`, spaces its Nix deletes, or none for a filesystem not watched.
+    pub(super) fn deletes_on(&self, device: u64, band: Band, why: Why) -> Option<Spacing> {
+        let unpaid = self.delete_rest.unpaid();
+        self.watched.get(&device).map(|watched| {
+            let forecast = matches!(why, Why::Reach).then_some(band);
+            let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
+            let spaced = spacing(unpaid);
+            Spacing {
+                path: watched.path.clone(),
+                band: watched.band,
+                spaced,
+                little: spaced && !spacing(false),
+            }
+        })
+    }
+
+    /// Whether a rest only for deletes that took too little, on the
+    /// store's disk in `band`, holds a batch the listing sizes at
+    /// [`DELETE_PAYS`] or more, which goes whatever that rest, as it would
+    /// in any pass.
+    pub(super) fn pays_through_rest(&self, band: Band, now: f64) -> bool {
+        let little = !crate::band::spaces_deletes(band, None, false);
+        little
+            && self.listing.as_ref().is_some_and(|listing| {
+                self.batches(listing, now)
+                    .iter()
+                    .any(|batch| !batch.kept && batch.size >= DELETE_PAYS)
+            })
+    }
+
+    /// Rests Nix's deletes after a pass on the disk `device`, measured in
+    /// `band` as it began, as [`crate::band::DeleteRest::after`] judges
+    /// what they took: the paths in `taken`, as the listing sizes them.
+    /// Has the garbage looked at again once a pass kept some for that rest
+    /// or for another writer, as the garbage's own rest allows, whatever
+    /// kind of pass it was. The guard says at a warning when a rest for
+    /// little begins, since a guard that holds off nearly full owes the
+    /// person the reason.
+    pub(super) fn rest_deletes(
+        &mut self,
+        tick: &Tick,
+        (device, band): (u64, Band),
+        deletes: Deletes,
+        taken: &[String],
+    ) {
+        let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
+        let pass = PassDeletes {
+            store: self.store().map(|(_, store)| store),
+            device,
+            band,
+            last: deletes.last,
+            listed: self.listed_size(taken),
+            ended,
+        };
+        if let Some(begun) = self.delete_rest.after(pass) {
+            let when = crate::clock::stamp(ended);
+            let line = crate::pass::unpaid_line(begun.listed, begun.took, begun.rest, &when);
+            say!("{WARNING_LEVEL}{line}");
+        }
+        self.collect |= deletes.again();
+    }
+
+    /// What the listing sized the `taken` paths at, or none when there are
+    /// none. A path it doesn't hold counts as nothing, as no listing sized
+    /// it.
+    fn listed_size(&self, taken: &[String]) -> Option<u64> {
+        if taken.is_empty() {
+            return None;
+        }
+        let taken: BTreeSet<&str> = taken.iter().map(String::as_str).collect();
+        let listed = self.listing.as_ref().map_or(0, |listing| {
+            listing
+                .dead
+                .iter()
+                .filter(|dead| taken.contains(dead.path.as_str()))
+                .map(|dead| dead.size)
+                .fold(0, u64::saturating_add)
+        });
+        Some(listed)
+    }
+}

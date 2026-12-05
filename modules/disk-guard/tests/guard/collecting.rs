@@ -2039,7 +2039,7 @@ fn short_of_nearly_full_a_pass_deletes_once_then_rests_four_times_as_long() {
 // whole links folder for it, 90 to 500 s apiece: 17 freed nothing and one
 // a GiB, as the disk filled about as fast as they freed.
 #[test]
-fn nearly_full_a_delete_that_frees_too_little_rests_the_next_four_times_as_long() {
+fn nearly_full_a_delete_that_takes_too_little_rests_the_next_four_times_as_long() {
     let store = Store::new();
     let held = store.dead("aaa-held.drv", 10.0 * DAY, 4096);
     let free = store.dead("bbb-free", 10.0 * DAY, 4096);
@@ -2070,6 +2070,44 @@ fn nearly_full_a_delete_that_frees_too_little_rests_the_next_four_times_as_long(
     step_later_until(&store, &mut guard, 4.0 * pass + 3.0, &CALM, |_, _| {
         !held.exists()
     });
+}
+
+#[test]
+fn nearly_full_an_ask_for_garbage_a_rest_for_little_keeps_is_answered_waiting() {
+    // The account's guard reads any other answer as the store's garbage
+    // taken, and would go on to dearer files of its own while that garbage
+    // sat in the rest.
+    let store = Store::new();
+    let held = store.dead("aaa-held.drv", 10.0 * DAY, 4096);
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", held.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    fs::remove_file(&root).unwrap();
+    let asking = store.spoken_for(&mut guard, Duration::ZERO);
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    asking
+        .send((
+            store.root.join("store"),
+            Band::NearlyFull,
+            Responder::new(theirs),
+        ))
+        .unwrap();
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        held.exists(),
+        "deleted within its rest for an ask: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), 1, "{:?}", store.log());
+    let passes = store.passes();
+    assert_eq!(
+        passes.last().map(|pass| pass["end"].clone()),
+        Some(serde_json::json!("waiting")),
+        "{passes:?}"
+    );
 }
 
 #[test]

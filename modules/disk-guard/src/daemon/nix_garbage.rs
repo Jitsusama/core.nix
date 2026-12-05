@@ -2,7 +2,6 @@
 //! them: when a listing is due, how deletes rest, and the store's floor.
 
 use super::hearing::spoken_for;
-use super::passes::WARNING_LEVEL;
 use super::{GARBAGE, Guard, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -10,7 +9,6 @@ use crate::decide::Decision;
 use crate::dedupe::Deduped;
 use crate::garbage::{BATCH_BYTES, Batch, GC_TIMEOUT, Listing};
 use crate::generations::Boot;
-use crate::host::Deletes;
 use crate::journal::Line;
 use crate::pass::Outcome;
 use crate::plan::{Candidate, Class};
@@ -196,10 +194,11 @@ impl Guard {
         let Some(watched) = self.watched.get(&device) else {
             return;
         };
-        if (crate::band::spaces_deletes(watched.band, None, self.deletes_unpaid)
-            && self.deletes_resting(now))
-            || held_off(self.writers_held, watched.band)
-        {
+        let unpaid = self.delete_rest.unpaid();
+        let rested = crate::band::spaces_deletes(watched.band, None, unpaid)
+            && self.delete_rest.resting(now)
+            && !self.pays_through_rest(watched.band, now);
+        if rested || held_off(self.writers_held, watched.band) {
             // Looked at again once the rest is over.
             self.collect = true;
             return;
@@ -243,40 +242,6 @@ impl Guard {
                 .flat_map(|batch| batch.paths)
                 .collect()
         })
-    }
-
-    /// Whether Nix's deletes still rest after the last at `now`.
-    pub(super) fn deletes_resting(&self, now: f64) -> bool {
-        self.deletes_rest.is_some_and(|until| now < until)
-    }
-
-    /// Rests Nix's deletes as [`crate::band::delete_rest`] says after a
-    /// pass's last, from when the pass ended, and has the garbage looked at
-    /// again once a pass kept some for that rest or for another writer, as
-    /// the garbage's own rest allows, whatever kind of pass it was. A pass
-    /// on the store's disk, which `store` gives as it `measured`, judges
-    /// whether its deletes took too little nearly full, as
-    /// [`crate::band::unpaid_after`] does; a pass on any other disk says
-    /// nothing of the store's garbage. The guard says so at a warning as
-    /// such a rest begins, since a guard that holds off nearly full owes
-    /// the person the reason.
-    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes, store: Option<Band>) {
-        let was = self.deletes_unpaid;
-        if let Some(measured) = store {
-            self.deletes_unpaid = crate::band::unpaid_after(was, measured, deletes.listed);
-        }
-        if let Some(took) = deletes.last {
-            let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
-            let rest = crate::band::delete_rest(took, self.deletes_unpaid);
-            self.deletes_rest = Some(ended + rest);
-            if crate::band::rest_begins(was, self.deletes_unpaid) {
-                let when = crate::clock::stamp(ended);
-                let listed = deletes.listed.unwrap_or(0);
-                let line = crate::pass::unpaid_line(listed, took, rest, &when);
-                say!("{WARNING_LEVEL}{line}");
-            }
-        }
-        self.collect |= deletes.again;
     }
 
     /// Rests the garbage's own passes once one left every path it was

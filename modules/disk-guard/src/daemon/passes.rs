@@ -1,6 +1,7 @@
 //! Passes on a disk: which are due, how each is run and told, and how a
 //! disk rests after one that fell short.
 
+use super::deletes::Spacing;
 use super::status::{LastPass, Passing, Status};
 use super::{Aim, Guard, Rest, Watched, Why, aim, ending, wall_now};
 use crate::band::{Band, Thresholds};
@@ -9,7 +10,7 @@ use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked};
 use crate::filesystem::Filesystem;
-use crate::host::{FRESH, ForLittle, Reclaim, Scan};
+use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Journal, Journaled, Line};
 use crate::pace::{Monotonic, Pacer, Probe};
 use crate::pass::{End, Goal, Learned, pass};
@@ -615,36 +616,6 @@ impl Guard {
         }
     }
 
-    /// How a pass on the watched filesystem `device`, made `band` for
-    /// `why`, spaces its Nix deletes: the filesystem's path, its band when
-    /// it holds the store, since only a pass there says anything of the
-    /// store's garbage, whether the deletes are spaced, and how they meet
-    /// a rest for little. Spaced only for deletes that took too little, a
-    /// pass goes on past the garbage it keeps for that, unless an account
-    /// asked for that garbage: its ask is answered waiting, as the asker
-    /// reads a collected one as garbage taken.
-    fn deletes_on(
-        &self,
-        device: u64,
-        band: Band,
-        why: Why,
-    ) -> Option<(PathBuf, Option<Band>, bool, ForLittle)> {
-        let unpaid = self.deletes_unpaid;
-        let on_store = self.store().is_some_and(|(_, store)| store == device);
-        self.watched.get(&device).map(|watched| {
-            let forecast = matches!(why, Why::Reach).then_some(band);
-            let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
-            let spaced = spacing(unpaid);
-            let little = match (spaced && !spacing(false), why) {
-                (false, _) => ForLittle::No,
-                (true, Why::Collect) => ForLittle::Waits,
-                (true, _) => ForLittle::GoesOn,
-            };
-            let store = on_store.then_some(watched.band);
-            (watched.path.clone(), store, spaced, little)
-        })
-    }
-
     /// Runs a pass over what lies on the watched filesystem `device` and
     /// journals it.
     pub(super) fn pass_on(
@@ -661,7 +632,13 @@ impl Guard {
         thresholds: Thresholds,
         scan: &mut Scan,
     ) -> End {
-        let Some((path, store, spaced, little)) = self.deletes_on(device, band, why) else {
+        let Some(Spacing {
+            path,
+            band: measured,
+            spaced,
+            little,
+        }) = self.deletes_on(device, band, why)
+        else {
             return End::Exhausted;
         };
         // Told before it starts, since each beat as it works writes the
@@ -678,7 +655,8 @@ impl Guard {
             .during(band)
             .spacing_deletes(
                 spaced,
-                self.deletes_resting(tick.wall + since.elapsed().as_secs_f64()),
+                self.delete_rest
+                    .resting(tick.wall + since.elapsed().as_secs_f64()),
                 little,
             )
             .paced(Rc::clone(&pacer))
@@ -705,7 +683,7 @@ impl Guard {
             .after(images)
             .paced(Rc::clone(&pacer));
         let mut disk = if gentle { disk.patient() } else { disk };
-        let report = pass(
+        let mut report = pass(
             &mut disk,
             &mut reclaim,
             &candidates,
@@ -718,7 +696,11 @@ impl Guard {
         no_pass_at_work(&mut self.passing, &self.beaten);
         self.refused.extend(reclaim.inner.take_refused());
         let deletes = reclaim.inner.deletes();
-        self.rest_deletes(tick, deletes, store);
+        let taken = reclaim.inner.take_taken();
+        self.rest_deletes(tick, (device, measured), deletes, &taken);
+        if super::deletes::ends_waiting(&report.end, why, deletes, &taken) {
+            report.end = End::Waiting;
+        }
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);

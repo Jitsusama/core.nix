@@ -4,50 +4,68 @@
 //! `host`'s scenarios so neither file passes 800 lines.
 
 use disk_guard::band::{Band, DELETE_PAYS};
-use disk_guard::host::{ForLittle, Reclaim, Scan};
+use disk_guard::host::{Reclaim, Scan};
 use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::{Candidate, Class};
 use disk_guard::survey::{Action, Offer};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+/// Batches of Nix's garbage in `dir`, each its paths under `dir/store`,
+/// made there, and the size the listing gave it, deleted by `nix`.
+fn batches(dir: &Path, nix: &Path, given: &[(&[&str], u64)]) -> Vec<Offer> {
+    given
+        .iter()
+        .enumerate()
+        .map(|(order, (names, size))| Offer {
+            candidate: Candidate {
+                path: dir.join(format!("store#garbage-{order}")),
+                class: Class::Garbage {
+                    kept: false,
+                    order: u16::try_from(order).unwrap(),
+                },
+                idle: 0.0,
+                size: *size,
+                occupied: false,
+                spent: false,
+                checkout: None,
+            },
+            action: Action::Collect {
+                root: dir.to_owned(),
+                nix: nix.to_owned(),
+                roots: dir.join("temproots"),
+                database: dir.join("db"),
+                paths: names
+                    .iter()
+                    .map(|name| store_path(dir, name).to_str().unwrap().to_owned())
+                    .collect(),
+                links: std::collections::BTreeSet::new(),
+            },
+            device: 0,
+        })
+        .collect()
+}
+
+/// The store path `name` in `dir`, made.
+fn store_path(dir: &Path, name: &str) -> PathBuf {
+    let path = dir.join("store").join(name);
+    fs::create_dir_all(&path).unwrap();
+    path
+}
 
 /// A batch of Nix's garbage in `dir`, one path the listing sized at
 /// `size`, with no Nix to run, judged by `judge` with a nearly full
-/// reclaimer whose deletes are spaced, resting as `resting` says and
-/// meeting a rest for little as `little` does.
+/// reclaimer whose deletes are spaced, resting as `resting` says and only
+/// for deletes that took too little as `little` says.
 fn spaced_batch(
     dir: &Path,
     size: u64,
     resting: bool,
-    little: ForLittle,
+    little: bool,
     judge: impl FnOnce(&mut Reclaim<'_>, &Candidate),
 ) {
-    let old = dir.join("store/aaa-old");
-    fs::create_dir_all(&old).unwrap();
-    let offers = [Offer {
-        candidate: Candidate {
-            path: dir.join("store#garbage-0"),
-            class: Class::Garbage {
-                kept: false,
-                order: 0,
-            },
-            idle: 0.0,
-            size,
-            occupied: false,
-            spent: false,
-            checkout: None,
-        },
-        action: Action::Collect {
-            root: dir.to_owned(),
-            nix: dir.join("no-nix"),
-            roots: dir.join("temproots"),
-            database: dir.join("db"),
-            paths: vec![old.to_str().unwrap().to_owned()],
-            links: std::collections::BTreeSet::new(),
-        },
-        device: 0,
-    }];
+    let offers = batches(dir, &dir.join("no-nix"), &[(&["aaa-old"], size)]);
     let proc = tempfile::tempdir().unwrap();
     let mut scan = Scan::new(proc.path(), &proc.path().join("locks"), 42, Duration::ZERO);
     let mut reclaim = Reclaim::new(&offers, &mut scan)
@@ -59,71 +77,54 @@ fn spaced_batch(
 const RESTS: &str = "Nix's deletes rest, each reading all its links";
 
 #[test]
-fn garbage_kept_for_a_rest_for_little_ends_only_an_ask_and_any_other_rest_ends_a_pass() {
-    // Nearly full, the guard's own pass whose garbage took too little takes
-    // what else it may; an account's ask waits with it, as it reads any
-    // other answer as its garbage taken; short of nearly full, a pass waits
-    // with the garbage rather than take what costs more to lose.
-    for (little, waits) in [
-        (ForLittle::GoesOn, false),
-        (ForLittle::Waits, true),
-        (ForLittle::No, true),
-    ] {
+fn garbage_kept_for_a_rest_for_little_doesnt_end_a_pass_and_any_other_rest_does() {
+    // Nearly full, a pass whose garbage took too little takes what else it
+    // may, a batch of a GiB behind it included, an account's ask too; short
+    // of nearly full, a pass waits with the garbage rather than take what
+    // costs more to lose.
+    for (little, waits) in [(true, false), (false, true)] {
         let dir = tempfile::tempdir().unwrap();
         spaced_batch(dir.path(), 4096, true, little, |reclaim, candidate| {
             assert_eq!(reclaim.reclaim(candidate), Outcome::Kept(RESTS.to_owned()));
             assert_eq!(
                 reclaim.waiting(),
                 waits,
-                "garbage kept for a rest, {little:?}"
+                "garbage kept for a rest, for little: {little}"
             );
-            assert_eq!(
-                reclaim.deletes().listed,
-                None,
-                "a kept batch counted as taken"
-            );
+            let deletes = reclaim.deletes();
+            assert!(deletes.rested && deletes.again(), "{little}: {deletes:?}");
+            assert!(reclaim.take_taken().is_empty(), "a kept batch counted");
         });
     }
 }
 
 #[test]
-fn a_batch_the_listing_sizes_at_a_gib_goes_to_nix_through_a_rest_for_little_whoever_asked() {
+fn a_batch_the_listing_sizes_at_a_gib_goes_to_nix_through_a_rest_for_little() {
     // A switch or an expired generation can leave tens of GiB of garbage
     // while a rest after a delete of kilobytes runs, and that isn't the
     // little the rest is for: kept, the guard's pass would take dearer
     // files, and an account's ask would wait with its own.
-    for little in [ForLittle::GoesOn, ForLittle::Waits] {
-        let dir = tempfile::tempdir().unwrap();
-        spaced_batch(
-            dir.path(),
-            DELETE_PAYS,
-            true,
-            little,
-            |reclaim, candidate| {
-                let outcome = reclaim.reclaim(candidate);
-                assert!(
-                    matches!(outcome, Outcome::Failed(_)),
-                    "{little:?}: {outcome:?}"
-                );
-                let deletes = reclaim.deletes();
-                assert!(deletes.last.is_some(), "{little:?}: Nix wasn't tried");
-                assert!(!deletes.again, "{little:?}: kept for another look");
-                // Nix couldn't run, so the delete took nothing to judge.
-                assert_eq!(deletes.listed, None, "{little:?}: a failed delete counted");
-            },
-        );
-    }
+    let dir = tempfile::tempdir().unwrap();
+    spaced_batch(dir.path(), DELETE_PAYS, true, true, |reclaim, candidate| {
+        let outcome = reclaim.reclaim(candidate);
+        assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
+        let deletes = reclaim.deletes();
+        assert!(deletes.last.is_some(), "Nix wasn't tried");
+        assert!(!deletes.again(), "kept: {deletes:?}");
+        // Nix couldn't run, so the delete took nothing to judge.
+        assert!(reclaim.take_taken().is_empty(), "a failed delete counted");
+    });
     let dir = tempfile::tempdir().unwrap();
     spaced_batch(
         dir.path(),
         DELETE_PAYS,
         true,
-        ForLittle::No,
+        false,
         |reclaim, candidate| {
-            let outcome = reclaim.reclaim(candidate);
+            let kept = Outcome::Kept(RESTS.to_owned());
             assert_eq!(
-                outcome,
-                Outcome::Kept(RESTS.to_owned()),
+                reclaim.reclaim(candidate),
+                kept,
                 "a whole rest let a GiB by"
             );
         },
@@ -131,7 +132,7 @@ fn a_batch_the_listing_sizes_at_a_gib_goes_to_nix_through_a_rest_for_little_whoe
 }
 
 #[test]
-fn garbage_kept_for_a_writer_ends_a_pass_however_little_the_last_delete_took() {
+fn garbage_kept_for_a_writer_ends_a_pass_however_little_the_deletes_took() {
     // The garbage waits for a lock, not for having taken too little, so a
     // process holding Nix's database can't steer the pass onto dearer files.
     let dir = tempfile::tempdir().unwrap();
@@ -139,19 +140,14 @@ fn garbage_kept_for_a_writer_ends_a_pass_however_little_the_last_delete_took() {
     let shared = dir.path().join("db/db.sqlite-shm");
     fs::write(&shared, vec![0; 4096]).unwrap();
     let _writing = crate::nix_database::locked(&shared, libc::F_WRLCK, 120, 1);
-    spaced_batch(
-        dir.path(),
-        4096,
-        false,
-        ForLittle::GoesOn,
-        |reclaim, candidate| {
-            assert_eq!(
-                reclaim.reclaim(candidate),
-                Outcome::Kept("another process is writing Nix's database".to_owned())
-            );
-            assert!(reclaim.waiting(), "went on past garbage a writer holds");
-        },
-    );
+    spaced_batch(dir.path(), 4096, false, true, |reclaim, candidate| {
+        assert_eq!(
+            reclaim.reclaim(candidate),
+            Outcome::Kept("another process is writing Nix's database".to_owned())
+        );
+        assert!(reclaim.waiting(), "went on past garbage a writer holds");
+        assert!(!reclaim.deletes().rested, "kept for the rest");
+    });
 }
 
 #[test]
@@ -160,7 +156,7 @@ fn a_batch_temporary_roots_hold_whole_is_no_delete_to_judge() {
     // the delete: Nix never runs, and what the listing sized says nothing
     // of what the garbage frees.
     let dir = tempfile::tempdir().unwrap();
-    let held = dir.path().join("store/aaa-old");
+    let held = store_path(dir.path(), "aaa-old");
     fs::create_dir_all(dir.path().join("temproots")).unwrap();
     fs::write(
         dir.path().join("temproots/4242"),
@@ -168,21 +164,53 @@ fn a_batch_temporary_roots_hold_whole_is_no_delete_to_judge() {
     )
     .unwrap();
     for size in [4096, DELETE_PAYS] {
-        spaced_batch(
-            dir.path(),
-            size,
-            false,
-            ForLittle::No,
-            |reclaim, candidate| {
-                let outcome = reclaim.reclaim(candidate);
-                assert_eq!(outcome, Outcome::Reclaimed, "{size}");
-                let deletes = reclaim.deletes();
-                assert_eq!(deletes.last, None, "{size}: Nix ran");
-                assert_eq!(
-                    deletes.listed, None,
-                    "{size}: a delete Nix never ran counted"
-                );
-            },
-        );
+        spaced_batch(dir.path(), size, false, false, |reclaim, candidate| {
+            let outcome = reclaim.reclaim(candidate);
+            assert_eq!(outcome, Outcome::Reclaimed, "{size}");
+            assert_eq!(reclaim.deletes().last, None, "{size}: Nix ran");
+            assert!(
+                reclaim.take_taken().is_empty(),
+                "{size}: a delete Nix never ran counted"
+            );
+        });
     }
+}
+
+#[test]
+fn a_pass_took_what_nix_deleted_across_its_batches_and_none_of_a_batch_come_alive_whole() {
+    // Nix refuses a call whole when a path in it is alive, and is run again
+    // without it; a batch whose every path is alive ran Nix and took
+    // nothing, so it can neither begin nor end a rest for little.
+    let dir = tempfile::tempdir().unwrap();
+    let nix = crate::garbage_delete::deleting_nix(dir.path());
+    let offers = batches(
+        dir.path(),
+        &nix,
+        &[
+            (&["aaa-first"], 4096),
+            (&["bbb-second", "ccc-alive"], 8192),
+            (&["ddd-alive"], DELETE_PAYS),
+        ],
+    );
+    for alive in ["ccc-alive", "ddd-alive"] {
+        let path = dir.path().join("store").join(alive);
+        fs::write(format!("{}.alive", path.display()), "").unwrap();
+    }
+    let proc = tempfile::tempdir().unwrap();
+    let mut scan = Scan::new(proc.path(), &proc.path().join("locks"), 42, Duration::ZERO);
+    let mut reclaim = Reclaim::new(&offers, &mut scan)
+        .during(Band::NearlyFull)
+        .spacing_deletes(false, false, false);
+    for offer in &offers {
+        let outcome = reclaim.reclaim(&offer.candidate);
+        let path = offer.candidate.path.display();
+        assert_eq!(outcome, Outcome::Reclaimed, "{path}");
+    }
+    let store = |name: &str| store_path(dir.path(), name).to_str().unwrap().to_owned();
+    assert_eq!(
+        reclaim.take_taken(),
+        vec![store("aaa-first"), store("bbb-second")],
+        "took other than what Nix deleted"
+    );
+    assert!(reclaim.take_taken().is_empty(), "taken twice");
 }
