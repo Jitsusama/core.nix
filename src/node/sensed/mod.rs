@@ -26,15 +26,16 @@
 //! told afresh how things stand. No unit's part names a file, and
 //! nothing here is served by the daemon interface or crosses a link.
 //!
-//! What a change holds is let go once no sense is of it, and once no
-//! receptor has said it for a [`SAID_WITHIN`], as where its receptor
-//! stopped reading it without saying it ended: a field's value stands
-//! only as long as something still says the change.
+//! What a change holds is let go once no receptor has said it for a
+//! [`SAID_WITHIN`], as where its receptor stopped reading it without
+//! saying it ended, or no sense is of it any longer: a field's value
+//! stands only as long as something still says the change. It is not
+//! let go as its last sense goes, since senses come and go with every
+//! gathering, one that stops among them, and a change let go then
+//! would be told to every cell as new when it was next said.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io::{self, Write as _};
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -66,6 +67,9 @@ const MOST_UNITS: usize = 4096;
 /// How long what a change holds is kept with no receptor saying it
 /// again, in milliseconds: a day.
 const SAID_WITHIN: i64 = 24 * 60 * 60 * 1000;
+
+/// The field a change ends by, where a line says it.
+const STATE: &str = "state";
 
 /// The most refusals one saying is answered, each with why.
 const MOST_REFUSED: usize = 8;
@@ -307,6 +311,9 @@ pub(super) struct Tray {
     held: Mutex<Held>,
     /// The person's table of open units, once the node has read it.
     open: OnceLock<Open>,
+    /// Held while it is put to rest, so two rests never cross and the
+    /// one written last is the newer.
+    resting: Mutex<()>,
     /// Whether it last failed to be put to rest, so that is said once.
     failing: AtomicBool,
 }
@@ -317,7 +324,7 @@ impl Tray {
     /// folder, or nothing resting there, an empty one.
     pub(super) fn at(folder: Option<&Path>) -> (Self, Option<String>) {
         let file = folder.map(|folder| folder.join(FILE));
-        let (held, why) = match file.as_deref().map(rested) {
+        let (held, why) = match file.as_deref().map(rest::rested) {
             None | Some(Ok(None)) => (Held::default(), None),
             Some(Ok(Some(held))) => (held, None),
             Some(Err(why)) => (Held::default(), Some(why)),
@@ -326,6 +333,7 @@ impl Tray {
             file,
             held: Mutex::new(held),
             open: OnceLock::new(),
+            resting: Mutex::default(),
             failing: AtomicBool::new(false),
         };
         (tray, why)
@@ -347,7 +355,9 @@ impl Tray {
     /// session, as the senses stand at `now` (milliseconds since the
     /// epoch): one newly taken, or taken as another sense than it was,
     /// is told how things stand; one newly refused says why; one no
-    /// longer said goes, and with it what was held for it alone.
+    /// longer said goes. What its changes hold stays, until no receptor
+    /// has said it for a [`SAID_WITHIN`], which is judged here too so
+    /// it goes where every receptor has stopped.
     pub(super) fn stand(&self, cells: &BTreeMap<String, Cell>, now: i64) {
         let at = at(now);
         let mut held = self.lock();
@@ -357,6 +367,9 @@ impl Tray {
             records,
             unrested,
         } = &mut *held;
+        let known = units.len();
+        units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
+        *unrested |= units.len() != known;
         let before = (*seq, records.len());
         let mut standing = BTreeSet::new();
         for (session, cell) in cells {
@@ -388,11 +401,8 @@ impl Tray {
             }
         }
         records.retain(|key, _| standing.contains(key));
-        if before == (*seq, records.len()) {
-            return;
-        }
-        units.retain(|unit, _| records.values().any(|record| record.senses(unit)));
-        *unrested = true;
+        // The count rests too, so a node that starts again counts on.
+        *unrested |= before.0 != *seq;
     }
 
     /// Takes `lines`, what a receptor of `source` said its changes hold
@@ -427,6 +437,7 @@ impl Tray {
             records,
             unrested,
         } = &mut *held;
+        let mut full = false;
         for line in lines {
             let said = match changes::said(line) {
                 Ok(said) => said,
@@ -441,13 +452,23 @@ impl Tray {
             }
             let was = units.get(&said.unit);
             let (fields, changed) = changes::read(was.map(|kept| &kept.fields), &said.fields);
-            if changed.is_empty() && said.ends == was.is_some_and(|kept| kept.ended) {
+            let was = was.map(|kept| kept.ended);
+            // A line that says no state leaves a change that ended as it
+            // ended: only a state that goes on opens it again.
+            let stateless = !said.fields.contains_key(STATE);
+            let ends = said.ends || (stateless && was == Some(true));
+            if changed.is_empty() && was == Some(ends) {
                 found.same += 1;
                 if let Some(kept) = units.get_mut(&said.unit) {
                     kept.said = now;
                     *unrested = true;
                 }
                 continue;
+            }
+            if was.is_none() && units.len() >= MOST_UNITS && !full {
+                // Those no sense is of any longer go first, once a saying.
+                units.retain(|unit, _| records.values().any(|record| record.senses(unit)));
+                full = true;
             }
             if was.is_none() && units.len() >= MOST_UNITS {
                 found.refuse(format!(
@@ -462,13 +483,13 @@ impl Tray {
                 fields,
             };
             for record in records.values_mut() {
-                if record.take(&event, said.ends, &at, *seq + 1) {
+                if record.take(&event, ends, &at, *seq + 1) {
                     *seq += 1;
                 }
             }
             let kept = Kept {
                 fields: event.fields,
-                ended: said.ends,
+                ended: ends,
                 said: now,
             };
             units.insert(said.unit, kept);
@@ -482,7 +503,9 @@ impl Tray {
 
     /// What the cell at `cell`, kept by `session`, reads of its senses:
     /// each record that moved after the count `after`, in the order of
-    /// the ids its wants go by. A session told by `proof` only as the
+    /// the ids its wants go by, and each there is where `after` is past
+    /// this node's own count, which then began again since the cell
+    /// read it. A session told by `proof` only as the
     /// one its process names reads those of a unit the person's table
     /// opens to every cell, and none before the node has read it.
     pub(super) fn of(&self, session: &str, cell: &str, after: u64, proof: Proof) -> Vec<Value> {
@@ -491,8 +514,9 @@ impl Tray {
             (Stands::Taken(_), None) => false,
             (Stands::Refused(_), _) => true,
         };
-        self.lock()
-            .records
+        let held = self.lock();
+        let after = if after > held.seq { 0 } else { after };
+        held.records
             .iter()
             .filter(|((kept_by, _), record)| {
                 kept_by == session && record.cell == cell && record.seq > after
@@ -520,6 +544,7 @@ impl Tray {
         let Some(file) = &self.file else {
             return Ok(());
         };
+        let _one = self.resting.lock().unwrap_or_else(PoisonError::into_inner);
         let resting = {
             let mut held = self.lock();
             if !held.unrested {
@@ -540,7 +565,7 @@ impl Tray {
                 .collect();
             json!({"seq": held.seq, "units": units}).to_string()
         };
-        let written = written(file, resting.as_bytes());
+        let written = rest::written(file, resting.as_bytes());
         if written.is_err() {
             self.lock().unrested = true;
         }
@@ -557,7 +582,8 @@ impl Tray {
             }
             Err(error) => (!self.failing.swap(true, Ordering::Relaxed)).then(|| {
                 format!(
-                    "mycelium: what changes hold couldn't be put to rest, so a node that                      starts again would take them as new: {error}"
+                    "mycelium: what changes hold couldn't be put to rest, so a node that \
+                     starts again would take them as new: {error}"
                 )
             }),
         }
@@ -574,96 +600,6 @@ fn at(now: i64) -> String {
     jiff::Timestamp::from_second(now.div_euclid(1000))
         .map(|at| at.to_string())
         .unwrap_or_default()
-}
-
-/// Writes `resting` whole to `file`, for this account alone: beside it
-/// first, then moved over it.
-fn written(file: &Path, resting: &[u8]) -> io::Result<()> {
-    if let Some(folder) = file.parent() {
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder)?;
-    }
-    let beside = file.with_extension("json.new");
-    let mut writing = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&beside)?;
-    // One left by a node that ended mid-write keeps the mode it had.
-    writing.set_permissions(fs::Permissions::from_mode(0o600))?;
-    writing.write_all(resting)?;
-    writing.sync_all()?;
-    fs::rename(&beside, file)
-}
-
-/// What rested in `file`: the count, and each change read as a
-/// receptor's line is, so one that is none of its source's is left
-/// out; none where no file is there.
-///
-/// # Errors
-///
-/// When the file can't be read, is larger than [`LARGEST`], or isn't
-/// the object a tray rests as. Why names the file and nothing in it.
-fn rested(file: &Path) -> Result<Option<Held>, String> {
-    use std::io::Read as _;
-    let unread = |why: &str| format!("what cells were told isn't taken up again: {why}");
-    let opened = match fs::File::open(file) {
-        Ok(opened) => opened,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => {
-            return Err(unread(&format!(
-                "{} can't be read: {error}",
-                file.display()
-            )));
-        }
-    };
-    let mut resting = Vec::new();
-    opened
-        .take(LARGEST + 1)
-        .read_to_end(&mut resting)
-        .map_err(|error| unread(&format!("{} can't be read: {error}", file.display())))?;
-    let rested: Option<Value> = (resting.len() as u64 <= LARGEST)
-        .then(|| serde_json::from_slice(&resting).ok())
-        .flatten();
-    let (Some(seq), Some(units)) = (
-        rested
-            .as_ref()
-            .and_then(|rested| rested.get("seq")?.as_u64()),
-        rested
-            .as_ref()
-            .and_then(|rested| rested.get("units")?.as_array()),
-    ) else {
-        return Err(unread(&format!(
-            "{} isn't what a node rests there",
-            file.display()
-        )));
-    };
-    // Each is a receptor's line and when it was said beside it; a
-    // change with no such time is taken as said long ago, and goes at
-    // the first saying it isn't part of.
-    let units = units
-        .iter()
-        .take(MOST_UNITS)
-        .filter_map(|rested| {
-            let mut line = rested.as_object()?.clone();
-            let at = line.remove("said").and_then(|at| at.as_i64()).unwrap_or(0);
-            let said = changes::said(&Value::Object(line)).ok()?;
-            let kept = Kept {
-                fields: said.fields,
-                ended: said.ends,
-                said: at,
-            };
-            Some((said.unit, kept))
-        })
-        .collect();
-    Ok(Some(Held {
-        seq,
-        units,
-        ..Held::default()
-    }))
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
@@ -757,5 +693,6 @@ fn holds(standing: &[store::Presence], machine: &str, session: &str, cell: &str)
         .any(|here| here.id == session && here.address == cell)
 }
 
+mod rest;
 #[cfg(test)]
 mod tests;
