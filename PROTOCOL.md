@@ -6039,6 +6039,11 @@ follower reads `v`, which must be 1, `kind`, which must be the file's,
 `path`, its store path; what else a record says is read past. The
 folder must be one no other account can put something in place of:
 its own and each above it writable by this account or root alone. A
+record is a plain file of one name, no link to one, and its writer
+lays it whole, staged beside it and renamed over it, so no run reads
+half of one. A folder that isn't there, as one in memory is after a
+start until its writer makes it again, and a record that is a link
+or has a second name, each fail the run, saying which file and why. A
 record is believed in nothing but the path it names, and its `sha` is
 kept and printed as said, checked against nothing. A node takes a
 path only as said above, so of mycelium a record written by the wrong
