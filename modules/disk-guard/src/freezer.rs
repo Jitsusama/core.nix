@@ -94,14 +94,17 @@ impl Freeze for Freezer {
 
 /// The account's own service manager, on its session bus, connected when
 /// first needed and again after a failed call, since the bus can go and
-/// come back while the guard runs.
+/// come back while the guard runs; and whether its last call failed by
+/// the manager's own reply.
 #[derive(Default)]
 pub struct Session {
     freezer: Option<Freezer>,
+    replied: bool,
 }
 
 impl Session {
     fn with<T>(&mut self, call: impl Fn(&Freezer) -> zbus::Result<T>) -> Result<T, String> {
+        self.replied = false;
         if self.freezer.is_none() {
             let builder = zbus::blocking::connection::Builder::session()
                 .map_err(|error| error.to_string())?;
@@ -112,6 +115,9 @@ impl Session {
         if result.is_err() {
             self.freezer = None;
         }
+        // A call that runs out its patience fails as an I/O error that
+        // timed out, never as a method error, which only a reply brings.
+        self.replied = matches!(result, Err(zbus::Error::MethodError(..)));
         result.map_err(|error| error.to_string())
     }
 }
@@ -127,6 +133,10 @@ impl Freeze for Session {
 
     fn thaw(&mut self, unit: &str) -> Result<(), String> {
         self.with(|freezer| freezer.thaw(unit))
+    }
+
+    fn replied(&self) -> bool {
+        self.replied
     }
 
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
