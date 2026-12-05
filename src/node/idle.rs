@@ -612,6 +612,52 @@ mod tests {
         assert!(!pi_runs(0, None), "no pi is pid 0");
     }
 
+    // Round -000003 on #737 (E): a note was read through a link and
+    // waited on a pipe's writer, whatever it held.
+    #[test]
+    fn a_note_no_plain_file_of_a_notes_size_is_unread_and_never_waited_on() {
+        let running = tempfile::tempdir().expect("a folder");
+        let aside = tempfile::tempdir().expect("a folder aside");
+        let quiet = json!({"owner": 41, "started": 7, "jobs": []}).to_string();
+        let at = |name: &str| running.path().join(name);
+        fs::write(at("s-quiet.json"), &quiet).expect("a note");
+        // One of a mebibyte whole is read still.
+        let most = format!("{quiet}{}", " ".repeat((1 << 20) - quiet.len()));
+        fs::write(at("s-most.json"), &most).expect("a note of a mebibyte");
+        // One that is a link, one a pipe no writer holds, and one a
+        // byte longer than a note may be.
+        let linked = aside.path().join("quiet.json");
+        fs::write(&linked, &quiet).expect("a note aside");
+        std::os::unix::fs::symlink(&linked, at("s-link.json")).expect("a link");
+        let pipe = std::process::Command::new("mkfifo")
+            .arg(at("s-pipe.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(pipe.success(), "mkfifo made no pipe: {pipe}");
+        fs::write(at("s-long.json"), format!("{most} ")).expect("a long note");
+
+        let (done, read) = std::sync::mpsc::channel();
+        let folder = running.path().to_owned();
+        let reading = std::thread::spawn(move || done.send(with_jobs(&folder, |_, _| true)));
+        let waiting = read.recv_timeout(std::time::Duration::from_secs(30));
+        // A reader held on the pipe is let go by a writer come and gone.
+        let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+        drop(rustix::fs::open(
+            at("s-pipe.json"),
+            flags,
+            rustix::fs::Mode::empty(),
+        ));
+        drop(reading);
+
+        let waiting = waiting.expect("no note is waited on");
+        let unread = ["s-link", "s-pipe", "s-long"].map(str::to_owned);
+        assert_eq!(
+            waiting,
+            Some(HashSet::from(unread)),
+            "each unread counts as waiting, and the plain ones are read"
+        );
+    }
+
     /// The notices for `sessions` on kestrel, each marked sent.
     fn sent(sessions: &[Session], told: &Told) -> Vec<Notice> {
         sent_at(sessions, told, now())
