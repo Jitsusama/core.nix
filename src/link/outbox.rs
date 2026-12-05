@@ -928,6 +928,91 @@ mod tests {
         );
     }
 
+    // Our council on #788 (F35): the asks kept were bound by their count
+    // alone, and an ask is kept as it came, whatever its length, so an
+    // end that asked for files by names a mebibyte long had this one
+    // hold 64 GiB of them before the count let any go.
+    #[test]
+    fn asks_with_long_names_are_let_go_past_the_most_bytes_kept() {
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        let long = |at: usize| format!("{}{at}", "a".repeat(1024 * 1024));
+        for at in 0..40 {
+            outbox.ask(wanted(&long(at), 0));
+        }
+        // Our council on this (F30): any count short of all passed,
+        // so a bound of another size did too. Each ask names a little
+        // over a mebibyte, and sixteen mebibytes of names are kept:
+        // fifteen asks. Its second round (F24): room was shown given
+        // back only once every ask was read, so one is read here, and
+        // of two asked then the one that fits is kept.
+        assert!(matches!(given(&mut outbox), Some(Next::Read(_))));
+        outbox.ask(wanted(&long(40), 0));
+        outbox.ask(wanted(&long(41), 0));
+        let mut read = 1;
+        while let Some(next) = given(&mut outbox) {
+            assert!(matches!(next, Next::Read(_)));
+            read += 1;
+        }
+        assert_eq!(
+            read, 16,
+            "fifteen asks of a mebibyte each are kept, and one more for the one read"
+        );
+        // Neither line said of asks let go carries a name.
+        let said = crate::lines::said();
+        assert!(
+            matches!(
+                said.as_slice(),
+                [line] if line.starts_with("the link to skiff was asked") && line.contains("names")
+            ),
+            "the one line said of it names the link, and that the names were too long: {said:?}"
+        );
+        // Matched rather than compared, which would print both names.
+        outbox.ask(wanted(&long(0), 0));
+        assert!(
+            matches!(given(&mut outbox), Some(Next::Read(read)) if read == wanted(&long(0), 0)),
+            "with room again, a file asked for by a long name is kept"
+        );
+    }
+
+    // Our council on the bound of the names kept (F24): only the file
+    // was ever long, so a bound that left the quest uncounted passed,
+    // though the other end chooses both; the ask past the bound
+    // overshot it by hundreds of bytes, so one let go at the bound
+    // itself passed; and a read that gave back less than it took did.
+    #[test]
+    fn names_are_kept_up_to_the_most_bytes_whichever_is_long_and_no_further() {
+        /// The most bytes of names kept: sixteen mebibytes.
+        const MOST: usize = 16 * 1024 * 1024;
+        /// A file asked for whose quest's name takes `quest` bytes and
+        /// whose own takes `file`.
+        fn named(quest: usize, file: usize) -> Wanted {
+            Wanted {
+                quest: "q".repeat(quest),
+                file: "f".repeat(file),
+                at: None,
+            }
+        }
+        /// Whether an outbox asked for `wanted` and nothing else keeps
+        /// it to be read.
+        fn kept(wanted: Wanted) -> bool {
+            let mut outbox = Outbox::new(Some(swift()), OTHER);
+            outbox.ask(wanted);
+            matches!(given(&mut outbox), Some(Next::Read(_)))
+        }
+        assert!(kept(named(MOST - 1, 1)), "names of the most bytes are kept");
+        assert!(!kept(named(MOST, 1)), "a quest a byte longer is let go");
+        assert!(!kept(named(1, MOST)), "and a file a byte longer");
+
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        outbox.ask(named(MOST - 1, 1));
+        assert!(matches!(given(&mut outbox), Some(Next::Read(_))));
+        outbox.ask(named(1, MOST - 1));
+        assert!(
+            matches!(given(&mut outbox), Some(Next::Read(_))),
+            "an ask read gives back all the room its names took"
+        );
+    }
+
     /// A person asked after who never answers until the test ends, saying
     /// first that they were asked.
     struct NeverAnswers {
