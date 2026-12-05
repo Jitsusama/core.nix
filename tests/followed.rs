@@ -11,12 +11,17 @@
 //! remote the test makes: only the command names the store it fetches
 //! into and chooses how it ends, so only this shows that what it lays
 //! is what `follow` asks its node to take, that a record off the
-//! builds' line ends it badly with what is laid left, and that a
-//! branch it can't fetch ends it badly with nothing laid.
+//! builds' line ends it badly with what is laid left, that a branch
+//! it can't fetch ends it badly with nothing laid, that a tip no
+//! signer it is given signed is laid from no more than one unfetched,
+//! and that a run with no `ssh-keygen` to check by says so apart.
+//!
+//! Long because each test runs a command against a socket or a remote
+//! it makes, over one set of helpers the two commands' tests share.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -624,6 +629,149 @@ fn a_record_of_mycelium_off_its_line_ends_the_command_badly_and_leaves_what_is_l
         "a refusal ends it badly with its lines unread: {}",
         String::from_utf8_lossy(&unread.stderr)
     );
+}
+
+/// Makes an ssh key named `name` in `home`, and says where.
+fn key(home: &Path, name: &str) -> PathBuf {
+    let at = home.join(name);
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+        .arg(&at)
+        .output()
+        .expect("ssh-keygen runs");
+    assert!(made.status.success(), "a key is made");
+    at
+}
+
+/// Writes `home`'s file `signers`, naming `key` as a signer.
+fn signers(home: &Path, key: &Path) {
+    let public = std::fs::read_to_string(key.with_extension("pub")).expect("its public half");
+    let named = public.split_whitespace().take(2).collect::<Vec<_>>();
+    let signers = home.join("signers");
+    std::fs::write(&signers, format!("builder {}\n", named.join(" "))).expect("written");
+    let mine = std::os::unix::fs::PermissionsExt::from_mode(0o644);
+    std::fs::set_permissions(&signers, mine).expect("set");
+}
+
+/// Signs with `key` the tip of `home`'s remote's `records`, in place.
+fn signs(home: &Path, key: &Path) {
+    let key = format!("user.signingkey={}", key.display());
+    let ssh = ["-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen"];
+    let amend = ["commit", "--quiet", "--amend", "--gpg-sign", "--no-edit"];
+    let at = home.join("remote");
+    git(&at, &[&ssh[..], &["-c", &key], &amend[..]].concat());
+}
+
+// HBZALA 28e1a0f7: a run given its builder's signers lays nothing a
+// hand that only pushes the branch published.
+#[test]
+fn a_tip_no_signer_signed_ends_the_command_badly_and_lays_nothing() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    let on_line = remote(home);
+    let (builder, other) = (key(home, "builder"), key(home, "other"));
+    signers(home, &builder);
+    // Council 000058: the file is named from the folder the run is
+    // in, and the account's own git is told to check by a program
+    // that isn't there and to trust any key. Neither is gone by.
+    let signed = || {
+        let mut records = records_of(home, "records");
+        records.args(["--signers", "signers"]).current_dir(home);
+        let theirs = [
+            ("GIT_CONFIG_COUNT", "2"),
+            ("GIT_CONFIG_KEY_0", "gpg.ssh.program"),
+            ("GIT_CONFIG_VALUE_0", "/nowhere/ssh-keygen"),
+            ("GIT_CONFIG_KEY_1", "gpg.minTrustLevel"),
+            ("GIT_CONFIG_VALUE_1", "never"),
+        ];
+        records.envs(theirs).output().expect("mycelium runs")
+    };
+    let refused = |ran: &Output, who: &str| {
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            ran.status.code() == Some(1) && said.contains("signed by no signer"),
+            "a tip {who} signed ends it badly, saying so: {said}"
+        );
+        assert!(ran.stdout.is_empty(), "no line is printed of it");
+    };
+    publishes(home, "mycelium", &on_line, MYCELIUM);
+    refused(&signed(), "nobody");
+    assert!(!home.join("records").exists(), "and nothing is laid");
+    // The same record, published by its builder, is laid.
+    signs(home, &builder);
+    let ran = signed();
+    assert_eq!(
+        laid(&ran),
+        (
+            Some(0),
+            vec![
+                (json!("mycelium"), json!("laid"), json!(on_line)),
+                (json!("harness"), json!("nothing"), Value::Null),
+            ]
+        ),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    // A hand that only pushes moves the tip of a machine in service:
+    // what was laid stays, and nothing of the new tip is.
+    let was = std::fs::read(home.join("records/mycelium.json")).expect("laid");
+    publishes(home, "harness", &on_line, HARNESS);
+    signs(home, &other);
+    refused(&signed(), "another");
+    assert!(!home.join("records/harness.json").exists(), "none is laid");
+    assert_eq!(
+        std::fs::read(home.join("records/mycelium.json")).expect("laid"),
+        was,
+        "the record laid before is the one left"
+    );
+}
+
+// Council 000058: a machine that couldn't check was told only after
+// it had fetched, and one whose `ssh-keygen` couldn't be run was told
+// its builder's tip was signed by no signer.
+#[test]
+fn a_run_that_cant_check_says_so_apart_before_it_fetches() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    let on_line = remote(home);
+    let builder = key(home, "builder");
+    signers(home, &builder);
+    publishes(home, "mycelium", &on_line, MYCELIUM);
+    signs(home, &builder);
+    let folders = std::env::var_os("PATH").expect("a PATH");
+    let mut folders = std::env::split_paths(&folders);
+    let git = folders.find_map(|folder| Some(folder.join("git")).filter(|at| at.is_file()));
+    let (bin, plain, fake) = (home.join("bin"), home.join("plain"), home.join("fake"));
+    for folder in [&bin, &plain, &fake] {
+        std::fs::create_dir(folder).expect("made");
+    }
+    std::os::unix::fs::symlink(git.expect("git is on PATH"), bin.join("git")).expect("linked");
+    // One no account may run, and one in the folder the run is in.
+    std::fs::write(plain.join("ssh-keygen"), "#!/bin/sh\nexit 0\n").expect("written");
+    let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::write(fake.join("ssh-keygen"), "#!/bin/sh\nexit 0\n").expect("written");
+    std::fs::set_permissions(fake.join("ssh-keygen"), runs).expect("set");
+    let unheld = |path: &[&Path], what: &str| {
+        let path = std::env::join_paths(path).expect("a PATH");
+        let mut records = records_of(home, "records");
+        records.arg("--signers").arg(home.join("signers"));
+        let ran = records.env("PATH", path).current_dir(&fake).output();
+        let ran = ran.expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            ran.status.code() == Some(1) && said.contains("isn't held to the signers"),
+            "{what}: {said}"
+        );
+        assert!(said.contains("PATH") && ran.stdout.is_empty(), "{said}");
+        assert!(!home.join("records").exists(), "{what}: nothing is laid");
+    };
+    unheld(&[&bin], "no folder of PATH holds it");
+    unheld(&[&plain, &bin], "the one PATH holds can't be run");
+    let here = [Path::new(""), Path::new("."), &bin];
+    unheld(&here, "a folder PATH doesn't name whole isn't looked in");
+    // With its remote gone, a fetch would be what failed.
+    std::fs::rename(home.join("remote"), home.join("gone")).expect("moved");
+    unheld(&[&bin], "said before anything is fetched");
 }
 
 #[test]

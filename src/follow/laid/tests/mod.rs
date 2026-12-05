@@ -16,6 +16,7 @@ use super::{AT_MOST, Branch, Did, Given, Held, Line, Published, lay};
 use crate::take::Kind;
 
 mod ending;
+mod signed;
 
 /// A commit on the line the builds are made from.
 const ON: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -494,7 +495,7 @@ impl Remote {
     }
 
     fn fetched(&self, line: Option<&str>) -> Branch {
-        Branch::fetched(&self.own(), &self.url(), "records", line).expect("fetched")
+        Branch::fetched(&self.own(), &self.url(), "records", line, None).expect("fetched")
     }
 }
 
@@ -581,7 +582,8 @@ fn a_run_keeps_the_tip_alone_and_holds_its_stores_alone() {
         "what the branch held before its tip is never brought"
     );
     // Held while it is read: a second run ends saying so.
-    let said = Branch::fetched(&remote.own(), &remote.url(), "records", None).expect_err("held");
+    let said =
+        Branch::fetched(&remote.own(), &remote.url(), "records", None, None).expect_err("held");
     assert!(said.contains("another run"), "{said}");
     drop(branch);
     // What a run before left in the tip's store is gone with it.
@@ -592,7 +594,8 @@ fn a_run_keeps_the_tip_alone_and_holds_its_stores_alone() {
     // one another account could have put there is never fetched into.
     let open = fs::Permissions::from_mode(0o777);
     fs::set_permissions(remote.own(), open).expect("set");
-    let said = Branch::fetched(&remote.own(), &remote.url(), "records", None).expect_err("open");
+    let said =
+        Branch::fetched(&remote.own(), &remote.url(), "records", None, None).expect_err("open");
     assert!(said.contains("no store of this account's alone"), "{said}");
 }
 
@@ -608,7 +611,7 @@ fn a_second_run_waits_for_the_first_to_let_the_stores_go() {
     let (tell, told) = mpsc::channel();
     let second = std::thread::spawn(move || {
         tell.send(()).expect("told");
-        Branch::fetched(&own, &url, "records", None)
+        Branch::fetched(&own, &url, "records", None, None)
     });
     told.recv().expect("the second run is starting");
     // Held a moment into the second's wait. Were the second slow to
@@ -675,7 +678,7 @@ fn a_fetch_of_the_line_that_fails_leaves_no_store_to_fail_the_next() {
     let third = ["commit", "--quiet", "--allow-empty", "--message", "third"];
     git(&at, &third);
     git(&at, &["checkout", "--quiet", "records"]);
-    let said = Branch::fetched(&remote.own(), &remote.url(), "records", Some("main"))
+    let said = Branch::fetched(&remote.own(), &remote.url(), "records", Some("main"), None)
         .expect_err("the lock fails the fetch");
     assert!(
         said.contains("main") && said.contains("isn't fetched"),
@@ -764,7 +767,7 @@ fn a_branch_that_isnt_there_or_a_name_git_would_read_as_a_word_isnt_fetched() {
         (url.as_str(), "records", Some("mainline"), "mainline"),
     ];
     for (remote, branch, line, why) in unfetched {
-        let said = Branch::fetched(&store, remote, branch, line).expect_err("unfetched");
+        let said = Branch::fetched(&store, remote, branch, line, None).expect_err("unfetched");
         assert!(said.contains(why), "{remote:?} {branch:?} {line:?}: {said}");
         if why.starts_with("no ") {
             assert!(!store.exists(), "a name that is none makes nothing");
@@ -776,7 +779,7 @@ fn a_branch_that_isnt_there_or_a_name_git_would_read_as_a_word_isnt_fetched() {
     remote.fetched(Some("main"));
     git(&remote.at(), &["checkout", "--quiet", "main"]);
     git(&remote.at(), &["branch", "--quiet", "-D", "records"]);
-    let said = Branch::fetched(&store, &url, "records", Some("main")).expect_err("gone");
+    let said = Branch::fetched(&store, &url, "records", Some("main"), None).expect_err("gone");
     assert!(
         said.contains("records") && said.contains("isn't fetched"),
         "{said}"
@@ -784,7 +787,7 @@ fn a_branch_that_isnt_there_or_a_name_git_would_read_as_a_word_isnt_fetched() {
     // Council 000055: the name and password a URL carries went to the
     // journal with every fetch that failed.
     let keyed = "https://reader:hunter2@127.0.0.1:1/mycelium.git";
-    let said = Branch::fetched(&store, keyed, "records", None).expect_err("unreached");
+    let said = Branch::fetched(&store, keyed, "records", None, None).expect_err("unreached");
     assert!(
         said.contains("of https://127.0.0.1:1/mycelium.git isn't") && !said.contains("hunter2"),
         "{said}"
