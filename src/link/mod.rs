@@ -149,6 +149,9 @@ const LOOK_EVERY: Duration = Duration::from_secs(1);
 /// them takes the place of the one kept longest, which is then
 /// carried on with at the next link, so talks that never become the
 /// worker's own don't end the asking for as long as the link stands.
+/// As many are counted while the writing in them fails
+/// ([`End::keep_replies`]), one past them taking the place of the one
+/// whose wait is up soonest.
 const UNFOLLOWED_MOST: usize = 64;
 
 /// What a worker is yet to be told of the talks this end follows
@@ -6201,7 +6204,9 @@ impl<S: Store> End<S> {
     /// waits a look, then two, doubling to [`UNSETTLED_LOOKS_MOST`], so
     /// a disk that stays full costs no ask and no line each second.
     /// Counted by the talk, so one that writes neither clears another's
-    /// wait nor is held back by it.
+    /// wait nor is held back by it, for [`UNFOLLOWED_MOST`] talks: one
+    /// past them takes the place of the one whose wait is up soonest,
+    /// which has the least of its wait to lose.
     fn keep_replies(&mut self, replies: &Replies) {
         let Some(inboxes) = self.inboxes.as_deref() else {
             return;
@@ -6221,10 +6226,15 @@ impl<S: Store> End<S> {
             if kept.is_err() {
                 let now = tokio::time::Instant::now();
                 let unwritten = &mut self.unfollowed.unwritten;
-                // As many as are kept at the most: past them each
-                // begins its count again.
+                // As many as are kept at the most: one past them
+                // takes the place of the one up soonest.
                 if unwritten.len() >= UNFOLLOWED_MOST && !unwritten.contains_key(&talk) {
-                    unwritten.clear();
+                    let soonest = (unwritten.iter())
+                        .min_by_key(|(_, (_, next))| *next)
+                        .map(|(talk, _)| talk.clone());
+                    if let Some(soonest) = soonest {
+                        unwritten.remove(&soonest);
+                    }
                 }
                 let (failed, next) = unwritten.entry(talk).or_insert((0, now));
                 *next = now + LOOK_EVERY * looks_after(*failed);
@@ -6241,10 +6251,9 @@ impl<S: Store> End<S> {
     /// comes by such a one is only dropped, so neither does the link
     /// end by it here: a link made again would meet the same store,
     /// and what waited through this one would go with it. The log
-    /// says it once, until a reading is made. Only the readings made
-    /// to judge talks are so outlived: one made to say presence
-    /// ([`Self::read_living`]), as a change, a keep and a link's
-    /// opening make, ends the link still.
+    /// says it once, until a reading is made. A reading made to say
+    /// presence ([`Self::read_living`]), as a change, a keep and a
+    /// link's opening make, ends the link still.
     async fn reading_of_talks(&mut self) -> Option<Arc<Reading>> {
         match self.reading().await {
             Ok(reading) => {

@@ -599,10 +599,19 @@ fn began_before(file: &mut fs::File, from: u64) -> io::Result<Option<u64>> {
 /// no event ends nothing and hides no line after it. A file that can't
 /// be read holds no end, so its talk stays asked for.
 fn ended_in(path: &Path) -> bool {
+    ended_within(path, u64::MAX)
+}
+
+/// Whether a line within the first `bytes` of the talk's file at
+/// `path` names a stage that ends the talk, read as [`ended_in`]
+/// reads a whole file. A line those bytes end within is no event yet,
+/// and is judged as it is carried ([`ended_by`]).
+#[must_use]
+pub fn ended_within(path: &Path, bytes: u64) -> bool {
     let Ok(file) = fs::File::open(path) else {
         return false;
     };
-    let mut file = io::BufReader::new(file);
+    let mut file = io::BufReader::new(file.take(bytes));
     while file.fill_buf().is_ok_and(|held| !held.is_empty()) {
         let mut line = Line {
             of: &mut file,

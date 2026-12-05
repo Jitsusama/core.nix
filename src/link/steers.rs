@@ -37,9 +37,13 @@ const UNREAD_SAID_EVERY: u64 = 3_600;
 struct Carried {
     /// The bytes of its file carried.
     bytes: u64,
-    /// Whether a stage carried has ended it, so it is followed only until
-    /// all its file holds is carried.
+    /// Whether a stage has ended it, so it is followed only until all
+    /// its file holds is carried: one carried, or one its file held
+    /// before where it was taken up from.
     ended: bool,
+    /// Whether what its file held before where it was taken up from
+    /// has yet to be read for such a stage, which its next look does.
+    unjudged: bool,
     /// How its reads have failed since one last worked, where the last
     /// did.
     unread: Option<Unread>,
@@ -55,11 +59,12 @@ struct Unread {
 
 impl Carried {
     /// A talk carried as far as `bytes` of its file, not known to have
-    /// ended.
+    /// ended: what the file holds before them says at its next look.
     fn to(bytes: u64) -> Self {
         Self {
             bytes,
             ended: false,
+            unjudged: bytes > 0,
             unread: None,
         }
     }
@@ -189,7 +194,11 @@ impl Following {
 
     /// Carries on with the talks the other end still follows, from where
     /// its copies end, for each whose file is here; the rest are another
-    /// machine's, or none.
+    /// machine's, or none. The other end names a talk again within a
+    /// link where its copy came up short, whatever stage that copy
+    /// holds, so one named from past the stage that ended it is
+    /// carried to its file's end and followed no further
+    /// ([`Self::look`]).
     pub(super) fn follow(&mut self, talks: Vec<Talk>) {
         for talk in talks {
             let here = steer::replies(&self.inboxes, &talk.address, &talk.id);
@@ -203,7 +212,10 @@ impl Following {
     /// the most [`steer::READ_MOST`] of a talk, the rest of it at the looks
     /// after. No more of a talk is looked for once a stage has ended it
     /// and a look finds all its file holds carried, or once nothing has
-    /// been written to it for [`steer::FOLLOWED_FOR`]. A file that can't be
+    /// been written to it for [`steer::FOLLOWED_FOR`]. A talk taken up
+    /// from within its file is read here once, up to there, for a
+    /// stage that ended it, away from the link's own work as every
+    /// look is. A file that can't be
     /// read is looked at again next time, until then too, with nothing
     /// of it carried meanwhile. That is said as it first fails, each
     /// hour of looks it still does and as it fails another way
@@ -215,6 +227,9 @@ impl Following {
             let Some(path) = steer::replies(inboxes, address, id) else {
                 return false;
             };
+            if std::mem::take(&mut talk.unjudged) {
+                talk.ended = steer::ended_within(&path, talk.bytes);
+            }
             let (lines, next) = match steer::lines_from(&path, talk.bytes) {
                 Ok(read) => read,
                 Err(error) => return talk.failed((address, id), &path, &error),
