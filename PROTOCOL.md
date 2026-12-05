@@ -826,17 +826,65 @@ Three seams shape a link:
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says
   of any quest is taken: what it writes to one it was given stays on
-  it, as does a quest it began. Its `Ended` for a session held
-  through its link is held 5 seconds by a node that is nobody's
-  worker, counted from the first said, before it is carried out, and
-  dropped where a presence of that session comes first, which is
-  judged as any is: a worker's node can say a session ended and say
-  it again a moment later, and every machine told would see it go
-  and return. Until then the session reads as living, so its id,
-  names, leases and holds free 5 seconds late. The end is carried
-  out at the first look after, when a `Have` comes, and as the link
-  ends, so a worker that goes away leaves nothing living that it
-  said had ended. A message of its is kept only when it
+  it, as does a quest it began. Its `Ended` for a session this node
+  keeps through its machine's link is held 20 seconds by a node that
+  is nobody's worker, counted from the first said, before it is
+  carried out, and dropped where the session returns first: a
+  worker's node can say a session ended and say it again a moment
+  later, and every machine told would see it go and return. Its
+  `Have` is taken the same way there: each session kept through its
+  machine that the `Have` doesn't name is held as one it said ended,
+  counted from the `Have`, rather than let go at once, since a
+  worker's node replaced as it runs opens its link naming none, and
+  its sessions say their presence again 12 to 14 seconds on. What is
+  kept so is this node's record of the session: while no link with
+  its machine stands the record reads out of reach, as any does, and
+  a stub of it told to other machines goes with the link and comes
+  back with the session's presence. A session returns by a presence
+  of it that this node keeps, whole or without a name another session
+  holds, said since its end, or, while the link that heard its end
+  stands, by a `Have` naming it as living. A
+  presence refused is no return; one held back to judge again is
+  none until it is kept, and while it waits its session's end isn't
+  carried out. Until then the session's record stands, so its id,
+  names, leases and holds free 20 seconds late, and a message sent
+  to it in that time goes to its machine as before any end was
+  known, where a session that truly ended takes none of it. The end
+  is carried out at the first look after, up to a second on. One
+  that can't be carried out stays held and is tried again 2, 4 and
+  then every 8 looks on, which this node's log says as it first
+  fails and as it clears; one the link left is tried so for ten
+  minutes. Ends held as the link ends outlive it:
+  each is carried out at its time, counted as before, unless its
+  session has said its presence again by then or a link with the
+  machine stands then, which holds each session its `Have` doesn't
+  name; so one is carried out at the first moment past its time that
+  no link with its machine stands, where no link held it its whole
+  time. A home node stopped inside a hold leaves them as any session
+  of a machine out of reach, for the worker's next `Have`. A session
+  that returns after its end was carried out at its time went and
+  came back, and this node's log says how long that took and how far
+  past the hold it was, for ten minutes after, where the link that
+  carried the end out hears the return. An end carried out with no
+  link standing is named in the log as it goes, and its session's
+  return is a new presence to the next link. A node gone more than
+  15 seconds has its sessions' next try past the hold of an end it
+  said; one whose link dropped with it, having said no end, has its
+  sessions held from its next link's `Have`, so their next try is
+  past the hold only where it was gone more than 31 seconds. The
+  sessions a `Have` left out are said in one line once the last is
+  settled, or as the link ends, with how many were still held then.
+  While an end is
+  held its session stands, so another worker's presence of that
+  session, as one carried from the one to the other says, waits and
+  is kept once the first one's goes, rather than dropped for the id
+  it shares. It waits 45 seconds at most from when it is first said,
+  so the first worker's end may come up to 24 seconds after it; said
+  again past that it is let go as it comes, unsaid, while the
+  session stands so, whatever ends the worker says of it between. A
+  presence of a session standing through a
+  machine that is no worker never waits. A message of its is kept
+  only when it
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
   parked here or through another link answers to that name. One whose
