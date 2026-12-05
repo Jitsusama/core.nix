@@ -4,6 +4,7 @@
 //! can't tell from another, as a presence and the socket's reads do.
 
 use std::fs;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
@@ -12,6 +13,7 @@ use super::super::Holdings;
 use super::leases::refuses;
 use super::reads::{client_with, room, started};
 use super::{Client, presence};
+use crate::node::asker::Processes;
 use crate::store::memory::Memory;
 
 /// What a refusal says of a process that isn't the one that connected.
@@ -29,6 +31,18 @@ async fn asked(mut client: Client, ask: Value) -> (Client, Value) {
         .expect("the client's run")
 }
 
+/// What the node sends `client` next, off the node's thread, and the
+/// client to hear more with.
+async fn next(mut client: Client) -> (Client, Value) {
+    let hearing = move || {
+        let said = client.next();
+        (client, said)
+    };
+    tokio::task::spawn_blocking(hearing)
+        .await
+        .expect("the client's run")
+}
+
 /// A client of `room` that holds a presence of `session`, read as it
 /// connected to have started when this process did.
 async fn present(room: &Shared<Memory>, holdings: &Holdings, session: &str) -> Client {
@@ -36,6 +50,30 @@ async fn present(room: &Shared<Memory>, holdings: &Holdings, session: &str) -> C
     let (client, answer) = asked(client_with(room, holdings), said).await;
     assert_eq!(answer, json!({"Ok": "Present"}), "it is present");
     client
+}
+
+/// What a session of its own that this process presents now, as the
+/// process that connected, is answered `ask`: the allowing side of a
+/// door, beside the session a test has it refuse.
+async fn asked_as_itself(room: &Shared<Memory>, ask: Value) -> Value {
+    let said = json!({"Presence": {"presence": presence("01d4", "7WRKR4")}});
+    let (client, answer) = asked(client_with(room, &Holdings::default()), said).await;
+    assert_eq!(answer, json!({"Ok": "Present"}), "it is present");
+    asked(client, ask).await.1
+}
+
+/// Sends the session at `7WRKR3` a word through `room`'s node, which
+/// tells each watch as it reads it; the word's id.
+fn sent(room: &Shared<Memory>, tail: &str) -> String {
+    let now = jiff::Timestamp::now();
+    let id = format!("{}-P9R1KI-1-{tail}", now.as_millisecond());
+    let body = json!({
+        "v": 1, "id": id, "at": now.to_string(), "from": "P9R1KI",
+        "to": ["@7WRKR3"], "text": "a word",
+    });
+    room.store.send_here(&id, body);
+    room.read_message(&id);
+    id
 }
 
 // A process's number is taken again once it ends. A session in one
@@ -50,7 +88,11 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     let room = room(dir.path(), None);
     let record = dir.path().join("held").join("5e551011.json");
     let client = client_with(&room, &Holdings::default());
-    // The node has read who connected once its task waits on a line.
+    // The node has read who connected once its task waits on a line:
+    // it reads it in that task's first run, with no wait before the
+    // line's (`serve`), and this runtime has one thread, so one yield
+    // runs it that far. Were either to change, the node would read the
+    // start set below, end the hold and fail this test at its door.
     tokio::task::yield_now().await;
     started(dir.path(), 501);
     let (_, refused) = asked(client, json!({"EndOwn": {}})).await;
@@ -69,6 +111,19 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     let (_, refused) = asked(unread, json!({"EndOwn": {}})).await;
     assert!(refuses(&refused, TAKEN), "no start read: {refused}");
     assert!(record.exists(), "and the hold stands");
+    // Where the node reads no start of any process, as on a Mac, the
+    // number is all there is, and the process that has it ends its
+    // hold. A listing reads no stand-in for a process's forebears, so
+    // this process is that hold's own program here.
+    let mut listed = room.clone();
+    listed.processes = Arc::new(Processes::Listed);
+    let keeps = fs::read(&record).expect("the hold's record");
+    let mut keeps: Value = serde_json::from_slice(&keeps).expect("a record");
+    keeps["pid"] = json!(std::process::id());
+    fs::write(&record, keeps.to_string()).expect("the record is written");
+    let number = client_with(&listed, &Holdings::default());
+    let (_, ending) = asked(number, json!({"EndOwn": {}})).await;
+    assert_eq!(ending, json!({"Ok": "Ending"}), "a number alone");
 }
 
 // The same on the connection that holds a presence, which a process
@@ -86,6 +141,9 @@ async fn a_presence_whose_number_another_took_ends_no_hold_as_its_own() {
         "another process by then: {refused}"
     );
     assert!(record.exists(), "and the hold stands");
+    // The process that connected, asking as itself, ends its hold.
+    let ending = asked_as_itself(&room, json!({"EndOwn": {}})).await;
+    assert_eq!(ending, json!({"Ok": "Ending"}), "its own hold ends");
 }
 
 // And where it names the hold: the kernel shows the number below that
@@ -104,6 +162,9 @@ async fn a_presence_whose_number_another_took_ends_no_hold_it_names() {
         "another process by then: {refused}"
     );
     assert!(record.exists(), "and the hold stands");
+    // The process that connected, asking as itself, ends the hold.
+    let ending = asked_as_itself(&room, json!({"End": {"held": "5e551011"}})).await;
+    assert_eq!(ending, json!({"Ok": "Ending"}), "the hold it names ends");
 }
 
 // A watch is a second connection of the process that holds the
@@ -122,12 +183,59 @@ async fn a_process_that_took_a_presences_number_watches_nothing_of_it() {
         json!({"Ok": "Watching"}),
         "its own process watches"
     );
-    drop(own);
     started(dir.path(), 501);
-    let (_, refused) = asked(client_with(&room, &holdings), watch).await;
+    let (_, refused) = asked(client_with(&room, &holdings), watch.clone()).await;
     assert!(
         refuses(&refused, "01c3 isn't present through this process"),
         "another process by then: {refused}"
     );
+    // One whose start can't be read is none the session's was read as.
+    let stat = dir
+        .path()
+        .join("proc")
+        .join(std::process::id().to_string())
+        .join("stat");
+    fs::remove_file(stat).expect("its start is unsaid");
+    let (_, refused) = asked(client_with(&room, &holdings), watch).await;
+    assert!(
+        refuses(&refused, "01c3 isn't present through this process"),
+        "no start read: {refused}"
+    );
+
+    // A watch is judged again at each word the session is sent. The
+    // one its own process opened hears a word while the presence is
+    // that process's.
+    let (own, first) = next(own).await;
+    assert!(
+        first["MessagesChanged"]["messages"].is_array(),
+        "its first state: {first}"
+    );
+    let word = sent(&room, "a");
+    let (mut own, heard) = next(own).await;
+    assert_eq!(
+        heard["Message"]["message"]["id"],
+        json!(word),
+        "its own process hears the session's word: {heard}"
+    );
+    // Its process ends, and one that took the number presents the
+    // session, which the node lets it be once it has taken the first
+    // one's hang-up. The watch left open hears nothing of it.
     drop(held);
+    started(dir.path(), 501);
+    let said = json!({"Presence": {"presence": presence("01c3", "7WRKR3")}});
+    let mut taker = None;
+    for _ in 0..1_000 {
+        let (client, answer) = asked(client_with(&room, &holdings), said.clone()).await;
+        if answer == json!({"Ok": "Present"}) {
+            taker = Some(client);
+            break;
+        }
+    }
+    let _taker = taker.expect("the node took the hang-up, and the taker is present");
+    sent(&room, "b");
+    let ended = tokio::task::spawn_blocking(move || own.hung_up());
+    assert!(
+        ended.await.expect("the watcher's run"),
+        "the watch ends, sent nothing of another process's presence"
+    );
 }

@@ -19,7 +19,10 @@ use crate::store::memory::Memory;
 /// Waits until the node has taken the hang-up of the connection that
 /// held `session`: a watch of it is refused once no connection of
 /// this process's holds it, which the node says only after it has
-/// let the presence go or left it standing.
+/// let the presence go or left it standing. It says the same at once
+/// of a watcher whose start isn't the one the presence connected
+/// under, so a test that moved the stand-in's start since sets it
+/// back before it asks this, or this waits on nothing.
 fn left(worker: &Path, session: &str) {
     comes("the node never took the hang-up", || {
         let mut watch = Client::connect(worker);
