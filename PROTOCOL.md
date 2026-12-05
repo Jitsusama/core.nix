@@ -6735,8 +6735,8 @@ taken after it, which the link names from then. Another build taken
 meanwhile and pointed back to it leaves it. It is said by the
 `taken` fact too while that is the last ending, which is all that
 says so where the link couldn't be written. Tried again and failing
-again, the build stands `unproved` still, its link having named it
-before that trial too, so there is no build to point back to.
+again, the build stands `unproved` still: it was the build before
+that trial too, so there is no build to point back to.
 
 A build on trial started a second time before it proved itself
 crashed or was stopped first, and is pointed back: the link is made
@@ -6783,8 +6783,14 @@ longer names the build by then, pointed away by another hand, it says
 names. Refused, or
 unanswered by then, it points the link back and stops to be started
 on the build before, and is ended if it hasn't stopped a minute and
-a half later. A link that can't be pointed back is left, and the
-node runs on as the build taken, never restarted onto it: it removes
+a half later. A link that can't be pointed back is left, as is one
+whose build was the build before its trial too, a build tried again,
+which has none to go back to and stays held by nix as the build
+taken; where another hand pointed that build's link away by then,
+the link is left as it was pointed, `links/mycelium.taken` and the
+trial are removed, and the node says `pointed back` and stops, to be
+started as what the link names. The node otherwise runs on as the
+build taken, never restarted onto it: it removes
 `links/mycelium.was` and `links/mycelium.started`, so a later take is
 not refused for a trial that can't end, having first made
 `links/mycelium.unproved` name the build, and says the take ended
@@ -6822,8 +6828,9 @@ of its unit's keeps its link until a hand removes it.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
 `took`, or `pointed back`, `unproved` or `let go` with `why`:
-`unproved` where the link couldn't be pointed back and still names
-the build, and `let go` where the node removed its link for its
+`unproved` where the link still names the build, which couldn't be
+pointed back or was the build before its trial too, and `let go`
+where the node removed its link for its
 unit's newer build. `at` is when, to the second. It
 is kept as the machine's `taken` fact, which is the record, since a
 node that restarts answers before it knows. An answer alone may say
