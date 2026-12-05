@@ -40,9 +40,10 @@ expect merges "${head}" "a Mac built it" "a Mac's build is said"
 # and their tests are left for main, and named so they aren't forgotten.
 left="checks.x86_64-linux.mycelium checks.x86_64-linux.mycelium-as-shipped"
 left+=" checks.x86_64-linux.mycelium-needs-no-libraries"
-said=$(bash "${gate}" "${head}" 2>&1 || true)
-if [[ ${said} == *"once it's main"* ]]; then
-  echo "FAIL a head with every check passed is asked for nothing more: ${said}" >&2
+code=0
+said=$(bash "${gate}" "${head}" 2>&1) || code=$?
+if ((code != 0)) || [[ ${said} == *"once it's main"* ]]; then
+  echo "FAIL a head with every check passed merges, asked for nothing more: ${said}" >&2
   failed=1
 fi
 pass "${head}" mycelium mycelium-as-shipped mycelium-needs-no-libraries
@@ -63,6 +64,8 @@ done
 rm "${MERGE_GATE_PASSED}/${head}"
 expect refuses "${head}" "checks.x86_64-linux.mycelium-passes-clippy " \
   "a head nothing passed at is refused"
+expect refuses "${head}" "as nix-offload there github:Jitsusama/mycelium/${head} checks." \
+  "and the refusal names the commit to build, not the checkout"
 pass "${first}"
 expect refuses "${head}" "nothing kept in ${MERGE_GATE_PASSED} says" \
   "what passed at another commit doesn't count"
@@ -104,6 +107,19 @@ asked_as "--after behind the commit is refused, not read as a merge" "${first}" 
 asked_as "a word past the commit is refused" --after "${first}" "${head}"
 asked_as "a commit not named whole is refused" --after "${first:0:12}"
 asked_as "nor is one to merge" "${first:0:12}"
+asked_as "nothing named asks nothing"
+asked_as "--after alone asks nothing" --after
+asked_as "--after said twice is refused" --after --after "${first}"
+asked_as "a name longer than a sha is refused" --after "${first}0"
+asked_as "a sha in capitals is refused, since the keeper keeps none so" "${first^^}"
+
+# A Mac asks the gate too, with the bash it ships, 3.2, which lacks what
+# these name; on 5 December 2026 the gate's Mac line used one of them.
+newer='\$\{[A-Za-z_]+(\^|,)|mapfile|readarray|declare -A|local -n|\|&|&>>'
+if grep -nE "${newer}" "${gate}" >&2; then
+  echo "FAIL the gate runs under the bash a Mac ships" >&2
+  failed=1
+fi
 
 # A head off main holding each `path=text` named, with every check passed
 # there, so only the counts can refuse it.
@@ -383,17 +399,36 @@ pass "${again}"
 expect merges "${again}" "holds main" "a head rebased onto main merges"
 
 # A main since moved past may still be taken, with all it held; a rider's
-# own head, which a train's merge puts under main, never was main.
+# own head, which a train's merge puts under main, isn't on main's line.
+# A train of two leaves its first merge on that line, where main never
+# stood: the yes says the line, which is what the gate can read.
 git checkout -q -b rider "${moved}"
 rider=$(commit rider)
+git checkout -q -b second "${moved}"
+git commit -q --allow-empty -m second
 git checkout -q -B trunk "${moved}"
-git merge -q --no-ff -m train rider
+git merge -q --no-ff -m "train of one" rider
+inner=$(git rev-parse HEAD)
+git merge -q --no-ff -m "train of two" second
 git push -q origin HEAD:main
 pass "${moved}"
-gate_flag=--after expect merges "${moved}" "main as it stood at ${moved:0:12}, and all it held" \
-  "a main since moved past may be taken as it stood"
+gate_flag=--after expect merges "${moved}" \
+  "${moved:0:12} is on main's line, and it, with all it held, passed" \
+  "a main since moved past may be taken"
 pass "${rider}"
-gate_flag=--after expect refuses "${rider}" "main never stood at ${rider:0:12}" \
+gate_flag=--after expect refuses "${rider}" "${rider:0:12} isn't on main's own line" \
   "a rider's own head under main is no landing to take"
+gate_flag=--after expect refuses "${inner}" "nothing kept in" \
+  "a train's inner merge, which nothing was built at, is no landing to take"
+pass "${inner}"
+gate_flag=--after expect merges "${inner}" "${inner:0:12} is on main's line" \
+  "though one every check passed at holds all that the yes says"
+
+# Main is the remote's branch, whatever else in the checkout shares its
+# name: a tag named origin/main outranks the branch when asked for so.
+git tag origin/main "${first}"
+gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
+  "a tag named as main's branch is doesn't stand in for main"
+git tag -d origin/main > /dev/null
 
 finish
