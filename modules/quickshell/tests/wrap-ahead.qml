@@ -124,7 +124,9 @@ QtObject {
                 reported: "1@105 of 1 at most 2 undrawn" });
         WrapAhead.ask(whole.run, "typing", whole.ways, "undrawn");
         whole.stepAll();
-        Expect.same("a run with nothing owed says nothing", whole.ends[2].said, null);
+        Expect.same("a run with nothing owed says nothing, and tells a case it wrapped none",
+            [whole.ends[2].said, whole.ends[2].reported],
+            [null, "none of 0 at most 2 undrawn"]);
     }
 
     function leftRuns() {
@@ -184,20 +186,80 @@ QtObject {
         Expect.same("and whoever asked since keeps it going, no row wrapped twice",
             [twice.wrapped, twice.run.counts], [["a", "b", "c"], [2, 1]]);
 
-        // A placing between turns lets a wrapped row go and brings a new
-        // one: the turns go on from what isn't wrapped, the row let go
-        // wrapped once more, no other twice, and none begun again from the
-        // top.
+        // While Agents is shown, a placing between turns lets a wrapped
+        // row go and brings a new one: the turns go on from what isn't
+        // wrapped, the row let go wrapped once more, no other twice, and
+        // none begun again from the top.
         const placed = stood(["a", "b", "c", "d", "e"], [], 2);
-        WrapAhead.ask(placed.run, "typing", placed.ways, "undrawn");
+        placed.home = false;
+        placed.shown = true;
+        WrapAhead.ask(placed.run, "shown", placed.ways, "");
         placed.step();
         placed.wrapped.splice(placed.wrapped.indexOf("a"), 1);
         placed.keys.push("f");
         WrapAhead.ask(placed.run, "shown", placed.ways, "");
         placed.stepAll();
-        Expect.same("a placing between turns is taken up by the turns after it",
-            [placed.wrapped, placed.run.counts],
+        Expect.same("a placing between turns is taken up by the turns after it where Agents is"
+            + " shown", [placed.wrapped, placed.run.counts],
             [["b", "a", "c", "d", "e", "f"], [2, 2, 2, 1]]);
+    }
+
+    function unseenRuns() {
+        // At home nobody sees Agents' rows, so a run wraps only what it
+        // owed as it began: a row a placing lets go once wrapped isn't
+        // wrapped again, and one it brings isn't taken, each left to the
+        // key that reads it.
+        const home = stood(["a", "b", "c", "d", "e"], [], 2);
+        WrapAhead.ask(home.run, "typing", home.ways, "undrawn");
+        home.step();
+        home.wrapped.splice(home.wrapped.indexOf("a"), 1);
+        home.keys.push("f");
+        WrapAhead.ask(home.run, "shown", home.ways, "");
+        home.stepAll();
+        Expect.same("a placing between turns at home is left to the key",
+            [home.wrapped, home.run.counts], [["b", "c", "d", "e"], [2, 2, 1]]);
+
+        // Every row told again after every turn, and one more come, as
+        // 300 sessions changing every beat tell them: the run takes each
+        // row it first owed once, the tree's and then the top level's, and
+        // ends whole in the turns those need, where it turned to its bound
+        // making rows under a held arrow (vm-desktop-launcher-keeps-up).
+        const chased = stood(["a", "b", "c", "d", "e"], ["top:a"], 2);
+        const handed = [];
+        WrapAhead.ask(chased.run, "typing", chased.ways, "undrawn");
+        for (let turn = 0; chased.step(); turn += 1) {
+            Expect.expect("the chased run ends", turn < 10, JSON.stringify(chased.run));
+            handed.push(chased.wrapped);
+            chased.wrapped = [];
+            chased.keys.push(`came:${turn}`);
+        }
+        Expect.same("a run at home takes each row it first owed once, however they change",
+            [handed, chased.ends.map(end => end.left)],
+            [[["a", "b"], ["c", "d"], ["e", "top:a"]], [false]]);
+        Expect.same("and says the rows it owed as it began", chased.ends[0].reported,
+            "2@101 2@102 2@103 of 6 at most 2 undrawn");
+
+        // A row a turn takes and leaves owed is taken no more at home, so
+        // the run ends without its bound.
+        const sticky = stood(["a", "b", "c"], [], 2);
+        sticky.sticks = ["a", "b"];
+        WrapAhead.ask(sticky.run, "typing", sticky.ways, "undrawn");
+        sticky.stepAll();
+        Expect.same("a row left owed at home is handed out once",
+            [sticky.wrapped, sticky.run.counts, sticky.ends[0].left], [["c"], [2, 1], false]);
+
+        // Stepped into Agents mid-run, its rows are seen, and the run an
+        // opening that wanted them asked goes on with what is owed then.
+        const stepped = stood(["a", "b", "c"], [], 2);
+        WrapAhead.ask(stepped.run, "shown", stepped.ways, "undrawn");
+        WrapAhead.ask(stepped.run, "typing", stepped.ways, "undrawn");
+        stepped.step();
+        stepped.wrapped.splice(stepped.wrapped.indexOf("a"), 1);
+        stepped.home = false;
+        stepped.shown = true;
+        stepped.stepAll();
+        Expect.same("a run stepped into Agents wraps again a row told again since",
+            stepped.wrapped, ["b", "a", "c"]);
     }
 
     function fallbacks() {
@@ -323,18 +385,21 @@ QtObject {
         Expect.same("and the next ask begins another", [atOnce.wrapped.length, atOnce.asks],
             [4, 3]);
 
-        // Rows a turn takes and their wrapping leaves owed are taken again
-        // every turn: the run stops past its bound, said so, rather than
-        // turning for as long as home stands.
+        // While Agents is shown, rows a turn takes and their wrapping
+        // leaves owed are taken again every turn: the run stops past its
+        // bound, said so, rather than turning for as long as Agents
+        // stands.
         const stuck = stood(["a", "b", "c"], [], 2);
         stuck.sticks = ["a", "b"];
-        WrapAhead.ask(stuck.run, "typing", stuck.ways, "undrawn");
+        stuck.home = false;
+        stuck.shown = true;
+        WrapAhead.ask(stuck.run, "shown", stuck.ways, "");
         stuck.stepAll();
         Expect.same("a run whose rows stay owed stops past its bound, wrapping nothing more",
             [stuck.run.counts.length, stuck.wrapped, stuck.ends.length, stuck.ends[0].left],
             [WrapAhead.bound(3, 2), [], 1, "stuck"]);
         Expect.same("and says that it stopped, and after how many turns",
-            [stuck.ends[0].said, stuck.ends[0].reported.endsWith(" undrawn and stuck")],
+            [stuck.ends[0].said, stuck.ends[0].reported.endsWith(" placed and stuck")],
             ["agents stopped wrapping ahead after 13 turns for 3 rows owed, some still owed"
                 + " however often they were wrapped", true]);
         Expect.same("asking no frame after it, the fallback stopped",
@@ -345,6 +410,7 @@ QtObject {
         wholeRuns();
         leftRuns();
         askedAgain();
+        unseenRuns();
         fallbacks();
         mishaps();
 
@@ -378,7 +444,7 @@ QtObject {
 
         Expect.same("a run not begun was asked by nobody and wrapped nothing", WrapAhead.none(),
             { asked: false, shown: false, typing: false, opening: "", turns: 0, owed: -1,
-                counts: [], at: [] });
+                first: [], given: [], counts: [], at: [] });
         Expect.same("a kept opening filled once its frame was drawn is drawn; one made whole,"
             + " or filled before its frame, is not yet",
             ["frame", "presented", "unpresented", "", "key", "click", "share", undefined]
@@ -393,9 +459,11 @@ QtObject {
         Expect.same("a run may take twice the turns its rows need and a few more",
             [WrapAhead.bound(20, 8), WrapAhead.bound(3, 2), WrapAhead.bound(0, 0)], [14, 12, 8]);
         Expect.same("a turn wraps at home what an opening asked",
-            WrapAhead.still({ shown: false, typing: true }, false, true), { home: true });
+            WrapAhead.still({ shown: false, typing: true }, false, true),
+            { home: true, seen: false });
         Expect.same("and the tree's alone while Agents is shown for a placing",
-            WrapAhead.still({ shown: true, typing: false }, true, true), { home: false });
+            WrapAhead.still({ shown: true, typing: false }, true, true),
+            { home: false, seen: true });
         Expect.same("none for an opening once home is left",
             WrapAhead.still({ shown: false, typing: true }, true, false), null);
         Expect.same("nor for a placing once Agents isn't shown",

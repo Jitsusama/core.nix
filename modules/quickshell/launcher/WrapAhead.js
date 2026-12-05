@@ -29,8 +29,9 @@ function listed(list) {
 
 // One frame's share of what's owed: at most `most` taken from the lists in
 // their order, each list's own in `now`, and whether any is left. Asked
-// again each frame of what's owed then, so a row a placing let go since is
-// taken once more and none wrapped is taken twice. A list given as what
+// again each frame of what's owed then, so while Agents' rows are seen a
+// row a placing let go since is taken once more and none wrapped is taken
+// twice (`frame` says what an unseen run is given). A list given as what
 // works it out is worked out only once the lists before it left none, so a
 // frame the tree's rows more than fill reads nothing of the lists after.
 // No count, or one under a row, still takes a row, so a run always ends.
@@ -82,20 +83,56 @@ function addressed(sessions) {
 // A run of turns not begun: whether its next turn is asked, who asked for
 // it and how the launcher stood if its opening did (`opened`, "" for a
 // placing), how many turns it ran, how many rows it owed as its first
-// began, none yet, and how many each turn wrapped and where it ran, a
-// frame's number or "timer".
+// began, none yet, and which, each list's by name (`first`), which of
+// each list it has taken (`given`), and how many each turn wrapped and
+// where it ran, a frame's number or "timer".
 function none() {
     return { asked: false, shown: false, typing: false, opening: "", turns: 0, owed: -1,
-        counts: [], at: [] };
+        first: [], given: [], counts: [], at: [] };
 }
 
 // What a turn of `run` still wraps, asked as it begins: the tree's rows
 // and the closed orchestrators' while Agents is shown or home is, and the
 // top level's (`home`) only at home, where typing finds them; null once
 // neither who asked still stands, the launcher shut or gone elsewhere.
+// `seen` says Agents' rows are on screen, where a row told again is one
+// Joel reads.
 function still(run, shown, home) {
     const typing = run.typing && home;
-    return typing || (run.shown && shown) ? { home: typing } : null;
+    const seen = run.shown && shown;
+    return typing || seen ? { home: typing, seen } : null;
+}
+
+// The names in a list owed, each a string, in a map with no prototype.
+function named(list) {
+    const names = Object.create(null);
+    for (const name of list) {
+        names[name] = true;
+    }
+    return names;
+}
+
+// A list as a turn takes it while nobody sees Agents' rows, as at home:
+// only what the run owed as it began and hasn't taken. Each turn took
+// "what is owed then", so a row a change told again mid-run was wrapped
+// again and one that came was taken too: with 300 sessions changing every
+// beat a run at home chased them to its bound, 720 and 816 rows nobody
+// saw made under a held arrow (vm-desktop-launcher-keeps-up, 2026-12-05),
+// where before these runs nothing was made at home for a change. A row
+// told again, or come since, is left to the key that reads it, as all of
+// them were. Still worked out only where a turn reaches it.
+function unseen(run, list, nth) {
+    const first = run.first[nth] ?? {};
+    const given = run.given[nth] ?? {};
+    return () => listed(list).filter(name => first[name] && !given[name]);
+}
+
+// Notes what a turn took of each list, so no later turn of the run takes
+// it again unseen.
+function handed(run, now) {
+    now.forEach((each, nth) => {
+        run.given[nth] = Object.assign(run.given[nth] ?? Object.create(null), named(each));
+    });
 }
 
 // Asks a run for `way`, "shown" as a placing does while Agents is shown or
@@ -190,9 +227,11 @@ function bound(rows, most) {
 // One turn of a run, with the launcher's `ways`: `shown()` and `home()` say
 // whether who asked still stands, `owed()` gives the lists owed now, those
 // wrapped wherever Agents' rows are read (`shown`) and those only home
-// reads (`home`), `wrap(now)` wraps a turn's share of each, at most
-// `most`, a list for each owed in their order, and `ended(said, run,
-// left)` hears the run's end. The run ends with the rest left once nobody
+// reads (`home`), each row named by a string, `wrap(now)` wraps a turn's
+// share of each, at most `most`, a list for each owed in their order, and
+// `ended(said, run, left)` hears the run's end. While Agents' rows are
+// seen a turn takes what is owed then; unseen, only what the run owed as
+// it began (`unseen`). The run ends with the rest left once nobody
 // who asked stands (`left` true) or once it has turned past its bound
 // ("stuck"), and whole with the turn that takes the last row owed. Its
 // first turn works out every list, to count what the run owes; each after
@@ -213,12 +252,17 @@ function frame(run, ways, at) {
     if (run.owed < 0) {
         lists = lists.map(listed);
         run.owed = lists.reduce((sum, list) => sum + list.length, 0);
+        run.first = lists.map(named);
+    }
+    if (!wraps.seen) {
+        lists = lists.map((list, nth) => unseen(run, list, nth));
     }
     if (run.turns > bound(run.owed, ways.most)) {
         ways.ended(said(run, ways.most, "stuck"), run, "stuck");
         return;
     }
     const slice = sliced(lists, ways.most);
+    handed(run, slice.now);
     ways.wrap(slice.now.concat(every.slice(slice.now.length).map(() => [])));
     const rows = slice.now.reduce((sum, each) => sum + each.length, 0);
     if (rows > 0) {
@@ -275,12 +319,13 @@ function written(run) {
     return run.opening !== "" || run.counts.length > 1;
 }
 
-// How a run is said to a case: each turn's count at where it ran, how
+// How a run is said to a case: each turn's count at where it ran, "none"
+// where no turn wrapped any, how
 // many were owed, how many a turn takes, who began it ("placed", or how
 // the launcher stood as its opening asked), and how it ended where not
 // whole.
 function reported(run, most, left) {
-    const shares = run.counts.map((count, nth) => `${count}@${run.at[nth]}`).join(" ");
+    const shares = run.counts.map((count, nth) => `${count}@${run.at[nth]}`).join(" ") || "none";
     let ending = "";
     if (left === "stuck") {
         ending = " and stuck";

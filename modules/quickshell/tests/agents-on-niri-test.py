@@ -4901,6 +4901,26 @@ GROVES = (
 )
 
 
+def test_an_opening_at_home_says_its_wrapping_ended_though_it_owed_no_row(shell: Shell) -> None:
+    """An opening at home tells a case its run of wrapping ended, whatever it wrapped.
+
+    A case that holds an arrow at home counts the rows made for nobody only once the opening's
+    own share of Agents' rows is over (vm-desktop-launcher-keeps-up), and waits for that on
+    this report rather than on a time. So it comes for every opening at home: opened twice
+    with nothing moved between, the second owes no row and still says its run ended.
+    """
+    shell.launcher_closed()
+    launcher_on_niri.warmed(shell)
+    for _ in range(2):
+        since = shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        try:
+            shell.launcher_ready()
+            shell.reported("agents wrapped ahead: ", lambda _: True, since)
+        finally:
+            shell.close_launcher()
+
+
 def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
     shell: Shell,
 ) -> None:

@@ -449,9 +449,15 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
     machine.wait_until_fails(desktop.in_session(LAUNCHER_OPEN), timeout=timedelta(seconds=10))
     desktop.as_account(f"niri msg output winit scale {scale}")
     turns = Turns(desktop, PLACES[where])
+    since = desktop.mark()
     desktop.as_account("qs ipc call launcher toggle")
     try:
         desktop.launcher_ready()
+        # An opening at home wraps the Agents rows that moved while it was shut, a few a frame
+        # once home is drawn, where it made them all in the frame after (Agents.qml's
+        # wrapSoon). That share is the opening's, asked for, so the turns begin once its run
+        # says it ended, whatever it wrapped; no row a change brings after is made unseen.
+        desktop.reported("agents wrapped ahead: ", lambda _: True, since)
         if where != "home":
             desktop.down_to(where)
             desktop.step_in()

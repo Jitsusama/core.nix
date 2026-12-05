@@ -11,5 +11,5 @@
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is
   drawn, each share in a frame of its own or on the fallback's timer by what the shell says,
   the run asked as a kept opening's whose frame is drawn already, and the word typed after
-  them making no row
+  them making no row; and an opening at home says its wrapping ended though it owed no row
 ''
