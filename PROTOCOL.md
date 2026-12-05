@@ -1304,8 +1304,13 @@ withheld no longer; it is never said to the worker nor sent it if
 asked, and is said to it once a carry names it, which is judged as a
 done file or a start's mark beside it is written or the link starts
 again. One said to a worker before its carry's start elsewhere was
-marked is judged again as the mark is found, and withheld from then:
-what the worker asked of it goes unanswered for the rest of the link.
+marked is judged again as a look finds the mark's words changed, and
+withheld from then: what the worker asks of it is answered nothing
+for as long as it is withheld. A mark written again with the words it
+had is found by no look, so a file said since it was first written is
+still not sent when asked, but with no line in the log. The mark's
+and the done file's times are this machine's own, so on a machine
+the handover crossed to they are when each arrived.
 Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
