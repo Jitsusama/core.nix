@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use crate::first;
 
 pub mod agents;
+pub mod sent;
 
 /// The sets the table declares, each with the depth its rule matches at.
 /// The depths count from /sys/fs/cgroup: build.slice is 1,

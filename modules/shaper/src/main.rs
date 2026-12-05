@@ -48,7 +48,6 @@ mod reflectors;
 mod replay;
 mod restart;
 mod room;
-mod sent;
 #[cfg(test)]
 mod sim;
 mod stamp;
@@ -405,7 +404,7 @@ struct Shaped {
     sent_read: Option<(u64, Instant)>,
     sent_told: Option<(u64, Instant)>,
     /// What the upload has sent by class at its last good read.
-    sent: Option<sent::Sent>,
+    sent: Option<classes::sent::Sent>,
     /// How the upload is split between its lanes, what was put on its
     /// classes, when it was last split, and what Joel's CAKE's tins sent.
     lanes: lanes::Lanes,
@@ -523,7 +522,7 @@ impl Shaped {
         if let Some(now) = up.as_deref().and_then(held::drops) {
             self.dropped += since(self.drops.replace(now), now);
         }
-        if let Some(sent) = up.as_deref().and_then(sent::sent) {
+        if let Some(sent) = up.as_deref().and_then(classes::sent::sent) {
             self.sent_read = Some((sent.all, Instant::now()));
             self.sent = Some(sent);
         }
@@ -2944,7 +2943,7 @@ struct LinkStatus {
     /// What the upload has sent across the connection, all told and by
     /// class, in bytes, for a program to read a minute's by difference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    sent: Option<sent::Sent>,
+    sent: Option<classes::sent::Sent>,
 }
 
 fn write_status(
