@@ -18,7 +18,7 @@ const LINK_STAYS: &str = "; its link couldn't be pointed back, and still names i
 /// A machine whose link a take pointed at the build `name` from the
 /// build before, as its node starts again, as that build. Pointed
 /// without nix, so a test of a wait runs no program on a paused clock.
-fn restarted_on(name: &str) -> (Stood, PathBuf, PathBuf) {
+pub(super) fn restarted_on(name: &str) -> (Stood, PathBuf, PathBuf) {
     let mut tern = stood();
     let before = tern.build("iii-mycelium", true);
     std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
@@ -30,7 +30,7 @@ fn restarted_on(name: &str) -> (Stood, PathBuf, PathBuf) {
 
 /// Whether `name` is there beside the link, itself and not what it
 /// may name.
-fn beside(tern: &Stood, name: &str) -> bool {
+pub(super) fn beside(tern: &Stood, name: &str) -> bool {
     std::fs::symlink_metadata(tern.given.links.join(name)).is_ok()
 }
 
