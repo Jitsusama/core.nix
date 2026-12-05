@@ -300,17 +300,19 @@ hello that is admitted and then send a line that never ends. Nor does
 the reading wait on admission: lines after the first are read as they
 come, until an end turned away has its reading dropped.
 
-No line after the first has a most length yet. Four frames an end sends
-as it should have no largest: a `Have`, which names every message in
-reach; a `Holds`, which a look cuts at 4 MiB of keys and states, but
-which is longer where one file's state is, where it answers with the
-deletions an end took, and where a worker's settled versions are
-joined into it; a `Replies`, which says in one line all a talk wrote
-since it was last read; and a `File` sent whole, of up to 512 MiB, to
-an end built before files crossed in pieces. A most over every line
-would end the links that carry those, so each is to be bounded where
-it is made, and only then is every line held to a most, an end failing
-its own write of a longer one.
+No line after the first has a most length yet. Three frames an end
+sends as it should have no largest: a `Have`, which names every
+message in reach; a `Holds`, which a look cuts at 4 MiB of keys and
+states, but which is longer where one file's state is, where it
+answers with the deletions an end took, and where a worker's settled
+versions are joined into it; and a `Replies`, which says in one line
+all a talk wrote since it was last read. A `File` sent whole, to an
+end built before files crossed in pieces, carries no more than 32 MiB
+of the file, so its line is under 45 MiB but for the file's state,
+which is as long as the machines its version names. A most over every
+line would end the links that carry those, so each is to be bounded
+where it is made, and only then is every line held to a most, an end
+failing its own write of a longer one.
 
 The lines are:
 
@@ -2565,7 +2567,15 @@ hearing the other end is said at the next look:
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
   sent the file whole, but a worker one over 16 MiB from its first
-  piece. An end pacing what it shares reads the file once
+  piece, and any other end no file over 32 MiB: sent whole, a file
+  is one line, so one that large on disk is refused by its size
+  before it is hashed or read, one found that large only once read
+  (grown since, or a record's text longer as it crosses) is refused
+  then, a worker's ask for it whole too, and nothing is said back.
+  The node's log says it once for each name a file is asked by, for
+  as long as the link stands, 16 names a link at most, with the
+  file's size, the most, and that an end asking in pieces is sent
+  it. An end pacing what it shares reads the file once
   all it was asked for before has gone, so what it sends is the file as
   it stands then, and nothing if it no longer shares it. A `Start` or
   a `Carry` such an end asks of the other keeps its place behind a
