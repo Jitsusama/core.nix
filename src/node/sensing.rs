@@ -26,7 +26,11 @@
 //! says it runs here, or one the node's state still holds after its
 //! file went, is never judged by a look made of another. Only a session
 //! running on this machine is gathered: a cell elsewhere is its own
-//! node's, and one that ended or parked holds nothing.
+//! node's, and one that ended or parked holds nothing. Where two
+//! presences name one session the look tells the fence of no cell, so
+//! every cell is judged as strictly fenced while both stand; each of
+//! the two is kept apart, so neither takes the other's place in what
+//! is open to every cell.
 //!
 //! What the cells are taken to want is held as its cover alone, under
 //! the kind [`KIND`]: the units a receptor must read, naming no cell.
@@ -44,8 +48,13 @@
 //! gathered: the reading of the presences, the look at their processes
 //! and the judging run on a thread of their own, and no look is made
 //! where no cell says a sense or no unit is open. A gathering that
-//! stops there changes nothing held, says so, and is made again. A
-//! presence is read from a file of at most 8 MiB
+//! stops there changes nothing held, and is made again each second;
+//! that is said at the first to stop and not again until one is kept,
+//! and once they have stopped for a minute every sense is lowered,
+//! since nothing then says a cell may still sense. A gathering is
+//! woken as the node tells its sessions changed, which it does from
+//! its own reading of the store, so one follows each change the node
+//! itself saw. A presence is read from a file of at most 8 MiB
 //! (`store::folder`), parsed once each time it changes, and gathering
 //! walks its `wanting` list whole but reads only the first 32 wants of
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
@@ -82,6 +91,14 @@ const MOST_SAID: usize = 96;
 /// milliseconds.
 const SAID_WITHIN: i64 = 60_000;
 
+/// How long what is held stands while gatherings stop, in milliseconds:
+/// past it every sense is lowered, so no cell goes on sensing what a
+/// gathering might have shut to it.
+const STOOD_AT_MOST: i64 = 60_000;
+
+/// The most said of why a gathering stopped, in bytes once escaped.
+const LONGEST_WHY: usize = 200;
+
 /// The most of a cell's address said in a line, in bytes once escaped.
 /// An address the mesh gives is six letters and digits; one longer is
 /// its cell's own writing.
@@ -98,7 +115,7 @@ pub(super) enum Fence {
 }
 
 /// Why a fence is untold where a presence names one that is none.
-const UNREAD_CLAIM: &str = "its presence names a fence that is none";
+const UNREAD_CLAIM: &str = "its presence names as its fence a word no fence goes by";
 
 /// Why a fence is untold where the look left its session out: who owns
 /// it isn't proved, another presence claims a session here twice, or
@@ -107,9 +124,6 @@ const UNSHOWN: &str = "the look at this machine's processes didn't tell it";
 
 /// Why a fence is untold where the record of fences seen can't be read.
 const UNSEEN: &str = "what was kept of the fences seen here can't be read";
-
-/// Why a fence is untold where no unit is open, so none was looked for.
-const SHUT: &str = "no unit is open here, so no fence was looked for";
 
 impl Fence {
     /// The fence its cell is held to.
@@ -167,9 +181,14 @@ fn gathered_here(session: &Session, here: &str) -> bool {
 /// of the presences: each the store read as this machine's own that
 /// says any want. One the store read as another machine's is left out
 /// whatever machine its own words name, since no claim is made from it
-/// and so no look is of it.
+/// and so no look is of it. They come in an order of their own,
+/// whatever order the store read them in: by the session each names,
+/// then its address, then its presence whole. Two presences may name
+/// one session, and which comes first decides how each is kept
+/// ([`keyed`]), so it must not move between two readings of the same
+/// files.
 pub(super) fn standing_here(standing: &[store::Presence], here: &str) -> Vec<Session> {
-    standing
+    let mut sessions: Vec<Session> = standing
         .iter()
         .filter(|presence| presence.elsewhere.is_none())
         .filter(|presence| {
@@ -177,7 +196,31 @@ pub(super) fn standing_here(standing: &[store::Presence], here: &str) -> Vec<Ses
             wanting.is_some_and(|wanting| !wanting.is_empty())
         })
         .filter_map(|presence| crate::mesh::session(presence, here))
-        .collect()
+        .collect();
+    sessions.sort_by(|one, other| {
+        (&one.id, &one.address)
+            .cmp(&(&other.id, &other.address))
+            .then_with(|| one.presence.to_string().cmp(&other.presence.to_string()))
+    });
+    sessions
+}
+
+/// `cells`, each kept by the session it names. Where two presences name
+/// one session, the second is kept by that and its place among them
+/// (`SESSION#2`), so neither takes the other's place: the look tells
+/// the fence of neither, and each still senses what is open to every
+/// cell.
+fn keyed(cells: impl IntoIterator<Item = (String, Cell)>) -> BTreeMap<String, Cell> {
+    let mut keyed = BTreeMap::new();
+    for (session, cell) in cells {
+        let (mut key, mut place) = (session.clone(), 1);
+        while keyed.contains_key(&key) {
+            place += 1;
+            key = format!("{session}#{place}");
+        }
+        keyed.insert(key, cell);
+    }
+    keyed
 }
 
 /// The sessions among `sessions` running on `here` that say any sense,
@@ -231,30 +274,36 @@ pub(super) fn gathered(
     shown: &BTreeMap<String, Kind>,
     seen: &BTreeMap<String, Kind>,
 ) -> BTreeMap<String, Cell> {
-    sensing(sessions, here)
-        .into_iter()
-        .map(|(session, asked)| {
-            let fence = fenced(
-                &session.presence,
-                shown.get(&session.id).copied(),
-                seen.get(&session.id).copied(),
-            );
-            let cell = taken_by(asked, &session.address, open, fence);
-            (session.id.clone(), cell)
-        })
-        .collect()
+    let judged = sensing(sessions, here).into_iter().map(|(session, asked)| {
+        let fence = fenced(
+            &session.presence,
+            shown.get(&session.id).copied(),
+            seen.get(&session.id).copied(),
+        );
+        let cell = taken_by(asked, &session.address, open, fence);
+        (session.id.clone(), cell)
+    });
+    keyed(judged)
 }
 
 /// What each of `sessions` is refused where no unit is open, with no
-/// look made: every sense, saying so.
+/// look made: every sense, saying that and nothing of its fence, which
+/// was never in question.
 pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
-    sensing(sessions, here)
-        .into_iter()
-        .map(|(session, asked)| {
-            let cell = taken_by(asked, &session.address, &Open::shut(), Fence::Untold(SHUT));
-            (session.id.clone(), cell)
-        })
-        .collect()
+    let refused = sensing(sessions, here).into_iter().map(|(session, asked)| {
+        let mut cell = Cell {
+            address: session.address.clone(),
+            taken: Vec::new(),
+            refused: asked.refused,
+        };
+        for wanted in asked.taken {
+            let unit = wanted.sense.unit();
+            let why = format!("{unit} isn't open on this machine, where no unit is open");
+            cell.refused.push(Refused { id: wanted.id, why });
+        }
+        (session.id.clone(), cell)
+    });
+    keyed(refused)
 }
 
 /// What the cells of this machine are taken to sense, as last gathered.
@@ -280,6 +329,8 @@ struct Held {
     paced: BTreeMap<String, Paced>,
     /// Whether a cell's change of senses waits to be taken.
     behind: bool,
+    /// When gatherings began to stop, where the last one did.
+    stopped: Option<i64>,
 }
 
 /// How much one session's senses have added to the node's log.
@@ -332,16 +383,41 @@ impl Sensing {
         self.lock().behind
     }
 
-    /// The line saying a gathering stopped before it judged anything,
-    /// as `why` tells it. What is held stands as it was, since a
-    /// gathering that judged nothing says nothing of what cells sense,
-    /// and it is made again.
-    pub(super) fn stopped(&self, why: &str) -> String {
-        self.lock().behind = true;
-        format!(
-            "mycelium: a gathering of senses stopped, so they stand as they were: {}",
-            escaped(why)
-        )
+    /// Marks that a gathering stopped at `now` before it judged
+    /// anything, as `why` tells it, and is to be made again; the lines
+    /// to say of it. What is held stands as it was, since a gathering
+    /// that judged nothing says nothing of what cells sense: that is
+    /// said at the first of the gatherings that stop one after another,
+    /// with `why` escaped and cut to [`LONGEST_WHY`] bytes, and not
+    /// again until one is kept. Once they have stopped for a
+    /// [`STOOD_AT_MOST`] every sense is lowered, which is said once, so
+    /// a cell whose fence rose meanwhile doesn't go on sensing.
+    pub(super) fn stopped(&self, why: &str, now: i64) -> Vec<String> {
+        let mut held = self.lock();
+        held.behind = true;
+        let Some(since) = held.stopped else {
+            held.stopped = Some(now);
+            return vec![format!(
+                "mycelium: a gathering of senses stopped, so they stand as they were for up \
+                 to a minute: {}",
+                cut(why, LONGEST_WHY)
+            )];
+        };
+        if (0..STOOD_AT_MOST).contains(&now.saturating_sub(since)) || held.cells.is_empty() {
+            return Vec::new();
+        }
+        held.cells.clear();
+        let covered = !held.cover.is_empty();
+        held.cover.clear();
+        drop(held);
+        if covered {
+            self.told.send_modify(|said| *said += 1);
+        }
+        vec![
+            "mycelium: gatherings of senses have stopped for a minute, so every sense is \
+             lowered until one is made"
+                .to_owned(),
+        ]
     }
 
     /// Holds `cells`, each by its session, as what is sensed at `now`
@@ -359,7 +435,9 @@ impl Sensing {
             cover,
             paced,
             behind,
+            stopped,
         } = &mut *held;
+        *stopped = None;
         let sessions: BTreeSet<String> = was.keys().chain(cells.keys()).cloned().collect();
         let mut lines = Vec::new();
         *behind = false;
@@ -442,10 +520,16 @@ fn escaped(word: &str) -> String {
 /// to [`LONGEST_SAID`] bytes with `...` after, so a cell can't make a
 /// line long by what it calls itself.
 fn named(address: &str) -> String {
+    cut(address, LONGEST_SAID)
+}
+
+/// `word` as a line of the node's says it where it may be long:
+/// escaped, and cut to `most` bytes with `...` after.
+fn cut(word: &str, most: usize) -> String {
     let mut said = String::new();
-    for letter in address.chars() {
+    for letter in word.chars() {
         let next = escaped(letter.encode_utf8(&mut [0; 4]));
-        if said.len() + next.len() > LONGEST_SAID {
+        if said.len() + next.len() > most {
             said.push_str("...");
             break;
         }
@@ -494,20 +578,12 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
     lines
 }
 
-#[cfg(test)]
-impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
-    /// Keeps as of `now` what `judge` gathers on a thread of its own.
-    /// Not yet what a gathering goes through.
-    pub(super) async fn keep_judged(
-        &self,
-        now: i64,
-        judge: impl FnOnce() -> BTreeMap<String, Cell> + Send + 'static,
-    ) {
-        let cells = tokio::task::spawn_blocking(judge).await.unwrap_or_default();
-        for line in self.sensing.keep(cells, now) {
-            said!("{line}");
-        }
-    }
+/// Whether `presence` is of a session of this machine that runs, or
+/// waits parked to run again: one a claim is made from, as the node's
+/// own look makes them.
+fn stands_here(presence: &store::Presence) -> bool {
+    let parked = || presence.body.get("state").and_then(Value::as_str) == Some("parked");
+    presence.elsewhere.is_none() && (presence.lives || parked())
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
@@ -535,18 +611,25 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// One gathering: each running cell of this machine that says a
     /// sense, judged against `open` by its fence, then held, with what
     /// moved said in the log. The reading, the look and the judging run
-    /// on a thread of their own ([`Self::senses_judged`]). A gathering
-    /// that stops there changes nothing held, says so, and is made
-    /// again: it judged nothing, so it lowers nothing.
+    /// on a thread of their own ([`Self::senses_judged`]).
     pub(super) async fn gather_senses_once(&self, open: &Open) {
         let (shared, table) = (self.clone(), open.clone());
-        let judged = tokio::task::spawn_blocking(move || shared.senses_judged(&table)).await;
-        let lines = match judged {
-            Ok(cells) => {
-                let now = jiff::Timestamp::now().as_millisecond();
-                self.sensing.keep(cells, now)
-            }
-            Err(error) => vec![self.sensing.stopped(&error.to_string())],
+        let now = jiff::Timestamp::now().as_millisecond();
+        self.keep_judged(now, move || shared.senses_judged(&table))
+            .await;
+    }
+
+    /// Keeps as of `now` what `judge` gathers on a thread of its own,
+    /// saying what moved; where it stops there, what is held is left
+    /// as [`Sensing::stopped`] says.
+    pub(super) async fn keep_judged(
+        &self,
+        now: i64,
+        judge: impl FnOnce() -> BTreeMap<String, Cell> + Send + 'static,
+    ) {
+        let lines = match tokio::task::spawn_blocking(judge).await {
+            Ok(cells) => self.sensing.keep(cells, now),
+            Err(error) => self.sensing.stopped(&error.to_string(), now),
         };
         for line in lines {
             said!("{line}");
@@ -554,7 +637,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// What each cell of this machine is taken to sense, by its session,
-    /// from one reading of the store: the presences it read as this
+    /// from one reading of the store, asked for as one away from the
+    /// node's thread: the presences it read as this
     /// machine's own are the ones judged and the ones the claims are
     /// made from, so no cell is judged by a look made of another's
     /// presence. The look is made once for them all, and only where a
@@ -563,7 +647,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// still counts at the next gathering. It reads files and
     /// processes, so it runs off the node's thread.
     fn senses_judged(&self, open: &Open) -> BTreeMap<String, Cell> {
-        let standing = self.standing();
+        let reading = self.store.reading_away();
+        let standing: Vec<store::Presence> = reading
+            .presences
+            .iter()
+            .filter(|presence| stands_here(presence))
+            .cloned()
+            .collect();
         let sessions = standing_here(&standing, &self.machine);
         if sensing(&sessions, &self.machine).is_empty() {
             return BTreeMap::new();
@@ -1176,9 +1266,11 @@ mod tests {
         let held = sensing.records();
         assert!(!sensing.behind(), "nothing waits once a gathering is kept");
         assert_eq!(
-            sensing.stopped("task 7 panicked\nwith a second line"),
-            "mycelium: a gathering of senses stopped, so they stand as they were: task 7 \
-             panicked\\nwith a second line",
+            sensing.stopped("task 7 panicked\nwith a second line", 1_500),
+            [
+                "mycelium: a gathering of senses stopped, so they stand as they were for up to \
+              a minute: task 7 panicked\\nwith a second line"
+            ],
             "it is said, with why, as one line"
         );
         assert_eq!(sensing.records(), held, "what was held stands");
@@ -1274,8 +1366,7 @@ mod tests {
             crate::lines::said(),
             [format!(
                 "mycelium: a sense of AAAAAA (sense@0) isn't taken: {TERN} isn't open on this \
-                 machine to a cell whose fence can't be told: no unit is open here, so no \
-                 fence was looked for"
+                 machine, where no unit is open"
             )],
             "each sense is refused, saying no unit is open"
         );
