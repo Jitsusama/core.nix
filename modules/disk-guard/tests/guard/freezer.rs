@@ -1,4 +1,5 @@
 use disk_guard::desktop::patient;
+use disk_guard::dial::Dialler;
 use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all, thaw_by};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
@@ -681,12 +682,69 @@ fn a_thaw_waits_on_a_bus_slower_than_one_patience() {
 }
 
 #[test]
-fn a_thaw_whose_dial_fails_says_why_without_dialling_again() {
+fn a_thaw_whose_dial_fails_at_once_says_why_without_dialling_again() {
     let (dial, dialled) = failing();
     let why = thaw_by(dial).expect_err("a dial that failed connected");
-    assert!(why.contains("the bus went"), "not why it failed: {why}");
+    let said = "the session bus's dial failed: the bus went";
+    assert!(why.ends_with(said), "not why it failed: {why}");
     let dials = dialled.load(Ordering::SeqCst);
     assert_eq!(dials, 1, "a failed dial dialled again");
+}
+
+#[test]
+fn a_thaw_dials_afresh_a_bus_whose_kept_dial_failed() {
+    // A kept dial's failure may be past, on a bus since come back, so a
+    // command dials afresh as the daemon's next call would.
+    let (connection, told) = manager(&[UNIT]);
+    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    let answers = once(connection);
+    let first = AtomicBool::new(true);
+    let slow = move || {
+        if first.swap(false, Ordering::SeqCst) {
+            std::thread::sleep(SLOW_DIAL);
+            return Err(failure("the bus went"));
+        }
+        answers()
+    };
+    let thawed = thaw_by(slow).expect("a bus back after a slow failure not dialled");
+    assert_eq!(thawed, [UNIT]);
+}
+
+#[test]
+fn a_command_gives_up_on_a_dial_held_past_its_patiences() {
+    let (still, stays) = mpsc::channel();
+    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
+    let mut dialler = Dialler::new("the session bus", held);
+    let Err(why) = dialler.connect_within(2) else {
+        panic!("a dial held past its patiences connected");
+    };
+    let said = "the session bus didn't connect within 2 patiences of 2 s";
+    assert_eq!(why, said, "not given up on as held");
+    let dials = holds.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "a dial under way dialled again");
+    drop(still);
+}
+
+#[test]
+fn a_connect_forgets_the_failure_before_it() {
+    let (still, stays) = mpsc::channel();
+    let (held, _, _) = held_dial(stays, Err(failure("still held")), refused);
+    let given = once(manager(&[UNIT]).0);
+    let count = AtomicU32::new(0);
+    let dial = move || match count.fetch_add(1, Ordering::SeqCst) {
+        0 => Err(failure("the bus went")),
+        1 => given(),
+        _ => held(),
+    };
+    let mut dialler = Dialler::new("the session bus", dial);
+    assert!(dialler.connect().is_err(), "a bus gone connected");
+    assert!(dialler.connect().is_ok(), "a bus back didn't connect");
+    let Err(why) = dialler.connect() else {
+        panic!("a dial held past its patience connected");
+    };
+    let said = "the session bus didn't connect within its patience";
+    assert_eq!(why, said, "a failure from before a connect named");
+    drop(still);
 }
 
 /// A dial that fails at once, as a bus gone would, with a count of its

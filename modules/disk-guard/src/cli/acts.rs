@@ -290,10 +290,22 @@ pub(super) fn thaw(context: &Context, out: &mut dyn Write) -> Result<(), Failure
     let failed = |why: String| {
         Failure::new(Exit::Unavailable, "the service manager couldn't be asked").because(why)
     };
+    // Said on stderr but for JSON, whose stderr carries the error as
+    // JSON, since a slow bus may take seconds to answer.
+    let waiting = (!context.format().is_json())
+        .then(|| context.wait("asking the service manager to thaw"))
+        .and_then(Result::ok);
     // Dialled a few patiences at most, so a bus that never answers fails
     // the command rather than holding it.
-    let units = crate::freezer::thaw_by(crate::dial::session_bus).map_err(failed)?;
-    thawed(&units, context, out)
+    let units = crate::freezer::thaw_by(crate::dial::session_bus);
+    if let Some(waiting) = waiting {
+        let _ = if units.is_ok() {
+            waiting.done("asked the service manager")
+        } else {
+            waiting.failed("the service manager couldn't be asked")
+        };
+    }
+    thawed(&units.map_err(failed)?, context, out)
 }
 
 /// A Mac's guard freezes nothing, so nothing is frozen.

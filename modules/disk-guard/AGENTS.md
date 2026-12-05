@@ -508,9 +508,11 @@ or launchd, and [`home.nix`][2] the account's.
   dials is dialled so (`src/dial.rs`): the notice's session bus, the
   system bus it reads the power profile from, and `disk-guard thaw`'s,
   so a bus that takes the socket and never answers holds the guard's
-  no longer than a patience. The command waits on its one dial five,
-  as nothing takes up a dial it gave up on, and a person thaws when
-  the machine is slowest. A system bus connection on which no profile
+  no longer than a patience. The command waits on its dial five, as
+  nothing takes up a dial it gave up on, and a person thaws when the
+  machine is slowest; it dials afresh only when a kept dial fails, as
+  the daemon would, says its wait on stderr, and names the five when
+  they run out. A system bus connection on which no profile
   read got a reply, a bus's word that no daemon has the name being
   one, is dropped and dialled afresh at the next read, as one whose
   bus restarted answers nothing and would read unsaved for good. A
