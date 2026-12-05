@@ -270,7 +270,7 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
                      {OMNI_DEEPEST} deep"
                 ));
             }
-            let bytes = object.to_string().len();
+            let bytes = written_in(object);
             if bytes > OMNI_AT_MOST {
                 return Err(format!(
                     "its omni is {bytes} bytes as the node writes it, and a worker says \
@@ -280,6 +280,32 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
             Ok(Some(object))
         }
         Some(_) => Err("its omni isn't an object".to_owned()),
+    }
+}
+
+/// How many bytes a node writes `value` in, counted without writing it
+/// anywhere: the home end of a worker's link counts what another
+/// machine sent, of any size a line may be, and one too large is the
+/// one not to copy. It is counted to its end all the same, since the
+/// refusal says the count.
+fn written_in(value: &Value) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 = self.0.saturating_add(bytes.len());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    // A value read from a line is written whole, and one that
+    // weren't is past any bound.
+    match serde_json::to_writer(&mut count, value) {
+        Ok(()) => count.0,
+        Err(_) => usize::MAX,
     }
 }
 
