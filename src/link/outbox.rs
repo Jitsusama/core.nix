@@ -888,6 +888,7 @@ mod tests {
             clones: std::collections::BTreeMap::new(),
             ended: std::collections::BTreeSet::new(),
             above: std::collections::BTreeSet::new(),
+            given: std::collections::BTreeMap::new(),
         })
     }
 
