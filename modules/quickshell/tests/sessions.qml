@@ -906,6 +906,11 @@ ShellRoot {
         Sessions.resume("s-kept", "QEST-KEPT", "/tmp", told("s-kept"));
         Sessions.resume("s-gone", "QEST-GONE", root.state, told("s-gone"));
         Sessions.resume("s-gone", "QEST-NONE", "", told("s-none"));
+        // One whose id is no plain word names no session, though a file
+        // is there by that name (sessions-state.sh): it's never said in a
+        // shell's words, and starts afresh on its quest as one with no
+        // session file does.
+        Sessions.resume("s;worded", "QEST-WORDED", "/tmp", told("s-worded"));
         // A walk begun with nothing to count, as the harness begins one,
         // holds s-uncounted, its folder gone, so Reopen Them All's lists
         // below join a walk with no tally of their own, and their count
@@ -979,7 +984,7 @@ ShellRoot {
             .filter(command => command.startsWith("sessions ") && !command.includes("attach r-far")
                 && !command.includes("attach --host") && !command.includes('attach "$1"'));
         // Six reopened at once, and the three woken that no holder keeps.
-        if (kitties.length < 9 || unopened.length < 3 || !steered || !talked()
+        if (kitties.length < 10 || unopened.length < 3 || !steered || !talked()
             || !kitties.some(one => one.endsWith(" pi --session s-orphan"))
             || root.unfiled === "" && !Niri.spawns.some(one => one.includes("QEST-NOFILE"))
             || !("FENCED" in root.asleep) && !Niri.spawns.some(one => one.includes("s-fenced"))
@@ -1090,7 +1095,10 @@ ShellRoot {
         expect("one held elsewhere joined again by its words, in its folder here",
             kitties.includes(`${kitty} /tmp ssh -t lighthouse mycelium attach s-far`),
             kitties.join("\n"));
-        expect("nine opened, none in the home folder nor a gone one", kitties.length === 9
+        expect("one whose id is no plain word started afresh on its quest, its file unread",
+            opened([`${kitty} /tmp env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-WORDED zsh -lic `, " pi"])
+            && !kitties.some(one => one.includes("s;worded")), kitties.join("\n"));
+        expect("ten opened, none in the home folder nor a gone one", kitties.length === 10
             && !kitties.some(one => one.includes(`--directory ${Quickshell.env("HOME")} `)
                 || one.includes("given-back") || one.includes("QEST-NONE")),
             kitties.join("\n"));
