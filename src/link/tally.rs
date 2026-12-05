@@ -10,19 +10,101 @@
 //! shares from one machine and didn't say how much of it that machine
 //! had written; and nothing said which quest's files they were. So each
 //! end also counts, of what it wrote, what it only passed on, and what
-//! it shared by the quest each line names.
+//! it shared by the quest each line names, with what of each quest's
+//! was passed on.
+//!
+//! A file's version can't say alone whose its bytes are: a machine puts
+//! a change of its own in the version of every file it takes from a
+//! worker, so that file reads as changed here though no byte of it was.
+//! So the node also remembers which files its links heard, and counts
+//! one of those as passed on whatever its version says.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
 use super::{Frame, stubs};
 use crate::share::exchange::Say;
+use crate::share::settle::State;
 
 /// How many quests a tally keeps by name. A link shares hundreds, and
-/// its tally is written each minute, so past this the quest least was
-/// shared of gives up its name.
+/// its tally is written each minute, so only those most was shared of
+/// are named.
 const QUESTS_NAMED: usize = 64;
+
+/// How many files heard over links the node remembers, the oldest
+/// forgotten first. A file is passed on soon after it is heard, and
+/// each is remembered as eight bytes, twice.
+const HEARD_KEPT: usize = 65_536;
+
+/// The files this node's links heard since it started, each as a mark
+/// of its quest, its name and its bytes' hash. Every link of the node
+/// reads it, since what one link hears another sends on. It is kept in
+/// memory alone, so a file heard before the node last started is told
+/// by its version only.
+static HEARD: LazyLock<Mutex<Heard>> = LazyLock::new(Mutex::default);
+
+/// The marks of the files heard, and the order they were heard in.
+#[derive(Default)]
+struct Heard {
+    /// Each file's mark.
+    marks: HashSet<u64>,
+    /// The marks, the oldest first.
+    order: VecDeque<u64>,
+}
+
+/// The files heard, whatever a holder that panicked left: a mark is in
+/// both or neither but for one line, and one out of step is only
+/// forgotten early or late.
+fn heard_before() -> std::sync::MutexGuard<'static, Heard> {
+    HEARD.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The mark of `file` of `quest`'s holding the bytes `hash` names.
+fn mark(quest: &str, file: &str, hash: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (quest, file, hash).hash(&mut hasher);
+    hasher.finish()
+}
+
+/// The file whose bytes `say` carries, whole or as a piece: its quest,
+/// its name and its state. Nothing for a share that carries no bytes.
+const fn carried(say: &Say) -> Option<(&String, &String, &State)> {
+    match say {
+        Say::Piece {
+            quest, file, state, ..
+        }
+        | Say::File {
+            quest, file, state, ..
+        } => Some((quest, file, state)),
+        _ => None,
+    }
+}
+
+/// Remembers that a link heard the file `say` carries, so a link that
+/// sends the same bytes of it on counts them as passed on. A share
+/// that carries no bytes, or names no hash, is not remembered.
+pub fn heard(say: &Say) {
+    let Some((quest, file, state)) = carried(say) else {
+        return;
+    };
+    let Some(hash) = &state.hash else {
+        return;
+    };
+    let mark = mark(quest, file, hash);
+    let mut heard = heard_before();
+    if !heard.marks.insert(mark) {
+        return;
+    }
+    heard.order.push_back(mark);
+    if heard.order.len() > HEARD_KEPT
+        && let Some(oldest) = heard.order.pop_front()
+    {
+        heard.marks.remove(&oldest);
+    }
+}
 
 /// How many frames of one kind went, and the bytes their lines took,
 /// each line's newline counted.
@@ -52,9 +134,41 @@ impl Count {
         }
     }
 
+    /// This count with `other` taken off, never below nothing.
+    const fn less(self, other: Self) -> Self {
+        Self {
+            frames: self.frames.saturating_sub(other.frames),
+            bytes: self.bytes.saturating_sub(other.bytes),
+        }
+    }
+
     /// Whether nothing was counted.
     const fn is_none(&self) -> bool {
         self.frames == 0 && self.bytes == 0
+    }
+}
+
+/// What was shared of one quest, and how much of that was only passed
+/// on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shared {
+    /// Every share's line that named the quest.
+    #[serde(flatten)]
+    pub all: Count,
+    /// Those of them this machine only passed on: left out where none
+    /// was.
+    #[serde(default, skip_serializing_if = "Count::is_none")]
+    pub passed: Count,
+}
+
+impl Shared {
+    /// This with `other` added.
+    #[must_use]
+    pub const fn and(self, other: Self) -> Self {
+        Self {
+            all: self.all.and(other.all),
+            passed: self.passed.and(other.passed),
+        }
     }
 }
 
@@ -87,11 +201,12 @@ pub struct Tally {
     /// How much of the shares went on each quest, for the
     /// [`QUESTS_NAMED`] most was shared of: every share's line that
     /// names one quest, a file's bytes and what is said of them alike.
+    /// A share that names every quest this end shares is counted under
+    /// none, so these and `others` fall short of the shares in `kinds`
+    /// by those lines.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub quests: BTreeMap<String, Count>,
-    /// What went on the quests `quests` no longer names. A quest that
-    /// gave up its name and is shared again is named again from there,
-    /// with what it had counted left here.
+    pub quests: BTreeMap<String, Shared>,
+    /// What went on the quests `quests` doesn't name, all of it.
     #[serde(default, skip_serializing_if = "Count::is_none")]
     pub others: Count,
 }
@@ -117,25 +232,6 @@ impl Tally {
         add(&mut self.kinds, kind, Count::line(bytes));
     }
 
-    /// Counts a line of `bytes` that shared something of `quest`'s,
-    /// past what [`Self::count`] counts of it. Past [`QUESTS_NAMED`]
-    /// quests, the one least was shared of gives up its name, the first
-    /// by name of those that tie, and its count joins `others`.
-    fn shared(&mut self, quest: &str, bytes: usize) {
-        add(&mut self.quests, quest, Count::line(bytes));
-        if self.quests.len() <= QUESTS_NAMED {
-            return;
-        }
-        let least = self
-            .quests
-            .iter()
-            .min_by_key(|(_, count)| count.bytes)
-            .map(|(quest, _)| quest.clone());
-        if let Some(count) = least.and_then(|quest| self.quests.remove(&quest)) {
-            self.others = self.others.and(count);
-        }
-    }
-
     /// Adds what `other` counted to this, as health sums a realm's
     /// links: every quest keeps its name, since a sum is read once and
     /// never kept.
@@ -146,8 +242,9 @@ impl Tally {
         for (kind, count) in &other.passed {
             add(&mut self.passed, kind, *count);
         }
-        for (quest, count) in &other.quests {
-            add(&mut self.quests, quest, *count);
+        for (quest, shared) in &other.quests {
+            let summed = self.quests.entry(quest.clone()).or_default();
+            *summed = summed.and(*shared);
         }
         self.others = self.others.and(other.others);
     }
@@ -170,6 +267,10 @@ pub struct Counted<W> {
     here: Option<String>,
     /// The sessions this link last said as a worker's, by id.
     relayed: BTreeSet<String>,
+    /// What was shared of every quest this link named, of which the
+    /// tally names the [`QUESTS_NAMED`] most was shared of. A link
+    /// names only the quests its end shares, so this holds as many.
+    shared: BTreeMap<String, Shared>,
 }
 
 impl<W> Counted<W> {
@@ -180,6 +281,7 @@ impl<W> Counted<W> {
             tally: Tally::since(since),
             here: None,
             relayed: BTreeSet::new(),
+            shared: BTreeMap::new(),
         }
     }
 
@@ -188,9 +290,11 @@ impl<W> Counted<W> {
     /// where it shares something of one.
     pub fn count(&mut self, frame: &Frame, bytes: usize) {
         let kind = kind(frame);
+        let line = Count::line(bytes);
         self.tally.count(kind, bytes);
-        if self.passes_on(frame) {
-            add(&mut self.tally.passed, kind, Count::line(bytes));
+        let passed = self.passes_on(frame);
+        if passed {
+            add(&mut self.tally.passed, kind, line);
         }
         if let Frame::Share(
             Say::Holds { quest, .. }
@@ -199,17 +303,58 @@ impl<W> Counted<W> {
             | Say::File { quest, .. },
         ) = frame
         {
-            self.tally.shared(quest, bytes);
+            self.share(quest, line, passed);
         }
+    }
+
+    /// Counts `line`, which shared something of `quest`'s and was only
+    /// passed on where `passed`, past what [`Self::count`] counts of
+    /// it. The tally names the [`QUESTS_NAMED`] quests most was shared
+    /// of, however late one grew: a quest it doesn't name takes a name
+    /// once more bytes were shared of it than of the least it names,
+    /// the first by name of those that tie, which gives its name up.
+    /// Either goes with all it was sent, so `others` is always what
+    /// went on the quests not named, no more and no less.
+    fn share(&mut self, quest: &str, line: Count, passed: bool) {
+        let shared = self.shared.entry(quest.to_owned()).or_default();
+        shared.all = shared.all.and(line);
+        if passed {
+            shared.passed = shared.passed.and(line);
+        }
+        let shared = *shared;
+        let named = &mut self.tally.quests;
+        if named.len() < QUESTS_NAMED || named.contains_key(quest) {
+            named.insert(quest.to_owned(), shared);
+            return;
+        }
+        let least = named
+            .iter()
+            .min_by_key(|(_, least)| least.all.bytes)
+            .map(|(least, count)| (least.clone(), count.all))
+            .filter(|(_, least)| least.bytes < shared.all.bytes);
+        let Some((least, count)) = least else {
+            self.tally.others = self.tally.others.and(line);
+            return;
+        };
+        named.remove(&least);
+        named.insert(quest.to_owned(), shared);
+        // What the quest was sent before this line leaves the others,
+        // and what the one that gave its name up was sent joins them.
+        self.tally.others = self.tally.others.less(shared.all.less(line)).and(count);
     }
 
     /// Whether this machine only passes `frame` on, told from the frame
     /// and what the link said before it:
     ///
     /// - a file's bytes, whole or a piece, whose version holds a change
-    ///   and none of this machine's. One this machine changed at all is
-    ///   counted as its own, though others changed it too, so what is
-    ///   passed on is never said as more than it was;
+    ///   and none of this machine's, or that a link of this node heard
+    ///   since it started, whatever their version says. A version this
+    ///   machine changed is otherwise counted as its own, though others
+    ///   changed it too, so what is passed on is never said as more
+    ///   than it was: a file heard before the node last started, or
+    ///   longer ago than [`HEARD_KEPT`] files, is this machine's own
+    ///   unless its version says otherwise, and so is one this machine
+    ///   merged from two others';
     /// - a worker's session, which a link says as a stub, and what
     ///   moves of it and its ending, by the id the stub went under,
     ///   until the link says that id as a session of this machine's;
@@ -219,17 +364,27 @@ impl<W> Counted<W> {
     /// A message written on another machine that is no worker of this
     /// one's says nothing of where it was written, so it counts as this
     /// machine's own. Everything else a link says is its own end's.
+    ///
+    /// Each is taken at the record's own word, a version's or a
+    /// label's, which any machine of the realm can write as it likes:
+    /// the split says where bytes went, and proves nothing of who
+    /// wrote them.
     fn passes_on(&mut self, frame: &Frame) -> bool {
         match frame {
             Frame::Hello(hello) => {
                 self.here = Some(hello.machine.clone());
                 false
             }
-            Frame::Share(Say::Piece { state, .. } | Say::File { state, .. }) => {
-                self.here.as_deref().is_some_and(|here| {
+            Frame::Share(say) => carried(say).is_some_and(|(quest, file, state)| {
+                let elsewhere = self.here.as_deref().is_some_and(|here| {
                     !state.version.is_unchanged() && state.version.of(here).is_unchanged()
-                })
-            }
+                });
+                elsewhere
+                    || state
+                        .hash
+                        .as_deref()
+                        .is_some_and(|hash| heard_before().marks.contains(&mark(quest, file, hash)))
+            }),
             Frame::Presence { session, body, .. } => {
                 let relayed = body.get(stubs::RELAYED_FROM).is_some();
                 if relayed {

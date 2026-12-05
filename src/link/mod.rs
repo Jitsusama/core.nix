@@ -2115,6 +2115,7 @@ impl<S: Store> End<S> {
                 self.outbox.ask(outbox::Wanted { quest, file, at });
             }
             Frame::Share(say) => {
+                tally::heard(&say);
                 self.share(move |exchange| exchange.hear(say), writing)
                     .await?;
             }

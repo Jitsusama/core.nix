@@ -97,8 +97,9 @@ The harness mesh's messages and presence, carried between machines:
   written in the last day still saying they run with their process
   gone, how long the node took to answer, what each link up has sent
   by the kind of frame, how much of that this machine only passed on
-  for another and the ten quests most of it was shared of, and, while
-  this machine's node refuses its kit until it starts again, why.
+  for another, the ten quests most of it was shared of and what of
+  each was passed on, and, while this machine's node refuses its kit
+  until it starts again, why.
 - `mycelium balance` says how evenly the realm's machines carry its
   work: a row for each machine's load (the largest of the memory it
   uses, how busy its processors are and how long its work stalls),

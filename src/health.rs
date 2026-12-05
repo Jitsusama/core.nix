@@ -15,7 +15,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::facts::{Machine, Readiness};
-use crate::link::tally::{self, Count, Tally};
+use crate::link::tally::{self, Count, Shared, Tally};
 use crate::record::{Session, State};
 
 /// What one read of a node found.
@@ -62,8 +62,11 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// own `sent`; a link down sends nothing, so what its last one sent is
 /// left out of both. Each `sent` says, where there is any, what this
 /// machine only passed on as `passedOn`, and the [`QUESTS_SAID`] quests
-/// most was shared of as `quests`, the most first, with the rest counted
-/// together as `otherQuests`.
+/// most was shared of as `quests`, the most first, each with what of it
+/// was passed on as its own `passedOn`, and the rest counted together as
+/// `otherQuests`. A share that names every quest an end shares is
+/// counted under no quest, so `quests` and `otherQuests` together fall
+/// short of the `Share` in `kinds` by those lines.
 #[must_use]
 pub fn line<Ended, Refused, Linked, Tallied>(
     read: &Read<'_>,
@@ -188,21 +191,26 @@ fn sent(tally: &Tally, since: Option<i64>) -> Value {
     }
     // The most first, and of those that tie the first by name, so two
     // reads of the same tallies say the same quests.
-    let mut quests: Vec<(&String, &Count)> = tally.quests.iter().collect();
-    quests.sort_by_key(|(_, count)| Reverse(count.bytes));
+    let mut quests: Vec<(&String, &Shared)> = tally.quests.iter().collect();
+    quests.sort_by_key(|(_, shared)| Reverse(shared.all.bytes));
     let said = quests.len().min(QUESTS_SAID);
     let (named, rest) = quests.split_at(said);
     if !named.is_empty() {
         sent["quests"] = named
             .iter()
-            .map(|(quest, count)| {
-                json!({"quest": quest, "frames": count.frames, "bytes": count.bytes})
+            .map(|(quest, shared)| {
+                let Count { frames, bytes } = shared.all;
+                let mut said = json!({"quest": quest, "frames": frames, "bytes": bytes});
+                if shared.passed != Count::default() {
+                    said["passedOn"] = json!(shared.passed);
+                }
+                said
             })
             .collect();
     }
     let others = rest
         .iter()
-        .fold(tally.others, |all, (_, count)| all.and(**count));
+        .fold(tally.others, |all, (_, shared)| all.and(shared.all));
     if others != Count::default() {
         sent["otherQuests"] = json!(others);
     }
