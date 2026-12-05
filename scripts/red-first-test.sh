@@ -5,7 +5,9 @@
 # an attribute over no function, a merge, a commit that won't revert, a
 # tree that won't compile, a test ignored or never named) fails it saying
 # why. A stand-in cargo passes a test only where src/lib.rs names
-# it, and reads the code as it stands in the tree it's run in.
+# it, and reads the code as it stands in the tree it's run in. A build
+# folder the caller shares with other trees is never the one main's
+# code is built into.
 #
 #   red-first-test.sh RED_FIRST
 set -euo pipefail
@@ -17,17 +19,22 @@ trap 'rm -rf "${work}"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=red GIT_AUTHOR_EMAIL=red@example.org
 export GIT_COMMITTER_NAME=red GIT_COMMITTER_EMAIL=red@example.org
+unset CARGO_TARGET_DIR
 failed=0
 
 # As cargo says a run: each filter after `--` a test, `ok` where the code
 # names it, else FAILED, beside a longer test the same filter matches that
-# always passes; a file `broken` stops it compiling, a test listed in
+# always passes; where `BUILT_INTO` names a file it writes the build
+# folder it was given there; a file `broken` stops it compiling, a test listed in
 # `ignored` is said ignored, one in `unbuilt` goes unnamed, and one in
 # `panicking` is said as a `#[should_panic]` test, and one in `twin` has a
 # passing namesake in another module. It runs under the shell
 # running this, as a build's sandbox has no /usr/bin/env.
 printf '#!%s\n' "${BASH}" > "${work}/cargo"
 cat >> "${work}/cargo" << 'EOF'
+if [[ -n ${BUILT_INTO:-} ]]; then
+  echo "${CARGO_TARGET_DIR:-none}" > "${BUILT_INTO}"
+fi
 if [[ -e broken ]]; then
   echo 'error[E0425]: cannot find value `gone` in this scope'
   echo 'error: could not compile `mycelium` (lib test) due to 1 previous error'
@@ -104,6 +111,34 @@ commit 'fix(src): make it hold'
 expect 0 main red "red: holds" "a test its fix makes pass is red on main's code"
 RED_FIRST_CARGO="${work}/no-such-cargo" expect 2 main red "said no test's result" \
   "a cargo that never runs can't be judged"
+
+# Whether main's code was built into a folder under the shared one that
+# names this tree, never the shared one itself, whose next reader would
+# be another tree running this build as its own.
+built_apart() {
+  local why=$1 into
+  into=$(< "${work}/built-into")
+  if [[ ${into} != "${work}/shared/red-first-"?* ]]; then
+    echo "FAIL ${why}: main's code was built into ${into}" >&2
+    failed=1
+  fi
+}
+BUILT_INTO="${work}/built-into" CARGO_TARGET_DIR="${work}/shared" \
+  expect 0 main red "red: holds" "a shared build folder changes no verdict"
+built_apart "a shared build folder is never built into"
+first=$(< "${work}/built-into")
+BUILT_INTO="${work}/built-into" CARGO_TARGET_DIR="${work}/shared" \
+  expect 0 main red "red: holds" "a second run changes no verdict"
+if [[ $(< "${work}/built-into") != "${first}" ]]; then
+  echo "FAIL a tree's second run builds where its first did: ${first}" >&2
+  failed=1
+fi
+BUILT_INTO="${work}/built-into" expect 0 main red "red: holds" \
+  "no shared build folder changes no verdict"
+if [[ $(< "${work}/built-into") != none ]]; then
+  echo "FAIL with no shared build folder none is named: $(< "${work}/built-into")" >&2
+  failed=1
+fi
 
 git checkout -q -b green main
 add_test weak '#[test]'
