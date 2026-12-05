@@ -203,42 +203,46 @@ impl Places {
     }
 
     /// Takes quest `id` back from every worker it was given to, to read
-    /// or to write, answering each by name: one that ended is no
-    /// worker's to be served, and opened and shared again it is no
-    /// worker's to write until a person gives it again.
-    ///
-    /// # Errors
-    ///
-    /// When `id` isn't a quest's id, or the workers can't be listed or a
-    /// mark can't be taken away; each taken before that stays taken.
-    pub fn take_back_from_all(&self, id: &str) -> io::Result<Vec<String>> {
+    /// or to write: one that ended is no worker's to be served, and
+    /// opened and shared again it is no worker's to write until a person
+    /// gives it again. Answers the workers it was taken from, and those
+    /// whose gift of it couldn't be taken away, each with why, which
+    /// stands. Only a folder under `given` named as a machine may be is
+    /// a worker's, as [`Self::give`] makes no other; the rest is let be,
+    /// and none is taken where `id` isn't a quest's id.
+    #[must_use]
+    pub fn take_back_from_all(&self, id: &str) -> (Vec<String>, Vec<String>) {
+        let (mut taken, mut left) = (Vec::new(), Vec::new());
         if !is_quest(id) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{id:?} isn't a quest's id, so it is taken back from none"),
-            ));
+            return (taken, left);
         }
-        let mut taken = Vec::new();
-        let workers = match fs::read_dir(self.state.join("given")) {
+        let given = self.state.join("given");
+        let workers = match fs::read_dir(&given) {
             Ok(workers) => workers,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(taken),
-            Err(error) => return Err(error),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return (taken, left),
+            Err(error) => {
+                left.push(format!("any worker ({}: {error})", given.display()));
+                return (taken, left);
+            }
         };
-        for worker in workers {
-            let worker = worker?;
+        for worker in workers.flatten() {
+            let Some(name) = worker.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            // Read without following a link, so none leads out of `given`.
+            let folder = worker.file_type().is_ok_and(|kind| kind.is_dir());
+            if !folder || !may_be_machine(&name) {
+                continue;
+            }
             match fs::remove_file(worker.path().join(id)) {
-                Ok(()) => taken.push(worker.file_name().to_string_lossy().into_owned()),
-                // Not given to this one, or no folder of a worker's.
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                    ) => {}
-                Err(error) => return Err(error),
+                Ok(()) => taken.push(name),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => left.push(format!("{name} ({error})")),
             }
         }
         taken.sort();
-        Ok(taken)
+        left.sort();
+        (taken, left)
     }
 
     /// Gives quest `id` to worker `worker` to write as well as read, as
@@ -2329,7 +2333,7 @@ impl Exchange {
     /// written, so a look between the two reads both or neither; one
     /// another link stopped since this look began is let be, its ledger
     /// gone with whose end it was. Either end takes the quest back from
-    /// every worker it was given to before its sharing stops
+    /// every worker it was given to once its sharing has stopped
     /// ([`Self::takes_back_ended`]).
     fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
         let ended_by = {
@@ -2346,9 +2350,9 @@ impl Exchange {
             if !self.swept(id) {
                 return Ok(false);
             }
-            self.takes_back_ended(id)?;
             let why = format!("has ended here and on {}", self.other);
             self.stop(ledgers, id, &why)?;
+            self.takes_back_ended(id);
             return Ok(true);
         };
         let scratch = self.places.scratch.join(id);
@@ -2359,28 +2363,43 @@ impl Exchange {
                 scratch.display()
             );
         }
-        self.takes_back_ended(id)?;
         let why = format!("was ended by what {worker}, a worker, wrote of it");
         self.stop(ledgers, id, &why)?;
+        self.takes_back_ended(id);
         Ok(true)
     }
 
-    /// Takes quest `id`, ended, back from every worker it was given to
-    /// ([`Places::take_back_from_all`]), saying which: before its
-    /// sharing stops, so one that can't be taken back is tried again at
-    /// the next look and no stop leaves a gift standing. Nothing but an
-    /// unshare naming the worker took one away, so a quest that ended,
-    /// opened and shared again was its worker's to write again, unasked.
-    fn takes_back_ended(&self, id: &str) -> io::Result<()> {
-        let taken = self.places.take_back_from_all(id)?;
+    /// Takes quest `id`, ended and just stopped, back from every worker
+    /// it was given to ([`Places::take_back_from_all`]), saying which.
+    /// Nothing but an unshare naming the worker took a gift away, so a
+    /// quest that ended, opened and shared again was its worker's to
+    /// write again, unasked.
+    ///
+    /// Once the stop has gone through, never before: a worker's link
+    /// looks only at what its worker is given, so a gift taken ahead of
+    /// a stop that then failed would leave that link never to try the
+    /// stop again. And it fails nothing: a gift that can't be taken
+    /// away is said, with why, and stands. Failing
+    /// the look would keep the link from saying anything of any quest
+    /// for as long as the mark stood, which no later look would mend.
+    fn takes_back_ended(&self, id: &str) {
+        let (taken, left) = self.places.take_back_from_all(id);
+        let escaped = |names: &[String]| crate::declared::controls_escaped(&names.join(", "));
         if !taken.is_empty() {
-            let from = crate::declared::controls_escaped(&taken.join(", "));
             said!(
                 "{id} has ended, so it is taken back from each worker it was given \
-                 to: {from}"
+                 to: {}",
+                escaped(&taken)
             );
         }
-        Ok(())
+        if !left.is_empty() {
+            said!(
+                "{id} has ended, but it couldn't be taken back from {}: each such \
+                 gift stands, for `mycelium unshare {id} --from` to take once that \
+                 is mended",
+                escaped(&left)
+            );
+        }
     }
 
     /// Forgets whose writing ended quest `id`, whose README here says it
