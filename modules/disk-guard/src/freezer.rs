@@ -67,24 +67,39 @@ type Listed = (
 /// a few patiences rather than one, and still never hangs.
 pub const COMMAND_PATIENCES: u32 = 5;
 
+/// What a thaw came to: the scopes thawed, in order, and each the
+/// manager didn't thaw with why. One that outlasted its patience is
+/// among the second, though systemd may yet thaw it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Thawing {
+    pub thawed: Vec<String>,
+    pub unthawed: Vec<(String, String)>,
+}
+
 /// Thaws every scope the guard made, over the service manager `dial`
-/// connects to, saying which, in order.
+/// connects to, saying which; or why the manager couldn't be asked.
 pub fn thaw_by(
     dial: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
-) -> Result<Vec<String>, String> {
+) -> Result<Thawing, String> {
     let mut dialler = Dialler::new("the session bus", dial);
     let freezer = Freezer::new(dialler.connect_within(COMMAND_PATIENCES)?);
     thaw_all(&freezer).map_err(|error| error.to_string())
 }
 
-/// Thaws every scope the guard made, saying which, in order.
-pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Vec<String>> {
+/// Thaws every scope the guard made, in order, saying which. Each is
+/// asked whatever came of those before it, so one the manager refuses
+/// keeps none sorted after it frozen, on this thaw or the next.
+pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Thawing> {
     let mut units = freezer.ours()?;
     units.sort();
-    for unit in &units {
-        freezer.thaw(unit)?;
+    let mut thawing = Thawing::default();
+    for unit in units {
+        match freezer.thaw(&unit) {
+            Ok(()) => thawing.thawed.push(unit),
+            Err(error) => thawing.unthawed.push((unit, error.to_string())),
+        }
     }
-    Ok(units)
+    Ok(thawing)
 }
 
 impl Freeze for Freezer {
