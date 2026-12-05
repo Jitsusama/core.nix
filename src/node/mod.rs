@@ -41680,6 +41680,127 @@ esac
         assert_eq!(store.left_at("osprey"), None, "with no mark of the node's");
     }
 
+    /// Skiff's node holding the book of one machine it made, osprey,
+    /// which its provider stopped since the node began and which every
+    /// agent's work may go to; the provider is a stand-in under `dir`
+    /// that offers nothing and ends a `start` as `ends` says, keeping what
+    /// it was asked to start in `asked`. Gives the node and what it tells
+    /// its loop to dial.
+    fn skiff_with_osprey_stopped(
+        dir: &Path,
+        ends: &str,
+    ) -> (Shared<Memory>, mpsc::UnboundedReceiver<(Made, Arc<Notify>)>) {
+        let store = Memory::default();
+        let mut osprey = fenced("osprey", &["remote"]);
+        osprey.declared = Some(crate::declared::Declared::default());
+        osprey.state = Readiness::Stopped;
+        osprey.stopped = Some(facts::Stopped {
+            since: 1_796_180_000,
+            said: jiff::Timestamp::now().as_second() + 1,
+            by: "osprey-place is TERMINATED".to_owned(),
+        });
+        store.put_machine(&osprey).expect("osprey is kept");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut skiff = holding_skiff(dir, store, None, processes);
+        let provider = dir.join("provider");
+        crate::stand_in::program(
+            &provider,
+            &format!(
+                "#!/bin/sh\n[ \"$1\" = start ] || exit 1\n\
+                 echo \"$1 $2 $MYCELIUM_ASKER\" >> '{asked}'\n{ends}\n",
+                asked = dir.join("asked").display()
+            ),
+        );
+        let provider = provider.display().to_string();
+        let book = Book::at(dir.join("made.jsonl")).of_realm("work");
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        book.made(&made_by(&provider, "osprey", later))
+            .expect("the make is booked");
+        fs::write(dir.join(made::AGENT_ROOMS), "osprey\n").expect("it is named a room");
+        skiff.book = book;
+        skiff.providers = Arc::from(vec![provider]);
+        let (to_dial, dials) = mpsc::unbounded_channel();
+        skiff.to_dial = to_dial;
+        (skiff, dials)
+    }
+
+    /// A start of osprey alone, which may cost where `may_cost` says.
+    fn start_of_osprey(may_cost: bool) -> Start {
+        Start {
+            work: work(vec![Need::Machine("osprey".to_owned())]),
+            may_cost,
+            ..start_of_skiff()
+        }
+    }
+
+    // A room its provider stopped stayed stopped until the node started
+    // again, so a start it alone would take made another machine, or
+    // went nowhere, beside the lanes it kept.
+    #[tokio::test]
+    async fn a_stopped_machine_this_node_made_is_started_again_for_a_start() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let placed = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let dialled = tokio::select! {
+            reply = placed => panic!("the start waits for osprey to link: {reply:?}"),
+            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
+        };
+        assert_eq!(
+            dialled
+                .expect("it is dialled within the test's patience")
+                .map(|(made, _)| made.machine),
+            Some("osprey".to_owned()),
+            "once its provider started it, the node's loop is told to dial it again"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.path().join("asked")).expect("its provider was asked"),
+            "start osprey-place unknown\n",
+            "its provider is asked to start its place, told who asks"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stopped_machine_its_provider_wont_start_is_said_in_the_refusal() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ends = "echo 'osprey-place is not yours to start' >&2\nexit 1";
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), ends);
+        let at = jiff::Timestamp::now().as_millisecond();
+        let refused = skiff
+            .placed((start_of_osprey(true), at), None, Screen::Ground, false)
+            .await
+            .expect_err("nothing else takes it, and nothing offers to make one");
+        assert!(
+            refused.contains("osprey wasn't started again")
+                && refused.contains("osprey-place is not yours to start"),
+            "the refusal says its provider wouldn't start it, in its words: {refused}"
+        );
+        assert!(
+            dials.try_recv().is_err(),
+            "one its provider wouldn't start isn't dialled"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stopped_machine_that_costs_is_started_only_for_a_start_that_may_cost() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let refused = skiff
+            .placed((start_of_osprey(false), at), None, Screen::Ground, false)
+            .await
+            .expect_err("a start that never said it may cost starts no machine that costs");
+        assert!(
+            refused.contains("osprey, which is stopped, would take it once started")
+                && refused.contains("0.12 USD an hour, so say it may cost"),
+            "the refusal says what would take it, and what to say: {refused}"
+        );
+        assert!(
+            !dir.path().join("asked").exists() && dials.try_recv().is_err(),
+            "its provider isn't asked, and nothing is dialled"
+        );
+    }
+
     #[tokio::test]
     async fn a_release_that_always_fails_is_still_booked_as_let_go() {
         let dir = tempfile::tempdir().expect("a temporary folder");
