@@ -4088,10 +4088,23 @@ the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the address of the cell it
 comes from; `on` the machine; `needs`, a list of needs as a `"Start"`'s
 work says them, such as `"cloud"`, a machine that costs money
-(`mycelium sprout --need cloud`), which it must meet; and all but
-`words` may be left out. The person's sprout needing `cloud`, which
-names no fence, declares the agent fence, `{"kind": "fence", "from":
-"spawn"}`. A room takes the start relayed to it as an agent's, and
+(`mycelium sprout --need cloud`), which it must meet; `model`, the
+model its session runs on (`mycelium sprout --model`); and all but
+`words` may be left out. A model is a provider's and its own name,
+such as `"anthropic/claude-fable-5-2"`: letters, digits, `-`, `_`,
+`.`, `/` and `:`, opening with none of `-`, `/` and `.` and holding
+no `..`, so it is never a flag or a path, and any other word in its
+place is an error saying it names no model. Pi is told it as the last
+two words of the sprout's command, `--model` and the name, and that
+command is a sprout's own still; where a sprout names none, the
+machine it starts on chooses. A node from before `model` refuses a
+sprout naming one, as any field it doesn't know, and a machine whose
+node is from before reads the command as no sprout's own, so a room
+there keeps no agent fence for it. A worker's sprout names none
+([The Worker Socket](#the-worker-socket)). The person's sprout
+needing `cloud`, which names no fence, declares the agent fence,
+`{"kind": "fence", "from": "spawn"}`. A room takes the start
+relayed to it as an agent's, and
 keeps the agent fence it declares only where the room's rules for an
 agent's relay hold (`"Relayed"`, [A Link](#a-link)): a proven link, sessions
 running as an account of their own, an agent fence opening nothing of

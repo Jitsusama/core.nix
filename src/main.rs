@@ -1660,6 +1660,11 @@ struct Sprouting {
     /// starts on whichever meets them, made for the person if none does.
     #[arg(long = "need", value_parser = need)]
     needs: Vec<Need>,
+    /// The model its session runs on, as pi names one, such as
+    /// `anthropic/claude-fable-5-2`; if none, the one the machine it
+    /// starts on chooses.
+    #[arg(long, value_parser = model)]
+    model: Option<mycelium::wire::Model>,
     /// The folder it works in, or a place by name, such as
     /// `//system/reef` or `reef`.
     #[arg(long = "in")]
@@ -4589,6 +4594,7 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
         on: asked.on,
         needs: asked.needs,
         cwd: Some(cwd.clone()),
+        model: asked.model,
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -5349,15 +5355,16 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// refuses. The node judges the ask by the process the kernel names alone.
 /// Sprouts `asked` through the worker socket at `worker`, below the hold
 /// this process runs in: only its words and folder go, so a machine,
-/// needs, a cell or a join named is refused here rather than dropped. A
-/// folder named is made whole here, where its asker stands.
+/// needs, a cell, a model or a join named is refused here rather than
+/// dropped. A folder named is made whole here, where its asker stands.
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     use std::io::BufRead as _;
-    if asked.on.is_some() || !asked.needs.is_empty() || asked.from.is_some() || asked.join {
+    let more = asked.on.is_some() || !asked.needs.is_empty() || asked.from.is_some();
+    if more || asked.model.is_some() || asked.join {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "a worker's session sprouts only below its own hold, on its own machine, from its \
-             own cell: name its words and --in alone",
+             own cell, on the model its machine chooses: name its words and --in alone",
         ));
     }
     let folder = asked.folder.map(std::path::absolute).transpose()?;
@@ -5474,6 +5481,10 @@ fn print_line(value: &impl serde::Serialize) -> io::Result<()> {
 fn write_line(out: &mut impl Write, value: &impl serde::Serialize) -> io::Result<()> {
     serde_json::to_writer(&mut *out, value).map_err(io::Error::from)?;
     writeln!(out)
+}
+
+fn model(said: &str) -> Result<mycelium::wire::Model, String> {
+    said.to_owned().try_into()
 }
 
 fn need(said: &str) -> Result<Need, String> {

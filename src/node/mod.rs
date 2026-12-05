@@ -39490,6 +39490,7 @@ esac
             on: Some("skiff".to_owned()),
             needs: Vec::new(),
             cwd: None,
+            model: None,
         }
     }
 
@@ -42009,6 +42010,7 @@ esac
             on: None,
             needs: Vec::new(),
             cwd: cwd.map(Path::to_owned),
+            model: None,
         }
     }
 

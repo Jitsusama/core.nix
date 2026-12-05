@@ -19,7 +19,7 @@ use crate::declared::{NeedsIn, PrefersIn};
 use crate::flow::{Code, Refusal};
 use crate::placement::{Need, Work};
 use crate::places::{self, Kind, Place, Unfound};
-use crate::wire::{Reply, Response, Sprout, Start};
+use crate::wire::{Model, Reply, Response, Sprout, Start};
 
 /// What a sprout is given: a link, which the session seeds its quest
 /// from, or words, which name the work themselves.
@@ -760,11 +760,21 @@ pub fn reads_as_a_prompt(text: &str) -> bool {
     !text.is_empty() && !text.starts_with(['-', '@', '!', '/'])
 }
 
+/// The flag that tells pi the model a sprout names, before that model,
+/// as the last two words of its command.
+const MODEL_FLAG: &str = "--model";
+
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
 /// word for word: the guard, then pi told first words that read as a
-/// prompt, and its seed where there is one.
+/// prompt, and its seed where there is one; and after pi, at most the
+/// model a sprout names ([`Model`]), which chooses nothing pi loads,
+/// reads or opens.
 #[must_use]
 pub fn is_a_sprouts(asked: &[String]) -> bool {
+    let asked = match asked {
+        [rest @ .., flag, model] if flag == MODEL_FLAG && Model::names(model) => rest,
+        _ => asked,
+    };
     let (first, seed) = match asked {
         [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
         [.., first, seed, last] if last == "pi" => (first, Some(seed)),
@@ -857,6 +867,12 @@ pub fn starting(
     sprouted.kept_here = kept_here;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
+    if let Some(model) = &asked.model {
+        sprouted
+            .start
+            .command
+            .extend([MODEL_FLAG.to_owned(), model.as_str().to_owned()]);
+    }
     Ok(sprouted)
 }
 
@@ -1910,6 +1926,7 @@ pub(crate) mod tests {
             on: on.map(str::to_owned),
             needs: Vec::new(),
             cwd: None,
+            model: None,
         }
     }
 
@@ -2122,6 +2139,7 @@ pub(crate) mod tests {
             on: None,
             needs: Vec::new(),
             cwd: None,
+            model: None,
         };
         let mut sprouted = start(
             None,
