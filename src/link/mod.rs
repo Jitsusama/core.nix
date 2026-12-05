@@ -53,6 +53,7 @@ pub mod dial;
 pub mod discovery;
 pub mod hands;
 mod held_once;
+mod hyphae;
 mod interest;
 pub mod membership;
 mod outbox;
@@ -403,6 +404,25 @@ pub enum Frame {
     Unlend {
         /// Which ask.
         ask: u64,
+    },
+    /// Answer a quest this end's machine's node holds: its record, and
+    /// one document of it where one is named, as a `"Hypha"` request
+    /// says it ([`hyphae`]). Sent only to an end that said it `hyphae`.
+    /// Answered by [`Frame::Started`], and only where the asking end is
+    /// a worker of this machine or a machine its node made, and reaches
+    /// the quest by this machine's own marks ([`hyphae::reaches`]).
+    Hypha {
+        /// Which ask, so what it answers finds it.
+        ask: u64,
+        /// The quest's id.
+        quest: String,
+        /// The document's name, as the quest's record lists it; none
+        /// asks for the record alone.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
+        /// Who asked the asking end's node, in its words, which the
+        /// answering end's log says and nothing weighs.
+        by: String,
     },
     /// What this end's machine hands the other's, a machine it lends to,
     /// to lend its own sessions from, its key with it, in place of all it
@@ -1201,6 +1221,7 @@ async fn run_paced(
             Reached::by(worker),
         ),
         lender: lends_to(starting.as_ref(), worker || releases),
+        hyphae: hyphae::Answering::new(),
         housed: if matches!(
             starting
                 .as_ref()
@@ -1568,15 +1589,16 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Start { .. }
         | Frame::Carry { .. }
         | Frame::Run { .. }
+        | Frame::Hypha { .. }
         | Frame::HandedOver => false,
     }
 }
 
 /// Whether `frame` asks something of the end that hears it: a start, a
 /// steer, an update, a build to take, a carry, an end, a run, or its
-/// talks to follow. What stops a run or a lend asks nothing new, and a
-/// lend is answered by this machine's lender, which knows the other end
-/// by its link.
+/// talks to follow, or a quest its node holds. What stops a run or a
+/// lend asks nothing new, and a lend is answered by this machine's
+/// lender, which knows the other end by its link.
 const fn asks(frame: &Frame) -> bool {
     matches!(
         frame,
@@ -2509,6 +2531,9 @@ struct End<S: Store> {
     /// ([`Connection::releases`]), which a provider's program reaches and
     /// this machine pays for, though its node made it for the person.
     lender: Lending,
+    /// The quests the other end asks of this machine's node, as many as
+    /// are answered at once and what the log said of them.
+    hyphae: hyphae::Answering,
     /// The gates this machine answers for the workers it names, which
     /// are the one start a worker may ask of it ([`crate::gate`]).
     gates: Option<Arc<Gates>>,
@@ -3470,6 +3495,19 @@ impl<S: Store> End<S> {
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
+            Frame::Hypha {
+                ask,
+                quest,
+                document,
+                by,
+            } => {
+                let asked = hyphae::Asked {
+                    quest,
+                    document,
+                    by,
+                };
+                self.hypha_here(ask, asked);
+            }
             Frame::Lent { ask, lent } => self.runs.lent(ask, lent),
             // Dropping it lets the lender's answer go.
             Frame::Unlend { ask } => drop(self.runs.lending.remove(&ask)),
@@ -3562,6 +3600,10 @@ impl<S: Store> End<S> {
             Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
+            // A worker's ask for a quest is judged as it's answered
+            // ([`Self::hypha_here`]), by what this machine gave it. One
+            // from an end yet to say what it declares is no worker's.
+            Frame::Hypha { .. } => None,
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
                 ask: *ask,
                 ran: Ran::Failed(format!(
@@ -4364,6 +4406,37 @@ impl<S: Store> End<S> {
             let _ = loop_.send(let_go);
         });
         said
+    }
+
+    /// Answers a quest the other end asks of this machine's node, away
+    /// from the link's own work, only when the other end is a worker of
+    /// this machine or a machine its node made, as for a lend, and this
+    /// end holds its node's socket and the marks of what it gave
+    /// ([`hyphae::Answering::answer`]).
+    fn hypha_here(&self, ask: u64, asked: hyphae::Asked) {
+        let places = self
+            .exchange
+            .as_ref()
+            .map(|exchange| exchange.places().clone());
+        let hands = if matches!(self.lender, Lending::NotToIt) {
+            Err(format!(
+                "{} answers a quest only for its workers and the machines it made, and {} \
+                 is neither",
+                self.here, self.other
+            ))
+        } else {
+            (self.node.clone().zip(places))
+                .ok_or_else(|| format!("{} answers no quest over this link", self.here))
+        };
+        let between = hyphae::Between {
+            here: self.here.clone(),
+            other: self.other.clone(),
+        };
+        let answering = self.answering.clone();
+        // The link outlives this call, so its loop is there to send it.
+        self.hyphae.answer(hands, between, asked, move |reply| {
+            let _ = answering.send((ask, reply));
+        });
     }
 
     /// Hands a lend the other end asks of this machine to its lender, only
@@ -13913,6 +13986,7 @@ mod tests {
             hands: true,
             patches: false,
             takes: true,
+            hyphae: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -24861,6 +24935,261 @@ mod tests {
             steer_answered(&mut lines).await,
             refused("takes no steers from"),
             "the machine that made a worker steers its sessions before it declares anything"
+        );
+    }
+
+    /// A node at `socket` that answers an ask for a quest's record with
+    /// a record of its id alone, and refuses all else, telling of each
+    /// quest it is asked for.
+    fn quests_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<crate::wire::Request> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, asks) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let heard = heard.clone();
+                tokio::spawn(async move {
+                    let (reading, mut writing) = stream.into_split();
+                    let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                        return;
+                    };
+                    let reply: Reply = match serde_json::from_str(&line) {
+                        Ok(crate::wire::Request::Hypha { quest, document }) => {
+                            let record = json!({"id": quest});
+                            let _ = heard.send(crate::wire::Request::Hypha { quest, document });
+                            Ok(Response::Hypha(Box::new(crate::wire::Hypha {
+                                record,
+                                document: None,
+                            })))
+                        }
+                        _ => Err(format!("not a request this node answers: {line}")),
+                    };
+                    let mut said = serde_json::to_vec(&reply).expect("a reply");
+                    said.push(b'\n');
+                    let _ = writing.write_all(&said).await;
+                });
+            }
+        });
+        asks
+    }
+
+    /// Skiff's quests kept in `dir`, each shared, the first given to tern.
+    fn quests_given_to_tern(dir: &std::path::Path, quests: &[&str]) -> Places {
+        let here = places_in(dir);
+        for quest in quests {
+            std::fs::create_dir_all(here.quests.join(quest)).expect("the quest made");
+            std::fs::write(here.quests.join(quest).join("README.md"), "# Ours\n")
+                .expect("its README written");
+            (here.ledgers().hold(quest).expect("its ledger held"))
+                .keep()
+                .expect("the quest shared");
+        }
+        here.give("tern", quests[0]).expect("the quest given");
+        here
+    }
+
+    /// tern's ask `ask` for the record of `quest`, for a session it holds.
+    fn quest_asked(ask: u64, quest: &str) -> Frame {
+        Frame::Hypha {
+            ask,
+            quest: quest.to_owned(),
+            document: None,
+            by: "5e551011".to_owned(),
+        }
+    }
+
+    /// What skiff answers each of `asks`.
+    async fn started_for(lines: &mut FarLines, asks: &[u64]) -> BTreeMap<u64, Reply> {
+        let mut answers = BTreeMap::new();
+        tokio::time::timeout(PATIENCE, async {
+            while !asks.iter().all(|ask| answers.contains_key(ask)) {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                if let Frame::Started { ask, reply } = serde_json::from_str(&line).expect("a frame")
+                {
+                    answers.insert(ask, reply);
+                }
+            }
+        })
+        .await
+        .expect("skiff answers each ask");
+        answers
+    }
+
+    // Hyphae step 2 (BRIF-20261201-KW38WA), 5 December 2026: a session on
+    // a room could read only the quests its room held, so one that had to
+    // read the quest under its own asked a person to share it. A quest is
+    // asked of the machine that made the room, which answers by what it
+    // gave that room (KP0L6A 07601f76).
+    #[tokio::test]
+    async fn a_worker_is_answered_a_quest_it_was_given_by_the_node_of_the_machine_that_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (given, kept) = ("QEST-20261124-SKIFF1", "QEST-20261124-SKIFF2");
+        let here = quests_given_to_tern(dir.path(), &[given, kept]);
+        let starting = steering(dir.path());
+        let mut asks = quests_node(&starting.node);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                worker,
+                Some(here),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut frames = tern_opens_taking(true);
+        frames.extend([quest_asked(1, kept), quest_asked(2, given)]);
+        says(&mut far_writing, &frames).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let answers = started_for(&mut lines, &[1, 2]).await;
+        assert_eq!(
+            answers.get(&2),
+            Some(&Ok(Response::Hypha(Box::new(crate::wire::Hypha {
+                record: json!({"id": given}),
+                document: None,
+            })))),
+            "the quest it was given is answered as skiff's node answers it"
+        );
+        assert_eq!(
+            answers.get(&1),
+            Some(&Err(
+                "skiff answers tern for a quest it was given, one under such a quest, and one \
+                 above a quest it was given and may not write, and this is none of them: what \
+                 a quest tern may write names above it is tern's own word. Ask for a share of \
+                 it"
+                .to_owned()
+            )),
+            "a quest of skiff's it wasn't given is refused, in words that name none"
+        );
+        assert_eq!(
+            asks.recv().await,
+            Some(crate::wire::Request::Hypha {
+                quest: given.to_owned(),
+                document: None,
+            }),
+            "and skiff's node hears only of the quest tern reaches, though the other was \
+             asked first"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_quest_is_answered_for_a_machine_made_and_for_no_peer_nor_an_end_yet_to_declare() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let given = "QEST-20261124-SKIFF1";
+        let asked = |opening: Vec<Frame>| {
+            let mut frames = opening;
+            frames.push(quest_asked(1, given));
+            frames
+        };
+        // What skiff, reaching tern as `shaped` makes its way in, answers
+        // tern's ask for a quest skiff gave it.
+        let answered_over = |name: &str, shaped: fn(Connection) -> Connection| {
+            let kept = dir.path().join(name);
+            let here = quests_given_to_tern(&kept, &[given]);
+            let starting = steering(&kept);
+            let asks = quests_node(&starting.node);
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            tokio::spawn(async move {
+                let way = shaped(connection(reading, writing));
+                run(
+                    Memory::default(),
+                    &realm("skiff"),
+                    way,
+                    Some(here),
+                    Some(starting),
+                )
+                .await
+            });
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            let frames = asked(tern_opens_taking(true));
+            async move {
+                says(&mut far_writing, &frames).await;
+                let mut lines = BufReader::new(far_reading).lines();
+                let answer = started_for(&mut lines, &[1]).await.remove(&1);
+                drop(asks);
+                answer
+            }
+        };
+
+        let made = answered_over("made", |connection| Connection {
+            releases: true,
+            ..connection
+        });
+        assert!(
+            matches!(made.await, Some(Ok(Response::Hypha(_)))),
+            "a machine skiff's node made, which its way in releases, is answered as a worker is"
+        );
+        assert_eq!(
+            answered_over("peer", |connection| connection).await,
+            Some(Err(
+                "skiff answers a quest only for its workers and the machines it made, and tern \
+                 is neither"
+                    .to_owned()
+            )),
+            "a peer is answered none, though the quest was given to a worker of its name"
+        );
+
+        // A worker hears an end that has yet to say what it declares, and
+        // answers it no quest, as it does nothing else such an end asks.
+        let kept = dir.path().join("unsaid");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let store = Memory::default();
+        let _end = declaring_end(
+            (&store, "skiff"),
+            near,
+            (&kept, true),
+            quests_given_to_tern(&kept, &[given]),
+        );
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &asked(tern_opening(None))).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        assert_eq!(
+            started_for(&mut lines, &[1]).await.remove(&1),
+            Some(Err(
+                "skiff answers no quest for tern until it says what it declares".to_owned()
+            )),
+            "an end yet to say what it declares is answered no quest"
+        );
+    }
+
+    #[test]
+    fn a_quest_asked_is_an_ask_heard_ahead_of_the_shares_said_before_it() {
+        let alone = Frame::Hypha {
+            ask: 7,
+            quest: "QEST-20261124-SKIFF1".to_owned(),
+            document: None,
+            by: "5e551011".to_owned(),
+        };
+        assert_eq!(
+            serde_json::to_string(&alone).expect("a frame is written"),
+            r#"{"Hypha":{"ask":7,"quest":"QEST-20261124-SKIFF1","by":"5e551011"}}"#,
+            "an ask for a record alone names no document"
+        );
+        let named = r#"{"Hypha":{"ask":7,"quest":"QEST-20261124-SKIFF1","document":"README.md","by":"5e551011"}}"#;
+        let named: Frame = serde_json::from_str(named).expect("a frame is read");
+        assert!(
+            matches!(&named, Frame::Hypha { document: Some(name), .. } if name == "README.md"),
+            "{named:?}"
+        );
+        for frame in [&alone, &named] {
+            assert!(
+                asks(frame) && heard_ahead(frame) && !jumps_shares(frame),
+                "it asks something of the end that hears it, which waits on no share said \
+                 before it, and it is no answer: {frame:?}"
+            );
+            assert_eq!(tally::kind(frame), "Hypha");
+        }
+        assert!(
+            realm("skiff").hello().hyphae,
+            "and an end says it answers one"
         );
     }
 
