@@ -27386,6 +27386,49 @@ esac
         );
     }
 
+    // KP0L6A's 01899948, 5 December 2026: a carry's asking line left
+    // what is told only where the wait on its ask came back, so an ask
+    // dropped as it waited would be told on, as would one a day old
+    // that was never answered.
+    #[tokio::test]
+    async fn a_carry_asked_and_dropped_or_a_day_old_is_told_no_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.carries = dir.path().join("carries.jsonl");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let hello = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), hello, given, to_dial);
+        let told = || {
+            shared.tell_carries();
+            let mut told = shared.store.told_carries();
+            told.remove("skiff").unwrap_or_default()
+        };
+        let carry = ("QEST-20261115-HARBOR", "tern", "wren");
+        let asking = shared.tell_asking(carry);
+        assert_eq!(told().len(), 1, "told as it is asked");
+        drop(asking);
+        assert_eq!(
+            told(),
+            Vec::<Value>::new(),
+            "one dropped as it waited is told no more from the next telling"
+        );
+        let _asking = shared.tell_asking(carry);
+        let day = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(25);
+        {
+            let mut asking = shared.carries_asking.lock().expect("the carries asking");
+            asking[0]["at"] = json!(day.to_string());
+        }
+        assert_eq!(
+            told(),
+            Vec::<Value>::new(),
+            "nor is one asked over a day ago, answered or not"
+        );
+    }
+
     // The same row: secret asks read the newest carry of a session
     // first, and the bound on what is told drops the oldest, so the
     // carries asked are told among this node's own by their times.
