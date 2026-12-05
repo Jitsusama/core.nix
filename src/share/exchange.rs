@@ -10278,6 +10278,70 @@ mod tests {
         );
     }
 
+    // Council 000067: the test above ends the quest by a person's
+    // README, so nothing held the take at a worker's end, which is how a
+    // carried quest ends, nor the line the log says of it.
+    #[test]
+    fn a_quest_a_worker_ends_is_given_to_no_worker_after() {
+        let (skiff, tern, notes) = written_by_tern();
+        skiff.places.give("heron", QUEST).expect("given to read");
+        let before = crate::lines::said().len();
+        tern.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let places = &skiff.places;
+        assert!(!places.ledgers().shares(QUEST), "it is shared no longer");
+        assert!(
+            !places.given("tern", QUEST) && !places.given("heron", QUEST),
+            "and given to no worker, the one that ended it or another"
+        );
+        assert!(
+            notes.exists(),
+            "its scratch is kept, as at any worker's end"
+        );
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            said.iter()
+                .any(|line| line.contains("taken back") && line.contains("heron, tern")),
+            "the log names each it was taken back from: {said:?}"
+        );
+    }
+
+    // Council 000067: a mark that couldn't be taken away failed the
+    // look, and with it all the link would say of any quest, at every
+    // look for as long as the mark stood.
+    #[test]
+    fn a_gift_that_cant_be_taken_back_holds_no_end() {
+        let (skiff, tern, _notes) = written_by_tern();
+        let given = skiff.places.state.join("given");
+        // A folder in a mark's place, which nothing that takes a mark
+        // away removes, and a file where a worker's folder would be.
+        fs::create_dir_all(given.join("heron").join(QUEST)).expect("a folder");
+        fs::write(given.join("stray"), "").expect("a stray file");
+        let before = crate::lines::said().len();
+        skiff.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest's sharing stops all the same"
+        );
+        assert!(
+            !skiff.places.given("tern", QUEST),
+            "and it is taken back where it can be"
+        );
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            said.iter()
+                .any(|line| line.contains("couldn't be taken back from heron")),
+            "the log says whose gift stands: {said:?}"
+        );
+    }
+
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
     // machine moved aside beside themselves, its own work, and takes the
     // rest away as concluding does.
