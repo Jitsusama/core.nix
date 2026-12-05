@@ -377,19 +377,15 @@ pub(super) async fn serve<S: Store>(
             watch.keep(&shared, &holdings, recent, lines, writing).await;
         }
         Ok(Asked::EndOwn {}) => {
-            let its = own::hold_of(&shared.held, pid, &shared.processes);
-            let reply = its.as_ref().map(|_| Said::Ending).map_err(Clone::clone);
+            let (reply, its) = own::ending(&shared.held, pid, &shared.processes);
             if write(&mut writing, &reply).await.is_ok()
-                && let Ok(held) = its
+                && let Some(held) = its
             {
                 own::end(&shared.held, held).await;
             }
         }
         Ok(Asked::AgainOwn(naming)) => {
-            let apart = shared.starts_apart;
-            let said = |held: &str| reads::nodes_word(&shared, held);
-            let reply = naming.name(&shared.held, client, &shared.processes, apart, &said);
-            let _ = write(&mut writing, &reply).await;
+            let _ = write(&mut writing, &own::named(&shared, client, &naming)).await;
         }
         Ok(Asked::Sprout(asked)) => {
             let reply = sprout::sprout(&shared, pid, &asked)

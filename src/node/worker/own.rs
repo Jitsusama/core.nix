@@ -5,8 +5,10 @@
 
 use std::path::Path;
 
-use super::Processes;
+use super::super::Shared;
+use super::{Processes, Reply, Said, reads};
 use crate::declared::Kind;
+use crate::store::Store;
 
 /// The most a command named for a hold may be, in bytes, as a sprout's
 /// words.
@@ -69,7 +71,7 @@ impl Naming {
         processes: &Processes,
         apart: bool,
         said: &dyn Fn(&str) -> Result<Option<Kind>, String>,
-    ) -> super::Reply {
+    ) -> Reply {
         if !apart {
             return Err(
                 "this node's sessions run as its own account, where what a hold starts within \
@@ -127,7 +129,31 @@ impl Naming {
         };
         write().map_err(|error| format!("{id}'s next program couldn't be named: {error}"))?;
         said!("{id}, held here, starts next with a program the worker's session in it named");
-        Ok(super::Said::Named { held: id })
+        Ok(Said::Named { held: id })
+    }
+}
+
+/// What a connection whose first ask is `naming` is answered: the
+/// hold `client` runs in named its next program, or why it isn't
+/// ([`Naming::name`]), by what this node said of the fence it started
+/// that hold in ([`reads::nodes_word`]).
+pub(super) fn named<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    naming: &Naming,
+) -> Reply {
+    let said = |held: &str| reads::nodes_word(shared, held);
+    let apart = shared.starts_apart;
+    naming.name(&shared.held, client, &shared.processes, apart, &said)
+}
+
+/// What a connection whose first ask is an end of its own hold is
+/// answered, and the hold to end once it was told, if process `pid`
+/// runs in one ([`hold_of`]).
+pub(super) fn ending(held: &Path, pid: i32, processes: &Processes) -> (Reply, Option<String>) {
+    match hold_of(held, pid, processes) {
+        Ok(its) => (Ok(Said::Ending), Some(its)),
+        Err(why) => (Err(why), None),
     }
 }
 
