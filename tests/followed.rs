@@ -303,7 +303,25 @@ fn a_node_that_never_answers_holds_no_run() {
         .stderr(std::process::Stdio::null())
         .spawn()
         .expect("mycelium runs");
-    let (held, _) = listener.accept().expect("a client comes");
+    // Waited for by turns: a command that asks nothing fails the test
+    // here, where a wait for it would hold the test for good.
+    listener.set_nonblocking(true).expect("it waits by turns");
+    let waited = Instant::now();
+    let held = loop {
+        match listener.accept() {
+            Ok((client, _)) => break client,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                let ended = running.try_wait().expect("the system says");
+                if ended.is_some() || waited.elapsed() > Duration::from_secs(20) {
+                    let _ = running.kill();
+                    let _ = running.wait();
+                    panic!("no client came, so the node was asked nothing: {ended:?}");
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("a client comes: {error}"),
+        }
+    };
     let began = Instant::now();
     let ended = loop {
         if let Some(status) = running.try_wait().expect("the system says") {
