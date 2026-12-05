@@ -282,8 +282,8 @@ fn a_pushed_commit_is_checked_out_from_a_kept_mirror_and_run_by_its_own_changed_
         "git clone -q --shared \"$HOME\"/.cache/nix-offload/changed/someone-thing.git \
          \"${NIX_OFFLOAD_CHECKOUTS:-/tmp}\"/nix-offload-changed-$$/tree;",
         "checkout -q -B nix-offload-changed abc123",
-        "CHANGED_CHECKS_HERE=1 WORK_RUNS_ELSEWHERE=1 nix run .#changed-checks -- \
-         --build --system x86_64-linux",
+        "CHANGED_CHECKS_HERE=1 WORK_RUNS_ELSEWHERE=1 env -u NIX_OFFLOAD_CHECKOUTS \
+         nix run .#changed-checks -- --build --system x86_64-linux",
     ] {
         assert!(sent.command.contains(part), "{part} in {}", sent.command);
     }
@@ -310,7 +310,8 @@ fn a_run_given_its_own_changed_checks_runs_that_and_never_the_commits() {
     );
     assert!(
         sent.command.contains(&format!(
-            "CHANGED_CHECKS_HERE=1 WORK_RUNS_ELSEWHERE=1 {own} --build --system x86_64-linux"
+            "CHANGED_CHECKS_HERE=1 WORK_RUNS_ELSEWHERE=1 env -u NIX_OFFLOAD_CHECKOUTS \
+             {own} --build --system x86_64-linux"
         )),
         "run by its store path: {}",
         sent.command
@@ -382,7 +383,8 @@ fn the_far_side_is_told_which_checks_passed_at_the_commit() {
     assert!(
         sent.command.contains(
             "CHANGED_CHECKS_PASSED='abc123 a vm-b' CHANGED_CHECKS_HERE=1 \
-             WORK_RUNS_ELSEWHERE=1 nix run .#changed-checks -- --build"
+             WORK_RUNS_ELSEWHERE=1 env -u NIX_OFFLOAD_CHECKOUTS \
+             nix run .#changed-checks -- --build"
         ),
         "{}",
         sent.command
@@ -640,5 +642,39 @@ fn a_build_is_heard_line_by_line_for_the_subtests_it_failed() {
         failed,
         named(&["test_b"]),
         "the failed subtest wasn't heard"
+    );
+}
+
+#[test]
+fn what_runs_the_checks_is_handed_no_folder_of_the_runs_own() {
+    // The round on #8099 (F16): the shell of a run on a machine that
+    // builds for itself is handed the folder its checkout goes under, and
+    // changed-checks and all it started were handed it too, so a run one
+    // of them started kept its files among the first's.
+    let folder = tempfile::tempdir().unwrap();
+    let own = folder.path().join("changed-checks");
+    crate::testing::executable(
+        &own,
+        "#!/bin/sh\necho \"handed ${NIX_OFFLOAD_CHECKOUTS-nothing}, here $CHANGED_CHECKS_HERE\"\n",
+    );
+    let source = || Source::Pushed {
+        github: "someone/thing".to_owned(),
+        commit: "abc123".to_owned(),
+        dir: None,
+    };
+    let sent = sending(source(), &[], &[], Some(&own.to_string_lossy()));
+    let ran = sent
+        .command
+        .strip_prefix(&checked_out(source()).0)
+        .expect("the checks run after the checkout");
+    let said = std::process::Command::new("sh")
+        .args(["-c", ran])
+        .env("NIX_OFFLOAD_CHECKOUTS", folder.path())
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&said.stdout),
+        "handed nothing, here 1\n",
+        "{said:?}"
     );
 }

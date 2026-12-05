@@ -1370,16 +1370,19 @@ fn gate(checkout: &Path, log: &Path) -> (Gated, Option<i32>) {
     let Ok(errors) = words.try_clone() else {
         return (Gated::Red, None);
     };
-    let ran = Command::new("nix-offload")
-        .args(["there", "--lent-only", "--changed"])
-        .current_dir(checkout)
-        .env_remove("SSH_AUTH_SOCK")
-        .stdout(words)
-        .stderr(errors)
-        .status();
+    let ran = gate_in(checkout).stdout(words).stderr(errors).status();
     ran.map_or((Gated::Red, None), |status| {
         (gated(status.code(), &words_of(log)), status.code())
     })
+}
+
+/// The gate as the train runs it in `checkout`: the one a change runs by
+/// hand, waiting for its turn where it runs (`rerun.rs`), and without the
+/// agent a session's keys sit in, which a candidate's build never needs.
+fn gate_in(checkout: &Path) -> Command {
+    let mut gate = crate::rerun::gate();
+    gate.current_dir(checkout).env_remove("SSH_AUTH_SOCK");
+    gate
 }
 
 /// `owner/name` of the repository at `url`.
