@@ -85,6 +85,18 @@ pub(super) fn thaw(
     Ok(())
 }
 
+/// Forgets each writer spared, or left by a failed freeze, that's gone: one
+/// is remembered while it lives, and a pid reused is another.
+fn forget_the_gone(memory: &mut Memory, samples: &[writers::Sample]) {
+    let alive = |pid: u32, start: u64| {
+        samples
+            .iter()
+            .any(|sample| sample.pid == pid && sample.start == start)
+    };
+    memory.spared.retain(|&(pid, start)| alive(pid, start));
+    memory.unfrozen.retain(|&(pid, start, _)| alive(pid, start));
+}
+
 /// Whether `writer` may be frozen, and if so whether where it stands: a
 /// writer a failed freeze left in its own scope is, by its pid and start,
 /// while any other in a scope of the guard's was frozen and thawed, so is
@@ -256,17 +268,7 @@ impl Guard {
         };
         // SAFETY: geteuid only reads the process's own credentials.
         let me = unsafe { libc::geteuid() };
-        // A process spared, or left by a failed freeze, is remembered while
-        // it lives; a pid reused is another.
-        let alive = |pid: u32, start: u64| {
-            samples
-                .iter()
-                .any(|sample| sample.pid == pid && sample.start == start)
-        };
-        self.memory.spared.retain(|&(pid, start)| alive(pid, start));
-        self.memory
-            .unfrozen
-            .retain(|&(pid, start, _)| alive(pid, start));
+        forget_the_gone(&mut self.memory, &samples);
         let Some(writer) = self.writers.dominant(WRITING_WINDOW, tick.wall) else {
             return Ok(());
         };
