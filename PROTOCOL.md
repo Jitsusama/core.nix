@@ -1931,9 +1931,11 @@ in order and says each step:
    with: its journal, what it attaches. The rule is that it stays
    given so until a person takes it back (`mycelium unshare QEST-...
    --from MACHINE`, which the carry names as it gives): a lane on a
-   room writes its own quest's record. The quest's end stops its
-   sharing and leaves the mark, so one shared again after it ended
-   is that worker's to write again. The session's leaving the
+   room writes its own quest's record. The quest's end takes it
+   back from every worker it was given to, to read or to write, as
+   its sharing stops, which the node's log says, so one opened and
+   shared again after it ended is no worker's until it is given
+   again. The session's leaving the
    worker takes nothing back, since its end can't be told from a
    link that dropped, nor does a carry that
    fails at a later step, and a carry made again leaves it given to
