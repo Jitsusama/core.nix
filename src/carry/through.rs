@@ -1295,64 +1295,194 @@ mod tests {
     // one such file, which anything writing in a handover can leave
     // there, failed every carry through it after its sessions were
     // told. It is passed over as one no mark fits is, and said once a
-    // carry with why.
+    // carry with why. Council 000083: nothing held either why, a link
+    // at a done file's name was read through, one of any length was
+    // read whole, and one whose why changed was said again.
     #[test]
     fn a_done_file_that_cant_be_read_is_said_once_a_carry_and_holds_no_other() {
-        use super::{Hands, Places, Through};
+        use super::Hands;
+        let quest = "QEST-20261205-UNREAD";
+        let (dir, at, mut hands) = hands_at(quest);
+        let named = |session: &str| at.join(format!("{session}.done.json"));
+        write_done(&at, "s-first");
+        fs::write(named("s-junk"), "no done file \u{1b} at all").expect("a file");
+        fs::write(named("s-other"), "{\"sessions\": []}").expect("a file");
+        fs::create_dir(named("s-folder")).expect("a folder");
+        let long = fs::File::create(named("s-long")).expect("a file");
+        long.set_len((1 << 20) + 1).expect("sized");
+        write_done(dir.path(), "s-linked");
+        std::os::unix::fs::symlink(dir.path().join("s-linked.done.json"), named("s-linked"))
+            .expect("a link");
+        let before = crate::lines::said().len();
+        let mut look = |look: &str| {
+            let done = hands.done().expect("the handover is read");
+            let carried: Vec<&str> = done.iter().map(|one| one.session.as_str()).collect();
+            assert_eq!(carried, ["s-first"], "at the {look} look");
+        };
+        look("first");
+        look("second");
+        // Another thing at its name since, with another why.
+        fs::remove_file(named("s-junk")).expect("removed");
+        fs::create_dir(named("s-junk")).expect("a folder");
+        look("third");
+
+        let said = said_of(quest, before);
+        for (session, why) in [
+            ("s-junk", "since it holds no carry's done file:"),
+            ("s-other", "since it holds no carry's done file:"),
+            ("s-folder", "since it is no file:"),
+            (
+                "s-long",
+                "since it is longer than the 1048576 bytes read of one:",
+            ),
+            ("s-linked", "since it can't be read ("),
+        ] {
+            let of: Vec<&String> = said
+                .iter()
+                .filter(|line| line.contains(&format!("{session}.done.json")))
+                .collect();
+            assert_eq!(of.len(), 1, "{session}'s is said once: {said:?}");
+            assert!(
+                of[0].contains(why) && of[0].contains("move it out of the handover"),
+                "with why and what mends it: {of:?}"
+            );
+        }
+        assert_eq!(said.len(), 5, "and no other is said: {said:?}");
+        assert!(
+            said.iter().all(|line| !line.contains("at all")),
+            "nor anything of what one holds: {said:?}"
+        );
+    }
+
+    /// Hands for carrying `quest` from this machine, with the folder
+    /// its places are under and its handover here, made.
+    fn hands_at(quest: &str) -> (tempfile::TempDir, std::path::PathBuf, super::Through) {
         let dir = tempfile::tempdir().expect("places");
-        let places = Places {
+        let places = super::Places {
             quests: dir.path().join("quests"),
             scratch: dir.path().join("scratch"),
             home: dir.path().join("home"),
             state: dir.path().join("state"),
         };
-        let quest = "QEST-20261205-UNREAD";
         let host = rustix::system::uname()
             .nodename()
             .to_string_lossy()
             .into_owned();
         let at = handover(&places.scratch, quest, &host);
         fs::create_dir_all(&at).expect("a handover");
-        write_done(&at, "s-first");
-        fs::write(at.join("s-junk.done.json"), "no done file \u{1b} at all").expect("a file");
-        fs::create_dir(at.join("s-folder.done.json")).expect("a folder");
-        let mut hands = Through::new(
-            dir.path().join("work.sock"),
-            places,
-            quest,
-            Duration::from_secs(1),
-        );
-        let before = crate::lines::said().len();
-        for look in ["first", "second"] {
-            let done = hands.done().expect("the handover is read");
-            let carried: Vec<&str> = done.iter().map(|one| one.session.as_str()).collect();
-            assert_eq!(carried, ["s-first"], "at the {look} look");
-        }
-        let said: Vec<String> = crate::lines::said()[before..]
+        let socket = dir.path().join("work.sock");
+        let hands = super::Through::new(socket, places, quest, Duration::from_secs(1));
+        (dir, at, hands)
+    }
+
+    /// The lines this thread's log was said of `quest` since its first
+    /// `before`.
+    fn said_of(quest: &str, before: usize) -> Vec<String> {
+        let of = |line: &&String| line.contains(quest);
+        crate::lines::said()[before..]
             .iter()
-            .filter(|line| line.contains(quest))
+            .filter(of)
             .cloned()
-            .collect();
-        let of = |name: &str| said.iter().filter(|line| line.contains(name)).count();
-        assert_eq!(
-            of("s-junk.done.json"),
-            1,
-            "the one that holds no done file is said once: {said:?}"
-        );
-        assert_eq!(
-            of("s-folder.done.json"),
-            1,
-            "the one that is no file is said once: {said:?}"
+            .collect()
+    }
+
+    // Council 000083: a pipe at a done file's name, which anything
+    // writing in a handover can make, was opened as a file is, and with
+    // no writer that never returns: the carry hung, its sessions told,
+    // with nothing said.
+    #[test]
+    fn a_pipe_at_a_done_files_name_holds_no_carry() {
+        use super::Hands;
+        let quest = "QEST-20261205-PIPED0";
+        let (_dir, at, mut hands) = hands_at(quest);
+        write_done(&at, "s-first");
+        let made = std::process::Command::new("mkfifo")
+            .arg(at.join("s-pipe.done.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        let (tell, told) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let done = hands.done().map(|done| done.len());
+            let _ = tell.send((done, said_of(quest, 0)));
+        });
+        let (done, said) = told
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the handover is read, a pipe in it");
+        assert_eq!(done, Ok(1), "and what is beside the pipe is carried");
+        assert!(
+            said.len() == 1 && said[0].contains("s-pipe.done.json"),
+            "the pipe is said: {said:?}"
         );
         assert!(
-            said.iter()
-                .all(|line| line.contains("move it out of the handover")),
-            "each with what mends it: {said:?}"
+            said[0].contains("since it is no file:"),
+            "with why: {said:?}"
         );
+    }
+
+    // Council 000083: a carry fills a log no further than its sixteen
+    // strays, which any file that can't be read now counts toward, and
+    // nothing held it to them.
+    #[test]
+    fn no_more_than_sixteen_done_files_are_said_to_start_nothing() {
+        use super::Hands;
+        let quest = "QEST-20261205-MANYST";
+        let (_dir, at, mut hands) = hands_at(quest);
+        for one in 0..17 {
+            fs::write(at.join(format!("s-junk{one:02}.done.json")), "junk").expect("a file");
+        }
+        let before = crate::lines::said().len();
+        for _ in 0..2 {
+            let done = hands.done().expect("the handover is read");
+            assert!(done.is_empty(), "none of them is carried: {done:?}");
+        }
+        let said = said_of(quest, before);
+        assert_eq!(said.len(), 16, "sixteen are said, each once: {said:?}");
         assert!(
-            said.iter().all(|line| !line.contains('\u{1b}')),
-            "and nothing of it said as it is: {said:?}"
+            said.iter().all(|line| !line.contains("s-junk16")),
+            "the first sixteen by name: {said:?}"
         );
+    }
+
+    // Council 000083: passed over, the done file of a session the carry
+    // told was waited on for its whole patience and then said never
+    // written, or, unread only at the last look, left out with the
+    // carry said whole and its session started nowhere. Nothing starts
+    // from it, so the carry fails as it did, saying which and why.
+    #[test]
+    fn a_told_sessions_done_file_that_cant_be_read_fails_its_carry_saying_why() {
+        let quest = "QEST-20261205-TOLDUN";
+        let (_dir, at, mut hands) = hands_at(quest);
+        write_done(&at, "s-first");
+        fs::write(at.join("s-junk.done.json"), "junk").expect("a file");
+        let told = |address: &str| -> crate::record::Session {
+            serde_json::from_value(json!({
+                "id": format!("r-{address}"), "address": address, "machine": "skiff",
+                "groups": [], "state": "idle", "quest": quest, "at": "2026-12-05T10:00:00Z",
+                "presence": {"session": format!("s-{}", address.to_lowercase())},
+            }))
+            .expect("a session")
+        };
+        let mut waits = Vec::new();
+        let mut gathered = |sessions: &[crate::record::Session]| {
+            let named = (quest, "skiff", "tern");
+            let mut say = |line: String| waits.push(line);
+            let done = crate::carry::gathered(&mut hands, named, (sessions, false), &mut say);
+            done.map(|done| done.into_iter().map(|one| one.session).collect::<Vec<_>>())
+        };
+
+        let carried = gathered(&[told("FIRST")]);
+        assert_eq!(
+            carried,
+            Ok(vec!["s-first".to_owned()]),
+            "one that is no told session's fails no carry"
+        );
+        let failed = gathered(&[told("FIRST"), told("JUNK")]).expect_err("nothing of it starts");
+        assert!(
+            failed.contains("JUNK") && failed.contains("since it holds no carry's done file"),
+            "a told session's fails it, saying which and why: {failed}"
+        );
+        assert!(waits.is_empty(), "waiting on none of them: {waits:?}");
     }
 
     #[test]
