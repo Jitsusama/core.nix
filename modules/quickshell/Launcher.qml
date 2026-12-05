@@ -8036,13 +8036,19 @@ Scope {
                     frame => surface.FramePresentation.timesOf(frame)), answersWaitedFor);
         Report.say(`key framed ${newest.text}`);
         // Which parts of its move an arrow timed, as its key carried them to
-        // its frame, and what the frame's line says of its keys' moves, for
-        // a case to hold the launcher to timing each and to saying a slow
-        // one (Arrowed.framed).
+        // its frame, and what the frame's line says of its keys' moves, each
+        // said for a case to hold the launcher to timing each and to saying
+        // a slow one (Arrowed.framed).
         const moved = Arrowed.framed(drawnKeys.map(key => key.moved));
         if (moved.parts !== null)
-            Report.say(`arrow moved ${moved.parts}${moved.said}`);
-        keyCollecting = Heap.collected() - newest.collected;
+            Report.say(`arrow moved ${moved.parts}`);
+        if (moved.said !== "")
+            Report.say(`arrow said${moved.said}`);
+        // The key the frame's line is about: its newest, but an arrow whose
+        // move took long where one did, since the repeat drawn behind a
+        // stall is quick to its frame and its line would go unwritten.
+        const told = drawnKeys[moved.at];
+        keyCollecting = Heap.collected() - told.collected;
         // Pressed into an idle collection, a key may have waited for one of
         // its slices before it was heard, which its share above doesn't count.
         for (const key of drawnKeys) {
@@ -8057,29 +8063,37 @@ Scope {
         // handler (Trials.qml's fromPress). When it was pressed is kept from
         // the opening's start, where usable is measured from, so a wait
         // before usable is charged to the opening alone.
-        const felt = trials.fromPress(drawn, newest, feltFrom);
+        const felt = trials.fromPress(drawn, told, feltFrom);
+        // The frame's newest key, where the line is about an arrow before
+        // it, is said in a clause of that line if it was felt, so nothing
+        // Joel typed goes unsaid (Y2YBTS, 2026-12-05).
+        const behind = told === newest ? null : trials.fromPress(drawn, newest, feltFrom);
+        const after = behind !== null && trials.felt(behind.took)
+            ? Arrowed.after(Presented.timedShown(newest.text, newest.step ?? "",
+                Options.reports || newest.own === true, newest.stepKey ?? ""), behind.took)
+            : "";
         // Its time after its own work said apart, as a drawer's is: waiting
         // for the frame that drew it, then drawing it, so a key whose frame
         // came 80 ms after a 30 ms search says which held it (Joel's "ag",
         // 2026-11-11).
-        trials.timed(newest.searched, felt.took, newest.parts, newest.text,
+        trials.timed(told.searched, felt.took, told.parts, told.text,
             Object.assign({
                 heardLate: felt.late,
                 pressed: felt.pressed,
-                waiting: Math.round(newest.begun - newest.done),
-                drawing: Math.round(shown - newest.begun),
+                waiting: Math.round(told.begun - told.done),
+                drawing: Math.round(shown - told.begun),
                 // What an arrow's move spent, where it took long (Arrowed.js).
-                moved: moved.said,
+                moved: moved.said + after,
                 collecting: Math.round(keyCollecting),
-                idleInto: Collector.idleIntoSaid(Collector.idleInto(idleCycle, newest.pressed)),
-                thread: newest.thread,
+                idleInto: Collector.idleIntoSaid(Collector.idleInto(idleCycle, told.pressed)),
+                thread: told.thread,
                 // The frames before its own, which a slow key's line counts
                 // (Trials.js's framesBefore), read only for a key said.
-                keyFrame: newest.frame ?? 0,
-                keyHeard: newest.heard,
+                keyFrame: told.frame ?? 0,
+                keyHeard: told.heard,
                 timesOf: frame => surface.FramePresentation.timesOf(frame)
-            }, frameSplit(newest, shown)), newest.step ?? "", newest.own === true,
-            newest.stepKey ?? "");
+            }, frameSplit(told, shown)), told.step ?? "", told.own === true,
+            told.stepKey ?? "");
         // Every key the frame drew keeps it as its own, and the list holds
         // one time a key.
         for (const key of drawnKeys) {
@@ -8235,13 +8249,13 @@ Scope {
         const move = Arrowed.begun(KeyTimes.now(), made, rowsBuilt);
         moving.move = move;
         // Ended however the write ends, so no later selection is timed
-        // into a move long over.
+        // into a move long over, nor its drawer from this key's press.
         try {
             current = to;
         } finally {
             moving.move = null;
+            movingFrom = 0;
         }
-        movingFrom = 0;
         moving.said = Arrowed.ended(move, KeyTimes.now(),
             () => ({ made: tallies(), built: rowsBuilt }), moving.from);
         keyTimed(arrow, began, heard, pressed, collected, "own", thread);
@@ -9718,19 +9732,25 @@ Scope {
         // only one that took long again (Arrowed.js's SAID_FROM), so a case
         // reads the launcher's own sentence without making a move slow;
         // only a shell that reports takes it, and another says it didn't.
-        function arrowsSayEachMove(each: bool): void {
-            if (Options.reports)
-                root.moving.from = each ? 0 : Arrowed.SAID_FROM;
-            else
+        // It answers with how long a move now takes to be said, so a case
+        // holds that it was set and set back without judging a move's time.
+        function arrowsSayEachMove(each: bool): string {
+            if (!Options.reports) {
                 console.info("launcher: arrowsSayEachMove refused, as this shell doesn't report");
+                return "refused";
+            }
+            root.moving.from = each ? 0 : Arrowed.SAID_FROM;
+            return `said from ${root.moving.from} ms`;
         }
 
         // Have each source a kept opening wakes charge its slice the whole
         // budget, or the time it took again (wakeAlone); only a shell
-        // that reports takes it.
+        // that reports takes it, and another says it didn't.
         function wakeEachAlone(alone: bool): void {
             if (Options.reports)
                 root.wakeAlone = alone;
+            else
+                console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
         }
 
         // When each of the last keys, typed or arrowed, was pressed, when

@@ -124,6 +124,12 @@ Scope {
     // (keytimes.cpp), is timed from its handler alone and pressed at -1, as
     // is one timed while no opening is felt, and one heard before its press,
     // as a clock's step would read, as heard on time.
+    // Whether a key that took `drawn` ms to its frame is one whose line is
+    // written, for what words a clause of another key's line.
+    function felt(drawn) {
+        return Trials.felt(drawn);
+    }
+
     function fromPress(drawn, key, from) {
         const late = key.stamped ? Math.max(0, Math.round(key.heard - key.pressed)) : 0;
         const pressed = key.stamped && from >= 0 ? Math.round(key.pressed - from) : -1;

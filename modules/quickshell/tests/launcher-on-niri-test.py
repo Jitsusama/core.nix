@@ -2155,10 +2155,17 @@ def test_an_arrow_lights_its_row_with_the_selection_in_its_first_frame(shell: Sh
     assert arrow["onRow"], f"the selection was off its lit row in the arrow's first frame: {arrow}"
 
 
-# What an arrow asked to say every move reports: the parts it timed, then its sentence.
-ARROW_SAID = re.compile(
-    r"placing showing following \(\d+ placing its ground, \d+ showing its row,"
-    r" \d+ following it, \d+ in what reads the selection; \d+ rows built, \d+ made( \(.+\))?\)"
+# A move's sentence as launcher/Arrowed.js writes it, each figure a number.
+ARROW_MOVE = (
+    r"\d+ placing its ground, \d+ showing its row, \d+ following it,"
+    r" \d+ in what reads the selection; \d+ rows built, \d+ made(?: \([^()]+\))?"
+)
+# What a frame of one arrow says, asked to say every move.
+ARROW_SAID = re.compile(rf"\({ARROW_MOVE}\)")
+# What a frame of several says: the slowest, one more beside it, and how many keys it drew.
+ARROWS_SAID = re.compile(
+    rf"\({ARROW_MOVE}; and a key (?:before|after) it in its frame moved in \d+ ms:"
+    rf" {ARROW_MOVE}; its frame drew [23] keys\)"
 )
 
 
@@ -2168,11 +2175,14 @@ def test_an_arrows_move_times_each_of_its_parts(shell: Shell) -> None:
     Joel's ↓ held at home took 110 to 153 ms in the one write that moves the selection,
     three openings in two days, and its line said nothing of where (2026-12-05). The launcher
     times the handlers that write wakes into the move under way and says which it timed, so
-    this holds that each ran inside the move, and that a quick move says nothing more; what
+    this holds that each ran inside the move; what
     each took is the journal's to say where a move took long (launcher/Arrowed.js, which
     an-arrow-says-what-its-move-spent holds). Asked to say every move, the launcher says
     this one in its own words, each part, the rest and the rows built and made as numbers,
-    so the sentence a slow move writes is read here without a move made slow.
+    so the sentence a slow move writes is read here without a move made slow. Arrows sent
+    while the shell is held stopped are heard in one turn, as a held arrow's repeat is
+    behind a stall, so their frame says more than its newest key's move and how many keys
+    it drew: two rather than three where a loaded builder draws a frame between them.
     """
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
@@ -2182,18 +2192,24 @@ def test_an_arrows_move_times_each_of_its_parts(shell: Shell) -> None:
     shell.send_key("down")
     try:
         shell.reported("arrow moved ", lambda said: said == "placing showing following", since)
-        shell.as_account(shell.ipc("arrowsSayEachMove", "true"))
+        each = shell.as_account(shell.ipc("arrowsSayEachMove", "true")).strip()
+        assert each == "said from 0 ms", f"the launcher wasn't set to say every move: {each}"
         since = shell.mark()
         shell.send_key("up")
-        shell.reported("arrow moved ", ARROW_SAID.fullmatch, since)
-        # Asked no longer, a quick move says nothing more again.
-        shell.as_account(shell.ipc("arrowsSayEachMove", "false"))
+        shell.reported("arrow said ", ARROW_SAID.fullmatch, since)
         since = shell.mark()
-        shell.send_key("down")
-        shell.reported("arrow moved ", lambda said: said == "placing showing following", since)
+        with shell.frozen():
+            shell.as_account("wtype -k Down -k Up -k Down")
+        shell.reported("arrow said ", ARROWS_SAID.fullmatch, since)
+        # Asked no longer, only a move that takes long says anything again, which what the
+        # launcher answers holds, since a quick move saying nothing would judge its time.
+        slow = shell.as_account(shell.ipc("arrowsSayEachMove", "false")).strip()
+        assert slow == "said from 8 ms", f"the launcher wasn't set back: {slow}"
     finally:
-        shell.as_account(shell.ipc("arrowsSayEachMove", "false"))
-        shell.close_launcher()
+        try:
+            shell.as_account(shell.ipc("arrowsSayEachMove", "false"))
+        finally:
+            shell.close_launcher()
 
 
 def test_the_selection_is_drawn_on_its_row_as_rows_above_it_change(shell: Shell) -> None:

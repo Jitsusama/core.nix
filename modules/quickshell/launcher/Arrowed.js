@@ -20,7 +20,7 @@ const SAID_FROM = 8;
 // How many sources a move names for the rows they made.
 const NAMED = 8;
 
-// How many of a frame's moves its line says: the slowest and one more.
+// How many of a frame's moves its line says: the slowest and one beside it.
 const FRAMED = 2;
 
 // The parts a move times, in the order they're said, each with its words.
@@ -103,38 +103,52 @@ function ended(move, at, ending, from = SAID_FROM) {
     };
 }
 
-// A move as its frame's line words it: plainly where it's the line's own
-// key's and leads, as its own where another leads, and else as an earlier
-// key's, with how long it took, since the line's "searching" isn't its.
-function worded(move, own, leads) {
-    if (!own) {
-        return `a key before it in its frame moved in ${move.took} ms: ${move.spoken}`;
-    }
-    return leads ? move.spoken : `its own: ${move.spoken}`;
+// A move said beside the one its frame's line is about, as another key's,
+// with how long it took, since the line's "searching" isn't its.
+function beside(move, before) {
+    const where = before ? "before" : "after";
+    return `a key ${where} it in its frame moved in ${move.took} ms: ${move.spoken}`;
+}
+
+// The frame's newest key as a clause of the line about an arrow before it,
+// which follows what that arrow's move spent: `shown`, the key as its own
+// line would say it (Presented.timedShown), and how long it took to the
+// frame. Worded apart from a line's own "took", which what reads lines
+// reads first.
+function after(shown, took) {
+    return `; ${shown} after it, in ${took} ms to its frame`;
 }
 
 // What a frame's line says of its keys' moves, each what `ended` gave,
 // oldest first, or null for a key that moved nothing: the parts the newest
-// move timed, for a case, and the moves that say anything, the slowest
-// first, since the stall is what the line is for, and at most FRAMED. The
-// line is its frame's newest key's, and a held arrow's next repeat can be
-// drawn in the frame of the move that stalled, so a move of an earlier key
-// is said as that key's rather than dropped, and a frame that drew more
-// than one key says how many, so a stall several repeats share reads as
-// one frame's and not one slow key's.
+// move timed, for a case; `at`, which key the line is about; and what it
+// says of their moves. A frame's line is its newest key's, and whether
+// it's written at all is judged by that key's own time to the frame. A
+// held arrow's next repeat is made only once a stalled move lets the
+// thread go, so it's drawn in the stall's frame and is quick to it: the
+// line was then the repeat's, which says nothing, and Joel's stall went
+// unsaid. So where a move says anything the line is about the key whose
+// move took longest, the stall being what the line is for, and one more
+// that says anything is said beside it, as a key before or after it. A
+// frame that drew more than one key says how many, so a stall several
+// repeats share reads as one frame's and not one slow key's.
 function framed(moves) {
-    const last = moves[moves.length - 1];
     const moved = moves.filter(move => move);
-    const saying = moved
-        .filter(move => move.spoken !== "")
-        .sort((one, other) => other.took - one.took)
+    const saying = moves
+        .map((move, at) => ({ move, at }))
+        .filter(one => one.move && one.move.spoken !== "")
+        .sort((one, other) => other.move.took - one.move.took)
         .slice(0, FRAMED);
-    let line = saying.map((move, nth) => worded(move, move === last, nth === 0)).join("; and ");
+    const lead = saying[0]?.at ?? moves.length - 1;
+    let line = saying
+        .map(one => (one.at === lead ? one.move.spoken : beside(one.move, one.at < lead)))
+        .join("; and ");
     if (line !== "" && moves.length > 1) {
         line += `; its frame drew ${moves.length} keys`;
     }
     return {
         parts: moved[moved.length - 1]?.parts ?? null,
+        at: lead,
         said: line === "" ? "" : ` (${line})`
     };
 }
