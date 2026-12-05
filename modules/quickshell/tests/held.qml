@@ -811,5 +811,15 @@ QtObject {
         check("each history forgets the step left and where it landed, named either way",
             `${across.jumps.map(one => one.held.map(at => at.row.name).join("/")).join(" ")}; `
                 + `${across.last}`, "Agents/s2; null");
+
+        // The steps a chord drew for a kept place stand through its fill's
+        // opening, which sets the same place at once; any other opening
+        // empties what it finds, and one finding none has none to keep. With
+        // no home kept the opening searches for home, so they go then too.
+        check("steps stand only when a fill asks, of some, over a kept home",
+            [Held.standsOpened(old, true, old), Held.standsOpened(old, false, old),
+                Held.standsOpened([], true, old), Held.standsOpened(old, undefined, old),
+                Held.standsOpened(old, true, [])].join(" "),
+            "true false false false false");
     }
 }
