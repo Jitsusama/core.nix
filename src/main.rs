@@ -1553,7 +1553,8 @@ struct ForageAsked {
 /// Which session `attach` joins, and where.
 #[derive(clap::Args)]
 struct Attaching {
-    /// A held session's id, as `holds` lists it.
+    /// A held session's id, as `holds` lists it; or a cell's name, its
+    /// address or words of its title, as `cells` finds it.
     #[arg(required_unless_present = "host", conflicts_with = "host")]
     id: Option<String>,
     /// The pi host holding the conversation, by its key, such as
@@ -3656,7 +3657,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             detached,
             command,
         } => hold(realm, folder, detached, &command),
-        Tree::Attach(id) => attach(&held, &id, Joining::Here),
+        Tree::Attach(id) => attach_named(socket, realm, &held, &id),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
         Tree::ParkOwn => park_own(),
@@ -6666,6 +6667,72 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
             },
         ),
     }
+}
+
+/// Joins what `asked` names from this terminal: the session held in
+/// `held` by that id, as ever, one that ended there saying how; or,
+/// where no hold there has or had that id, the one session `asked`
+/// names as `cells` finds a cell, by becoming the words the node at
+/// `socket` says join it, on whichever machine holds it.
+fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Result<()> {
+    let its_own =
+        hold::socket(held, asked).exists() || !matches!(hold::outcome::read(held, asked), Ok(None));
+    if its_own {
+        return attach(held, asked, Joining::Here);
+    }
+    join_started(&cell_joined_by(socket, realm, asked)?)
+}
+
+/// The words that join the one session `asked` names among the cells of
+/// the node at `socket`, as its `Sessions` says them; or why nothing
+/// joins it: no cell or several go by it, it is no session, it isn't
+/// held, or no link reaches the machine that holds it.
+fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Vec<String>> {
+    use mycelium::networks::{self, Is};
+    let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
+    let mycelium = networks::read(socket, realm, SWARM_WITHIN).map_err(|error| {
+        not_found(format!(
+            "{unheld}, and no cell is read by that name: {error}"
+        ))
+    })?;
+    let cell = match mycelium.named_cell(asked) {
+        Ok(cell) => cell,
+        Err(why) if why.starts_with("no cell") => {
+            return Err(not_found(format!("{unheld}, and {why}")));
+        }
+        Err(several) => return Err(not_found(several)),
+    };
+    let name = &cell.name;
+    let (Is::Session, Some(id)) = (cell.is, &cell.id) else {
+        let is = match cell.is {
+            Is::Machine => "a machine",
+            Is::Receptor => "a receptor",
+            Is::Builder => "a builder",
+            Is::Session => "a session with no id",
+        };
+        return Err(not_found(format!(
+            "{name} is {is}, and only a session is joined"
+        )));
+    };
+    let sessions = Client::connect(socket)?.ask(&Request::Sessions)?;
+    let Response::Sessions(sessions) = sessions.map_err(io::Error::other)? else {
+        return Err(io::Error::other(
+            "the node answered sessions with something else",
+        ));
+    };
+    let Some(session) = sessions.into_iter().find(|each| each.id == *id) else {
+        return Err(not_found(format!(
+            "{name} went as it was read: `mycelium cells` lists what stands"
+        )));
+    };
+    let machine = &session.machine;
+    session.attach.ok_or_else(|| {
+        not_found(if session.held.is_none() && session.host.is_none() {
+            format!("{name} isn't held, so only its own window on {machine} joins it")
+        } else {
+            format!("{name} is held on {machine}, which no link of this node's reaches now")
+        })
+    })
 }
 
 /// Joins the session held as `id` from this terminal until it ends.

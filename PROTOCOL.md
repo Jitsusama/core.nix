@@ -10849,6 +10849,25 @@ work. The holder is its own process, in a session of its own, rather
 than the node's: restarting the node's service stops everything the node
 started, and a closing window hangs up on its own session only.
 
+`mycelium attach <name>`, where no hold of this login's has or had
+`<name>` as its id, joins a session by its cell's name. It reads the
+node's cells, finds the one `<name>` names as `mycelium cells <name>`
+does, by its address in either case or by words of its title, which
+are one argument, reads that session's `attach` in the node's
+`Sessions` (The Socket), and becomes those words, so the session is
+joined on whichever machine holds it, as its node says to. A hold's
+id comes first: one held here is joined as before, and one that
+ended here says how, whatever cell goes by the same name. A name
+that joins nothing runs nothing and exits 1, saying why: that
+nothing is held as it and no cell is named it, or why no cell could
+be read; `<name> could be A or B` where several go by it, as every
+session of one quest does by its title; that the cell is a machine,
+a receptor or a builder, and only a session is joined; that the
+session isn't held, so only its own window joins it; that it is held
+on a machine no link of this node's reaches now; or that it went as
+it was read. `holds <name> attach` reads the same. An attach asked
+through a machine's link key takes a hold's id alone.
+
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
 "at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?}`, `code` its
