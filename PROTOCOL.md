@@ -1809,10 +1809,14 @@ nothing of the quest's scratch, its handover or a folder named,
 which holds the carries of the seats that write it and what they
 work in, and no attachment larger than 256 KiB, the source's
 `READER_LARGEST`: neither is said at a look nor sent for a `Want`.
-Three such files are sent it all the same: a gate's or a lend's
-result, since its ask waits on it; a scratch file it asked for by
-`Name`; and one it has said it holds as this end does, as it does
-the request and the bundle of a gate it asked. A file of over 16 MiB
+It is told in `Shares` the folders named, so a file it asks for by
+name has a shared folder to land in, and none of the clones in
+them, so it makes none. Three such files are sent it all the same:
+a gate's or a lend's result, since its ask waits on it; a scratch
+file it asked for by `Name`; and one it has said it holds as this
+end does, as it does the request and the bundle of a gate it
+asked. So what stays home is what it is sent unasked, and no bound
+on what a worker given the quest may read. A file of over 16 MiB
 that stays home so is judged by this rule alone, and the log says
 nothing of its size. The node's log says how many of a quest's files
 stay home and their bytes in all at the first look that leaves one
@@ -2164,7 +2168,8 @@ hearing the other end is said at the next look:
 
 - `{"Shares": {"quests", "scratch", "clones", "ended", "above"}}`: every
   quest it shares, the scratch folders named of each, by quest, the
-  clones in them, each `{"remote", "branch"}` by its path, the quests
+  clones in them, each `{"remote", "branch"}` by its path and none
+  to a worker given the quest only to read, the quests
   whose README says `concluded` or `retired`, and those it shares only
   as quests above others, which the other end shares so too and doesn't
   take up once none is under them. The other end starts sharing

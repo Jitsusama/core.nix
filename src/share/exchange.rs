@@ -1399,12 +1399,20 @@ struct Told {
 /// What a look tells of a shared quest whose ledger is `ledger` and
 /// which has `ended` or not: the scratch folders and clones it shares,
 /// none where its README alone crosses, since no scratch of such a
-/// quest is named.
-fn told_of(ledger: &Ledger, readme_alone: bool, ended: bool) -> Told {
-    let (folders, clones) = if readme_alone {
-        (BTreeSet::new(), BTreeMap::new())
+/// quest is named. A worker that only `reads` the quest is told the
+/// folders, so a file it asks for by name has a shared folder to land
+/// in, and no clone: it is sent no file of its scratch
+/// ([`home_from_a_reader`]), so it makes none of the clones there.
+fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) -> Told {
+    let folders = if readme_alone {
+        BTreeSet::new()
     } else {
-        (ledger.scratch.clone(), ledger.clones.clone())
+        ledger.scratch.clone()
+    };
+    let clones = if readme_alone || reads {
+        BTreeMap::new()
+    } else {
+        ledger.clones.clone()
     };
     Told {
         folders,
@@ -3445,7 +3453,8 @@ impl Exchange {
                     files,
                 });
             }
-            shares.insert(id, told_of(&ledger, carried.readme_alone, ended));
+            let reads = self.worker && !self.writes(&id);
+            shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
         }
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
@@ -3591,7 +3600,7 @@ impl Exchange {
     /// Whether file `key` of quest `id` stays home from the other end, a
     /// worker given the quest only to read, as one such a worker has no
     /// use for ([`home_from_a_reader`]): anything of the quest's
-    /// handover, and an attachment past [`READER_LARGEST`]. Three are
+    /// scratch, and an attachment past [`READER_LARGEST`]. Three are
     /// sent it all the same: a gate's or a lend's result, since its ask
     /// waits on it; one it asked for by name ([`Self::hear_name`]); and
     /// one it said it holds as this end does, as it does the request

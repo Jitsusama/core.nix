@@ -265,7 +265,7 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// served the quest alone, holds it once it holds the quest's own files,
 /// but for the scratch files it is never sent for their size, which are
 /// named as withheld and not waited for. One given the quest only to
-/// read is waited for neither its handover nor an attachment past
+/// read is waited for neither its scratch nor an attachment past
 /// [`READER_LARGEST`](super::exchange::READER_LARGEST).
 pub fn reach(
     places: &Places,
@@ -289,7 +289,7 @@ pub fn reach(
         let above = !watching.withholds_above(to);
         // The link sends a worker no large scratch file no carry names,
         // and of a quest it only reads neither a large attachment nor
-        // the handover, so a wait that counted one would read behind for
+        // its scratch, so a wait that counted one would read behind for
         // ever.
         let worker = counted.fewer_for_a_worker() && watching.worker(to);
         let here = counted.by(worker, above);
@@ -499,7 +499,7 @@ fn unshared(places: &Places, quest: &str, machine: &str) -> Option<(Reason, Stri
 /// for: the quest's own or the READMEs above it as well ([`awaited`]),
 /// and each with or without what a worker is never sent: the scratch
 /// files past its size, which `large` names, and, of a quest given to it
-/// only to read, its handover and its large attachments
+/// only to read, its scratch and its large attachments
 /// ([`home_from_a_reader`]).
 struct Counted {
     whole: BTreeMap<String, State>,
