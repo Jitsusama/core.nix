@@ -164,13 +164,19 @@ let
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
 
     # The tests pass in a debug build, the one check of them a merge waits
-    # for. On 5 December 2026 the check above, then built for release,
-    # took 32 minutes, 21 of them rustc building the tests, and the tests
-    # themselves two; a debug build ran them all in under seven. So a join that breaks
-    # a test is found before main moves, and the bars tests/cells.rs and
-    # tests/ties.rs keep for a release build alone are left for main. It
-    # builds no command to ship, only what the tests ask for, and fails
-    # unless cargo left its tests in the debug folder and none in release.
+    # for, so a join that breaks a test is found before main moves;
+    # scripts/merge-gate.sh says what the release builds took and why
+    # they are left for main. Left with them are the bars that hold a
+    # release build alone: the second tests/cells.rs and tests/ties.rs
+    # each give ten thousand cells, where a debug build is held by
+    # growth alone, and the 5 s src/swarm/tests.rs gives a cut, where a
+    # debug build gets 30.
+    # The bars that hold whatever the build are held here too, so every
+    # merge waits on them in a debug build: tests/ties.rs's
+    # `LOCKED_WITHIN`, 5 ms, tests/woven.rs's `WITHIN`, 5 s, and
+    # tests/held.rs's `ENDS_WITHIN`, 400 ms. It builds no command to
+    # ship, only what the tests ask for, and fails unless cargo left its
+    # tests in the debug folder and none in release.
     mycelium-tests-pass-in-dev =
       let
         dev = (package.override { gateTests = true; }).overrideAttrs {
