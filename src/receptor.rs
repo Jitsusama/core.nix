@@ -884,6 +884,59 @@ mod tests {
     }
 
     #[test]
+    fn a_source_is_named_as_a_unit_s_is_and_never_as_the_node_speaks() {
+        for name in [
+            "a",
+            "abcdefghijklmnop",
+            "threads",
+            "changes",
+            "",
+            "Threads",
+            "thread-s",
+            "abcdefghijklmnopq",
+        ] {
+            assert_eq!(
+                Source::of(name).is_some(),
+                crate::sense::source(name).is_ok(),
+                "{name:?}: a receptor is of what a unit may open with, and of nothing else"
+            );
+        }
+        for own in ["sensed", "mycelium", "node"] {
+            assert_eq!(
+                Source::of(own),
+                None,
+                "{own} is where the tray rests or a name the node itself speaks as"
+            );
+        }
+    }
+
+    #[test]
+    fn no_more_receptors_of_said_sources_are_held_than_a_table_could_say() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        write(&folder, "work", slack()).expect("written");
+        // The most a node could serve: each source its table may say,
+        // and `changes`.
+        let most = crate::sense::sources::MOST_SOURCES + 1;
+        let names: Vec<String> = ('a'..='z')
+            .map(|letter| format!("pigeon{letter}"))
+            .collect();
+        for name in &names {
+            write(&folder, "work", of(name)).expect("written");
+        }
+        let read = judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true));
+        let held: Vec<&str> = read.keys().map(|each| each.name()).collect();
+        let kept: Vec<&str> = std::iter::once("slack")
+            .chain(names.iter().take(most).map(|name| &name[..]))
+            .collect();
+        assert_eq!(
+            held, kept,
+            "so files planted in the folder hold the node to no more than that, the first by \
+             name kept, and one of the seven is held whatever is planted beside it"
+        );
+    }
+
+    #[test]
     fn a_record_says_how_many_units_are_wanted_of_it_by_the_nodes_count_alone() {
         let mail = Record {
             source: Source::Mail,
@@ -892,18 +945,26 @@ mod tests {
         let receptors = BTreeMap::from([(Source::Slack, slack()), (Source::Mail, mail)]);
         let wanted = |source: &Source| (*source == Source::Slack).then_some(2);
         let served = records(&receptors, "kestrel", wanted);
-        let said: Vec<(&str, &Value)> = served
+        let said: Vec<(&str, Option<&Value>)> = served
             .iter()
-            .map(|(key, record)| (key.as_str(), &record["wanted"]))
+            .map(|(key, record)| (key.as_str(), record.get("wanted")))
             .collect();
         assert_eq!(
             said,
-            [("receptor:slack", &Value::from(2))],
-            "the node's count is said, and a receptor it keeps none of is left out"
+            [
+                ("receptor:mail", None),
+                ("receptor:slack", Some(&Value::from(2)))
+            ],
+            "the node's count is said where it has one, and no count where it has none"
         );
         let state = tempfile::tempdir().expect("a folder");
         let folder = folder(state.path());
         write(&folder, "work", slack()).expect("written");
+        assert_eq!(
+            judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true)).len(),
+            1,
+            "the record as its receptor writes it is read"
+        );
         let mut planted = serde_json::to_value(slack()).expect("json");
         planted["wanted"] = 9.into();
         fs::write(folder.join("slack.json"), planted.to_string()).expect("planted");

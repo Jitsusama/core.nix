@@ -28694,6 +28694,15 @@ esac
             hello["kinds"]["cell"]["live"].is_array(),
             "hello names cells among the kinds it holds: {hello}"
         );
+        let moves = |kind: &str| {
+            let live = hello["kinds"][kind]["live"].as_array();
+            live.is_some_and(|live| live.contains(&json!("wanted")))
+        };
+        assert!(
+            moves("receptor") && moves("cell"),
+            "and how many units are wanted of a receptor among what changes in its record \
+             and in its cell's: {hello}"
+        );
 
         client
             .ask(json!({"id": 2, "ask": "watch", "kind": "cell"}))

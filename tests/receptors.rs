@@ -140,6 +140,8 @@ fn a_receptor_of_changes_or_a_said_source_says_how_it_stands_and_names_nothing()
     }
     for refused in [
         vec!["sensed"],
+        vec!["mycelium"],
+        vec!["node"],
         vec!["Threads"],
         vec!["changes", "--owner", "jsama", "--item", "jsama/tern#12"],
         vec!["threads", "--event", "abc123"],

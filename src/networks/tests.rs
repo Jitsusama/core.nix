@@ -3517,3 +3517,25 @@ fn a_realm_with_no_ties_draws_no_heading_for_them() {
     let drawn = overview(&tied, &look(), false, false);
     assert!(drawn.contains("tied by work"), "{drawn}");
 }
+
+#[test]
+fn what_is_read_of_a_receptor_keeps_how_many_units_are_wanted_of_it() {
+    let mut served = receptor("changes", "skiff", "quiet", 0);
+    served["wanted"] = json!(3);
+    served["pid"] = json!(4242);
+    assert!(
+        paths(&RECORD).contains(&"wanted".to_owned()),
+        "the count is among the fields a node is asked for"
+    );
+    // As the command reads it: only what the networks keep of a record.
+    let read = pruned(&served, &RECORD);
+    assert_eq!(read.get("pid"), None, "what they never read is let go");
+    let mycelium = mycelium().sensing(&[read]);
+    assert_eq!(
+        mycelium.cell("changes@skiff").and_then(|cell| cell.wanted),
+        Some(3),
+        "and among those kept of its answer, so the cell says it"
+    );
+    let shown = cells(&mycelium, &look(), false, &[]);
+    assert!(shown.contains(" · 3 units wanted"), "{shown}");
+}

@@ -2973,14 +2973,40 @@ mod tests {
         let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
         assert_eq!(why, None, "the node's table is taken");
         receptors_of(&shared, &["changes", "slack"]);
-        let none = |key: &str| (key.to_owned(), json!(0));
+        let says = |key: &str, wanted: Value| (key.to_owned(), wanted);
         assert_eq!(
             wanted_of_each(&shared),
-            [none("receptor:changes"), none("receptor:slack")],
-            "a receptor no cell wants says so in its own record"
+            [
+                says("receptor:changes", Value::Null),
+                says("receptor:slack", Value::Null)
+            ],
+            "until its cells' senses are gathered a node says no count, knowing none"
         );
         let mut told = daemon::Holds::told(&shared, receptor::KIND).expect("its watchers");
+        let files = shared.said.receptors.subscribe();
         told.mark_unchanged();
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            wanted_of_each(&shared),
+            [
+                says("receptor:changes", json!(0)),
+                says("receptor:slack", Value::Null)
+            ],
+            "once they are, a receptor no cell wants says so in its own record, and one of a \
+             source no cell's sense is read for says no count"
+        );
+        assert_eq!(
+            told.has_changed().ok(),
+            Some(true),
+            "the records' watchers are told once the count is known"
+        );
+        told.mark_unchanged();
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            told.has_changed().ok(),
+            Some(false),
+            "and a gathering that moved nothing tells nobody"
+        );
         let both = [&format!("{TERN}/12")[..], &format!("{TERN}/7")];
         let store = &shared.store;
         store.start_here("aaaaaa", presence("AAAAAA", None, &both), true);
@@ -2989,8 +3015,8 @@ mod tests {
         assert_eq!(
             wanted_of_each(&shared),
             [
-                ("receptor:changes".to_owned(), json!(2)),
-                none("receptor:slack")
+                says("receptor:changes", json!(2)),
+                says("receptor:slack", Value::Null)
             ],
             "each unit of the cover is counted once for its source's receptor, however many \
              cells want it, and for no other"
@@ -3000,6 +3026,166 @@ mod tests {
             Some(true),
             "and the records' watchers are told as the cover moves"
         );
+        assert_eq!(
+            files.has_changed().ok(),
+            Some(false),
+            "which wakes neither the signalling nor the feeding, both waiting on the \
+             receptors' files alone"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_says_no_count_once_its_gatherings_have_stopped_for_a_minute() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        receptors_of(&shared, &["changes"]);
+        let says = |wanted: Value| [("receptor:changes".to_owned(), wanted)];
+        let falls = || -> Judged { Err("its reading of the presences came up short") };
+        let began = 5_000_000;
+        // With no cell sensing, and then with one: a count of none is
+        // as little known as any other once gatherings have stopped.
+        for wanted in [0, 1] {
+            shared.gather_senses_once(&open).await;
+            assert_eq!(wanted_of_each(&shared), says(json!(wanted)));
+            let told = daemon::Holds::told(&shared, receptor::KIND).expect("its watchers");
+            shared.keep_judged(began, falls).await;
+            shared.keep_judged(began + 59_999, falls).await;
+            assert_eq!(
+                (wanted_of_each(&shared), told.has_changed().ok()),
+                (says(json!(wanted)).to_vec(), Some(false)),
+                "within the minute the count stands as it was, and nobody is told"
+            );
+            shared.keep_judged(began + 60_000, falls).await;
+            assert_eq!(
+                (wanted_of_each(&shared), told.has_changed().ok()),
+                (says(Value::Null).to_vec(), Some(true)),
+                "past it the node says no count rather than one it no longer knows, and the \
+                 records' watchers are told"
+            );
+            let unit = format!("{TERN}/12");
+            let body = presence("AAAAAA", None, &[&unit]);
+            shared.store.start_here("aaaaaa", body, true);
+        }
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            wanted_of_each(&shared),
+            says(json!(1)),
+            "and a gathering made says it again"
+        );
+    }
+
+    #[tokio::test]
+    async fn one_of_the_seven_says_a_count_only_where_the_table_says_its_source() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let file = shared.sensing.file.clone().expect("the node's table");
+        let text = json!({
+            "open": [TERN, "slack/harbour"],
+            "sources": {"slack": {
+                "units": [[["harbour"], ["rooms"], "id"]],
+                "fields": {"latest": "stamp"},
+            }},
+        });
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
+        assert_eq!(why, None, "a table may say a source one of the seven is of");
+        shared.sensing.tray.opened(&open);
+        receptors_of(&shared, &["mail", "slack"]);
+        let room = "slack/harbour/rooms/C0123ABCD";
+        let body = presence("AAAAAA", None, &[room]);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), [format!("wanted:{room}")]);
+        assert_eq!(
+            wanted_of_each(&shared),
+            [
+                ("receptor:mail".to_owned(), Value::Null),
+                ("receptor:slack".to_owned(), json!(1)),
+            ],
+            "the receptor of a source the table says is the one cells' senses are read by, so \
+             it says their count; one whose source no sense is read for says none, which \
+             isn't that no cell wants it"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_receptor_left_out_is_said_once_the_table_is_read_and_again_only_if_it_returns() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        receptors_of(&shared, &["changes", "pigeons"]);
+        let served = || -> Vec<String> {
+            wanted_of_each(&shared)
+                .into_iter()
+                .map(|each| each.0)
+                .collect()
+        };
+        assert_eq!(served(), ["receptor:changes"]);
+        assert_eq!(
+            crate::lines::said(),
+            [""; 0],
+            "until the table is read nothing is known to be left out for good"
+        );
+        shared.sensing.tray.opened(&open);
+        let left_out = "mycelium: a receptor says the source pigeons, which the table of senses \
+                        read here doesn't say, so it is in no record, cell or network";
+        served();
+        assert_eq!(served(), ["receptor:changes"]);
+        assert_eq!(
+            crate::lines::said(),
+            [left_out],
+            "then it is said, once however often the records are served"
+        );
+        let pigeons = receptor::Source::of("pigeons").expect("a receptor's source");
+        shared
+            .receptors
+            .lock()
+            .expect("the receptors")
+            .remove(&pigeons);
+        served();
+        receptors_of(&shared, &["pigeons"]);
+        served();
+        assert_eq!(
+            crate::lines::said(),
+            [left_out, left_out],
+            "and one that went and came back is said anew"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_records_watchers_hear_of_a_said_source_s_receptor_as_the_node_reads_its_table() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let file = shared.sensing.file.clone().expect("the node's table");
+        let text = json!({"sources": {"threads": {
+            "units": [[["harbour"], ["rooms"], "id"]],
+            "fields": {"latest": "stamp"},
+        }}});
+        fs::write(&file, text.to_string()).expect("written");
+        receptors_of(&shared, &["threads"]);
+        let mut told = daemon::Holds::told(&shared, receptor::KIND).expect("its watchers");
+        assert!(
+            wanted_of_each(&shared).is_empty(),
+            "the table unread, it is served to nobody"
+        );
+        // No session stands, so nothing but the table's reading and the
+        // first gathering can tell them.
+        let gathering = tokio::spawn(shared.clone().gather_senses());
+        let heard = tokio::time::timeout(Duration::from_secs(5), told.changed()).await;
+        assert!(matches!(heard, Ok(Ok(()))), "they are told: {heard:?}");
+        let served: Vec<String> = wanted_of_each(&shared)
+            .into_iter()
+            .map(|each| each.0)
+            .collect();
+        assert_eq!(
+            served,
+            ["receptor:threads"],
+            "and what they then read holds the receptor the table's reading let in"
+        );
+        gathering.abort();
     }
 
     #[tokio::test]
@@ -3015,16 +3201,21 @@ mod tests {
         let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
         assert_eq!(why, None, "a table that says a source is taken");
         receptors_of(&shared, &["changes", "pigeons", "threads"]);
-        let none = |key: &str| (key.to_owned(), json!(0));
+        let served = || -> Vec<String> {
+            wanted_of_each(&shared)
+                .into_iter()
+                .map(|(key, _)| key)
+                .collect()
+        };
         assert_eq!(
-            wanted_of_each(&shared),
-            [none("receptor:changes")],
+            served(),
+            ["receptor:changes"],
             "until the table is read only the node's own source is known to be one"
         );
         shared.sensing.tray.opened(&open);
         assert_eq!(
-            wanted_of_each(&shared),
-            [none("receptor:changes"), none("receptor:threads")],
+            served(),
+            ["receptor:changes", "receptor:threads"],
             "then one of a source the table says is served, and one it doesn't say is left out"
         );
     }

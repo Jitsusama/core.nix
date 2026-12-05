@@ -402,6 +402,42 @@ mod tests {
     }
 
     #[test]
+    fn a_name_a_said_source_s_receptor_could_bear_is_a_receptors_and_never_signals() {
+        for name in [
+            "changes@kestrel",
+            "threads@skiff",
+            "Thre-ads@skiff",
+            "CHANGES 2@kestrel",
+            "jsama@kestrel",
+        ] {
+            assert!(
+                speaks_as_receptor(name),
+                "{name:?} could be a receptor's cell, which never speaks, so nobody else may \
+                 speak as it"
+            );
+        }
+        for name in ["mycelium@kestrel", "node@skiff", "@4S6QRI", "threads"] {
+            assert!(
+                !speaks_as_receptor(name),
+                "{name:?} was taken as a receptor's cell"
+            );
+        }
+        let threads = Source::of("threads").expect("a receptor's source");
+        let mut held = github(1);
+        let mut record = held[&Source::Github].clone();
+        record.source = threads;
+        held.insert(threads, record);
+        let mut signals = Signals::default();
+        let now = at("2026-11-16T14:05:00Z");
+        signals.after(&held, &loud(), "kestrel", now);
+        assert_eq!(
+            signals.from.keys().collect::<Vec<_>>(),
+            [&Source::Github],
+            "nothing is kept of a receptor that never signals, however many are planted"
+        );
+    }
+
+    #[test]
     fn a_receptors_name_is_known_whatever_its_machine() {
         assert!(speaks_as_receptor("github@kestrel"), "a receptor of here");
         assert!(speaks_as_receptor("slack@skiff"), "a receptor of there");
