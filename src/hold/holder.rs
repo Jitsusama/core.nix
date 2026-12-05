@@ -429,18 +429,26 @@ impl Files {
     }
 
     /// Whether an end asked for was marked for the run of `pid`, or for
-    /// none, as one parked or waiting for its turn runs, where `pid` is 0,
-    /// taking the mark away either way: one naming another run was left
-    /// from it, or planted, and says nothing of this one.
+    /// none, as one parked or waiting for its turn runs, where `pid` is 0.
+    /// A mark naming another run was left from it, or planted, says
+    /// nothing of this one and is taken away. One naming this run stays
+    /// until these files go, after the hold's record: the node reads it
+    /// as the program hangs up, which is as the holder takes the
+    /// program's end, and a mark gone by then would have the node keep
+    /// the session for a hold that starts nothing again. The holder ends
+    /// once it reads its run's mark, so none is read twice as two ends.
     fn marked_for(&self, pid: u32) -> bool {
         let said = super::read_small(&self.ending);
-        let _ = fs::remove_file(&self.ending);
         let run = if pid == 0 {
             String::new()
         } else {
             pid.to_string()
         };
-        said.is_some_and(|said| said.trim() == run)
+        let ours = said.is_some_and(|said| said.trim() == run);
+        if !ours {
+            let _ = fs::remove_file(&self.ending);
+        }
+        ours
     }
 
     /// Takes every file away, as each says nothing once the program is

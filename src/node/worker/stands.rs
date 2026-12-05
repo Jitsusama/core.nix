@@ -12,9 +12,10 @@
 //! one stand whose hold was asked to end, which starts nothing again.
 //!
 //! A program below a hold decides how often it connects, presents and
-//! hangs up, so what the log says of a presence that stands or is let
-//! go is said once a minute a node, the rest by their count
-//! ([`Holdings::say_stood`]).
+//! hangs up, so what the log says of a presence that stands, and of
+//! one let go as another session presents, is each said once a minute
+//! a node, the rest by their count ([`Holdings::say_paced`]). One let
+//! go as its hold ends or parks is said each time.
 
 use std::collections::HashSet;
 use std::fs;
@@ -22,7 +23,7 @@ use std::path::Path;
 
 use super::super::Shared;
 use super::watch::Leaving;
-use super::{Holdings, Present};
+use super::{Holdings, Present, Processes};
 use crate::store::Store;
 
 /// The wake files of the holds kept in `held` whose holders run and
@@ -38,41 +39,74 @@ fn living(held: &Path) -> HashSet<String> {
 }
 
 /// Whether an end was asked of the hold `one` kept in `held`: its
-/// mark is written before its program is told, and names that program,
-/// so the program's hang-up, which comes before its holder takes the
-/// record away, finds it. A mark naming another run was left from it,
-/// and says nothing of this one.
+/// mark is written before its program is told, and names that program.
+/// The holder leaves a mark that names its run until its record has
+/// gone, so the program's hang-up finds one or the other, whichever
+/// of the node and the holder takes the program's end first. A mark
+/// naming another run was left from it, and says nothing of this one.
+/// A holder ended by a signal of its own writes no mark, so what
+/// hangs up then stands until the record goes.
 fn ending(held: &Path, one: &crate::hold::Held) -> bool {
     crate::hold::read_small(&crate::hold::ending(held, &one.id))
         .is_some_and(|said| said.trim().parse() == Ok(one.pid))
 }
 
+/// What a program below a hold can have the node's log say as often
+/// as it connects, each said at a pace of its own, so a minute of one
+/// hides none of the other.
+#[derive(Clone, Copy)]
+enum Paced {
+    /// A presence stands as its connection closes.
+    Stood,
+    /// One that stood is let go as another session presents in its
+    /// hold.
+    Presented,
+}
+
+impl Paced {
+    /// When the log last said one of this kind, of those `held` keeps.
+    const fn pace(self, held: &mut super::Held) -> &mut super::watch::Left {
+        match self {
+            Self::Stood => &mut held.stood_said,
+            Self::Presented => &mut held.presented_said,
+        }
+    }
+
+    /// What the log's count says so many more of them did.
+    const fn many(self) -> &'static str {
+        match self {
+            Self::Stood => "of this node's workers' presences stood past their connections' close",
+            Self::Presented => {
+                "of this node's workers' presences that stood were let go as another \
+                 session presented in their hold"
+            }
+        }
+    }
+}
+
 impl Holdings {
-    /// Says in the log `what` of a worker's presence of `session`,
-    /// which is that it stands or is let go: once a minute a node,
-    /// whatever the sessions, and those that went unsaid by their
-    /// count and the last of their sessions once that minute is over,
-    /// as a watch that left is said ([`super::watch::Left`]).
-    fn say_stood(&self, session: &str, what: &str) {
+    /// Says `line` in the log, at the pace of its kind: once a minute
+    /// a node, whatever the sessions, and those that went unsaid by
+    /// their count and `last`, which names the last of them, once
+    /// that minute is over, as a watch that left is said
+    /// ([`super::watch::Left`]).
+    fn say_paced(&self, kind: Paced, last: &str, line: &str) {
         let now = tokio::time::Instant::now();
-        let leaving = self.lock().stood_said.says(now, session);
+        let leaving = kind.pace(&mut self.lock()).says(now, last);
+        let many = kind.many();
         match leaving {
-            Leaving::Said(0) => said!("a worker's presence of {session}{what}"),
-            Leaving::Said(unsaid) => said!(
-                "a worker's presence of {session}{what}; {unsaid} more of this node's \
-                 workers' presences stood or were let go since that was last said"
-            ),
+            Leaving::Said(0) => said!("{line}"),
+            Leaving::Said(unsaid) => {
+                said!("{line}; {unsaid} more {many} since that was last said");
+            }
             Leaving::Later(over) => {
                 let holdings = self.clone();
                 tokio::spawn(async move {
                     tokio::time::sleep(over).await;
                     let now = tokio::time::Instant::now();
-                    let unsaid = holdings.lock().stood_said.over(now);
+                    let unsaid = kind.pace(&mut holdings.lock()).over(now);
                     if let Some((unsaid, last)) = unsaid {
-                        said!(
-                            "{unsaid} more of this node's workers' presences stood or were \
-                             let go in the minute now over, the last of {last}"
-                        );
+                        said!("{unsaid} more {many} in the minute now over, the last of {last}");
                     }
                 });
             }
@@ -107,9 +141,11 @@ impl Holdings {
                 started: None,
             };
             if let Some(session) = stood.let_go() {
-                let what = ", which stood since its connection closed, is let go: the hold \
-                            it ran in has ended or parked";
-                self.say_stood(&session, what);
+                // A hold ends once, so each is said.
+                said!(
+                    "a worker's presence of {session}, which stood since its connection \
+                     closed, is let go: the hold it ran in has ended or parked"
+                );
             }
         }
     }
@@ -118,17 +154,22 @@ impl Holdings {
 impl<S: Store> Present<'_, S> {
     /// The wake file of the hold this connection's process runs in, if
     /// it runs in one ([`super::own::wake_of`]), and none where the
-    /// process that connected is shown to have started at another time
-    /// than the one now holding its number: a process that took the
-    /// number since is no end of this connection, so the hold it runs
-    /// in is none of the connection's to stand for, take over or end.
+    /// process now holding its number can't be told to be the one
+    /// that connected: it started at another time, or the node read
+    /// no start as it connected, when the process had gone already. A
+    /// process that took the number since is no end of this
+    /// connection, so the hold it runs in is none of the connection's
+    /// to stand for, take over or end. Where the machine doesn't tell
+    /// when a process began, as on a Mac, the number is all there is,
+    /// and is taken at its word.
     pub(super) fn hold(&self) -> Option<String> {
         let shared = self.shared;
-        let now = super::super::started_at(Some(self.pid), &shared.processes);
-        if self.started.is_some() && now != self.started {
-            return None;
+        let wake = super::own::wake_of(&shared.held, self.pid, &shared.processes)?;
+        if !matches!(shared.processes.kernel(), Processes::Folder(_)) {
+            return Some(wake);
         }
-        super::own::wake_of(&shared.held, self.pid, &shared.processes)
+        let now = super::super::started_at(Some(self.pid), &shared.processes);
+        (self.started.is_some() && now == self.started).then_some(wake)
     }
 
     /// Lets go what this connection holds, its leases before its
@@ -180,8 +221,11 @@ impl<S: Store> Present<'_, S> {
             self.let_go();
             return;
         };
-        let what = " stands past its connection's close, while the hold it ran in lives";
-        self.holdings.say_stood(&session, what);
+        let line = format!(
+            "a worker's presence of {session} stands past its connection's close, while \
+             the hold it ran in lives"
+        );
+        self.holdings.say_paced(Paced::Stood, &session, &line);
     }
 
     /// Settles what stands for the hold `wake` names, as this
@@ -231,11 +275,12 @@ impl<S: Store> Present<'_, S> {
                 started: None,
             };
             if let Some(was) = stood.let_go() {
-                let what = format!(
-                    ", which stood since its connection closed, is let go: {session} presents \
-                     in the hold it ran in"
+                let line = format!(
+                    "a worker's presence of {was}, which stood since its connection closed, \
+                     is let go: {session} presents in the hold it ran in"
                 );
-                self.holdings.say_stood(&was, &what);
+                let last = format!("{was} as {session} presented");
+                self.holdings.say_paced(Paced::Presented, &last, &line);
             }
         }
     }

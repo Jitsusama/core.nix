@@ -232,8 +232,11 @@ struct Held {
     /// When the log last said a watch left as its first state was
     /// read ([`Holdings::watch_left`]).
     watches_left: watch::Left,
-    /// And a presence that stands or is let go ([`Holdings::say_stood`]).
+    /// When it last said a presence stands as its connection closes,
+    /// and one that stood is let go as another session presents, each
+    /// at its own pace ([`stands`]).
     stood_said: watch::Left,
+    presented_said: watch::Left,
 }
 
 /// A connection holding a presence, from the process the kernel names.
