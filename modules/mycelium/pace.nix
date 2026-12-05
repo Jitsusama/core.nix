@@ -72,7 +72,9 @@ let
   awaySet =
     options.jitsusama.mycelium.paceShares.awayBytesPerMinute.highestPrio < (lib.mkOptionDefault null)
     .priority;
-  warned = isLinux && config.jitsusama.mycelium.realm != null;
+  # Whether this machine's nodes read two rates, one for while Joel is
+  # there and one for while he's away: only such a machine is warned.
+  twoRates = isLinux && config.jitsusama.mycelium.realm != null;
 in
 {
   options.paceShares = {
@@ -125,6 +127,11 @@ in
         says so within seconds of the switch that changes it, as
         `journalctl --user -u mycelium --grep 'now go'` shows; one
         that says nothing there is still to be started again.
+
+        Going back to a generation from before the pace was kept here
+        takes the file away, so each Linux node says it can't take it
+        and keeps its last pace until it is started again, as on the
+        way in.
       '';
     };
     fasterWhileThere = lib.mkOption {
@@ -206,9 +213,18 @@ in
   # Mac's is given only its folder and the account's temporary one
   # to write (home.nix, fenceRuns), which nothing here runs to show.
   # A run whose folder is the account's configuration writes this
-  # place on either, as it could a user unit before this. Keeping
-  # the program and the files in the store and only the rates here
-  # would take a mycelium that reads two files.
+  # place on either, as it could a user unit before this. So does
+  # one whose folder is this place's alone, which reaches no user
+  # unit: that is new with this place, on a machine naming no via,
+  # which kept no file here that a node runs a program from. The
+  # fence refuses a run a folder that is the account's home or
+  # holds it (vm-a-fenced-run-stays-fenced), and nothing here shows
+  # it refusing one under the account's configuration, so whoever
+  # names a run's folder may name the user units' as soon as this
+  # one; a rule that kept runs out of the account's configuration
+  # would be the fence's to make. Keeping the program and the files
+  # in the store and only the rates here would take a mycelium that
+  # reads two files.
   #
   # Every node running reads these settings, whatever build it is,
   # and a Linux node runs on across switches, so the file's keys are
@@ -228,9 +244,8 @@ in
   # the agents, in an order home-manager doesn't promise, so a node
   # started ahead of its file ends once and launchd starts it again
   # half a minute later (units.nix). A Linux node whose pace went to
-  # null runs on at the last it read, and says in its journal that
-  # it can't take the file, later each time and some thirty times in
-  # a day (vm-a-switch-paces-a-running-node).
+  # null runs on at the last it read, and says once in its journal
+  # that it can't take the file (vm-a-switch-paces-a-running-node).
   files = lib.optionalAttrs paced { ${kept}.text = settings; };
 
   # Warned of rather than refused: a node paced faster while Joel is
@@ -259,7 +274,7 @@ in
   warnings =
     lib.optional
       (
-        warned
+        twoRates
         && !cfg.fasterWhileThere
         && paced
         && cfg.awayBytesPerMinute != null
@@ -267,6 +282,6 @@ in
       )
       "jitsusama.mycelium.paceShares.bytesPerMinute (${toString cfg.bytesPerMinute}) is above awayBytesPerMinute (${toString cfg.awayBytesPerMinute}), so each node shares faster while Joel is at the machine than while he's away. Where the away rate was set to leave the connection to others at home, lower bytesPerMinute to it; otherwise raise awayBytesPerMinute, or set paceShares.fasterWhileThere where the machine means it."
     ++
-      lib.optional (warned && !paced && awaySet && cfg.awayBytesPerMinute != null)
+      lib.optional (twoRates && !paced && awaySet && cfg.awayBytesPerMinute != null)
         "jitsusama.mycelium.paceShares.awayBytesPerMinute (${toString cfg.awayBytesPerMinute}) is set beside a null bytesPerMinute, which paces no share, while Joel is away either. Set bytesPerMinute to pace them, or set awayBytesPerMinute to null, by lib.mkForce null where a module the machine shares set it.";
 }
