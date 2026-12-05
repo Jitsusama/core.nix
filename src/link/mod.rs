@@ -11467,6 +11467,12 @@ mod tests {
         );
         says(&mut far_writing, &[message, present("sak9fz")]).await;
         until(&skiff, |store| store.message(&waits).is_some()).await;
+        // Our round on #830 (F27): taken once, as the one that waited,
+        // where one said again could have been held beside it.
+        let taken = crate::lines::said();
+        let taken =
+            (taken.iter()).filter(|line| line.contains(&format!("said {waits}, which waited")));
+        assert_eq!(taken.count(), 1, "it was taken once, as one that waited");
     }
 
     // A worker says a message once to a link, and its next link says
@@ -11526,9 +11532,15 @@ mod tests {
         at(30).await;
         let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
         says(&mut far_writing, &opening).await;
+        // Our round on #830 (F27): the other is said again, which is
+        // the one that waits and gains no time by it.
         says(
             &mut far_writing,
-            &[present("sak9fz"), message(&later, "NOBODY")],
+            &[
+                message(&lost, "NOBODY"),
+                present("sak9fz"),
+                message(&later, "NOBODY"),
+            ],
         )
         .await;
         until(&skiff, |store| store.message(&waits).is_some()).await;
@@ -11578,6 +11590,210 @@ mod tests {
         );
         assert!(skiff.message(&later).is_none(), "and so is the later one");
         assert_eq!(let_go().len(), 2, "one went twice: {:?}", let_go());
+        // Our round on #830 (F32): the two above hold whatever was kept,
+        // since a link lets go one whose time is up as it judges it.
+        // What says nothing was left kept is that the third link took
+        // none up: the second alone did.
+        let taken_up = crate::lines::said();
+        let taken_up = taken_up.iter().filter(|line| line.contains("takes up"));
+        assert_eq!(taken_up.count(), 1, "what a later link took up");
+    }
+
+    // Our round on #830 (F25): a link took up what waited before it
+    // opened, and one that failed as it opened dropped what it took,
+    // kept nowhere and said by no line: a worker's link that comes
+    // back and dies in its first writes is the very case this is for.
+    #[tokio::test]
+    async fn what_waited_outlives_a_link_that_fails_as_it_opens() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let (waits, settled) = (recent(0, "SAK9FZ", 1), recent(0, "another", 2));
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(
+            &mut far_writing,
+            &[
+                message(&waits, "SAK9FZ"),
+                present("another"),
+                message(&settled, "another"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        // The next link's far end hears skiff's hello and is gone, so
+        // skiff's end fails as it writes what it opens with.
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening[..1]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Hello(_))).await;
+        drop((lines, far_writing));
+        let _ = skiff_end.await;
+
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+    }
+
+    // Our round on #830 (F26): what a link left waiting was looked at
+    // once, as the last of it came to its time, so one older than that
+    // was kept past its own time, by as long as the last came after
+    // it, and then said to have gone at its time.
+    #[tokio::test(start_paused = true)]
+    async fn each_that_waited_is_let_go_at_its_own_time_where_no_link_comes() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let message = |id: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "NOBODY", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (first, second) = (recent(0, "NOBODY", 1), recent(0, "NOBODY", 2));
+        let began = tokio::time::Instant::now();
+        let at = |secs: u64| {
+            tokio::time::advance((began + Duration::from_secs(secs)) - tokio::time::Instant::now())
+        };
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(&first),
+            ],
+        )
+        .await;
+        said_holding(&format!("said {first} as NOBODY")).await;
+        at(100).await;
+        says(&mut far_writing, &[message(&second)]).await;
+        said_holding(&format!("said {second} as NOBODY")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        let let_go = || {
+            let said = crate::lines::said();
+            let said = said.into_iter();
+            said.filter(|line| line.contains("and no link with it stood"))
+                .collect::<Vec<_>>()
+        };
+        at(waiting::WAITS_FOR.as_secs() + 5).await;
+        let line = said_holding("and no link with it stood").await;
+        assert!(
+            line.contains(&first) && !line.contains(&second),
+            "the first goes at its own time: {line}"
+        );
+        at(waiting::WAITS_FOR.as_secs() + 95).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(let_go().len(), 1, "the second went before its time");
+        at(waiting::WAITS_FOR.as_secs() + 105).await;
+        for _ in 0..100 {
+            if let_go().len() > 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let said = let_go();
+        assert!(
+            said.len() == 2 && said[1].contains(&second) && !said[1].contains(&first),
+            "the second goes at its own: {said:?}"
+        );
+    }
+
+    // Our round on #830 (F28, F29): each link here ended before the
+    // next began, so nothing showed a link that takes over taking up
+    // what waited with the one it replaced, which rests on the older
+    // keeping it before its claim goes. And a link of the worker's
+    // name that is no worker's took it up too, to keep it without the
+    // worker's label once a session of its answered to the name.
+    #[tokio::test(start_paused = true)]
+    async fn what_waited_is_taken_up_by_the_workers_link_that_takes_over_alone() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (waits, lost) = (recent(0, "SAK9FZ", 1), recent(0, "NOBODY", 2));
+        let settled = recent(0, "another", 3);
+        let (older, _older_reading, mut older_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut older_writing, &opening).await;
+        says(
+            &mut older_writing,
+            &[
+                message(&waits, "SAK9FZ"),
+                message(&lost, "NOBODY"),
+                present("another"),
+                message(&settled, "another"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+
+        // A newer link of the worker's while the older stands.
+        let (newer, newer_reading, mut newer_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut newer_writing, &opening).await;
+        says(&mut newer_writing, &[present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+        let ended = older.await.expect("the older link's end runs to its end");
+        assert!(
+            ended.is_err_and(|why| why.to_string().contains("took over")),
+            "the older link was taken over"
+        );
+        drop((newer_reading, newer_writing));
+        let _ = newer.await;
+
+        // One of the same name that is no worker's takes none up, so
+        // the other is let go at its time, said as never taken.
+        let (peer, peer_reading, mut peer_writing) = skiff_over(skiff.clone(), |as_is| as_is, None);
+        says(&mut peer_writing, &opening).await;
+        says(&mut peer_writing, &[present("nobody")]).await;
+        let nobody = |store: &Memory| store.presences().iter().any(|one| one.session == "nobody");
+        until(&skiff, nobody).await;
+        drop((peer_reading, peer_writing));
+        let _ = peer.await;
+        tokio::time::advance(waiting::WAITS_FOR + Duration::from_secs(5)).await;
+        let line = said_holding("and no link with it stood").await;
+        assert!(line.contains(&lost), "what no worker's link took: {line}");
+        assert!(skiff.message(&lost).is_none(), "a peer's link took it");
+        let taken_up = crate::lines::said();
+        let taken_up = taken_up.iter().filter(|line| line.contains("takes up"));
+        assert_eq!(
+            taken_up.count(),
+            1,
+            "what a link that is no worker's took up"
+        );
     }
 
     // Our round on #789 (F28): nothing let a waiting message go, so the
