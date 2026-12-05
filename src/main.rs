@@ -3657,7 +3657,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             detached,
             command,
         } => hold(realm, folder, detached, &command),
-        Tree::Attach(id) => attach_named(socket, realm, &held, &id),
+        Tree::Attach(id) => return attach_named(socket, realm, &held, &id),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
         Tree::ParkOwn => park_own(),
@@ -6672,10 +6672,13 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 /// Joins what `asked` names from this terminal: the session held in
 /// `held` by that id, as ever, one that ended there saying how; or,
 /// where no hold there has or had that id, the one session `asked`
-/// names as `cells` finds a cell, by becoming the words that join it
-/// ([`cell_joined_by`]), on whichever machine holds it, once it has
-/// said which session that is: a title is a peer's text, and what a
-/// name picked is seen before the terminal is its.
+/// names as `cells` finds a cell ([`cell_joined_by`]), on whichever
+/// machine holds it, once it has said which session that is and what
+/// of it is joined: a title is a peer's text, and what a name picked
+/// is seen before the terminal is its. One on the node's own machine
+/// is joined by this process, its hold or its pi host's conversation,
+/// and only one on another machine by becoming the words its node says
+/// join it, which the node builds.
 ///
 /// A word shaped as a hold's id names a hold alone, as ever, and is
 /// looked for in no cell's title: the words a node says join a hold
@@ -6683,7 +6686,7 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 /// keeps, so a session whose title held one would otherwise be joined
 /// in a gone hold's place, or its own without end. Only one word that
 /// is no path is looked for among the holds at all.
-fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Result<()> {
+fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Result<ExitCode> {
     if asked.trim().is_empty() {
         return Err(not_found(
             "attach takes a hold's id or a cell's name, and was given neither".to_owned(),
@@ -6694,17 +6697,28 @@ fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Res
         && (hold::socket(held, asked).exists()
             || !matches!(hold::outcome::read(held, asked), Ok(None)));
     if its_own || shaped_as_a_holds_id(asked) {
-        return attach(held, asked, Joining::Here);
+        return attach(held, asked, Joining::Here).map(|()| ExitCode::SUCCESS);
     }
     let joined = cell_joined_by(socket, realm, asked)?;
     tell!("mycelium: joining {}", joined.said);
-    join_started(&joined.words).map_err(|error| {
-        not_found(format!(
-            "{} is joined by `{}`, which didn't run: {error}",
-            joined.name,
-            joined.words.join(" ")
-        ))
-    })
+    let name = joined.name;
+    match joined.by {
+        By::Hold(id) => attach(held, &id, Joining::Here).map(|()| ExitCode::SUCCESS),
+        By::Host { host, conversation } => {
+            hosted_attach::host_of(realm, &host).map_err(|why| {
+                not_found(format!("{name} says a pi host that isn't joined: {why}"))
+            })?;
+            attach_hosted(realm, &host, &conversation)
+        }
+        By::Words(words) => join_started(&words)
+            .map(|()| ExitCode::SUCCESS)
+            .map_err(|error| {
+                not_found(format!(
+                    "{name} is joined by `{}`, which didn't run: {error}",
+                    words.join(" ")
+                ))
+            }),
+    }
 }
 
 /// Whether `asked` is shaped as the id a holder is given
@@ -6720,16 +6734,37 @@ fn shaped_as_a_holds_id(asked: &str) -> bool {
 struct Joined {
     /// Its cell's name.
     name: String,
-    /// Its name, title and machine, as said before it is joined.
+    /// Its name, title and machine, and the hold or conversation joined,
+    /// as said before it is joined.
     said: String,
-    /// The words that join it.
-    words: Vec<String>,
+    /// What joins it.
+    by: By,
 }
 
+/// What joins a session from a terminal here.
+enum By {
+    /// The hold of that id, on this machine.
+    Hold(String),
+    /// A conversation of a pi host on this machine.
+    Host {
+        /// The host's key.
+        host: String,
+        /// The conversation within it.
+        conversation: String,
+    },
+    /// The words its node built to join it on another machine.
+    Words(Vec<String>),
+}
+
+/// The most bytes of a node's answer of its sessions that are read:
+/// thousands of them, each with its presence whole.
+const SESSIONS_AT_MOST: u64 = 64 << 20;
+
 /// The one session `asked` names among the cells of the node at
-/// `socket`, and the words that join it ([`joining_words`]); or why
-/// nothing joins it: no cell or several go by it, it is no session, it
-/// isn't held, or no link reaches the machine that holds it.
+/// `socket`, and what joins it ([`joined_by`]); or why nothing joins
+/// it: no cell or several go by it, it is no session, it isn't held,
+/// no link reaches the machine that holds it, or its node didn't say
+/// its sessions or its machine whole in time.
 fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined> {
     use mycelium::networks::{self, Is};
     let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
@@ -6766,56 +6801,92 @@ fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined>
             )));
         }
     };
-    let sessions = Client::connect_within(socket, SWARM_WITHIN)?.ask(&Request::Sessions)?;
-    let Response::Sessions(sessions) = sessions.map_err(io::Error::other)? else {
-        return Err(io::Error::other(
-            "the node answered sessions with something else",
-        ));
+    let unread = |what: &str, why: String| {
+        not_found(format!(
+            "{name} is a session, but its node didn't say {what} to join it by: {why}"
+        ))
+    };
+    let asks = |request: &Request| {
+        Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST)?
+            .ask(request)?
+            .map_err(io::Error::other)
+    };
+    let sessions = match asks(&Request::Sessions) {
+        Ok(Response::Sessions(sessions)) => sessions,
+        Ok(_) => {
+            return Err(unread(
+                "its sessions",
+                "it answered something else".to_owned(),
+            ));
+        }
+        Err(error) => return Err(unread("its sessions", error.to_string())),
+    };
+    let here = match asks(&Request::Machine) {
+        Ok(Response::Machine(machine)) => machine.name,
+        Ok(_) => {
+            return Err(unread(
+                "its machine",
+                "it answered something else".to_owned(),
+            ));
+        }
+        Err(error) => return Err(unread("its machine", error.to_string())),
     };
     let Some(session) = sessions.into_iter().find(|each| each.id == *id) else {
         return Err(not_found(format!(
             "{name} went as it was read: `mycelium cells` lists what stands"
         )));
     };
-    let title = cell.title.as_deref().unwrap_or("untitled").escape_debug();
+    let title = cell.title.as_deref().unwrap_or("untitled");
+    let on = format!("{name} ({title}) on {}", session.machine);
+    // What of it is joined is its presence's word: said, so one that
+    // names another's hold or conversation is seen to.
+    let said = match (&session.held, &session.host, &session.conversation) {
+        (Some(held), _, _) => format!("{on}, held as {held}"),
+        (None, Some(host), Some(conversation)) => {
+            format!("{on}, in its pi host {host} as {conversation}")
+        }
+        _ => on,
+    };
     Ok(Joined {
         name: name.clone(),
-        said: format!("{name} ({title}) on {}", session.machine),
-        words: joining_words(realm, name, session)?,
+        said,
+        by: joined_by(&here, name, session)?,
     })
 }
 
-/// The words that join `session`, the cell `name`, from a terminal
-/// here: the ones its node says in `attach`, which it builds for a
-/// hold and for a pi host's conversation on another machine; or why
-/// none do. A session in a pi host on the node's own machine is given
-/// there the words its presence says view it, which are that session's
-/// own text and may be any at all, so those are never become: it is
-/// joined through its host in `realm`, by this program's own words.
-fn joining_words(
-    realm: &str,
-    name: &str,
-    session: mycelium::record::Session,
-) -> io::Result<Vec<String>> {
+/// What joins `session`, the cell `name`, from a terminal on `here`,
+/// its node's own machine; or why nothing does. The words its node
+/// says in `attach` are read only for a session on another machine,
+/// where the node builds every one of them. For one on `here` they are
+/// never read, whatever they say: a session in a pi host there is given
+/// the words its own presence says view it, which are that session's
+/// text and may be any at all, so one held here is joined by its hold
+/// and one in a pi host here by its host's conversation, by this
+/// process. Where it runs is the node's word, never the session's.
+fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::Result<By> {
     let machine = &session.machine;
-    let hosted = session.held.is_none();
-    let why = match (session.attach, &session.host, &session.conversation) {
-        (Some(words), Some(host), Some(conversation))
-            if hosted && mycelium::mesh::viewed_by(&session.presence).as_ref() == Some(&words) =>
-        {
-            return Ok(hosted_attach::attach_here(realm, host, conversation));
+    let local = machine == here;
+    let why = match (
+        session.held,
+        session.host,
+        session.conversation,
+        session.attach,
+    ) {
+        (Some(held), _, _, _) if local => return Ok(By::Hold(held)),
+        (None, Some(host), Some(conversation), _) if local => {
+            return Ok(By::Host { host, conversation });
         }
-        (Some(words), _, _) => return Ok(words),
-        (None, None, _) if hosted => {
+        (None, None, _, _) => {
             format!("{name} isn't held, so only its own window on {machine} joins it")
         }
-        (None, Some(_), None) if hosted => {
+        (None, Some(_), None, _) => {
             format!("{name} is in a pi host on {machine} that says no conversation to join it by")
         }
-        (None, Some(_), Some(_)) if hosted => {
+        (_, _, _, Some(words)) => return Ok(By::Words(words)),
+        (None, Some(_), Some(_), None) => {
             format!("{name} is in a pi host on {machine}, which no link of this node's reaches now")
         }
-        (None, _, _) => {
+        (Some(_), _, _, None) => {
             format!("{name} is held on {machine}, which no link of this node's reaches now")
         }
     };
