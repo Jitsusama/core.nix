@@ -20,13 +20,17 @@
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
 //!
-//! Where the best is a machine that costs money, the draw is among
-//! machines that cost money instead, tightest first: the one with the
-//! least headroom that still keeps [`KEEPS_WEIGHT`] of it, and those near
-//! it. Such a machine is paid for by being up, so filling one and leaving
-//! another to empty is what lets that other go. Where none keeps that
-//! much, the one with the most room takes the work, as among the person's
-//! own machines, which is the sign another is needed.
+//! Where the best and every machine near it cost money, the draw is
+//! among machines that cost money instead, tightest first: the one with
+//! the least headroom that still keeps [`KEEPS_WEIGHT`] of it, and those
+//! near it. Such a machine is paid for by being up, so filling one and
+//! leaving another to empty is what lets that other go. Only a machine
+//! with room of every kind is filled so: one that minds nothing, keeps
+//! [`KEEPS_PART`] of its memory and of its processors, and has taken
+//! fewer than [`PACKS_AT_ONCE`] starts its room doesn't yet show. Where
+//! none is, the one with the most room takes the work, as among the
+//! person's own machines, which is the sign another is needed. A machine
+//! of the person's own near the best keeps its share of the draw.
 //!
 //! Where no machine of the realm takes work, an offer may
 //! ([`to_make`]): each is judged by the facts its provider promises, the
@@ -530,10 +534,27 @@ pub const FILLING_WEIGHT: f64 = 0.25;
 
 /// How much headroom a machine that costs money still has when it is the
 /// tightest one taken: 1.0 of the 2.5 a whole room weighs, by judgement
-/// until kept placements say better. The share of placements that land
-/// past room is what moves it: up where the tightest machines fill past
-/// their room, down where machines stand mostly empty.
+/// until kept placements say better. It moves up where the machines
+/// filled go over a limit or saturate soon after, and down where
+/// machines stand mostly empty.
 pub const KEEPS_WEIGHT: f64 = 1.0;
+
+/// The least share of its memory, and of its processors, a machine that
+/// costs money has free when it is the tightest one taken: a quarter of
+/// each, by judgement. Headroom is one sum, so without this a machine
+/// with idle processors and free disk would be filled until no memory is
+/// left, and its queue says it is past its memory limit only under a
+/// fifth.
+pub const KEEPS_PART: f64 = 0.25;
+
+/// The most starts its room doesn't yet show that a machine that costs
+/// money may carry and still be the tightest one taken, so a burst moves
+/// on to the next tightest after this many: what a start costs a machine's
+/// headroom falls with its cores, and a room says what it took only
+/// [`A_START_SHOWS_AFTER`] on, so on a large machine the sum alone would
+/// let scores land unseen. It bounds one node's starts; each node counts
+/// its own.
+pub const PACKS_AT_ONCE: u32 = 4;
 
 /// What each part of a machine's room is worth to placing, and how near
 /// the best a machine may be and still be drawn: the one set of knobs a
@@ -684,16 +705,36 @@ pub fn headroom(
     heard: bool,
     weights: &Weights,
 ) -> f64 {
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a share needs no more precision than a double gives bytes"
-    )]
-    fn share(part: Option<u64>, whole: Option<u64>) -> f64 {
-        match (part, whole) {
-            (Some(part), Some(whole)) if whole > 0 => (part as f64 / whole as f64).clamp(0.0, 1.0),
-            _ => 0.0,
-        }
+    let (cpu, memory) = spare(machine, heard);
+    let disk = share(machine.disk_free, machine.disk);
+    let cores = machine
+        .declared
+        .as_ref()
+        .and_then(|declared| declared.cores)
+        .or(machine.cpu.cores)
+        .unwrap_or(1)
+        .max(1);
+    let running = weights.running.unwrap_or(weights.session);
+    let carried = (running * f64::from(load.sessions) + weights.session * f64::from(load.placed))
+        / f64::from(cores);
+    weights.cpu * cpu + weights.memory * memory + weights.disk * disk - carried - rather_not
+}
+
+/// The share `part` is of `whole`; none where either is unsaid.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a share needs no more precision than a double gives bytes"
+)]
+fn share(part: Option<u64>, whole: Option<u64>) -> f64 {
+    match (part, whole) {
+        (Some(part), Some(whole)) if whole > 0 => (part as f64 / whole as f64).clamp(0.0, 1.0),
+        _ => 0.0,
     }
+}
+
+/// The share of `machine`'s processors idle and of its memory available,
+/// as its room says where it was `heard` lately; none of either unheard.
+fn spare(machine: &Machine, heard: bool) -> (f64, f64) {
     let room = machine.room.as_ref().filter(|_| heard);
     let cpu = room.map_or(0.0, |room| {
         let pressed = room.pressure.cpu / 100.0;
@@ -708,18 +749,7 @@ pub fn headroom(
         }
     });
     let memory = share(room.map(|room| room.memory_available), machine.memory);
-    let disk = share(machine.disk_free, machine.disk);
-    let cores = machine
-        .declared
-        .as_ref()
-        .and_then(|declared| declared.cores)
-        .or(machine.cpu.cores)
-        .unwrap_or(1)
-        .max(1);
-    let running = weights.running.unwrap_or(weights.session);
-    let carried = (running * f64::from(load.sessions) + weights.session * f64::from(load.placed))
-        / f64::from(cores);
-    weights.cpu * cpu + weights.memory * memory + weights.disk * disk - carried - rather_not
+    (cpu, memory)
 }
 
 /// Whether `machine`'s room was said within [`ROOM_HEARD_WITHIN`] of `now`,
@@ -862,8 +892,10 @@ pub struct Judgement {
     pub preferred: usize,
     /// The room it had for more work, as [`headroom`] weighs it.
     pub headroom: f64,
-    /// The chance it was the one chosen: one in as many as were near the
-    /// best, and none for the rest.
+    /// The chance it was the one chosen: one in as many as the draw was
+    /// among, those near the best or, where machines that cost money are
+    /// filled tightest first, the tightest and those near it, and none
+    /// for the rest.
     pub chance: f64,
 }
 
@@ -1177,8 +1209,9 @@ fn place_at(
 }
 
 /// Decides where `work` would go among `machines` as of `now`, weighed by
-/// `weights`, choosing the best of those near it rather than at random, so
-/// replaying a kept placement says the same each time.
+/// `weights`, choosing the first of those the draw is among rather than
+/// at random, the best or the tightest, so replaying a kept placement
+/// says the same each time.
 #[must_use]
 pub fn decide_as(
     work: &Work,
@@ -1269,18 +1302,20 @@ fn decide_at(
                     && newness[at] == newness[first]
             })
             .collect();
+        let least = best.headroom - weights.near_best;
+        let near: Vec<usize> = alike
+            .iter()
+            .copied()
+            .take_while(|&at| judged[at].headroom >= least)
+            .collect();
+        // Only where every machine near the best costs money, so one of
+        // the person's own keeps the share of the draw it had.
         let packed = weights
             .keeps
-            .filter(|_| costs_money(&machines[first]))
+            .filter(|_| near.iter().all(|&at| costs_money(&machines[at])))
             .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
             .filter(|fits| !fits.is_empty());
-        packed.unwrap_or_else(|| {
-            let least = best.headroom - weights.near_best;
-            alike
-                .into_iter()
-                .take_while(|&at| judged[at].headroom >= least)
-                .collect()
-        })
+        packed.unwrap_or(near)
     });
     #[expect(clippy::cast_precision_loss, reason = "a realm's machines are few")]
     let chance = 1.0 / near.len().max(1) as f64;
@@ -1315,8 +1350,8 @@ fn costs_money(machine: &Machine) -> bool {
         .is_some_and(|declared| declared.costs_money)
 }
 
-/// Of `alike`, the machines that cost money, are heard and neither over
-/// nor saturated, and have `keeps` of headroom or more: the tightest and
+/// Of `alike`, the machines that cost money and have room of every kind
+/// ([`Judged::packs`]) with `keeps` of headroom or more: the tightest and
 /// those within `band` above it, tightest first, then by name. A machine
 /// that costs money is paid for by being up, so work fills the one with
 /// the least room that still keeps enough, and another is left to empty
@@ -1333,7 +1368,7 @@ fn tightest(
         .copied()
         .filter(|&at| {
             let one = &judged[at];
-            costs_money(&machines[at]) && tier(one) == 0 && one.headroom >= keeps
+            costs_money(&machines[at]) && one.packs() && one.headroom >= keeps
         })
         .collect();
     fits.sort_by(|&one, &other| {
@@ -1566,6 +1601,8 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         unheard: false,
         saturated: false,
         kept: Kept::Not,
+        scarcest: 0.0,
+        unshown: 0,
     }
 }
 
@@ -1689,6 +1726,27 @@ struct Judged {
     saturated: bool,
     /// Whether it is kept lively, so ranked after machines that aren't.
     kept: Kept,
+    /// The lesser of the share of its processors idle and of its memory
+    /// available, as its room said lately; none unheard.
+    scarcest: f64,
+    /// The starts placed on it that its room doesn't yet show.
+    unshown: u32,
+}
+
+impl Judged {
+    /// Whether it may be the tightest machine taken: heard and neither
+    /// over nor saturated, minding nothing, with [`KEEPS_PART`] of its
+    /// memory and of its processors free, and fewer than
+    /// [`PACKS_AT_ONCE`] starts its room doesn't yet show. Its headroom
+    /// is one sum, which idle processors and free disk alone lift past
+    /// what a machine keeps, and which each taint lowers as work would,
+    /// so neither may make a machine the one to fill.
+    fn packs(&self) -> bool {
+        tier(self) == 0
+            && self.rather_not.is_empty()
+            && self.scarcest >= KEEPS_PART
+            && self.unshown < PACKS_AT_ONCE
+    }
 }
 
 /// Why a machine kept lively to `lively` is past its ceiling, as `room`
@@ -1924,6 +1982,11 @@ fn judge(
         unheard: !lately,
         saturated,
         kept,
+        scarcest: {
+            let (cpu, memory) = spare(machine, lately);
+            cpu.min(memory)
+        },
+        unshown: load.placed,
     }
 }
 
@@ -4843,14 +4906,9 @@ pub(crate) mod tests {
     }
 
     /// Which of `machines` may take `work`, given the `kits` heard: each
-    /// with a chance of it, the one with the most room first, as weights
-    /// that keep none place, so only its kit moves a machine ahead.
+    /// with a chance of it, as the node places.
     fn among_kits(work: &Work, machines: &[Machine], kits: &Kits) -> Vec<String> {
         let kits = (&[][..], kits);
-        let by_room = Weights {
-            keeps: None,
-            ..Weights::STARTING
-        };
         let decision = decide_at(
             work,
             machines,
@@ -4858,7 +4916,7 @@ pub(crate) mod tests {
             kits,
             now(),
             &mut first,
-            &by_room,
+            &Weights::STARTING,
         );
         decision
             .judged
