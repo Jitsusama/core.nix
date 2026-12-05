@@ -706,6 +706,84 @@ const TAKEN_UP: &[u8] = b"taken\n";
 /// past them none more is begun on that link.
 const MOST_NAMED: usize = 1024;
 
+/// The most quests kept as ones the other end named on this link and
+/// names no longer ([`Exchange::unnamed`]): the ids are its word, so how
+/// many are kept has a bound. Past them the one stopped longest ago is
+/// kept no more, and is asked of as a quest it never named is, each ask
+/// lapsing unanswered: a Holds said before a stop comes within the
+/// outbox's drain of it, so the newest are the ones still to come.
+const MOST_UNNAMED: usize = 1024;
+
+/// What is kept of a quest the other end named on this link and names
+/// no longer ([`Unnamed`]).
+#[derive(Debug, Clone, Copy)]
+struct Stopped {
+    /// Which of the times the other end stopped naming quests this one
+    /// went with, counted from the first on this link.
+    stop: u64,
+    /// Whether the log was told that asks of it were let go.
+    told: bool,
+}
+
+/// The quests a Shares of the other end's named on a link and its last
+/// names no longer, at most [`MOST_UNNAMED`] ([`Exchange::unnamed`]).
+#[derive(Debug, Default)]
+struct Unnamed {
+    /// Each quest kept.
+    quests: BTreeMap<String, Stopped>,
+    /// How many times the other end stopped naming quests on the link.
+    stops: u64,
+    /// Whether more were stopped on the link than are kept.
+    full: bool,
+}
+
+impl Unnamed {
+    /// Whether `quest` is kept as named no longer.
+    fn holds(&self, quest: &str) -> bool {
+        self.quests.contains_key(quest)
+    }
+
+    /// Forgets each quest the other end names again, as `named`.
+    fn named(&mut self, named: &BTreeSet<String>) {
+        self.quests.retain(|quest, _| !named.contains(quest));
+    }
+
+    /// Keeps each of `stopped`, which the other end stopped naming
+    /// together, letting go the one stopped longest ago for each past
+    /// the bound, the first by id of those stopped together. Returns
+    /// whether this was the first on the link to reach the bound.
+    fn stopped(&mut self, stopped: Vec<String>) -> bool {
+        if stopped.is_empty() {
+            return false;
+        }
+        let was_full = self.full;
+        self.stops = self.stops.saturating_add(1);
+        let kept = Stopped {
+            stop: self.stops,
+            told: false,
+        };
+        for quest in stopped {
+            if self.quests.len() >= MOST_UNNAMED && !self.quests.contains_key(&quest) {
+                let oldest = self.quests.iter().min_by_key(|(_, kept)| kept.stop);
+                if let Some(oldest) = oldest.map(|(quest, _)| quest.clone()) {
+                    self.quests.remove(&oldest);
+                }
+                self.full = true;
+            }
+            self.quests.entry(quest).or_insert(kept);
+        }
+        self.full && !was_full
+    }
+
+    /// Whether the log is yet to be told that asks of `quest` were let
+    /// go, which this takes as told.
+    fn tells(&mut self, quest: &str) -> bool {
+        self.quests
+            .get_mut(quest)
+            .is_some_and(|kept| !std::mem::replace(&mut kept.told, true))
+    }
+}
+
 /// How long a quest a worker began stands, shared here still or not
 /// ([`MOST_BEGUN`]): a quest whose README says it ended is shared here no
 /// longer within a look, so without this a worker ending each it began
@@ -738,7 +816,8 @@ const STARTED: &str = ".started";
 /// The most gates' files a worker sent on one link that are kept until a
 /// look enters that it holds them ([`Exchange::sent_held`]): each look
 /// of a quest empties what it found of it, so this bounds what a worker
-/// keeps here by sending files a look can't find.
+/// keeps here by sending files a look can't find, or by saying it holds
+/// one that no look finds ([`Exchange::sent_before`]).
 const SENT_KEPT: usize = 64;
 
 /// The most a worker given a quest to write may write of its record in
@@ -971,12 +1050,17 @@ pub struct Exchange {
     /// beside it, so it is said once, and said to the worker once a
     /// carry names it ([`Self::withholds_large`]).
     too_large: BTreeMap<String, BTreeMap<String, Withheld>>,
+    /// The files of each quest that stay home from the other end, a
+    /// worker given the quest only to read ([`Self::leaves_home`]), so
+    /// the log says once how many do for as long as this link says the
+    /// quest so, and each is said once the quest is given it to write.
+    home: BTreeMap<String, Home>,
     /// The gates' files of each quest the other end, a worker, sent here
-    /// on this link, each with its hash, until a look finds one, and
-    /// enters that the worker holds it where it is as it was sent
-    /// ([`Self::sent_held`]): at most
-    /// [`SENT_KEPT`], one past them judged at the next link, when the
-    /// worker says what it holds again.
+    /// on this link, or says it holds of those it sent on one before
+    /// ([`Self::sent_before`]), each with its hash, until a look finds
+    /// one, and enters that the worker holds it where it is as it was
+    /// sent ([`Self::sent_held`]): at most [`SENT_KEPT`], one past them
+    /// judged when the worker says what it holds again.
     sent_here: BTreeMap<String, BTreeMap<String, String>>,
     /// The scratch files of each quest the other end, a worker, asked
     /// for by name on this link ([`Self::hear_name`]), which it is sent
@@ -1102,6 +1186,12 @@ pub struct Exchange {
     /// The quests of the other end's this link has said aren't taken up
     /// for a person's stop of them here, each said once a link.
     stopped_said: BTreeSet<String>,
+    /// The quests a Shares of the other end's named on this link and its
+    /// last names no longer, at most [`MOST_UNNAMED`]. Only of these is
+    /// a Holds asked of nothing ([`Self::hear_unnamed`]): one it has yet
+    /// to name may be a quest it has just taken up, which it answers
+    /// for.
+    unnamed: Unnamed,
     /// What the other end said it holds of each refused quest, heard again
     /// once it is taken up ([`Self::hear_refused_holds`]): a Holds heard
     /// while it was refused passed over what wasn't taken up, and isn't
@@ -1371,6 +1461,7 @@ impl Exchange {
             pieces,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
+            home: BTreeMap::new(),
             sent_here: BTreeMap::new(),
             by_name: BTreeMap::new(),
             named_refused: 0,
@@ -1401,6 +1492,7 @@ impl Exchange {
             refused: BTreeSet::new(),
             stopped_holds: BTreeMap::new(),
             stopped_said: BTreeSet::new(),
+            unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             above_again: true,
             named: BTreeSet::new(),
@@ -2318,9 +2410,8 @@ impl Exchange {
                 if gate::kind(key) == "outbox" {
                     self.outbox_failed.remove(&asked);
                     self.outbox_hashes.insert(asked, hash.to_owned());
-                } else if self.sent_here.values().map(BTreeMap::len).sum::<usize>() < SENT_KEPT {
-                    let sent = self.sent_here.entry(id.to_owned()).or_default();
-                    sent.insert(key.to_owned(), hash.to_owned());
+                } else {
+                    self.keep_sent(id, key, hash);
                 }
                 said!(
                     "{}: took {key} of {id} from {}, a worker",
@@ -2329,6 +2420,57 @@ impl Exchange {
                 );
             }
             Err(why) => self.gate_refused(id, key, why),
+        }
+    }
+
+    /// Keeps that the other end, a worker, holds the gate's file `key`
+    /// of quest `id` at `hash` for the look that finds it
+    /// ([`Self::sent_held`]), where fewer than [`SENT_KEPT`] are kept.
+    fn keep_sent(&mut self, id: &str, key: &str, hash: &str) {
+        if self.sent_here.values().map(BTreeMap::len).sum::<usize>() < SENT_KEPT {
+            let sent = self.sent_here.entry(id.to_owned()).or_default();
+            sent.insert(key.to_owned(), hash.to_owned());
+        }
+    }
+
+    /// Keeps each gate's file of quest `id` that the worker says, in
+    /// `files`, it holds, which is one a worker sends ([`gate::sent`]),
+    /// is a file here, and is not yet held by the worker so in
+    /// `ledger`, with those it sent on this link ([`Self::keep_sent`]).
+    /// A word under what is no hash is kept for none, nor one `ledger`
+    /// holds the file under another hash than: a gate's file here is
+    /// never written over, so no look would come to enter it, and it
+    /// would keep its place of the [`SENT_KEPT`] for the link's life.
+    /// One taken on a link that ended before a look found it is known
+    /// held by the worker only by this word: the ledger keeps none of it
+    /// while it holds no such file, and no look says the file once it
+    /// does, so the worker's wait for it to be held here would end only
+    /// at the link after this.
+    fn sent_before(&mut self, id: &str, ledger: &Ledger, files: &BTreeMap<String, State>) {
+        let scratch = self.places.scratch.join(id);
+        let here = |key: &str| {
+            let at = key
+                .strip_prefix("scratch/")
+                .map(|within| scratch.join(within));
+            at.and_then(|at| fs::symlink_metadata(at).ok())
+                .is_some_and(|found| found.is_file())
+        };
+        let entered = ledger.read.get(&self.other);
+        let owed: Vec<(&String, &String)> = files
+            .iter()
+            .filter_map(|(key, state)| Some((key, state.hash.as_ref()?)))
+            .filter(|(_, hash)| is_hash(hash))
+            .filter(|(key, _)| gate::kind(key) != "outbox" && gate::sent(key).is_ok())
+            .filter(|(key, hash)| {
+                let held = entered.and_then(|read| read.get(*key));
+                let ours = ledger.files.get(*key).and_then(|ours| ours.hash.as_ref());
+                held.and_then(|held| held.hash.as_ref()) != Some(*hash)
+                    && ours.is_none_or(|ours| ours == *hash)
+                    && here(key)
+            })
+            .collect();
+        for (key, hash) in owed {
+            self.keep_sent(id, key, hash);
         }
     }
 
@@ -2364,7 +2506,9 @@ impl Exchange {
     /// Keeps what this end's worker said it holds of `id`, a quest it was
     /// given, apart from what the ledger takes ([`Ledger::read`]), as word
     /// that the quest reached it: nothing of it is taken but the gates'
-    /// and outbox's files asked for ([`Self::gates_wanted`]). A quest this machine no
+    /// and outbox's files asked for ([`Self::gates_wanted`]), and a
+    /// gate's file it sent on a link before is said held at the next
+    /// look ([`Self::sent_before`]). A quest this machine no
     /// longer shares is left unshared: holding a ledger makes one, and
     /// keeping it would share the quest again.
     ///
@@ -2380,6 +2524,7 @@ impl Exchange {
         if self.writes(id) {
             self.hold_journey(id, &held.ledger, &files);
         }
+        self.sent_before(id, &held.ledger, &files);
         if held.ledger.read_by(&self.other, files) {
             held.keep()?;
         }
@@ -3310,6 +3455,10 @@ impl Exchange {
         }
         says.extend(holds);
         says.append(&mut self.owed);
+        // What stayed home is forgotten with a quest said no longer, and
+        // once this look said it to a worker given the quest to write.
+        self.home
+            .retain(|id, home| !home.said && shares.contains_key(id));
         self.told = shares;
         self.whole = whole;
         self.passed_over = passed_over;
@@ -3381,6 +3530,16 @@ impl Exchange {
                 .get(key)
                 .is_some_and(|entry| entry.hash.is_some())
         });
+        // What stayed home from a worker given the quest only to read
+        // is said once it is given the quest to write.
+        // They are let go only once the look that says them stands
+        // ([`Self::look_quests`]), so a look that fails says them again.
+        let reads = self.worker && !self.writes(id);
+        let given = self.home.get_mut(id).filter(|_| !reads).map(|home| {
+            home.said = true;
+            home.keys.clone()
+        });
+        let given = given.unwrap_or_default();
         let states: BTreeMap<String, State> = match changed {
             None => ledger.states(),
             Some(changed) => {
@@ -3404,22 +3563,145 @@ impl Exchange {
                     .iter()
                     .chain(again)
                     .chain(&marked)
+                    .chain(&given)
                     .filter_map(|key| Some((key.clone(), ledger.files.get(key)?.state())))
                     .collect()
             }
         };
         self.too_large.insert(id.to_owned(), large);
         let worker = self.worker;
-        states
+        let said = states
             .into_iter()
             .filter(|(key, _)| shared_of(key).is_some_and(|shared| carried.carries(&shared)))
             .filter(|(key, _)| !worker || !gate::withheld(key))
+            .collect();
+        // What stays home from a reader is judged first, so the log
+        // says of none of it that it is withheld for its size, or no
+        // longer withheld, while it stays home all the same.
+        let said = if reads {
+            self.leaves_home(id, carried, ledger, said)
+        } else {
+            said
+        };
+        said.into_iter()
             .filter(|(key, _)| !self.withholds_large(id, carried, ledger, key))
             .collect()
     }
 
+    /// Whether file `key` of quest `id` stays home from the other end, a
+    /// worker given the quest only to read, as one such a worker has no
+    /// use for ([`home_from_a_reader`]): anything of the quest's
+    /// handover, and an attachment past [`READER_LARGEST`]. Three are
+    /// sent it all the same: a gate's or a lend's result, since its ask
+    /// waits on it; one it asked for by name ([`Self::hear_name`]); and
+    /// one it said it holds as this end does, as it does the request
+    /// and the bundle of a gate it asked, which it is told is held here
+    /// as any other.
+    fn stays_home(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        home_from_a_reader(quest, ledger, key)
+            && !gate::is_result(key)
+            && !self
+                .by_name
+                .get(id)
+                .is_some_and(|named| named.contains(key))
+            && !holds_as_here(ledger, &self.other, key)
+    }
+
+    /// Whether file `key` of quest `id` is sent the other end for no
+    /// ask: one withheld for its size ([`Self::withheld_for_size`]) or
+    /// that stays home from a worker given the quest only to read
+    /// ([`Self::stays_home`]).
+    fn unsent(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        self.withheld_for_size(id, quest, ledger, key)
+            || self.worker && !self.writes(id) && self.stays_home(id, quest, ledger, key)
+    }
+
+    /// Keeps file `key` of quest `id`, asked for and sent nothing, with
+    /// what stays home from a worker given the quest only to read
+    /// ([`Self::stays_home`]), where it is one of those and stands. No
+    /// look need have left it home: one said the worker while it wrote
+    /// the quest, or before it grew past the bound, no look since
+    /// found changed. The worker asks again only for what it is said
+    /// again: given the quest to write, it is said this one with the
+    /// rest. The log says the first such ask of a quest on this link,
+    /// and none after it until what stays home is kept no longer, a
+    /// look having said it so or said the quest to the worker no more
+    /// ([`Self::look_quests`]), so whoever wonders why the worker's
+    /// asks go unanswered can see.
+    fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
+        let stands = |entry: &Entry| entry.hash.is_some();
+        if self.worker
+            && !self.writes(id)
+            && ledger.files.get(key).is_some_and(stands)
+            && self.stays_home(id, quest, ledger, key)
+        {
+            let kept = self.home.entry(id.to_owned()).or_default();
+            kept.keys.insert(key.to_owned());
+            if !std::mem::replace(&mut kept.asked, true) {
+                said!(
+                    "{} of {}, asked for by {}, a worker given the quest only to read, \
+                     is not sent it, nor is any other it asks for that stays home from \
+                     a reader, of which no more is said: given the quest to write, it \
+                     is said each",
+                    crate::declared::controls_escaped(key),
+                    crate::declared::controls_escaped(id),
+                    self.other,
+                );
+            }
+        }
+    }
+
+    /// What is left of `said`, the files of quest `id` about to be said
+    /// to a worker given it only to read, without those that stay home
+    /// from it ([`Self::stays_home`]). One deleted here is said all the
+    /// same, as a deletion sends nothing. The log says how many stay
+    /// and their bytes at the first look that leaves one home, and of
+    /// those that join them nothing, for as long as this link says the
+    /// quest so, so a seat that lacks one can see why.
+    fn leaves_home(
+        &mut self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        said: BTreeMap<String, State>,
+    ) -> BTreeMap<String, State> {
+        let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) =
+            said.into_iter().partition(|(key, state)| {
+                state.hash.is_some() && self.stays_home(id, quest, ledger, key)
+            });
+        // Given to write and taken back before a look stood, they stay
+        // home again.
+        if let Some(kept) = self.home.get_mut(id) {
+            kept.said = false;
+        }
+        if home.is_empty() {
+            return said;
+        }
+        let kept = self.home.entry(id.to_owned()).or_default();
+        kept.keys.extend(home.keys().cloned());
+        if !std::mem::replace(&mut kept.logged, true) {
+            let length = |key: &String| {
+                let seen = ledger.files.get(key).and_then(|entry| entry.seen);
+                let seen = seen.or_else(|| quest.seen_of(&shared_of(key)?).ok().flatten());
+                seen.map(|seen| seen.len)
+            };
+            said!(
+                "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
+                 it only to read, as does each that joins them, unsaid: its handover, and \
+                 each attachment of over {READER_LARGEST} bytes; given it to write, it is \
+                 said them as any worker is",
+                home.len(),
+                crate::declared::controls_escaped(id),
+                home.keys().filter_map(length).sum::<u64>(),
+                self.other,
+            );
+        }
+        said
+    }
+
     /// Enters in quest `id`'s ledger that the other end, a worker, holds
-    /// each gate's file it sent here on this link ([`Self::gate_whole`])
+    /// each gate's file it sent here, on this link ([`Self::gate_whole`])
+    /// or one before ([`Self::sent_before`]),
     /// that `ledger` holds now as it was sent, naming each in `changed`
     /// so it is said held, and answering the ledger as it is kept. The
     /// worker's word that it holds one came before this machine held the
@@ -3780,7 +4062,9 @@ impl Exchange {
                 ended,
                 above,
             } => {
-                self.theirs = Some(self.taken_of(quests, scratch, clones, ended, above));
+                let theirs = self.taken_of(quests, scratch, clones, ended, above);
+                self.unname(&theirs);
+                self.theirs = Some(theirs);
                 self.drop_unnamed();
                 self.take_up_theirs();
                 Ok(std::mem::take(&mut self.owed))
@@ -3831,6 +4115,14 @@ impl Exchange {
                 quest, file, body, ..
             } if self.worker && !self.worker_sends(&quest, &file, sent_len(body.as_deref())) => {
                 Ok(Vec::new())
+            }
+            // A Shares may come ahead of another quest's shares said
+            // before it, as a carry sends it, so this Holds may be of a
+            // quest the other end has since stopped naming. A worker's
+            // Holds of a quest it is served never comes this far: it is
+            // answered above ([`Self::heard_of_gate`]).
+            Say::Holds { quest, files } if self.unnamed.holds(&quest) => {
+                Ok(self.hear_unnamed(&quest, &files))
             }
             Say::Holds { quest, files } => Ok(self.hear_holds(quest, files)),
             Say::Want { quest, file, at } => self.want(&quest, &file, at),
@@ -3931,6 +4223,13 @@ impl Exchange {
         if brought && let Err(error) = self.take_up_scratch(id) {
             self.refuse_holding(id, &error, files.clone());
         }
+        self.hear_held(id, files).map(Some)
+    }
+
+    /// Hears what the other end holds of quest `id`, taken up or shared
+    /// here already, and returns what this end asks for of it. One
+    /// stopped meanwhile is heard of nothing: this begins no share.
+    fn hear_held(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<Vec<Say>> {
         let wants = self.held(id, files.clone())?;
         let heard = self.places.ledgers().hold_shared(id).and_then(|held| {
             // Stopped since it was taken up, as another link may stop
@@ -3951,7 +4250,7 @@ impl Exchange {
             self.unask(id, &wants);
             return Err(error);
         }
-        Ok(Some(wants))
+        Ok(wants)
     }
 
     /// Starts sharing `id` as the other end does, if this end doesn't yet,
@@ -3974,9 +4273,7 @@ impl Exchange {
             return Ok(true);
         }
         if ledgers.shares(id) {
-            // One whose ledger a person's stop left takes nothing more:
-            // the next look ends it ([`Ledgers::end_stopped`]).
-            return Ok(!ledgers.unshared(id) || ledgers.look(id)?.above);
+            return self.takes_shared(id);
         }
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
@@ -4023,6 +4320,15 @@ impl Exchange {
         held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
         held.keep()?;
         Ok(true)
+    }
+
+    /// Whether quest `id`, shared here, takes what the other end holds of
+    /// it. One whose ledger a person's stop left takes nothing more, but
+    /// as a quest above others: the next look ends it
+    /// ([`Ledgers::end_stopped`]).
+    fn takes_shared(&self, id: &str) -> io::Result<bool> {
+        let ledgers = self.places.ledgers();
+        Ok(!ledgers.unshared(id) || ledgers.look(id)?.above)
     }
 
     /// Says, once a link, that quest `id` of the other end's isn't taken
@@ -4114,6 +4420,100 @@ impl Exchange {
             }
         }
         wants
+    }
+
+    /// Keeps which quests the other end stops naming as `theirs`, what
+    /// it now says it shares, takes the place of what it said last, and
+    /// forgets each it names again. Only an id that is a quest's is
+    /// kept, since no other is heard of as one, and past
+    /// [`MOST_UNNAMED`] the one stopped longest ago is kept no more,
+    /// which the log is told once a link.
+    fn unname(&mut self, theirs: &Theirs) {
+        self.unnamed.named(&theirs.written);
+        let Some(last) = &self.theirs else {
+            return;
+        };
+        let stopped = last
+            .written
+            .difference(&theirs.written)
+            .filter(|quest| is_quest(quest))
+            .cloned()
+            .collect();
+        if self.unnamed.stopped(stopped) {
+            said!(
+                "{} has stopped naming more than {MOST_UNNAMED} quests on this link, so \
+                 those it stopped longest ago are kept no more: what it said it holds of \
+                 one before it stopped is asked of it, and each ask lapses unanswered",
+                self.other
+            );
+        }
+    }
+
+    /// Hears a Holds of `quest`, which the other end named on this link
+    /// and names no longer, returning what this end says back. It is
+    /// heard as it would have been in its turn, where this end still
+    /// shares the quest, and what it leaves asked of that quest is let
+    /// go, as the Shares that stopped naming the quest let go the rest:
+    /// the other end answers no ask of a quest it doesn't share, so each
+    /// would lapse and be waited on while the link stands. What is asked
+    /// of any other quest stands, one the other end has yet to name
+    /// among them. The log is told once, until the quest is named
+    /// again, that asks of it were let go. Where this end shares the
+    /// quest no longer either, the Holds is let be: heard, it would take
+    /// the quest up as one of this end's own, to wait on a copy nothing
+    /// asks for, so this never takes a quest up, and one stopped here as
+    /// this is heard is heard of nothing. One that can't be taken whole
+    /// is said, with how much it named and how much of that was deleted
+    /// there, and not kept: the other end says none of it again, so a
+    /// deletion among what wasn't taken stays undone here.
+    fn hear_unnamed(&mut self, quest: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
+        // The id is a peer's word, held to a quest's as an ask's is.
+        if !is_quest(quest) || !self.places.ledgers().shares(quest) {
+            return Vec::new();
+        }
+        let heard = match self.takes_shared(quest) {
+            Ok(true) => self.hear_held(quest, files),
+            Ok(false) => Ok(Vec::new()),
+            Err(error) => Err(error),
+        };
+        let unasked = self.asked_of(quest) > 0 || self.to_want.contains_key(quest);
+        self.drop_one_unnamed(quest);
+        let mut says = match heard {
+            Ok(says) => says,
+            Err(error) => {
+                let deleted = files.values().filter(|state| state.hash.is_none()).count();
+                said!(
+                    "what {} held of {quest} as it stopped sharing it isn't taken whole \
+                     here: {error}; it named {}, {deleted} of them deleted there, and what \
+                     wasn't taken is let be, since it shares the quest no longer",
+                    self.other,
+                    files.len()
+                );
+                return Vec::new();
+            }
+        };
+        says.retain(|say| !matches!(say, Say::Want { .. }));
+        if unasked && self.unnamed.tells(quest) {
+            said!(
+                "{} shares {quest} no longer, so what it said it holds of it before isn't \
+                 asked of it",
+                self.other
+            );
+        }
+        says
+    }
+
+    /// Forgets what the other end held of `quest`, which it names no
+    /// longer, and lets go what is asked of it, as
+    /// [`Self::drop_unnamed`] does of each as a Shares is heard, and
+    /// leaves every other quest's as it is.
+    fn drop_one_unnamed(&mut self, quest: &str) {
+        self.held_back.remove(quest);
+        self.refused.remove(quest);
+        self.refused_holds.remove(quest);
+        self.stopped_holds.remove(quest);
+        self.owed.retain(|say| say.quest() != Some(quest));
+        self.asks_none(quest);
     }
 
     /// Forgets what the other end held of each quest it no longer names,
@@ -4786,8 +5186,10 @@ impl Exchange {
             return Ok(Vec::new());
         }
         // A worker is sent no large scratch file no carry names, asked
-        // for or not, so one that grew since it was said stops crossing.
-        if self.withheld_for_size(id, &quest, &held.ledger, key) {
+        // for or not, so one that grew since it was said stops crossing,
+        // and one given the quest only to read none that stays home.
+        if self.unsent(id, &quest, &held.ledger, key) {
+            self.asked_at_home(id, &quest, &held.ledger, key);
             return Ok(Vec::new());
         }
         // A worker is sent one over the largest it may send home in
@@ -6048,6 +6450,22 @@ fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
         .fold(0, |as_of: u128, seen| {
             as_of.wrapping_mul(PLACE).wrapping_add(seen.modified)
         })
+}
+
+/// What a link holds of the files of a quest that stay home from a
+/// worker given it only to read.
+#[derive(Default)]
+struct Home {
+    /// Their keys.
+    keys: BTreeSet<String>,
+    /// Whether a look said them, the quest given to write since: they
+    /// are let go once that look stands.
+    said: bool,
+    /// Whether the log said that some stay home, which it says once.
+    logged: bool,
+    /// Whether the log said that the worker asked for one, which it
+    /// says once.
+    asked: bool,
 }
 
 /// What a link holds of a scratch file it withholds from a worker for
@@ -9342,6 +9760,463 @@ mod tests {
         assert!(asked(&later).is_empty(), "nor asked: {later:?}");
     }
 
+    /// A carry sends a Shares ahead of another quest's shares said before
+    /// it, so the Shares that stops naming a quest may come before the
+    /// file and the Holds said of that quest earlier. Each is taken as it
+    /// would have been in its turn, but nothing the Holds names is asked:
+    /// the other end answers no ask of a quest it doesn't share, so each
+    /// would lapse and be waited on for as long as the link stood. What
+    /// is asked of a quest still named stands, and so does every ask of
+    /// a quest the other end has yet to name.
+    #[test]
+    fn what_is_heard_of_a_quest_no_longer_named_lands_its_file_and_asks_nothing() {
+        // Sorted after QUEST, and named by skiff throughout.
+        let other = "QEST-20261026-IZH11J";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (mut near, mut far, earlier, shares) = said_ahead_of_a_stop(&skiff, &kestrel, other);
+
+        // The Shares goes ahead of the two said before it.
+        let before = crate::lines::said().len();
+        for say in shares.clone() {
+            far.hear(say)
+                .expect("kestrel hears skiff share the other alone");
+        }
+        let holds = earlier[1].clone();
+        let mut said = Vec::new();
+        for say in earlier {
+            said.extend(far.hear(say).expect("kestrel hears what was said earlier"));
+        }
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared, and changed\n"),
+            "the file said before the Shares still lands"
+        );
+        assert_eq!(
+            kestrel.read("attachments/old.md"),
+            None,
+            "and the deletion said before it is taken"
+        );
+        assert!(
+            said.iter().any(|say| matches!(
+                say,
+                Say::Holds { quest, files } if quest == QUEST
+                    && files
+                        .get("record/attachments/old.md")
+                        .is_some_and(|state| state.hash.is_none())
+            )),
+            "which skiff is told: {said:?}"
+        );
+        assert!(
+            asked(&said).is_empty(),
+            "none of the new notes is asked: {said:?}"
+        );
+        assert_eq!(
+            far.waited_on(),
+            BTreeSet::from([(other, "record/README.md")]),
+            "nor waited on, while the ask of the quest still named stands"
+        );
+        let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            asked(&later).iter().all(|(quest, _)| *quest != QUEST),
+            "nor asked later: {later:?}"
+        );
+
+        // The log is told once what was let go, however often the quest
+        // is heard of after.
+        let again = far.hear(holds.clone()).expect("kestrel hears it again");
+        assert!(asked(&again).is_empty(), "nor asked as it is heard again");
+        let let_go: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("isn't asked of it"))
+            .cloned()
+            .collect();
+        assert!(
+            matches!(&let_go[..], [line] if line.contains("skiff") && line.contains(QUEST)),
+            "the log is told once that asks were let go: {let_go:?}"
+        );
+
+        yet_to_be_named_is_asked_of(&kestrel, &skiff, shares, holds);
+        named_again_is_asked_of(&skiff, &mut near, &mut far);
+    }
+
+    /// Skiff and kestrel sharing two quests, and what skiff says as it
+    /// stops sharing the first: both READMEs change and kestrel asks for
+    /// each, but skiff hears the first ask alone, so that file waits to
+    /// go and the ask of `other` is still out. Behind the file skiff says
+    /// a note is deleted and more written than are asked at once, and
+    /// then that it shares `other` alone. Returns each end of the link,
+    /// the file and the Holds said earlier, and the Shares said last.
+    fn said_ahead_of_a_stop(
+        skiff: &Machine,
+        kestrel: &Machine,
+        other: &str,
+    ) -> (Exchange, Exchange, Vec<Say>, Vec<Say>) {
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("attachments/old.md", "an old note\n");
+        share(skiff, QUEST);
+        put(
+            &skiff.places.quests,
+            &format!("{other}/README.md"),
+            "# Other\n",
+        );
+        share(skiff, other);
+        let (mut near, mut far) = (skiff.exchange(kestrel), kestrel.exchange(skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("attachments/old.md").as_deref(),
+            Some("an old note\n"),
+            "kestrel holds the quest as skiff does"
+        );
+
+        skiff.write("README.md", "# Shared, and changed\n");
+        put(
+            &skiff.places.quests,
+            &format!("{other}/README.md"),
+            "# Other, and changed\n",
+        );
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, "record/README.md"), (other, "record/README.md")],
+            "kestrel asks for both"
+        );
+        let mut earlier = Vec::new();
+        for want in wants {
+            if want.quest() == Some(QUEST) {
+                earlier.extend(near.hear(want).expect("skiff hears"));
+            }
+        }
+        assert!(
+            matches!(earlier[..], [Say::File { .. }]),
+            "skiff sends the README: {earlier:?}"
+        );
+        let old = skiff.places.quests.join(QUEST).join("attachments/old.md");
+        fs::remove_file(old).expect("removed");
+        for note in 0..=ASKED_AT_ONCE {
+            skiff.write(&format!("attachments/new-{note}.md"), "a new note\n");
+        }
+        near.watch.hear_anything();
+        earlier.extend(near.look().expect("skiff looks again"));
+        assert!(
+            matches!(&earlier[..], [_, Say::Holds { files, .. }] if files.len() == ASKED_AT_ONCE + 2),
+            "and says what it holds of the notes: {earlier:?}"
+        );
+        skiff.places.ledgers().stop(QUEST).expect("stopped");
+        let shares = near.look().expect("skiff looks once more");
+        assert!(
+            matches!(&shares[..], [Say::Shares { quests, .. }] if *quests == [other]),
+            "then that it shares the other quest alone: {shares:?}"
+        );
+        (near, far, earlier, shares)
+    }
+
+    /// An end no Shares has reached asks of `holds` as ever, and so does
+    /// one whose only Shares, `shares`, named another quest: an end holds
+    /// a quest it has just taken up before it next says what it shares.
+    fn yet_to_be_named_is_asked_of(
+        kestrel: &Machine,
+        skiff: &Machine,
+        shares: Vec<Say>,
+        holds: Say,
+    ) {
+        let mut unheard = kestrel.exchange(skiff);
+        let said = unheard.hear(holds.clone()).expect("kestrel hears it alone");
+        assert_eq!(
+            asked(&said).len(),
+            ASKED_AT_ONCE,
+            "a Holds heard before any Shares is asked of: {said:?}"
+        );
+        let mut unnamed = kestrel.exchange(skiff);
+        for say in shares {
+            unnamed
+                .hear(say)
+                .expect("kestrel hears the other quest named");
+        }
+        let said = unnamed.hear(holds).expect("kestrel hears it after");
+        assert_eq!(
+            asked(&said).len(),
+            ASKED_AT_ONCE,
+            "as is one of a quest no Shares has named yet: {said:?}"
+        );
+    }
+
+    /// Named again by skiff, the quest is asked of as ever.
+    fn named_again_is_asked_of(skiff: &Machine, near: &mut Exchange, far: &mut Exchange) {
+        skiff.places.ledgers().lift_stop(QUEST).expect("lifted");
+        share(skiff, QUEST);
+        near.watch.hear_anything();
+        let mut anew = Vec::new();
+        for say in near.look().expect("skiff looks, sharing it again") {
+            anew.extend(far.hear(say).expect("kestrel hears it shared again"));
+        }
+        assert_eq!(
+            asked(&anew)
+                .iter()
+                .filter(|(quest, _)| *quest == QUEST)
+                .count(),
+            ASKED_AT_ONCE,
+            "a quest named again is asked of: {anew:?}"
+        );
+    }
+
+    /// What skiff says it holds of the quest, a note deleted and one
+    /// written, said before it stops sharing the quest, and kestrel's
+    /// end of the link having heard the Shares that names it no longer.
+    fn stopped_ahead_of_its_holds(skiff: &Machine, kestrel: &Machine) -> (Exchange, Vec<Say>) {
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("attachments/old.md", "an old note\n");
+        share(skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(kestrel), kestrel.exchange(skiff));
+        talk(&mut near, &mut far);
+        let old = skiff.places.quests.join(QUEST).join("attachments/old.md");
+        fs::remove_file(old).expect("removed");
+        skiff.write("attachments/new.md", "a new note\n");
+        near.watch.hear_anything();
+        let holds = near.look().expect("skiff looks");
+        assert!(
+            matches!(&holds[..], [Say::Holds { files, .. }] if files.len() == 2),
+            "skiff says what it holds of the two notes: {holds:?}"
+        );
+        skiff.places.ledgers().stop(QUEST).expect("stopped");
+        for say in near.look().expect("skiff looks again") {
+            far.hear(say).expect("kestrel hears skiff share nothing");
+        }
+        (far, holds)
+    }
+
+    /// The late Holds of a quest the other end names no longer is no
+    /// word to take the quest up by. Where this end has stopped sharing
+    /// it too, the quest isn't shared here again as one of this end's
+    /// own, its record waiting to move aside for a copy never asked for.
+    #[test]
+    fn a_late_holds_of_a_quest_shared_at_neither_end_takes_nothing_up() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (mut far, holds) = stopped_ahead_of_its_holds(&skiff, &kestrel);
+        // Kestrel stops sharing it as a machine does, with no person's
+        // mark to refuse it by.
+        kestrel.places.ledgers().end(QUEST).expect("ended");
+
+        let mut said = Vec::new();
+        for say in holds {
+            said.extend(far.hear(say).expect("kestrel hears what was said earlier"));
+        }
+        assert!(said.is_empty(), "nothing is said back: {said:?}");
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "the quest isn't shared here again"
+        );
+        assert_eq!(
+            kestrel.read("attachments/old.md").as_deref(),
+            Some("an old note\n"),
+            "and no path that takes nothing up deletes its files"
+        );
+        assert_eq!(far.waiting(), 0, "nor is any waited on");
+    }
+
+    /// A late Holds that can't be taken is said to the log as lost, not
+    /// as tried again: the quest is named no longer, so nothing is kept
+    /// of it for a retry and none is made.
+    #[test]
+    fn a_late_holds_that_cant_be_taken_is_said_and_never_tried_again() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (mut far, holds) = stopped_ahead_of_its_holds(&skiff, &kestrel);
+        // A folder in the deleted note's place can't be read as a file.
+        let note = kestrel.places.quests.join(QUEST).join("attachments/old.md");
+        fs::remove_file(&note).expect("removed");
+        fs::create_dir(&note).expect("made");
+
+        let before = crate::lines::said().len();
+        let mut said = Vec::new();
+        for say in holds {
+            said.extend(far.hear(say).expect("kestrel hears what was said earlier"));
+        }
+        assert!(asked(&said).is_empty(), "nothing is asked: {said:?}");
+        assert!(
+            !far.refused.contains(QUEST) && far.refused_holds.is_empty(),
+            "nothing is kept to take up again"
+        );
+        assert_eq!(far.waiting(), 0, "nor is any waited on");
+        let lines = crate::lines::said()[before..].to_vec();
+        let lost: Vec<&String> = lines
+            .iter()
+            .filter(|line| line.contains("isn't taken"))
+            .collect();
+        assert!(
+            matches!(&lost[..], [line] if line.contains("skiff") && line.contains(QUEST)),
+            "the log says what skiff held isn't taken: {lines:?}"
+        );
+        assert!(
+            lost[0].contains("it named 2, 1 of them deleted there"),
+            "saying how much it named and how much of that was deleted: {lost:?}"
+        );
+        assert!(
+            lines.iter().all(|line| !line.contains("tried again")),
+            "and promises no retry: {lines:?}"
+        );
+        assert!(
+            lines.iter().all(|line| !line.contains("isn't asked of it")),
+            "nor says a second time that nothing is asked: {lines:?}"
+        );
+    }
+
+    /// The late Holds lets go what is asked of its own quest and of no
+    /// other. A quest the other end has yet to name, whose Holds came
+    /// since, keeps every ask made of it and every file still in its
+    /// turn.
+    #[test]
+    fn a_late_holds_lets_go_the_asks_of_its_own_quest_alone() {
+        let other = "QEST-20261026-IZH11J";
+        // Held by skiff and not yet named by it, as one just taken up.
+        let third = "QEST-20261026-IZH11K";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (_near, mut far, earlier, shares) = said_ahead_of_a_stop(&skiff, &kestrel, other);
+        for say in shares {
+            far.hear(say)
+                .expect("kestrel hears skiff share the other alone");
+        }
+        let Say::Holds { files, .. } = earlier[1].clone() else {
+            panic!("a Holds: {earlier:?}");
+        };
+        let of_third = Say::Holds {
+            quest: third.to_owned(),
+            files,
+        };
+        let said = far.hear(of_third).expect("kestrel hears of the third");
+        assert_eq!(
+            asked(&said).len(),
+            ASKED_AT_ONCE,
+            "the third is asked of: {said:?}"
+        );
+        let waited = |far: &Exchange| {
+            let on = far.waited_on();
+            on.iter().filter(|(quest, _)| *quest == third).count()
+        };
+        assert_eq!(
+            waited(&far),
+            ASKED_AT_ONCE + 1,
+            "each of its files is waited on"
+        );
+
+        let said = far
+            .hear(earlier[1].clone())
+            .expect("kestrel hears the late Holds");
+        assert!(
+            asked(&said).is_empty(),
+            "nothing of the quest named no longer is asked: {said:?}"
+        );
+        assert_eq!(
+            waited(&far),
+            ASKED_AT_ONCE + 1,
+            "and every ask of the third stands"
+        );
+    }
+
+    /// An end says what it shares again each time that changes, so more
+    /// than one Shares may come between the one that stopped naming a
+    /// quest and the Holds said before it. The quest is kept as named no
+    /// longer through each, and the log is told anew of a quest named
+    /// again and stopped again.
+    #[test]
+    fn a_late_holds_asks_nothing_however_often_shares_were_said_since() {
+        let other = "QEST-20261026-IZH11J";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (mut near, mut far, earlier, shares) = said_ahead_of_a_stop(&skiff, &kestrel, other);
+        let holds = earlier[1].clone();
+        let before = crate::lines::said().len();
+        let told = || {
+            let lines = crate::lines::said();
+            let let_go = lines[before..].iter();
+            let_go
+                .filter(|line| line.contains("isn't asked of it") && line.contains(QUEST))
+                .count()
+        };
+        for say in shares.iter().chain(&shares).cloned() {
+            far.hear(say)
+                .expect("kestrel hears skiff share the other alone, twice over");
+        }
+        let said = far.hear(holds.clone()).expect("kestrel hears it late");
+        assert!(asked(&said).is_empty(), "nothing is asked: {said:?}");
+        assert!(
+            far.waited_on().iter().all(|(quest, _)| *quest != QUEST),
+            "nor waited on"
+        );
+        assert_eq!(told(), 1, "the log is told once");
+
+        named_again_is_asked_of(&skiff, &mut near, &mut far);
+        skiff.places.ledgers().stop(QUEST).expect("stopped again");
+        for say in near.look().expect("skiff looks, sharing it no longer") {
+            far.hear(say).expect("kestrel hears it named no longer");
+        }
+        let said = far.hear(holds).expect("kestrel hears it late again");
+        assert!(asked(&said).is_empty(), "nothing is asked: {said:?}");
+        assert_eq!(told(), 2, "and told again of a quest stopped again");
+    }
+
+    /// The quests kept as named no longer have a bound, and past it the
+    /// oldest is let go: a late Holds comes within the outbox's drain of
+    /// the stop, so the newest are the ones a Holds may still be on its
+    /// way of. The log is told once that the bound was reached.
+    #[test]
+    fn the_quests_kept_as_named_no_longer_are_bounded_and_the_oldest_let_go() {
+        // The most kept, which this can't name: red-first builds it
+        // over a tree that has no such bound.
+        const KEPT: usize = 1024;
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let mut far = kestrel.exchange(&skiff);
+        let id = |nth: usize| format!("QEST-20261027-{nth:06}");
+        let shares = |quests: Vec<String>| Say::Shares {
+            quests,
+            scratch: BTreeMap::new(),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+        };
+        let holds = |quest: String| Say::Holds {
+            quest,
+            files: BTreeMap::from([(
+                "record/attachments/note.md".to_owned(),
+                terns("a note\n", 1),
+            )]),
+        };
+        let before = crate::lines::said().len();
+        // One stopped first, then as many more as are kept.
+        far.hear(shares((0..=KEPT).map(id).collect()))
+            .expect("kestrel hears them all named");
+        far.hear(shares((1..=KEPT).map(id).collect()))
+            .expect("kestrel hears the first named no longer");
+        far.hear(shares(Vec::new()))
+            .expect("kestrel hears none named");
+
+        let said = far
+            .hear(holds(id(KEPT)))
+            .expect("kestrel hears of the newest");
+        assert!(
+            asked(&said).is_empty(),
+            "the newest stopped is kept, and asked nothing: {said:?}"
+        );
+        let said = far.hear(holds(id(0))).expect("kestrel hears of the oldest");
+        assert_eq!(
+            asked(&said).len(),
+            1,
+            "the oldest is let go, and asked of as one never named: {said:?}"
+        );
+        let full = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("skiff") && line.contains("stopped naming more than"))
+            .count();
+        assert_eq!(full, 1, "the log is told once that the bound was reached");
+    }
+
     /// A piece answering an ask that lapsed takes its turn back only
     /// where its quest has one free, so late answers never leave more
     /// than [`ASKED_AT_ONCE`] of its files asked at once.
@@ -10273,7 +11148,8 @@ mod tests {
             .set_len(WORKER_LARGEST + 1)
             .expect("sized");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // As a carry gives it, so its handover is the worker's to read.
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
         let looked = holds_said;
@@ -10331,6 +11207,454 @@ mod tests {
         assert!(
             matches!(asked(&mut near).as_slice(), [Say::Piece { .. }]),
             "and sent when asked"
+        );
+    }
+
+    // On 5 December QEST-20261023-Y2YBTS, shared to a room only so a
+    // seat on a quest under it could read its README, sent 94.6 MB of
+    // a gallery's images up the home line, and handovers of 466 MB sit
+    // in quests shared so. A worker given a quest only to read is sent
+    // its README, its journey, its documents, its log and each small
+    // attachment, as a brief is, and neither its handover nor an
+    // attachment past 256 KiB; the log says once how many stay home.
+    // Given it to write, it is sent them all.
+    #[test]
+    fn a_worker_given_a_quest_to_read_is_sent_no_handover_and_no_large_attachment() {
+        const GALLERY: &str = "record/attachments/gallery.png";
+        const SCAN: &str = "record/attachments/scan.png";
+        const BRIEF: &str = "record/attachments/brief.md";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff.write("JOURNEY.md", "# Journey\n");
+        skiff.write("attachments/brief.md", "A brief.\n");
+        // Of a length with nothing written, a byte past the bound.
+        let sized = |name: &str, length: u64| {
+            let at = skiff.places.record(QUEST).join("attachments").join(name);
+            let file = fs::File::create(at).expect("made");
+            file.set_len(length).expect("sized");
+        };
+        sized("gallery.png", READER_LARGEST + 1);
+        sized("scan.png", READER_LARGEST + 1);
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        fs::create_dir_all(handover.join("skiff")).expect("made");
+        fs::write(handover.join("skiff/note.md"), "small\n").expect("written");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let (note, later) = (handed("note.md"), handed("later.md"));
+
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        assert!(
+            ["record/README.md", "record/JOURNEY.md", BRIEF]
+                .iter()
+                .all(|key| said.contains(*key)),
+            "the README, the journey and a small attachment are said: {said:?}"
+        );
+        assert!(
+            !said.contains(GALLERY) && !said.contains(SCAN) && !said.contains(&note),
+            "but neither a large attachment nor the handover: {said:?}"
+        );
+        assert!(
+            sent(&mut near, GALLERY).is_empty() && sent(&mut near, &note).is_empty(),
+            "nor is either sent when asked"
+        );
+        skiff.write("attachments/brief.md", "A brief, changed.\n");
+        fs::write(handover.join("skiff/later.md"), "later\n").expect("written");
+        let said = holds_said(&mut near);
+        assert_eq!(
+            said,
+            BTreeSet::from([BRIEF.to_owned()]),
+            "nor is one said at a later look, as what changed is"
+        );
+        sized("scan.png", READER_LARGEST);
+        let said = holds_said(&mut near);
+        assert_eq!(
+            said,
+            BTreeSet::from([SCAN.to_owned()]),
+            "one that shrinks to the bound is said"
+        );
+        assert!(!sent(&mut near, SCAN).is_empty(), "and sent when asked");
+        sized("scan.png", READER_LARGEST + 1);
+        let said = holds_said(&mut near);
+        assert!(
+            said.is_empty(),
+            "grown past it again, it is said no more: {said:?}"
+        );
+        assert!(sent(&mut near, SCAN).is_empty(), "nor sent when asked");
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 1, "the log says once what stays home: {told:?}");
+        let bytes = 2 * (READER_LARGEST + 1) + 6;
+        assert!(
+            told[0].contains(&format!("3 of the files of {QUEST}"))
+                && told[0].contains(&format!("{bytes} bytes in all")),
+            "as the first look to leave one home found them: {told:?}"
+        );
+
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(GALLERY) && said.contains(&note) && said.contains(&later),
+            "given the quest to write, it is said them all: {said:?}"
+        );
+        assert!(
+            !sent(&mut near, GALLERY).is_empty() && !sent(&mut near, &note).is_empty(),
+            "and sent each when asked"
+        );
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "and said them at no look after: {said:?}");
+    }
+
+    /// Skiff, and its end of a link to tern, a worker given [`QUEST`]
+    /// only to read, whose handover holds each of `files` at its length.
+    fn read_by_tern(files: &[(&str, u64)]) -> (Machine, Exchange) {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Given\n");
+        let folder = skiff
+            .places
+            .scratch
+            .join(QUEST)
+            .join(HANDOVER)
+            .join("skiff");
+        fs::create_dir_all(&folder).expect("made");
+        for (name, length) in files {
+            let file = fs::File::create(folder.join(name)).expect("made");
+            file.set_len(*length).expect("sized");
+        }
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let near = skiff.exchange(&Machine::new("tern")).for_worker();
+        (skiff, near)
+    }
+
+    /// The key of the file `name` of [`QUEST`]'s handover that skiff
+    /// left there.
+    fn handed(name: &str) -> String {
+        format!("scratch/{HANDOVER}/skiff/{name}")
+    }
+
+    /// What `near` answers the other end's ask for file `key` of
+    /// [`QUEST`], whole.
+    fn sent(near: &mut Exchange, key: &str) -> Vec<Say> {
+        near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            at: None,
+        })
+        .expect("it hears the file asked for")
+    }
+
+    /// The lines the log was said since its first `before` of what stays
+    /// home from tern.
+    fn stay_home_said(before: usize) -> Vec<String> {
+        let home = |line: &&String| line.contains("stay home from tern");
+        let said = crate::lines::said();
+        said[before..].iter().filter(home).cloned().collect()
+    }
+
+    // Council 000079 on the first cut: the line counted a handover's
+    // files deleted since, so it could be spent on nothing, and a file
+    // of over 16 MiB there was judged by its size first, so the log said
+    // it withheld, then withheld no longer, of one that stayed home.
+    // The line counts what stands, a deletion is said as any other, and
+    // the size rule says nothing of a reader's handover.
+    #[test]
+    fn what_stays_home_from_a_reader_is_counted_as_it_stands_and_by_no_other_rule() {
+        let files = [
+            ("note.md", 6),
+            ("gone.md", 5),
+            ("big.tar", WORKER_LARGEST + 1),
+        ];
+        let (skiff, mut near) = read_by_tern(&files);
+        let [note, gone, big] = ["note.md", "gone.md", "big.tar"].map(handed);
+        // Another of the person's machines is away, so the ledger keeps
+        // the deletion.
+        let mut far = skiff.exchange(&Machine::new("kestrel"));
+        holds_said(&mut far);
+        let folder = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        fs::remove_file(folder.join("skiff/gone.md")).expect("deleted");
+        assert!(holds_said(&mut far).contains(&gone), "kept as deleted");
+
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&gone) && !said.contains(&note) && !said.contains(&big),
+            "a deletion is said, and what stands stays home: {said:?}"
+        );
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 1, "the log says what stays home: {told:?}");
+        assert!(
+            told[0].contains(&format!("2 of the files of {QUEST}"))
+                && told[0].contains(&format!("{} bytes in all", WORKER_LARGEST + 1 + 6)),
+            "counting what stands, whatever its size: {told:?}"
+        );
+        let of_big = |before: usize| {
+            let said = crate::lines::said();
+            let big = |line: &&String| line.contains("big.tar");
+            said[before..]
+                .iter()
+                .filter(big)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(of_big(before), [""; 0], "and nothing of one's size");
+
+        let given = crate::lines::said().len();
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&note) && !said.contains(&big),
+            "given to write, it is said what a worker is sent: {said:?}"
+        );
+        let told = of_big(given);
+        assert!(
+            told.len() == 1 && told[0].contains("(withheld)"),
+            "and the log says then what is withheld for its size: {told:?}"
+        );
+    }
+
+    // The three a reader is sent all the same were ruled, and only the
+    // gate's was held by a test (council 000079): one it asks for by
+    // name, and one it says it holds as this end does.
+    #[test]
+    fn a_reader_is_sent_a_handover_file_it_names_or_holds_as_here_and_no_other() {
+        let files = [("named.md", 5), ("held.md", 4), ("other.md", 6)];
+        let (skiff, mut near) = read_by_tern(&files);
+        let [named, held, other] = ["named.md", "held.md", "other.md"].map(handed);
+        let said = holds_said(&mut near);
+        assert!(
+            [&named, &held, &other]
+                .iter()
+                .all(|key| !said.contains(*key)),
+            "none of its handover is said a reader: {said:?}"
+        );
+
+        near.hear(asks_by_name(&named))
+            .expect("heard asked by name");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&named) && !said.contains(&other),
+            "one it asks for by name is said, and no other: {said:?}"
+        );
+        assert!(!sent(&mut near, &named).is_empty(), "and sent when asked");
+
+        let ledger = skiff.places.ledgers().look(QUEST).expect("looked at");
+        let state = ledger.files.get(&held).expect("entered").state();
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(held.clone(), state)]),
+        })
+        .expect("heard held");
+        assert!(
+            !sent(&mut near, &held).is_empty(),
+            "one it says it holds as here is its to ask for"
+        );
+        assert!(sent(&mut near, &other).is_empty(), "and no other is");
+    }
+
+    // What stayed home was kept past a quest taken back from the worker,
+    // so the log said nothing of what stays home from one given it again
+    // (council 000079). A quest this link says no longer is forgotten.
+    #[test]
+    fn the_log_says_again_what_stays_home_from_a_reader_given_a_quest_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        holds_said(&mut near);
+        skiff.places.take_back("tern", QUEST).expect("taken back");
+        holds_said(&mut near);
+        skiff.places.give("tern", QUEST).expect("given again");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains("record/README.md") && !said.contains(&handed("note.md")),
+            "given again to read, it is said the quest without its handover: {said:?}"
+        );
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 2, "and the log says so each time: {told:?}");
+    }
+
+    // What stayed home was let go as the Holds that names it was made,
+    // so a look that failed on a later quest lost it, and the seat given
+    // the quest to write was never said its handover (council 000079).
+    // It is let go once the look that says it stands, and at no look
+    // after is it said again (council 000081).
+    #[test]
+    fn what_stayed_home_is_said_by_a_look_that_stands_once_given_to_write() {
+        let (_skiff, mut near) = failed_as_it_said_what_stayed_home();
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&handed("note.md")),
+            "the next says what stayed home: {said:?}"
+        );
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "and none after it does: {said:?}");
+    }
+
+    /// Skiff and its end of a link to tern, a worker given [`QUEST`] to
+    /// read with `note.md` left home, then to write, where the look
+    /// that would say the note failed past it: a later quest's ledger
+    /// held no ledger then, which fails a look for any account.
+    fn failed_as_it_said_what_stayed_home() -> (Machine, Exchange) {
+        const LATER: &str = "QEST-20261013-ZZZZZZ";
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        shared(&skiff, LATER, "# Later\n");
+        skiff.places.give("tern", LATER).expect("given to read");
+        holds_said(&mut near);
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let ledger = skiff.places.state.join("shared");
+        let ledger = ledger.join(format!("{LATER}.json"));
+        let kept = fs::read(&ledger).expect("kept");
+        fs::write(&ledger, "no ledger\n").expect("spoiled");
+        near.watch.hear_anything();
+        let failed = near.look();
+        fs::write(&ledger, kept).expect("mended");
+        assert!(
+            failed.is_err(),
+            "the look fails past the quest given to write"
+        );
+        (skiff, near)
+    }
+
+    // Council 000081: nothing held what stayed home to stay so where
+    // the writing was taken back before a look stood. Let go at the
+    // reader's next look as if said, it was never said the seat given
+    // the quest to write again.
+    #[test]
+    fn what_stayed_home_stays_so_for_a_writing_taken_back_before_a_look_stood() {
+        let (skiff, mut near) = failed_as_it_said_what_stayed_home();
+        let note = handed("note.md");
+        skiff.places.give("tern", QUEST).expect("taken back");
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&note), "read again, it stays home: {said:?}");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write again");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&note),
+            "and given to write again, it is said: {said:?}"
+        );
+    }
+
+    // Council 000081: a file said a worker that wrote, and asked for
+    // once its writing was taken back, was answered nothing and kept
+    // nowhere, since no look had left it home. Given to write again the
+    // worker was never said it, and it asks for none it isn't said.
+    #[test]
+    fn a_file_asked_for_by_a_worker_that_reads_since_is_said_once_it_writes_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let note = handed("note.md");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(said.contains(&note), "a writer is said it: {said:?}");
+        skiff.places.give("tern", QUEST).expect("taken back");
+        assert!(
+            sent(&mut near, &note).is_empty(),
+            "its ask, come once the worker only reads, is sent nothing"
+        );
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&note), "nor is it said a reader: {said:?}");
+
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write again");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&note),
+            "given to write again, it is said again: {said:?}"
+        );
+        assert!(!sent(&mut near, &note).is_empty(), "and sent when asked");
+    }
+
+    // Council 000085: an ask refused a worker that only reads since was
+    // said on neither end, so nothing told why its seat lacked the file,
+    // and nothing held the log's line of what stays home to the first
+    // look that leaves a file there where such an ask was kept before.
+    #[test]
+    fn an_ask_refused_a_reader_is_said_once_and_spends_no_line_of_what_stays_home() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6), ("more.md", 4)]);
+        let [note, more, later] = ["note.md", "more.md", "later.md"].map(handed);
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&note) && said.contains(&more),
+            "a writer is said them: {said:?}"
+        );
+        skiff.places.give("tern", QUEST).expect("taken back");
+        let before = crate::lines::said().len();
+        assert!(
+            sent(&mut near, &note).is_empty() && sent(&mut near, &more).is_empty(),
+            "asked for once the worker only reads, neither is sent"
+        );
+        let refused_since = |before: usize| -> Vec<String> {
+            let unsent = |line: &&String| line.contains(", is not sent it, nor is any other");
+            let said = crate::lines::said();
+            said[before..].iter().filter(unsent).cloned().collect()
+        };
+        let refused = refused_since(before);
+        assert_eq!(refused.len(), 1, "the log says so once: {refused:?}");
+        assert!(
+            refused[0].contains("note.md") && refused[0].contains("tern"),
+            "naming the first asked for and who asked: {refused:?}"
+        );
+        let told = stay_home_said(before);
+        assert!(told.is_empty(), "no look left one home yet: {told:?}");
+
+        // One joins the handover: the first a look leaves home.
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        fs::write(handover.join("skiff/later.md"), "later\n").expect("written");
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&later), "it stays home: {said:?}");
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 1, "and that look says so: {told:?}");
+        assert!(
+            told[0].starts_with(&format!("1 of the files of {QUEST}, 6 bytes in all")),
+            "counting what it left home: {told:?}"
+        );
+
+        // Said them all as a writer once more, it is one more link's
+        // worth of asks that go unanswered.
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&later),
+            "a writer again, it is said: {said:?}"
+        );
+        skiff.places.give("tern", QUEST).expect("taken back");
+        let again = crate::lines::said().len();
+        assert!(
+            sent(&mut near, &more).is_empty() && sent(&mut near, &note).is_empty(),
+            "asked for as it reads once more, neither is sent"
+        );
+        let refused = refused_since(again);
+        assert_eq!(
+            refused.len(),
+            1,
+            "which the log says once again: {refused:?}"
+        );
+        assert!(
+            refused[0].contains("more.md"),
+            "naming the first asked for since: {refused:?}"
         );
     }
 
@@ -10743,7 +12067,7 @@ mod tests {
         );
         fs::write(handover.join("skiff/one.done.json"), done).expect("written");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let key = |name: &str| format!("scratch/{HANDOVER}/{name}");
 
         let said = holds_said(&mut skiff.exchange(&kestrel));
@@ -10817,7 +12141,7 @@ mod tests {
         carried("again", &|_| format!("again\ngull\n{before}\n"));
         carried("early", &|_| "early\n".to_owned());
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let bundle = |session: &str| format!("scratch/{HANDOVER}/skiff/{session}.bundle");
 
@@ -10885,7 +12209,7 @@ mod tests {
             .expect("mkfifo runs");
         assert!(made.success(), "mkfifo made no pipe: {made}");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
 
         let (looked, said) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -10927,7 +12251,7 @@ mod tests {
         let says = r#"{"session":"away","trees":[{"bundle":"away.bundle"}]}"#;
         fs::write(handover.join("away.done.json"), says).expect("written");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let key = format!("scratch/{HANDOVER}/skiff/away.bundle");
         assert!(
@@ -10984,7 +12308,7 @@ mod tests {
         let mark = format!("back\ngull\n{}\n", content(says.as_bytes()).hash);
         written("back.started", &mark);
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let key = format!("scratch/{HANDOVER}/skiff/back.bundle");
         assert!(
@@ -11041,7 +12365,7 @@ mod tests {
         let mark = format!("away\ngull\n{}\n", content(says.as_bytes()).hash);
         written("away.started", &mark);
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let key = format!("scratch/{HANDOVER}/skiff/away.bundle");
         let mark = handover.join("away.started");
 
@@ -11104,7 +12428,7 @@ mod tests {
         let file = fs::File::options().write(true).open(&done).expect("opened");
         file.set_modified(long_since).expect("timed");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let key = format!("scratch/{HANDOVER}/skiff/away.bundle");
 
         let (looked, said) = std::sync::mpsc::channel();
@@ -13003,6 +14327,45 @@ mod tests {
             landed(FIRST, "README.md") && landed(SECOND, "README.md"),
             "as does the second"
         );
+
+        // Our council on the quest named no longer (F54): a worker's
+        // Holds of a quest given it to write is answered ahead of that
+        // rule, so one said before the worker stopped naming the quest
+        // is asked of still.
+        put(
+            &tern.places.quests,
+            &format!("{FIRST}/{}", more(12)),
+            "# More\n",
+        );
+        far.watch.hear_anything();
+        // What else the look says is of the second, which it names
+        // still.
+        let mut late = far.look().expect("the worker looks once more");
+        late.retain(|say| matches!(say, Say::Holds { quest, .. } if quest == FIRST));
+        assert_eq!(late.len(), 1, "it says what it holds of the first");
+        tern.places.ledgers().stop(FIRST).expect("stopped");
+        let stops = far
+            .look()
+            .expect("the worker looks, sharing the second alone");
+        let named: Vec<&Vec<String>> = stops
+            .iter()
+            .filter_map(|say| match say {
+                Say::Shares { quests, .. } => Some(quests),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            named,
+            [&vec![SECOND.to_owned()]],
+            "then that it shares the first no longer: {stops:?}"
+        );
+        hear(&mut near, stops);
+        let said = hear(&mut near, late);
+        assert_eq!(
+            asked(&said),
+            [(FIRST, format!("record/{}", more(12)).as_str())],
+            "what it said before is asked of all the same"
+        );
     }
 
     // The Mac's round on that change, 5 December: what is asked of a
@@ -14147,11 +15510,16 @@ mod tests {
     // sent, which the worker sent here itself, was withheld back from it.
     // Its word that it holds the bundle comes before this machine holds
     // the file, so the ledger kept none of it, and its wait for this
-    // machine to hold what it sent never ended.
+    // machine to hold what it sent never ended. The worker writes the
+    // quest, so its size alone keeps the stray beside the bundle here.
     #[test]
     fn a_large_bundle_a_worker_sent_is_said_held_back_to_it() {
         const STRAY: &str = "stray.tar";
         let (skiff, tern) = given_to_tern();
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
         let handover = |machine: &Machine| machine.places.scratch.join(QUEST).join(HANDOVER);
         fs::create_dir_all(handover(&skiff)).expect("made");
         let stray = fs::File::create(handover(&skiff).join(STRAY)).expect("made");
@@ -14201,6 +15569,157 @@ mod tests {
         assert!(
             !handover(&tern).join(STRAY).exists(),
             "while a file as large that no carry names stays here"
+        );
+    }
+
+    // Council 000085: that a worker holds a gate's file it sent was
+    // kept for the look that finds the file only by the link that took
+    // it. Taken on a link that ended before that look, it was said held
+    // by none of the next link's: a bundle past what a worker is sent
+    // was withheld back from it, and a reader's own request and bundle
+    // stay home, so its wait for this machine to hold what it sent
+    // ended only at a link after that. A lend's request is such a file.
+    #[test]
+    fn a_gates_file_taken_on_a_link_since_ended_is_said_held_on_the_next() {
+        let request = "{\"repo\":\"a\"}\n";
+        let bundle = vec![b'b'; usize::try_from(WORKER_LARGEST).expect("fits") + 1];
+        let key = |name: &str| format!("scratch/{HANDOVER}/gates/{GATED}/{name}");
+        let lent = format!("scratch/{HANDOVER}/lends/{LENT}/request.json");
+        let keys = [key("request.json"), key("gate.bundle"), lent];
+        let held: BTreeMap<String, State> = [
+            (keys[0].clone(), holding(request.as_bytes())),
+            (keys[1].clone(), holding(&bundle)),
+            (keys[2].clone(), holding(request.as_bytes())),
+        ]
+        .into();
+        for (writes, looks_first) in [(false, true), (false, false), (true, true), (true, false)] {
+            // Taken from tern on a link that ended before a look found
+            // them.
+            let (skiff, tern) = given_to_tern();
+            if writes {
+                skiff.places.give_to_write("tern", QUEST).expect("given");
+            }
+            gate_written(&skiff, QUEST, "request.json", request);
+            fs::write(gate_path(&skiff, QUEST, "gate.bundle"), &bundle).expect("written");
+            let asked = lend_path(&skiff, QUEST, "request.json");
+            fs::create_dir_all(asked.parent().expect("a lend's folder")).expect("made");
+            fs::write(asked, request).expect("written");
+            let mut near = skiff.exchange(&tern).for_worker();
+            let before = crate::lines::said().len();
+            let mut said = BTreeSet::new();
+            if looks_first {
+                said.extend(holds_said(&mut near));
+            }
+            near.hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: held.clone(),
+            })
+            .expect("tern's word of what it holds is heard");
+            said.extend(holds_said(&mut near));
+            assert!(
+                keys.iter().all(|key| said.contains(key)),
+                "each is said held (it writes: {writes}; a look first: {looks_first}): {said:?}"
+            );
+            let withheld =
+                |line: &String| line.contains("gate.bundle") && line.contains("(withheld)");
+            assert!(
+                looks_first || !crate::lines::said()[before..].iter().any(withheld),
+                "and its word come first, the log says no bundle withheld (it writes: {writes})"
+            );
+            let said = holds_said(&mut near);
+            assert!(said.is_empty(), "and at no look after: {said:?}");
+        }
+    }
+
+    // Council 000087: a worker's word alone kept a gate's file for the
+    // look that enters it, whatever hash it said and whether or not a
+    // look could ever find such a file, and each word no look settles
+    // held one of the link's 64 places for its life, so 64 of them left
+    // no place for what the worker sent after. A word is kept only
+    // where a look can settle it: under a hash, of a file here that
+    // this end's ledger doesn't hold under another.
+    #[test]
+    fn a_workers_word_of_a_gates_file_is_kept_only_where_a_look_settles_it() {
+        let request = "{\"repo\":\"a\"}\n";
+        let key = |name: &str| format!("scratch/{HANDOVER}/gates/{GATED}/{name}");
+        let (asked, bundle) = (key("request.json"), key("gate.bundle"));
+        let lent = format!("scratch/{HANDOVER}/lends/{LENT}/request.json");
+        let (skiff, tern) = given_to_tern();
+        gate_written(&skiff, QUEST, "request.json", request);
+        let at = lend_path(&skiff, QUEST, "request.json");
+        fs::create_dir_all(at.parent().expect("a lend's folder")).expect("made");
+        fs::write(at, request).expect("written");
+        let note = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        fs::write(note.join("note.md"), "a note\n").expect("written");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let says = |near: &mut Exchange, files: &[(&String, State)]| -> BTreeSet<String> {
+            let files = files
+                .iter()
+                .map(|(key, state)| ((*key).clone(), state.clone()));
+            near.hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: files.collect(),
+            })
+            .expect("tern's word of what it holds is heard");
+            let kept = near.sent_here.get(QUEST);
+            kept.map(|kept| kept.keys().cloned().collect())
+                .unwrap_or_default()
+        };
+        let unhashed = State {
+            hash: Some("no hash".to_owned()),
+            version: Version::default(),
+        };
+        let other = [
+            (&asked, holding(b"another\n")),
+            (&bundle, holding(b"a bundle\n")),
+            (&lent, unhashed),
+            (&format!("scratch/{HANDOVER}/note.md"), holding(b"a note\n")),
+        ];
+
+        assert_eq!(
+            says(&mut near, &other),
+            BTreeSet::from([asked.clone()]),
+            "of a file no look found yet, a word is kept, but not one under no hash, \
+             of no file here, or of a file no worker sends"
+        );
+        let said = holds_said(&mut near);
+        assert!(
+            !said.contains(&asked),
+            "a look finds another file: {said:?}"
+        );
+        assert!(near.sent_here.is_empty(), "so the word is kept no longer");
+        assert!(
+            says(&mut near, &other).is_empty(),
+            "nor again, this end's ledger holding the file under another hash"
+        );
+
+        let held = [(&asked, holding(request.as_bytes()))];
+        assert_eq!(
+            says(&mut near, &held),
+            BTreeSet::from([asked.clone()]),
+            "a word of the file as it is here is kept"
+        );
+        let said = holds_said(&mut near);
+        assert_eq!(
+            said,
+            BTreeSet::from([asked.clone()]),
+            "and said held at the next look"
+        );
+        assert!(
+            says(&mut near, &held).is_empty() && holds_said(&mut near).is_empty(),
+            "and once that is entered, the word said again keeps and says nothing"
+        );
+
+        // Council 000092: a file taken away here, which the ledger
+        // keeps as deleted, and taken anew is held under no other hash.
+        let at = lend_path(&skiff, QUEST, "request.json");
+        fs::remove_file(&at).expect("taken away");
+        holds_said(&mut near);
+        fs::write(&at, request).expect("written again");
+        assert_eq!(
+            says(&mut near, &[(&lent, holding(request.as_bytes()))]),
+            BTreeSet::from([lent.clone()]),
+            "and a word of a file taken anew, kept as taken away till a look, is kept"
         );
     }
 
@@ -14551,6 +16070,48 @@ mod tests {
             })
             .expect("heard");
         assert!(said.is_empty(), "even asked for by name: {said:?}");
+    }
+
+    // Council 000081: a reader was said every gate's request and bundle
+    // of the quest, whoever asked, though only a result is waited on,
+    // and nothing held a lend's result to reach one.
+    #[test]
+    fn a_reader_is_said_a_gates_and_a_lends_result_and_neither_request_nor_bundle() {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Given\n");
+        for name in ["request.json", "gate.bundle", "result.json"] {
+            gate_written(&skiff, QUEST, name, "{}\n");
+        }
+        for name in ["request.json", "result.json"] {
+            let path = lend_path(&skiff, QUEST, name);
+            fs::create_dir_all(path.parent().expect("a lend's folder")).expect("made");
+            fs::write(path, "{}\n").expect("written");
+        }
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&Machine::new("tern")).for_worker();
+        let gate = |name: &str| format!("scratch/{HANDOVER}/gates/{GATED}/{name}");
+        let lend = |name: &str| format!("scratch/{HANDOVER}/lends/{LENT}/{name}");
+
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&gate("result.json")) && said.contains(&lend("result.json")),
+            "each result is said a reader, whose ask waits on it: {said:?}"
+        );
+        assert!(
+            [
+                gate("request.json"),
+                gate("gate.bundle"),
+                lend("request.json")
+            ]
+            .iter()
+            .all(|key| !said.contains(key)),
+            "and no request or bundle, which the one that asked holds: {said:?}"
+        );
+        assert!(
+            !sent(&mut near, &lend("result.json")).is_empty()
+                && sent(&mut near, &gate("gate.bundle")).is_empty(),
+            "nor is one sent when asked"
+        );
     }
 
     /// Names, one a line, the workers skiff takes outbox files from.

@@ -83,7 +83,7 @@ impl<S: Store> Shared<S> {
         });
         let (found, unrested) = taken
             .await
-            .map_err(|error| format!("what was found couldn't be taken: {error}"))??;
+            .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
         if let Some(line) = unrested {
             said!("{line}");
         }

@@ -229,6 +229,9 @@ struct Held {
     /// The sessions whose presence the log last said lists groups
     /// that don't count ([`Holdings::uncounted_rose`]).
     uncounted_said: crate::listed::Said,
+    /// When the log last said a watch left as its first state was
+    /// read ([`Holdings::watch_left`]).
+    watches_left: watch::Left,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -269,6 +272,15 @@ impl Holdings {
     /// ([`crate::listed::Said::rose`]).
     fn uncounted_rose(&self, session: &str, uncounted: usize) -> bool {
         self.lock().uncounted_said.rose(session, [uncounted, 0])
+    }
+
+    /// Whether a watch that left just now, as its first state was
+    /// read, is to be said, and how many went unsaid since the last
+    /// ([`watch::Left::says`]): once a minute a node, whatever the
+    /// sessions, so a worker that opens watches and leaves them fills
+    /// no log.
+    fn watch_left(&self) -> Option<u64> {
+        (self.lock().watches_left).says(std::time::Instant::now())
     }
 
     /// What connection `id` holds.

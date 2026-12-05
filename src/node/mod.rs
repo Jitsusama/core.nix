@@ -5250,7 +5250,9 @@ fn says_who(answered: Reply, within: Option<Result<(), String>>) -> Reply {
 /// they say what the harness has it work on, and an agent moves them
 /// only through the harness, as by loading another quest. Otherwise,
 /// says who may reopen it, its quest escaped as its id is, since another
-/// machine's presence says it.
+/// machine's presence says it. One going by its id alone, as a link
+/// keeps a session without each name another session holds, is reopened
+/// only by the person, as it was while it read as no session.
 fn reopens_within(
     asker: Result<&Session, &str>,
     reopened: Option<&Session>,
@@ -5275,6 +5277,13 @@ fn reopens_within(
         );
     };
     let shown = reopened.id.escape_debug().to_string();
+    // Its quest is its own word, and a link judged its names another's.
+    if reopened.address == reopened.id {
+        return Err(format!(
+            "{shown} goes by no name of its own here, so it is reopened from fenced ground \
+             only by the person"
+        ));
+    }
     let asker = asker.map_err(|why| {
         format!(
             "{}, and this asks as no session proved alone: {why}",
@@ -8526,7 +8535,9 @@ impl<S: Store> Shared<S> {
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-            Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
+            Request::Turn { .. } | Request::TurnTold { .. } => {
+                Err("a turn is answered by `take_turn`".to_owned())
+            }
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
@@ -15635,7 +15646,11 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(Request::Turn { session }) = request {
-            take_turn(&shared, &session, lines, writing).await;
+            take_turn(&shared, &session, false, lines, writing).await;
+            return;
+        }
+        if let Ok(Request::TurnTold { session }) = request {
+            take_turn(&shared, &session, true, lines, writing).await;
             return;
         }
         if let Ok(Request::SensedWithin {
@@ -16378,10 +16393,14 @@ async fn keep_watching<S: Store>(
 
 /// Answers a holder's ask for a turn once it may resume `session`,
 /// looking at the turns each [`turns::LOOKS_EVERY`] while it waits. A holder that
-/// hangs up first leaves the queue.
+/// hangs up first leaves the queue. One that asked to be `told` hears
+/// at each look that its turn waits, the first as its wait begins, so
+/// its node's silence is never its queue; one that can't be told has
+/// gone, and leaves the queue too.
 async fn take_turn<S: Store>(
     shared: &Shared<S>,
     session: &str,
+    told: bool,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
@@ -16390,7 +16409,14 @@ async fn take_turn<S: Store>(
         loop {
             tokio::select! {
                 _ = &mut go => break,
-                _ = look.tick() => shared.pass_turns(),
+                _ = look.tick() => {
+                    shared.pass_turns();
+                    let waits = Reply::Ok(Response::Waits);
+                    if told && write(&mut writing, &waits).await.is_err() {
+                        shared.lock().turns.leave(ticket);
+                        return;
+                    }
+                }
                 // A waiting holder says nothing; anything it does send,
                 // or its hanging up, ends its wait.
                 _ = lines.next_line() => {
@@ -33126,6 +33152,70 @@ esac
         drop(holders);
     }
 
+    // Council 000037: a waiting holder heard nothing, so it couldn't tell
+    // its place in a queue from a node that took its ask and would never
+    // answer, and a program woken under such a node waited until a key.
+    #[tokio::test]
+    async fn a_holder_that_asks_is_told_its_turn_waits_until_it_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let at = jiff::Timestamp::now().to_string();
+        let heard = |session: &str, one: usize, at: &str| {
+            json!({"session": session, "addresses": [format!("TURN0{one}")],
+                   "groups": [], "busy": false, "state": "listening", "at": at})
+        };
+        let sessions = [
+            "s-turn-0", "s-turn-1", "s-turn-2", "s-turn-3", "s-told", "s-quiet",
+        ];
+        for (one, session) in sessions.iter().enumerate() {
+            store.start_here(session, heard(session, one, &at), false);
+        }
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        // As many as go at once take every place.
+        let mut holders = Vec::new();
+        for session in &sessions[..4] {
+            let mut holder = Speaking::to(&socket).await;
+            holder.ask(json!({"Turn": {"session": session}})).await;
+            let answered = holder.next().await;
+            assert_eq!(answered, json!({"Ok": "Turn"}), "it goes at once");
+            holders.push(holder);
+        }
+        // The next, asking to be told, hears that it waits, and again.
+        let mut told = Speaking::to(&socket).await;
+        told.ask(json!({"TurnTold": {"session": "s-told"}})).await;
+        for said in ["at once", "again"] {
+            let waits = told.next().await;
+            assert_eq!(waits, json!({"Ok": "Waits"}), "it is told it waits, {said}");
+        }
+        // One that doesn't ask hears nothing until its turn, as before.
+        let mut quiet = Speaking::to(&socket).await;
+        quiet.ask(json!({"Turn": {"session": "s-quiet"}})).await;
+        let silent = tokio::time::timeout(turns::LOOKS_EVERY * 3, quiet.lines.next_line()).await;
+        assert!(silent.is_err(), "it hears nothing as it waits: {silent:?}");
+        // A turn its session is done with lets the one told through.
+        let later = jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::from_secs(1))
+            .expect("soon")
+            .to_string();
+        store.start_here("s-turn-0", heard("s-turn-0", 0, &later), false);
+        let turned = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = told.next().await;
+                if said != json!({"Ok": "Waits"}) {
+                    break said;
+                }
+            }
+        })
+        .await
+        .expect("its turn comes");
+        assert_eq!(turned, json!({"Ok": "Turn"}), "then it is given its turn");
+        let still = tokio::time::timeout(turns::LOOKS_EVERY * 3, quiet.lines.next_line()).await;
+        assert!(still.is_err(), "the one behind it waits on: {still:?}");
+        drop(holders);
+    }
+
     // WCJQSG (2026-11-18): a refused start must never wait on the person,
     // so one with room again within a minute waits and goes through.
     #[tokio::test]
@@ -44367,6 +44457,33 @@ exec sleep 30 >/dev/null 2>&1
             Ok(())
         );
         assert!(reopens_within(Ok(&other), Some(&source), &all, &starts).is_err());
+    }
+
+    // A session a link kept without each name another session holds
+    // goes by its id alone, and says its quest in its own words.
+    #[test]
+    fn a_session_going_by_its_id_alone_is_reopened_only_by_the_person() {
+        // Proves an agent of the quest such a session says isn't let
+        // reopen it with its fence left behind: before it was listed
+        // it read as no session, and only the person reopened it. One
+        // going by a name is still reopened by an agent of its quest.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let named = on_quest("s-there", "THERE1", "kestrel", "idle", "QEST-1");
+        let mut unnamed = named.clone();
+        unnamed.address.clone_from(&unnamed.id);
+        let asker = on_quest("s-asks", "ASKS01", "skiff", "busy", "QEST-1");
+        let starts = starts::Starts::at(dir.path().join("starts.jsonl"));
+        let reopens = |reopened: &Session| {
+            let all = [reopened.clone(), asker.clone()];
+            reopens_within(Ok(&asker), Some(reopened), &all, &starts)
+        };
+
+        let of_named = reopens(&named);
+        let of_unnamed = reopens(&unnamed);
+
+        assert_eq!(of_named, Ok(()), "an agent of its quest reopens one");
+        let refused = of_unnamed.expect_err("its own word of a quest let an agent reopen it");
+        assert!(refused.ends_with("only by the person"), "{refused}");
     }
 
     /// Every timings record kept in `dir`.

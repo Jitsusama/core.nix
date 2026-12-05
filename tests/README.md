@@ -101,6 +101,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
   join there ends, once the node says the session has, or on Ctrl+C
+- `room/`: the `mycelium` command run as a room's process, with no
+  node's socket of its own and told a worker socket and its realm,
+  that `tray_roomed.rs` and `tray_roomed_ends.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -158,6 +161,18 @@ The rest of the tests sit beside the code they prove, in `src/`.
   is from before it could failing `wants` and `found` (1) and ending
   `sensed` 69, and one that hangs up or says nothing failing `wants`
   saying which
+- `tray_roomed_ends.rs`: the same three run as a room's process whose
+  node goes, says nothing or says too much: a refusal left behind a
+  saying that broke off told as the node's, a saying never read whole
+  as not taken, an answer cut off or a taking that failed part way as
+  one that may be taken, `found` and `sensed` given up on after a
+  stated wait with `sensed` ending 69, a node that reads no saying
+  or never ends its answer given up on as one that says nothing is,
+  a cover or an answer past what either runs to read no further, a
+  worker socket left unasked for the realm its process is held in
+  said to be where that is why it failed, a line sixteen deep said
+  and one deeper refused here, and a real node's worker socket taking
+  a reading but for such a line
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

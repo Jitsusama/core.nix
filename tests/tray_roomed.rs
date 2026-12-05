@@ -6,11 +6,14 @@
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use serde_json::{Value, json};
+
+mod room;
+
+use room::roomed;
 
 /// How many sayings a worker socket takes on one connection.
 const SAYINGS: usize = 8;
@@ -110,6 +113,17 @@ fn worker_part_way(dir: &Path) -> PathBuf {
     socket
 }
 
+/// A worker socket at `dir`'s `worker.sock` that takes one connection
+/// and hangs up on it at once, reading nothing.
+fn worker_gone(dir: &Path) -> PathBuf {
+    let socket = dir.join("worker.sock");
+    let listening = UnixListener::bind(&socket).expect("it binds");
+    std::thread::spawn(move || {
+        let _ = listening.accept().expect("a client comes");
+    });
+    socket
+}
+
 /// A node's own socket for the realm `work` where a run in `dir`
 /// looks for one, which takes one connection, hands on the line it is
 /// asked and hangs up.
@@ -132,34 +146,6 @@ fn node_standing(dir: &Path) -> Receiver<String> {
 fn next(asks: &Receiver<(usize, Value)>) -> (usize, Value) {
     asks.recv_timeout(Duration::from_secs(10))
         .expect("the worker socket is asked")
-}
-
-/// Runs `mycelium --realm work` and `words` with `input` on its input,
-/// told the worker socket `worker` and that it is held in the realm
-/// `told`, as a room's lanes and its reader are. The only node's
-/// socket in its reach is one standing in `dir`: where the tests
-/// themselves run in a session, that session's own is named to it by
-/// no variable.
-fn roomed(dir: &Path, worker: &Path, told: &str, words: &[&str], input: &str) -> Output {
-    let mut running = Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work"])
-        .args(words)
-        .env("HOME", dir)
-        .env("XDG_RUNTIME_DIR", dir)
-        .env("XDG_STATE_HOME", dir)
-        .env_remove("AGENTS_RUNTIME_DIR")
-        .env("MYCELIUM_WORKER_SOCKET", worker)
-        .env("MYCELIUM_REALM", told)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("mycelium runs");
-    let mut writing = running.stdin.take().expect("its input is a pipe");
-    // A run that ends before reading all of it closes the pipe.
-    let _ = writing.write_all(input.as_bytes());
-    drop(writing);
-    running.wait_with_output().expect("it ends")
 }
 
 /// A node's answer that `moved` lines moved and `same` held what they
@@ -195,8 +181,9 @@ fn older(ask: &str) -> Value {
 /// held in the realm it asks of; a socket named is the one asked,
 /// whatever else is told; and where a node's own socket stands, as on
 /// a home machine whose node tells its sessions a worker socket too,
-/// that is the one asked.
-fn asks_no_worker_socket(words: &[&str], input: &str) {
+/// that is the one asked, by a line that opens with `opens`, as that
+/// socket is asked it.
+fn asks_no_worker_socket(words: &[&str], input: &str, opens: &str) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (worker, asks) = worker_answering(dir.path(), vec![json!({"Err": "unasked"})]);
     let told = roomed(dir.path(), &worker, "home", words, input);
@@ -219,7 +206,7 @@ fn asks_no_worker_socket(words: &[&str], input: &str) {
     let asked = node
         .recv_timeout(Duration::from_secs(10))
         .expect("the node's own socket is asked");
-    assert!(asked.starts_with('{'), "{words:?} asked it {asked:?}");
+    assert!(asked.starts_with(opens), "{words:?} asked it {asked:?}");
     assert!(!told.status.success(), "{words:?} ended well, unanswered");
     // Every run is over, so this is the first to come only where
     // none came.
@@ -271,7 +258,8 @@ fn a_reader_with_no_node_socket_asks_the_worker_socket_for_the_cover() {
          changes/git.example/jsama/tern/4\nchanges/git.example/jsama/tern-2/4\n",
         "its source's units alone, each once, a line each, in their order"
     );
-    asks_no_worker_socket(&["receptors", "wants", "changes"], "");
+    // A node's own socket is greeted before it is asked a list.
+    asks_no_worker_socket(&["receptors", "wants", "changes"], "", "{\"ask\":\"hello\"");
 }
 
 // A refusal, and an answer that holds no list of units, say nothing of
@@ -357,6 +345,21 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
         why.contains("didn't answer within") && !why.contains("updating"),
         "{why}"
     );
+    // One that hangs up with the ask unread fails it as it is written
+    // or as its answer is read, whichever the hang-up beats, or ends
+    // the answer before it began where the system says no more of an
+    // ask left unread than that.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let worker = worker_gone(dir.path());
+    let told = roomed(dir.path(), &worker, "work", &wants, "");
+    let why = String::from_utf8_lossy(&told.stderr);
+    assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
+    assert!(told.stdout.is_empty(), "something was printed of it");
+    assert!(
+        (why.contains("wasn't asked or didn't answer") || why.contains("hung up before"))
+            && !why.contains("updating"),
+        "{why}"
+    );
 }
 
 // What a room's reader found goes to the worker socket as it goes to a
@@ -408,7 +411,8 @@ fn a_reader_says_what_it_found_to_the_worker_socket_over_as_many_connections_as_
         "{}",
         String::from_utf8_lossy(&told.stderr)
     );
-    asks_no_worker_socket(&["receptors", "found", "changes"], &lines[0]);
+    let opens = "{\"Found\":{\"source\":\"changes\",\"lines\":[{";
+    asks_no_worker_socket(&["receptors", "found", "changes"], &lines[0], opens);
 }
 
 /// The eight answers a node gives a reading before it is cut on the
@@ -578,7 +582,7 @@ fn a_lane_is_printed_what_its_cell_senses_by_the_worker_socket() {
         json!({"SensedWithin": {"cell": "7WRKR1", "after": 0, "within": 30}})
     );
     assert!(told.status.success() && told.stdout.is_empty());
-    asks_no_worker_socket(&words, "");
+    asks_no_worker_socket(&words, "", "{\"Sensed\":{\"cell\":\"7WRKR1\",\"after\":2}}");
 }
 
 // A lane that isn't the cell ends 77, as on a node's own socket; a
