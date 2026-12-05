@@ -1287,9 +1287,36 @@ this end held it. A done file over 1 MiB, or one that isn't JSON, names
 nothing. One withheld so is said once in the node's log for as long as
 it is, with each done file beside it that names nothing and why, and
 once more when it is withheld no longer; it is never said to the
-worker nor sent it if asked, and is said to it once a carry names it,
-which is judged as a done file beside it changes or the link starts
-again. Sharing a quest
+worker nor sent it for a `Want`, and is said to it once a carry names
+it, which is judged as a done file beside it changes or the link
+starts again, or once the worker asks for it by name. A worker's
+`Name` of a path in the scratch that the link carries, a file there
+or not, has that file said to it and sent whatever its size while the
+link stands, which the node's log says with the worker and the file.
+A worker's `Want` naming no `at` of any file over 16 MiB, named or
+not, is answered from its first piece, so none but the record's own
+`.md` and `.log` text, which is read whole for each piece as its
+places are made portable, is read whole to be sent. A file crossing
+in pieces is still read whole to be hashed: as it starts to cross,
+at most twice a minute while its size and time stand, and at each
+`Want` of it while they change. A worker older than `at`, if one is
+linked, is so sent a `Piece` of such a file where it was sent the
+file whole.
+At most 16 paths a link are named so, and one named again is said
+again at the next look. One the link doesn't carry, a file of a quest
+shared only for those under it among them, one of a gate's
+that no worker is sent, one of a quest the worker wasn't given, and
+one past the 16 are refused in the log, 16 lines a link at most, and
+nothing is said back to the worker. The ask is the link's alone: a
+link made again withholds the file until it is named again, unless
+the worker has said it holds the file as this end does, which it can
+say once it was named, having the file or not. A wait for the worker
+still names it `withheld` while it crosses. A file within a git clone
+under a shared folder or among the record's attachments, or in a
+shared folder that is one, is sent no end for a `Want`, and a `Name`
+of one is refused as one the link doesn't carry: a clone crosses as
+its remote and branch, so no look walks into one. No build sends a
+`Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1645,7 +1672,8 @@ hearing the other end is said at the next look:
 - `{"Holds": {"quest", "files"}}`: each changed file's state.
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
-  sent the file whole. An end pacing what it shares reads the file once
+  sent the file whole, but a worker one over 16 MiB from its first
+  piece. An end pacing what it shares reads the file once
   all it was asked for before has gone, so what it sends is the file as
   it stands then, and nothing if it no longer shares it. A `Start` or
   a `Carry` such an end asks of the other keeps its place behind a
@@ -1682,6 +1710,14 @@ hearing the other end is said at the next look:
   answers slowly keeps its turns and one that says nothing back holds
   none. One given up is still waited on, taken if it comes late, and
   asked again as the other end next says it holds it.
+- `{"Name": {"quest", "file"}}`: a worker's ask, by name, for a
+  scratch file withheld from it for its size. The end serving the
+  worker says the file to it at its next look and sends it for a
+  `Want` from then, while the link stands. From an end that is no
+  worker it is let go with nothing said. No hello says yet that an
+  end hears it, and no build sends it: an end on a build before it
+  skips the frame as a share it can't read, and so lets no machine
+  go on its `HandedOver` on that link after.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end

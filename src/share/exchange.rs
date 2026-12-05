@@ -85,6 +85,27 @@ impl Places {
             && !self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
     }
 
+    /// Whether file `shared` of quest `id` is within a git clone: a
+    /// folder under its record, or a shared scratch folder or one under
+    /// it, that holds `.git`, where a look's walk stops. A clone
+    /// crosses as its remote and branch, so no look walks into one and
+    /// no size rule counts its files, and none is sent for the asking.
+    /// Asked only of a path that may cross ([`Quest::carries`]), whose
+    /// names lead nowhere but under the quest's own folders.
+    fn in_clone(&self, id: &str, shared: &Shared) -> bool {
+        let Some((folders, _)) = shared.path.rsplit_once('/') else {
+            return false;
+        };
+        let mut folder = match shared.place {
+            Place::Record => self.record(id),
+            Place::Scratch => self.scratch.join(id),
+        };
+        folders.split('/').any(|name| {
+            folder.push(name);
+            folder.join(".git").exists()
+        })
+    }
+
     /// Names `folder` of shared quest `id`'s scratch for sharing, refusing
     /// one that may not be named, isn't there, is a git clone, or is too
     /// heavy to cross, saying which.
@@ -617,6 +638,12 @@ const DONE_LARGEST: u64 = 1 << 20;
 /// keeps here by sending files a look can't find.
 const SENT_KEPT: usize = 64;
 
+/// The most scratch files a worker asks for by name on one link
+/// ([`Say::Name`]) that are kept, each sent it whatever its size: a
+/// session there names the few it needs, and one past them is refused
+/// until the link is made again.
+const NAMED_KEPT: usize = 16;
+
 /// The longest either copy of a README may be, in bytes, for a worker's
 /// to be merged with this machine's: each session and tree of one copy
 /// is looked for among the other's, so a README of many thousands would
@@ -680,9 +707,21 @@ pub enum Say {
         /// The file's key.
         file: String,
         /// Where in it to go on from, for a file crossing in pieces; an end
-        /// older than pieces names none, and is sent the file whole.
+        /// older than pieces names none, and is sent the file whole, but
+        /// a worker one over [`WORKER_LARGEST`] from its first piece.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
+    },
+    /// Asks by name for a file of a quest's scratch withheld for its
+    /// size, as a worker is sent none past [`WORKER_LARGEST`] that no
+    /// carry names: the end hearing it says the file at its next look
+    /// and sends it when asked, for as long as the link stands. An end
+    /// older than this reads none, and withholds the file as before.
+    Name {
+        /// The quest's id.
+        quest: String,
+        /// The file's key.
+        file: String,
     },
     /// A piece of a file larger than one, as it crosses ([`pieces`]).
     Piece {
@@ -727,6 +766,7 @@ impl Say {
             Self::Shares { .. } => None,
             Self::Holds { quest, .. }
             | Self::Want { quest, .. }
+            | Self::Name { quest, .. }
             | Self::Piece { quest, .. }
             | Self::File { quest, .. } => Some(quest),
         }
@@ -791,6 +831,13 @@ pub struct Exchange {
     /// [`SENT_KEPT`], one past them judged at the next link, when the
     /// worker says what it holds again.
     sent_here: BTreeMap<String, BTreeMap<String, String>>,
+    /// The scratch files of each quest the other end, a worker, asked
+    /// for by name on this link ([`Self::hear_name`]), which it is sent
+    /// whatever their size: at most [`NAMED_KEPT`] in all.
+    by_name: BTreeMap<String, BTreeSet<String>>,
+    /// How many asks by name this link refused and said so, so a worker
+    /// naming without end fills no log: no more than [`NAMED_KEPT`].
+    named_refused: usize,
     /// Each shared quest's ledger as this link's last look found it, so the
     /// next says what another link, a take or a share moved since
     /// ([`Self::moved_since_looked`]).
@@ -1164,6 +1211,8 @@ impl Exchange {
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             sent_here: BTreeMap::new(),
+            by_name: BTreeMap::new(),
+            named_refused: 0,
             looked_at: BTreeMap::new(),
             cloning: Cloning::default(),
             theirs: None,
@@ -1515,7 +1564,8 @@ impl Exchange {
                 | Say::Piece {
                     quest, file, state, ..
                 } => over(quest, file, state),
-                Say::Shares { .. } | Say::Want { .. } => {}
+                // None of these says what a file holds.
+                Say::Shares { .. } | Say::Want { .. } | Say::Name { .. } => {}
             }
         }
         says
@@ -3137,10 +3187,90 @@ impl Exchange {
     /// its size: a worker is sent none [`too_large_for_worker`] but one
     /// it said it holds as this end does, as a gate's bundle it sent here
     /// is, which it is told is held here as any other.
-    fn withheld_for_size(&self, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+    fn withheld_for_size(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
         self.worker
+            && !self
+                .by_name
+                .get(id)
+                .is_some_and(|named| named.contains(key))
             && too_large_for_worker(quest, ledger, key)
             && !holds_as_here(ledger, &self.other, key)
+    }
+
+    /// Takes the other end's ask by name for file `key` of quest `id`
+    /// ([`Say::Name`]): a worker is sent a scratch file this link
+    /// carries whatever its size from then on, said at the next look
+    /// and sent in pieces alone ([`Self::want`]).
+    /// It was given the quest, so the file is its to read; what kept it
+    /// back was the uplink a stray would take, and a session that names
+    /// a file needs it. One that is no scratch file this link carries,
+    /// as one within a git clone isn't, of a quest it wasn't given, or
+    /// past [`NAMED_KEPT`] on this link, is refused, said in the log
+    /// that many times a link at most. One
+    /// named already is said again at the next look and nothing more,
+    /// so a worker that never heard of it asks again. An end that is no
+    /// worker is withheld nothing for its size, so its ask changes
+    /// nothing.
+    fn hear_name(&mut self, id: &str, key: &str) -> io::Result<()> {
+        if !self.worker {
+            return Ok(());
+        }
+        if self
+            .by_name
+            .get(id)
+            .is_some_and(|named| named.contains(key))
+        {
+            let unsaid = self.unsaid.entry(id.to_owned()).or_default();
+            unsaid.insert(key.to_owned());
+            return Ok(());
+        }
+        // Judged first: an id that is no quest's has no ledger to look at.
+        let served = self.serves(id);
+        // One shared only for those under it carries its README alone,
+        // so no file of its scratch, and is refused as any other.
+        let carried = served && {
+            let ledger = self.places.ledgers().look(id)?;
+            shared_of(key)
+                .filter(|shared| shared.place == Place::Scratch && !gate::withheld(key))
+                .filter(|shared| self.quest(id, &ledger).carries(shared))
+                .is_some_and(|shared| !self.places.in_clone(id, &shared))
+        };
+        let refused = if !served {
+            Some("it wasn't given that quest".to_owned())
+        } else if !carried {
+            Some("it is no file of its scratch this link carries".to_owned())
+        } else if self.by_name.values().map(BTreeSet::len).sum::<usize>() >= NAMED_KEPT {
+            Some(format!("it asked for {NAMED_KEPT} on this link already"))
+        } else {
+            None
+        };
+        let file = crate::declared::controls_escaped(key);
+        let of = crate::declared::controls_escaped(id);
+        if let Some(why) = refused {
+            if self.named_refused < NAMED_KEPT {
+                self.named_refused += 1;
+                said!(
+                    "{}, a worker, asked by name for {file} of {of}, which isn't sent it \
+                     for the asking: {why}",
+                    self.other
+                );
+            }
+            return Ok(());
+        }
+        said!(
+            "{}, a worker, asked by name for {file} of {of}, so it is sent it whatever \
+             its size while this link stands",
+            self.other
+        );
+        let named = |named: &mut BTreeMap<String, BTreeSet<String>>| {
+            named
+                .entry(id.to_owned())
+                .or_default()
+                .insert(key.to_owned())
+        };
+        named(&mut self.by_name);
+        named(&mut self.unsaid);
+        Ok(())
     }
 
     /// Whether file `key` of quest `id` is withheld from the other end
@@ -3151,7 +3281,7 @@ impl Exchange {
         if !self.worker {
             return false;
         }
-        let withheld = self.withheld_for_size(quest, ledger, key);
+        let withheld = self.withheld_for_size(id, quest, ledger, key);
         let large = self.too_large.entry(id.to_owned()).or_default();
         let file = crate::declared::controls_escaped(key);
         let of = crate::declared::controls_escaped(id);
@@ -3205,6 +3335,7 @@ impl Exchange {
         self.unsaid.remove(id);
         self.too_large.remove(id);
         self.sent_here.remove(id);
+        self.by_name.remove(id);
         self.looked_at.remove(id);
         self.held_back.remove(id);
         self.refused.remove(id);
@@ -3375,6 +3506,7 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
+            Say::Name { quest, file } => self.hear_name(&quest, &file).map(|()| Vec::new()),
             Say::Piece {
                 quest, file, len, ..
             } if self.worker && !self.worker_sends(&quest, &file, len) => Ok(Vec::new()),
@@ -4261,7 +4393,12 @@ impl Exchange {
         }
         let mut held = self.places.ledgers().hold(id)?;
         let quest = self.quest(id, &held.ledger);
-        let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
+        // One within a git clone is sent no end: a clone crosses as its
+        // remote and branch, so no look said its files, and one read
+        // here for the asking would be entered and said from then on.
+        let Some(shared) = shared_of(key)
+            .filter(|shared| quest.carries(shared) && !self.places.in_clone(id, shared))
+        else {
             return Ok(Vec::new());
         };
         // A record waiting to move aside is never sent as the quest's.
@@ -4270,9 +4407,19 @@ impl Exchange {
         }
         // A worker is sent no large scratch file no carry names, asked
         // for or not, so one that grew since it was said stops crossing.
-        if self.withheld_for_size(&quest, &held.ledger, key) {
+        if self.withheld_for_size(id, &quest, &held.ledger, key) {
             return Ok(Vec::new());
         }
+        // A worker is sent one over the largest it may send home in
+        // pieces alone, however it came to be sent it: named, carried,
+        // or held there as here by the worker's own word. An ask naming
+        // no place in it would have it read whole to be sent, whatever
+        // its size, so it is answered from its first piece.
+        let large = self.worker
+            && quest
+                .seen_of(&shared)?
+                .is_some_and(|seen| seen.len > WORKER_LARGEST);
+        let at = at.or(large.then_some(0));
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off
@@ -9238,6 +9385,385 @@ mod tests {
         assert!(
             matches!(asked(&mut near).as_slice(), [Say::Piece { .. }]),
             "and sent when asked"
+        );
+    }
+
+    /// What a worker says to ask for file `key` of [`QUEST`] by name, as
+    /// it crosses a link.
+    fn asks_by_name(key: &str) -> Say {
+        let said = serde_json::json!({"Name": {"quest": QUEST, "file": key}});
+        serde_json::from_value(said).expect("an ask by name is read")
+    }
+
+    // A large file in a folder a person named with `--scratch` is withheld
+    // from a worker as a stray of a handover is, and nothing a session
+    // there did could bring it (259FDF08's abe2aa9a on #851, 5 December).
+    // A worker asks for one by name, and is sent it from then on.
+    #[test]
+    fn a_worker_is_sent_a_large_scratch_file_it_asks_for_by_name() {
+        const CORPUS: &str = "scratch/notes/corpus.tar";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let notes = skiff.places.scratch.join(QUEST).join("notes");
+        fs::create_dir_all(&notes).expect("made");
+        fs::File::create(notes.join("corpus.tar"))
+            .expect("made")
+            .set_len(WORKER_LARGEST + 1)
+            .expect("sized");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let asked = |near: &mut Exchange| {
+            near.hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: CORPUS.to_owned(),
+                at: Some(0),
+            })
+            .expect("skiff hears it asked")
+        };
+        assert!(
+            !holds_said(&mut near).contains(CORPUS),
+            "one no carry names is withheld for its size"
+        );
+        assert!(asked(&mut near).is_empty(), "and not sent when asked");
+
+        let before = crate::lines::said().len();
+        let back = near.hear(asks_by_name(CORPUS)).expect("heard");
+        assert!(back.is_empty(), "nothing is said back at once: {back:?}");
+        // With nothing heard to change, so the ask alone has it said.
+        let said = near.look().expect("it looks");
+        assert!(
+            said.iter().any(|say| matches!(
+                say,
+                Say::Holds { quest, files } if quest == QUEST && files.contains_key(CORPUS)
+            )),
+            "one asked for by name is said at the next look: {said:?}"
+        );
+        assert!(
+            matches!(asked(&mut near).as_slice(), [Say::Piece { .. }]),
+            "and sent when asked"
+        );
+        let lines = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("corpus.tar") && line.contains("by name"))
+            .count();
+        assert_eq!(lines, 1, "which the log is told once");
+        near.hear(asks_by_name(CORPUS)).expect("heard again");
+        let lines = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("corpus.tar") && line.contains("by name"))
+            .count();
+        assert_eq!(lines, 1, "however often it asks");
+        assert!(
+            holds_said(&mut near).iter().any(|key| key == CORPUS),
+            "though asked again it is said again, for a worker that never heard"
+        );
+        // Read whole it would be held in memory whatever its size.
+        let whole = near
+            .hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: CORPUS.to_owned(),
+                at: None,
+            })
+            .expect("skiff hears it asked");
+        assert!(
+            matches!(whole.as_slice(), [Say::Piece { at: 0, .. }]),
+            "one asked for naming no place in it crosses from its first piece"
+        );
+    }
+
+    // Our council on the third cut, 5 December: a clone crosses as its
+    // remote, so no look reads its files and no size rule counts them,
+    // yet a file in one was within a shared folder, so a worker's ask
+    // for it, by name or not, had this end read it whole, enter it in
+    // the quest's ledger and say it from then on to every machine.
+    #[test]
+    fn a_worker_is_sent_no_file_of_a_clone_named_or_not() {
+        const WEIGHTS: &str = "scratch/notes/ttc/weights.bin";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        put(&scratch, "notes/ttc/.git/HEAD", "ref: refs/heads/main\n");
+        put(&scratch, "notes/ttc/weights.bin", "weights\n");
+        put(&scratch, "notes/plan.md", "plan\n");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let asked = |near: &mut Exchange, at: Option<u64>| {
+            near.hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: WEIGHTS.to_owned(),
+                at,
+            })
+            .expect("skiff hears it asked")
+        };
+        let before = crate::lines::said().len();
+
+        let unnamed = asked(&mut near, Some(0));
+        assert!(unnamed.is_empty(), "one in a clone isn't sent: {unnamed:?}");
+        near.hear(asks_by_name(WEIGHTS)).expect("heard");
+        let named = (asked(&mut near, Some(0)), asked(&mut near, None));
+        assert!(
+            named.0.is_empty() && named.1.is_empty(),
+            "nor for being named: {named:?}"
+        );
+
+        let lines = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("weights.bin") && line.contains("by name"))
+            .filter(|line| line.contains("isn't sent"))
+            .count();
+        assert_eq!(lines, 1, "which the log says of the name");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains("scratch/notes/plan.md") && !said.iter().any(|key| key.contains("ttc/")),
+            "and no look says a clone's file after: {said:?}"
+        );
+    }
+
+    // Our council on the fourth cut, 5 December: a clone's file was held
+    // back only where the clone lay under a shared scratch folder, and
+    // shown only of a worker. One in a clone among the record's
+    // attachments, where a look's walk stops as well, was still read
+    // whole, entered and sent, and nothing held a folder made a clone
+    // after it was named, or an end that is no worker.
+    #[test]
+    fn no_end_is_sent_a_file_of_a_clone_in_the_record_or_a_folder_made_one() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "# Shared\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        put(&scratch, "data/rows.bin", "rows\n");
+        skiff.places.name_scratch(QUEST, "data").expect("named");
+        put(&scratch, "data/.git/HEAD", "ref: refs/heads/main\n");
+        let record = skiff.places.quests.join(QUEST);
+        put(
+            &record,
+            "attachments/repo/.git/HEAD",
+            "ref: refs/heads/main\n",
+        );
+        put(&record, "attachments/repo/data.bin", "data\n");
+        put(&record, "attachments/map.md", "map\n");
+        let mut near = skiff.exchange(&kestrel);
+        let mut asked = |file: &str| {
+            near.hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: file.to_owned(),
+                at: Some(0),
+            })
+            .expect("skiff hears it asked")
+        };
+
+        let made_one = asked("scratch/data/rows.bin");
+        assert!(
+            made_one.is_empty(),
+            "one in a shared folder made a clone since isn't sent: {made_one:?}"
+        );
+        let within = asked("record/attachments/repo/data.bin");
+        assert!(
+            within.is_empty(),
+            "nor one in a clone among the record's attachments: {within:?}"
+        );
+        assert!(
+            !asked("record/attachments/map.md").is_empty(),
+            "while a file beside that clone is, to an end that is no worker too"
+        );
+    }
+
+    // Our council on the third cut too: two refusals PROTOCOL.md states
+    // had no test, a name of a quest shared only for those under it,
+    // which was let go unsaid until the third cut, and one of a gate's
+    // file no worker is sent.
+    #[test]
+    fn a_name_of_a_quest_aboves_file_or_a_gates_is_refused_in_the_log() {
+        const RUN: &str = "scratch/handover/gates/0123456789abcdef0123456789abcdef01234567/run.log";
+        let (top, child) = ("QEST-20261007-WCJQSG", QUEST);
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        under_top(&skiff, top, child);
+        put(
+            &skiff.places.scratch,
+            &format!("{top}/notes/plan.md"),
+            "plan\n",
+        );
+        let run = RUN.strip_prefix("scratch/").expect("a scratch file");
+        put(&skiff.places.scratch, &format!("{QUEST}/{run}"), "ran\n");
+        skiff.places.name_scratch(top, "notes").expect("named");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", top).expect("given to read");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        holds_said(&mut near);
+        let names = |quest: &str, file: &str| -> Say {
+            let said = serde_json::json!({"Name": {"quest": quest, "file": file}});
+            serde_json::from_value(said).expect("an ask by name is read")
+        };
+        let before = crate::lines::said().len();
+
+        near.hear(names(top, "scratch/notes/plan.md"))
+            .expect("heard");
+        near.hear(names(QUEST, RUN)).expect("heard");
+
+        let said = crate::lines::said();
+        let lines = |of: &str, what: &str| {
+            let by_name = said[before..]
+                .iter()
+                .filter(|line| line.contains("by name"));
+            by_name
+                .filter(|line| line.contains(of) && line.contains(what))
+                .count()
+        };
+        assert_eq!(
+            (lines(top, "isn't sent"), lines(top, "so it is sent")),
+            (1, 0),
+            "a file of a quest shared only for those under it is refused"
+        );
+        assert_eq!(
+            (
+                lines("run.log", "isn't sent"),
+                lines("run.log", "so it is sent")
+            ),
+            (1, 0),
+            "and so is a gate's that no worker is sent"
+        );
+    }
+
+    // A worker names what it likes, so what a link keeps of its asks is
+    // bounded, and it is sent nothing by naming it that it isn't given: a
+    // file of a folder not shared, or one of a quest's record.
+    #[test]
+    fn a_worker_asks_by_name_for_so_many_files_a_link_and_only_shared_scratch() {
+        // As many as a link keeps, written here so the bound is pinned.
+        const KEPT: usize = 16;
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        let put = |path: &str| {
+            let path = scratch.join(path);
+            fs::create_dir_all(path.parent().expect("in a folder")).expect("made");
+            let file = fs::File::create(path).expect("made");
+            file.set_len(WORKER_LARGEST + 1).expect("sized");
+        };
+        let large = |at: usize| format!("notes/{at:02}.tar");
+        (0..=KEPT).for_each(|at| put(&large(at)));
+        put("unshared/corpus.tar");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        assert!(
+            holds_said(&mut near)
+                .iter()
+                .all(|key| !key.contains(".tar"))
+        );
+
+        let before = crate::lines::said().len();
+        near.hear(asks_by_name("scratch/unshared/corpus.tar"))
+            .expect("heard");
+        near.hear(asks_by_name(README)).expect("heard");
+        for at in 0..=KEPT {
+            near.hear(asks_by_name(&format!("scratch/{}", large(at))))
+                .expect("heard");
+        }
+        let said = holds_said(&mut near);
+        let sent: Vec<&String> = said.iter().filter(|key| key.contains(".tar")).collect();
+        assert_eq!(
+            sent.len(),
+            KEPT,
+            "as many as a link keeps are said, and none past them: {sent:?}"
+        );
+        assert!(
+            sent.iter().all(|key| key.starts_with("scratch/notes/")),
+            "each of the folder that is shared: {sent:?}"
+        );
+        let refused = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("by name") && line.contains("isn't sent"))
+            .count();
+        assert_eq!(
+            refused, 3,
+            "the unshared one, the README and the one too many are said"
+        );
+
+        // A worker naming without end, of a quest it wasn't given too,
+        // fills no log.
+        let ungiven = || -> Say {
+            let said = serde_json::json!({"Name": {"quest": "QEST-20261013-NOTGVN", "file": "x"}});
+            serde_json::from_value(said).expect("an ask by name is read")
+        };
+        near.hear(ungiven()).expect("heard");
+        for at in 0..2 * KEPT {
+            near.hear(asks_by_name(&format!("scratch/unshared/{at}.tar")))
+                .expect("heard");
+        }
+        // Our council on the second cut: named once, it was said once
+        // on the arm that says a line each time as well. Named on, past
+        // the lines a link says, it is said no more.
+        for _ in 0..2 * KEPT {
+            near.hear(ungiven()).expect("heard");
+        }
+        let refused = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("by name") && line.contains("isn't sent"))
+            .count();
+        assert_eq!(
+            refused, KEPT,
+            "as many refusals a link are said, and no more"
+        );
+        let ungiven = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("QEST-20261013-NOTGVN"))
+            .count();
+        assert_eq!(ungiven, 1, "the quest it wasn't given among them");
+    }
+
+    // Our council on the second cut, 5 December: what kept a named file
+    // from being read whole was the link's memory of its name. A worker
+    // told its hash as it was named said it back, so the next link, which
+    // withholds no file the worker holds as this end does and never heard
+    // it named, read it whole for an ask naming no place in it. What is
+    // sent says how it crosses, not how it came to be sent.
+    #[test]
+    fn a_worker_is_sent_a_large_file_in_pieces_on_a_link_that_never_heard_it_named() {
+        const CORPUS: &str = "scratch/notes/corpus.tar";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let notes = skiff.places.scratch.join(QUEST).join("notes");
+        fs::create_dir_all(&notes).expect("made");
+        fs::File::create(notes.join("corpus.tar"))
+            .expect("made")
+            .set_len(WORKER_LARGEST + 1)
+            .expect("sized");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.hear(asks_by_name(CORPUS)).expect("heard");
+        let said = near.look().expect("it looks");
+        let told = said.into_iter().find_map(|say| match say {
+            Say::Holds { quest, mut files } if quest == QUEST => files.remove(CORPUS),
+            _ => None,
+        });
+        let told = told.expect("one named is said, its hash with it");
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(CORPUS.to_owned(), told)]),
+        })
+        .expect("skiff hears the worker hold it");
+
+        let mut again = skiff.exchange(&tern).for_worker();
+        let whole = again
+            .hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: CORPUS.to_owned(),
+                at: None,
+            })
+            .expect("skiff hears it asked");
+        assert!(
+            matches!(whole.as_slice(), [Say::Piece { at: 0, .. }]),
+            "one over the largest a worker is sent whole crosses from its first piece"
         );
     }
 
