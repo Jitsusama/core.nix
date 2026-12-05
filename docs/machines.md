@@ -272,16 +272,20 @@ default. Only PATH itself is verified against those keys; what it
 refers to is trusted as the store trusts it. That PATH is main's build
 is the key holder's word, so a key is named only when it is made for
 this door and this one machine, never a builder daemon's, which signs
-whatever it builds, nor one the machine takes paths by. Nothing the ask
-names is trusted beyond that: the commit the machine last switched to
-stays the one the next update judges main from, a hold on any commit or
-a held change refuses the ask, no input may be named beside `self`, a
-generation of the profile the machine ran before is refused, and a
-system whose boot is checked is built here. The ask can still name a
-system the key signed that is older than what runs, where the profile no
-longer keeps it or the machine never switched to it. PATH is
-kept from collection once verified, so the asker needn't root it. A key
-is taken out by dropping it from the option and switching.
+whatever it builds, nor one the machine takes paths by. A signature
+doesn't age, so PATH must also say, in its own files, that it's this
+machine's and which commit of main it was built from: `etc/hostname`
+naming what the running system names, and `built-from` holding the
+commit as 40 lowercase hex with no newline, which a machine's
+configuration writes with `system.systemBuilderCommands` where its builder
+gives the commit. That commit must be COMMIT and descend from the one the
+machine last switched to without being it, so an older system the key
+signed, or another machine's, is refused; once switched, it's the commit
+the next update judges main from. A hold on any commit, a holds file that
+doesn't read or a held change refuses the ask, no input may be named
+beside `self`, and a system whose boot is checked is built here. PATH is
+kept from collection once nothing cheap refuses it, so the asker needn't
+root it. A key is taken out by dropping it from the option and switching.
 An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own

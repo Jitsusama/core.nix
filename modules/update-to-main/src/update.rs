@@ -350,14 +350,15 @@ pub const SYSTEM: &str = "system";
 /// signed by a public key `trusted_builders` names, as Nix verifies; that
 /// it is main's build is the key holder's word (`crate::elsewhere`).
 ///
-/// Nothing the ask names is trusted beyond that. Main isn't fetched, so a
-/// hold on a commit can't be judged and refuses the ask while it stands;
-/// a system whose boot is checked is refused too, since its check reads
-/// main's flake; a generation of the profile the machine ran before is
-/// refused, since a signature doesn't age; no input is taken beside
-/// `self`; and what the machine last switched to and follows, the floor
-/// every later update is judged against, stays as it was, so the next
-/// update from main judges main from there. The pause and the busy
+/// A signature doesn't age, and a key that signs each commit's system has
+/// signed every older one, so the system must also say, in its own files,
+/// that it is this machine's and which commit of main it was built from,
+/// one descending from the floor without being it and the one the ask
+/// names as `self`; that commit is the floor once it switches, so the
+/// next update judges main from there and finds it running. Main isn't
+/// built, so a hold on a commit refuses the ask while it stands; a system
+/// whose boot is checked is refused too, since its check reads main's
+/// flake; and no input is taken beside `self`. The pause and the busy
 /// checks apply as to a build. A system whose switch holds a change is
 /// refused rather than kept waiting, since a wait would be switched to by
 /// a later grant with nothing judged again; asking again with the grant
@@ -404,16 +405,20 @@ fn switch_built(
             why: failure.why,
         };
     }
-    match elsewhere::ran_before(&config.profile, system) {
-        Ok(None) => {}
-        Ok(Some(why)) => return Line::Refused { commit: last, why },
-        Err(failure) => return failed(last, failure),
-    }
-    if let Err(failure) = elsewhere::keep(config, system, &config.building_link()) {
-        return failed(last, failure);
-    }
+    // What runs is the system the profile names now, asked again, which
+    // is unchanged rather than judged newer than itself.
+    let now = std::fs::canonicalize(&config.profile).ok();
+    let built_from = if now.as_deref() == std::fs::canonicalize(system).ok().as_deref() {
+        floor.clone()
+    } else {
+        match elsewhere::built_from(config, system, &floor, own) {
+            Ok(Ok(commit)) => commit,
+            Ok(Err(why)) => return Line::Refused { commit: last, why },
+            Err(failure) => return failed(last, failure),
+        }
+    };
     eprintln!(
-        "{} is signed by a key this machine trusts, and kept; {OWN} at {own} is the asker's word",
+        "{} is signed by a key this machine trusts, built for it from {built_from}",
         system.display()
     );
     if let Some(why) = a_hold_stands(config) {
@@ -428,10 +433,6 @@ fn switch_built(
         return Line::Refused { commit: last, why };
     }
     let followed = follows::last(config);
-    tell(&Line::Building {
-        commit: own.clone(),
-    });
-    mark_behind(config);
     if let Some(why) = held(config, system, granted) {
         let why = format!("{why}; ask again with the grant, naming the {SYSTEM} again");
         return Line::Refused { commit: last, why };
@@ -439,6 +440,18 @@ fn switch_built(
     if runs_wholly(config, system) {
         return unchanged(floor, followed);
     }
+    // Rooted only once nothing cheap refuses it, so a refused ask leaves
+    // the link on a build that waits for a grant, its one root.
+    if let Err(failure) = elsewhere::keep(config, system, &config.building_link()) {
+        return failed(last, failure);
+    }
+    // main's commit it says it was built from, which descends from the
+    // floor, is the floor from here: the next update judges main from
+    // there, as after a switch built here, and finds it running.
+    let floor = built_from;
+    tell(&Line::Building {
+        commit: floor.clone(),
+    });
     // A hold asked while it waited for quiet, up to an hour, is seen here.
     if let Some(why) = busy::quiet(config, following)
         .or_else(|| busy::now(config))
@@ -463,9 +476,17 @@ fn switch_built(
 }
 
 /// Why a system built elsewhere is refused for a hold, if one stands: any
-/// hold on a commit, since main isn't fetched to judge it against.
+/// hold on a commit, since main isn't built to judge it against, or a
+/// holds file that didn't read, which was written to hold something.
 fn a_hold_stands(config: &Config) -> Option<String> {
-    held::read(config).commits.first().map(|hold| {
+    let held = held::read(config);
+    if held.paused == Some(held::UNPARSED) {
+        return Some(format!(
+            "the holds file doesn't read, so the holds it keeps can't be judged; ask without \
+             a {SYSTEM}"
+        ));
+    }
+    held.commits.first().map(|hold| {
         format!(
             "a hold on {} stands, which a {SYSTEM} built elsewhere can't be judged against \
              without fetching main; ask without one",
