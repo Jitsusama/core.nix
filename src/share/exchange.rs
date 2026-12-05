@@ -9665,6 +9665,77 @@ mod tests {
         );
     }
 
+    // Round 000055 (F12), from OSPHT4's e0c70bf2: a peer sharing the
+    // quest still says it holds it, and a share a person stopped here
+    // was taken up again at its next Holds, undoing the unshare. Stopped
+    // so, it stays stopped until it is shared here again.
+    #[test]
+    fn a_share_a_person_stopped_here_is_not_taken_up_again_from_a_peer() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            kestrel.places.ledgers().shares(QUEST),
+            "kestrel takes it up"
+        );
+
+        kestrel
+            .places
+            .ledgers()
+            .stop(QUEST)
+            .expect("its share stopped");
+        skiff.write("README.md", "# Changed on skiff\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "a peer's Shares and Holds share it here no more"
+        );
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "nor bring what changed there"
+        );
+
+        // Without the stop lifted here, nothing more would ever come.
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Changed on skiff\n"),
+            "shared here again, what changed there comes"
+        );
+    }
+
+    // 1OGSE7 on #838: sharing a quest again lifts a person's stop of
+    // that quest alone, never of one above it, whose README it shares.
+    #[test]
+    fn sharing_a_quest_again_lifts_a_persons_stop_of_it_and_of_none_above() {
+        let kestrel = Machine::new("kestrel");
+        let (top, child) = child_of_top_offered(&kestrel);
+        let ledgers = kestrel.places.ledgers();
+        ledgers.stop(child).expect("the child's share stopped");
+        ledgers.stop(top).expect("and the top's");
+        let stopped = |id: &str| {
+            let mark = format!("{id}.unshared");
+            kestrel.places.state.join("shared").join(mark).exists()
+        };
+        assert!(
+            stopped(child) && stopped(top),
+            "each is marked as one a person stopped"
+        );
+
+        kestrel.places.offer(child, &[]).expect("shared again");
+        assert!(!stopped(child), "shared again by name, its stop is lifted");
+        assert!(
+            stopped(top) && ledgers.shares(top),
+            "the one above is shared for its README, and stays stopped as a quest"
+        );
+    }
+
     #[test]
     fn a_listed_worker_s_gate_request_and_bundle_are_taken_and_nothing_else() {
         let (skiff, tern) = given_to_tern();
