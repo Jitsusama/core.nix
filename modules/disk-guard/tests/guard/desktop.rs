@@ -1,8 +1,11 @@
-use disk_guard::desktop::{Notifier, patient, saver};
+use disk_guard::desktop::{Buses, Notifier, patient, saver};
 use disk_guard::notices::{Change, Notice, Urgency};
+use disk_guard::serve::Desk;
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 use zbus::blocking::Connection;
 use zbus::blocking::connection::Builder;
 use zbus::zvariant::OwnedValue;
@@ -78,6 +81,57 @@ fn a_desktop_that_never_answers_is_given_up_on() {
         "{}",
         started.said(std::time::Duration::from_secs(10))
     );
+}
+
+/// A dial as a bus that takes the socket but answers nothing until the
+/// test drops the other end of `held`, or for 30 s, far past the guard's
+/// patience, and then answers `then`; with a count of its dials. Dialled
+/// again, it refuses.
+fn held(
+    held: mpsc::Receiver<()>,
+    then: zbus::Result<Connection>,
+) -> (
+    impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
+    Arc<AtomicU32>,
+) {
+    let dials = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&dials);
+    let waiting = Mutex::new(Some((held, then)));
+    let dial = move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        let Some((held, then)) = waiting.lock().unwrap().take() else {
+            return Err(zbus::Error::Failure("dialled again".to_owned()));
+        };
+        let _ = held.recv_timeout(Duration::from_secs(30));
+        then
+    };
+    (dial, dials)
+}
+
+#[test]
+fn a_bus_that_never_answers_its_dial_holds_neither_the_notice_nor_the_profile() {
+    // Each dial is waited on its patience at most, so the guard gives up
+    // before the hold ends: one that waited it out would read the power
+    // saver it then answers, or be told it was released. A dial still
+    // under way is waited on again rather than dialled afresh.
+    let (session_hold, session_holds) = mpsc::channel();
+    let (system_hold, system_holds) = mpsc::channel();
+    let released = Err(zbus::Error::Failure("released".to_owned()));
+    let (session, told_by) = held(session_holds, released);
+    let (system, read_by) = held(system_holds, Ok(upower("power-saver")));
+    let mut desk = Buses::by(true, system, session);
+    let saving = desk.saving();
+    assert!(!saving, "the profile read past a dial's patience");
+    for _ in 0..2 {
+        let told = desk.tell(&show("filling", Urgency::Normal));
+        let why = told.expect_err("told over a bus that never answered its dial");
+        assert!(why.contains("its patience"), "not its patience: {why}");
+    }
+    let dials = told_by.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "the session bus dialled while one was under way");
+    let dials = read_by.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "the system bus dialled again");
+    drop((session_hold, system_hold));
 }
 
 #[derive(Clone, Debug, PartialEq)]

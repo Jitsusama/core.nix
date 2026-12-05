@@ -5,8 +5,8 @@
 //! stops the scope's processes where they stand, and thawing lets them
 //! carry on as if nothing happened, which killing never could.
 
+use crate::dial::Dialler;
 pub use crate::freeze::{Freeze, unit_for};
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
@@ -93,33 +93,20 @@ impl Freeze for Freezer {
     }
 }
 
-/// The account's own service manager, connected by `dial` when first
-/// needed and again after a call failed short of a reply, as the bus can
-/// go and come back while the guard runs; a dial still under way past
-/// its patience, whose answer a later call takes up; and whether its
-/// last call failed by a reply on the bus.
+/// The account's own service manager, connected by its dialler when
+/// first needed and again after a call failed short of a reply, as the
+/// bus can go and come back while the guard runs; and whether its last
+/// call failed by a reply on the bus.
 pub struct Session {
     freezer: Option<Freezer>,
-    dial: Dial,
-    dialling: Option<mpsc::Receiver<zbus::Result<Connection>>>,
+    dialler: Dialler,
     replied: bool,
-}
-
-/// How a session connects to its manager.
-pub type Dial = fn() -> zbus::Result<Connection>;
-
-/// What a call says when its dial outlasted its patience.
-const UNCONNECTED: &str = "the session bus didn't connect within its patience";
-
-/// The session bus, as patient as every connection the guard makes.
-fn session_bus() -> zbus::Result<Connection> {
-    crate::desktop::patient(zbus::blocking::connection::Builder::session()?)
 }
 
 impl Default for Session {
     /// A session on the account's own session bus.
     fn default() -> Session {
-        Session::by(session_bus)
+        Session::by(crate::dial::session_bus)
     }
 }
 
@@ -128,7 +115,10 @@ impl Session {
     /// manager, which once a call fails short of a reply connects again
     /// by `dial`, so a test's session never reaches the real bus.
     #[must_use]
-    pub fn over(freezer: Freezer, dial: Dial) -> Session {
+    pub fn over(
+        freezer: Freezer,
+        dial: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
+    ) -> Session {
         Session {
             freezer: Some(freezer),
             ..Session::by(dial)
@@ -138,59 +128,20 @@ impl Session {
     /// A session not yet connected, which connects by `dial` at its
     /// first call.
     #[must_use]
-    pub fn by(dial: Dial) -> Session {
+    pub fn by(dial: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static) -> Session {
         Session {
             freezer: None,
-            dial,
-            dialling: None,
+            dialler: Dialler::new("the session bus", dial),
             replied: false,
-        }
-    }
-
-    /// A connection by `dial`, waited on no longer than a call is. A
-    /// call's patience starts only once it's connected, and connecting
-    /// to a bus that takes the socket but never answers would otherwise
-    /// hold the guard's step for ever. So the dial runs on a thread of
-    /// its own, and one still under way when the wait runs out is kept,
-    /// for the next call to wait on in turn rather than dial again: at
-    /// most one runs, and a bus slow to answer is taken up once it does.
-    /// A kept dial that failed, or ended without an answer, may have done
-    /// so long before, and says nothing of the bus now, so a fresh dial
-    /// takes what is left of the one patience both share.
-    fn connect(&mut self) -> Result<Connection, String> {
-        let by = Instant::now() + crate::desktop::PATIENCE;
-        if let Some(kept) = self.dialling.take() {
-            match kept.recv_timeout(by.saturating_duration_since(Instant::now())) {
-                Ok(Ok(connection)) => return Ok(connection),
-                Err(mpsc::RecvTimeoutError::Timeout) => {
-                    self.dialling = Some(kept);
-                    return Err(UNCONNECTED.to_owned());
-                }
-                Ok(Err(_)) | Err(mpsc::RecvTimeoutError::Disconnected) => {}
-            }
-        }
-        let (answered, answer) = mpsc::channel();
-        let dial = self.dial;
-        std::thread::Builder::new()
-            .name("disk-guard-dial".to_owned())
-            .spawn(move || answered.send(dial()))
-            .map_err(|error| format!("the session bus wasn't dialled: {error}"))?;
-        match answer.recv_timeout(by.saturating_duration_since(Instant::now())) {
-            Ok(connected) => connected.map_err(|error| error.to_string()),
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                self.dialling = Some(answer);
-                Err(UNCONNECTED.to_owned())
-            }
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
-                Err("the session bus's dial ended without an answer".to_owned())
-            }
         }
     }
 
     fn with<T>(&mut self, call: impl Fn(&Freezer) -> zbus::Result<T>) -> Result<T, String> {
         self.replied = false;
         if self.freezer.is_none() {
-            let connection = self.connect()?;
+            // A call's patience starts only once it's connected, so the
+            // dial is waited on one patience of its own (dial.rs).
+            let connection = self.dialler.connect()?;
             self.freezer = Some(Freezer::new(connection));
         }
         let result = call(self.freezer.as_ref().expect("connected just now"));
