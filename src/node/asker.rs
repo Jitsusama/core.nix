@@ -1222,8 +1222,10 @@ impl Tree {
     /// ([`listings_agreed`]), since one listing can leave a living
     /// thread out, and with it every child that thread started. Each
     /// listing is cut at one more thread than `left`, so a process of
-    /// more threads than may be read is told no children, as before,
-    /// and none is made once `left` is spent.
+    /// more threads than may be read is told no children, as before.
+    /// So is one whose listings name more between them, since each
+    /// thread any named is read once, gone since or not. No listing
+    /// is made once `left` is spent.
     fn children_of(&self, parent: i32, left: &mut usize) -> Vec<(i32, String)> {
         self.children_with(parent, left, threads_of)
     }
@@ -1343,10 +1345,11 @@ fn threads_of(threads: &Path, most: usize) -> Option<Vec<PathBuf>> {
 /// order. The kernel can leave a living thread out of one listing of a
 /// process's threads while an older thread of it ends, and a look below
 /// the process that met that would miss what the thread started. The
-/// listing after names the thread, so the two differ and another is
-/// asked. A process whose threads come and go faster than they are
-/// listed is listed [`THREADS_LISTED`] times and no more, so one left
-/// out of each still goes unseen. None where the first can't be made,
+/// listing after names the thread, unless it leaves it out too, so the
+/// two differ and another is asked. One left out of two listings
+/// running that agree still goes unseen, as does one left out of each
+/// of [`THREADS_LISTED`] where a process's threads come and go faster
+/// than they are listed. None where the first can't be made,
 /// as of a process gone. A later one that can't be made is asked for
 /// again within those times, since it may be the node's want of a
 /// descriptor and no ending, and what was listed stands.
