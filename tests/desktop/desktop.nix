@@ -205,6 +205,8 @@ let
   cableAddress = "52:54:00:0c:ab:1e";
   # And of the switch at that cable's other end, which names it switch0.
   switchAddress = "52:54:00:0c:ab:1f";
+  # QEMU's name for keeps-pace's memory, which the builder is told where to keep.
+  placedMemory = "placed";
   timeStandIn = pkgs.replaceVars ./stand-ins/stand-in-time.conf {
     port = toString timePort;
   };
@@ -914,22 +916,53 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
       virtualisation = {
         memorySize = 4096;
         cores = 4;
-        qemu.options = [
-          "-vga none -device virtio-gpu-pci,xres=${toString screen.width},yres=${toString screen.height}"
-        ]
-        # A cable of its own, as the laptop's dock gives it: a card that
-        # says it agreed on a gigabit, full duplex, on a network of its own
-        # that hands out an address, and whose carrier QEMU's monitor drops
-        # and brings back with set_link. A hub joins it to that network and
-        # to a second card, the switch at its other end, which says what it
-        # is over LLDP.
-        ++ lib.optionals (area == "opens-and-sets") [
-          "-netdev user,id=cablenet,net=10.9.0.0/24,restrict=on"
-          "-netdev hubport,id=cablenetport,hubid=9,netdev=cablenet"
-          "-netdev hubport,id=cable,hubid=9"
-          "-device virtio-net-pci,netdev=cable,id=cable,mac=${cableAddress},speed=1000,duplex=full"
-          "-netdev hubport,id=switch,hubid=9"
-          "-device virtio-net-pci,netdev=switch,id=switch,mac=${switchAddress}"
+        qemu.options = lib.mkMerge [
+          (
+            [
+              "-vga none -device virtio-gpu-pci,xres=${toString screen.width},yres=${toString screen.height}"
+            ]
+            # A cable of its own, as the laptop's dock gives it: a card that
+            # says it agreed on a gigabit, full duplex, on a network of its own
+            # that hands out an address, and whose carrier QEMU's monitor drops
+            # and brings back with set_link. A hub joins it to that network and
+            # to a second card, the switch at its other end, which says what it
+            # is over LLDP.
+            ++ lib.optionals (area == "opens-and-sets") [
+              "-netdev user,id=cablenet,net=10.9.0.0/24,restrict=on"
+              "-netdev hubport,id=cablenetport,hubid=9,netdev=cablenet"
+              "-netdev hubport,id=cable,hubid=9"
+              "-device virtio-net-pci,netdev=cable,id=cable,mac=${cableAddress},speed=1000,duplex=full"
+              "-netdev hubport,id=switch,hubid=9"
+              "-device virtio-net-pci,netdev=switch,id=switch,mac=${switchAddress}"
+            ]
+          )
+          # keeps-pace times the launcher, and on a builder of two NUMA nodes whose kernel
+          # balances memory between them (kernel.numa_balancing) its timed turns ran long at
+          # random, on main and on every change alike. Over seventeen lab runs of sixteen
+          # shell starts on 4 December, 34 of 136 first openings under load took over 100 ms,
+          # in fifteen of the runs, where the rest took about 30, with no wait for a
+          # processor and nothing the guest counted stolen. In two of those runs the builder
+          # counted 350 and 450 thousand NUMA hinting faults on the VM's own threads, 2 and
+          # 290 thousand pages moved, and the memory ending on node 1 or split between the
+          # two; every opening over 50 ms fell among 38 thousand or more of their minor
+          # faults. With the memory under a policy of its own and nothing else changed, the
+          # same counts read 3 and 4 thousand, 474 and 7 pages, all of it on node 0, at most
+          # 1,127 minor faults around an opening, and none of 32 such openings in four runs
+          # took over 39 ms, beside the same load. So it's given one: node 0
+          # preferred rather than bound, so a full node 0 slows a run rather than failing it.
+          # Asked for a node the builder lacks, QEMU won't start, and the run fails in half a
+          # minute with the driver's connection reset, before any subtest speaks, so a
+          # builder that keeps node 0 from its builds can't run this area. QEMU uses the
+          # memory backend named last, so this one follows nixpkgs' own, which then holds
+          # nothing, and is shared as that is for the virtiofsd beside it. Only here, since
+          # no other area judges a time; each load the area starts fails first unless the
+          # builder says the memory lies under this policy.
+          (lib.mkIf (area == "keeps-pace") (
+            lib.mkAfter [
+              "-object memory-backend-memfd,id=${placedMemory},size=${toString config.virtualisation.memorySize}M,share=on,host-nodes=0,policy=preferred"
+              "-machine memory-backend=${placedMemory}"
+            ]
+          ))
         ];
       };
       # It takes an address from its network, but no route or name server,
