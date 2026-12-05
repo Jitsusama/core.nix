@@ -132,8 +132,8 @@ const PACED_FOR: Duration = Duration::from_secs(10 * 60);
 /// The most lines one telling names; the rest are counted.
 const TOLD_MOST: usize = 8;
 
-/// What is said of an address a session here answered to when the
-/// node first looked at the line, and none does a minute on.
+/// What is said of an address a session here answered to at a look
+/// since the node kept the line, and none does a minute on.
 const ENDED_SINCE: &str =
     "the session known by that address here has ended since, and may have read it";
 
