@@ -114,6 +114,18 @@ const ENDINGS_KEPT: i64 = 24 * 60 * 60 * 1000;
 /// here, ends with, after the machine's name.
 const GONE: &str = ".gone";
 
+/// The name, beside the claims, of the folder each machine's sessions
+/// gone are written to as well ([`gone_told`]): a link, made there by
+/// whoever makes the machine, to a folder those who may not open the
+/// claims may. No machine's mark is named so, as each opens with its
+/// machine's name, and every store opened over the claims finds it,
+/// the node's and that of a link that runs apart from it alike.
+const GONE_TOLD: &str = ".gone-told";
+
+/// Who may open a file of sessions gone written to that folder: the
+/// node's account, and its group to read.
+const GONE_TOLD_MODE: rustix::fs::RawMode = 0o640;
+
 /// How long a session another machine ran is kept once let go, in
 /// milliseconds: a week, as long as the mesh keeps its messages, so one
 /// ended any time its talk is still read can be judged by who ran it.
@@ -514,7 +526,9 @@ impl Folders {
     /// Keeps `body`, the presence of `session` that `machine` ran, among
     /// those gone, letting go of any kept past [`GONE_KEPT`]. Written
     /// whole: a machine ending a few hundred sessions a week keeps the
-    /// file to a few hundred presences.
+    /// file to a few hundred presences. Written so to the folder the
+    /// claims name too ([`gone_told`]); one that can't be is said, and
+    /// in the way of nothing.
     fn keep_gone(&self, session: &str, machine: &str, body: Value) -> io::Result<()> {
         let file = format!("{}{GONE}", safe(machine)?);
         let at = now();
@@ -522,7 +536,14 @@ impl Folders {
         gone.retain(|_, one| one.at > at - GONE_KEPT);
         gone.insert(session.to_owned(), Gone { at, presence: body });
         let body = serde_json::to_value(gone).map_err(io::Error::other)?;
-        write_whole(&self.claims, &file, &body)
+        write_whole(&self.claims, &file, &body)?;
+        if let Err(error) = gone_told(&self.claims, &file) {
+            said!(
+                "couldn't write sessions gone to the folder {GONE_TOLD} names beside the \
+                 claims as well: {error}"
+            );
+        }
+        Ok(())
     }
 
     /// When each link with `machine` kept here ended, oldest first; none
@@ -2506,6 +2527,108 @@ fn write_whole(dir: &Path, file: &str, body: &Value) -> io::Result<()> {
         // A staged file left behind is only clutter, which the mesh's own
         // sweep clears; the write's own error is the one worth telling.
         let _ = fs::remove_file(&staged);
+    }
+    written
+}
+
+/// Writes `file`, a machine's sessions gone as `claims` holds them, to
+/// the folder [`GONE_TOLD`] names beside them as well, where it names
+/// one: where the claims are the node's account's alone, as a room's
+/// are, a session reads from there which sessions elsewhere ended.
+/// Each other machine's that the folder lacks, or holds a copy of that
+/// is behind the claims', is written with it: a folder made anew, as
+/// one a restart empties, holds them all once one session more is let
+/// go, and a copy a failed write left short, or one of two writing at
+/// once put back, is mended by the next. The folder is its maker's,
+/// who says by
+/// its mode who may read there, so none is made here; and it is
+/// written in only while it is this account's and no other may write
+/// in it, since what stands at a name there could else be another's.
+///
+/// # Errors
+///
+/// When the folder named can't be opened, another account may write
+/// in it, the claims can't be listed, or a file can't be written: the
+/// first such, naming its file, each other file tried all the same.
+fn gone_told(claims: &Path, file: &str) -> io::Result<()> {
+    use rustix::fs::{AtFlags, Mode, OFlags};
+    let named = claims.join(GONE_TOLD);
+    if fs::symlink_metadata(&named).is_err() {
+        return Ok(());
+    }
+    let told = rustix::fs::open(
+        &named,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let found = rustix::fs::fstat(&told)?;
+    if found.st_uid != rustix::process::geteuid().as_raw()
+        || Mode::from_raw_mode(found.st_mode).intersects(Mode::WGRP | Mode::WOTH)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "it isn't this account's alone to write in",
+        ));
+    }
+    // Behind the claims': not there, of another size, or written
+    // before it. A link at the name is never the size, so it is
+    // written over.
+    let behind = |name: &str| {
+        let Ok(kept) = rustix::fs::stat(claims.join(name)) else {
+            return true;
+        };
+        !rustix::fs::statat(&told, name, AtFlags::SYMLINK_NOFOLLOW).is_ok_and(|copy| {
+            copy.st_size == kept.st_size
+                && (copy.st_mtime, copy.st_mtime_nsec) >= (kept.st_mtime, kept.st_mtime_nsec)
+        })
+    };
+    let mut first = Ok(());
+    for name in fs::read_dir(claims)?
+        .filter_map(Result::ok)
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.ends_with(GONE) && (name == file || behind(name)))
+    {
+        let written = read_plain(&claims.join(&name))
+            .and_then(|bytes| write_told(&told, &name, &bytes))
+            .map_err(|error| io::Error::new(error.kind(), format!("{name}: {error}")));
+        if first.is_ok() {
+            first = written;
+        }
+    }
+    first
+}
+
+/// Writes `bytes` as `name` in the folder `told`, whole, for its group
+/// to read whatever this process masks ([`GONE_TOLD_MODE`]): staged
+/// under a name made new, so nothing there is written through, made
+/// its account's alone and opened to its group after, then renamed
+/// into place over whatever had the name, a link included, never
+/// through it.
+fn write_told(told: &std::os::fd::OwnedFd, name: &str, bytes: &[u8]) -> io::Result<()> {
+    use io::Write as _;
+    use rustix::fs::{AtFlags, Mode, OFlags};
+    let staged = format!(
+        ".{name}.{}.{}.mycelium.tmp",
+        std::process::id(),
+        STAGED.fetch_add(1, Ordering::Relaxed)
+    );
+    let written = rustix::fs::openat(
+        told,
+        staged.as_str(),
+        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::RUSR | Mode::WUSR,
+    )
+    // No mask is in the way of this, as one is of the mode a file is
+    // made with.
+    .and_then(|file| rustix::fs::fchmod(&file, Mode::from_raw_mode(GONE_TOLD_MODE)).map(|()| file))
+    .map_err(io::Error::from)
+    .and_then(|file| fs::File::from(file).write_all(bytes))
+    .and_then(|()| {
+        rustix::fs::renameat(told, staged.as_str(), told, name).map_err(io::Error::from)
+    });
+    if written.is_err() {
+        // Left behind, a staged file there is swept by nothing.
+        let _ = rustix::fs::unlinkat(told, staged.as_str(), AtFlags::empty());
     }
     written
 }
@@ -4773,6 +4896,216 @@ mod tests {
                 .map(|kept| kept.keys().cloned().collect::<Vec<_>>()),
             Some(vec!["later".to_owned()]),
             "keeping another lets go of those over a week old"
+        );
+    }
+
+    /// Has `store` keep a session of `machine`'s and let it go, as its
+    /// link does when the machine says the session ended.
+    fn let_go(store: &Folders, session: &str, machine: &str) {
+        let body = json!({"session": session, "quest": "QEST-20261007-WCJQSG"});
+        store
+            .put_presence(session, machine, &body)
+            .expect("the session elsewhere is kept");
+        store
+            .remove_presence(session, machine)
+            .expect("the machine's session is let go");
+    }
+
+    /// Sets `folder`'s mode to `mode`. Where that passes the folder's
+    /// group on to what is made in it, as a room's image makes the
+    /// folder told, and this place refuses the bit, as a Nix build's
+    /// sandbox refuses any change of mode that sets it, the mode is
+    /// set without it: the store judges the folder by who may write in
+    /// it alone, so the case holds either way.
+    fn moded(folder: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt as _;
+        const GROUP_PASSED_ON: u32 = 0o2000;
+        let set = |mode| fs::set_permissions(folder, fs::Permissions::from_mode(mode));
+        match set(mode) {
+            Err(error)
+                if mode & GROUP_PASSED_ON != 0
+                    && error.kind() == io::ErrorKind::PermissionDenied =>
+            {
+                set(mode & !GROUP_PASSED_ON).expect("made so, but for its group passed on");
+            }
+            other => other.expect("made so"),
+        }
+    }
+
+    /// A folder made beside `store`'s as `mode` says, and named by its
+    /// claims as where sessions gone are written too.
+    fn folder_told(dir: &Path, store: &Folders, mode: u32) -> PathBuf {
+        let told = dir.join("told");
+        fs::create_dir(&told).expect("the folder told is there");
+        moded(&told, mode);
+        std::os::unix::fs::symlink(&told, store.claims.join(".gone-told"))
+            .expect("the claims name it");
+        told
+    }
+
+    // A room's claims are its node's account's alone, so a session
+    // there could read of no session elsewhere that it had ended, and
+    // took one never told for one gone (the link cell's first row:
+    // the harness's reading of sessions gone, on rooms).
+    #[test]
+    fn a_session_let_go_is_written_as_gone_to_the_folder_the_claims_name_too() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let (dir, store) = store();
+        let told = folder_told(dir.path(), &store, 0o750);
+        let_go(&store, "there", "tern");
+        let kept = |file: &str| read::<Value>(&store.claims.join(file));
+        assert!(kept("tern.gone").is_some(), "kept in the claims");
+        assert_eq!(
+            read::<Value>(&told.join("tern.gone")),
+            kept("tern.gone"),
+            "and written whole to the folder the claims name as well"
+        );
+        let mode = fs::metadata(told.join("tern.gone")).map(|file| file.permissions().mode());
+        assert_eq!(
+            mode.expect("it is there") & 0o777,
+            0o640,
+            "for its group to read and no other, opened so after it is \
+             made, whatever this process masks (000005 F11 and F27)"
+        );
+
+        // A link that runs apart from its node opens a store of its
+        // own over the same folders, and lets sessions go itself: it
+        // writes there as much (the round on this change, 000002 F1,
+        // F12 and F17).
+        let apart = Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"));
+        let_go(&apart.expect("the folders open"), "other", "tern");
+        let both = read::<BTreeMap<String, Value>>(&told.join("tern.gone")).unwrap_or_default();
+        assert_eq!(
+            both.keys().collect::<Vec<_>>(),
+            ["other", "there"],
+            "each session of tern's gone, written whole"
+        );
+        assert_eq!(read::<Value>(&told.join("tern.gone")), kept("tern.gone"));
+
+        // A folder emptied since, as one a restart makes anew is,
+        // gets each machine's again as the next session is let go
+        // (F2, F16 and F19).
+        fs::remove_file(told.join("tern.gone")).expect("emptied");
+        let_go(&store, "kite01", "kestrel");
+        for file in ["tern.gone", "kestrel.gone"] {
+            assert!(kept(file).is_some(), "{file} is kept in the claims");
+            assert_eq!(read::<Value>(&told.join(file)), kept(file), "{file}");
+        }
+        let left = fs::read_dir(&told).expect("the folder lists");
+        let mut left: Vec<_> = left.flatten().map(|file| file.file_name()).collect();
+        left.sort();
+        assert_eq!(
+            left,
+            ["kestrel.gone", "tern.gone"],
+            "nothing staged is left beside them"
+        );
+    }
+
+    // Such a folder is written in only while it is this account's
+    // and no other may write in it: where another may, what stands
+    // at a name there may be a link out of it, as the one left here
+    // is, which is then written over and never through (000002 F3,
+    // F10, F13, F14 and F20; 000005 F12, F13 and F15). Neither that
+    // nor a folder that isn't there is in the way of letting a
+    // session go, and each is said.
+    #[test]
+    fn a_folder_the_claims_name_is_written_in_only_while_no_other_account_may() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let (dir, store) = store();
+        let told = folder_told(dir.path(), &store, 0o770);
+        let outside = dir.path().join("outside");
+        fs::write(&outside, "another's").expect("a file outside the folder is there");
+        std::os::unix::fs::symlink(&outside, told.join("tern.gone")).expect("a link is left");
+        let a_link =
+            || fs::symlink_metadata(told.join("tern.gone")).is_ok_and(|at| at.is_symlink());
+        for (session, mode) in [("there", 0o770), ("where", 0o757)] {
+            fs::set_permissions(&told, fs::Permissions::from_mode(mode)).expect("made so");
+            let_go(&store, session, "tern");
+            assert!(
+                a_link(),
+                "nothing is written where another may write, {mode:o}"
+            );
+        }
+        assert_eq!(store.gone().len(), 2, "each is kept as gone in the claims");
+        assert_eq!(said_with(".gone-told"), 2, "and each refusal is said");
+
+        moded(&told, 0o2750);
+        let_go(&store, "other", "tern");
+        assert!(!a_link(), "the link is written over");
+        assert_eq!(
+            read::<Value>(&told.join("tern.gone")),
+            read::<Value>(&store.claims.join("tern.gone")),
+            "written there once only its own account may write in it"
+        );
+        assert_eq!(
+            fs::read_to_string(&outside).ok().as_deref(),
+            Some("another's"),
+            "and never through it: what it led to is as it was"
+        );
+        assert_eq!(
+            said_with(".gone-told"),
+            2,
+            "a write that went well says nothing"
+        );
+
+        fs::remove_dir_all(&told).expect("the folder is taken away");
+        let_go(&store, "third", "tern");
+        assert_eq!(
+            store.gone().len(),
+            4,
+            "a name that leads nowhere is in the way of no letting go"
+        );
+        assert_eq!(said_with(".gone-told"), 3, "and it is said");
+    }
+
+    // One file the folder can't take is in the way of no other and
+    // leaves nothing staged there, and a copy that is behind the
+    // claims', as where a write failed once or two wrote at once, is
+    // written again with the next session let go (000005 F3, F4,
+    // F5, F14, F17, F21, F22 and F24).
+    #[test]
+    fn a_file_the_folder_cant_take_is_in_the_way_of_no_other() {
+        let (dir, store) = store();
+        let told = folder_told(dir.path(), &store, 0o2750);
+        let_go(&store, "kite01", "kestrel");
+        let kept = |file: &str| read::<Value>(&store.claims.join(file));
+        assert_eq!(
+            read::<Value>(&told.join("kestrel.gone")),
+            kept("kestrel.gone")
+        );
+        // kestrel's copy there falls behind; tern's name there is a
+        // folder that holds a file, which no rename takes the place
+        // of; and osprey's in the claims is no plain file.
+        fs::write(told.join("kestrel.gone"), "{}").expect("a copy behind stands there");
+        fs::create_dir(told.join("tern.gone"))
+            .and_then(|()| fs::write(told.join("tern.gone").join("in"), ""))
+            .expect("a folder has tern's name there");
+        fs::create_dir(store.claims.join("osprey.gone")).expect("osprey's is no file");
+        let_go(&store, "there", "tern");
+        assert_eq!(store.gone().len(), 2, "the session is let go all the same");
+        assert_eq!(
+            read::<Value>(&told.join("kestrel.gone")),
+            kept("kestrel.gone"),
+            "the copy behind is written again, whichever was tried first"
+        );
+        let left = fs::read_dir(&told).expect("the folder lists");
+        let mut left: Vec<_> = left.flatten().map(|file| file.file_name()).collect();
+        left.sort();
+        assert_eq!(
+            left,
+            ["kestrel.gone", "tern.gone"],
+            "and nothing staged is left beside them"
+        );
+        let lines = crate::lines::said();
+        let said: Vec<_> = lines
+            .iter()
+            .filter(|line| line.contains(".gone-told"))
+            .collect();
+        assert_eq!(said.len(), 1, "said once: {said:?}");
+        assert!(
+            said.iter()
+                .any(|line| line.contains("tern.gone") || line.contains("osprey.gone")),
+            "naming a file that failed: {said:?}"
         );
     }
 

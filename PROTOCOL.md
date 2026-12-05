@@ -1752,7 +1752,25 @@ Three seams shape a link:
   whole, keyed by session id: `{"<session>": {"at": MILLIS, "presence":
   BODY}}`, its presence as its machine last wrote it. A harness reads it
   to tell a session gone from one never told, and its shape changes
-  only as this protocol does. A stub ends
+  only as this protocol does. Where the claims folder holds
+  `.gone-told`, a link to a folder, each such file is written
+  there too as a session of that machine is let go, whole and for
+  its group to read (mode 0640), by the node and by a link that
+  runs apart from it alike: where the claims are the node's
+  account's alone, as on a room, a session reads them from that
+  folder. Whoever makes the machine makes the folder and the
+  link, since who may read there is theirs to say: on Linux a
+  file takes its folder's group only where the folder is setgid,
+  so the folder is made so (mode 2750) with the group that reads.
+  The node writes there only while the folder is its own
+  account's and no other may write in it, and one it can't write
+  to, or a file it can't, is said in its log and is in the way of
+  nothing. Each machine's file the folder lacks, or holds a copy
+  of that is behind the claims' (another size, or written before
+  it), is written with the next. So a folder made anew holds them
+  all once one more session is let go, and none until then, and
+  a copy a failed write left short is mended by the next session
+  let go, whichever machine's. A stub ends
   when its session does, or once the link that carried its session
   has been down 20 seconds, as long as a worker's word of an end is
   held above: a stub told stands through a shorter drop, as a
