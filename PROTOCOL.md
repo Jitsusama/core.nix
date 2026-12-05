@@ -2516,9 +2516,8 @@ files untaken.
 The taking end holds a marked quest's handover to what a scratch
 folder named for sharing may hold, so no room fills another's disk
 and what was taken can be shared on. It takes only a file it asked
-for, and stages no piece of a file said to hold more than 512 MiB,
-nor one that says another length than the file's first piece on the
-link did. It takes no file that would leave the quest's handover on
+for, and stages no piece of a file said to hold more than 512 MiB.
+It takes no file that would leave the quest's handover on
 its machine, every machine's folder of it counted, holding more than
 10,000 files or 4 GiB, each other file of the quest begun on the
 link and still asked counted by the length it is to hold. And it
@@ -2528,14 +2527,25 @@ the quest is refused whole for the rest of that link: nothing more
 of it is taken or asked, and the log says why once. A link made
 again hears it afresh. The pieces staged of a room's files are held
 to sixteen files, or as many as are asked at once, as a worker's
-are. A file sent unasked is said once a link for its quest.
+are. A file sent unasked is said once a link for its quest. So is
+a piece that ends past the length it says its file is to hold, or
+that says another length than the file's first piece on the link
+did: it is dropped, the length the first said being the one the
+file was weighed by, and nothing else of the quest is refused for
+it, since an end whose file is written as it crosses sends such a
+piece, then says the file anew and is asked for it from its start.
 
 A room's file is taken as a worker's is in three more ways. It lands
 as a file nobody may run, whatever mode that end says. A file named
 at a path longer than a worker may write is not asked for, said once
 a link for its quest. And a file that twice doesn't hold what its
 hash says is only logged, so no name that end chose reaches a
-session as mycelium's word. Taking a quest's handover up from a room
+session as mycelium's word. Unlike a worker's, a file that end
+wrote again apart from the copy here is taken over that copy on
+either end, never merged with it or put beside it: the folder is
+that end's alone to write, a copy beside is counted by no bound
+here, and its name would be told to sessions. Taking a quest's
+handover up from a room
 moves nothing aside: what this machine and its home left in that
 handover stays where a carry reads it.
 

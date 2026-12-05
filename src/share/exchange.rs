@@ -1780,6 +1780,10 @@ enum Stray {
     /// It named a file of a handover at a path longer than a worker
     /// may write ([`too_long`]).
     Long,
+    /// It sent a piece that ends past the length it says its file is
+    /// to hold, or that says another length than the file's first
+    /// piece on the link did.
+    Unfit,
 }
 
 /// How a worker beside this one went past what this end takes of a
@@ -1790,9 +1794,6 @@ enum Past {
     Named,
     /// It sent a file to hold more than [`LARGEST_FILE`] bytes.
     Large,
-    /// It sent a piece of a file as of another length than the file's
-    /// first piece on the link said.
-    Changed,
     /// With the file it sent, the quest's handover here would hold
     /// more than [`MOST_FILES`] files or [`MOST_BYTES`] bytes.
     Full,
@@ -1806,9 +1807,6 @@ impl Past {
         match self {
             Self::Named => format!("named more than {MOST_FILES} files of a handover"),
             Self::Large => format!("sent a file of more than {LARGEST_FILE} bytes"),
-            Self::Changed => {
-                "sent a piece of a file as of another length than its first said".to_owned()
-            }
             Self::Full => format!(
                 "sent a file that would leave the handover here holding more than \
                  {MOST_FILES} files or {MOST_BYTES} bytes"
@@ -3625,9 +3623,11 @@ impl Exchange {
     }
 
     /// Whether this end settles files written apart: always against a
-    /// worker, whose own settling this end would take for newer.
+    /// worker, whose own settling this end would take for newer, and
+    /// against a worker beside this one, whose file it takes over its
+    /// own whichever is named first ([`Self::settled`]).
     fn settles(&self) -> bool {
-        self.worker || self.machine < self.other
+        self.worker || self.sibling() || self.machine < self.other
     }
 
     /// Looks at every shared quest for changes, saying which quests are
@@ -4868,9 +4868,12 @@ impl Exchange {
                 ref file,
                 at,
                 len,
+                ref body,
                 ..
             } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => {
-                self.sibling_sends(quest, file, (at, len)).then_some(say)
+                let ends = at.saturating_add(piece_len(body));
+                self.sibling_sends(quest, file, (at, ends, len))
+                    .then_some(say)
             }
             Say::File {
                 ref quest,
@@ -4878,8 +4881,9 @@ impl Exchange {
                 body: Some(ref body),
                 ..
             } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => {
-                let whole = (0, sent_len(Some(body.as_str())));
-                self.sibling_sends(quest, file, whole).then_some(say)
+                let len = sent_len(Some(body.as_str()));
+                self.sibling_sends(quest, file, (0, len, len))
+                    .then_some(say)
             }
             Say::Want {
                 ref quest,
@@ -4972,9 +4976,11 @@ impl Exchange {
         let Some((named, _)) = &beside.shares else {
             return Vec::new();
         };
+        // One refused whole on this link ([`Self::refuse_past`]) is
+        // heard no more on it, however its mark stands.
         let marked: BTreeSet<String> = named
             .iter()
-            .filter(|id| self.takes_carry(id))
+            .filter(|id| self.takes_carry(id) && !beside.past.contains(*id))
             .cloned()
             .collect();
         if marked == beside.taken {
@@ -5051,6 +5057,11 @@ impl Exchange {
                 "{other}, a worker as this machine is, named a file of {quest}'s handover \
                  at a path longer than a worker may write, so it isn't asked for"
             ),
+            Stray::Unfit => said!(
+                "{other}, a worker as this machine is, sent a piece of a file of {quest}'s \
+                 handover that ends past the length it says or says another than the \
+                 file's first did, so it isn't staged"
+            ),
         }
     }
 
@@ -5096,21 +5107,32 @@ impl Exchange {
     /// no file of more than [`LARGEST_FILE`] bytes, nor one that
     /// would leave the quest's handover on this machine, with every
     /// other file of it begun on this link and still asked, holding
-    /// more than [`MOST_FILES`] files or [`MOST_BYTES`] bytes; and no
-    /// piece of a file as of another length than its first on this
-    /// link said, which is what bounds how much of it is staged. One
+    /// more than [`MOST_FILES`] files or [`MOST_BYTES`] bytes. One
     /// past any of these has its quest refused whole
     /// ([`Self::refuse_past`]), as has one sent while the handover
     /// here can't be measured.
-    fn sibling_sends(&mut self, id: &str, key: &str, (at, len): (u64, u64)) -> bool {
+    ///
+    /// The length a file's first piece on this link said is the one
+    /// it was weighed by, so it bounds what is staged of it: a piece
+    /// that `ends` past the length it says, or a later one that says
+    /// another length than the first did, is only dropped, said once
+    /// a link for its quest. An end whose file is written as it
+    /// crosses sends such a piece, and says the file anew at its next
+    /// look, so it is asked from its start and weighed again.
+    fn sibling_sends(&mut self, id: &str, key: &str, (at, ends, len): (u64, u64, u64)) -> bool {
         let file = (id.to_owned(), key.to_owned());
         if !(self.wanted.contains_key(&file) || self.unanswered.contains(&file)) {
             self.refuse_stray(Stray::Unasked, id);
             return false;
         }
         let begun = |beside: &Beside| beside.begun.get(&file).copied();
-        let past = match self.beside.as_deref().and_then(begun) {
-            Some(first) if at > 0 => (first != len).then_some(Past::Changed),
+        let first = self.beside.as_deref().and_then(begun).filter(|_| at > 0);
+        if ends > len || first.is_some_and(|first| first != len) {
+            self.refuse_stray(Stray::Unfit, id);
+            return false;
+        }
+        let past = match first {
+            Some(_) => None,
             _ if len > LARGEST_FILE => Some(Past::Large),
             _ => self.past_with(&file, len),
         };
@@ -7455,6 +7477,8 @@ impl Exchange {
     /// session and tree where nothing else differs; anything else it
     /// wrote is put beside this end's copy, never merged in or over it,
     /// unless one copy only begins the other ([`Self::read_settled`]).
+    /// A worker beside this one settles as [`settle`] says, but that
+    /// its copy written apart is taken, never merged or put beside.
     fn settled(
         &self,
         shared: &Shared,
@@ -7465,6 +7489,16 @@ impl Exchange {
         // A copy as old as a deletion forgotten here is never taken.
         if ledger.forgotten_over(key, theirs).is_some() {
             return Settled::Keep;
+        }
+        // A worker beside this one is the one writer of its folder of
+        // a handover, so its copy written apart from this end's is
+        // taken over it: a copy put beside is counted by no bound on
+        // the handover, and is told to sessions by a name it chose.
+        if self.sibling() {
+            return match settle(shared, ours, theirs) {
+                Settled::Beside | Settled::Merge(_) => Settled::Take,
+                settled => settled,
+            };
         }
         if !self.worker {
             return settle(shared, ours, theirs);
@@ -7569,6 +7603,14 @@ impl Exchange {
         }
         ledger.read_by(&self.other, files)
     }
+}
+
+/// How many bytes a piece sent as `body`, in base64, holds: to the
+/// byte, where [`sent_len`] may say two more.
+fn piece_len(body: &str) -> u64 {
+    let padded = body.bytes().rev().take(2).filter(|byte| *byte == b'=');
+    let padded = u64::try_from(padded.count()).unwrap_or(0);
+    sent_len(Some(body)).saturating_sub(padded)
 }
 
 /// How many bytes a whole file sent as `body`, in base64, holds.
