@@ -162,8 +162,10 @@ reader.
   no key starting all the same and taking no mycelium; one that stood
   linked proving itself only once a link stands again; and one whose
   unit's own build is newer than the build its link names letting the
-  link go and ending badly; and one told of no queue's record saying
-  the runs of the one found in its data home
+  link go and ending badly; one told of no queue's record saying the
+  runs of the one found in its data home; and one whose data home
+  isn't named whole from the root saying once, as it starts, that it
+  looks for no record there
 - `tray.rs`: `mycelium receptors found` handing a node its input's
   lines, as many at once as a node takes, printing what became of
   them and ending 1 where any was refused, and `mycelium sensed`

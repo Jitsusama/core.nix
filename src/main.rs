@@ -8242,6 +8242,31 @@ mod tests {
         }
     }
 
+    // Council 000050 on #1094: the flag's help said a node told of none
+    // reads its own account's record, which it no longer does once one
+    // is found in its data home.
+    #[test]
+    fn a_node_s_help_says_where_it_looks_for_a_record_told_of_none() {
+        let node = Command::command();
+        let node = node.find_subcommand("node").expect("the node's command");
+        let flag = node
+            .get_arguments()
+            .find(|flag| flag.get_id() == "queue_record");
+        let help = flag.and_then(|flag| flag.get_long_help().or_else(|| flag.get_help()));
+        let help = help.map(ToString::to_string).unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for said in [
+            "mycelium/queue.json",
+            "XDG_DATA_HOME",
+            "whole from the root",
+        ] {
+            assert!(
+                help.contains(said),
+                "the flag's help says {said} of where a node told of none looks: {help:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_node_makes_its_carries_only_while_it_eases() {
         let node = |words: &[&str]| {

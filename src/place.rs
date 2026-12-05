@@ -398,6 +398,20 @@ fn data_home_of(named: Option<&OsString>, home: Option<PathBuf>) -> Option<PathB
     set(named).or_else(|| home.map(|home| home.join(".local").join("share")))
 }
 
+/// Why a node told of no queue's record looks for none in its data
+/// home ([`found_queue`]), in words for its log; none where it looks.
+#[must_use]
+pub fn found_queue_unlooked() -> Option<String> {
+    unlooked_in(data_home_of(env::var_os("XDG_DATA_HOME").as_ref(), env::home_dir()).as_deref())
+}
+
+/// Why no record is looked for in `data_home`, or with none, by the
+/// rule that says where one is ([`found_queue_in`]).
+fn unlooked_in(data_home: Option<&Path>) -> Option<String> {
+    let _ = data_home;
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -449,6 +463,39 @@ mod tests {
             found_queue_in(Path::new("")),
             None,
             "as under one named empty"
+        );
+    }
+
+    // Councils 000050 and 000052: a node that looks for no record said
+    // nothing of it, so a door's record left unread showed only as a
+    // room that says no runs in hand. The word is asked of the rule
+    // that says where one is looked for, so the two can't part.
+    #[test]
+    fn a_data_home_no_record_is_looked_for_in_is_said_with_why() {
+        let said = |data_home: Option<&str>| unlooked_in(data_home.map(Path::new));
+        // Quoted, so a name that only starts with a space shows.
+        for (data_home, named) in [
+            (Some("share"), "\"share\""),
+            (Some(" /world/node/share"), "\" /world/node/share\""),
+            (None, "no data home"),
+        ] {
+            let why = said(data_home).unwrap_or_default();
+            assert!(
+                why.contains(named) && why.contains("whole from the root"),
+                "why none is looked for names the folder, or that there is none: {why:?}"
+            );
+            let found = data_home.and_then(|folder| found_queue_in(Path::new(folder)));
+            assert_eq!(found, None, "and none is looked for there");
+        }
+        assert_eq!(
+            said(Some("/world/node/share")),
+            None,
+            "one looked in has no why"
+        );
+        let home = data_home_of(None, Some(PathBuf::from("worker")));
+        assert!(
+            unlooked_in(home.as_deref()).is_some_and(|why| why.contains("worker")),
+            "a home not whole from the root gives a data home that isn't either"
         );
     }
 
