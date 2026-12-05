@@ -1224,16 +1224,18 @@ scratch file over 16 MiB but one a carry it may yet need names: a file
 in `handover/<machine>/` that a done file beside it,
 `<session>.done.json`, says is its session's file or the bundle or patch
 of one of its trees, unless `<session>.started` beside it, of at most
-1,024 bytes, names in its second line a machine other than the worker
+1,024 bytes and no older than that done file, names in its second line
+a machine other than the worker, by the name it goes by in the realm,
 and in its third the hash of that done file as this end holds it. A
 handover keeps every carry made through it; a mark is made before the
 session arriving has read its bundle, so one naming the worker
 withholds nothing from it; a session carried again writes its done file
-afresh, which the mark of its start before no longer names unless it
-is written the same byte for byte; and a mark of one line, naming no
-machine, withholds nothing, as does one this end's ledger doesn't
-hold, which is read only as a look found it, a plain file, never by
-its name alone. A worker is also
+afresh, which the mark of its start before is older than and names no
+longer; and a mark of one line, naming no machine, withholds nothing,
+as does one this end's ledger doesn't hold or one that isn't a plain
+file of that length as it is read, which is without waiting or
+following a link, so a pipe under a mark's name holds nothing. A
+worker is also
 sent one it holds as this end does: one it said it holds, or a gate's
 bundle it sent here, which the node enters as held by it once a look
 finds the file, since the worker's own word of it came before this end
@@ -1244,7 +1246,10 @@ beside it that names nothing and why, and once more when it is
 withheld no longer; it is never said to the worker nor sent it if
 asked, and is said to it once a carry names it, which is judged as a
 done file or a start's mark beside it is written or the link starts
-again. Sharing a quest
+again. One said to a worker before its carry's start elsewhere was
+marked is judged again as the mark is found, and withheld from then:
+what the worker asked of it goes unanswered for the rest of the link.
+Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none

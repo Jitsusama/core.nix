@@ -2952,9 +2952,13 @@ impl Exchange {
                     .iter()
                     .filter(|(key, was)| beside(key) || was.as_of != carries_as_of(ledger, key))
                     .map(|(key, _)| key);
+                // And one said before the start of its carry was marked
+                // is judged as the mark is found, which may withhold it.
+                let marked = large_beside_marks(carried, ledger, changed);
                 changed
                     .iter()
                     .chain(again)
+                    .chain(&marked)
                     .filter_map(|key| Some((key.clone(), ledger.files.get(key)?.state())))
                     .collect()
             }
@@ -5062,10 +5066,15 @@ fn carried(quest: &Quest, ledger: &Ledger, path: &str, worker: &str) -> bool {
 /// withholds nothing from it; one naming another done file is of a
 /// carry before this one, which is yet to start; and one naming no
 /// machine, longer than [`STARTED_LARGEST`] or unread says nothing of
-/// where, so the carry's files are sent. A mark is read only as
-/// `ledger` holds it, a plain file a look found and its length then:
-/// a pipe left under a mark's name is in no ledger, so no read of one
-/// waits for a writer with the ledger held.
+/// where, so the carry's files are sent. Nor does one older than the
+/// done file, which is of a start before that writing, as the carry
+/// reads one: a session carried again may write its done file the
+/// same, byte for byte. A mark is read only where `ledger` holds it, a
+/// file a look found, and then as it stands, opened without waiting
+/// and read only where what was opened is a plain file that short
+/// ([`read_short`]): a pipe under a mark's name, there since or put
+/// there after a look, holds no read for a writer with the ledger
+/// held.
 fn started_elsewhere(quest: &Quest, ledger: &Ledger, done: &Shared, worker: &str) -> bool {
     let Some(session) = done.path.strip_suffix(crate::carry::through::DONE) else {
         return false;
@@ -5074,13 +5083,18 @@ fn started_elsewhere(quest: &Quest, ledger: &Ledger, done: &Shared, worker: &str
         place: Place::Scratch,
         path: format!("{session}{STARTED}"),
     };
-    let short = |seen: super::ledger::Seen| seen.len <= STARTED_LARGEST;
     let found = ledger.files.get(&key_of(&mark));
-    let found = found.filter(|entry| entry.hash.is_some());
-    if !found.and_then(|entry| entry.seen).is_some_and(short) {
+    if found.is_none_or(|entry| entry.hash.is_none()) {
         return false;
     }
-    let Some(read) = quest.read(&mark).ok().flatten() else {
+    let (Ok(Some(marked)), Ok(Some(written))) = (quest.seen_of(&mark), quest.seen_of(done)) else {
+        return false;
+    };
+    if marked.len > STARTED_LARGEST || marked.modified < written.modified {
+        return false;
+    }
+    let read = quest.path_of(&mark).ok();
+    let Some(read) = read.and_then(|path| read_short(&path, STARTED_LARGEST)) else {
         return false;
     };
     let Ok(said) = std::str::from_utf8(&read) else {
@@ -5093,6 +5107,39 @@ fn started_elsewhere(quest: &Quest, ledger: &Ledger, done: &Shared, worker: &str
     let held = ledger.files.get(&key_of(done));
     let held = held.and_then(|entry| entry.hash.as_deref());
     !on.is_empty() && on != worker && held == Some(from)
+}
+
+/// The scratch files of `quest` over [`WORKER_LARGEST`] that `ledger`
+/// holds beside a start's mark among `changed`, each of which that mark
+/// may withhold from a worker though it was said before: a carry's
+/// bundle is written, and said, before its start is answered. One whose
+/// length the ledger has yet to keep is looked at as it stands.
+fn large_beside_marks(quest: &Quest, ledger: &Ledger, changed: &BTreeSet<String>) -> Vec<String> {
+    let large = |key: &String, entry: &Entry| {
+        let seen = entry.seen.or_else(|| {
+            let shared = shared_of(key)?;
+            quest.seen_of(&shared).ok().flatten()
+        });
+        entry.hash.is_some() && seen.is_some_and(|seen| seen.len > WORKER_LARGEST)
+    };
+    let mut beside = Vec::new();
+    let marks = changed.iter().filter(|key| key.ends_with(STARTED));
+    let folders: BTreeSet<&str> = marks
+        .filter_map(|key| key.rsplit_once('/'))
+        .map(|(folder, _)| folder)
+        .collect();
+    for folder in folders {
+        let within = format!("{folder}/");
+        let files = ledger.files.range(within.clone()..);
+        let files = files.take_while(|(key, _)| key.starts_with(&within));
+        let files = files.filter(|(key, _)| !key[within.len()..].contains('/'));
+        beside.extend(
+            files
+                .filter(|(key, entry)| large(key, entry))
+                .map(|(key, _)| key.clone()),
+        );
+    }
+    beside
 }
 
 /// What stands for when the carries beside the scratch file `key` were
@@ -5341,8 +5388,30 @@ fn outbox_count(landing: &Path) -> usize {
 /// never holds the node for a writer.
 fn read_plainly(path: &Path) -> Option<Vec<u8>> {
     use io::Read as _;
+    let mut body = Vec::new();
+    opened_plainly(path)?.read_to_end(&mut body).ok()?;
+    Some(body)
+}
+
+/// What the plain file at `path` holds where that is `most` bytes or
+/// fewer, opened as [`read_plainly`] opens one and read no further
+/// than a byte past `most`: none where it holds more, whatever a look
+/// last found its length to be.
+fn read_short(path: &Path, most: u64) -> Option<Vec<u8>> {
+    use io::Read as _;
+    let mut body = Vec::new();
+    let mut file = opened_plainly(path)?.take(most.saturating_add(1));
+    file.read_to_end(&mut body).ok()?;
+    u64::try_from(body.len())
+        .is_ok_and(|len| len <= most)
+        .then_some(body)
+}
+
+/// The plain file at `path`, opened to read without following a link
+/// or waiting: none where it is a link or isn't a file.
+fn opened_plainly(path: &Path) -> Option<fs::File> {
     use rustix::fs::{Mode, OFlags};
-    let mut file = fs::File::from(
+    let file = fs::File::from(
         rustix::fs::open(
             path,
             OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
@@ -5350,12 +5419,7 @@ fn read_plainly(path: &Path) -> Option<Vec<u8>> {
         )
         .ok()?,
     );
-    if !file.metadata().ok()?.is_file() {
-        return None;
-    }
-    let mut body = Vec::new();
-    file.read_to_end(&mut body).ok()?;
-    Some(body)
+    file.metadata().ok()?.is_file().then_some(file)
 }
 
 /// The line saying the gate's file `key` of quest `id` from `other`, a
