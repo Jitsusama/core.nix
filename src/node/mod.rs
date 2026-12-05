@@ -37332,13 +37332,12 @@ exec sleep 30 >/dev/null 2>&1
             );
             decision.weights.keeps
         };
-        assert_eq!(
-            (keeps(Counts::Never), keeps(Counts::Always)),
-            (
-                placement::Weights::STARTING.keeps,
-                placement::Weights::STARTING.keeps
-            ),
-            "a start, and an ask of where one would go, fill the tightest room"
+        let starting = placement::Weights::STARTING.keeps;
+        let (start, would) = (keeps(Counts::Never), keeps(Counts::Always));
+        assert!(
+            start.is_some() && (start, would) == (starting, starting),
+            "a start, and an ask of where one would go, fill the tightest room: \
+             {start:?}, {would:?}"
         );
         assert_eq!(
             keeps(Counts::Run),
