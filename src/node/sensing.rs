@@ -2179,11 +2179,24 @@ mod tests {
         let store = &shared.store;
         store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
         shared.gather_senses_once(&open).await;
-        // In a terminal's unit, started by the machine itself, and
-        // barred from gaining privileges as a fence bars what it runs.
-        runs_in(dir.path(), 72, TERMINAL);
-        let status = dir.path().join("proc").join("72").join("status");
-        fs::write(status, "Name:\tsh\nPPid:\t1\nNoNewPrivs:\t1\n").expect("its status");
+        // Two shells in a terminal's unit, started by the machine
+        // itself, alike but that one is barred from gaining
+        // privileges, as a fence bars what it runs.
+        for (shell, marks) in [(70, ""), (72, "NoNewPrivs:\t1\n")] {
+            runs_in(dir.path(), shell, TERMINAL);
+            let status = dir
+                .path()
+                .join("proc")
+                .join(shell.to_string())
+                .join("status");
+            fs::write(status, format!("Name:\tsh\nPPid:\t1\n{marks}")).expect("its status");
+        }
+        (shared.client, shared.client_started) = (Some(70), None);
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("a shell that bears no fence's marks is the person's: {read:?}");
+        };
+        assert_eq!(records.len(), 1, "and reads the cell's tray: {records:?}");
         (shared.client, shared.client_started) = (Some(72), None);
         for read in [
             shared.sensed("AAAAAA".to_owned(), 0).await,
@@ -2194,17 +2207,59 @@ mod tests {
             };
             assert!(why.contains("no session"), "{why}");
         }
-        // A session's own claim above the asker tells it an agent's
-        // too, whatever unit it stands in.
-        runs_in(dir.path(), 73, TERMINAL);
-        let status = dir.path().join("proc").join("73").join("status");
-        fs::write(status, format!("Name:\tsh\nPPid:\t{}\n", one.0)).expect("its status");
-        (shared.client, shared.client_started) = (Some(73), None);
-        let read = shared.sensed("BBBBBB".to_owned(), 0).await;
-        assert!(
-            matches!(read, Ok(Response::Unheld(_))),
-            "a process below a session is that session's, never the person: {read:?}"
+    }
+
+    // The round on that mend (council-20261205T075813394-000002, F1,
+    // F4, F6, F8): a session's claim above the asker is the mend's
+    // other half, and must be what refuses here. Two shells stand
+    // alike in a terminal's unit, below no pi and bearing no fence's
+    // marks, each under a process of that unit; a session's presence
+    // claims the one's parent and nothing claims the other's.
+    #[tokio::test]
+    async fn a_process_below_one_a_session_claims_reads_no_cells_tray_as_the_person() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let (tern, skiff) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        // A session that says a process of the terminal's unit owns it,
+        // which nothing proves: a presence is its session's own word.
+        store.start_here(
+            "cccccc",
+            presence("CCCCCC", Some((74, 700)), &[&skiff]),
+            true,
         );
+        shared.gather_senses_once(&open).await;
+        for (shell, parent) in [(75, 74), (77, 76)] {
+            runs_in(dir.path(), parent, TERMINAL);
+            runs_in(dir.path(), shell, TERMINAL);
+            let status = dir
+                .path()
+                .join("proc")
+                .join(shell.to_string())
+                .join("status");
+            fs::write(status, format!("Name:\tsh\nPPid:\t{parent}\n")).expect("its status");
+        }
+        (shared.client, shared.client_started) = (Some(77), None);
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("a shell no session claims is the person's: {read:?}");
+        };
+        assert_eq!(records.len(), 1, "and reads the cell's tray: {records:?}");
+        (shared.client, shared.client_started) = (Some(75), None);
+        for read in [
+            shared.sensed("AAAAAA".to_owned(), 0).await,
+            shared.sensed_within("AAAAAA".to_owned(), 0, 30).await,
+        ] {
+            assert!(
+                matches!(read, Ok(Response::Unheld(_))),
+                "the same shell below a process a session claims is no person's: {read:?}"
+            );
+        }
     }
 
     // The same council (F2, F9, F17, F21, F22): the person's waits are
