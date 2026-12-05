@@ -1868,6 +1868,60 @@ pub fn session_alone(
     }
 }
 
+/// How far a session that asks to read what is kept for it alone is
+/// proved to be the one that asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Proof {
+    /// By its own process or the spawner its host said for it, as
+    /// [`session_alone`] proves one.
+    Alone,
+    /// Only by the session its process names (`PI_SESSION_ID`), as its
+    /// host's own child: which of its host's sessions it is, is its own
+    /// word.
+    Named,
+}
+
+/// The session `asker` asks for, to read what is kept for that session
+/// alone, and how far it is proved: as [`session_alone`] proves it
+/// where that can; and, where it can't, the session the asker names
+/// among those its host proves ([`session_of`]) where the asker is the
+/// host's own child and this node takes the host's word. A harness runs
+/// its own tools so, with no spawner between, and names the session it
+/// runs each for. A host may run a command its agent chose the same
+/// way, so a session so named is told only what any session of its
+/// machine might be: [`Proof::Named`] says which was done. A command
+/// below a spawner is never told by what it names.
+///
+/// # Errors
+///
+/// As [`session_alone`] refuses, where the asker isn't its host's own
+/// child or names none of its sessions.
+pub fn session_reading(
+    asker: (Option<i32>, Option<u64>),
+    processes: &Processes,
+    owners: &[(String, i32)],
+    claims: &[Claim],
+    hosts: &Path,
+    spawners: &Spawners,
+) -> Result<(String, Proof), String> {
+    let why = match session_alone(asker, processes, owners, claims, hosts, spawners) {
+        Ok(session) => return Ok((session, Proof::Alone)),
+        Err(why) => why,
+    };
+    let (Some(pid), _) = asker else {
+        return Err(why);
+    };
+    let host = processes.lineage(pid).get(1).copied();
+    let hosts_child = host.is_some_and(|host| {
+        owners.iter().any(|(_, owner)| *owner == host) && processes.takes_word_of(host)
+    });
+    if !hosts_child {
+        return Err(why);
+    }
+    let named = session_of(Some(pid), processes, owners).map_err(|_| why)?;
+    Ok((named, Proof::Named))
+}
+
 /// The most sessions any pi host's record in `hosts` lists for process
 /// `pid`, whenever it started, so a session its host holds counts toward
 /// those sharing it before its own presence is written. A record of an
@@ -2907,6 +2961,79 @@ mod tests {
             unproved(&[claims[1].clone()]),
             "nor is a command below it told the host's one other session, once that alone \
              proves"
+        );
+    }
+
+    #[test]
+    fn a_hosts_own_child_reads_as_the_session_it_names_and_no_command_below_a_spawner_does() {
+        let procs = a_host_and_its_spawners();
+        let claims = [
+            claim("s-one", 78, Some(1), Some("work")),
+            claim("s-two", 78, Some(1), Some("work")),
+        ];
+        let owners = vec![("s-one".to_owned(), 78), ("s-two".to_owned(), 78)];
+        let processes = folder(procs.path());
+        let spawners = Spawners::default();
+        let said = spawners.register(
+            (Some(78), Some(1)),
+            (87, 87),
+            "s-one",
+            &processes,
+            &owners,
+            &claims,
+        );
+        assert_eq!(said, Ok(()), "a spawner said for s-one");
+        let hosts = tempfile::tempdir().expect("a folder for hosts' records");
+        let names = |pid: i32, session: &str| {
+            let environ = procs.path().join(pid.to_string()).join("environ");
+            fs::write(environ, format!("PI_SESSION_ID={session}\0")).expect("written");
+        };
+        let reading = |asker: i32, processes: &Processes| {
+            session_reading(
+                (Some(asker), super::started(procs.path(), asker)),
+                processes,
+                &owners,
+                &claims,
+                hosts.path(),
+                &spawners,
+            )
+        };
+        assert!(
+            reading(85, &processes).is_err_and(|why| why.contains("2 sessions share")),
+            "the host's own child that names no session is told none"
+        );
+        names(85, "s-two");
+        assert_eq!(
+            reading(85, &processes),
+            Ok(("s-two".to_owned(), Proof::Named)),
+            "the host's own child is told the session it names, as named and no more"
+        );
+        names(85, "s-three");
+        assert!(
+            reading(85, &processes).is_err(),
+            "nor one its host doesn't prove"
+        );
+        names(86, "s-two");
+        assert_eq!(
+            reading(86, &processes),
+            Ok(("s-one".to_owned(), Proof::Alone)),
+            "a command below a said spawner is told its spawner's session, whatever it names"
+        );
+        names(90, "s-two");
+        names(89, "s-two");
+        assert!(
+            reading(90, &processes).is_err(),
+            "one below a spawner never said is told none, whatever it and its parent name"
+        );
+        names(85, "s-two");
+        assert!(
+            reading(85, &processes.clone().unattended()).is_err(),
+            "nor is the host's child, where this node takes no host's word"
+        );
+        traced_by_forebears(procs.path(), "0");
+        assert!(
+            reading(85, &processes).is_err(),
+            "nor while any process may trace another of its user"
         );
     }
 

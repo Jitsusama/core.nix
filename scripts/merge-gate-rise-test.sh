@@ -185,7 +185,7 @@ PATH="${work}/without-timeout" expect refuses "${sha}" \
   "a machine with no timeout to bound the build says so, and builds nothing"
 PATH="${work}/without-nix" expect refuses "${sha}" "no nix command is on this machine's path" \
   "nor does one with no nix to build it"
-pass "${sha}" mycelium
+pass "${sha}" mycelium-tests-pass-in-dev
 printf '%s\n' "${split_named}" > "${named_file}"
 rm -f "${asked_file}"
 said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" "${sha}" 2>&1 || true)
