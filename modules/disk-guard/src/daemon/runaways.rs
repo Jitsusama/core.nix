@@ -1,6 +1,7 @@
 //! Writers that run away with a disk: measuring who holds it, freezing
 //! a runaway and thawing it once there is room.
 
+use super::steps::save_memory;
 use super::surveying::{pinned_trees, spent_trees};
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::band::Band;
@@ -83,6 +84,80 @@ pub(super) fn thaw(
     }
     memory.frozen = still;
     Ok(())
+}
+
+/// Takes as frozen each writer a freeze left behind whose unit systemd
+/// calls frozen, a minute after the try: a guard stopped at a switch in
+/// the middle of a freeze, or a give-up whose thaw failed, leaves one
+/// stopped, writing nothing, so no look for a runaway would ever see it
+/// and nothing would ever thaw it. Taken as frozen, it's thawed once its
+/// disk has room, as any other. One gone is forgotten. Says whether any
+/// was due a look.
+fn adopt_the_frozen(
+    freeze: &mut dyn crate::freeze::Freeze,
+    memory: &mut Memory,
+    processes: &Path,
+    watched: &BTreeMap<u64, Watched>,
+    wall: f64,
+) -> bool {
+    let due = |at: f64| wall - at >= REFREEZE_AFTER;
+    if !memory.unfrozen.iter().any(|&(_, _, at)| due(at)) {
+        return false;
+    }
+    let samples = writers::sample(processes);
+    let mut still = Vec::new();
+    for (pid, start, at) in std::mem::take(&mut memory.unfrozen) {
+        let this = |seen: &&writers::Sample| (seen.pid, seen.start) == (pid, start);
+        let Some(sample) = samples.iter().find(this) else {
+            continue;
+        };
+        let unit = crate::freeze::unit_for(pid);
+        if !due(at) || freeze.frozen(&unit) != Ok(true) {
+            still.push((pid, start, at));
+            continue;
+        }
+        say!("disk-guard: {unit} is frozen with no record of it, so it's taken as frozen");
+        // Its disk the fullest it has a file open on, which says when it's
+        // thawed; on none, it's thawed at once.
+        let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, pid, **disk);
+        let disks = watched.iter().filter(open);
+        let fullest = disks.max_by_key(|(_, disk)| disk.band);
+        let path = fullest.map(|(_, disk)| disk.path.clone());
+        memory.frozen.push(Frozen {
+            unit,
+            pid,
+            start,
+            name: sample.name.clone(),
+            path: path.unwrap_or_default(),
+            at: wall,
+        });
+    }
+    memory.unfrozen = still;
+    true
+}
+
+/// Records writer `this` as one a freeze may leave behind, and saves it,
+/// before systemd is asked, as a switch's stop can end the guard while it
+/// waits on a freeze: the next guard then freezes the writer where it
+/// stands, or takes it as frozen, rather than leaving it running in its
+/// scope, or stopped with no record. It's saved unflushed, as it need only
+/// outlive the guard, and a flush on the disk a runaway fills waits behind
+/// the runaway's own writes, which would put off the freeze; the step's
+/// save flushes it after. On a disk too full to save on, the freeze goes
+/// ahead regardless.
+fn recorded_before_asking(
+    memory: &mut Memory,
+    (path, damaged): (&Path, &mut bool),
+    this: (u32, u64),
+    wall: f64,
+) {
+    let unfrozen = &mut memory.unfrozen;
+    unfrozen.retain(|&(pid, start, _)| (pid, start) != this);
+    unfrozen.push((this.0, this.1, wall));
+    let save = crate::state::save_unflushed::<Memory>;
+    if let Err(error) = save_memory(path, memory, damaged, save) {
+        say!("disk-guard: saving before freezing pid {}: {error}", this.0);
+    }
 }
 
 /// Forgets each writer spared, or left by a failed freeze, that's gone: one
@@ -255,6 +330,12 @@ impl Guard {
         let Some(freeze) = self.freeze.as_mut() else {
             return Ok(());
         };
+        let looked = (self.unfrozen_looked).is_some_and(|at| tick.wall - at < REFREEZE_AFTER);
+        let (memory, watched) = (&mut self.memory, &self.watched);
+        if !looked && adopt_the_frozen(freeze.as_mut(), memory, &self.processes, watched, tick.wall)
+        {
+            self.unfrozen_looked = Some(tick.wall);
+        }
         // First what's frozen: thawed with room, let go when thawed already.
         thaw(
             freeze.as_mut(),
@@ -299,17 +380,18 @@ impl Guard {
             writer.pid,
             path.display()
         );
+        let this = (writer.pid, writer.start);
+        let saving = (self.memory_path.as_path(), &mut self.damaged);
+        recorded_before_asking(&mut self.memory, saving, this, tick.wall);
         let asked = if in_place {
             freeze.freeze_in_place(&unit)
         } else {
             freeze.freeze(&unit, &pids, &description)
         };
-        let this = (writer.pid, writer.start);
-        self.memory
-            .unfrozen
-            .retain(|&(pid, start, _)| (pid, start) != this);
         let outcome = match asked {
             Ok(()) => {
+                let unfrozen = &mut self.memory.unfrozen;
+                unfrozen.retain(|&(pid, start, _)| (pid, start) != this);
                 self.memory.frozen.push(Frozen {
                     unit,
                     pid: writer.pid,
@@ -320,10 +402,7 @@ impl Guard {
                 });
                 Outcome::Reclaimed
             }
-            Err(why) => {
-                self.memory.unfrozen.push((this.0, this.1, tick.wall));
-                Outcome::Failed(why)
-            }
+            Err(why) => Outcome::Failed(why),
         };
         self.journal.write(&Line::Action {
             at: tick.wall,

@@ -161,7 +161,14 @@ FOLDER#x` does. So a flake's folder or a file git doesn't track isn't read:
 `git add` it, or ask for the folder as `path:FOLDER`, whose copy holds all of
 it and whose pass is never kept. A folder asked for with a query of its own
 (`FOLDER?rev=...`) is read as written and keeps no pass either, since it may
-name another commit than the tree's.
+name another commit than the tree's. A run of checks or subtests that keeps no
+pass for either reason is built again each time, so it says why when it passes.
+
+A build here reads the tree's files as they stand when Nix starts, while its
+pass is kept at the commit the run began at. So a tree whose tracked files
+move while it builds here keeps no pass, and the run says so. A pass is kept
+for a tree at its commit: commit what changed or put it back, then run it
+again. A lent builder is sent the commit, whatever the tree does meanwhile.
 
 `--keep-going` lets every check finish when one fails, so the run names all
 the failures rather than the first. Determinate Nix needs it besides: when a

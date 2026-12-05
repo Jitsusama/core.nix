@@ -63,6 +63,23 @@ function of(notice, ask, token, card) {
     };
 }
 
+// The notice a change leaves open: the one held, `was`, while the one made
+// of the daemon's new record, `now`, says the same, so a change no card
+// reads, as its being seen is, hands every reader the object it holds.
+// Only what each says is compared: what each asks is told by its id.
+function kept(was, now) {
+    return was !== undefined && JSON.stringify(was) === JSON.stringify(now) ? was : now;
+}
+
+// Whether two sets by id, of the notices open or of those resting, or two
+// lists, as the history is, hold the same in the same places, so one a
+// change left as it was isn't set again: every reader of it would run for
+// nothing, under Joel's keys where the change is his opening the notices.
+function same(was, now) {
+    const ids = Object.keys(now);
+    return ids.length === Object.keys(was).length && ids.every(id => was[id] === now[id]);
+}
+
 // What no notice asks, and the token it never asks for.
 function unasked() {
     // There's nothing open to ask the daemon about.

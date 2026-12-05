@@ -6,7 +6,8 @@
 //! sense-reader runs it for the host `github.com`, the wanted units a
 //! JSON line each on its input, with a folder to keep its marks in as
 //! `STATE_DIRECTORY`. It asks GitHub with a token from the machine's
-//! GitHub broker, at its socket in the runtime folder.
+//! GitHub broker, at its socket in the runtime folder, and ends itself
+//! inside the minute the reader gives it (the library's asking.rs).
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit.
@@ -16,10 +17,10 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use changes_github::asking::{Asker, LEAST, TIME};
+use changes_github::ending::ending;
 use changes_github::open::Open;
-use changes_github::read::{Reading, read};
-use repos::github::{GRAPHQL, Token};
-use repos::{broker, github};
+use changes_github::read::read;
 use sense_reader::line::Line;
 use sense_reader::unit::Unit;
 use terminal_kit::{Exit, Failure, Help, flags};
@@ -41,7 +42,7 @@ fn help() -> Help {
             )
             .exit(
                 Exit::Failed,
-                "some units were refused, each on a line saying why",
+                "some units weren't read, each refused on a line, or the reading was cut short",
             )
             .exit(Exit::Unavailable, "GitHub or the broker answered nothing")
             .exit(Exit::Config, "there's no state folder or runtime folder"),
@@ -92,23 +93,10 @@ fn reading() -> Result<(), Failure> {
         folder("XDG_RUNTIME_DIR", "there's no GitHub broker to ask")?.join("github-broker.sock");
     let kept = Open::file(&state);
     let mut open = Open::read(&kept);
-    // The broker is asked for a token only once a unit needs GitHub.
-    let mut token: Option<Token> = None;
-    let mut ask = |query: &str| {
-        if token.is_none() {
-            token = Some(broker::token(&socket)?);
-        }
-        let token = token.as_ref().ok_or("the GitHub broker gave no token")?;
-        github::post(GRAPHQL, token, query).map_err(|failed| failed.why)
-    };
-    let Reading {
-        lines,
-        answered,
-        refused,
-        unasked,
-    } = read(units, &mut open, &mut ask);
+    let mut asker = Asker::new(socket, TIME, LEAST);
+    let reading = read(units, &mut open, &mut |query| asker.ask(query));
     let mut out = io::stdout().lock();
-    for line in &lines {
+    for line in &reading.lines {
         writeln!(out, "{line}").map_err(|why| {
             Failure::new(Exit::Failed, "its lines couldn't be written").because(why.to_string())
         })?;
@@ -118,16 +106,7 @@ fn reading() -> Result<(), Failure> {
     if let Err(why) = open.keep(&kept) {
         eprintln!("changes-github: {} couldn't be kept: {why}", kept.display());
     }
-    match unasked {
-        Some(why) if answered == 0 => {
-            Err(Failure::new(Exit::Unavailable, "GitHub couldn't be asked")
-                .because(why)
-                .try_this("systemctl --user status github-broker.socket"))
-        }
-        _ if refused + unread > 0 => Err(Failure::new(Exit::Failed, "some units weren't read")
-            .because(format!("{refused} refused, {unread} lines naming no unit"))),
-        _ => Ok(()),
-    }
+    ending(&reading, unread, asker.reached())
 }
 
 fn main() -> ExitCode {

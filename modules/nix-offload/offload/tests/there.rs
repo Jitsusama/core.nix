@@ -6846,14 +6846,7 @@ fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass(
             .output()
             .unwrap()
     };
-    let builds = || -> Vec<String> {
-        fs::read_to_string(changed.bin.join("nix-calls"))
-            .unwrap_or_default()
-            .lines()
-            .filter(|call| call.starts_with("build "))
-            .map(str::to_owned)
-            .collect()
-    };
+    let builds = || build_calls(&changed.bin);
     let tree = changed.tree.display().to_string();
 
     let ran = subtests(&tree, "first");
@@ -6868,14 +6861,27 @@ fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass(
         kept, 1,
         "the subtests' pass wasn't kept at the tree's commit"
     );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !said.contains("pass isn't kept"),
+        "a run whose pass was kept said it wasn't: {said}"
+    );
 
     let asked = format!("{tree}?rev={}", changed.head);
     for out in ["second", "third"] {
         let ran = subtests(&asked, out);
         assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
-            !String::from_utf8_lossy(&ran.stderr).contains("already"),
+            !said.contains("already"),
             "a folder asked for with a query took the tree's pass: {ran:?}"
+        );
+        // #8168's review, F20: each such run is built again, so it says why.
+        assert!(
+            said.contains("with a query of its own")
+                && said.contains("so its pass isn't kept")
+                && said.contains("ask for the folder alone to keep one"),
+            "a query's run that kept no pass didn't say why: {said}"
         );
     }
     let calls = builds();
@@ -6892,6 +6898,102 @@ fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass(
         changed.kept_at(&changed.head).len(),
         kept,
         "what a query built was kept as passed at the tree's commit"
+    );
+
+    // The folder as a `path:` flake keeps none either, and says its own why.
+    let ran = subtests(&format!("path:{tree}"), "fourth");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert!(
+        said.contains("as a `path:` flake") && said.contains("so its pass isn't kept"),
+        "a `path:` run that kept no pass didn't say why: {said}"
+    );
+    assert_eq!(
+        changed.kept_at(&changed.head).len(),
+        kept,
+        "what a `path:` flake built was kept as passed at the tree's commit"
+    );
+}
+
+/// The `nix build` calls the stand-in in `bin` wrote down, a line each.
+fn build_calls(bin: &Path) -> Vec<String> {
+    fs::read_to_string(bin.join("nix-calls"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|call| call.starts_with("build "))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A build here reads the tree's files as they stand when Nix starts,
+/// while its pass is kept at the commit the run was pinned at before
+/// anything waited. So a tree that moved meanwhile had its pass kept
+/// where it wasn't built (#8162's review, F2, F12 and F18; #8168's, F13).
+#[test]
+fn a_build_here_of_a_tree_that_moved_meanwhile_keeps_no_pass() {
+    let changed = Changed::new();
+    // The stand-in's first build edits a tracked file, as a hand in the
+    // tree would while Nix builds.
+    let nix = "#!/bin/sh\nhere=$(dirname \"$0\")\necho \"$@\" >> \"$here/nix-calls\"\n\
+               case \"$1\" in build) [ -f \"$here/move\" ] && rm \"$here/move\" && \
+               echo '# moved' >> \"$MOVES\" ;; esac\nexit 0\n";
+    executable(&changed.bin.join("nix"), nix);
+    fs::write(changed.bin.join("move"), "").unwrap();
+    let nowhere = changed.folder.path().join("nowhere");
+    fs::create_dir(&nowhere).unwrap();
+    let check = || {
+        there_command(&changed.bin, &nowhere, changed.folder.path())
+            .arg("--here")
+            .arg(&changed.tree)
+            .arg("checks.x.a")
+            .env("MOVES", changed.tree.join("flake.nix"))
+            .env("GIT_CONFIG_GLOBAL", &changed.config)
+            .output()
+            .unwrap()
+    };
+
+    let ran = check();
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert!(
+        !changed.bin.join("move").exists(),
+        "the build never moved the tree: {said}"
+    );
+    assert_eq!(
+        changed.kept_at(&changed.head),
+        [] as [serde_json::Value; 0],
+        "a pass was kept at the commit for files that had moved from it: {said}"
+    );
+    assert!(
+        said.contains("moved on from the commit this run began at")
+            && said.contains("so its pass isn't kept"),
+        "a run whose pass wasn't kept didn't say why: {said}"
+    );
+    // #8177's review, F9 and F19: run again as it stands, an edited tree
+    // keeps nothing, so the line says what does keep a pass.
+    assert!(
+        said.contains("commit what changed or put it back, then run it again"),
+        "a run whose pass wasn't kept didn't say what keeps one: {said}"
+    );
+
+    // Back at its commit and left alone, the tree's build is kept.
+    git(&changed.tree, &changed.config, &["checkout", "-q", "."]);
+    let ran = check();
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(
+        build_calls(&changed.bin).len(),
+        2,
+        "the tree back at its commit wasn't built: {said}"
+    );
+    assert_eq!(
+        changed.kept_at(&changed.head).len(),
+        1,
+        "an unmoved tree's pass wasn't kept at its commit: {said}"
+    );
+    assert!(
+        !said.contains("moved on"),
+        "an unmoved tree was said to have moved: {said}"
     );
 }
 

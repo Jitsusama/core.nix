@@ -66,8 +66,8 @@ pub(super) use cells::{UNTAKEN, parent_of_childless};
 pub use locked::read as unlocked;
 pub use misses::{
     BLIND, FINDINGS, HELD, Lives, SAID_FIXED, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED,
-    checked_beside, findings, forget_unfixed, held, held_for_good, held_unseen, hosts_started,
-    ledger, live, said, said_fixed, said_none, spared, untested,
+    checked_beside, findings, forget_unfixed, held, held_for_good, held_unseen, hosts_resumed,
+    hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };
 pub use pains::{keeper, pains, summary};
 pub use parked::parked;

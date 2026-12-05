@@ -2220,14 +2220,27 @@ fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
 }
 
-#[test]
-fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
-    // Back in their own batches, at the head of the order, four of them
-    // gave a batch up as stale, and a stale batch withdrew the listing.
-    // The delete gives up at the fourth Nix names, and the fifth, never
-    // tried, isn't held with them as though Nix had refused it: dead
-    // since, it goes a first hold on without the four, not twice that.
-    let store = Store::new();
+/// The deletes the store's log names from its line `from` on.
+fn offered(store: &Store, from: usize) -> Vec<String> {
+    let log = store.log().into_iter().skip(from);
+    log.filter(|line| line.starts_with("delete")).collect()
+}
+
+/// What a guard nearly full did once its batch of five live paths, past
+/// their first hold, gave up at the fourth Nix named.
+struct GaveUpAtTheFourth {
+    guard: Guard,
+    /// The delete of a path Nix says it took that stays, offered each pass.
+    lingers: String,
+    /// The fourth path Nix named, and the one it never tried.
+    fourth: String,
+    untried: PathBuf,
+}
+
+/// Back in their own batches, at the head of the order, four of them
+/// gave a batch up as stale, and a stale batch withdrew the listing. The
+/// delete gives up at the fourth Nix names, so the fifth is never tried.
+fn gave_up_at_the_fourth(store: &Store) -> GaveUpAtTheFourth {
     let alive = ["aaa", "bbb", "ccc", "ddd", "fff"].map(|name| {
         let path = store.dead(&format!("{name}-alive"), 10.0 * DAY, 3 << 30);
         fs::write(path.with_extension("alive"), "").unwrap();
@@ -2237,10 +2250,6 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     fs::write(lingering.join("lingers"), "").unwrap();
     let mut guard = store.guard(store.config("100%", "100%"));
     let lingers = format!("delete {}", lingering.display());
-    let offered = |store: &Store, from: usize| -> Vec<String> {
-        let log = store.log().into_iter().skip(from);
-        log.filter(|line| line.starts_with("delete")).collect()
-    };
     // Batches of fewer than four, each meeting fewer than a delete gives
     // up at.
     store.step_until(&mut guard, |store| {
@@ -2250,10 +2259,10 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     assert!(lived, "Nix deleted a live path");
     // Past the first hold, all within the hour a pressed disk lists in.
     let before = store.log().len();
-    let five = || offered(&store, before).len() >= 5;
+    let five = || offered(store, before).len() >= 5;
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 1000.0), five);
-    let after_hold = offered(&store, before);
+    ask_after(store, &mut guard, (theirs, 1000.0), five);
+    let after_hold = offered(store, before);
     assert_eq!(after_hold.len(), 5, "not offered past the first hold");
     let first = after_hold.first();
     assert_eq!(first, Some(&lingers), "not offered first: {after_hold:?}");
@@ -2265,7 +2274,27 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let [fourth, untried] = gave_up_at[..] else {
         panic!("not given up at the fourth: {after_hold:?}");
     };
-    let untried = std::path::PathBuf::from(untried);
+    GaveUpAtTheFourth {
+        guard,
+        lingers,
+        fourth: fourth.to_owned(),
+        untried: PathBuf::from(untried),
+    }
+}
+
+#[test]
+fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
+    // The fifth, never tried, isn't held with the four as though Nix had
+    // refused it: dead since, it goes a first hold on without them, not
+    // twice that, and however long a rest puts the try off, the four stay
+    // out by name once their own holds end, rather than rejoining it.
+    let store = Store::new();
+    let GaveUpAtTheFourth {
+        mut guard,
+        lingers,
+        fourth,
+        untried,
+    } = gave_up_at_the_fourth(&store);
     fs::remove_file(untried.with_extension("alive")).unwrap();
     let untried_goes = format!("delete {}", untried.display());
     // Within a first hold of the give-up none of them is offered, so the
@@ -2276,25 +2305,57 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let within = offered(&store, before);
     let rested = !within.contains(&untried_goes);
     assert!(rested, "offered within: {within:?}");
-    // Refused again, the four are held twice as long: past the first hold
-    // of 15 minutes, within the second of 30. The fifth wasn't tried, and
-    // goes once the first hold is over, without them.
+    // Past their own holds too, twice the first from the give-up, only
+    // their names keep the four out, and the fifth, never tried, goes
+    // without them; with them, the delete would give up again.
     let before = store.log().len();
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 1000.0), || !untried.exists());
+    ask_after(&store, &mut guard, (theirs, 1900.0), || !untried.exists());
     let goes = [lingers, untried_goes];
     assert_eq!(offered(&store, before), goes, "{:?}", store.log());
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
     let before = store.log().len();
     let five = || offered(&store, before).len() >= 5;
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 900.0), five);
+    ask_after(&store, &mut guard, (theirs, 60.0), five);
     let again = offered(&store, before);
     let all = again.len() == 5;
-    assert!(all, "not offered past the second hold: {again:?}");
+    assert!(all, "not offered once a try ended: {again:?}");
     // The batch of them met all four again, the last call naming the fourth.
     let last = format!("delete {fourth}");
     assert_eq!(again.last(), Some(&last), "{again:?}");
+    assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
+}
+
+#[test]
+fn nearly_full_the_four_a_give_up_met_go_by_their_holds_with_nothing_else_to_offer() {
+    // A root holds the path the give-up never tried, so the batch has no
+    // rest to offer without the four: they go when their own holds end,
+    // twice the first, rather than waiting on it, or on a listing.
+    let store = Store::new();
+    let GaveUpAtTheFourth {
+        mut guard,
+        lingers,
+        fourth,
+        untried,
+    } = gave_up_at_the_fourth(&store);
+    let root = store.root.join("temproots/4243");
+    fs::write(&root, format!("{}\0", untried.display())).unwrap();
+    let before = store.log().len();
+    let five = || offered(&store, before).len() >= 5;
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 1900.0), five);
+    let again = offered(&store, before);
+    assert_eq!(again.len(), 5, "the four not offered: {:?}", store.log());
+    let first = again.first();
+    assert_eq!(first, Some(&lingers), "not offered first: {again:?}");
+    let last = format!("delete {fourth}");
+    let gave_up = again.last();
+    assert_eq!(gave_up, Some(&last), "not given up at four: {again:?}");
+    let rooted = untried.display().to_string();
+    let held = !again.iter().any(|line| line.contains(&rooted));
+    assert!(held, "offered what a root holds: {again:?}");
+    assert!(untried.exists(), "a root's path went");
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
 }
 
