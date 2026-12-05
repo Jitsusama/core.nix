@@ -676,6 +676,7 @@ gather {
     ./modules/mpv/checks.nix
     ./modules/mx-brio/checks.nix
     ./modules/mx-brio-seat/checks.nix
+    ./modules/mycelium/changes-github/checks.nix
     ./modules/mycelium/checks.nix
     ./modules/mycelium/sense-reader/checks.nix
     ./modules/name-lookups/checks.nix

@@ -480,6 +480,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         calls-heard = pkgs.callPackage ../../modules/calls/package.nix { };
         camera-guard = pkgs.callPackage ../../modules/camera-guard/package.nix { };
         changed-checks = pkgs.callPackage ../../tools/changed-checks/package.nix { };
+        changes-github = pkgs.callPackage ../../modules/mycelium/changes-github/package.nix { };
         chrome-pack-extension = pkgs.callPackage ../../modules/chrome/pack-extension/package.nix { };
         chrome-open-tabs = pkgs.callPackage ../../modules/chrome/open-tabs/host/package.nix { };
         chrome-recent-sites = pkgs.callPackage ../../modules/chrome/recent-sites/package.nix { };

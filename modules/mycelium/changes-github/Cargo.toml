@@ -1,0 +1,25 @@
+# changes-github reads GitHub's changes under review for the cells that
+# sense them, as the program sense-reader runs for github.com (src/lib.rs
+# says how).
+[package]
+name = "changes-github"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# A token from the machine's GitHub broker, which can read and do nothing
+# else, and the one query to GitHub it may carry (../../repos), so GitHub
+# is asked here as repos asks it, by the same code.
+repos = { path = "../../repos" }
+# A unit as mycelium reads one, and the lines a host's program is given
+# (../sense-reader).
+sense-reader = { path = "../sense-reader" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The shape every command of ours takes (docs/commands.md).
+terminal-kit = { path = "../../terminal-kit" }
+
+[dev-dependencies]
+tempfile = "3"
