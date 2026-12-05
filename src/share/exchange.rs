@@ -23562,10 +23562,14 @@ mod tests {
 
     // A room beside names its files, so what it names never reaches
     // this machine's sessions as mycelium's word: a file of its that
-    // twice doesn't hold what its hash says is only logged.
+    // twice doesn't hold what its hash says is only logged, though
+    // this machine holds the quest's record and so could name the
+    // group its sessions hear.
     #[test]
     fn a_worker_beside_its_file_names_never_reach_this_machines_sessions() {
         let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        tern.write("README.md", "# A Quest\n");
+        assert!(tern.places.group(QUEST).is_some(), "its group is read");
         let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
         let mut off = talk_sent(LEFT);
         if let Say::File { body, .. } = &mut off {
