@@ -1,19 +1,40 @@
 //! The quests its node's store holds, as a room's session reads them
 //! where it can't open the node's own socket: a page of the index, one
 //! quest's record, or one document of one quest, each the first and
-//! only ask of a connection of its own.
+//! only ask of a connection of its own. It is the node's own answer
+//! ([`super::super::hyphae`], [`super::super::document`]), so every
+//! term a document is sent on holds here unchanged, and it starts,
+//! ends and steers nothing: what a session reads tells it something
+//! and lets it do nothing.
+//!
+//! Who reads is judged as a read of the realm is ([`reads::reader`]),
+//! by the hold the kernel's word names and the fence the node said it
+//! started that hold in, never by anything the ask says. A hold in the
+//! strict fence reads no quest: it reads strangers' text, and what a
+//! strict session reads a stranger may be told (WCJQSG f0b41a8a).
+//!
+//! An answer is capped: a page holds at most [`MOST_LISTED`] records
+//! and [`LISTED_BYTES`] of them, whole records only, and says how many
+//! more follow, which are asked for from after the last it held.
+
+use std::sync::Arc;
+use std::time::Instant;
 
 use serde::Deserialize;
 
 use super::super::Shared;
-use super::Reply;
-use super::reads::Asker;
+use super::reads::{self, Asker};
+use super::{Reply, Said};
+use crate::daemon;
+use crate::forage;
 use crate::store::Store;
 
 /// The most records one page lists, the first by id.
 pub(super) const MOST_LISTED: usize = 1024;
 
-/// The most bytes of records one page lists, whole records only.
+/// The most bytes of records one page lists, so a page is a line a
+/// client reads whole whatever the store names: a record past it is
+/// still listed, alone.
 pub(super) const LISTED_BYTES: usize = 1024 * 1024;
 
 /// What a read of the quests names: nothing, for the index from its
@@ -33,14 +54,100 @@ pub(super) struct Asking {
     after: Option<String>,
 }
 
-/// The answer to `asking`, for the process `asker` names: none yet.
-pub(super) async fn asked<S: Store>(_shared: &Shared<S>, _asker: Asker, asking: Asking) -> Reply {
+/// What a reader is told while no look has read the store, since an
+/// empty index then says nothing of what the store holds.
+const UNREAD: &str = "this node hasn't read its quest store yet; ask again";
+
+/// What a reader is told of a quest this node's index doesn't hold.
+const NO_QUEST: &str = "this node holds no such quest";
+
+/// The answer to `asking`, for the process `asker` names, where the
+/// hold it runs in reads the realm; else why it doesn't. The log says
+/// which hold read what, never what any of it held.
+pub(super) async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Reply {
+    let (held, _) = reads::reader(shared, asker)?;
     let Asking {
         quest,
         document,
         after,
     } = asking;
-    Err(format!(
-        "this node answers no ask of its quests yet: {quest:?}, {document:?}, {after:?}"
-    ))
+    match (quest, document, after) {
+        (None, None, after) => listed(shared, &held, after.as_deref()).await,
+        (Some(quest), None, None) => one(shared, &held, &quest).await,
+        (Some(quest), Some(name), None) => {
+            let asker = format!("the worker's session in {held}");
+            let got = shared.document(asker, quest, name).await?;
+            Ok(Said::Hypha {
+                record: got.record,
+                document: Some(got.document),
+            })
+        }
+        (None, Some(_), _) => Err("a document is asked for by its quest and its name".to_owned()),
+        (Some(_), _, Some(_)) => {
+            Err("the index is listed from after an id, and of no one quest".to_owned())
+        }
+    }
+}
+
+/// Looks at the store for a reader, off the node's thread, as a get of
+/// the kind does; refused while no look has read it.
+async fn looked<S: Store>(shared: &Shared<S>) -> Result<(), String> {
+    let hyphae = Arc::clone(&shared.hyphae);
+    tokio::task::spawn_blocking(move || {
+        hyphae.ready(Instant::now());
+    })
+    .await
+    .map_err(|error| format!("the look at the quest store stopped: {error}"))?;
+    if shared.hyphae.has_read() {
+        Ok(())
+    } else {
+        Err(UNREAD.to_owned())
+    }
+}
+
+/// A page of the index from after the id `after`, or from its first.
+async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -> Reply {
+    if after.is_some_and(|after| !forage::is_quest_id(after)) {
+        return Err("the index is listed from after a quest's id".to_owned());
+    }
+    looked(shared).await?;
+    let (mut records, more) = shared.hyphae.after(after, MOST_LISTED);
+    let mut bytes = 0_usize;
+    let fits = records
+        .iter()
+        .take_while(|record| {
+            bytes = bytes.saturating_add(record.as_str().len());
+            bytes <= LISTED_BYTES
+        })
+        .count()
+        .max(1)
+        .min(records.len());
+    let more = more + (records.len() - fits);
+    records.truncate(fits);
+    reads::told(format!(
+        "the worker's session in {held} read the index of quests: {} records",
+        records.len()
+    ));
+    Ok(Said::Hyphae { records, more })
+}
+
+/// The record of the quest `quest`, where this node's index holds it.
+async fn one<S: Store>(shared: &Shared<S>, held: &str, quest: &str) -> Reply {
+    if !forage::is_quest_id(quest) {
+        return Err(NO_QUEST.to_owned());
+    }
+    looked(shared).await?;
+    let record = shared
+        .hyphae
+        .record(quest)
+        .as_ref()
+        .map(daemon::Record::value)
+        .ok_or_else(|| NO_QUEST.to_owned())?;
+    reads::told(format!(
+        "the worker's session in {held} read the record of {quest}"
+    ));
+    Ok(Said::Hypha {
+        record,
+        document: None,
+    })
 }

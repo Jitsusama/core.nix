@@ -18,7 +18,11 @@
 //!
 //! Every word a record says is the README's own writing, so each is
 //! bounded: a title is drawn on one line and cut, and a status, a
-//! priority or a parent that isn't one plain word says nothing. A
+//! priority or a parent that isn't one plain word says nothing. Nor
+//! does any of the four that is shaped like a token
+//! ([`document::shape_of`]): a README holding one is kept when it is
+//! asked for, and its record is listed to every reader, so the record
+//! says no more of it than the document would. A
 //! README is read only as far as [`README_READ`], and only when its
 //! length or time changed since it was last read; a document is never
 //! opened, only measured. What a look costs is bounded too, since
@@ -34,13 +38,17 @@
 //! what the look before it found, so no reader waits on a slow store
 //! but the first. A store that can't be read leaves the index as it
 //! stood. The kind is the node's own socket's: the worker socket lists
-//! it to nobody.
+//! no kind of it, and answers a session that reads the realm by an ask
+//! of its own ([`super::worker`]), a page of records at a time
+//! ([`Hyphae::after`]) or one ([`Hyphae::record`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, BufRead as _, BufReader, Read as _};
+use std::ops::Bound;
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -49,7 +57,7 @@ use rustix::io::Errno;
 use serde_json::{Value, json};
 use tokio::sync::{Notify, watch};
 
-use super::Shared;
+use super::{Shared, document};
 use crate::daemon;
 use crate::forage;
 use crate::store::Store;
@@ -306,11 +314,14 @@ fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
     } else {
         std::collections::HashMap::new()
     };
+    // A README holding a token is kept when it is asked for, so what
+    // is listed of it to every reader says none either.
+    let quiet = |said: Option<String>| said.filter(|said| document::shape_of(said).is_none());
     Ok(Some(Readme {
-        title: heading(lines),
-        status: word(said.remove("status")),
-        priority: word(said.remove("priority")),
-        parent: word(said.remove("parent")),
+        title: quiet(heading(lines)),
+        status: quiet(word(said.remove("status"))),
+        priority: quiet(word(said.remove("priority"))),
+        parent: quiet(word(said.remove("parent"))),
     }))
 }
 
@@ -545,6 +556,9 @@ pub(super) struct Hyphae {
     /// Whether a look at the store has ended, and what wakes those
     /// waiting on the first.
     looked: (Mutex<bool>, Condvar),
+    /// Whether a look has read the store, so what is held is what it
+    /// held then and not what nothing has yet said.
+    read: AtomicBool,
 }
 
 /// What a look keeps for the next.
@@ -571,6 +585,7 @@ impl Hyphae {
             told: watch::Sender::new(0),
             asked: Notify::new(),
             looked: (Mutex::new(false), Condvar::new()),
+            read: AtomicBool::new(false),
         }
     }
 
@@ -586,6 +601,32 @@ impl Hyphae {
     /// file, so it holds no reader up.
     pub(super) fn records(&self) -> BTreeMap<String, daemon::Record> {
         self.held().clone()
+    }
+
+    /// The record of the quest `id`, as last looked at, and no other
+    /// copied for it.
+    pub(super) fn record(&self, id: &str) -> Option<daemon::Record> {
+        self.held().get(&daemon::key(KIND, id)).cloned()
+    }
+
+    /// The records after the quest `after` by id, or from the first:
+    /// at most `most` of them, and how many more follow those.
+    pub(super) fn after(&self, after: Option<&str>, most: usize) -> (Vec<daemon::Record>, usize) {
+        let from = after.map_or(Bound::Unbounded, |after| {
+            Bound::Excluded(daemon::key(KIND, after))
+        });
+        let held = self.held();
+        let mut rest = held.range((from, Bound::Unbounded));
+        let page = rest.by_ref().take(most).map(|(_, record)| record.clone());
+        let page: Vec<daemon::Record> = page.collect();
+        (page, rest.count())
+    }
+
+    /// Whether what is held is what a look found: so of a node with no
+    /// store, which holds none, and else once one look has read the
+    /// store. Until then nothing held says nothing of what it holds.
+    pub(super) fn has_read(&self) -> bool {
+        self.store.is_none() || self.read.load(Ordering::Relaxed)
     }
 
     /// Looks at the store for a reader that asked at `asked`, unless a
@@ -627,6 +668,9 @@ impl Hyphae {
         looking.said = stands;
         if let Ok(found) = found {
             let mut held = self.held();
+            // Said while what is held is held shut, so a reader told
+            // it has read finds what this look found.
+            self.read.store(true, Ordering::Relaxed);
             if *held != found.records {
                 *held = found.records;
                 drop(held);
