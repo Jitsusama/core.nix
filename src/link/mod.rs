@@ -5570,9 +5570,15 @@ mod tests {
         let ended = Frame::Ended {
             session: "a".to_owned(),
         };
-        // A run's piece taken answers this end; a run let go asks it.
+        // A run's piece taken answers this end; a carry asks it, of
+        // the quest as the shares before it leave it held here.
         let taken = Frame::Taken { ask: 3 };
-        let unrun = Frame::Unrun { ask: 4 };
+        let carry = Frame::Carry {
+            ask: 4,
+            quest: "QEST-20261126-SKIFF1".to_owned(),
+            to: "dory".to_owned(),
+            checked: true,
+        };
         let tern = facts::measure("tern", &facts::Sources::nowhere());
         let facts = |cores: u32| {
             let mut machine = tern.clone();
@@ -5585,7 +5591,7 @@ mod tests {
             share("two"),
             started.clone(),
             facts(2),
-            unrun.clone(),
+            carry.clone(),
             Frame::HandedOver,
             share("three"),
             ended.clone(),
@@ -5612,13 +5618,13 @@ mod tests {
                 facts(1),
                 share("two"),
                 facts(2),
-                unrun,
+                carry,
                 Frame::HandedOver,
                 ended,
                 taken,
             ],
             "an answer goes ahead of the shares and facts it came behind, which keep their \
-             order, but never ahead of an ask or a handover; facts, an ask and a handover \
+             order, but never ahead of a carry or a handover; facts, a carry and a handover \
              never go ahead of a share"
         );
         // A frame said while shares still wait goes ahead of them too.
