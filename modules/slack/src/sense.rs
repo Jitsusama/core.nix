@@ -22,7 +22,7 @@
 //! handed to mycelium or a word in the journal, whose lines here hold
 //! counts and mycelium's own reasons alone. A check plants a message and
 //! fails where any of its words shows in what the daemon writes or says
-//! (tests/stand_in/sensing.rs).
+//! (`tests/stand_in/sensing.rs`).
 //!
 //! Slack is asked once a unit read, and for no more than [`MOST_A_ROUND`]
 //! of them a round, each round taking up where the last left off, so
