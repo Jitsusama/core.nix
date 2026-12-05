@@ -509,11 +509,7 @@ pub fn shown_fences(
     logs: &Path,
     began: &Began,
 ) -> std::collections::BTreeMap<String, Kind> {
-    began.keep_only(
-        claims
-            .iter()
-            .filter_map(|claim| claim.pid.zip(claim.start_ticks)),
-    );
+    began.keep_only(claims, Instant::now());
     let Processes::Folder(procs) = processes.kernel() else {
         return std::collections::BTreeMap::new();
     };
@@ -555,7 +551,15 @@ fn told_fence(
     let line = line_of(procs, hosts, beside, pid);
     let own = own_fence(procs, hosts, beside, session, pid)?;
     match line {
-        Ok(line) => Ok(line.holds(own)),
+        Ok(line) => {
+            let told = line.holds(own);
+            // Only the look whose answer is kept says so: a carry's own
+            // says what it found in its refusal.
+            if told > own && !beside.weighs_bubblewrap {
+                beside.began.says_raised(session, pid, own, told, line);
+            }
+            Ok(told)
+        }
         Err(_) if own == Kind::Strict => Ok(Kind::Strict),
         Err(untold) => Err(untold),
     }
@@ -752,9 +756,33 @@ fn line_read(procs: &Path, hosts: &Path, beside: &Beside<'_>, pid: i32) -> Resul
 /// environment named it when first read: a process's environment is the
 /// one it was started with, which pi never changes, so it is read once
 /// for each process rather than at every look, when a hundred sessions
-/// read hundreds of kilobytes each time any of them moves.
+/// read hundreds of kilobytes each time any of them moves. Beside it,
+/// what the look kept for good has said it raised ([`Raised`]).
 #[derive(Debug, Default)]
-pub struct Began(Mutex<HashMap<(i32, u64), Kind>>);
+pub struct Began(Mutex<HashMap<(i32, u64), Kind>>, Mutex<Raised>);
+
+/// How long what was said of a raised session is kept once no look
+/// holds its claim: a session writes its own presence, so one left out
+/// of a look and back in the next must not have its line said again.
+const RAISED_KEPT_FOR: Duration = Duration::from_secs(10 * 60);
+
+/// How many raised sessions are said each [`RAISED_SAID_IN`]: a session
+/// names itself, so one process naming a new session at each look must
+/// not set how fast the node's log grows.
+const MOST_RAISED_SAID: u32 = 16;
+
+/// The time [`MOST_RAISED_SAID`] is counted in.
+const RAISED_SAID_IN: Duration = Duration::from_secs(60);
+
+/// What the look kept for good has said it raised.
+#[derive(Debug, Default)]
+struct Raised {
+    /// The fence said of each session, by its owner's id, and when a
+    /// look last held that owner's claim to it.
+    said: std::collections::BTreeMap<(i32, String), (Kind, Instant)>,
+    /// When the time now counted began, and the lines said in it.
+    paced: Option<(Instant, u32)>,
+}
 
 impl Began {
     /// The fence process `pid`, started `ticks` after boot and owning
@@ -780,13 +808,77 @@ impl Began {
         Ok(kind)
     }
 
-    /// Forgets each process but `claimed`, so those ended let go.
-    fn keep_only(&self, claimed: impl Iterator<Item = (i32, u64)>) {
-        let claimed: std::collections::BTreeSet<(i32, u64)> = claimed.collect();
+    /// Forgets each process no claim in `claims` names, so those ended
+    /// let go, and what was said of a raised session once no look has
+    /// held its owner's claim to it for [`RAISED_KEPT_FOR`] before `now`.
+    fn keep_only(&self, claims: &[Claim], now: Instant) {
+        let claimed: std::collections::BTreeSet<(i32, u64)> = claims
+            .iter()
+            .filter_map(|claim| claim.pid.zip(claim.start_ticks))
+            .collect();
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .retain(|process, _| claimed.contains(process));
+        let mut raised = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        for claim in claims {
+            let Some(pid) = claim.pid else { continue };
+            if let Some((_, held)) = raised.said.get_mut(&(pid, claim.session.clone())) {
+                *held = now;
+            }
+        }
+        raised
+            .said
+            .retain(|_, (_, held)| now.saturating_duration_since(*held) < RAISED_KEPT_FOR);
+    }
+
+    /// Says that the `line` of `session`, which process `pid` owns, read
+    /// it as `told` where that process alone shows `own`: once, and
+    /// again only where it is told stricter than was said, so the log
+    /// names the fence that is kept. What the look kept for good raises
+    /// is never lowered, and the processes that raised it are soon gone,
+    /// so without this line why a cell lost what the unfenced may take
+    /// could only be guessed.
+    ///
+    /// No more than [`MOST_RAISED_SAID`] are said each
+    /// [`RAISED_SAID_IN`]. One held back for that isn't kept as said,
+    /// so a later look says it.
+    fn says_raised(&self, session: &str, pid: i32, own: Kind, told: Kind, line: Line) {
+        let now = Instant::now();
+        let mut raised = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        let of = (pid, session.to_owned());
+        if raised.said.get(&of).is_some_and(|(said, _)| *said >= told) {
+            return;
+        }
+        let (since, lines) = match raised.paced {
+            Some((since, lines)) if now.saturating_duration_since(since) < RAISED_SAID_IN => {
+                (since, lines)
+            }
+            _ => (now, 0),
+        };
+        if lines >= MOST_RAISED_SAID {
+            return;
+        }
+        raised.paced = Some((since, lines + 1));
+        raised.said.insert(of, (told, now));
+        drop(raised);
+        let why = match (line.wrapped, line.marked, line.above) {
+            (true, _, Some(above)) => {
+                format!("a bubblewrap stands above it, below a session held as {above}")
+            }
+            (true, _, None) => "a bubblewrap no session explains stands above it".to_owned(),
+            (false, true, _) => "it is barred from gaining privileges, or sees other mounts than \
+                                 the node, and no bubblewrap read above it explains that"
+                .to_owned(),
+            (false, false, above) => format!(
+                "a session above it is held as {}",
+                above.unwrap_or(Kind::None)
+            ),
+        };
+        said!(
+            "{session} is read as {told}, though process {pid} that owns it shows it {own}: \
+             {why}. What the node keeps of a session's fence is never lowered"
+        );
     }
 }
 
@@ -4213,6 +4305,155 @@ mod tests {
             Ok(Kind::Strict),
             "a pi that began strict is so whatever of its line can be read"
         );
+    }
+
+    #[test]
+    fn a_session_the_line_raises_is_said_once_with_what_raised_it() {
+        // What the look kept for good raises is never lowered, and the
+        // processes that raised it are soon gone, so the log says which
+        // session, whose process and what stood on or above it, once.
+        let barred = pi_below(1, &[]);
+        is_barred(barred.0.path(), "58");
+        let began = Began::default();
+        let kept = || {
+            shown_fences(
+                &[claim("s-own", 58, Some(500), None)],
+                &folder(barred.0.path()),
+                barred.2.path(),
+                barred.1.path(),
+                &began,
+            )
+        };
+        let said = || {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("s-own"))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(kept().get("s-own"), Some(&Kind::Strict), "raised");
+        let lines = said();
+        assert_eq!(lines.len(), 1, "which is said: {lines:?}");
+        assert!(
+            ["process 58", "strictly fenced", "unfenced", "barred"]
+                .iter()
+                .all(|words| lines[0].contains(words)),
+            "with its process, both fences and the mark: {lines:?}"
+        );
+        assert_eq!(kept().get("s-own"), Some(&Kind::Strict), "raised still");
+        assert_eq!(said().len(), 1, "and said no more");
+        assert_eq!(shown(&barred, None), Ok(Kind::Strict), "a carry's look");
+        assert_eq!(said().len(), 1, "says nothing of it, as its refusal does");
+        // One the line leaves as its own process shows it says nothing.
+        let plain = pi_below(1, &[]);
+        let unraised = shown_fences(
+            &[claim("s-own", 58, Some(500), None)],
+            &folder(plain.0.path()),
+            plain.2.path(),
+            plain.1.path(),
+            &Began::default(),
+        );
+        assert_eq!(unraised.get("s-own"), Some(&Kind::None), "unraised");
+        assert_eq!(said().len(), 1, "so nothing is said of it");
+    }
+
+    #[test]
+    fn a_raised_session_cant_have_its_line_said_at_its_own_pace() {
+        // A session writes its own presence, so it decides which looks
+        // its claim is in and what its session is called. Neither may
+        // set how fast the node's log grows.
+        let barred = pi_below(1, &[]);
+        is_barred(barred.0.path(), "58");
+        let began = Began::default();
+        let looks = |claims: &[Claim]| {
+            shown_fences(
+                claims,
+                &folder(barred.0.path()),
+                barred.2.path(),
+                barred.1.path(),
+                &began,
+            )
+        };
+        let said = || {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("process 58"))
+                .collect::<Vec<_>>()
+        };
+        let own = [claim("s-own", 58, Some(500), None)];
+        assert_eq!(looks(&own).get("s-own"), Some(&Kind::Strict), "raised");
+        let lines = said();
+        assert_eq!(lines.len(), 1, "which is said: {lines:?}");
+        assert!(
+            lines[0].contains("s-own is read as strictly fenced")
+                && lines[0].contains("shows it unfenced"),
+            "with which fence is told and which is shown: {lines:?}"
+        );
+        assert!(looks(&[]).is_empty(), "a look its claim is left out of");
+        assert_eq!(looks(&own).get("s-own"), Some(&Kind::Strict), "and back");
+        assert_eq!(said().len(), 1, "says it no second time");
+        // One process that names its session anew at each look.
+        for look in 0..40 {
+            let session = format!("s-{look}");
+            holds_log(barred.0.path(), 58, barred.1.path(), &session);
+            let renamed = [claim(&session, 58, Some(500), None)];
+            assert_eq!(looks(&renamed).get(&session), Some(&Kind::Strict));
+        }
+        let lines = said().len();
+        assert!(
+            (2..=17).contains(&lines),
+            "forty sessions raised in a minute say no more than sixteen lines: {lines}"
+        );
+    }
+
+    #[test]
+    fn a_session_raised_again_higher_is_said_again_with_what_raised_it() {
+        // The line names the fence kept, so it can't go on naming a
+        // looser one than a later look raised the session to.
+        let wrapped = pi_below(41, &[(40, "pi", 1), (41, "bwrap", 40)]);
+        started(wrapped.0.path(), 40, "pi", 400);
+        fs::write(
+            wrapped.0.path().join("40").join("environ"),
+            "HOME=/home/jsama\0",
+        )
+        .expect("its environment is written");
+        holds_log(wrapped.0.path(), 40, wrapped.1.path(), "s-above");
+        let began = Began::default();
+        let looks = |claims: &[Claim]| {
+            shown_fences(
+                claims,
+                &folder(wrapped.0.path()),
+                wrapped.2.path(),
+                wrapped.1.path(),
+                &began,
+            )
+        };
+        let said = || {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("s-own is read"))
+                .collect::<Vec<_>>()
+        };
+        let own = claim("s-own", 58, Some(500), None);
+        let above = claim("s-above", 40, Some(400), None);
+        let both = looks(&[own.clone(), above]);
+        assert_eq!(both.get("s-own"), Some(&Kind::Fence), "below a session");
+        let lines = said();
+        assert_eq!(lines.len(), 1, "which is said: {lines:?}");
+        assert!(
+            lines[0].contains("read as fenced") && lines[0].contains("below a session"),
+            "as a bubblewrap below a session: {lines:?}"
+        );
+        let alone = looks(std::slice::from_ref(&own));
+        assert_eq!(alone.get("s-own"), Some(&Kind::Strict), "with none above");
+        let lines = said();
+        assert_eq!(lines.len(), 2, "the higher fence is said too: {lines:?}");
+        assert!(
+            lines[1].contains("read as strictly fenced")
+                && lines[1].contains("no session explains"),
+            "as a bubblewrap no session explains: {lines:?}"
+        );
+        assert_eq!(looks(&[own]).get("s-own"), Some(&Kind::Strict), "again");
+        assert_eq!(said().len(), 2, "and no third time");
     }
 
     /// What is told of `s-below`, which pi 80 owns below the host

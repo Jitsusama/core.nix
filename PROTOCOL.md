@@ -7556,11 +7556,21 @@ each of which may stand as it did: nothing is judged from it, and the
 gathering stops. A reading is short where the presence folder, its
 listing or the look at a file failed, or where a file still there
 wasn't read for a cause that may pass with nothing about it changed,
-such as a want of descriptors or of memory. A file the node's account
-may not open is no such cause: only a change to the file mends it, so
-it is read as no presence until it changes, the reading stays whole,
-the file is named once in the node's log, and its cell's senses are
-lowered as a cell gone. A gathering that stops, so or by falling over
+such as a want of descriptors or of memory. Why it is short is said in
+the node's log, at most once a minute. A file that stayed unread would
+stop every gathering for as long as it did, so once it has gone unread
+for half a minute, with no other unread beside it, it is read as no
+presence, the reading whole, and its cell's senses are lowered as a
+cell gone. Files unread together are not given up, since what fails
+them is then no one file's fault, and a whole reading would tell every
+cell that wrote meanwhile as gone: readings stay short for as long as
+they are. A file the node's account may not open is read as none from
+the first, whatever is unread beside it, since that fault is its own.
+Either is named in the node's log, with why, twelve a minute at most,
+one held back being named at a later try, and tried again as its file
+changes or at the first reading made half a minute on, so a session
+parked, which never writes its presence again, is read once its file
+can be. A gathering that stops, so or by falling over
 on that thread, changes nothing held and is made again a second on.
 That is said at the first to stop, with why cut to 200 bytes, and not
 again until a gathering is kept. Once they have stopped for a minute
@@ -7592,12 +7602,22 @@ the lane names. Below a pi host that holds several sessions, this
 look holds a cell to the loosest that could have started it, since a
 sibling must never raise what is kept for good, and a carry's to the
 strictest (Carrying a Session). Where a forebear or a mark can't be
-read, the fence can't be told, and nothing of it is kept. A cell is
-judged by
-the strictest of what the look shows of it, what the node kept of
-fences seen, and the fence its presence names, which can so only
-raise it. Where one of the three can't be
-told, the cell is judged as strictly fenced and a refusal says its
+read, the fence can't be told, and nothing of it is kept. So it is on
+a machine whose sessions run as another account than the node, as a
+room's do: the kernel gives the node neither their environment nor
+their mounts, by the one check, so the look tells nothing of them and
+keeps nothing: what the node holds of their fence is what their
+presence names. Where this
+look or the node's own holds a cell above what its own process shows,
+the log says so once for that cell between them, and again only where
+it is held stricter than was said, with its process, both fences and
+what raised it, since what is kept is never lowered and the processes
+that raised it are soon gone. Sixteen such lines are said a minute at
+most, and one held back is said at a later look. A cell is judged by
+the strictest of what the look shows of it,
+what the node kept of fences seen, and the fence its presence names,
+which can so only raise it. Where one of the three can't be told, the
+cell is judged as strictly fenced and a refusal says its
 fence can't be told, and which of the three couldn't: so it is for a
 cell the look leaves out, for every cell while two presences claim one
 session, and for every cell of a machine that can't say when a process
