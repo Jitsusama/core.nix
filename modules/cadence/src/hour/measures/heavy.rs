@@ -179,7 +179,9 @@ impl Line {
         // By its turn and its end, else by how long the queue says it
         // ran: a line that says it ran, with a start that is gone or
         // won't read, is no run that gave up waiting.
-        let ran = match (seconds(&outcome["started"]), outcome["ranS"].as_i64()) {
+        // REDMUT
+        let length = outcome["ranS"].as_i64().filter(|ran| *ran < 0);
+        let ran = match (seconds(&outcome["started"]), length) {
             (Some(started), _) => ended - started,
             (None, Some(ran)) => ran,
             (None, None) if outcome["started"].is_null() => return Self::Light,
