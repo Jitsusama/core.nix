@@ -195,6 +195,19 @@ const MOST_AIMED: usize = 64;
 /// The most bytes of names a link keeps of a message it holds back.
 const MOST_AIMED_BYTES: usize = 4096;
 
+/// The longest sender of an answered message a link keeps, in bytes:
+/// one longer is no address a session lists, and is looked for again
+/// each minute rather than kept.
+const MOST_FROM: usize = 64;
+
+/// What a link counts for each name it keeps beside the name's own
+/// bytes, toward the most it keeps of them all ([`Aim::weight`]).
+const NAME_WEIGHS: usize = 32;
+
+/// What a link counts for each message it keeps names of beside
+/// them, toward that most.
+const AIM_WEIGHS: usize = 96;
+
 /// What a message is judged by: what it is sent to and what it
 /// answers. A link keeps this of each message it holds back, so
 /// judging it again, as a presence at the other end moves or a minute
@@ -209,6 +222,9 @@ pub struct Aim {
     to: Option<Vec<Option<Target>>>,
     /// What it answers.
     answers: Answers,
+    /// How many it lists, and the bytes of their names and of the id
+    /// it answers, as the message spells them.
+    names: (usize, usize),
 }
 
 /// The message a message answers, as far as it is known.
@@ -217,8 +233,11 @@ enum Answers {
     /// It answers none.
     Nothing,
     /// It answers the message of this id, which the store has yet to
-    /// hold: it is looked for again at each judging, as it may come.
-    Unfound(String),
+    /// hold, as it may come. Once it `waits`, having been looked for
+    /// and not found, or found with a sender too long to keep, it is
+    /// looked for no more until the minute says to
+    /// ([`Aim::look_again`]), so no judging between reads for it.
+    Unfound { id: String, waits: bool },
     /// It answers one from this peer, upper case, or one that names
     /// no sender.
     From(Option<String>),
@@ -229,25 +248,47 @@ impl Aim {
     fn whole(body: &Value) -> Self {
         let to = body.get("to").and_then(Value::as_array);
         let answers = body.get("re").and_then(Value::as_str);
-        Self {
-            to: to.map(|to| to.iter().map(Target::of).collect()),
-            answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound(id.to_owned())),
-        }
-    }
-
-    /// What `body`, a message, is judged by, for a link to keep while
-    /// it holds the message back; none for one that names over
-    /// [`MOST_AIMED`] or over [`MOST_AIMED_BYTES`] of names, which is
-    /// read from the store at each judging instead, so what a link
-    /// keeps of each held back is bounded whatever a message lists.
-    #[must_use]
-    pub fn of(body: &Value) -> Option<Self> {
-        let to = body.get("to").and_then(Value::as_array);
-        let listed = to.map_or(0, Vec::len);
         let named = |name: &Value| name.as_str().map_or(0, str::len);
         let bytes =
             to.into_iter().flatten().map(named).sum::<usize>() + body.get("re").map_or(0, named);
-        (listed <= MOST_AIMED && bytes <= MOST_AIMED_BYTES).then(|| Self::whole(body))
+        Self {
+            to: to.map(|to| to.iter().map(Target::of).collect()),
+            answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound {
+                id: id.to_owned(),
+                waits: false,
+            }),
+            names: (to.map_or(0, Vec::len), bytes),
+        }
+    }
+
+    /// This, for a link to keep while it holds its message back; none
+    /// for one that names over [`MOST_AIMED`] or over
+    /// [`MOST_AIMED_BYTES`] of names, which is read from the store to
+    /// be judged instead, so what a link keeps of each held back is
+    /// bounded whatever a message lists.
+    fn kept(self) -> Option<Self> {
+        let (listed, bytes) = self.names;
+        (listed <= MOST_AIMED && bytes <= MOST_AIMED_BYTES).then_some(self)
+    }
+
+    /// What keeping this counts for, in bytes, toward the most a link
+    /// keeps: its names as the message spells them, [`NAME_WEIGHS`]
+    /// more for each and [`AIM_WEIGHS`] for the message, which covers
+    /// the sender kept of what it answers. It is the same however long
+    /// the aim is kept.
+    #[must_use]
+    pub fn weight(&self) -> usize {
+        let (listed, bytes) = self.names;
+        bytes + listed * NAME_WEIGHS + AIM_WEIGHS
+    }
+
+    /// Has the message this answers looked for again at its next
+    /// judging, where it wasn't found: once a minute, as it may have
+    /// come since.
+    pub fn look_again(&mut self) {
+        if let Answers::Unfound { waits, .. } = &mut self.answers {
+            *waits = false;
+        }
     }
 }
 
@@ -328,17 +369,28 @@ impl Lives {
     /// a message, as `earlier` finds it, from a peer there. A worker
     /// is sent one for a peer's own group as it is one for that peer
     /// ([`Target::peers_own`]).
+    ///
+    /// With that, what it was judged by, for a link that holds it
+    /// back to keep ([`Aim::kept`]): with who sent the message it
+    /// answers where `earlier` found it, or that it wasn't found, so
+    /// the next judging reads for neither.
     #[must_use]
-    pub fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
-        self.aimed(&mut Aim::whole(body), earlier)
+    pub fn judged(
+        &self,
+        body: &Value,
+        earlier: impl FnOnce(&str) -> Option<Value>,
+    ) -> (bool, Option<Aim>) {
+        let mut aim = Aim::whole(body);
+        (self.aimed(&mut aim, earlier), aim.kept())
     }
 
     /// Whether the far end can use the message `aim` was kept of, as
-    /// [`Self::use_for`] judges it whole: a message it answers that
+    /// [`Self::judged`] judges it whole: a message it answers that
     /// `earlier` finds is kept in `aim` once found, so it is looked
-    /// for no more.
+    /// for no more, and one it doesn't find is looked for again only
+    /// once the minute says to ([`Aim::look_again`]).
     #[must_use]
-    pub fn aimed(&self, aim: &mut Aim, earlier: impl Fn(&str) -> Option<Value>) -> bool {
+    pub fn aimed(&self, aim: &mut Aim, earlier: impl FnOnce(&str) -> Option<Value>) -> bool {
         let Some(to) = &aim.to else {
             return true;
         };
@@ -375,11 +427,21 @@ impl Lives {
                 return true;
             }
         }
-        if let Answers::Unfound(id) = &aim.answers
-            && let Some(answered) = earlier(id)
-        {
+        let found = match &mut aim.answers {
+            Answers::Unfound { id, waits } if !*waits => {
+                *waits = true;
+                earlier(id)
+            }
+            _ => None,
+        };
+        if let Some(answered) = found {
             let from = answered.get("from").and_then(Value::as_str);
-            aim.answers = Answers::From(from.map(str::to_ascii_uppercase));
+            let from = from.map(str::to_ascii_uppercase);
+            if from.as_ref().is_some_and(|from| from.len() > MOST_FROM) {
+                // Too long to keep: judged by it this once.
+                return from.is_some_and(|from| self.there.addresses.contains(&from));
+            }
+            aim.answers = Answers::From(from);
         }
         matches!(&aim.answers, Answers::From(Some(from)) if self.there.addresses.contains(from))
     }

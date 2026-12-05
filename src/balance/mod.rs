@@ -20,6 +20,10 @@
 //!
 //! Long because a machine's load, the flags read from every load and the
 //! watch over them are one reading, and their tests share its fixtures.
+//!
+//! A reading also says what the machines that cost money carry between
+//! them ([`Paid`]), which is no part of a machine's load, so the measures
+//! keep their name; a line kept before it was said lacks it.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -33,8 +37,10 @@ use crate::placement;
 use crate::record::{Session, State};
 use crate::room::Limit;
 
+mod paid;
 mod shown;
 
+pub use paid::Paid;
 pub use shown::said;
 
 /// The name of these measures' definitions, said in every reading.
@@ -101,6 +107,11 @@ pub struct Reading {
     /// none while fewer than two have a load known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imbalance: Option<f64>,
+    /// What the machines that cost money carry between them, none where
+    /// none costs money or in a reading kept before it was said; boxed,
+    /// so a reading held in a choice stays the size it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paid: Option<Box<Paid>>,
     /// What is wrong now.
     pub flags: Vec<Flag>,
     /// What a [`Watch`] holds wrong over the last readings, where one
@@ -235,6 +246,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
         at: now.to_string(),
         machines: loads,
         imbalance,
+        paid: paid::read(machines, sessions, now).map(Box::new),
         flags,
         held: None,
     }

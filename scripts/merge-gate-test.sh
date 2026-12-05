@@ -29,7 +29,7 @@ first=$(commit first)
 git push -q origin HEAD:main
 head=$(commit head)
 
-pass "${head}"
+pass_as_main "${head}"
 expect merges "${head}" "No Mac built it" \
   "a head on main with every check passed there merges"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
@@ -38,26 +38,26 @@ expect merges "${head}" "a Mac built it" "a Mac's build is said"
 
 # A merge waits only for the checks that prove the join; the release builds
 # and their tests are left for main, and named so they aren't forgotten.
-left="checks.x86_64-linux.mycelium checks.x86_64-linux.mycelium-as-shipped"
-left+=" checks.x86_64-linux.mycelium-needs-no-libraries"
+left=$(printf ' checks.x86_64-linux.%s' "${left_for_main[@]}")
+left=${left# }
 code=0
 said=$(bash "${gate}" "${head}" 2>&1) || code=$?
 if ((code != 0)) || [[ ${said} == *"once it's main"* ]]; then
   echo "FAIL a head with every check passed merges, asked for nothing more: ${said}" >&2
   failed=1
 fi
-pass "${head}" mycelium mycelium-as-shipped mycelium-needs-no-libraries
+# As a head arrives: a train's tip is built on the checks a merge waits
+# for and no others.
+pass "${head}"
 expect merges "${head}" "once it's main, build ${left} there" \
   "a head lacking only the checks left for main merges, naming them"
-for check in agents-cargo-goes-through-nix-offload counts-name-their-lines counts-only-fall \
-  markdown-is-clean merge-gate-holds mycelium-passes-clippy mycelium-tests-pass-in-dev \
-  names-stay-out nix-is-clean rust-is-formatted toml-is-clean tree-keeps-its-rules; do
+for check in "${waited_for[@]}"; do
   pass "${head}" "${check}"
   expect refuses "${head}" "checks.x86_64-linux.${check}. Build" \
     "a head lacking ${check} alone, which a merge waits for, is refused, naming it"
 done
-for check in mycelium mycelium-as-shipped mycelium-needs-no-libraries; do
-  pass "${head}" "${check}"
+for check in "${left_for_main[@]}"; do
+  pass_as_main "${head}" "${check}"
   expect merges "${head}" "once it's main, build checks.x86_64-linux.${check} there" \
     "a head lacking ${check} alone, which is left for main, merges, naming it"
 done
@@ -66,7 +66,7 @@ expect refuses "${head}" "checks.x86_64-linux.mycelium-passes-clippy " \
   "a head nothing passed at is refused"
 expect refuses "${head}" "as nix-offload there github:Jitsusama/mycelium/${head} checks." \
   "and the refusal names the commit to build, not the checkout"
-pass "${first}"
+pass_as_main "${first}"
 expect refuses "${head}" "nothing kept in ${MERGE_GATE_PASSED} says" \
   "what passed at another commit doesn't count"
 
@@ -79,15 +79,21 @@ echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${first}"
 gate_flag=--after expect merges "${first}" "may take it, and a Mac built it" \
   "a Mac's build of main is said"
-pass "${first}" mycelium-needs-no-libraries
+pass_as_main "${first}" mycelium-needs-no-libraries
 gate_flag=--after expect refuses "${first}" \
   "checks.x86_64-linux.mycelium-needs-no-libraries. Build them at that commit, as nix-offload there github:Jitsusama/mycelium/${first} checks." \
   "main lacking a check left for it isn't to be taken, naming it and the commit to build"
-pass "${first}" mycelium-tests-pass-in-dev
+pass_as_main "${first}" mycelium-tests-pass-in-dev
 gate_flag=--after expect refuses "${first}" "checks.x86_64-linux.mycelium-tests-pass-in-dev. Build" \
   "nor is main lacking a check its merge waited for"
+# Main as it landed, on the checks a merge waits for alone, isn't to be
+# taken yet, and the refusal names the three left for it and no other.
 pass "${first}"
-pass "${head}"
+gate_flag=--after expect refuses "${first}" \
+  "says these passed at ${first:0:12}: ${left}. Build them at that commit" \
+  "main as a train lands it is no landing to take until the checks left for it ran there"
+pass_as_main "${first}"
+pass_as_main "${head}"
 gate_flag=--after expect refuses "${head}" "isn't on main" \
   "a commit main doesn't hold is no landing to take"
 rm "${MERGE_GATE_PASSED}/${head}"
@@ -98,7 +104,8 @@ asked_as() {
   local why=$1 said code=0
   shift
   said=$(bash "${gate}" "$@" 2>&1) || code=$?
-  if ((code == 0)) || [[ ${said} != *"merge-gate.sh SHA, or merge-gate.sh --after SHA"* ]]; then
+  if ((code == 0)) ||
+    [[ ${said} != *"merge-gate.sh SHA, or merge-gate.sh --after SHA; or ask for the checks by"* ]]; then
     echo "FAIL ${why}: it said, with ${code}: ${said}" >&2
     failed=1
   fi
@@ -113,6 +120,41 @@ asked_as "--after said twice is refused" --after --after "${first}"
 asked_as "a name longer than a sha is refused" --after "${first}0"
 asked_as "a sha in capitals is refused, since the keeper keeps none so" "${first^^}"
 
+# The gate says its own lists, each check by its whole name, a line
+# each, so whatever builds a tip or a main asks for what the gate asks
+# and keeps no list of its own to fall behind. It reads no checkout to
+# say them, so it answers from any folder, and says them where a
+# builder reads them, with nothing said aside.
+listed() {
+  local why=$1 want=$2 said code=0
+  shift 2
+  said=$(cd / && bash "${gate}" "$@" 2> "${work}/listed-aside") || code=$?
+  if ((code != 0)) || [[ ${said} != "${want}" || -s ${work}/listed-aside ]]; then
+    echo "FAIL ${why}: it said, with ${code}: ${said} $(< "${work}/listed-aside")" >&2
+    failed=1
+  fi
+}
+waits=$(printf 'checks.x86_64-linux.%s\n' "${waited_for[@]}")
+listed "--asks names each check a merge waits for and no other" "${waits}" --asks
+listed "--asks --after names each check left for main and no other" "${left// /$'\n'}" \
+  --asks --after
+asked_as "--asks takes no commit" --asks "${first}"
+asked_as "nor does --asks --after" --asks --after "${first}"
+asked_as "--after ahead of --asks is refused" --after --asks
+asked_as "--asks said twice is refused" --asks --asks
+asked_as "--after said twice behind --asks is refused" --asks --after --after
+asked_as "--asks behind its own --after is refused" --asks --after --asks
+# A list left empty is no answer: ending well having named nothing is
+# the end a builder would take for nothing to build.
+sed '/^after=(/,/^)/{/^  /d;}' "${gate}" > "${work}/emptied.sh"
+code=0
+said=$(bash "${work}/emptied.sh" --asks --after 2>&1) || code=$?
+if ((code == 0)) || [[ ${said} != *"merge-gate: the gate names no check"* ]]; then
+  echo "FAIL a gate whose list is empty says so rather than name nothing:" \
+    "it said, with ${code}: ${said}" >&2
+  failed=1
+fi
+
 # A Mac asks the gate too, with the bash it ships, 3.2, which lacks what
 # these name; on 5 December 2026 the gate's Mac line used one of them.
 newer='\$\{[A-Za-z_]+(\^|,)|mapfile|readarray|declare -A|local -n|\|&|&>>'
@@ -121,8 +163,8 @@ if grep -nE "${newer}" "${gate}" >&2; then
   failed=1
 fi
 
-# A head off main holding each `path=text` named, with every check passed
-# there, so only the counts can refuse it.
+# A head off main holding each `path=text` named, with every check a
+# merge waits for passed there, so only the counts can refuse it.
 counted() {
   git checkout -q -B counted "${first}"
   local pair
@@ -411,16 +453,16 @@ git merge -q --no-ff -m "train of one" rider
 inner=$(git rev-parse HEAD)
 git merge -q --no-ff -m "train of two" second
 git push -q origin HEAD:main
-pass "${moved}"
+pass_as_main "${moved}"
 gate_flag=--after expect merges "${moved}" \
   "${moved:0:12} is on main's line, and it, with all it held, passed" \
   "a main since moved past may be taken"
-pass "${rider}"
+pass_as_main "${rider}"
 gate_flag=--after expect refuses "${rider}" "${rider:0:12} isn't on main's own line" \
   "a rider's own head under main is no landing to take"
 gate_flag=--after expect refuses "${inner}" "nothing kept in" \
   "a train's inner merge, which nothing was built at, is no landing to take"
-pass "${inner}"
+pass_as_main "${inner}"
 gate_flag=--after expect merges "${inner}" "${inner:0:12} is on main's line" \
   "though one every check passed at holds all that the yes says"
 

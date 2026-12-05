@@ -22,6 +22,8 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::record::Session;
+
 /// The kind of record a carry is in the daemon interface.
 pub const KIND: &str = "carry";
 
@@ -407,6 +409,66 @@ pub fn heard(told: &Value) -> Option<(Kept, Seen)> {
     Some((kept, seen))
 }
 
+/// The most lines one answer keeps ([`asked`]), of the sessions it
+/// names first: more than a quest usually runs on one machine, and few
+/// enough
+/// that no machine's answer, which is its own word of sessions it
+/// says itself, crowds this node's own carries out of what it tells
+/// ([`MOST_TOLD`]).
+pub const ASKED_EACH: usize = 16;
+
+/// The lines a node keeps of a carry it asked another machine's node
+/// to make, as the person's carry of a quest does where its sessions
+/// run there, once that node's `answer` says it carried: one for each
+/// session the answer names by address that this node saw living on
+/// `from` in `quest` itself, among `sessions` as it stood when it
+/// asked, timed `at`, when the answer came.
+///
+/// What a machine answers is its own word, so nothing of a line is
+/// taken from it but which addresses went. The session's id is the
+/// one this node holds it under, and `to` the machine the person's
+/// ask named, whatever the answer names; so no answer makes a session
+/// of another machine, or one this node never saw there, read as
+/// carried. An address two sessions went by there keeps no line,
+/// since which went can't be told, nor does a session whose presence
+/// doesn't name the id it is held under, or held under none, nor any
+/// the answer names past its first [`ASKED_EACH`].
+#[must_use]
+pub fn asked(
+    sessions: &[Session],
+    answer: &Value,
+    (quest, from, to): (&str, &str, &str),
+    at: jiff::Timestamp,
+) -> Vec<Value> {
+    let seen = |session: &&Session| {
+        session.machine == from
+            && session.quest.as_deref() == Some(quest)
+            && (super::runs(session) || super::parked(session, None))
+    };
+    let named = answer.get("sessions").and_then(Value::as_array);
+    let named = named.into_iter().flatten();
+    let named = named.take(ASKED_EACH);
+    let named = named.filter_map(|arrived| arrived.get("address")?.as_str());
+    let mut kept: Vec<Value> = Vec::new();
+    for address in named {
+        let going_by = |session: &&Session| session.address.eq_ignore_ascii_case(address);
+        let mut there = sessions.iter().filter(seen).filter(going_by);
+        let (Some(session), None) = (there.next(), there.next()) else {
+            continue;
+        };
+        let its_own = super::session_id(session) == Some(session.id.as_str());
+        let again = kept.iter().any(|line| line["session"] == session.id);
+        if session.id.is_empty() || !its_own || again {
+            continue;
+        }
+        kept.push(serde_json::json!({
+            "at": at.to_string(), "by": "person", "session": session.id,
+            "address": session.address, "quest": quest, "from": from, "to": to,
+        }));
+    }
+    kept
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -415,9 +477,136 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        Kept, MOST_TOLD, MOST_TOLD_BYTES, STUCK_AFTER, Seen, Sightings, State, begun, bounded,
-        fields, fits, heard, judged, read, shown, standing, told,
+        ASKED_EACH, Kept, MOST_TOLD, MOST_TOLD_BYTES, STUCK_AFTER, Seen, Session, Sightings, State,
+        asked, begun, bounded, fields, fits, heard, judged, read, shown, standing, told,
     };
+    use crate::carry::{Arrived, Carried, Stood};
+
+    /// A session of HARBOR's quest as a node holds it: under `id`,
+    /// going by `address` on `machine`, standing as `state` says.
+    fn held(id: &str, address: &str, machine: &str, state: &str) -> Session {
+        serde_json::from_value(json!({
+            "id": id, "address": address, "machine": machine, "groups": [],
+            "state": state, "quest": "QEST-20261115-HARBOR",
+            "at": "2026-11-15T20:00:00Z", "presence": {"session": id},
+        }))
+        .expect("a session")
+    }
+
+    /// What a node answers as it carried the sessions going by each of
+    /// `addresses` to osprey, in the shape it is sent.
+    fn carried(addresses: &[&str]) -> Value {
+        let arrived = |address: &&str| Arrived {
+            session: "s-wharf".to_owned(),
+            address: (*address).to_owned(),
+            held: "h1".to_owned(),
+            attach: Vec::new(),
+        };
+        serde_json::to_value(Carried {
+            step: "carried",
+            state: Stood::Done,
+            machine: "osprey".to_owned(),
+            sessions: addresses.iter().map(arrived).collect(),
+            skipped: Vec::new(),
+            handed: Vec::new(),
+            ms: 1,
+            steps: Vec::new(),
+        })
+        .expect("an answer is JSON")
+    }
+
+    // Row 26 (259FDF08 58720a7f): a carry this node asks of another
+    // machine's node left no line here, so nothing it told of said a
+    // session carried off a room had moved. What a room answers is its
+    // word, so a line is kept only of a session this node saw there.
+    #[test]
+    fn a_carry_asked_of_another_machine_keeps_a_line_of_each_session_seen_there() {
+        let quest = "QEST-20261115-HARBOR";
+        let at: jiff::Timestamp = "2026-11-15T20:05:00Z".parse().expect("a time");
+        let mut parked = held("s-quay", "QUAY", "tern", "ended");
+        parked.presence = json!({"session": "s-quay", "state": "parked"}).into();
+        let mut unnamed = held("s-jetty", "JETTY", "tern", "idle");
+        unnamed.presence = json!({}).into();
+        let mut others = held("s-pier", "PIER", "tern", "busy");
+        others.quest = Some("QEST-20261107-OTHERS".to_owned());
+        let mut renamed = held("s-mole", "MOLE", "tern", "idle");
+        renamed.presence = json!({"session": "s-harbour"}).into();
+        // Its presence names the id it is held under, which is none.
+        let nameless = held("", "BUOY", "tern", "idle");
+        let seen = [
+            held("s-harbour", "HARBOR", "tern", "busy"),
+            parked,
+            // None of these may tern's answer say went: one on another
+            // machine, of another quest or ended; two under one
+            // address; one whose presence names no id, or another than
+            // it is held under; and one held under no id.
+            unnamed,
+            held("s-wharf", "WHARF", "kestrel", "busy"),
+            others,
+            held("s-gone", "GONE", "tern", "ended"),
+            held("s-twin", "TWIN", "tern", "busy"),
+            held("s-twain", "TWIN", "tern", "idle"),
+            renamed,
+            nameless,
+        ];
+        let mut answer = carried(&[
+            "harbor", "QUAY", "JETTY", "WHARF", "PIER", "GONE", "TWIN", "MOLE", "BUOY", "GHOST",
+            "HARBOR",
+        ]);
+        // An answer sends no id today; one it came to give is not this
+        // node's own.
+        assert!(answer["sessions"][0].get("session").is_none());
+        answer["sessions"][0]["session"] = json!("s-wharf");
+        let line = |session: &str, address: &str| {
+            json!({
+                "at": "2026-11-15T20:05:00Z", "by": "person", "session": session,
+                "address": address, "quest": quest, "from": "tern", "to": "wren",
+            })
+        };
+        assert_eq!(
+            asked(&seen, &answer, (quest, "tern", "wren"), at),
+            [line("s-harbour", "HARBOR"), line("s-quay", "QUAY")],
+            "one a session seen living there, once, by this node's own id and address, to \
+             the machine asked for"
+        );
+        let unshaped = json!({"sessions": "HARBOR"});
+        for answer in [carried(&[]), unshaped] {
+            assert_eq!(
+                asked(&seen, &answer, (quest, "tern", "wren"), at),
+                Vec::<Value>::new(),
+                "none where the answer names none: {answer}"
+            );
+        }
+    }
+
+    // A machine says its own sessions, and its answer is its own word,
+    // so without a bound one answer could crowd this node's own carries
+    // out of what it tells for a day.
+    #[test]
+    fn a_carry_asked_keeps_a_line_of_its_answers_first_sessions_only() {
+        let quest = "QEST-20261115-HARBOR";
+        let at: jiff::Timestamp = "2026-11-15T20:05:00Z".parse().expect("a time");
+        let addresses: Vec<String> = (0..=ASKED_EACH)
+            .map(|one| format!("LANE{one:02}"))
+            .collect();
+        let seen: Vec<Session> = addresses
+            .iter()
+            .map(|address| held(&format!("s-{address}"), address, "tern", "busy"))
+            .collect();
+        // The first it names is one this node never saw there.
+        let mut named = vec!["GHOST"];
+        named.extend(addresses.iter().map(String::as_str));
+        let lines = asked(&seen, &carried(&named), (quest, "tern", "wren"), at);
+        let kept: Vec<&str> = lines
+            .iter()
+            .filter_map(|line| line["address"].as_str())
+            .collect();
+        assert_eq!(
+            kept,
+            named[1..ASKED_EACH],
+            "of those among the first it names, seen or not, and of none past them"
+        );
+    }
 
     /// HARBOR's carry from skiff to tern, ordered at `at`.
     fn ordered_at(at: &str) -> Value {

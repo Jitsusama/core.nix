@@ -59,15 +59,16 @@ let
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
       ${pkgs.lib.optionalString (static != null) ''
-        asked=$(sed -n -e '/^checks=(/,/^)/{/^  /s/^  //p}' \
-          -e '/^after=(/,/^)/{/^  /s/^  //p}' scripts/merge-gate.sh | sort)
+        waits=$(bash scripts/merge-gate.sh --asks)
+        leaves=$(bash scripts/merge-gate.sh --asks --after)
+        asked=$(printf '%s\n' "$waits" "$leaves" | sed 's/^checks\.x86_64-linux\.//' | sort)
         has=$(printf '%s\n' ${pkgs.lib.escapeShellArgs named} merge-gate-holds | sort)
         if [[ "$asked" != "$has" ]]; then
           echo "the merge gate asks for these checks:"; echo "$asked"
           echo "but the flake has these:"; echo "$has"
           exit 1
         fi
-        left=$(sed -n '/^after=(/,/^)/{/^  /s/^  //p}' scripts/merge-gate.sh | tr '\n' ' ')
+        left=$(printf '%s\n' "$leaves" | sed 's/^checks\.x86_64-linux\.//' | tr '\n' ' ')
         if [[ "$left" != "mycelium mycelium-as-shipped mycelium-needs-no-libraries " ]]; then
           echo "the merge gate leaves these for main, where only the release builds are: $left"
           exit 1
@@ -97,9 +98,12 @@ let
     # a Mac whose sandbox is on refuses it by name rather than failing 80
     # tests; the lent Mac builds with no sandbox. The assertions keep the
     # split: the package runs no tests, and this runs them all. Its
-    # tests run optimised as a release build is, the one tests/cells.rs
-    # and tests/ties.rs hold to their absolute time bars; a debug build is
-    # held by growth alone, so a check built for debug would hold no bar.
+    # tests run optimised as a release build is, the one tests/cells.rs,
+    # tests/ties.rs and src/swarm/tests.rs hold to their tightest bars
+    # of time; a debug build is held there by growth alone, or to a
+    # looser bar, so a check built for debug holds none of those
+    # (`mycelium-tests-pass-in-dev` below names them and the bars it
+    # does hold).
     # They are built in Cargo.toml's `tested` profile, release in sixteen
     # codegen units with no link-time optimisation: in release itself
     # the lib's tests are one unit, which one rustc took 21 minutes to
@@ -164,13 +168,19 @@ let
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
 
     # The tests pass in a debug build, the one check of them a merge waits
-    # for. On 5 December 2026 the check above, then built for release,
-    # took 32 minutes, 21 of them rustc building the tests, and the tests
-    # themselves two; a debug build ran them all in under seven. So a join that breaks
-    # a test is found before main moves, and the bars tests/cells.rs and
-    # tests/ties.rs keep for a release build alone are left for main. It
-    # builds no command to ship, only what the tests ask for, and fails
-    # unless cargo left its tests in the debug folder and none in release.
+    # for, so a join that breaks a test is found before main moves;
+    # scripts/merge-gate.sh says what the release builds took and why
+    # they are left for main. Left with them are the bars that hold a
+    # release build alone: the second tests/cells.rs and tests/ties.rs
+    # each give ten thousand cells, where a debug build is held by
+    # growth alone, and the 5 s src/swarm/tests.rs gives a cut, where a
+    # debug build gets 30.
+    # The bars that hold whatever the build are held here too, so every
+    # merge waits on them in a debug build: tests/ties.rs's
+    # `LOCKED_WITHIN`, 5 ms, tests/woven.rs's `WITHIN`, 5 s, and
+    # tests/held.rs's `ENDS_WITHIN`, 400 ms. It builds no command to
+    # ship, only what the tests ask for, and fails unless cargo left its
+    # tests in the debug folder and none in release.
     mycelium-tests-pass-in-dev =
       let
         dev = (package.override { gateTests = true; }).overrideAttrs {

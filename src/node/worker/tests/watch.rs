@@ -99,3 +99,73 @@ async fn a_watchs_first_state_holds_its_sessions_latest_however_much_went_to_oth
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
+
+// Our round on #945 (F15, F18, F19, F21): an end of a hold that
+// reaches a session only by the hold it ends was kept in a first state
+// uncounted, but only as many as the count asked, of anyone's, before
+// any was judged: so ends of holds between others took the places and
+// a session was sent the machine's hold without its end, to stay
+// parked on a hold that was over.
+#[tokio::test]
+async fn a_watchs_first_state_holds_the_end_of_its_hold_whatever_others_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let said = json!({"Presence": {"presence": presence("01b6", "7WRKR6")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+
+        let now = jiff::Timestamp::now();
+        let said_here = |tail: &str, to: &str, more: Value| {
+            let id = format!("{}-P9R1KI-1-{tail}", now.as_millisecond());
+            let mut body = json!({
+                "v": 1, "id": id, "at": now.to_string(), "from": "P9R1KI",
+                "to": [to], "text": "a restart",
+            });
+            for (field, value) in more.as_object().into_iter().flatten() {
+                body[field] = value.clone();
+            }
+            held.send_here(&id, body);
+            id
+        };
+        let parking = said_here("a", "#machine", json!({"intent": "hold"}));
+        let end = said_here("b", "@16V6F4", json!({"re": parking, "endsHold": true}));
+        let anothers = said_here("c", "@16V6F4", json!({"intent": "hold"}));
+        for tail in ["d", "e"] {
+            said_here(tail, "@16V6F4", json!({"re": anothers, "endsHold": true}));
+        }
+        let last = said_here("f", "@7WRKR6", json!({}));
+
+        let state = |ask: Value| {
+            let mut watch = Client::connect(&worker).patient(Duration::from_secs(10));
+            assert_eq!(watch.ask(&json!({"Watch": ask})), json!({"Ok": "Watching"}));
+            let state = watch.next();
+            let messages = state["MessagesChanged"]["messages"].as_array().cloned();
+            let ids: Vec<String> = (messages.expect("a first state").iter())
+                .filter_map(|message| message["id"].as_str().map(str::to_owned))
+                .collect();
+            ids
+        };
+        let began = Instant::now();
+        while !state(json!({"session": "01b6", "recent": 100})).contains(&last) {
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "the node read what was said"
+            );
+            std::thread::yield_now();
+        }
+        assert_eq!(
+            state(json!({"session": "01b6", "recent": 2})),
+            [parking, end, last],
+            "the hold, its end though two between others came since, and its own word"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}

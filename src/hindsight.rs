@@ -452,6 +452,7 @@ mod tests {
                 })
                 .collect(),
             imbalance: None,
+            paid: None,
             flags: Vec::new(),
             held: None,
         }

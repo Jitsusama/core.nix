@@ -2717,9 +2717,12 @@ struct End<S: Store> {
 struct HeldBack {
     /// The messages within reach held back from the other end, since no
     /// peer they are for lives there, until one does or a Have asks for
-    /// them. A message from there answering one has it judged again at
-    /// once.
-    ids: HashSet<String>,
+    /// them, each with what this link judges it again by ([`HeldBy`]).
+    /// A message from there answering one has it judged again at once.
+    held: HashMap<String, HeldBy>,
+    /// What the aims kept in `held` count for ([`usable::Aim::weight`]),
+    /// never over [`MOST_KEPT_OF_HELD`].
+    kept: usize,
     /// The messages held back and then let go on this link, which stay
     /// in the record kept for the next link until a Have there says the
     /// far end holds them, since one sent as this link drops may never
@@ -2735,37 +2738,165 @@ struct HeldBack {
     /// Whether all that is held back was judged again since the frame
     /// now being taken came, so one frame has it judged once.
     judged: bool,
-    /// What each held back is judged by ([`usable::Aim`]), kept as
-    /// this link first holds it, so judging it again reads no file.
-    /// One the last link held has none until this link first judges
-    /// it, and one that names more than is kept never has: each is
-    /// read from the store to be judged.
-    aims: HashMap<String, usable::Aim>,
+}
+
+/// The most a link keeps of what it judges the messages it holds back
+/// by, as [`usable::Aim::weight`] counts it, in bytes: a worker's link
+/// holds back nearly every message for an hour, each kept as much as
+/// 6 KiB of, on every link that held it, with nothing bounding how
+/// many. A usual hour's, some hundred bytes each, fit many times over;
+/// one held past it is held all the same ([`HeldBy::Whole`]).
+const MOST_KEPT_OF_HELD: usize = 4 * 1024 * 1024;
+
+/// What a link judges a message it holds back by.
+#[derive(Debug)]
+enum HeldBy {
+    /// Its file, read as this link first judges it: one the last link
+    /// held, or one set aside past the hour that is judged again.
+    Unread,
+    /// What was kept of it as this link held it, so judging it again
+    /// reads no file.
+    Aim(usable::Aim),
+    /// Its file, as this link keeps nothing of it: it names more than
+    /// a link keeps of one, or came once the link kept all it may. It
+    /// is read again with the minute alone, never as a presence at the
+    /// other end moves, so whoever writes one chooses a read a minute
+    /// and no more.
+    Whole,
 }
 
 impl HeldBack {
     /// What the last link kept as held back, `ids`, held back again.
     fn of(ids: HashSet<String>) -> Self {
         Self {
-            ids,
+            held: (ids.into_iter().map(|id| (id, HeldBy::Unread))).collect(),
             ..Self::default()
         }
     }
 
-    /// Holds back the message `id`, which says `body`, keeping what it
-    /// is judged by, and answers whether it wasn't held already.
-    fn hold(&mut self, id: String, body: &Value) -> bool {
-        if let Some(aim) = usable::Aim::of(body) {
-            self.aims.insert(id.clone(), aim);
-        }
-        self.ids.insert(id)
+    /// Whether nothing is held back.
+    fn is_empty(&self) -> bool {
+        self.held.is_empty()
     }
 
-    /// Holds the message `id` back no more, and answers whether it was
-    /// held.
-    fn let_go(&mut self, id: &str) -> bool {
-        self.aims.remove(id);
-        self.ids.remove(id)
+    /// Whether the message `id` is held back.
+    fn holds(&self, id: &str) -> bool {
+        self.held.contains_key(id)
+    }
+
+    /// Every message held back.
+    fn ids(&self) -> impl Iterator<Item = &String> {
+        self.held.keys()
+    }
+
+    /// Those held back that are judged again as a presence at the
+    /// other end moves: all but those this link keeps nothing of
+    /// ([`HeldBy::Whole`]), which wait for the minute.
+    fn judged_at_a_move(&self) -> Vec<String> {
+        (self.held.iter())
+            .filter(|(_, by)| !matches!(by, HeldBy::Whole))
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// Whether the other end can use the message `id`, where `lives`,
+    /// as what this link kept of it says, with no file read but that
+    /// of a message it answers which `earlier` has yet to find; none
+    /// where this link kept nothing of it, so its file says.
+    fn usable(
+        &mut self,
+        id: &str,
+        lives: &usable::Lives,
+        earlier: impl FnOnce(&str) -> Option<Value>,
+    ) -> Option<bool> {
+        match self.held.get_mut(id)? {
+            HeldBy::Aim(aim) => Some(lives.aimed(aim, earlier)),
+            HeldBy::Unread | HeldBy::Whole => None,
+        }
+    }
+
+    /// Holds back the message `id`, keeping `aim`, what it was judged
+    /// by, where there is one and the link has yet to keep all it may
+    /// ([`MOST_KEPT_OF_HELD`]).
+    fn hold(&mut self, id: String, aim: Option<usable::Aim>) {
+        let was = self.dropped(&id);
+        let by = match aim {
+            Some(aim) if self.kept + aim.weight() <= MOST_KEPT_OF_HELD => {
+                self.kept += aim.weight();
+                HeldBy::Aim(aim)
+            }
+            _ => HeldBy::Whole,
+        };
+        self.held.insert(id, by);
+        self.changed |= !was;
+    }
+
+    /// Holds the message `id` back no more, as the other end holds it.
+    fn let_go(&mut self, id: &str) {
+        self.changed |= self.dropped(id);
+    }
+
+    /// Holds the message `id` back no more, as it is sent, keeping
+    /// that it was let go where it was held.
+    fn release(&mut self, id: &str) {
+        if self.dropped(id) {
+            self.released.insert(id.to_owned());
+        }
+    }
+
+    /// Takes the message `id` from those held, with what was kept of
+    /// it, and answers whether it was held.
+    fn dropped(&mut self, id: &str) -> bool {
+        let by = self.held.remove(id);
+        if let Some(HeldBy::Aim(aim)) = &by {
+            self.kept -= aim.weight();
+        }
+        by.is_some()
+    }
+
+    /// Has what each held reply answers looked for again at its next
+    /// judging, where it wasn't found ([`usable::Aim::look_again`]):
+    /// with each minute, before it judges them.
+    fn look_again(&mut self) {
+        for by in self.held.values_mut() {
+            if let HeldBy::Aim(aim) = by {
+                aim.look_again();
+            }
+        }
+    }
+
+    /// Sets aside each held back that wasn't sent since `held_since`,
+    /// to be judged no more, and forgets each let go that wasn't sent
+    /// since `since`.
+    fn age(&mut self, held_since: i64, since: i64) {
+        let aged: Vec<String> = (self.held.keys())
+            .filter(|id| !store::folders::sent_since(id, held_since))
+            .cloned()
+            .collect();
+        for id in aged {
+            self.dropped(&id);
+            self.aged.insert(id);
+        }
+        self.released
+            .retain(|id| store::folders::sent_since(id, since));
+        // A burst let go leaves no table sized for it behind.
+        if self.held.capacity() > 4 * self.held.len().max(64) {
+            self.held.shrink_to_fit();
+        }
+    }
+
+    /// Holds back again, to be judged, what was set aside past the
+    /// hour.
+    fn judge_aged_again(&mut self) {
+        for id in std::mem::take(&mut self.aged) {
+            self.held.entry(id).or_insert(HeldBy::Unread);
+        }
+    }
+
+    /// What is held back and what was let go, to keep for the next
+    /// link, where either moved since it was last kept.
+    fn to_keep(&self) -> Option<BTreeSet<String>> {
+        (self.changed).then(|| self.held.keys().chain(&self.released).cloned().collect())
     }
 }
 
@@ -5107,7 +5238,7 @@ impl<S: Store> End<S> {
     /// that: a group no presence names goes over every link, a
     /// worker's too, though a peer's own, which none is kept listing,
     /// goes to a worker only as its address would
-    /// ([`usable::Lives::use_for`]). Groups that are no list are read
+    /// ([`usable::Lives::judged`]). Groups that are no list are read
     /// as none; the
     /// machine's own names and a group listed twice are left out
     /// unsaid, as the worker's own node leaves them.
@@ -6214,6 +6345,7 @@ impl<S: Store> End<S> {
         // for 38 minutes on 22 November while its link stood. The mark
         // below is where the next link begins its offer, so what was
         // missed is offered first, or it would never cross.
+        self.held_back.look_again();
         self.catch_up(writing).await?;
         self.keep_carried()?;
         self.keep_held_back();
@@ -6503,17 +6635,18 @@ impl<S: Store> End<S> {
             }
             if self.has.contains(&id) {
                 // The far end holds it, so it is held back no more.
-                self.held_back.changed |= self.held_back.let_go(&id);
+                self.held_back.let_go(&id);
                 continue;
             }
             // One held back is judged by what was kept of it, so its
             // file is read only once the other end can use it.
-            if judged && self.held_back.aims.contains_key(&id) {
+            if judged && self.held_back.holds(&id) {
                 let lives = lives.get_or_insert_with(|| self.lives());
                 let store = &self.store;
-                let usable = (self.held_back.aims.get_mut(&id))
-                    .is_none_or(|aim| lives.aimed(aim, |earlier| store.message(earlier)));
-                if !usable {
+                let usable = self
+                    .held_back
+                    .usable(&id, lives, |earlier| store.message(earlier));
+                if usable == Some(false) {
                     continue;
                 }
             }
@@ -6526,14 +6659,13 @@ impl<S: Store> End<S> {
             }
             if judged {
                 let lives = lives.get_or_insert_with(|| self.lives());
-                if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
-                    self.held_back.changed |= self.held_back.hold(id, &body);
+                let (usable, aim) = lives.judged(&body, |earlier| self.store.message(earlier));
+                if !usable {
+                    self.held_back.hold(id, aim);
                     continue;
                 }
             }
-            if self.held_back.let_go(&id) {
-                self.held_back.released.insert(id.clone());
-            }
+            self.held_back.release(&id);
             self.has.insert(id.clone());
             send(writing, &Frame::Message { id, body }).await?;
         }
@@ -6558,10 +6690,7 @@ impl<S: Store> End<S> {
     fn reached_or_held(&self) -> Vec<String> {
         let mut ids = self.store.message_ids(self.reach);
         let within: HashSet<&String> = ids.iter().collect();
-        let kept: Vec<String> = self
-            .held_back
-            .ids
-            .iter()
+        let kept: Vec<String> = (self.held_back.ids())
             .filter(|id| !within.contains(id))
             .cloned()
             .collect();
@@ -6578,11 +6707,11 @@ impl<S: Store> End<S> {
         moved: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if !moved || self.held_back.ids.is_empty() {
+        if !moved || self.held_back.is_empty() {
             return Ok(());
         }
         self.held_back.judged = true;
-        let held: Vec<String> = self.held_back.ids.iter().cloned().collect();
+        let held = self.held_back.judged_at_a_move();
         self.send_messages(held, writing, true).await
     }
 
@@ -6679,7 +6808,7 @@ impl<S: Store> End<S> {
             self.hear_message(id, &body).await;
         }
         match answered {
-            Some(answered) if self.held_back.ids.contains(&answered) => {
+            Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await
             }
             _ => Ok(()),
@@ -6877,8 +7006,7 @@ impl<S: Store> End<S> {
             }
         }
         if moved && few && !self.sends_to_a_worker() {
-            let aged = std::mem::take(&mut self.held_back.aged);
-            self.held_back.ids.extend(aged);
+            self.held_back.judge_aged_again();
         }
         self.send_held_back(moved && few, writing).await
     }
@@ -7057,25 +7185,11 @@ impl<S: Store> End<S> {
     /// let go moved, each minute and as the link ends, so a node killed
     /// outright loses at most a minute's holds.
     fn keep_held_back(&mut self) {
-        let held_since = now() - millis(HELD_FOR);
-        let held = &mut self.held_back;
-        let aged: Vec<String> = held
-            .ids
-            .iter()
-            .filter(|id| !store::folders::sent_since(id, held_since))
-            .cloned()
-            .collect();
-        for id in aged {
-            held.let_go(&id);
-            held.aged.insert(id);
-        }
         let since = now() - millis(REACH);
-        held.released
-            .retain(|id| store::folders::sent_since(id, since));
-        if !held.changed {
+        self.held_back.age(now() - millis(HELD_FOR), since);
+        let Some(ids) = self.held_back.to_keep() else {
             return;
-        }
-        let ids: BTreeSet<String> = held.ids.iter().chain(&held.released).cloned().collect();
+        };
         match self.store.keep_held_back(&self.other, &ids, since) {
             Ok(()) => self.held_back.changed = false,
             Err(error) => said!(
@@ -11095,19 +11209,37 @@ mod tests {
             "what is held back is read again as the minute judges it"
         );
 
+        // Our round on #932 (F3, F5, F12): the wide one names 65
+        // peers, each another, and only the last comes to live at
+        // kestrel, so one cut to the 64 a link keeps would never go;
+        // and it is read again with the minute alone, so whoever
+        // writes one chooses no read at each presence that moves.
+        let others: Vec<String> = (0..64).map(|n| format!("W{n:05}")).collect();
+        skiff
+            .put_presence(
+                "osprey-2",
+                "osprey",
+                &json!({"session": "osprey-2", "addresses": others}),
+            )
+            .expect("a memory store puts");
         let wide = recent(0, "16V6F4", 2);
-        let many: Vec<Value> = vec![json!("@20KSI7"); 65];
+        let many: Vec<Value> = (others.iter().map(|other| json!(format!("@{other}"))))
+            .chain([json!("@20KSI7")])
+            .collect();
         skiff.send_here(&wide, json!({"id": wide, "to": many, "text": "go"}));
         let later = recent(0, "16V6F4", 3);
         said(&skiff, &later, "@CIJMZQ");
         early.extend(heard_until(&mut lines, |frame| message_of(frame, &later)).await);
+        let read = skiff.messages_read();
         says(&mut far_writing, &[kestrel(json!(["7ARV2T", "20KSI7"]))]).await;
-        let after = heard_until(&mut lines, |frame| message_of(frame, &held)).await;
-        let after: Vec<Frame> = if after.iter().any(|frame| message_of(frame, &wide)) {
-            after
-        } else {
-            heard_until(&mut lines, |frame| message_of(frame, &wide)).await
-        };
+        let mut after = heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read + 1,
+            "only the one that goes is read as a presence there moves"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        after.extend(heard_until(&mut lines, |frame| message_of(frame, &wide)).await);
 
         assert!(
             !early
@@ -11115,7 +11247,159 @@ mod tests {
                 .any(|frame| message_of(frame, &held) || message_of(frame, &wide)),
             "a message for osprey's peer went to kestrel: {early:?}"
         );
-        assert!(!after.is_empty(), "both go once their peer is there");
+        let went = |id: &str| after.iter().filter(|frame| message_of(frame, id)).count();
+        assert_eq!(
+            (went(&held), went(&wide)),
+            (1, 1),
+            "each goes once, its peer there: {after:?}"
+        );
+    }
+
+    /// Kestrel's one session's presence, listing `addresses`.
+    fn kestrel_listing(addresses: &[&str]) -> Frame {
+        Frame::Presence {
+            session: "kestrel-1".to_owned(),
+            body: json!({"session": "kestrel-1", "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    /// Waits until `store` holds kestrel's session as listing `address`.
+    async fn kestrel_lists(store: &Memory, address: &'static str) {
+        until(store, move |store| {
+            store.presences().iter().any(|one| {
+                one.session == "kestrel-1"
+                    && one.body["addresses"]
+                        .as_array()
+                        .is_some_and(|all| all.iter().any(|one| one == address))
+            })
+        })
+        .await;
+    }
+
+    // Our round on #932 (F2, F6, F7, F19): a reply held back was still
+    // read for at each judging, once where the store held the message
+    // it answers and every time where it didn't, so whoever wrote one
+    // answering nothing the store holds kept the reads the change took
+    // away.
+    #[tokio::test(start_paused = true)]
+    async fn a_reply_held_back_is_judged_again_without_a_read() {
+        // Proves a reply a link holds back is judged again with no read:
+        // by who sent the message it answers, found as it is first held,
+        // and, where the store lacks that message, with nothing looked
+        // for until the minute, when one that came since is found and
+        // the reply goes if it is from a peer there. Each is judged by
+        // what was kept more than once, and still goes as it should.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        says(&mut far_writing, &[kestrel_listing(&["7ARV2T"])]).await;
+        let asked = recent(0, "9QWJ3X", 0);
+        let body = json!({"id": asked, "from": "9QWJ3X", "to": ["@CIJMZQ"], "text": "asked"});
+        skiff.send_here(&asked, body);
+        let reply = recent(0, "16V6F4", 1);
+        let body = json!({"id": reply, "to": ["@20KSI7"], "re": asked, "text": "a reply"});
+        skiff.send_here(&reply, body);
+        let late = recent(0, "7ARV2T", 2);
+        let unanswered = recent(0, "16V6F4", 3);
+        let body = json!({"id": unanswered, "to": ["@20KSI7"], "re": late, "text": "a reply"});
+        skiff.send_here(&unanswered, body);
+        let marker = recent(0, "16V6F4", 4);
+        said(&skiff, &marker, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+
+        let read = skiff.messages_read();
+        for address in ["2AF2DH", "3BG3EJ"] {
+            says(&mut far_writing, &[kestrel_listing(&["7ARV2T", address])]).await;
+            kestrel_lists(&skiff, address).await;
+            assert_eq!(
+                skiff.messages_read(),
+                read,
+                "a reply held back is read for as {address} comes to live there"
+            );
+        }
+
+        // What one answers comes, from a peer there: the minute finds it.
+        let body = json!({"id": late, "from": "7ARV2T", "to": ["@CIJMZQ"], "text": "asked"});
+        skiff.send_here(&late, body);
+        early.extend(heard_until(&mut lines, |frame| message_of(frame, &late)).await);
+        tokio::time::advance(KEEP_EVERY).await;
+        let mut after = heard_until(&mut lines, |frame| message_of(frame, &unanswered)).await;
+        // And who sent what the other answers comes to live there.
+        says(
+            &mut far_writing,
+            &[kestrel_listing(&["7ARV2T", "3BG3EJ", "9QWJ3X"])],
+        )
+        .await;
+        after.extend(heard_until(&mut lines, |frame| message_of(frame, &reply)).await);
+
+        assert!(
+            !early
+                .iter()
+                .any(|frame| message_of(frame, &reply) || message_of(frame, &unanswered)),
+            "a reply for osprey's peer went to kestrel: {early:?}"
+        );
+        let went = |id: &str| after.iter().filter(|frame| message_of(frame, id)).count();
+        assert_eq!(
+            (went(&unanswered), went(&reply)),
+            (1, 1),
+            "each goes once: {after:?}"
+        );
+    }
+
+    // Our round on #932 (F1, F13, F18): each message held back had
+    // what it is judged by kept, as much as 6 KiB of it, with nothing
+    // bounding how many, on every link that held it.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_keeps_only_so_much_of_what_it_holds_back() {
+        // Proves a link keeps what it judges messages held back by only
+        // up to 4 MiB: one held past that is held all the same, read
+        // again with the minute alone, and by no presence that moves.
+        // Each here weighs 4,128 bytes as a link counts it: 64 names of
+        // 31 bytes, 32 more for each name and 96 for the message. So
+        // 1,016 fit, and six more are read each minute.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        says(&mut far_writing, &[kestrel_listing(&["7ARV2T"])]).await;
+        let others: Vec<String> = (0..64).map(|n| format!("W{n:029}")).collect();
+        skiff
+            .put_presence(
+                "osprey-2",
+                "osprey",
+                &json!({"session": "osprey-2", "addresses": others}),
+            )
+            .expect("a memory store puts");
+        let many: Vec<Value> = (others.iter())
+            .map(|other| json!(format!("@{other}")))
+            .collect();
+        for n in 0..1022 {
+            let held = recent(0, "16V6F4", n);
+            skiff.send_here(&held, json!({"id": held, "to": many, "text": "held"}));
+        }
+        let marker = recent(0, "16V6F4", 1022);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+
+        let read = skiff.messages_read();
+        says(&mut far_writing, &[kestrel_listing(&["7ARV2T", "2AF2DH"])]).await;
+        kestrel_lists(&skiff, "2AF2DH").await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what is held back is read as a presence there moves"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let minute = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read + 6,
+            "the six a link keeps nothing of are read with the minute, and no other"
+        );
+        assert!(
+            !minute
+                .iter()
+                .any(|frame| matches!(frame, Frame::Message { .. })),
+            "a message for osprey's peers went to kestrel: {minute:?}"
+        );
     }
 
     #[tokio::test]
@@ -11293,17 +11577,17 @@ mod tests {
         let later = recent(0, "16V6F4", 2);
         said(&skiff, &later, "@CIJMZQ");
         let early = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
-        says(
-            &mut far_writing,
-            &[Frame::Presence {
-                session: "kestrel-1".to_owned(),
-                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
-                leases: None,
-                held: None,
-                started_by: None,
-            }],
-        )
-        .await;
+        // Our round on #932 (F8): what the last link held back is read
+        // as this link first judges it, and not again as it is judged.
+        let read = skiff.messages_read();
+        says(&mut far_writing, &[kestrel_listing(&["2AF2DH"])]).await;
+        kestrel_lists(&skiff, "2AF2DH").await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what the last link held back is read again once this one judged it"
+        );
+        says(&mut far_writing, &[kestrel_listing(&["20KSI7"])]).await;
         let after = heard_until(&mut lines, |frame| message_of(frame, &held)).await;
 
         assert!(

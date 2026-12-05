@@ -45,18 +45,30 @@ impl Watch {
         // The latest of what the session may hear, not of what the
         // node holds for anyone: cut the other way round, a word sent
         // the session while no watch stood was lost once more than
-        // `recent` had since gone to others.
+        // `recent` had since gone to others. Every message is taken
+        // shared while the node is locked, none where none are asked
+        // for, and walked once it is let go, where an end of a hold
+        // can be judged by the message it answers.
+        let mut held = Vec::new();
         let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), |state| {
-            // None asked for, as where no marker is given, copies none.
-            if recent == 0 {
-                return Vec::new();
+            if recent > 0 {
+                held = state.shared_messages();
             }
-            self.first(&state.shared_messages(), recent)
+            Vec::new()
         });
+        let first = self.first(&held, recent, |id| shared.store.message(id));
+        drop(held);
+        let mut first = Some(Event::MessagesChanged { messages: first });
         loop {
             tokio::select! {
                 event = events.recv() => {
                     let Some(event) = event else { break };
+                    // The first messages the node says are the none
+                    // taken above: what was walked stands for them.
+                    let event = match event {
+                        Event::MessagesChanged { .. } => first.take().unwrap_or(event),
+                        event => event,
+                    };
                     // Judged by what the session holds now, so a group it
                     // joined since the watch began is heard.
                     let Some(holding) = holdings.held_by(self.pid, &self.holding.session) else {
@@ -81,16 +93,21 @@ impl Watch {
 
     /// The messages its first state is made of, among `held`, every
     /// message the node holds in the order they were sent: the latest
-    /// `recent` after its marker that reach it, oldest first, and what
-    /// ends a hold among them. An end of a hold is judged only as it is
-    /// written ([`Self::answers`]), since that reads the message it
-    /// answers, which nothing holding the node's lock does; so it is
-    /// kept in uncounted, as many as `recent` at most, and takes the
-    /// place of no word the session is sent. It walks from the newest
-    /// and stops once it has enough, and not at all where none are
-    /// asked for.
-    fn first(&self, held: &[Arc<Message>], recent: usize) -> Vec<Message> {
-        let (mut reached, mut ends) = (0, 0);
+    /// `recent` after its marker that reach it, oldest first, and
+    /// among them each end of a hold it hears only by the hold it
+    /// ends ([`Self::answers`]), as `file` reads the message that
+    /// answers: uncounted, so it takes the place of no word the
+    /// session is sent, and none between others counts for anything.
+    /// Judging one reads a file, so this is asked once the node is
+    /// let go. It walks from the newest and stops once it has enough,
+    /// and not at all where none are asked for.
+    fn first(
+        &self,
+        held: &[Arc<Message>],
+        recent: usize,
+        file: impl Fn(&str) -> Option<Value>,
+    ) -> Vec<Message> {
+        let mut reached = 0;
         let mut first = Vec::new();
         for message in held.iter().rev() {
             if reached == recent {
@@ -101,9 +118,7 @@ impl Watch {
             }
             if self.reaches(message) {
                 reached += 1;
-            } else if message.ends_hold && ends < recent {
-                ends += 1;
-            } else {
+            } else if !self.answers(message, &file) {
                 continue;
             }
             first.push(Message::clone(message));

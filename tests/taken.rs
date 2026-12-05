@@ -97,6 +97,7 @@ fn nowhere() -> mycelium::facts::Sources {
     mycelium::facts::Sources {
         home: "/".into(),
         queue: None,
+        told_queue: None,
         disk_guard: None,
         declared: None,
         reached: "/nowhere".into(),

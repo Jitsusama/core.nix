@@ -577,6 +577,18 @@ impl Held {
                 }
             }
         }
+        self.keep_anew()
+    }
+
+    /// Writes the ledger back as [`Self::keep`] does, though a person's
+    /// stop of its quest is marked: for the share by name, which lifts
+    /// the mark only once this is written ([`Ledgers::lift_stop`]), so
+    /// a write that fails leaves the mark and the ledger it holds.
+    ///
+    /// # Errors
+    ///
+    /// When the ledger can't be written.
+    pub(super) fn keep_anew(&self) -> io::Result<()> {
         #[cfg(test)]
         KEPT.with(|kept| kept.set(kept.get() + 1));
         let staged = self.path.with_extension("json.mycelium.tmp");
@@ -826,7 +838,7 @@ impl Ledgers {
     /// Stops sharing `quest` as a person asks, as [`Self::end`] stops
     /// it, and marks it stopped so ([`Self::unshared`]), so another
     /// machine still sharing it doesn't share it here again until it is
-    /// shared here by name ([`Self::share_anew`]). The mark is written
+    /// shared here by name ([`Self::lift_stop`]). The mark is written
     /// under the ledger's hold and before the ledger goes, so whoever
     /// holds the ledger next finds it, and it holds the ledger as it
     /// stood, which a share by name starts from again
@@ -914,16 +926,17 @@ impl Ledgers {
         is_quest(quest) && marked(&self.unshared_mark(quest))
     }
 
-    /// Lifts the mark a person's stop of `quest` left ([`Self::stop`]),
-    /// as it is shared here by name again, answering the ledger the mark
-    /// held, if it held one a ledger can be read from.
+    /// The ledger the mark a person's stop of `quest` left holds
+    /// ([`Self::stop`]), if it holds one a ledger can be read from: what
+    /// a share by name starts from again. The mark stays until that
+    /// share's ledger is kept ([`Held::keep_anew`], [`Self::lift_stop`]).
     ///
     /// # Errors
     ///
     /// When the mark is there and can't be read for now, as a fault of
-    /// the disk leaves it, or can't be taken away: it stays, so the
-    /// ledger it holds isn't lost to a fault that passes.
-    pub fn share_anew(&self, quest: &str) -> io::Result<Option<Ledger>> {
+    /// the disk leaves it: it stays, so the ledger it holds isn't lost
+    /// to a fault that passes, and the error names it.
+    pub fn kept_by_stop(&self, quest: &str) -> io::Result<Option<Ledger>> {
         if !is_quest(quest) {
             return Ok(None);
         }
@@ -944,11 +957,47 @@ impl Ledgers {
                 .map_err(|error| unread(&error))
                 .ok(),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(error) => return Err(error),
+            Err(error) => {
+                return Err(io::Error::new(
+                    error.kind(),
+                    format!(
+                        "{quest} isn't shared: the mark of a person's stop of it, {}, \
+                         can't be read for now, so it stays, and the share starts from \
+                         it once it can be: {error}",
+                        mark.display()
+                    ),
+                ));
+            }
         };
-        match fs::remove_file(mark) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(kept),
+        Ok(kept)
+    }
+
+    /// Lifts the mark a person's stop of `quest` left ([`Self::stop`]),
+    /// as it is shared here by name again: after the ledger started
+    /// from it is kept, so the mark is never gone with no ledger
+    /// written.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be taken away: the quest stays stopped here,
+    /// a ledger written of it ended at a link's next look
+    /// ([`Self::end_stopped`]), and the error names the mark.
+    pub fn lift_stop(&self, quest: &str) -> io::Result<()> {
+        if !is_quest(quest) {
+            return Ok(());
+        }
+        let mark = self.unshared_mark(quest);
+        match fs::remove_file(&mark) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(io::Error::new(
+                error.kind(),
+                format!(
+                    "the mark of a person's stop of {quest}, {}, can't be taken away, \
+                     so the quest stays stopped here, and a ledger written of it is \
+                     ended at a link's next look: {error}",
+                    mark.display()
+                ),
+            )),
+            _ => Ok(()),
         }
     }
 

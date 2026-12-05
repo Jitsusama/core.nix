@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use serde::{Deserialize, Serialize};
 
 use crate::facts::Machine;
-use crate::placement::{Decision, Loads, Miss, Work};
+use crate::placement::{Decision, Loads, Miss, Placement, Work};
 
 /// How many days back a day's file of a log kept by the day is kept,
 /// counted from the newest, for the logs that let go as this one's does
@@ -68,6 +68,12 @@ pub struct Log {
     /// in milliseconds, shared by every clone; none yet reads as the
     /// least there is.
     asked: Arc<AtomicI64>,
+    /// The same of the last ask kept that was placed nowhere, counted
+    /// apart: a start held for a machine that is gone is asked again
+    /// each minute, and would otherwise take the minute's one line
+    /// from the asks that were placed, which are the ones a replay
+    /// reads.
+    nowhere: Arc<AtomicI64>,
     /// Whether this log has let go of old days yet, shared by every
     /// clone: it does as it keeps its first line, since a node started
     /// on a filling disk can't wait for the next day's file.
@@ -81,6 +87,7 @@ impl Log {
         Self {
             folder,
             asked: Arc::new(AtomicI64::new(i64::MIN)),
+            nowhere: Arc::new(AtomicI64::new(i64::MIN)),
             let_go: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -89,7 +96,9 @@ impl Log {
     /// first, one [`ASK_KEPT_EVERY`] or more after the last kept or as
     /// long before it, as after a clock set back, or one whose time
     /// can't be read. Kept, it is the last from then on, taken in one
-    /// step, so of asks judged at once only one is kept.
+    /// step, so of asks judged at once only one is kept. One placed
+    /// nowhere is counted apart from those placed, each by its own
+    /// last.
     fn ask_due(&self, record: &Record) -> bool {
         let Ok(at) = record.at.parse::<jiff::Timestamp>() else {
             return true;
@@ -98,11 +107,13 @@ impl Log {
         let apart = |last: i64| at.saturating_sub(last).saturating_abs() >= ASK_KEPT_EVERY;
         // A loop of its own rather than `try_update`, which is newer than
         // the crate's oldest Rust, or `fetch_update`, which is deprecated.
-        let mut last = self.asked.load(Ordering::Acquire);
+        let kept = match record.decision.placement {
+            Placement::Placed { .. } => &self.asked,
+            Placement::Pending { .. } | Placement::Refused { .. } => &self.nowhere,
+        };
+        let mut last = kept.load(Ordering::Acquire);
         while apart(last) {
-            let taken =
-                self.asked
-                    .compare_exchange_weak(last, at, Ordering::AcqRel, Ordering::Acquire);
+            let taken = kept.compare_exchange_weak(last, at, Ordering::AcqRel, Ordering::Acquire);
             match taken {
                 Ok(_) => return true,
                 Err(now) => last = now,
