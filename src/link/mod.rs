@@ -11312,11 +11312,13 @@ mod tests {
         let looks = i64::try_from((LOOK_EVERY * 2).as_millis()).expect("a few seconds");
 
         // Osprey's link dropped a second more than the hold ago and
-        // one was let in half a second ago, whose sessions have yet to
-        // say their presence: the stub has all but the whole hold from
-        // that link left to stand, however slowly this test runs.
+        // one was let in two seconds ago, a second inside that hold,
+        // whose sessions have yet to say their presence: the stub has
+        // the hold from that link left to stand, however slowly this
+        // test runs, where a link counted only once the drop's hold
+        // is spent would have it end at the first telling.
         skiff
-            .mark_admitted("osprey", now() - 500)
+            .mark_admitted("osprey", now() - 2_000)
             .expect("a memory store marks");
         store::out_of_reach(&skiff, "osprey", now() - hold - 1_000, None);
         told_past(&skiff, &kestrel, "home01").await;
@@ -11340,14 +11342,22 @@ mod tests {
             kestrel.gone()
         );
 
-        // Heron's came back nearly that long ago and none of its
-        // sessions has said its presence: the stub ends with nothing
-        // moving to say so.
+        // Heron's link dropped a second short of twice the hold ago
+        // and one was let in inside the drop's hold, the hold and two
+        // looks and half a second ago, and none of its sessions has
+        // said its presence: the hold from that link is spent, so the
+        // stub is gone by the first telling past the marks, where a
+        // hold counted to its bound for any link since the drop would
+        // have it stand three seconds more.
         skiff
-            .mark_admitted("heron", now() - hold - looks + 300)
+            .mark_admitted("heron", now() - hold - looks - 500)
             .expect("a memory store marks");
-        store::out_of_reach(&skiff, "heron", now() - hold * 2, None);
-        until(&kestrel, |store| held_of(store, "hern01").is_none()).await;
+        store::out_of_reach(&skiff, "heron", now() - hold * 2 + 1_000, None);
+        told_past(&skiff, &kestrel, "home03").await;
+        assert!(
+            held_of(&kestrel, "hern01").is_none(),
+            "the stub stood past the hold from the link let in inside the drop's"
+        );
 
         // Gull's link dropped twice the hold and ten seconds ago, and
         // one was let in five seconds ago, as a node that links again
@@ -11362,7 +11372,7 @@ mod tests {
         // An end is said ahead of a presence, so the stub is gone by
         // the first telling past the marks, where a hold counted from
         // the link let in would have it stand 17 seconds more.
-        told_past(&skiff, &kestrel, "home03").await;
+        told_past(&skiff, &kestrel, "home04").await;
         assert!(
             held_of(&kestrel, "gull01").is_none(),
             "a link let in once the drop's hold was spent held the stub on"
