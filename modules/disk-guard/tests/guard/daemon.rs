@@ -4479,7 +4479,11 @@ fn a_failed_look_at_the_guards_own_scopes_is_tried_again_a_minute_on_then_longer
     };
     assert_eq!(looks_by(resting(1500.0)), 6, "not looked at ten minutes");
     let asked = manager.asked.lock().unwrap().clone();
-    assert_eq!(asked, ahead_of_it, "asked past the silence");
+    // The look's asks come first; the same step's walk over the writers
+    // it keeps asks after each again, on a disk with no room.
+    assert_eq!(asked[..2], ahead_of_it, "asked out of order: {asked:?}");
+    let past = asked.contains(&"disk-guard-freeze-700.scope".to_owned());
+    assert!(!past, "asked past the silence: {asked:?}");
     assert_eq!(pids(&home), [500], "not kept as the look ended");
     assert_eq!(looks_by(resting(2099.0)), 6, "looked again too soon");
     silent.lock().unwrap().clear();
