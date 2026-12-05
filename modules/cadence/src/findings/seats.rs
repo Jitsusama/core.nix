@@ -8,15 +8,15 @@ use crate::mesh::{Presence, Rosters};
 
 /// Whether `p` runs, as `running` says, or will again: while a pi host
 /// on the machine `here` is `resuming`, each session of this machine's
-/// not ended that a host's roster in `rosters` holds, since its pid is
+/// not ended that its host resumes, as `rosters` says, since its pid is
 /// dead until its presence is written again. No resume brings back a pi
-/// of its own that went with the last boot, or a conversation its host
-/// dropped, so those are judged by their pids as ever: the day runs
-/// once, and one read as running would hide an idle seat until the
-/// next, where the hour, reading every session not ended as reached,
-/// only asks its owner an hour longer. What a session last worked on is
-/// in its log through a restart, so the day judges it by that and
-/// needn't wait the resume out.
+/// of its own that went with the last boot, a conversation its host
+/// dropped, or one whose host keeps no roster, so those are judged by
+/// their pids as ever: the day runs once, and one read as running would
+/// hide an idle seat until the next, where the hour, reading every
+/// session not ended as reached, only asks its owner an hour longer.
+/// What a session last worked on is in its log through a restart, so
+/// the day judges it by that and needn't wait the resume out.
 pub fn runs(
     p: &Presence,
     here: &str,
@@ -28,7 +28,7 @@ pub fn runs(
     let kept = p
         .hosted
         .as_ref()
-        .is_some_and(|h| rosters.holds(&h.host, &p.session));
+        .is_some_and(|h| rosters.resumes(&h.host, &p.session));
     (resuming && ours && p.state != "ended" && kept) || running(p)
 }
 
@@ -96,13 +96,16 @@ mod tests {
     }
 
     /// While a pi host resumes, a session not ended that its roster
-    /// holds runs, as one does whose pid says so: not one ended, one its
-    /// host dropped, a pi of its own, or another machine's, and none
-    /// once no host resumes.
+    /// holds runs, or one whose host's roster is torn, as one does
+    /// whose pid says so: not one ended, one its host dropped, one whose
+    /// host keeps no roster, a pi of its own, or another machine's, and
+    /// none once no host resumes.
     #[test]
     fn a_resume_keeps_only_the_sessions_a_roster_holds_running() {
         let (dead, alive) = (|_: &Presence| false, |_: &Presence| true);
         let (holds, dropped) = (roster(&["s-seat"]), roster(&["s-other"]));
+        let torn = Rosters(BTreeMap::from([("pi-host-a".to_owned(), None)]));
+        let unkept = Rosters(BTreeMap::from([("pi-host-b".to_owned(), None)]));
         let (waiting, own) = (hosted("listening", None), seat("listening", None, None));
         let (over, far) = (hosted("ended", None), hosted("listening", Some("far")));
         assert_eq!(
@@ -110,14 +113,17 @@ mod tests {
                 runs(&waiting, "here", true, &holds, &dead),
                 runs(&over, "here", true, &holds, &dead),
                 runs(&waiting, "here", true, &dropped, &dead),
+                runs(&waiting, "here", true, &torn, &dead),
+                runs(&waiting, "here", true, &unkept, &dead),
                 runs(&own, "here", true, &holds, &dead),
                 runs(&far, "here", true, &holds, &dead),
                 runs(&waiting, "here", false, &holds, &dead),
                 runs(&own, "here", false, &holds, &alive),
             ],
-            [true, false, false, false, false, false, true],
-            "a resume didn't keep a session on its host's roster running, kept one ended, \
-             dropped, in a pi of its own or on another machine, or outlasted itself"
+            [true, false, false, true, false, false, false, false, true],
+            "a resume didn't keep a session on its host's roster, or one torn, running, \
+             kept one ended, dropped, with no roster kept, in a pi of its own or on \
+             another machine, or outlasted itself"
         );
     }
 

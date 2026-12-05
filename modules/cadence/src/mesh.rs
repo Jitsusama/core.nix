@@ -102,6 +102,18 @@ impl Rosters {
             .and_then(Option::as_ref)
             .is_none_or(|held| held.contains(session))
     }
+
+    /// Whether `host` resumes `session` when it starts again: its roster
+    /// holds it, or is torn mid-rewrite and can't say. A host with no
+    /// roster kept resumes nothing: where `holds` is asked beside a live
+    /// pid, this is asked of a session with none, so one no roster names
+    /// isn't let through.
+    #[must_use]
+    pub fn resumes(&self, host: &str, session: &str) -> bool {
+        self.0
+            .get(host)
+            .is_some_and(|held| held.as_ref().is_none_or(|held| held.contains(session)))
+    }
 }
 
 /// The shared pi host a conversation runs in, as its presence names it.
