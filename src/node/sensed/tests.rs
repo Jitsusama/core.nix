@@ -400,7 +400,9 @@ fn a_node_that_holds_all_it_may_lets_go_what_no_sense_is_of_before_it_refuses() 
     const SKIFF: &str = "changes/git.example/jsama/skiff";
     let tray = tray();
     tray.stand(&one(&[TERN]), 1_000);
-    let most = u32::try_from(MOST_UNITS).expect("a count");
+    // The most changes a node holds, by its number: what a receptor
+    // may say of a full node is its protocol, not a name here.
+    let most: u32 = 4096;
     let lines: Vec<Value> = (1..=most)
         .map(|number| line(number, json!({"draft": "no"})))
         .collect();
