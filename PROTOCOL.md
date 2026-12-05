@@ -2604,13 +2604,22 @@ in order and says each step:
    that, are passed over the same, and none holds a carry. The carry
    says each once, whatever its why becomes, naming it, escaped, and
    why, for as many as 16 of them, and what is beside it is carried
-   as it would be. A carry that told a session whose own done file
-   can't be read, or holds no carry's done file, fails as it reads
-   it, saying which session and why, since nothing of that session
-   will start. A start that fails doesn't stop the others, since
-   each session told has ended here: every one is asked, and the
-   step fails naming those that didn't start, which stay in the
-   handover.
+   as it would be. A session the carry told whose own done file is
+   passed over so is waited on as one that hasn't written it, since
+   the session may yet write it afresh over what an earlier carry
+   left or what was read half written; a carry whose patience ends
+   then says, beside which sessions didn't carry in time, why
+   nothing starts from that file. One whose done file stood while it
+   was waited on and is among those read no longer at the carry's
+   last look, taken once `pi-carry` has carried what no session
+   held, fails the carry, naming the session and why. The quest's
+   own done file, which only `pi-carry` writes, fails the carry as
+   it is read where it would be passed over and was written since
+   the carry began, since it names the trees no session held and
+   the carry would be said whole without them. A start that fails
+   doesn't stop the others, since each session told has ended here:
+   every one is asked, and the step fails naming those that didn't
+   start, which stay in the handover.
 
    The start's command is these words, each in its place, and no
    other: `sh`, `-c`, the script that runs the steps above,

@@ -296,17 +296,17 @@ pub trait Hands {
     /// What has been carried into the quest's handover from here and not
     /// yet started on another machine.
     ///
-    /// A done file there that can't be read as a carry's is left out
-    /// ([`Hands::unread`]).
+    /// A done file there that nothing starts from is left out
+    /// ([`Hands::unfit`]).
     ///
     /// # Errors
     ///
     /// When the handover can't be read.
     fn done(&mut self) -> Result<Vec<Done>, String>;
     /// The sessions whose done files [`Hands::done`] last found in the
-    /// handover but couldn't read as a carry's, each with why: nothing
-    /// of one starts, however long it is waited on.
-    fn unread(&mut self) -> Vec<(String, String)> {
+    /// handover and left out, since nothing starts from one as it
+    /// stands, each with why.
+    fn unfit(&mut self) -> Vec<(String, String)> {
         Vec::new()
     }
     /// Marks `one` started on the machine `to`, so [`Hands::done`] answers
@@ -1255,7 +1255,6 @@ fn gathered(
         if left.is_empty() {
             break;
         }
-        none_unread(hands, sessions, &left)?;
         // Said once, and again as each arrives, so whoever watches a
         // carry sees what it waits on and where to look for it.
         if said_left.as_ref() != Some(&left) {
@@ -1263,15 +1262,7 @@ fn gathered(
             said_left = Some(left.clone());
         }
         if !hands.wait() {
-            let names: Vec<&str> = sessions
-                .iter()
-                .filter(|one| session_id(one).is_some_and(|id| left.contains(&id)))
-                .map(|one| one.address.as_str())
-                .collect();
-            return Err(format!(
-                "{} didn't carry its work in time",
-                names.join(", ")
-            ));
+            return Err(not_in_time(hands, sessions, &left));
         }
     }
     // What none of them held stays with the sessions that stay.
@@ -1279,10 +1270,7 @@ fn gathered(
         hands.carry_rest(quest, to)?;
     }
     let done = hands.done()?;
-    // One read while they were waited on and unread now, as `pi-carry`
-    // ran, is not left out unsaid, its session ended here.
-    let left: Vec<&str> = waiting.iter().copied().collect();
-    none_unread(hands, sessions, &left)?;
+    none_lost(hands, sessions, &done)?;
     if done.is_empty() {
         return Err(format!(
             "nothing of {quest} was here to carry that hadn't started already"
@@ -1291,23 +1279,56 @@ fn gathered(
     Ok(done)
 }
 
-/// Fails where the done file of one of `sessions` among `left`, told
-/// and waited on, is in the handover but can't be read as a carry's
-/// ([`Hands::unread`]). Nothing of it starts however long it is waited
-/// on, so the carry says so with why, as it did when any such file
-/// failed it, rather than wait its patience out and say the session
-/// never carried.
-fn none_unread(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> Result<(), String> {
-    let unread = hands.unread();
-    let failed = sessions.iter().find_map(|session| {
-        let id = session_id(session).filter(|id| left.contains(id))?;
-        let (_, why) = unread.iter().find(|(filed, _)| filed == id)?;
-        Some(format!(
-            "{} left a done file nothing starts from, since {why}",
-            session.address
-        ))
-    });
-    failed.map_or(Ok(()), Err)
+/// What a carry whose patience ended says of `sessions`, told, whose
+/// ids are still `left`: that each didn't carry in time, and of one
+/// whose done file is in the handover but starts nothing as it stands
+/// ([`Hands::unfit`]), why. Such a file is waited on as one not yet
+/// written, since one left by an earlier carry is written afresh by
+/// the session told, so only a carry that waited it out fails for it.
+fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> String {
+    let unfit = hands.unfit();
+    let late: Vec<(&Session, &str)> = sessions
+        .iter()
+        .filter_map(|one| Some((one, session_id(one)?)))
+        .filter(|(_, id)| left.contains(id))
+        .collect();
+    let names: Vec<&str> = late.iter().map(|(one, _)| one.address.as_str()).collect();
+    let whys: String = late
+        .iter()
+        .filter_map(|(one, id)| {
+            let (_, why) = unfit.iter().find(|(filed, _)| filed == id)?;
+            Some(format!(
+                "; {} left a done file nothing starts from, since {why}",
+                one.address
+            ))
+        })
+        .collect();
+    format!("{} didn't carry its work in time{whys}", names.join(", "))
+}
+
+/// Fails where one of `sessions`, each told and found carried while
+/// it was waited on, is not among `done`, what the carry's last look
+/// read of the handover, taken once `pi-carry` had run. Left out
+/// unsaid, its session would be ended here and started nowhere with
+/// the carry said whole.
+fn none_lost(hands: &mut impl Hands, sessions: &[Session], done: &[Done]) -> Result<(), String> {
+    let carried = |id: &str| done.iter().any(|one| one.session == id);
+    let lost = sessions
+        .iter()
+        .filter_map(|one| Some((one, session_id(one)?)))
+        .find(|(_, id)| !carried(id));
+    let Some((session, id)) = lost else {
+        return Ok(());
+    };
+    let unfit = hands.unfit();
+    let why = unfit.iter().find(|(filed, _)| filed == id).map_or_else(
+        || "it is in the handover no longer, or was marked started".to_owned(),
+        |(_, why)| why.clone(),
+    );
+    Err(format!(
+        "{} carried its work, but nothing starts from its done file now, since {why}",
+        session.address
+    ))
 }
 
 /// What a carry says it waits on: each of `sessions` whose id is `left`,

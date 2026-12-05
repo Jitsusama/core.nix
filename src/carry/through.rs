@@ -76,8 +76,8 @@ pub struct Through {
     /// than [`STRAYS_SAID`].
     strays: BTreeSet<String>,
     /// The sessions whose done files [`Hands::done`] last found but
-    /// couldn't read as a carry's, each with why.
-    unread: Vec<(String, String)>,
+    /// nothing starts from, each with why.
+    unfit: Vec<(String, String)>,
 }
 
 impl Through {
@@ -107,7 +107,7 @@ impl Through {
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
-            unread: Vec::new(),
+            unfit: Vec::new(),
         }
     }
 
@@ -241,14 +241,28 @@ impl Hands for Through {
             unstarted: read,
             strays,
         } = handed(&self.handover)?;
-        self.unread.clear();
+        self.unfit.clear();
         // Said once a carry, which looks at its handover every while.
         for stray in strays {
             if self.strays.len() < STRAYS_SAID && self.strays.insert(stray.named.clone()) {
                 said!("mycelium: {}", stray.line(&self.handover));
             }
-            let unread = stray.unread.map(|session| (session, stray.why));
-            self.unread.extend(unread);
+            // The quest's own, written since this carry began, is what
+            // its `pi-carry` left: passed over, the carry would be said
+            // whole without the trees no session held.
+            let own = stray.filed.as_deref() == Some(self.quest.as_str());
+            if own && written_since(&self.handover.join(&stray.named), self.began) {
+                return Err(format!(
+                    "{}'s own done file, written in {} since this carry began, starts \
+                     nothing, since {}: it holds the trees no session held, so the carry \
+                     stops rather than be said whole without them",
+                    self.quest,
+                    self.handover.display(),
+                    stray.why
+                ));
+            }
+            self.unfit
+                .extend(stray.filed.map(|session| (session, stray.why)));
         }
         self.read = read
             .iter()
@@ -257,8 +271,8 @@ impl Hands for Through {
         Ok(read.into_iter().map(|(one, _)| one).collect())
     }
 
-    fn unread(&mut self) -> Vec<(String, String)> {
-        self.unread.clone()
+    fn unfit(&mut self) -> Vec<(String, String)> {
+        self.unfit.clone()
     }
 
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
@@ -682,9 +696,10 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
 /// anything writing in a handover can leave there. Each is passed over
 /// rather than refused, since a carry reads its handover after its
 /// sessions were told, and one failing then leaves them ended here
-/// with none started; one a session this carry told is filed as
-/// fails it all the same ([`Hands::unread`]), as nothing of that
-/// session will start.
+/// with none started. One a session this carry told is filed as is
+/// waited on as one not yet written, since the session may write it
+/// afresh, and said with why if the carry's patience ends
+/// ([`Hands::unfit`]).
 struct Handed {
     /// Those whose sessions haven't started on another machine since
     /// they were written, by session, each with the hash of what it
@@ -700,9 +715,8 @@ struct Stray {
     named: String,
     /// Why nothing of it starts.
     why: String,
-    /// The session it is filed as, where what it holds couldn't be
-    /// read as a carry's done file.
-    unread: Option<String>,
+    /// The session it is filed as, where its name could be one's.
+    filed: Option<String>,
 }
 
 impl Stray {
@@ -718,11 +732,14 @@ impl Stray {
     }
 }
 
-/// Why nothing starts from a done file, and whether that is because
-/// what it holds couldn't be read as a carry's done file.
-struct Unfit {
-    why: String,
-    unread: bool,
+/// Whether what is at `path`, itself and not what a link there leads
+/// to, was written no earlier than `since`.
+fn written_since(path: &Path, since: jiff::Timestamp) -> bool {
+    fs::symlink_metadata(path)
+        .and_then(|found| found.modified())
+        .ok()
+        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
+        .is_some_and(|changed| changed >= since)
 }
 
 /// Reads the done files in `handover` ([`Handed`]).
@@ -743,20 +760,20 @@ fn handed(handover: &Path) -> Result<Handed, String> {
             continue;
         };
         // Before it is read: what such a name holds is no carry's.
-        let read = if names_a_mark(session) {
+        let fits = names_a_mark(session);
+        let read = if fits {
             read_done(handover, &path, session)
         } else {
             let why = "its name is no session's that a mark of its start could be named for";
-            let (why, unread) = (why.to_owned(), false);
-            Some(Err(Unfit { why, unread }))
+            Some(Err(why.to_owned()))
         };
         match read {
             None => {}
             Some(Ok(one)) => unstarted.push(one),
-            Some(Err(Unfit { why, unread })) => strays.push(Stray {
+            Some(Err(why)) => strays.push(Stray {
                 named: named.to_owned(),
                 why,
-                unread: unread.then(|| session.to_owned()),
+                filed: fits.then(|| session.to_owned()),
             }),
         }
     }
@@ -771,10 +788,10 @@ const DONE_LARGEST: u64 = 1 << 20;
 
 /// What the done file at `path` holds, or why it can't be read. It is
 /// opened never through a link and without waiting on a writer, what
-/// was opened is what is judged, and no more than [`DONE_LARGEST`]
-/// bytes of a file are read, so nothing left at a done file's name, a
-/// pipe or a link to what never ends included, holds a carry or floods
-/// it.
+/// was opened is what is judged, and a file of more than
+/// [`DONE_LARGEST`] bytes isn't read, nor more than that of one that
+/// grows as it is read, so nothing left at a done file's name, a pipe
+/// or a link to what never ends included, holds a carry or floods it.
 fn done_read(path: &Path) -> Result<String, String> {
     use io::Read;
     use rustix::fs::OFlags;
@@ -788,17 +805,18 @@ fn done_read(path: &Path) -> Result<String, String> {
     if !kind.is_file() {
         return Err("it is no file".to_owned());
     }
-    let mut read = String::new();
-    file.take(DONE_LARGEST + 1)
-        .read_to_string(&mut read)
-        .map_err(|error| format!("it can't be read ({error})"))?;
-    if u64::try_from(read.len()).is_ok_and(|length| length <= DONE_LARGEST) {
-        Ok(read)
-    } else {
-        Err(format!(
-            "it is longer than the {DONE_LARGEST} bytes read of one"
-        ))
+    let long = || format!("it is longer than the {DONE_LARGEST} bytes read of one");
+    if kind.len() > DONE_LARGEST {
+        return Err(long());
     }
+    let mut read = Vec::new();
+    file.take(DONE_LARGEST + 1)
+        .read_to_end(&mut read)
+        .map_err(|error| format!("it can't be read ({error})"))?;
+    if u64::try_from(read.len()).is_ok_and(|length| length > DONE_LARGEST) {
+        return Err(long());
+    }
+    String::from_utf8(read).map_err(|_| "it holds no carry's done file".to_owned())
 }
 
 /// What the done file at `path` in `handover`, filed as `session`'s,
@@ -807,27 +825,28 @@ fn done_read(path: &Path) -> Result<String, String> {
 /// it starts. What it says of its session is another's words, so that
 /// is escaped and cut ([`escaped_and_cut`]), and nothing else it holds
 /// is said.
-fn read_done(handover: &Path, path: &Path, session: &str) -> Option<Result<(Done, String), Unfit>> {
+fn read_done(
+    handover: &Path,
+    path: &Path,
+    session: &str,
+) -> Option<Result<(Done, String), String>> {
     let mark = handover.join(format!("{session}{STARTED}"));
     if marked(path, &mark) {
         return None;
     }
-    let unread = |why: String| Some(Err(Unfit { why, unread: true }));
     let read = match done_read(path) {
         Ok(read) => read,
-        Err(why) => return unread(why),
+        Err(why) => return Some(Err(why)),
     };
     let Ok(mut one) = serde_json::from_str::<Done>(&read) else {
-        return unread("it holds no carry's done file".to_owned());
+        return Some(Err("it holds no carry's done file".to_owned()));
     };
     if one.session != session {
-        let why = format!(
+        return Some(Err(format!(
             "it says its session is {}, not the one it is filed as, so no mark \
              of its start would stand for it",
             escaped_and_cut(&one.session, STRAY_NAMED)
-        );
-        let unread = false;
-        return Some(Err(Unfit { why, unread }));
+        )));
     }
     // When it was last marked started, to the nanosecond: a carry
     // taken again before it starts sees the same, one since another.
@@ -1012,7 +1031,7 @@ fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
     }
 }
 
-/// The most done files a carry says start nothing ([`strays`]): the
+/// The most done files a carry says start nothing ([`Stray`]): the
 /// handover is the sessions' to write too, so one filling it with
 /// strays fills no log.
 const STRAYS_SAID: usize = 16;
