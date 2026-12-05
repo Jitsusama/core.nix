@@ -371,9 +371,9 @@ enum Action {
     /// Holds another machine's link off this one for a while.
     ///
     /// For up to 30 minutes this machine refuses the named machine's
-    /// hello, in words saying until when, and ends a link that
-    /// machine dialled; a link this machine's own node dialled stands
-    /// until it next drops. The hold ends by itself at its time,
+    /// hello, in words saying until when, and ends a link with it
+    /// that stands, whichever end dialled, within two seconds. The
+    /// hold ends by itself at its time,
     /// through any restart. Said again, it says the time that stood
     /// and sets the new one from now. With `--end` or `--minutes 0`
     /// it is lifted. This machine's own sessions and its links with
@@ -3819,6 +3819,19 @@ fn checked(realms: Vec<String>) -> io::Result<BTreeSet<String>> {
     realms.into_iter().map(realm_named).collect()
 }
 
+/// The flows a node keeps to the realms `to` names and from those
+/// `from` names, each a realm's name, its crossings logged under
+/// `state`.
+fn flows_given(to: Vec<String>, from: Vec<String>, state: &Path) -> io::Result<Flows> {
+    Ok(Flows {
+        to: checked(to)?,
+        from: checked(from)?,
+        sockets: place::runtime(),
+        before: place::former_runtime().map(|dir| dir.join("mycelium")),
+        log: state.join("crossings.jsonl"),
+    })
+}
+
 /// What the node reads of this machine's processes to tell who asks it:
 /// where `unattended` says no person works here, none is the person.
 fn processes_here(unattended: bool) -> node::Processes {
@@ -4035,13 +4048,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
     let told = folders_told(&mut here, &realm, &state);
-    let flows = Flows {
-        to: checked(node.flows_to)?,
-        from: checked(node.flows_from)?,
-        sockets: place::runtime(),
-        before: place::former_runtime().map(|dir| dir.join("mycelium")),
-        log: state.join("crossings.jsonl"),
-    };
+    let flows = flows_given(node.flows_to, node.flows_from, &state)?;
     // Its name before its realm: the realm is what lets a link in, so a
     // link that finds it finds the name its node goes by. Opening the
     // store settles the realm again, as every command's does, and finds

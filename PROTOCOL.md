@@ -1893,9 +1893,11 @@ Three seams shape a link:
   machine stand, and the machine held off dials again as after any
   refusal, from 2 seconds doubling to a minute, and is admitted at
   the first dial past the time. Four limits.
-  The far machine reads the words only in its node's log, where its
-  dial's failure is said, since its own `health` says of that link
-  only that it is down. An end says its own hello before it hears
+  The far machine isn't told why: an end that hangs up so says its
+  words only once its other end has let go, so that machine's log
+  says a link ended and its `health` that the link is down, and the
+  words are read on the machine that said the hold alone. An end
+  says its own hello before it hears
   the other's, so the machine held off hears a hello at each dial and
   takes each for a link that stood and dropped at once. The word
   asks nothing of who says it: whoever may write the node's own
