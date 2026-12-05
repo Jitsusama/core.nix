@@ -4,13 +4,18 @@
 
 use std::env;
 use std::ffi::OsString;
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
 use crate::share::exchange::Places;
+
+mod records;
+
+pub use records::{
+    joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
+    settle_realm,
+};
 
 /// The variable naming the login's runtime folder outright, ahead of
 /// `XDG_RUNTIME_DIR`, as a Mac's pi host is started with it.
@@ -350,166 +355,6 @@ pub fn shares(state: &Path) -> Places {
     }
 }
 
-/// The name this machine's node goes by: `given`, as its `--machine`
-/// says it, else the system's ([`named`]).
-pub fn node_machine(given: Option<&str>) -> io::Result<String> {
-    named(given, None, &nodename()).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))
-}
-
-/// The name a command on this machine goes by: `given`, as its
-/// `--machine` says it, else the one its node recorded in `state`, else
-/// the system's ([`named`]). A link the other end starts here is given
-/// no `--machine`, so the record is what names it as its node is named.
-pub fn machine(given: Option<&str>, state: &Path) -> io::Result<String> {
-    let recorded = recorded_machine(state)?;
-    named(given, recorded.as_deref(), &nodename())
-        .map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))
-}
-
-/// The system's name for this machine, its nodename.
-fn nodename() -> String {
-    rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned()
-}
-
-/// The name a machine goes by: `given`, as `--machine` says it, else
-/// `recorded`, as its node keeps it, else `system`'s, up to its first
-/// dot. Whichever it is must be a mesh name, since the store names files
-/// by it; one that isn't is refused with how to name the machine instead,
-/// as a guest whose system calls it `(none)` must be.
-fn named(given: Option<&str>, recorded: Option<&str>, system: &str) -> Result<String, String> {
-    let mesh_name = |name: &str| crate::store::folders::safe(name).is_ok();
-    if let Some(given) = given {
-        return if mesh_name(given) {
-            Ok(given.to_owned())
-        } else {
-            Err(format!(
-                "--machine {given:?} is not a mesh name: use letters, digits, -, _ and @"
-            ))
-        };
-    }
-    if let Some(recorded) = recorded {
-        return if mesh_name(recorded) {
-            Ok(recorded.to_owned())
-        } else {
-            Err(format!(
-                "this machine's node recorded its name as {recorded:?}, which is not a mesh \
-                 name: pass --machine to name it"
-            ))
-        };
-    }
-    let short = system.split_once('.').map_or(system, |(short, _)| short);
-    if mesh_name(short) {
-        Ok(short.to_owned())
-    } else {
-        Err(format!(
-            "this machine's system name, {short:?}, is not a mesh name, and nothing else \
-             names it: pass --machine to name it"
-        ))
-    }
-}
-
-/// Where this machine's node, keeping its things in `state`, records the
-/// name it goes by.
-fn machine_record(state: &Path) -> PathBuf {
-    state.join("machine")
-}
-
-/// Records in `state` that this machine's node goes by `name`, for every
-/// command on the machine to go by it too. It is written whole, beside
-/// its place and then moved there, so a command never reads half of it.
-pub fn record_machine(state: &Path, name: &str) -> io::Result<()> {
-    fs::create_dir_all(state)?;
-    let record = machine_record(state);
-    let staged = state.join(".machine.staged");
-    fs::write(&staged, format!("{name}\n"))?;
-    fs::rename(&staged, &record)
-}
-
-/// The name this machine's node recorded in `state`, if it has.
-pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
-    match fs::read_to_string(machine_record(state)) {
-        Ok(held) => Ok(Some(held.trim().to_owned()).filter(|name| !name.is_empty())),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-/// Settles that this machine belongs to `realm`, recording it in `state`
-/// the first time. A machine has one mesh, so it belongs to one realm: a
-/// second realm would carry the first one's messages into it. An empty
-/// record names no realm, as a write cut short by a reset left one room's,
-/// so it is settled afresh. The record is written aside, synced and
-/// renamed into place under a lock, so no cut leaves it empty again and
-/// two first settles can't each take a realm of their own.
-pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
-    use std::io::Write as _;
-
-    fs::create_dir_all(state)?;
-    // A file of its own, since the rename replaces the record's.
-    let settling = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(state.join(".realm.lock"))?;
-    settling.lock()?;
-    let marker = state.join("realm");
-    match held_realm(&marker)?.as_str() {
-        "" => {
-            let staged = state.join(".realm.staged");
-            let written = fs::File::create(&staged).and_then(|mut file| {
-                file.write_all(format!("{realm}\n").as_bytes())?;
-                file.sync_all()
-            });
-            if let Err(error) = written.and_then(|()| fs::rename(&staged, &marker)) {
-                // What was staged is the realm at most; no record stands.
-                let _ = fs::remove_file(&staged);
-                return Err(error);
-            }
-            // The record is in place; a folder that won't sync only leaves
-            // the rename to the system's own time.
-            let _ = fs::File::open(state).and_then(|folder| folder.sync_all());
-            Ok(())
-        }
-        _ => joined_realm(state, realm),
-    }
-}
-
-/// Checks that this machine belongs to `realm` as its node's start settled
-/// it, settling nothing. A link is let in under a key that pins a realm, so
-/// where no realm is settled yet, an empty record included, it is refused
-/// until the node starts rather than naming the machine's realm itself.
-pub fn joined_realm(state: &Path, realm: &str) -> io::Result<()> {
-    let marker = state.join("realm");
-    let held = held_realm(&marker)?;
-    if held == realm {
-        return Ok(());
-    }
-    let stands = if held.is_empty() {
-        "has settled no realm yet".to_owned()
-    } else {
-        format!("belongs to the {held} realm")
-    };
-    Err(io::Error::new(
-        io::ErrorKind::PermissionDenied,
-        format!(
-            "this machine {stands}, so it can't join {realm}; {} says so",
-            marker.display()
-        ),
-    ))
-}
-
-/// The realm `marker` records, empty where it names none.
-fn held_realm(marker: &Path) -> io::Result<String> {
-    match fs::read_to_string(marker) {
-        Ok(held) => Ok(held.trim().to_owned()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(error),
-    }
-}
-
 fn state_home() -> PathBuf {
     xdg("XDG_STATE_HOME", &[".local", "state"])
 }
@@ -526,6 +371,10 @@ fn xdg(variable: &str, default: &[&str]) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::io;
+
+    use super::records::named;
     use super::*;
 
     const CACHE: &str = "/var/folders/xb/C/";
@@ -730,11 +579,22 @@ mod tests {
             "before its node starts, nothing is recorded"
         );
         record_machine(dir.path(), "kestrel").expect("its name is recorded");
+        let recorded = || recorded_machine(dir.path()).expect("the record reads");
         assert_eq!(
-            recorded_machine(dir.path()).expect("the record reads"),
+            recorded(),
             Some("kestrel".to_owned()),
             "after, the name its node goes by"
         );
+        // A node settling its realm records its name with it, the first
+        // time and each time after, and none in a realm it can't join.
+        let settled = |realm, name| settle_named(dir.path(), realm, name);
+        settled("work", "osprey").expect("the first realm is taken");
+        assert_eq!(recorded(), Some("osprey".to_owned()), "its first name");
+        settled("work", "tern").expect("and taken again");
+        assert_eq!(recorded(), Some("tern".to_owned()), "under a new name");
+        let refused = settled("personal", "skiff").expect_err("another realm");
+        assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(recorded(), Some("tern".to_owned()), "its name stands");
     }
 
     #[test]
@@ -745,6 +605,24 @@ mod tests {
         assert!(
             settle_realm(dir.path(), "personal").is_err(),
             "a second realm is refused"
+        );
+    }
+
+    // Round 000055 (F4, F18): every command settles its realm, a read
+    // alone included, so one of a realm settled already writes nothing,
+    // as a machine's state a command may only read must allow.
+    #[test]
+    fn a_realm_settled_already_is_joined_with_nothing_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(dir.path().join("realm"), "work\n").expect("a realm is settled");
+        settle_realm(dir.path(), "work").expect("the settled realm is joined");
+        assert!(
+            settle_realm(dir.path(), "personal").is_err(),
+            "and another refused"
+        );
+        assert!(
+            !dir.path().join(".realm.lock").exists(),
+            "with no lock written for either"
         );
     }
 
@@ -772,19 +650,21 @@ mod tests {
     fn a_link_joins_only_the_realm_its_node_settled() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let record = dir.path().join("realm");
-        let refused = |realm| joined_realm(dir.path(), realm).is_err();
-        assert!(refused("work"), "with no record, none is settled");
+        let refused = |realm| {
+            let joined = joined_realm(dir.path(), realm);
+            joined.err().map(|error| error.kind())
+        };
+        let unsettled = Some(io::ErrorKind::NotFound);
+        assert_eq!(refused("work"), unsettled, "no record settles none");
         fs::write(&record, "").expect("a cut write left the record empty");
-        assert!(
-            refused("personal"),
-            "a link of another realm settles no empty one"
-        );
+        assert_eq!(refused("personal"), unsettled, "nor an empty one");
         assert!(
             fs::read(&record).expect("it reads").is_empty(),
             "which stays empty"
         );
         settle_realm(dir.path(), "work").expect("the node's start settles it");
-        assert!(!refused("work"), "a link of the settled realm joins");
-        assert!(refused("personal"), "and another realm's is refused");
+        assert_eq!(refused("work"), None, "a link of the settled realm joins");
+        let another = Some(io::ErrorKind::PermissionDenied);
+        assert_eq!(refused("personal"), another, "another's is refused");
     }
 }

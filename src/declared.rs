@@ -406,6 +406,13 @@ pub struct Doors {
     /// allowed is said, never hidden by a narrower declaration.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub accepts: BTreeMap<String, Accepted>,
+    /// Whether no session of the realm's agent starts in this fence
+    /// there, though a command runs in it, as on a machine whose
+    /// sessions have no sandbox so tight: its node refuses the agent's
+    /// held start in it before anything begins, where its launcher
+    /// would only refuse it in a window nobody reads.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holds_no_agent: bool,
 }
 
 /// The doors of each kind a session in this fence, carried from here or run
@@ -676,6 +683,17 @@ impl Declared {
     pub fn in_realm(mut self, realm: &str) -> Self {
         self.agents.retain(|named, _| named == realm);
         self
+    }
+
+    /// Whether it says no session of the realm's agent starts in the
+    /// fence `kind` there ([`Doors::holds_no_agent`]); not where it
+    /// declares no such fence.
+    #[must_use]
+    pub fn holds_no_agent(&self, kind: Kind) -> bool {
+        self.fence
+            .as_ref()
+            .and_then(|fences| fences.get(&kind))
+            .is_some_and(|doors| doors.holds_no_agent)
     }
 
     /// Whether it is a worker: a machine lent or paid for, which work goes
@@ -1125,7 +1143,7 @@ fn parts(path: &Path) -> Vec<std::ffi::OsString> {
 /// Whether `entry`, as `said` describes it, belongs to one of `declarers`
 /// and lets no other write it. A link's own mode is never used, so only
 /// its owner is asked.
-fn trusted(entry: &Path, said: &fs::Metadata, declarers: &[u32]) -> Result<(), String> {
+pub(crate) fn trusted(entry: &Path, said: &fs::Metadata, declarers: &[u32]) -> Result<(), String> {
     use std::os::unix::fs::MetadataExt;
 
     if !declarers.contains(&said.uid()) {
@@ -1742,6 +1760,7 @@ mod tests {
             secrets: BTreeSet::new(),
             runs: Vec::new(),
             accepts: BTreeMap::new(),
+            holds_no_agent: false,
         };
         assert_eq!(
             read(&file).and_then(|declared| declared.fence),

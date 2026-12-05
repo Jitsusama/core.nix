@@ -1,8 +1,11 @@
+use std::io;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::super::super::tests::{alone_with, declares_runs, runs_of, stand_in_holder};
+use super::super::super::tests::{
+    alone_with, declares_agent_fence, declares_runs, runs_of, stand_in_holder,
+};
 use super::super::tests::{Client, presence, worker_within};
 use super::*;
 use crate::hold::start::{self, Starter};
@@ -157,6 +160,12 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
     let worker = dir.path().join("worker").join("socket");
     let store = Memory::default();
     let (node_given, given) = sprouting(dir.path(), &socket, None);
+    // ISXEG8 ca987a4d: its machine holds an agent fence beside the
+    // strict one, and the session asking runs in it, as its process's
+    // environment says, and still the lane it sprouts is strict.
+    declares_agent_fence(&node_given.declared, |_| {});
+    let asker = dir.path().join("proc").join(std::process::id().to_string());
+    fs::write(asker.join("environ"), "PI_SANDBOX=fence\0").expect("its environment is written");
     let (stop, node) = alone_with(&store, &socket, node_given);
     let present = present_in_its_hold(&worker, &socket).await;
     let words = "Look at why the lent builder answered slowly";
@@ -174,6 +183,12 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
     assert!(
         ran.lines().any(|word| word == "pi"),
         "a bare pi, as any strict lane: {ran}"
+    );
+    assert!(
+        ran.contains("PI_SANDBOX=strict")
+            && !ran.contains("PI_SANDBOX=fence")
+            && !ran.contains("FENCED=fence"),
+        "told the strict fence, whatever fence its asker runs in: {ran}"
     );
     assert!(
         ran.contains(words) && ran.contains("7WRKR1"),
@@ -222,6 +237,31 @@ async fn a_sprout_is_refused_what_it_may_not_ask_and_starts_nothing() {
     )
     .await;
     refused_saying(&settings, "model");
+    // ISXEG8 ca987a4d: nor does anything it adds choose its lane's
+    // fence or command, and the worker socket takes no start but a
+    // sprout, so a room's session asks for no bare pi told a looser
+    // fence than strict.
+    for (asked, saying) in [
+        (
+            json!({"Sprout": {"words": ["hello"], "fence": "fence"}}),
+            "fence",
+        ),
+        (
+            json!({"Sprout": {"words": ["hello"], "strict": false}}),
+            "strict",
+        ),
+        (
+            json!({"Sprout": {"words": ["hello"],
+                   "command": ["env", "PI_SANDBOX=fence", "pi"]}}),
+            "command",
+        ),
+        (
+            json!({"Start": {"command": ["env", "PI_SANDBOX=fence", "pi"]}}),
+            "not an ask",
+        ),
+    ] {
+        refused_saying(&asks(&worker, asked).await, saying);
+    }
     let nothing = asks(&worker, json!({"Sprout": {"words": []}})).await;
     refused_saying(&nothing, "no words");
     let blank = asks(&worker, json!({"Sprout": {"words": ["  "]}})).await;
@@ -349,3 +389,5 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
+
+mod kept;

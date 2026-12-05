@@ -156,10 +156,16 @@ async fn a_fenced_hold_on_a_room_reads_the_realm_as_the_node_answers_it() {
             json!({"Ok": {"Builders": []}}),
             "the builders `mycelium machines` says beside them"
         );
+        // Nowhere, as this node runs nothing; and judged for the fence
+        // its hold started in, where the node's own socket, asked by a
+        // process it can tell nothing of, judges for the strict one.
         let placed = reader.ask(&json!({"Place": {"needs": [{"machine": "skiff"}]}}));
+        let miss = &placed["Ok"]["Placement"]["refused"]["misses"][0];
+        let why = miss["because"][0]["refuses"]["why"].as_str();
         assert!(
-            placed["Ok"]["Placement"].is_object(),
-            "where work would go, as the node places it: {placed}"
+            miss["machine"] == "skiff"
+                && why.is_some_and(|why| why.contains("can't say how a fenced command runs")),
+            "where work would go, placed as for its hold's fence: {placed}"
         );
         let refused = reader.ask(&json!({"Start": {}}));
         assert!(
@@ -291,6 +297,22 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
     let mut room = room(dir.path(), Some("\"fence\""));
     let kept = dir.path().join("placements");
     room.placements = Some(Arc::new(crate::placements::Log::at(kept.clone())));
+    // Every record the node holds of a kind no read of the cells lists,
+    // each of which its own socket gets by its key.
+    let listed = [
+        "builder", "formed", "machine", "receptor", "session", "team", "woven",
+    ];
+    let mut keys: Vec<String> = crate::daemon::Holds::kinds(&room)
+        .into_keys()
+        .filter(|kind| !listed.contains(&kind.as_str()))
+        .filter_map(|kind| crate::daemon::Holds::records(&room, &kind))
+        .flat_map(std::collections::BTreeMap::into_keys)
+        .collect();
+    assert!(!keys.is_empty(), "the node holds some");
+    let session = crate::daemon::Holds::records(&room, "session")
+        .and_then(|sessions| sessions.into_keys().next())
+        .expect("a session it holds");
+    keys.push(session.clone());
     // Each a line the node's own socket takes, so none is refused for
     // want of reading.
     let others = [
@@ -304,9 +326,9 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
     tokio::task::spawn_blocking(move || {
         let mut reader = reader;
         let placed = reader.ask(&json!({"Place": {"needs": [{"machine": "skiff"}]}}));
-        assert!(
-            placed["Ok"]["Placement"].is_object(),
-            "where work would go: {placed}"
+        assert_eq!(
+            placed["Ok"]["Placement"]["refused"]["misses"][0]["machine"], "skiff",
+            "where work would go, which is nowhere, as this node runs nothing: {placed}"
         );
         assert!(
             !kept.exists(),
@@ -350,8 +372,14 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
             watched["error"]["code"], "unknown-kind",
             "no other kind is watched: {watched}"
         );
-        let got = cells.ask(&json!({"id": 3, "ask": "get", "keys": ["message:1"]}));
-        assert_eq!(got["records"], json!([]), "nor got: {got}");
+        let got = cells.ask(&json!({"id": 3, "ask": "get", "keys": keys}));
+        let got: Vec<&Value> = got["records"]
+            .as_array()
+            .expect("what it got")
+            .iter()
+            .map(|record| &record["key"])
+            .collect();
+        assert_eq!(got, [&json!(session)], "nor got, as a session is");
         let health = cells.ask(&json!({"id": 4, "ask": "health"}));
         assert!(
             health["state"] == "answering" && health.get("sources").is_none(),
@@ -375,6 +403,18 @@ async fn a_hold_whose_session_has_run_strict_since_reads_as_a_strict_one() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = room(dir.path(), Some("\"fence\""));
         says_its_fence(&room, "01c3", Some(json!(word))).await;
+        reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+        // Said again, a strict word already there is not written again,
+        // so a fence left beside no record stays until one is (the
+        // council on what bounds the sweep).
+        let left = room.held.join("gone1.fenced");
+        fs::write(&left, "fence").expect("a fence left beside no record");
+        says_its_fence(&room, "01c6", Some(json!(word))).await;
+        assert!(left.exists(), "{word} said again wrote no fence");
+        // Nor does its start's word, where that reaches the node after
+        // (the owner's round on #778).
+        crate::hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence)
+            .expect("the fence it started in is said");
         reads_its_own_machine_alone(&room, "runs in the strict fence").await;
         // Nothing it says later loosens it (third council on #778).
         says_its_fence(&room, "01c4", Some(json!("fence"))).await;
@@ -641,15 +681,40 @@ async fn a_process_that_took_an_askers_number_reads_nothing_of_the_realm() {
 async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
+    let unread = "can't be read as this node's word alone";
+    let held = dir.path().join("held");
     let open = fs::Permissions::from_mode(0o777);
-    fs::set_permissions(dir.path().join("held"), open).expect("the folder is opened");
-    reads_its_own_machine_alone(&room, "may be changed by another account").await;
+    fs::set_permissions(&held, open).expect("the folder is opened");
+    reads_its_own_machine_alone(&room, unread).await;
     // Which folder and how is the node's to know (second council).
     let why = refused(&room, json!("Sessions")).await;
     let folder = dir.path().to_string_lossy().into_owned();
     assert!(
         !why.contains(&folder),
         "no path of the node's is told: {why}"
+    );
+    // The file is held to the same as it is opened to be read (the
+    // round on the change after #778): one another account may write,
+    // and a link to one that says a fence, are no word of the node's.
+    fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("the folder is shut");
+    let said = held.join("5e551011.fenced");
+    fs::set_permissions(&said, fs::Permissions::from_mode(0o620)).expect("the file is opened");
+    reads_its_own_machine_alone(&room, unread).await;
+    let elsewhere = dir.path().join("elsewhere");
+    fs::rename(&said, &elsewhere).expect("the file is moved");
+    fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o600)).expect("the file is shut");
+    std::os::unix::fs::symlink(&elsewhere, &said).expect("a link stands in its place");
+    reads_its_own_machine_alone(&room, unread).await;
+    // Put back as the node wrote it, it is the node's word again.
+    fs::rename(&elsewhere, &said).expect("the file is put back");
+    let mut reader = client_of(&room);
+    let read = tokio::task::spawn_blocking(move || reader.ask(&json!("Sessions")))
+        .await
+        .expect("the reader's run");
+    assert_eq!(
+        sessions_in(&read),
+        ["01a1", "01b2", "02f9"],
+        "the realm is read whole again: {read}"
     );
 }
 

@@ -3,16 +3,22 @@
 //! the last day and, while it is down, for how long, the sessions on
 //! each machine, the presences written in the last day that still say
 //! they run with their process gone, how long the node took to answer,
-//! what each link up has sent by the kind of frame, and all of them
+//! what each link up has sent by the kind of frame, how much of that
+//! this machine only passed on, how much went from one worker to
+//! another and the quests most of it was shared of, and all of them
 //! together, and, while this machine's node refuses its kit, why.
+//!
+//! Long because its tests, two thirds of it, each say a realm's links
+//! and what they kept, and read the line whole.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::facts::{Machine, Readiness};
-use crate::link::tally::{Count, Tally};
+use crate::link::tally::{self, Count, Shared, Tally};
 use crate::record::{Session, State};
 
 /// What one read of a node found.
@@ -57,7 +63,33 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// A link up says what it has sent since it began as `sent`, where it
 /// kept a tally, and the line says all those links' tallies summed as its
 /// own `sent`; a link down sends nothing, so what its last one sent is
-/// left out of both.
+/// left out of both. Each `sent` says, where there is any, what this
+/// machine only passed on as `passedOn`, and the [`QUESTS_SAID`] quests
+/// most was shared of as `quests`, the most first, each with what of it
+/// was passed on as its own `passedOn`, and the rest counted together as
+/// `otherQuests`. A share that names every quest an end shares is
+/// counted under no quest, so `quests` and `otherQuests` together fall
+/// short of the `Share` in `kinds` by those lines. A link names only
+/// the 64 quests most was shared of over it, so the line's figure for a
+/// quest is short by what any link that doesn't name it shared of it,
+/// which the line counts in its `otherQuests`. What is said as passed
+/// on is the least that was: a file a worker sent home is said as this
+/// machine's own from then on, whoever writes it after, since this
+/// machine puts a change of its own in the version of each. A link to
+/// a worker says as `betweenWorkers` what of its `sent` another worker
+/// wrote, none where it counted none: the sessions living on one, the
+/// messages said on one, and each file one ever changed, whoever wrote
+/// it last. That is about what a link between the workers themselves
+/// would take off this machine, counted apart from `passedOn`, and it
+/// errs both ways: a file a worker once changed counts each time it
+/// goes to another, this machine's own rewrites of it too, one a
+/// worker left for a gate never does, and nothing counts that went
+/// before this node heard the other machine was a worker, as after
+/// it restarts, so a figure compares with another only within one
+/// run of the node. A link to a peer leaves it out, machines made for
+/// the person among them. And a link still run by a build from before
+/// any of these was counted leaves it out until it is dialled again,
+/// so the sums are short by what it sent.
 #[must_use]
 pub fn line<Ended, Refused, Linked, Tallied>(
     read: &Read<'_>,
@@ -69,7 +101,7 @@ where
     Linked: Fn(&str) -> Option<i64>,
     Tallied: Fn(&str) -> Option<Tally>,
 {
-    let mut summed: BTreeMap<String, Count> = BTreeMap::new();
+    let mut summed = Tally::default();
     let mut links: Vec<Value> = read
         .machines
         .iter()
@@ -81,11 +113,8 @@ where
                     let mut link =
                         json!({"machine": machine.name, "state": "up", "ended24h": ended});
                     if let Some(tally) = (kept.tallied)(&machine.name) {
-                        for (kind, count) in &tally.kinds {
-                            let all = summed.entry(kind.clone()).or_default();
-                            *all = all.and(*count);
-                        }
-                        link["sent"] = sent(&tally.kinds, Some(tally.since));
+                        summed.add(&tally);
+                        link["sent"] = sent(&tally, Some(tally.since));
                     }
                     return link;
                 }
@@ -149,7 +178,7 @@ where
         "deadPresences": dead,
         "slowestAsk": u64::try_from(slowest).unwrap_or(u64::MAX),
     });
-    if !summed.is_empty() {
+    if !summed.kinds.is_empty() {
         line["sent"] = sent(&summed, None);
     }
     // A kit this machine's node refused stays off every path until the
@@ -167,14 +196,52 @@ where
     line
 }
 
-/// What `kinds` of frames went, each kind's frames and bytes and all of
-/// them together, and since when, in milliseconds since the epoch, where
-/// that is one link's.
-fn sent(kinds: &BTreeMap<String, Count>, since: Option<i64>) -> Value {
-    let whole = kinds
-        .values()
-        .fold(Count::default(), |all, one| all.and(*one));
-    let mut sent = json!({"frames": whole.frames, "bytes": whole.bytes, "kinds": kinds});
+/// How many quests a `sent` names: enough to say where a link's bytes
+/// went, in a line read daily.
+const QUESTS_SAID: usize = 10;
+
+/// What `tally` says went: each kind's frames and bytes and all of them
+/// together, what of them was only passed on, what of them went from
+/// one worker to another, the quests most was shared of, and since
+/// when, in milliseconds since the epoch, where that is one link's.
+fn sent(tally: &Tally, since: Option<i64>) -> Value {
+    let whole = tally.whole();
+    let mut sent = json!({"frames": whole.frames, "bytes": whole.bytes, "kinds": tally.kinds});
+    if !tally.passed.is_empty() {
+        let passed = tally::whole(&tally.passed);
+        sent["passedOn"] =
+            json!({"frames": passed.frames, "bytes": passed.bytes, "kinds": tally.passed});
+    }
+    if tally.worker || !tally.between.is_empty() {
+        let between = tally::whole(&tally.between);
+        sent["betweenWorkers"] =
+            json!({"frames": between.frames, "bytes": between.bytes, "kinds": tally.between});
+    }
+    // The most first, and of those that tie the first by name, so two
+    // reads of the same tallies say the same quests.
+    let mut quests: Vec<(&String, &Shared)> = tally.quests.iter().collect();
+    quests.sort_by_key(|(_, shared)| Reverse(shared.all.bytes));
+    let said = quests.len().min(QUESTS_SAID);
+    let (named, rest) = quests.split_at(said);
+    if !named.is_empty() {
+        sent["quests"] = named
+            .iter()
+            .map(|(quest, shared)| {
+                let Count { frames, bytes } = shared.all;
+                let mut said = json!({"quest": quest, "frames": frames, "bytes": bytes});
+                if shared.passed != Count::default() {
+                    said["passedOn"] = json!(shared.passed);
+                }
+                said
+            })
+            .collect();
+    }
+    let others = rest
+        .iter()
+        .fold(tally.others, |all, (_, shared)| all.and(shared.all));
+    if others != Count::default() {
+        sent["otherQuests"] = json!(others);
+    }
     if let Some(since) = since {
         sent["since"] = json!(since);
     }
@@ -475,6 +542,299 @@ mod tests {
             line["links"][2].get("sent").is_none(),
             "a link down says nothing sent: {line}"
         );
+    }
+
+    /// The `nth` of the quests the links below shared.
+    fn quest(nth: u64) -> String {
+        format!("QEST-20261117-{nth:06}")
+    }
+
+    /// What the link to `machine` kept: tern's passed some on and shared
+    /// eleven quests, as much of the first as of the second and all of
+    /// the last passed on, having dropped the names of others; osprey's
+    /// passed on all it sent, of the first of those quests; and any
+    /// other's neither passed on nor shared.
+    fn passing(machine: &str) -> Tally {
+        let kept = match machine {
+            "tern" => json!({
+                "since": 5,
+                "kinds": {
+                    "Share": {"frames": 13, "bytes": 9_000},
+                    "Presence": {"frames": 2, "bytes": 1_000},
+                },
+                "passed": {
+                    "Share": {"frames": 4, "bytes": 4_000},
+                    "Presence": {"frames": 1, "bytes": 400},
+                },
+                "quests": (1..=11)
+                    .map(|nth| {
+                        let mut shared = json!({"frames": 1, "bytes": nth.max(2) * 100});
+                        if nth == 11 {
+                            shared["passed"] = json!({"frames": 1, "bytes": 1_100});
+                        }
+                        (quest(nth), shared)
+                    })
+                    .collect::<serde_json::Map<_, _>>(),
+                "others": {"frames": 2, "bytes": 30},
+            }),
+            "osprey" => json!({
+                "since": 5,
+                "kinds": {"Share": {"frames": 1, "bytes": 5_000}},
+                "passed": {"Share": {"frames": 1, "bytes": 5_000}},
+                // The one quest tern's link leaves out of its ten.
+                "quests": {quest(2): {
+                    "frames": 1, "bytes": 5_000,
+                    "passed": {"frames": 1, "bytes": 5_000},
+                }},
+            }),
+            _ => json!({"since": 5, "kinds": {"Presence": {"frames": 1, "bytes": 300}}}),
+        };
+        serde_json::from_value(kept).expect("a tally reads")
+    }
+
+    #[test]
+    fn each_link_says_what_it_passed_on_and_the_quests_most_was_shared_of() {
+        // Proves health says, of what a link sent, how much this machine
+        // only passed on, by kind, and the ten quests most was shared of
+        // with the rest counted together, for each link and summed, so a
+        // read names the quest a link's bytes went on, and beside each
+        // quest what of it was passed on; of two quests as much was
+        // shared of, the first by name is the one named; a link that
+        // passed nothing on and shared nothing says neither.
+        let machines = [
+            machine("skiff", Readiness::Ready),
+            machine("tern", Readiness::Ready),
+            machine("osprey", Readiness::Ready),
+            machine("wren", Readiness::Ready),
+        ];
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        let line = line(
+            &read,
+            &Kept {
+                ended: |_: &str| 0,
+                refused: |_: &str| None,
+                linked: |_: &str| None,
+                tallied: |machine: &str| Some(passing(machine)),
+            },
+        );
+        // The nine quests most was shared of over tern's link, the most
+        // first, and the tenth, which ties the eleventh.
+        let mut most: Vec<Value> = (3..=11)
+            .rev()
+            .map(|nth| json!({"quest": quest(nth), "frames": 1, "bytes": nth * 100}))
+            .collect();
+        most[0]["passedOn"] = json!({"frames": 1, "bytes": 1_100});
+        let tenth = json!({"quest": quest(1), "frames": 1, "bytes": 200});
+        let tern = &line["links"][1]["sent"];
+        assert_eq!(
+            tern["passedOn"],
+            json!({
+                "frames": 5, "bytes": 4_400,
+                "kinds": {
+                    "Presence": {"frames": 1, "bytes": 400},
+                    "Share": {"frames": 4, "bytes": 4_000},
+                },
+            }),
+            "tern's link says what it passed on, by kind: {line}"
+        );
+        assert_eq!(
+            tern["quests"],
+            Value::Array(most.iter().cloned().chain([tenth]).collect()),
+            "the ten quests most was shared of, the most first, with what of each \
+             was passed on: {line}"
+        );
+        assert_eq!(
+            tern["otherQuests"],
+            json!({"frames": 3, "bytes": 230}),
+            "the eleventh is counted with those the link no longer names: {line}"
+        );
+        let wren = &line["links"][2]["sent"];
+        assert_eq!(wren["frames"], 1, "{line}");
+        assert!(
+            ["passedOn", "quests", "otherQuests"]
+                .iter()
+                .all(|key| wren.get(key).is_none()),
+            "a link that passed nothing on and shared nothing says neither: {line}"
+        );
+        assert_eq!(
+            line["sent"]["passedOn"],
+            json!({
+                "frames": 6, "bytes": 9_400,
+                "kinds": {
+                    "Presence": {"frames": 1, "bytes": 400},
+                    "Share": {"frames": 5, "bytes": 9_000},
+                },
+            }),
+            "the line sums what the links passed on: {line}"
+        );
+        let mut summed = vec![json!({
+            "quest": quest(2), "frames": 2, "bytes": 5_200,
+            "passedOn": {"frames": 1, "bytes": 5_000},
+        })];
+        summed.extend(most);
+        assert_eq!(
+            line["sent"]["quests"],
+            Value::Array(summed),
+            "the line sums each quest over the links before it takes the ten, so the \
+             quest tern's link left out of its ten is whole here and tern's tenth gives \
+             way to it: {line}"
+        );
+        assert_eq!(
+            line["sent"]["otherQuests"],
+            json!({"frames": 3, "bytes": 230}),
+            "and counts the rest together: {line}"
+        );
+    }
+
+    // On 5 December 2026 the person asked why a home machine's line
+    // still carried what two rooms said to each other, and no figure
+    // said how much of it that was: what a link passed on told nothing
+    // of where it went.
+    #[test]
+    fn a_link_says_what_it_sent_between_workers() {
+        let machines = [
+            machine("skiff", Readiness::Ready),
+            machine("kestrel", Readiness::Ready),
+            machine("wren", Readiness::Ready),
+            machine("osprey", Readiness::Ready),
+            machine("tern", Readiness::Ready),
+        ];
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        // Kestrel, wren and osprey are workers, and osprey was sent
+        // nothing another worker wrote; tern is a peer, or a link whose
+        // tally an earlier build kept, which says nothing of workers.
+        let kept = |machine: &str| -> Tally {
+            let mut tally = json!({
+                "since": 5,
+                "kinds": {
+                    "Presence": {"frames": 3, "bytes": 900},
+                    "Share": {"frames": 2, "bytes": 8_000},
+                },
+            });
+            match machine {
+                "kestrel" => {
+                    tally["between"] = json!({
+                        "Presence": {"frames": 2, "bytes": 600},
+                        "Share": {"frames": 1, "bytes": 4_000},
+                    });
+                }
+                "wren" => {
+                    tally["between"] = json!({"Presence": {"frames": 1, "bytes": 300}});
+                }
+                _ => {}
+            }
+            if machine != "tern" {
+                tally["worker"] = json!(true);
+            }
+            serde_json::from_value(tally).expect("a tally")
+        };
+        let line = line(
+            &read,
+            &Kept {
+                ended: |_: &str| 0,
+                refused: |_: &str| None,
+                linked: |_: &str| None,
+                tallied: |machine: &str| Some(kept(machine)),
+            },
+        );
+        let named: Vec<&str> = line["links"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|link| link["machine"].as_str())
+            .collect();
+        assert_eq!(
+            named,
+            ["kestrel", "osprey", "tern", "wren"],
+            "links by name"
+        );
+        assert_eq!(
+            line["links"][0]["sent"]["betweenWorkers"],
+            json!({
+                "frames": 3, "bytes": 4_600,
+                "kinds": {
+                    "Presence": {"frames": 2, "bytes": 600},
+                    "Share": {"frames": 1, "bytes": 4_000},
+                },
+            }),
+            "kestrel's link says what it sent on from another worker, by kind: {line}"
+        );
+        assert_eq!(
+            line["links"][1]["sent"]["betweenWorkers"],
+            json!({"frames": 0, "bytes": 0, "kinds": {}}),
+            "a worker's link that counted nothing of another worker's says none: {line}"
+        );
+        assert_eq!(
+            line["links"][2]["sent"].get("betweenWorkers"),
+            None,
+            "and a link that never counted it, a peer's or an earlier build's, leaves \
+             it out: {line}"
+        );
+        assert_eq!(
+            line["sent"]["betweenWorkers"],
+            json!({
+                "frames": 4, "bytes": 4_900,
+                "kinds": {
+                    "Presence": {"frames": 3, "bytes": 900},
+                    "Share": {"frames": 1, "bytes": 4_000},
+                },
+            }),
+            "the line sums what the links sent between workers: {line}"
+        );
+    }
+
+    // Round judge-20261205T045916367-000050 (F1): nothing read the
+    // line's own sum where a worker's link had counted none.
+    #[test]
+    fn a_line_sums_a_workers_link_that_counted_nothing_between_workers_as_none() {
+        let machines = ["skiff", "osprey", "tern"].map(|name| machine(name, Readiness::Ready));
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        let kept = |worker: bool| -> Tally {
+            let shares = json!({"Share": {"frames": 2, "bytes": 8_000}});
+            serde_json::from_value(json!({"since": 5, "kinds": shares, "worker": worker}))
+                .expect("a tally")
+        };
+        // What the line sums as sent between workers where `workers`
+        // are the links whose far end is one.
+        let summed = |workers: &[&str]| {
+            let line = line(
+                &read,
+                &Kept {
+                    ended: |_: &str| 0,
+                    refused: |_: &str| None,
+                    linked: |_: &str| None,
+                    tallied: |machine: &str| Some(kept(workers.contains(&machine))),
+                },
+            );
+            line["sent"].get("betweenWorkers").cloned()
+        };
+        assert_eq!(
+            summed(&["osprey"]),
+            Some(json!({"frames": 0, "bytes": 0, "kinds": {}})),
+            "a worker's link that counted none and a peer's sum to none counted"
+        );
+        assert_eq!(summed(&[]), None, "and peers' links alone to nothing said");
     }
 
     #[test]

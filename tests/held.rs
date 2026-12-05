@@ -49,6 +49,11 @@ fn holder(home: &Path, program: &str) -> Running {
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
+        // Nothing of the session the tests run in: its agents' runtime
+        // folder is read ahead of the one set here, and its node's
+        // worker socket would be asked where no node is here.
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .args([
             "--realm", "harbour", "holder", "--id", "ending1", "--folder",
         ])
@@ -85,9 +90,26 @@ fn sees(window: &mut UnixStream, wanted: &str) {
     }
 }
 
+/// A temporary home short enough for the sockets kept under it. A
+/// socket's path holds a hundred bytes or so, and the temporary folder
+/// of a session a node holds, named for its quest, with a shell's own
+/// below it, leaves too few of them, so a home there is made in `/tmp`
+/// instead.
+fn short_home() -> tempfile::TempDir {
+    /// The longest temporary folder a home is still made under. The
+    /// sockets here lie some 48 bytes below their home, and a path
+    /// holds 104 on a Mac, so one longer leaves them little to spare.
+    const ROOMY: usize = 50;
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= ROOMY)
+        .unwrap_or_else(|| "/tmp".into());
+    tempfile::tempdir_in(&within)
+        .unwrap_or_else(|error| panic!("no temporary home in {}: {error}", within.display()))
+}
+
 #[test]
 fn a_holder_told_to_end_with_a_window_joined_ends_as_its_program_does() {
-    let home = tempfile::tempdir().expect("a temporary home");
+    let home = short_home();
     // It ends the moment it's told, as a program with nothing left to save
     // does, saying so as its last words, once it has shown a key typed in
     // the window, so the window is known to be joined.
@@ -177,7 +199,7 @@ fn hangups_reach_the_shell() -> bool {
 /// back the room on the screen).
 #[test]
 fn a_holder_outlives_the_hangup_of_the_terminal_it_was_started_from() {
-    let home = tempfile::tempdir().expect("a temporary home");
+    let home = short_home();
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -190,6 +212,8 @@ fn a_holder_outlives_the_hangup_of_the_terminal_it_was_started_from() {
         .env("HOME", home.path())
         .env("XDG_RUNTIME_DIR", home.path().join("r"))
         .env("XDG_STATE_HOME", home.path().join("s"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .args([
             "-c",
             "\"$0\" --realm harbour holder --id hangup1 --folder \"$1\" -- sh -c \
@@ -293,6 +317,8 @@ fn held_exactly(home: &Path, folder: &Path, program: &str) -> Command {
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .args([
             "--realm",
             "harbour",
@@ -314,7 +340,7 @@ fn held_exactly(home: &Path, folder: &Path, program: &str) -> Command {
 // rather than followed (ISXEG8, a sprout's third must).
 #[test]
 fn a_holder_told_to_start_exactly_refuses_a_folder_that_leads_elsewhere() {
-    let home = tempfile::tempdir().expect("a temporary home");
+    let home = short_home();
     let home = fs::canonicalize(home.path()).expect("the home is there");
     let elsewhere = home.join("elsewhere");
     fs::create_dir(&elsewhere).expect("another's tree");
@@ -377,6 +403,8 @@ fn mycelium_in(home: &Path, args: &[&str]) -> std::process::Output {
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .args(["--realm", "harbour"])
         .args(args)
         .stdin(Stdio::null())
@@ -394,7 +422,7 @@ fn mycelium_in(home: &Path, args: &[&str]) -> std::process::Output {
 // log of the node that started it.
 #[test]
 fn a_start_answers_as_its_holder_holds_and_never_waits_on_its_program() {
-    let home = tempfile::tempdir().expect("a temporary home");
+    let home = short_home();
     let folder = home.path().to_string_lossy().into_owned();
     let began = Instant::now();
     let started = mycelium_in(
@@ -417,16 +445,21 @@ fn a_start_answers_as_its_holder_holds_and_never_waits_on_its_program() {
         "it answers its id before its program has ended: {}",
         String::from_utf8_lossy(&started.stderr)
     );
-    // How it ended is kept with the hold, where an attach reads it.
+    // How it ended is kept with the hold, where an attach reads it. Its
+    // holder keeps it as its program ends and again once its last words
+    // are read (the council on this change, F3, F8, F16), so the one
+    // waited for is the one holding them.
     let kept = home.path().join("r/mycelium/harbour.held");
-    let ended = (0..100).find_map(|_| {
+    let mut last = None;
+    let whole = (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(100));
-        mycelium::hold::outcome::read(&kept, &id).ok().flatten()
+        last = Some(mycelium::hold::outcome::read(&kept, &id));
+        matches!(&last, Some(Ok(Some(ended))) if ended.how() == "exited 64"
+            && ended.tail.last().map(String::as_str) == Some("refused at the bar"))
     });
-    let ended = ended.unwrap_or_else(|| panic!("its end is kept, {:?} on", began.elapsed()));
-    assert_eq!(
-        (ended.how().as_str(), ended.tail.last().map(String::as_str)),
-        ("exited 64", Some("refused at the bar")),
-        "how it ended, and its last words, are kept with the hold"
+    assert!(
+        whole,
+        "how it ended, and its last words, are kept with the hold, {:?} on: {last:?}",
+        began.elapsed()
     );
 }
