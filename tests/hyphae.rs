@@ -1,17 +1,36 @@
 //! `mycelium hyphae` as its own process: the quests a node holds listed,
 //! one shown and one document of it read, asked of the node's own socket
 //! on a machine and of the worker socket a room's session was told, each
-//! printed as JSON just as the node answered it.
+//! printed as JSON just as the node answered it. Stand-ins answer most
+//! of it, as the node's own tests say a node does, and one test asks a
+//! node the command itself starts, so the two can't drift apart unseen.
 
+use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
+use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+mod process;
 mod room;
+
+/// How long a node has to start, and then to have looked at its store.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// A node that is stopped once the test is done with it, however it ends.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 /// A quest two documents are listed of.
 const KESTRL: &str = "QEST-20261116-KESTRL";
@@ -389,4 +408,102 @@ fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
         json!({"record": kestrl(), "document": {"Kept": "Home"}}),
         "and its answer is printed unchanged"
     );
+}
+
+/// What `mycelium hyphae` and `words` printed, asked of the node whose
+/// folders are under `home`, and whether it succeeded.
+fn of_its_node(home: &Path, words: &[&str]) -> (bool, String) {
+    let mut args = vec!["hyphae"];
+    args.extend(words);
+    let ran = process::mycelium(home, &args)
+        .output()
+        .expect("mycelium runs");
+    let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
+    (ran.status.success(), printed)
+}
+
+// The stand-ins answer as this repository's tests of a node say one
+// does. Asked of a node itself, the word reads its store's quest
+// through it: the record the node indexed and the document it sends.
+#[test]
+fn a_node_the_command_starts_answers_the_word_itself() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let quest = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(KESTRL);
+    fs::create_dir_all(quest.join("plans")).expect("the quest's folders are made");
+    let readme = "---\nstatus: active\npriority: driving\n---\n\n# Kestrels Hover\n";
+    fs::write(quest.join("README.md"), readme).expect("its README is written");
+    fs::write(quest.join(PLAN), "# Hovers\n\nInto the wind.\n").expect("its plan is written");
+    let _node = Running(
+        process::mycelium(home, &["node", "--machine", "kestrel"])
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    );
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    process::made(&home.join("r"), &socket, PATIENCE);
+
+    // The node looks at its store as it is first asked, so it is asked
+    // until that look has ended.
+    let deadline = Instant::now() + PATIENCE;
+    let page = loop {
+        let (listed, printed) = of_its_node(home, &["list", "-o", "json"]);
+        let page = if listed { line(&printed) } else { Value::Null };
+        if page["records"]
+            .as_array()
+            .is_some_and(|held| !held.is_empty())
+        {
+            break page;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the node never listed its quest: {printed}"
+        );
+        std::thread::sleep(Duration::from_millis(250));
+    };
+    let record = &page["records"][0];
+    assert_eq!(
+        (&page["more"], page["records"].as_array().map(Vec::len)),
+        (&json!(0), Some(1)),
+        "one page of the one quest: {page}"
+    );
+    assert_eq!(
+        json!([
+            record["id"],
+            record["title"],
+            record["status"],
+            record["priority"]
+        ]),
+        json!([KESTRL, "Kestrels Hover", "active", "driving"]),
+        "the record as the node indexed it: {record}"
+    );
+    let names: Vec<&Value> = record["documents"]
+        .as_array()
+        .map(|documents| documents.iter().map(|named| &named["name"]).collect())
+        .unwrap_or_default();
+    assert_eq!(names, ["README.md", PLAN], "each document it names");
+
+    let (shown, printed) = of_its_node(home, &["show", KESTRL, "-o", "json"]);
+    assert!(shown, "the node shows its quest");
+    let answer = line(&printed);
+    assert_eq!(
+        (&answer["record"]["id"], answer.get("document")),
+        (&json!(KESTRL), None),
+        "its record, and no document where none was asked: {answer}"
+    );
+
+    let (read, printed) = of_its_node(home, &["show", KESTRL, PLAN]);
+    assert!(read, "the node sends its plan");
+    assert_eq!(printed, "# Hovers\n\nInto the wind.\n", "whole");
+
+    let (held, printed) = of_its_node(home, &["show", OSPREY]);
+    assert!(!held, "a quest the node doesn't hold fails");
+    assert_eq!(printed, "", "and prints nothing");
 }
