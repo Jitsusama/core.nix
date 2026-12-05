@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::super::{Documents, sent};
+use super::super::{Documents, Sent, sent};
 use super::{KESTRL, PLAN, hovering, write};
 use crate::node::hyphae::Hyphae;
 
@@ -56,7 +56,7 @@ fn a_quests_record_is_answered_alone_where_no_document_is_named() {
     // asking for its document: the record is no word of what is there.
     let alone = |store: &std::path::Path| {
         sent(store, Some(got.record.clone()), KESTRL, None)
-            .map(|sent| sent.answer())
+            .map(Sent::answer)
             .map_err(|missing| missing.said())
     };
     assert_eq!(
