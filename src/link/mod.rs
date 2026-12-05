@@ -22231,14 +22231,78 @@ mod tests {
         let _linked_again = linked();
         let again = line(&skiff, "TIDE000", "GULL01", 2);
         until(&kestrel, |store| store.message(&again).is_some()).await;
+        // The last of them, told by the link before and with no place
+        // in this one, ends at kestrel once skiff hears it is a worker,
+        // which may be after a line has crossed.
         let mut told = tides[..most - 1].to_vec();
         told.insert(0, "aaa000".to_owned());
-        assert_eq!(
-            living_on(&kestrel, "skiff"),
-            told,
-            "{}, told by the link before and with no place in this one, ended at kestrel",
-            tides[most - 1]
-        );
+        until(&kestrel, |store| living_on(store, "skiff") == told).await;
+    }
+
+    // Our council's round on the count (000036, 5 December 2026): a
+    // link made again holds to the count while the other end has yet
+    // to say its machine, and said ended each session past it that the
+    // link never told. A lasting machine that kept them through the
+    // drop let each go, and its leases, until it was told them anew.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_ends_no_session_at_an_end_yet_to_say_its_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let most = stubs::MOST_FROM;
+        let skiff = Memory::default();
+        let lane = |tide: &str| json!({"session": tide, "addresses": [], "groups": []});
+        for n in 0..most + 3 {
+            let tide = format!("tide{n:03}");
+            skiff.start_here(&tide, lane(&tide), true);
+        }
+        let ended = |heard: &[Frame]| -> Vec<String> {
+            let ended = heard.iter().filter_map(|frame| match frame {
+                Frame::Ended { session } => Some(session.clone()),
+                _ => None,
+            });
+            ended.collect()
+        };
+        // Each leg ends here the last session that waits, so the second
+        // opens with one fewer.
+        for (name, worker, gone) in [("lasting", false, "tide066"), ("worker", true, "tide065")] {
+            let kept = dir.path().join(name);
+            let (near, far) = tokio::io::duplex(1 << 20);
+            let _skiff_end =
+                declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            let mut lines = BufReader::new(far_reading).lines();
+            // tern, as any end a link is made with again, names no
+            // session skiff told it on this link.
+            says(&mut far_writing, &tern_opens_taking(true)).await;
+            let told = Cell::new(0);
+            let telling = |upto: usize| {
+                let told = &told;
+                move |frame: &Frame| {
+                    told.set(told.get() + usize::from(matches!(frame, Frame::Presence { .. })));
+                    told.get() == upto
+                }
+            };
+            let mut heard = heard_until(&mut lines, telling(most)).await;
+            assert_eq!(
+                ended(&heard),
+                [""; 0],
+                "a session was said ended to an end yet to say its machine"
+            );
+            // One that ends here as it waits is said ended at once: its
+            // end is true whatever the other end turns out to be.
+            skiff.start_here(gone, lane(gone), false);
+            let ends = |session: &'static str| move |frame: &Frame| matches!(frame, Frame::Ended { session: said } if said == session);
+            heard.extend(heard_until(&mut lines, ends(gone)).await);
+            says(&mut far_writing, &[tern_declaring(Some(declares(worker)))]).await;
+            if worker {
+                // Heard to be a worker, it is told the end of the other.
+                heard.extend(heard_until(&mut lines, ends("tide064")).await);
+                assert_eq!(ended(&heard), ["tide065", "tide064"]);
+            } else {
+                // A lasting machine is told the rest, and no other end.
+                heard.extend(heard_until(&mut lines, telling(most + 2)).await);
+                assert_eq!(ended(&heard), ["tide066"], "a lasting machine heard an end");
+            }
+        }
     }
 
     /// What skiff answers each of `asks`, the asks numbered so that the
