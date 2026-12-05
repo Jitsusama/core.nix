@@ -8,10 +8,12 @@
 //! A room's lanes run unfenced, so what the other end may read is
 //! judged by this machine's own marks of what it gave that end, never
 //! by the id it asks with alone ([`reaches`]): a quest it was given
-//! that is shared still, and one under such a quest. Nothing above a
-//! quest is answered yet: a quest's parent is its README's word, and
-//! the store keeps no record of whose word a README is, so a worker
-//! that once wrote one could name any quest above it. Any quest of
+//! that is shared still, and one under such a quest, so far as this
+//! machine knows no README between them to be a worker's word. Nothing
+//! above a quest is answered yet: a quest's parent is its README's
+//! word, and the store keeps no lasting record of whose word a README
+//! is, so a worker that once wrote one could name any quest above it.
+//! Any quest of
 //! the realm is a wider reach still, a rule to loosen by its own
 //! ruling and not where this one ends.
 //!
@@ -31,7 +33,7 @@ use tokio::time::Instant;
 use crate::client::Client;
 use crate::forage;
 use crate::share::exchange::Places;
-use crate::share::ledger::is_quest;
+use crate::share::ledger::{Ledger, is_quest};
 use crate::wire::{Document, Kept, Reply, Request, Response};
 
 /// How many quests a link answers at once. A turn is held from the ask
@@ -387,29 +389,44 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 /// own marks in `places`:
 ///
 /// - a quest it was given ([`Places::given`]) that this machine shares
-///   still, so one a person stopped sharing is answered nothing,
-///   whatever mark stands;
+///   still in its own right: one a person stopped sharing is answered
+///   nothing, whatever mark stands and whatever is shared under it,
+///   and nor is one whose ledger is kept for its README alone, as the
+///   quest above another ([`Ledger::above`]);
 /// - one under such a quest that no worker began ([`Places::begun`]),
 ///   as the READMEs here name each one's parent ([`Places::above`]).
 ///   A quest a worker began is here by that worker's word alone, so it
-///   anchors nothing under it. The walk up reads no README that may be
-///   a worker's word: none of a quest `other` was given, which it may
-///   write, none of a quest any worker began, and none of a quest a
-///   person stopped sharing here.
+///   anchors nothing under it. The walk up reads no README this
+///   machine knows may be a worker's word: none of a quest `other` was
+///   given, which it may write, none of a quest any worker began, none
+///   its quest's ledger says a worker wrote ([`Ledger::written`]), and
+///   none of a quest a person stopped sharing here.
 ///
 /// Nothing above a quest is reached: its parent is its README's word,
-/// and nothing here says whose word a README is. An id that is no
-/// quest's reaches nothing, and is never looked for.
+/// and nothing here says for good whose word a README is. What a
+/// ledger says of a worker's writing ends with the ledger, and a quest
+/// a worker began through another machine has no mark here, so a
+/// README of either kind is walked as the person's: that is what
+/// keeps the quests above unanswered. A ledger that can't be read
+/// reaches nothing. An id that is no quest's reaches nothing, and is
+/// never looked for.
 pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
     if !is_quest(quest) {
         return false;
     }
     let ledgers = places.ledgers();
-    let given = |id: &str| places.given(other, id) && ledgers.shares(id);
+    let stands = |id: &str, right: fn(&Ledger) -> bool| {
+        !ledgers.unshared(id) && ledgers.look(id).is_ok_and(|ledger| right(&ledger))
+    };
+    let given = |id: &str| {
+        places.given(other, id) && ledgers.shares(id) && stands(id, |ledger| !ledger.above)
+    };
     if given(quest) {
         return true;
     }
-    let walked = |id: &str| !places.given(other, id) && !places.begun(id) && !ledgers.unshared(id);
+    let walked = |id: &str| {
+        !places.given(other, id) && !places.begun(id) && stands(id, |ledger| !wrote_readme(ledger))
+    };
     if !walked(quest) {
         return false;
     }
@@ -422,6 +439,12 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
         }
     }
     false
+}
+
+/// Whether `ledger` says a worker wrote its quest's README, which is
+/// then that worker's word, the parent it names with it.
+fn wrote_readme(ledger: &Ledger) -> bool {
+    (ledger.written.values()).any(|written| written.contains_key("README.md"))
 }
 
 #[cfg(test)]

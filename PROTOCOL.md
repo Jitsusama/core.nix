@@ -817,16 +817,26 @@ same code, each line a JSON value:
     didn't make it and has yet to say what its machine declares.
     And it answers only for a quest this end reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest
-    it was given that is shared still, and one under such a quest
-    that no worker began, as the READMEs there name each one's
-    parent. A quest a person stopped sharing is answered nothing,
-    whatever mark stands, and nor is what hangs under it. The walk up
-    from a quest reads no README that may be a worker's word: none of
-    a quest this end was given, and none of a quest any worker began.
-    Nothing above a quest is answered yet: a parent is a README's
-    word, the store keeps no record of whose word a README is, and a
-    worker that once wrote one could name any quest above it. The
-    quests above come back once the store keeps that record.
+    it was given that is shared still in its own right, and one under
+    such a quest that no worker began, as the READMEs there name each
+    one's parent. A quest a person stopped sharing is answered
+    nothing, whatever mark stands and whatever is shared under it,
+    and nor is what hangs under it; one shared for its README alone,
+    as the quest above another, is none shared in its own right. The
+    walk up from a quest reads no README the answering machine knows
+    may be a worker's word: none of a quest this end was given, none
+    of a quest any worker began, and none its quest's ledger says a
+    worker wrote, so a quest under this end's that another worker
+    writes is answered until that worker writes its README, and not
+    after. Nothing above a quest is answered yet: a parent is a
+    README's word, the store keeps no lasting record of whose word a
+    README is, and a worker that once wrote one could name any quest
+    above it. What a ledger says a worker wrote ends with the ledger,
+    and a quest a worker began through another machine carries no
+    mark, so such a README is read as the person's: where it names
+    this end's quest above its own, its quest and what hangs under
+    that are answered, and nothing more. The quests above come back
+    once the store keeps that record.
     Any other quest, held there or not, is refused in one line that
     names no quest, the same for one held and one not, and says to
     ask for a share of it, and the answering machine's node never
