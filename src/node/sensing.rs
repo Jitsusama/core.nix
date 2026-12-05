@@ -931,7 +931,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if sensing(&sessions, &self.machine).is_empty() {
             return Ok(BTreeMap::new());
         }
-        if *open == Open::shut() {
+        if open.opens_nothing() {
             return Ok(shut(&sessions, &self.machine));
         }
         let claims: Vec<asker::Claim> = standing

@@ -144,6 +144,13 @@ impl Open {
             .any(|(strictest, open)| fence <= *strictest && open.holds(unit))
     }
 
+    /// Whether the table opens no unit, whatever sources it says: a
+    /// source said opens nothing, so every sense under it is shut.
+    #[must_use]
+    pub fn opens_nothing(&self) -> bool {
+        self.units.is_empty()
+    }
+
     /// The sources the table says beside the node's own, none where
     /// it wasn't taken.
     #[must_use]
