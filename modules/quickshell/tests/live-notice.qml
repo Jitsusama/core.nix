@@ -68,6 +68,43 @@ QtObject {
             Expect.same("no notice says nothing and offers nothing", [LiveNotice.none.summary,
                 LiveNotice.none.actions.length, LiveNotice.none.urgency,
                 LiveNotice.none.from.name, LiveNotice.none.words.styled], ["", 0, 1, "", ""]);
+
+            // A notice seen is the same record but for a field no card
+            // reads, so the one open is kept, and one said anew is taken.
+            const again = LiveNotice.of(Object.assign({}, record, { missed: false }), ask,
+                given("tok"), card);
+            const reworded = LiveNotice.of(Object.assign({}, record, { summary: "Bo" }), ask,
+                given("tok"), card);
+            Expect.same("one saying the same is the one held, one saying more is the new",
+                [LiveNotice.kept(slack, again) === slack,
+                    LiveNotice.kept(slack, reworded) === reworded,
+                    LiveNotice.kept(undefined, again) === again], [true, true, true]);
+            // Each a card or an act reads: an action's id under the same
+            // words, a hint a card is found by, a reply, how it stands.
+            const moved = [
+                [{ actions: [{ id: "open", text: "Open" }, record.actions[1]] }, card],
+                [{ hints: { "x-waiting": "todo:2" } }, card], [{ reply: "Answer Ana" }, card],
+                [{ urgency: "normal" }, card], [{ picture: "file:///bo.png" }, card],
+                [{}, Object.assign({}, card, { said: "answered" })],
+                [{}, Object.assign({}, card, { words: { plain: "hi", styled: "hi", links: [] } })]
+            ].map(([fields, shown]) => LiveNotice.of(Object.assign({}, record, fields), ask,
+                given("tok"), shown));
+            Expect.same("one differing in anything a card or an act reads is the new",
+                moved.map(now => LiveNotice.kept(slack, now) === now),
+                moved.map(() => true));
+            Expect.same("sets and lists are the same only with the same under each place",
+                [LiveNotice.same({ 7: slack }, { 7: slack }),
+                    LiveNotice.same({ 7: slack }, { 7: again }),
+                    LiveNotice.same({ 7: slack }, { 7: slack, 8: plain }),
+                    LiveNotice.same({ 7: slack, 8: plain }, { 7: slack }),
+                    LiveNotice.same([slack, plain], [slack, plain]),
+                    LiveNotice.same([slack, plain], [plain, slack]),
+                    LiveNotice.same({}, {}),
+                    // One closed and the next opened by one line, as a
+                    // conversation folded is, and one resting for another.
+                    LiveNotice.same({ 7: slack }, { 8: slack }),
+                    LiveNotice.same({ 7: true }, { 8: true })],
+                [true, false, false, false, true, false, true, false, false]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);
