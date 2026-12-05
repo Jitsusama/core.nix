@@ -482,13 +482,19 @@ or launchd, and [`home.nix`][2] the account's.
   gone answers as not frozen. A writer systemd won't say is frozen or
   not stays frozen, room or not, told of once for each reason and
   asked again a minute on, as letting it go might leave it frozen for
-  good. Once two go unanswered in a step, each writer after them is
-  put off without waiting it out again, told of once while it stays
-  frozen, and asked half a minute on, on its own. A writer put off at
-  its last turn is asked whatever else goes unanswered, so no count of
-  units that never answer, nor a step come late, can hold it for good;
-  one alone may be a connection gone stale, or an error of its own
-  unit's, so it holds back no other. One whose thaw is refused while
+  good. Once two asks go unanswered in a step, each writer after them
+  is put off without waiting it out again, and is owed its ask half a
+  minute on; one ask unanswered alone may be a connection gone stale,
+  or an error of its own unit's, so it holds back no other. Each step
+  asks the two owed longest whatever else goes unanswered, and puts
+  the rest owed off again, keeping when each was first put off, so a
+  step waits out four asks at most, and no count of units that never
+  answer, nor a step come late, can hold a writer for good: each put
+  off since is served after it. A writer put off is told of once,
+  naming the two, until at most one frozen writer's ask is left
+  unanswered, as one unit's own error isn't the manager's. With room
+  each ask is a thaw too, refused before the manager is asked, so a
+  step waits out eight calls at most. One whose thaw is refused while
   systemd calls it frozen is tried a step on, and after a second
   refusal a minute on, not at every step; one systemd no longer has,
   or calls running, is let go, though its thaw was refused.
