@@ -390,6 +390,55 @@ mod tests {
         assert!(worker.use_for(&json!({"to": ["@CIJMZQ"], "re": "asked"}), answers));
     }
 
+    // The owner's ruling with #891's go: a worker's session may list
+    // no peer's own group, so none was ever named over a worker's link
+    // and a word sent to one, known nowhere as a group, went to every
+    // worker there is, as a word to a peer no presence names did until
+    // it was held back. It is that peer's address spelled another way.
+    #[test]
+    fn a_peers_own_group_goes_for_a_worker_only_where_its_address_would() {
+        let none = |_: &str| None;
+        let to = |target: &str| json!({"to": [target]});
+        let worker = lives_as(true);
+
+        // Where a session of the worker's is that peer, however the
+        // group is spelled, and one under it too.
+        for there in ["#peer/20ksi7", "#Peer.20KSI7", "#peer/20ksi7/notes"] {
+            assert!(worker.use_for(&to(there), none), "{there}");
+        }
+        // Not where the peer lives elsewhere, nor where no presence
+        // names it and no session of the worker's says it is that peer.
+        for elsewhere in [
+            "#peer/16v6f4",
+            "#PEER.16V6F4",
+            "#peer/16v6f4/notes",
+            "#peer/cijmzq",
+            "#peer.cijmzq.notes",
+        ] {
+            assert!(!worker.use_for(&to(elsewhere), none), "{elsewhere}");
+        }
+        // A session the worker sent that says the address is reached
+        // by the group as it is by the address, whatever was kept of it.
+        let said = [Reached::said("lane-1", &json!({"addresses": ["cijmzq"]}))];
+        let heard = lives_as(true).hearing(&said);
+        assert!(heard.use_for(&to("#peer/cijmzq"), none));
+        assert!(heard.use_for(&to("#peer/lane-1"), none), "its own id");
+        assert!(!heard.use_for(&to("#peer/16v6f4"), none), "known elsewhere");
+        // It answers a message from there, as a word to an address may.
+        let answers = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
+        let answer = json!({"to": ["#peer/cijmzq"], "re": "asked"});
+        assert!(worker.use_for(&answer, answers));
+
+        // The group of every peer, named alone, is no one peer's: it
+        // goes as a group known nowhere does. So does a word that names
+        // no peer after it.
+        for every in ["#peer", "#peer/", "#peer//notes"] {
+            assert!(worker.use_for(&to(every), none), "{every}");
+        }
+        // Another link may pass it on, so there it goes as any group.
+        assert!(lives_as(false).use_for(&to("#peer/cijmzq"), none));
+    }
+
     #[test]
     fn what_a_session_says_it_is_reached_by_is_what_its_presence_is_judged_by() {
         // Proves a session's word counts for its own id, the address
@@ -610,10 +659,12 @@ mod tests {
             // it still, as it was by its letters.
             ("#a.b/c d", "#a.b", "#a.b", true),
             ("#a.b/caf\u{e9}", "#a/b", "#A.B", true),
-            // A peer's own spelled as a group is matched as any is.
-            ("#peer.abc", "#peer/abc", "#Peer/ABC", true),
+            // A peer's own spelled as a group is no session's to list
+            // over a worker's link, so listing it there brings none of
+            // it, and it is held back where its peer lists it elsewhere.
+            ("#peer.abc", "#peer/abc", "#Peer/ABC", false),
             ("#harness", "#peer.abc", "#peer/abc", false),
-            ("#peer.abc/x", "#peer/abc", "#peer.abc", true),
+            ("#peer.abc/x", "#peer/abc", "#peer.abc", false),
             // An address listed as a group is under no group.
             ("@a.b", "#peer/a/b", "#peer/a", false),
             // A quest named down another's chain, dotted.
