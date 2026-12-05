@@ -126,6 +126,34 @@ pub enum Change {
     Rescan,
 }
 
+/// The leases of each session that another machine can weigh, by session.
+pub type Carried = BTreeMap<String, Vec<Value>>;
+
+/// What `holdings` say each of this machine's sessions holds that another
+/// machine can weigh, in the order they are kept, a hand's among its
+/// session's.
+#[must_use]
+pub fn carried_in(holdings: &[Value]) -> Carried {
+    let mut carried = Carried::new();
+    for holding in holdings {
+        let Some(session) = holding
+            .get("handOf")
+            .or_else(|| holding.get("session"))
+            .and_then(Value::as_str)
+        else {
+            continue;
+        };
+        let leases = crate::mesh::carried_leases(std::slice::from_ref(holding), session);
+        if !leases.is_empty() {
+            carried
+                .entry(session.to_owned())
+                .or_default()
+                .extend(leases);
+        }
+    }
+    carried
+}
+
 /// A store's changes as they happen, until this is dropped.
 pub struct Changes {
     /// Each change, in the order it was seen.
@@ -347,6 +375,14 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Every holding of leases kept here, as the mesh writes them: one per
     /// session, this machine's and those carried from others.
     fn holdings(&self) -> Vec<Value>;
+
+    /// The leases each of this machine's sessions holds that another
+    /// machine can weigh ([`crate::mesh::carried_leases`]), by session,
+    /// as the holdings kept say now: what every link sends beside each
+    /// presence.
+    fn carried_leases(&self) -> Arc<Carried> {
+        Arc::new(carried_in(&self.holdings()))
+    }
 
     /// Keeps the leases held by a session that runs on `machine`, another
     /// machine, as that machine said them, or lets them go when there are
