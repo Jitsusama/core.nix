@@ -330,7 +330,7 @@ mod tests {
             cut(&body(), true),
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
-                "worksOn": "much", "fence": "strict", "wake": {}, "driven": true,
+                "worksOn": "much", "wake": {}, "driven": true,
                 "cwd": "/x", "orchestrates": "QEST-1", "joined": ["#harness"],
                 "doing": "reading", "events": [],
             })
@@ -338,12 +338,12 @@ mod tests {
     }
 
     #[test]
-    fn a_stub_keeps_what_routing_carries_placement_and_wakes_read() {
+    fn a_stub_keeps_what_routing_carries_and_wakes_read() {
         assert_eq!(
             cut(&body(), false),
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
-                "worksOn": "much", "fence": "strict", "wake": {}, "driven": true,
+                "worksOn": "much", "wake": {}, "driven": true,
                 "cwd": "/x", "orchestrates": "QEST-1", "joined": ["#harness"],
             })
         );
@@ -377,5 +377,18 @@ mod tests {
             json!({"session": "s", "state": "busy"}),
             "turned back to a stub, it loses what only the whole keeps"
         );
+
+        // A fence is told no worker, so one that moves alone moves
+        // nothing a worker reads, whole or as a stub.
+        let loose = Arc::new(json!({"session": "f", "fence": "none", "doing": "x"}));
+        let strict = Arc::new(json!({"session": "f", "fence": "strict", "doing": "x"}));
+        for wanted in [true, false] {
+            let before = cuts.of("f", &loose, wanted);
+            let after = cuts.of("f", &strict, wanted);
+            assert!(
+                Arc::ptr_eq(&before, &after),
+                "a fence moving alone made a new cut (wanted: {wanted})"
+            );
+        }
     }
 }
