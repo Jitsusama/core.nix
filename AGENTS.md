@@ -59,8 +59,11 @@ How this repository keeps Joel's repository standard:
   plain `nix build` on one whose Nix sets `sandbox = relaxed`, which
   lets this check alone out of the sandbox it asks to leave; a Mac with
   the sandbox fully on refuses it. Where no Mac answers at all, the
-  merge says so in its Validation, and the Mac build runs before
-  core.nix takes it.
+  merge says so in its Validation, and the Mac build runs before a
+  Mac takes it: core.nix's lock may take a main no Mac built, saying
+  so in its change, and that holds only the Macs. A Mac takes a main
+  once the aarch64-darwin build is made on that Mac and its tests pass
+  there.
   A merge goes only through `scripts/merge-gate.sh`, main's own copy,
   which refuses a head that doesn't hold main as it is now, or that
   lacks any check a merge waits for, kept as passed at that very
@@ -70,7 +73,12 @@ How this repository keeps Joel's repository standard:
   Those three are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there; one red there reverts the change it
-  names. So rebase
+  names. Its yes is for SHA, on main's own line, and all it held. A
+  debug build shows the tests that race under load more than a release
+  one does. A check red on one test alone, where that test then passes
+  run alone many times at main and at the head, is built once more
+  before the red is laid to a rider, and the merge names the test in
+  its Validation; any other red is the head's. So rebase
   onto main and build the checks there just before merging. Where
   several reviewed changes are ready at once, they ride the merge train
   instead, named by their reviewed heads' full shas. Run main's own
