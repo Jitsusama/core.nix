@@ -6494,7 +6494,11 @@ once a second, and reads no source and holds no credential in doing
 so. The node runs on one thread, which a gathering holds only to keep
 what it gathered: the presences are read, their senses judged and
 their processes looked at on a thread apart. A gathering that stops
-there changes nothing held, says so, and is made again a second on.
+there changes nothing held and is made again a second on. That is
+said at the first to stop, with why cut to 200 bytes, and not again
+until a gathering is kept. Once they have stopped for a minute every
+sense is lowered, which is said once, so a cell whose fence rose
+meanwhile doesn't go on sensing what is shut to it.
 
 Each sense it reads is taken where its unit is open to its cell's
 fence and otherwise refused by its id, saying the unit isn't open to a
@@ -6514,8 +6518,11 @@ told, the cell is judged as strictly fenced and a refusal says its
 fence can't be told, and which of the three couldn't: so it is for a
 cell the look leaves out, for every cell while two presences claim one
 session, and for every cell of a machine that can't say when a process
-started, as a Mac. No look is made where no cell says a sense, nor
-where no unit is open, when every sense is refused saying so.
+started, as a Mac. Each of two presences that name one session is
+still a cell of its own, so each senses what is open to every cell and
+neither takes the other's place. No look is made where no cell says a
+sense, nor where no unit is open, when every sense is refused saying
+that and nothing of a fence.
 
 The cover of what is taken is held under the kind `wanted`, a record a
 unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
