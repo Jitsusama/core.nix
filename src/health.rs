@@ -69,9 +69,13 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// short of the `Share` in `kinds` by those lines. A link names only
 /// the 64 quests most was shared of over it, so the line's figure for a
 /// quest is short by what any link that doesn't name it shared of it,
-/// which the line counts in its `otherQuests`. And a file taken from a
-/// worker is said as this machine's own, never as passed on, since this
-/// machine puts a change of its own in the version of each.
+/// which the line counts in its `otherQuests`. What is said as passed
+/// on is the least that was: a file a worker sent home is said as this
+/// machine's own from then on, whoever writes it after, since this
+/// machine puts a change of its own in the version of each. And a link
+/// still run by a build from before these were counted says neither
+/// `passedOn` nor `quests` until it is dialled again, so the sums are
+/// short by what it sent.
 #[must_use]
 pub fn line<Ended, Refused, Linked, Tallied>(
     read: &Read<'_>,

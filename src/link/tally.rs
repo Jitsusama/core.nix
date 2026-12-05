@@ -13,13 +13,18 @@
 //! it shared by the quest each line names, with what of each quest's
 //! was passed on.
 //!
-//! A file taken from a worker counts as this machine's own. A machine
-//! puts a change of its own in the version of every file it takes from
-//! a worker, so no other machine takes a worker's word for what it
-//! changed, and that file's version reads as changed here though no
-//! byte of it was. Nothing a link sends says otherwise, and a worker
-//! sends home only files of a quest's record, none over 16 MB, so what
-//! this leaves out of what was passed on is no more than those.
+//! What is told as passed on is the least that was. A file counts as
+//! this machine's own once its version holds a change of this
+//! machine's, and a version keeps that change whoever writes the file
+//! after. A machine puts one in the version of every file it takes
+//! from a worker, so no other machine takes a worker's word for what
+//! it changed, and enters under its own name what a worker leaves it
+//! for a gate. So what a worker sent home, and every later writing of
+//! those files by any machine, goes on as this machine's own, over
+//! each link it goes on and each time it does. Nothing a link sends
+//! says otherwise. On a machine between workers, then, it is the
+//! quests that tell whose files crossed, and what was passed on tells
+//! only of files no worker sent and this machine never changed.
 //!
 //! Long because its tests, over half of it, each say a link's frames
 //! and read the tally they leave.
@@ -124,8 +129,9 @@ pub struct Tally {
     /// What went of each kind, by the kind's name as the line says it.
     pub kinds: BTreeMap<String, Count>,
     /// How much of `kinds` this machine only passed on, by kind: what
-    /// another machine wrote and this one sent on. A tally kept before
-    /// this was told apart says none.
+    /// another machine wrote and this one sent on, at the least, since
+    /// a file a worker sent home counts as this machine's own. A tally
+    /// kept before this was told apart says none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub passed: BTreeMap<String, Count>,
     /// How much of the shares went on each quest, for the
@@ -197,7 +203,8 @@ pub struct Counted<W> {
     /// This machine's name, once the link has said its hello: the name
     /// a file's version counts this machine's changes under.
     here: Option<String>,
-    /// The sessions this link last said as a worker's, by id.
+    /// The sessions this link last said as living on another machine,
+    /// by id.
     relayed: BTreeSet<String>,
     /// What was shared of every quest this link named, of which the
     /// tally names the [`QUESTS_NAMED`] most was shared of. A link
@@ -218,8 +225,8 @@ impl<W> Counted<W> {
     }
 
     /// Counts the line of `bytes` that said `frame`: by its kind, as
-    /// passed on where this machine didn't write it, and by its quest
-    /// where it shares something of one.
+    /// passed on where the frame tells another machine wrote it, and by
+    /// its quest where it shares something of one.
     pub fn count(&mut self, frame: &Frame, bytes: usize) {
         let kind = kind(frame);
         let line = Count::line(bytes);
@@ -278,11 +285,14 @@ impl<W> Counted<W> {
     ///   and none of this machine's. One this machine changed at all is
     ///   counted as its own, though others changed it too, so what is
     ///   passed on is never said as more than the versions say it was.
-    ///   That takes in every file taken from a worker, whose version
-    ///   this machine puts a change of its own in as it takes it;
-    /// - a worker's session, which a link says as a stub, and what
-    ///   moves of it and its ending, by the id the stub went under,
-    ///   until the link says that id as a session of this machine's;
+    ///   That takes in every file once taken from a worker, whose
+    ///   version this machine puts a change of its own in as it takes
+    ///   it, however often another machine writes it after;
+    /// - a session living on another machine, which a link says as a
+    ///   stub, a worker's to a peer and a peer's or another worker's
+    ///   to a worker, and what moves of it and its ending, by the id
+    ///   the stub went under, until the link says that id as a session
+    ///   of this machine's;
     /// - a message said on a worker, which this machine keeps labelled
     ///   `worker`.
     ///
@@ -706,6 +716,7 @@ mod tests {
         let line = lines[0];
         assert!(lines.iter().all(|other| *other == line), "{lines:?}");
         assert_eq!(before["quests"][tied], json!(null), "{before}");
+        assert_eq!(before["quests"][late], json!(null), "{before}");
         assert_eq!(
             before["others"],
             json!({"frames": 4, "bytes": 4 * line}),
@@ -715,7 +726,6 @@ mod tests {
         frames.push(passed(late));
         let (tally, _) = counted(&frames).await;
         let named = tally["quests"].as_object().expect("quests are named");
-        assert_eq!(before["quests"][late], json!(null), "{before}");
         assert_eq!(named.len(), 64, "{tally}");
         assert_eq!(
             named.get(late),
@@ -737,16 +747,6 @@ mod tests {
             "the others hold the one that tied and the one that gave its name up, \
              and the late quest no more: {tally}"
         );
-    }
-
-    #[tokio::test]
-    async fn a_session_said_as_this_machines_own_or_ended_is_a_workers_no_more() {
-        // Proves each way a link stops counting a session as a
-        // worker's, apart from the other: one said again whole as this
-        // machine's own, as every change goes to an end that takes no
-        // patches, has its ending counted as this machine's; and one
-        // that ended is forgotten, so what a link says of that id after
-        // is this machine's.
 
         frames.push(passed(&quest(0)));
         let (tally, _) = counted(&frames).await;
@@ -767,6 +767,16 @@ mod tests {
             "the others hold the one that tied and the one that now gave its name up, \
              and nothing of the one named again: {tally}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_session_said_as_this_machines_own_or_ended_is_a_workers_no_more() {
+        // Proves each way a link stops counting a session as a
+        // worker's, apart from the other: one said again whole as this
+        // machine's own, as every change goes to an end that takes no
+        // patches, has its ending counted as this machine's; and one
+        // that ended is forgotten, so what a link says of that id after
+        // is this machine's.
         let (tally, lines) = counted(&[
             presence("lane", Some("wren")),
             presence("lane", None),
