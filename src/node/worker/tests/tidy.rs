@@ -11,8 +11,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::{alone_with, bare, own_uid, worker_beside};
+use super::{Client, alone_with, bare, own_uid, presence, worker_beside};
 use crate::store::folders::Folders;
+use crate::store::memory::Memory;
 
 /// An hour, in the milliseconds a message's id counts.
 const HOUR: i64 = 60 * 60 * 1000;
@@ -431,6 +432,46 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
         assert_eq!(told, 1, "a marker it can't read is said once: {marker}");
     }
 
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A harness swept the folder itself wherever it ran, and a node that
+// tidies in its stead said so nowhere a session could read: a harness
+// that stopped sweeping on every worker's link would leave the folder
+// of a node from before the tidy to grow. A session asks, on the
+// connection that holds its presence, and the node names each kind of
+// file its own tidy clears. A node from before this says "not an
+// ask", which this one never says to it, so those words tell a
+// harness to go on sweeping.
+#[tokio::test]
+async fn a_node_tells_a_session_that_asks_what_it_tidies() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        let asked = json!({"Tidies": {}});
+        let mut first = Client::connect(&worker);
+        let refused = first.ask(&asked);
+        let why = refused["Err"].as_str().unwrap_or_default();
+        assert!(
+            why.contains("opens with a presence or a watch") && !why.contains("not an ask"),
+            "one that opens a connection is refused in words of its own: {refused}"
+        );
+
+        let mut present = Client::connect(&worker);
+        let taken = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(taken, json!({"Ok": "Present"}));
+        assert_eq!(
+            present.ask(&asked),
+            json!({"Ok": {"Tidies": {"kinds": ["messages", "markers", "staged"]}}}),
+            "each kind of file the node's tidy clears"
+        );
+    })
+    .await
+    .expect("the worker's run");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
