@@ -168,7 +168,8 @@ machine, since each restarts the desktop's shell, and every 10 once nobody
 has touched it for 10 minutes. A system built elsewhere is had meanwhile, by
 its command, so the ask that ends the wait finds it in the store. It stops
 one itself once it has fetched for 30 minutes heads main has since moved
-past, so the next ask fetches the new ones; a build it lets finish and switch, however far main moves, and follows main after:
+past, so the next ask fetches the new ones; a build it lets finish and
+switch, however far main moves, and follows main after:
 
 ```nix
 jitsusama.update-to-main = {
