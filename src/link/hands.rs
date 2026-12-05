@@ -13,7 +13,9 @@
 //! asks, for one the other machine dialled ([`super::carried`]). The node
 //! takes it only from there, and only from the machine it borrows from,
 //! and keeps it in memory alone, for
-//! [`crate::lend::lender::HANDED_LASTS`] past the last it was handed.
+//! [`crate::lend::lender::HANDED_LASTS`] past the last it was handed
+//! while a link reaches its lender, and for up to
+//! [`crate::lend::lender::HANDED_APART_MOST`] while none does.
 //! To a worker its lend file names and that isn't cut off, each hand, a
 //! budget or a take-back alike, carries the tokens the lender feeds too
 //! ([`crate::lend::lender::feeds`]), which the worker writes where its

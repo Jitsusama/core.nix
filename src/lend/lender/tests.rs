@@ -1445,6 +1445,265 @@ fn a_lend_handed_again_stands_past_the_first_ones_end_until_its_own() {
         handed.held_at(again + lasts).is_none(),
         "and ends at its own"
     );
+
+    // Not yet told how its lender is seen, it ended nothing for good.
+    handed.sees("osprey", || false);
+    assert!(
+        handed.held_at(again + lasts).is_some(),
+        "told that no link reaches its lender, it stands on"
+    );
+
+    a_handed_lend_ends_for_good_with_a_link_and_stands_a_day_with_none();
+    lends_past_a_hands_time_are_noted_and_said_at_their_pace();
+    a_lend_given_back_or_charged_to_an_older_hand_is_left_out();
+}
+
+/// A lender handed a lend that stands an hour with a link, told how
+/// osprey, which handed it, is seen.
+struct Seen {
+    lender: Lender,
+    /// When it was handed.
+    at: Instant,
+    /// Whether a link reaches osprey.
+    linked: Arc<std::sync::atomic::AtomicBool>,
+    /// Where it keeps its counts, and where its relay would be.
+    folder: tempfile::TempDir,
+}
+
+/// How long what [`Seen`] was handed stands with a link.
+const HOUR: Duration = Duration::from_secs(60 * 60);
+
+/// A minute.
+const MINUTE: Duration = Duration::from_secs(60);
+
+impl Seen {
+    /// One handed its lend now, osprey reached by a link or not as
+    /// `linked` says.
+    fn new(linked: bool) -> Self {
+        let folder = tempfile::tempdir().expect("a folder");
+        let lender = Lender::handed_in(
+            folder.path().join("handed"),
+            folder.path().to_owned(),
+            Some(folder.path().to_owned()),
+        )
+        .lasting(HOUR);
+        let linked = Arc::new(std::sync::atomic::AtomicBool::new(linked));
+        let seen = linked.clone();
+        lender.sees("osprey", move || {
+            seen.load(std::sync::atomic::Ordering::Relaxed)
+        });
+        let seen = Self {
+            at: Instant::now(),
+            lender,
+            linked,
+            folder,
+        };
+        seen.handed()
+    }
+
+    /// This, handed its lend again, once the clock has moved on.
+    fn handed(mut self) -> Self {
+        while Instant::now() <= self.at {}
+        let relay = self.folder.path().join("relay.sock");
+        self.lender
+            .hand(hands(&relay, "Bearer handed-key"))
+            .expect("the lend is taken");
+        self.at = self.lender.handed_at().expect("it holds the lend");
+        self
+    }
+
+    /// Has a link reach osprey from now on, or none.
+    fn link(&self, stands: bool) {
+        self.linked
+            .store(stands, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether what it was handed stands `after` it was handed.
+    fn stands(&self, after: Duration) -> bool {
+        self.lender.held_at(self.at + after).is_some()
+    }
+
+    /// Notes a lend made `after` it was handed: which hand it was made
+    /// of, where that was past its time.
+    fn lends(&self, after: Duration) -> Option<Instant> {
+        self.lender.lent_past(self.at + after)
+    }
+
+    /// Takes back what it was handed, as its lender's word does.
+    fn taken_back(&self) {
+        self.lender
+            .hand(Hands::taken_back())
+            .expect("a take-back is taken");
+    }
+}
+
+/// A second short of `whole`.
+fn nearly(whole: Duration) -> Duration {
+    whole.saturating_sub(Duration::from_secs(1))
+}
+
+/// The lines the log holds that say `words`.
+fn said_of(words: &str) -> Vec<String> {
+    crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains(words))
+        .collect()
+}
+
+/// Pins of [`Lender::held_at`], which no test before the change that
+/// made them could ask.
+fn a_handed_lend_ends_for_good_with_a_link_and_stands_a_day_with_none() {
+    let wedged = Seen::new(true);
+    assert!(
+        wedged.stands(nearly(HOUR)),
+        "with a link it stands its time"
+    );
+    assert!(
+        !wedged.stands(HOUR),
+        "a lender a link reaches, however wedged, still ends it at its own"
+    );
+    wedged.link(false);
+    assert!(
+        !wedged.stands(HOUR),
+        "for good: the link falling after doesn't bring it back"
+    );
+    assert!(
+        wedged.handed().stands(HOUR),
+        "though handed again it stands, as no link reaches its lender"
+    );
+
+    let apart = Seen::new(false);
+    assert!(
+        apart.stands(HOUR),
+        "with no link to its lender it stands on"
+    );
+    apart.link(true);
+    assert!(
+        apart.stands(HOUR + nearly(HOUR)),
+        "and, a link back, until its lender's word or its time again"
+    );
+    assert!(
+        !apart.stands(HOUR * 2),
+        "which runs from when no link was last seen to reach its lender"
+    );
+
+    let ended = || said_of("has ended, a day on with no link reaching osprey");
+    let day = Seen::new(false);
+    assert!(
+        day.stands(nearly(HANDED_APART_MOST)),
+        "with no link it stands on for a day from when it was handed"
+    );
+    assert!(ended().is_empty(), "{:?}", ended());
+    assert!(!day.stands(HANDED_APART_MOST), "and no longer");
+    assert_eq!(ended().len(), 1, "which the log says: {:?}", ended());
+    assert!(!day.stands(HANDED_APART_MOST), "for good");
+    assert_eq!(ended().len(), 1, "said once: {:?}", ended());
+
+    let late = Seen::new(false);
+    assert!(late.stands(nearly(HANDED_APART_MOST)));
+    late.link(true);
+    assert!(
+        !late.stands(HANDED_APART_MOST),
+        "nor does a link back just before carry it past its day"
+    );
+    assert_eq!(
+        ended().len(),
+        1,
+        "which, a link reaching osprey, is no day with none: {:?}",
+        ended()
+    );
+}
+
+/// Pins of [`Lender::lent_past`] and of what [`Lender::hand`] says of
+/// the lends it noted.
+fn lends_past_a_hands_time_are_noted_and_said_at_their_pace() {
+    let said = || said_of("lends on what osprey handed it");
+    let heard = || said_of("heard from osprey again");
+    let before = (said().len(), heard().len());
+
+    let within = Seen::new(false);
+    assert_eq!(within.lends(nearly(HOUR)), None, "a lend within its time");
+    within.taken_back();
+    assert_eq!(
+        (said().len(), heard().len()),
+        before,
+        "is none past it, so nothing is said of it: {:?}",
+        crate::lines::said()
+    );
+
+    let seen = Seen::new(false);
+    assert_eq!(
+        seen.lends(HOUR),
+        Some(seen.at),
+        "one at its time is past it"
+    );
+    let lines = said();
+    assert_eq!(lines.len(), before.0 + 1, "which the log says: {lines:?}");
+    let first = lines.last().expect("a line");
+    assert!(
+        first.contains("1h00m ago") && !first.contains("since this was last said"),
+        "with how long ago it was handed, and no count of a line never said: {first}"
+    );
+    assert!(seen.lends(HOUR + MINUTE).is_some());
+    assert_eq!(said().len(), before.0 + 1, "never a line a lend");
+    assert!(seen.lends(HOUR + nearly(MINUTE * 15)).is_some());
+    assert_eq!(said().len(), before.0 + 1, "nor one short of its pace");
+    assert!(seen.lends(HOUR + MINUTE * 15).is_some());
+    let lines = said();
+    assert_eq!(lines.len(), before.0 + 2, "but one a quarter hour on");
+    let second = lines.last().expect("a line");
+    assert!(
+        second.contains("1h15m ago") && second.contains(": 3 such since this was last said"),
+        "with how many were made since the last: {second}"
+    );
+    seen.link(true);
+    assert!(seen.lends(HOUR + MINUTE * 31).is_some());
+    assert_eq!(
+        said().len(),
+        before.0 + 2,
+        "one made once a link is back is noted and not said"
+    );
+    seen.taken_back();
+    let lines = heard();
+    assert_eq!(lines.len(), before.1 + 1, "its lender's word says them");
+    assert!(
+        lines.last().is_some_and(|line| line.contains("lent 5 ")),
+        "each of the five: {lines:?}"
+    );
+}
+
+/// Pins of what is left out of the lends [`Lender::lent_past`] noted: a
+/// lend given back, and the charge of a lend of an older hand.
+fn a_lend_given_back_or_charged_to_an_older_hand_is_left_out() {
+    let heard = || said_of("heard from osprey again");
+    let before = heard().len();
+
+    let given = Seen::new(false);
+    let at = given.lends(HOUR).expect("a lend past its time");
+    given.lender.given_back_past(at);
+    given.taken_back();
+    assert_eq!(
+        heard().len(),
+        before,
+        "a lend given back unasked was no lend: {:?}",
+        heard()
+    );
+
+    let older = Seen::new(false);
+    let old = older.lends(HOUR).expect("a lend past its time");
+    let newer = older.handed();
+    assert_eq!(heard().len(), before + 1, "the older hand's is said");
+    let new = newer.lends(HOUR).expect("a lend past its time");
+    newer.lender.charged_past(old, 5_000_000);
+    newer.lender.charged_past(new, 330);
+    newer.taken_back();
+    let lines = heard();
+    assert!(
+        lines
+            .last()
+            .is_some_and(|line| line.contains("lent 1 ") && line.contains("charged $0.00033")),
+        "a charge settled late for the hand before is none of this one's: {lines:?}"
+    );
 }
 
 #[tokio::test]

@@ -7525,15 +7525,16 @@ budget itself while it can't tell what is spent, and `usd_a_day` was
 set beside spend-watch's hold, never in its place. The first look
 that finds it within again hands the budget again. A lend being
 answered on the borrowing machine when what was handed is taken back,
-or its 25 minutes pass, ends within a second, refused 503, as a cut
-ends one; one handed again meanwhile goes on.
+or its time passes (below), ends within a second, refused 503, as a
+cut ends one; one handed again meanwhile goes on.
 
 No `"Hands"` is answered. A link's frames come in the order they were
 sent, and each is said again: the borrowing end hands its node the
 last again each time the link comes up, and the lender says the last
 again every ten minutes, so one its node didn't take, or a take-back
-lost as the link fell, reaches it within that. Whatever is lost, what
-was handed ends 25 minutes past the last it was handed.
+lost as the link fell, reaches it within that. Whatever is lost while
+a link stands, what was handed ends 25 minutes past the last it was
+handed.
 The borrowing node takes one only over a link whose far key proved
 it, never one whose hello alone names the machine, and only from the
 machine `--lends-from` names, refusing any other, and only where its
@@ -7542,8 +7543,9 @@ own end, by the path its asks come, and refuses a client of its
 socket that names the machine, saying so in its log once, so no
 process of the account can put its own budget and upstream in place.
 It keeps it in memory alone, never on disk or in a log, for 25
-minutes past the last it was handed, so a lender that stops handing
-can't leave one standing; each it takes replaces the last whole, and
+minutes past the last it was handed while a link reaches the lender,
+so a lender that stops handing can't leave one standing; each it
+takes replaces the last whole, and
 one it refuses leaves nothing handed, never the one before it, which
 it says in its log once, so it borrows each lend until a lend it can
 take is handed. Its counts and cuts are kept in `lend/handed/` under the
@@ -7560,6 +7562,40 @@ agent a worker runs can't write. A hand is taken only where each
 budget's `upstream` lies within that folder, named in it by plain names
 or whole below it, never through `.` or `..`; another is refused, and
 leaves nothing handed.
+
+Those 25 minutes hold while a link reaches the lender, which hands
+again well within them. What ends so has ended for good, though the
+link then falls: only being handed again brings it back. Where no
+link reaches it, the lender can neither hand again nor take back, so
+what it handed stands on, and a borrowing machine goes on working
+while its lender is out of reach: held by its own `usd_a_day` and
+day's count, counted as before by the UTC day, until a day past the
+last its node took it, when the log says it ended. That day spans two
+UTC days, so a machine out of reach may make up to twice
+`requests_a_day` and spend up to twice `usd_a_day` before it ends. It
+is a day of the machine's running, one asleep counting none of it,
+and where the lender dialled the link it runs from when that link
+last gave the node what it held, as it does each time the node starts
+again, which may be later than the lender said it.
+
+The node's log says that it lends so at the first lend made past the
+25 minutes, with how long ago it was handed and that no link reaches
+the lender, and at most once a quarter hour after, with how many were
+made since: a line for the machine, never one a lend, and none for a
+lend given back unasked. Once a link reaches the lender again its
+word rules: what it hands or takes back as the link comes up replaces
+what stood, and the log says how many lends were made past the 25
+minutes and what they were charged by then. Where it says nothing,
+what was handed ends 25 minutes after no link was last seen to reach
+it, so an answer under way as the link comes back isn't cut before
+the lender's word arrives. One cost stands: a take-back can't reach a
+machine no link reaches, and a lender whose node or machine is
+stopped is one no link reaches. So stopping it is no cut, and a
+budget cut on it bites there only once a link is back or the day
+ends, though `mycelium lend cut` run on the borrowing machine still
+cuts it at once. A node that starts again holds nothing until it is
+handed one again, which a link its lender dialled does as the node
+takes its asks.
 
 A machine that falls back counts a lend on both machines, so in a day
 it may make up to twice `requests_a_day` and spend up to twice
