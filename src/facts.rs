@@ -158,6 +158,21 @@ impl Attended {
     pub fn is_untold(&self) -> bool {
         *self == Self::Untold
     }
+
+    /// The word as another machine's node said it, or untold where it
+    /// is neither `true` nor `false`, so that a newer node's word costs
+    /// its record only this, never the whole machine, and what can't be
+    /// read is never taken as either.
+    ///
+    /// # Errors
+    ///
+    /// Fails only where what was said can't be read as a value at all.
+    pub fn or_untold<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        Ok(match serde_json::Value::deserialize(said)? {
+            serde_json::Value::Bool(by_a_person) => by_a_person.into(),
+            _ => Self::Untold,
+        })
+    }
 }
 
 impl From<bool> for Attended {
@@ -344,8 +359,19 @@ pub struct Machine {
     /// Whether a person works there, as its node says by how it was
     /// started, so a node carrying a session there can tell a machine
     /// that starts an arrival as the person's from one that starts it as
-    /// an agent's. Measuring leaves it untold; the node says it.
-    #[serde(default, skip_serializing_if = "Attended::is_untold")]
+    /// an agent's. Measuring leaves it untold; the node says it, so a
+    /// link's end that measures alone, as while its node restarts,
+    /// says none. It says how the node was started, not what it will
+    /// make of an arrival: a node a person works at still refuses a
+    /// carry whose link's end it judges an agent's. A worker's is its
+    /// own word, as all it says of itself is, and a record keeps the
+    /// last one said after its link has gone. A word that is neither
+    /// `true` nor `false` reads as untold.
+    #[serde(
+        default,
+        skip_serializing_if = "Attended::is_untold",
+        deserialize_with = "Attended::or_untold"
+    )]
     pub attended: Attended,
     /// How many sessions its node holds running, parked ones aside, each
     /// a start's whether or not it says it is a session: a fenced pi on a
