@@ -2,14 +2,14 @@ use disk_guard::desktop::patient;
 use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use zbus::blocking::connection::Builder;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
 /// What the fake manager was asked, the units it has, each unit's freezer
 /// state, how many freezes it fails, then refuses as under way, then
-/// cancels, before one holds, and how many thaws it refuses, then answers
-/// only past the guard's patience.
+/// cancels, before one holds, how many thaws it refuses, and a thaw it
+/// holds unanswered until the test lets go.
 #[derive(Clone, Default)]
 struct Told {
     calls: Arc<Mutex<Vec<String>>>,
@@ -19,7 +19,7 @@ struct Told {
     busy: Arc<Mutex<u32>>,
     cancels: Arc<Mutex<u32>>,
     thaws_refused: Arc<Mutex<u32>>,
-    thaws_slow: Arc<Mutex<u32>>,
+    thaw_held: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
 }
 
 /// A freeze refused, named as systemd names it.
@@ -124,9 +124,12 @@ impl Manager {
         if took(&self.0.thaws_refused) {
             return Err(Refused::NoSuchUnit(format!("Unit {name} not loaded.")));
         }
-        if took(&self.0.thaws_slow) {
-            // Half a second past the guard's two of patience.
-            std::thread::sleep(std::time::Duration::from_millis(2500));
+        let held = self.0.thaw_held.lock().unwrap().take();
+        if let Some(held) = held {
+            // Unanswered until the test drops its end, so its patience runs
+            // out first however loaded the machine, rather than racing a
+            // sleep against it.
+            let _ = held.recv();
         }
         self.0.units.lock().unwrap().insert(name, "running");
         Ok(())
@@ -236,6 +239,15 @@ fn freezer(units: &[&'static str]) -> (Freezer, Told) {
 
 const UNIT: &str = "disk-guard-freeze-10.scope";
 
+/// What a test's session says when it connects afresh.
+const REDIAL: &str = "dialled afresh";
+
+/// Connects a test's session afresh by refusing to, saying so, so a
+/// session over a fake manager never reaches the account's real one.
+fn no_redial() -> zbus::Result<zbus::blocking::Connection> {
+    Err(zbus::Error::Failure(REDIAL.to_owned()))
+}
+
 /// A unit the fake manager refuses to look up for a reason but its being
 /// gone.
 const BUSY: &str = "disk-guard-freeze-98.scope";
@@ -333,7 +345,7 @@ fn a_thaw_refused_by_reply_is_said_so_and_keeps_the_connection() {
     // wait; and as the connection carries answers, the call after it is
     // made on it rather than on a session bus dialled afresh.
     let (freezer, told) = freezer(&[UNIT]);
-    let mut session = Session::over(freezer);
+    let mut session = Session::over(freezer, no_redial);
     told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
     *told.thaws_refused.lock().unwrap() = 1;
     let refused = session.thaw(UNIT);
@@ -347,16 +359,23 @@ fn a_thaw_refused_by_reply_is_said_so_and_keeps_the_connection() {
 }
 
 #[test]
-fn a_thaw_that_outlasts_the_patience_is_no_reply() {
+fn a_thaw_that_outlasts_the_patience_is_no_reply_and_drops_the_connection() {
     // One that ran out its patience may have waited it out, so the step
-    // counts it as a wait.
+    // counts it as a wait; and as the connection may be gone stale, the
+    // call after it connects afresh.
     let (freezer, told) = freezer(&[UNIT]);
-    let mut session = Session::over(freezer);
-    *told.thaws_slow.lock().unwrap() = 1;
+    let mut session = Session::over(freezer, no_redial);
+    let (release, held) = mpsc::channel();
+    *told.thaw_held.lock().unwrap() = Some(held);
     let late = session.thaw(UNIT);
     let why = late.expect_err("a thaw past its patience held");
     assert!(why.contains("timed out"), "not the patience run out: {why}");
     assert!(!session.replied(), "a wait read as a refusal");
+    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    let after = session.frozen(UNIT);
+    let why = after.expect_err("asked off a connection past its patience");
+    assert!(why.contains(REDIAL), "the connection kept: {why}");
+    drop(release);
 }
 
 #[test]

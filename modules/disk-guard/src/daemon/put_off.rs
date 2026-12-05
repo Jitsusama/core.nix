@@ -2,8 +2,8 @@
 //! two asks gone unanswered in a step speak for the manager, so the
 //! writers after them aren't each made to wait it out, yet none is put
 //! off for good. Past those two, a step makes at most two more owed
-//! asks that go unanswered or whose thaw fails short of the manager's
-//! reply, as such a thaw may have waited out its patience too; owed
+//! asks that go unanswered or whose thaw fails short of a reply on the
+//! bus, as such a thaw may have waited out its patience too; owed
 //! asks spent so before the two silences count toward those two.
 
 use super::runaways::REFREEZE_AFTER;
@@ -67,7 +67,7 @@ impl Silences {
     }
 
     /// Notes that the ask of `unit` cost a wait: it went unanswered, or
-    /// its thaw failed short of the manager's reply and so may have run
+    /// its thaw failed short of a reply on the bus and so may have run
     /// out its patience though its question was answered after. An ask
     /// as owed is spent once, whichever comes first.
     pub(super) fn spent(&mut self, unit: &str) {
@@ -105,8 +105,8 @@ pub(super) fn owed_since(memory: &Memory, unit: &str) -> Option<f64> {
 /// those two still to be asked come to fewer than two. So past the
 /// first two silences a step makes two such asks at most however many
 /// writers are frozen, yet an owed writer walked after those two waits
-/// no step behind owed asks answered, thawed or refused at once, which
-/// cost no wait. The rest owed are put off again, each keeping when it
+/// no step behind owed asks answered, thawed or refused by a reply,
+/// which cost no wait. The rest owed are put off again, each keeping when it
 /// was first put off, so no count of units that never answer, nor a
 /// step come late, holds one for good: each put off since, or asked
 /// and put off once more, is served after it.
@@ -539,7 +539,7 @@ mod tests {
 
     #[test]
     fn an_owed_thaw_that_times_out_spends_a_wait_as_a_silence_does() {
-        // A thaw that fails short of the manager's reply may have waited
+        // A thaw that fails short of a reply on the bus may have waited
         // out its patience though its question is answered after, so
         // counted as answered, every owed writer would be asked past the
         // first two silences, each waiting it out.
@@ -557,9 +557,10 @@ mod tests {
 
     #[test]
     fn an_owed_thaw_the_manager_refuses_spends_no_wait() {
-        // A refusal is the manager's reply, which comes at once, as for a
-        // unit it no longer has; counted as a wait, two such would put
-        // off every other owed writer though the step waited nothing.
+        // A refusal is a reply, as for a unit the manager no longer has,
+        // which comes within the patience; counted as a wait, two such
+        // would put off every other owed writer though neither waited it
+        // out.
         let memory = four_owed_thawed(true);
         let told = Some(&PutOff::Told);
         let third = memory.put_off.get(&unit(1100));

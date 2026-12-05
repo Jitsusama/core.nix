@@ -92,24 +92,44 @@ impl Freeze for Freezer {
     }
 }
 
-/// The account's own service manager, on its session bus, connected when
-/// first needed and again after a call failed short of a reply, as the
-/// bus can go and come back while the guard runs; and whether its last
-/// call failed by a reply on the bus.
-#[derive(Default)]
+/// The account's own service manager, connected by `dial` when first
+/// needed and again after a call failed short of a reply, as the bus can
+/// go and come back while the guard runs; and whether its last call
+/// failed by a reply on the bus.
 pub struct Session {
     freezer: Option<Freezer>,
+    dial: Dial,
     replied: bool,
+}
+
+/// How a session connects to its manager.
+pub type Dial = fn() -> zbus::Result<Connection>;
+
+/// The session bus, as patient as every connection the guard makes.
+fn session_bus() -> zbus::Result<Connection> {
+    crate::desktop::patient(zbus::blocking::connection::Builder::session()?)
+}
+
+impl Default for Session {
+    /// A session on the account's own session bus.
+    fn default() -> Session {
+        Session {
+            freezer: None,
+            dial: session_bus,
+            replied: false,
+        }
+    }
 }
 
 impl Session {
     /// A session over `freezer`, connected already, as to a test's own
-    /// manager; the session bus is dialled only once a call fails short
-    /// of a reply.
+    /// manager, which once a call fails short of a reply connects again
+    /// by `dial`, so a test's session never reaches the real bus.
     #[must_use]
-    pub fn over(freezer: Freezer) -> Session {
+    pub fn over(freezer: Freezer, dial: Dial) -> Session {
         Session {
             freezer: Some(freezer),
+            dial,
             replied: false,
         }
     }
@@ -117,9 +137,7 @@ impl Session {
     fn with<T>(&mut self, call: impl Fn(&Freezer) -> zbus::Result<T>) -> Result<T, String> {
         self.replied = false;
         if self.freezer.is_none() {
-            let builder = zbus::blocking::connection::Builder::session()
-                .map_err(|error| error.to_string())?;
-            let connection = crate::desktop::patient(builder).map_err(|error| error.to_string())?;
+            let connection = (self.dial)().map_err(|error| error.to_string())?;
             self.freezer = Some(Freezer::new(connection));
         }
         let result = call(self.freezer.as_ref().expect("connected just now"));

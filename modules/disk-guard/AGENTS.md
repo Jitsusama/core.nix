@@ -495,8 +495,8 @@ or launchd, and [`home.nix`][2] the account's.
   spent before the two silences count too. A reply, the manager's
   refusal or the bus's word for a manager gone, comes within the
   patience though not always at once, and keeps the connection, which
-  any other failure drops for the next call to make afresh. It puts the rest owed off
-  again, keeping when each was first put off, so past the first two
+  any other failure drops for the next call to make afresh. A step
+  puts the rest owed off again, keeping when each was first put off, so past the first two
   silences a step makes two spent asks at most, and no count of units
   that never answer, nor a step come late, can hold a writer for good:
   each put off since is served after it. One owed walked ahead of the
