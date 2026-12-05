@@ -52,6 +52,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::io::{self, Read};
 use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
@@ -150,6 +151,102 @@ const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 #[must_use]
 pub fn read(queue: &Path, now: i64) -> Option<Room> {
     said(&fs::read(queue).ok()?, now)
+}
+
+/// The most of a record another account keeps that is read: what a
+/// harness writes for a reader outside it is a few hundred bytes.
+const TOLD_AT_MOST: u64 = 64 * 1024;
+
+/// What the queue whose record another account keeps at `queue` would
+/// start now, as of `now` in epoch seconds; none where no record is
+/// there or nobody has kept it within two minutes either way, so one
+/// dated ahead lapses as one behind does and no single write outlives
+/// its keeper. Only its shape, its heartbeat and what it would start
+/// are parsed: the record is a session's word, so what it says of the
+/// machine is never read.
+///
+/// # Errors
+///
+/// Why the record can't be read, in a line for the node's log: it is no
+/// plain file, a link, larger than 64 KiB, behind a fault of its
+/// folder's, no record, or of a shape this doesn't read. The node can't
+/// tell any of these from a queue nobody keeps by what the room takes.
+pub fn told(queue: &Path, now: i64) -> Result<Option<Takes>, String> {
+    #[derive(Deserialize)]
+    struct Queue {
+        v: u64,
+        heartbeat: Option<i64>,
+        room: Option<Left>,
+    }
+    #[derive(Deserialize)]
+    struct Left {
+        vms: u32,
+        builds: u32,
+    }
+
+    let at = queue.display();
+    let record = match small(queue) {
+        Ok(record) => record,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("{at} can't be read: {error}")),
+    };
+    let said: Queue = serde_json::from_slice(&record)
+        .map_err(|error| format!("{at} is no queue's record: {error}"))?;
+    if said.v != SHAPE {
+        return Err(format!(
+            "{at} is of shape {}, and this node reads shape {SHAPE}",
+            said.v
+        ));
+    }
+    let (Some(heartbeat), Some(room)) = (said.heartbeat, said.room) else {
+        return Err(format!(
+            "{at} is no queue's record: it says no heartbeat or no room"
+        ));
+    };
+    if now.saturating_sub(heartbeat).saturating_abs() >= UNKEPT_SECONDS {
+        return Ok(None);
+    }
+    Ok(Some(Takes {
+        builds: room.builds,
+        vm_tests: room.vms,
+    }))
+}
+
+/// The whole of the plain file at `path`, where it is one of
+/// [`TOLD_AT_MOST`] or less: opened without following a link or waiting
+/// on a pipe, since the path is one another account writes, and read on
+/// the node's one thread.
+fn small(path: &Path) -> io::Result<Vec<u8>> {
+    use rustix::fs::{Mode, OFlags};
+
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let file = rustix::fs::open(path, flags, Mode::empty()).map_err(|errno| {
+        if errno == rustix::io::Errno::LOOP {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "it is a link, which is never followed",
+            )
+        } else {
+            io::Error::from(errno)
+        }
+    })?;
+    let file = fs::File::from(file);
+    let kind = file.metadata()?;
+    if !kind.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "it is no plain file",
+        ));
+    }
+    if kind.len() > TOLD_AT_MOST {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "it is larger than 64 KiB",
+        ));
+    }
+    let mut record = Vec::new();
+    file.take(TOLD_AT_MOST).read_to_end(&mut record)?;
+    Ok(record)
 }
 
 /// The sessions with work in the queue kept at `queue`, waiting its turn

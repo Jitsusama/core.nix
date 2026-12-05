@@ -502,10 +502,13 @@ impl Sources {
     }
 
     /// Why the queue's record this node is told of can't be read as of
-    /// `now`, where one is told and can't be.
+    /// `now`, where one is told and can't be ([`room::told`]): nothing
+    /// where it reads, isn't there or is kept by nobody. Its room says it
+    /// takes none either way, so this is the node's to say on its log.
     #[must_use]
-    pub fn told_fault(&self, _now: jiff::Timestamp) -> Option<String> {
-        None
+    pub fn told_fault(&self, now: jiff::Timestamp) -> Option<String> {
+        let told = self.told_queue.as_deref()?;
+        room::told(told, now.as_second()).err()
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
@@ -684,12 +687,17 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// declaration says a harness keeps a queue there.
 ///
 /// Where its node is told of a record another account keeps
-/// ([`Sources::told_queue`]), that is the queue read and its own login's
-/// is left unread, and the record is a session's word rather than the
+/// ([`Sources::told_queue`]), that is the queue whose room is read and
+/// its own login's is left unread for it, kept, stale or not there, so
+/// neither a stale one nor one that can't be looked for says no room
+/// any longer. The told record is a session's word rather than the
 /// node's own: it says only what its queue would start now, and nothing
-/// where nobody keeps it, while the memory free, the pressure and the
-/// limits it is past stay its kernel's, so no session's file makes a room
-/// look empty or full to what places work or eases a machine.
+/// where nobody keeps it or it can't be read ([`Sources::told_fault`]),
+/// while the memory free, the pressure and the limits it is past stay
+/// its kernel's, so no session's file makes a room look empty or full to
+/// what places work or eases a machine. A machine within another, and
+/// one whose kernel can't say its room, say what they said untold.
+/// Whose work is queued is still read from its own login's record.
 fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp) -> Option<Room> {
     let told = sources.told_queue.as_deref();
     let record = sources
@@ -710,9 +718,7 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
     if declared.is_some_and(|declared| declared.within.is_some()) {
         return None;
     }
-    let takes = told
-        .and_then(|told| room::read(told, now.as_second()))
-        .map(|said| said.takes);
+    let takes = told.and_then(|told| room::told(told, now.as_second()).ok().flatten());
     room::felt(&sources.procs, &now.to_string()).map(|felt| Room {
         io_full_minute: io_full_minute(declared, sources),
         takes: takes.unwrap_or(felt.takes),
@@ -2450,7 +2456,10 @@ mod tests {
         let kept = told_record(now.as_second(), 84);
         let said = |sources: &Sources| {
             let fault = sources.told_fault(now);
-            (takes(sources), fault.is_some_and(|why| why.contains("told.json")))
+            (
+                takes(sources),
+                fault.is_some_and(|why| why.contains("told.json")),
+            )
         };
         std::fs::write(&told, &kept).expect("kept");
         assert_eq!(
@@ -2567,7 +2576,10 @@ mod tests {
     fn a_node_told_of_a_queue_reads_its_own_login_s_no_longer() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let felt = a_kernel_feeling_its_room(home.path());
-        let (told, own) = (home.path().join("told.json"), home.path().join("queue.json"));
+        let (told, own) = (
+            home.path().join("told.json"),
+            home.path().join("queue.json"),
+        );
         let sources = Sources {
             told_queue: Some(told.clone()),
             queue: Some(own.clone()),
