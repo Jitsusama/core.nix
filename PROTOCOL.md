@@ -51,7 +51,8 @@ A machine has one mesh, so it belongs to one realm, recorded in
 machine's own commands runs there. A link from another machine settles
 none, since its key pins a realm of the dialler's choosing: it joins only
 the realm already recorded. Where none is, an empty record included, it
-waits up to twenty seconds for this machine's node to record one, since
+waits for this machine's node to record one, for what is left of the
+twenty seconds it gives that node to say where it keeps its folders, since
 a room's link can come in before its node has started and a link refused
 before its hello is dialled again up to ten minutes apart, and is refused
 if none is by then. A link that waited, and was given no name, waits out
@@ -711,7 +712,27 @@ dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
 connection to its node's socket (see The Socket), asked again every
-five seconds while the node can't be reached. Its node
+five seconds while the node can't be reached. SSH starts it in a
+plain login, whose environment needn't be the one its node's unit
+named, so before it says hello it asks that socket where its node
+keeps its folders (`Keeps`, The Socket) and keeps those: its steers,
+parked and held sessions, mesh, state and what it shares, sharing
+nothing where its node says no `shares`. A folder it is told itself
+(`--mesh`, `--steer`, `--state`) stands. A node from before the ask
+leaves it the folders its own environment places, as every link had
+then. It asks only a socket in a folder its own account alone can
+enter, as a node's is made, since a login naming no runtime folder
+looks in the temporary one. Where no node serves there yet it looks
+again every quarter second for up to twenty seconds, under the thirty
+its dialler waits on a hello, since a room's link can come in before
+its node serves and a link ended before its hello is dialled again up
+to ten minutes apart; its node's answer is waited on for what is left
+of those, and so is its realm (What Is Kept). A node that answers has
+recorded its realm and its name, so only a link told a state folder
+of its own waits on either. Where no node serves by then, or the node
+answers nothing, refuses, or says a folder that isn't whole from the
+root, the link ends saying so, having said no hello, and its dialler
+dials again. Its node
 joins a session there, or one it started, over the way its own dial to
 that machine reaches it, or else over SSH by the machine's name.
 
