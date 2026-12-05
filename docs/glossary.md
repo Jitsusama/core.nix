@@ -723,6 +723,9 @@ entry can be copied from, opened at its site and filled in.
 | audit | every entry's password checked for reuse and breaches, only when Joel asks, as Check Every Password does | | the daemon's `audit` |
 | greeter | what asks Joel to sign in when the machine starts | | greetd, tuigreet |
 | lock screen | what hides the desktop while Joel is away, until he signs in again | | swayidle |
+| at the machine | of Joel, having touched a key or the pointer in the last two minutes; what waits for him to be away, as a followed switch does, waits on it | | `someone-at-the-machine` |
+| mark | the file that says someone is at the machine, which only the watcher writes and everything that asks reads | | `$XDG_RUNTIME_DIR/someone-at-the-machine` |
+| watcher | the one program that hears Joel's keys and touches, to keep the mark and to lock the screen as he steps away | | `swayidle-away` |
 | stick | the USB stick the guide writes for one machine, to install or reinstall it | reinstall stick | |
 | repair stick | a stick written for no machine, to repair any | | |
 | writer | the machine writing a stick for another, which the guide shows beside the machine it's for | | `guide host` |

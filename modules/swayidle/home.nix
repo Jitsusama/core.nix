@@ -157,10 +157,17 @@ in
     Service = {
       ExecStart = "${lib.getExe away} ${toString unmarked} ${toString locked} ${toString screensOff}";
       ExecStopPost = "${watcherEnded} ${here}";
-      # What a switch's restart and a session's end stop it by. systemd
-      # counts it a clean end, as it does SIGTERM, so the mark stays as it
-      # was (watcher-ended.sh).
+      # What a switch's restart and a session's end stop it by: swayidle
+      # 1.9.1 catches SIGTERM, SIGINT and SIGUSR1 (its handle_signal), and
+      # SIGHUP ends it and all it started with nothing run. systemd counts
+      # it a clean end, as it does SIGTERM, so the mark stays as it was
+      # (watcher-ended.sh).
       KillSignal = "SIGHUP";
+      # Nothing here needs time to stop, so one that outlasts its signal,
+      # as a swayidle that came to catch SIGHUP would, holds a switch or a
+      # session's end ten seconds and not systemd's ninety. It then ends
+      # as timed out, with the mark up.
+      TimeoutStopSec = 10;
       Restart = "always";
       # Far enough apart that a display gone for a while costs a start
       # and its few lines in the journal every two seconds and no more.
@@ -169,13 +176,15 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  # A session ended has nobody, so the mark goes with it. swayidle-away
-  # can't take it down as it ends: a session being stopped reads as running
-  # until its units have stopped, and a watcher that died as the compositor
-  # went puts the mark up. So this stops once swayidle-away has, and takes
-  # the mark down last. A session's end is ordered by its target, which
-  # this starts before and swayidle-away after, so each stops on its side
-  # of the target's own stop. Starting before swayidle-away says it
+  # A session ended has nobody, so the mark goes with it. It is up as
+  # Joel signs out, from his last key; swayidle leaves cleanly as its
+  # compositor goes, so the mark stays up; and a watcher that dies in the
+  # stop, or starts once the compositor has gone and can't reach it, puts
+  # it up. swayidle-away can't take it down as it ends: a session being
+  # stopped reads as running until its units have stopped. So this stops
+  # once swayidle-away has, and takes the mark down last. A session's end
+  # is ordered by its target, which this starts before and swayidle-away
+  # after, so each stops on its side of the target's own stop. Starting before swayidle-away says it
   # outright, which holds where the two are stopped without the target,
   # and should this ever come to start after the target too. A switch
   # that changes it leaves it be, since stopping it would take the mark

@@ -107,10 +107,10 @@
       unit.Service.Restart == "always"
       && (unit.Unit.StartLimitIntervalSec or null) == 0
       # With no limit on its starts, the pause between them is all that
-      # keeps a watcher that dies as it starts from spinning, and what
-      # keeps five starts out of systemd's ten seconds today.
+      # keeps a watcher that dies as it starts from spinning, and from two
+      # seconds up it keeps a sixth start out of systemd's ten seconds.
       && lib.isInt (unit.Service.RestartSec or null)
-      && unit.Service.RestartSec >= 1
+      && unit.Service.RestartSec >= 2
     ) "swayidle-away gives up once a few of its watchers have died, or starts them back to back.";
     pkgs.runCommandLocal "a-watcher-that-died-leaves-someone-marked" { } ''
       ${lib.getExe pkgs.bash} ${./watcher-ended-test.sh} ${./watcher-ended.sh} $PWD/stand-ins
@@ -119,8 +119,9 @@
 
   # A session ended has nobody, so the mark goes with it. swayidle-away
   # can't take it down as it ends, since a session being stopped still
-  # reads as running while its units stop, and a watcher that died as the
-  # compositor went would put the mark up for a session that is over. So a
+  # reads as running while its units stop, and the mark is up for a
+  # session that is over: from Joel's last key, or put up by a watcher
+  # that died in the stop or couldn't reach a compositor gone. So a
   # unit of the session's own takes the mark down as the session stops,
   # once swayidle-away has, and a switch leaves that unit be: stopping it
   # would take the mark from under Joel's hands. The desktop's VM test
