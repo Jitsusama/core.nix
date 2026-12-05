@@ -1294,7 +1294,9 @@ Three seams shape a link:
   told of it with the name. One kept without the name meanwhile is
   judged again as those minutes end, or, where this end was told
   nothing of the mark, as where a watch lost it, no later than the
-  second minute's keep after they end. They are of time the node saw
+  second minute's keep after they end whose reading of presence
+  settles: a keep that reads presence still moving, or can't read
+  what it carries, leaves it to the next. They are of time the node saw
   the machine gone, so a node started after hours down gives a
   machine that was linked as it stopped ten minutes to link again;
   one out of reach before a node was killed, or one this run never
