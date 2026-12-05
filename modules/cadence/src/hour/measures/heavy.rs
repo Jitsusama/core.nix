@@ -104,7 +104,8 @@ impl Window {
             ),
             // A clock set back since: counted from the stop, nothing
             // would be, with nothing said.
-            Some(through) if through > self.stops() => (
+            // REDMUT
+            Some(through) if through > self.stops() + REACH => (
                 self.stops() - HOUR,
                 Some(
                     "counted from an hour back, as the last hour stopped at a time after \
