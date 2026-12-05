@@ -70,6 +70,8 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         },
         parked: "/nowhere/parked".into(),
         held: "/nowhere/held".into(),
+        mesh: "/nowhere/mesh".into(),
+        state: "/nowhere/state".into(),
         processes: crate::node::Processes::Folder("/nowhere/proc".into()),
         carries: "/nowhere/carries.jsonl".into(),
         runs: run::Given::default(),

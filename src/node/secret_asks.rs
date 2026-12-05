@@ -13,19 +13,47 @@
 //! session lowers first ends the command's process group with SIGTERM,
 //! which takes the ask back, and SIGKILL follows what doesn't end.
 //!
+//! Long because its tests, more than half of it, run a real command and
+//! a node's own asks through each way an ask is run, moved and ended.
+//!
 //! Only a session on another machine is asked for, since a session here
 //! asks the person itself, and only one whose machine is in reach, since
-//! its answer couldn't be carried to it otherwise. A run goes on while its
-//! session is out of reach or parked, since its want is lowered only by
-//! the session's own word: a presence saying it no longer stands, or the
-//! session's end. Each want is run once for the node's life, however
-//! often its presence is said again: a want is named by when it began, so
-//! a session asking again asks with a new one. That record grows by one
-//! key a want and empties when the node starts again.
+//! its answer couldn't be carried to it otherwise. Nor is one this node
+//! holds only as a stub another node relayed: a stub says nothing of
+//! what its session wants, so the node whose link carries the session's
+//! own presence is the one to ask. A run goes on while its session is
+//! out of reach or parked where it asked from, since its want is lowered
+//! only by the session's own word: a presence saying it no longer
+//! stands, or the session's end. Each want is run once for the node's
+//! life under each address and machine its session asks from, however
+//! often its presence is said again: a want is named by when it began,
+//! so a session asking again asks with a new one. That record grows by
+//! one key a want and empties when the node starts again.
+//!
+//! A session is known by its id, which it keeps where it is carried,
+//! whatever address it lands under, and a node holds one presence of a
+//! session, so it sees it on one machine at a time. A run whose
+//! session's presence is on another machine has been left, and is taken
+//! back as a lowered one is ([`Asked::left_for`]), though no link reach
+//! the machine it asked from to say the session went, as when that room
+//! was let go: its answer goes only where it was asked from, so the
+//! want is asked for from where its session is now, and the person is
+//! left with one ask for it, not two. While the machine it left is only
+//! out of reach, the node still holds its presence there, so nothing of
+//! this is seen until that goes.
+//!
+//! What the sessions say is judged on the node's one thread, from
+//! memory, in the order they said it. Whether a session said no more
+//! has ended with a machine a link reaches is said by files, so those
+//! are read apart from that thread, and only while an ask runs whose
+//! session is said no more ([`Asking::unsettled`]); what they say is
+//! judged against the newest word of the sessions, and only of a
+//! session already said no more when the read began
+//! ([`Asking::reached`]).
 
 use std::collections::{HashMap, HashSet};
 use std::process::Stdio;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rustix::process::{Pid, Signal};
@@ -37,6 +65,11 @@ use crate::record::{Session, State};
 
 /// The kind of want a secret ask is, as the harness says it.
 pub(super) const KIND: &str = "secret-ask";
+
+/// The field of a presence naming the machine its session lives on,
+/// which only a stub a home node relayed holds (PROTOCOL.md's stubs,
+/// `link::stubs`, which keeps its own copy of the name).
+const RELAYED_FROM: &str = "relayedFrom";
 
 /// The most an ask, or the line answering it, may hold: the command
 /// refuses a longer ask, and its answer carries its output cut to less.
@@ -54,6 +87,8 @@ const LONGEST_WAIT: Duration = Duration::from_secs(60 * 60);
 /// One secret a session on another machine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Ask {
+    /// The session's id, which it keeps wherever it is carried.
+    pub session: String,
     /// The session's address.
     pub address: String,
     /// The machine it runs on, as this node knows it.
@@ -77,41 +112,88 @@ impl Ask {
 /// What the sessions say of secret asks: each standing, and the sessions
 /// whose word on their wants is heard now, so an ask of theirs that no
 /// longer stands was lowered.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Asked {
     /// Every secret ask standing from a session in reach.
     pub asks: Vec<Ask>,
     /// The addresses, in capitals, of the sessions whose presence now
     /// says every want they hold: running in reach, or ended unparked.
     pub heard: HashSet<String>,
-    /// The addresses, in capitals, of every session said at all.
+    /// The addresses, in capitals, of every session said at all by its
+    /// own machine.
     pub present: HashSet<String>,
-    /// The machines a link reaches now, which the caller says. A link
-    /// carries no session of another machine once it has ended, so one
-    /// of these no longer saying a session at all says it ended.
+    /// Where the one presence held of each session is, by its id where
+    /// it says one, whatever it says of its state: this machine among
+    /// them.
+    pub on: HashMap<String, Seen>,
+    /// The machines a link reaches now: none in what [`asked`] says,
+    /// until they are read for it ([`Asking::reached`]). A link carries
+    /// no session of another machine once it has ended, so one of these
+    /// no longer saying a session at all says it ended.
     pub linked: HashSet<String>,
 }
 
 impl Asked {
-    /// Whether the session `address` on `machine` says every want it
-    /// holds: heard now, or gone from a machine a link reaches.
-    fn says(&self, address: &str, machine: &str) -> bool {
-        self.heard.contains(address)
-            || (!self.present.contains(address) && self.linked.contains(machine))
+    /// Where the session `session` is now, if not on `machine`, as one
+    /// carried from there is.
+    fn left_for(&self, session: &str, machine: &str) -> Option<&Seen> {
+        self.on.get(session).filter(|on| on.machine != machine)
     }
+}
+
+/// Where a session's presence is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Seen {
+    /// The machine it lives on: for a stub, the one its `relayedFrom`
+    /// names, never the node that relayed it.
+    pub machine: String,
+    /// Whether it is known here only by a stub another node relayed, so
+    /// this node asks for nothing it wants.
+    pub relayed: bool,
+}
+
+/// The machine a stub another node relayed says its session lives on,
+/// read as a link reads one, by the field; none for a presence that is
+/// its machine's own.
+fn relayed_from(session: &Session) -> Option<&Value> {
+    session.presence.get(RELAYED_FROM)
 }
 
 /// What `sessions` on machines other than `here` say of secret asks: a
 /// standing want of [`KIND`] with its ask, from a session running in
-/// reach. A word that could be read as one of the command's own flags
-/// is never passed to it: an ask from a room or address so named is
-/// left, and a quest so named isn't said.
+/// reach whose presence is its machine's own, not a stub another node
+/// relayed, which says nothing of what its session wants. A word that
+/// could be read as one of the command's own flags is never passed to
+/// it: an ask from a room or address so named is left, and a quest so
+/// named isn't said.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked::default();
     for session in sessions {
-        said.present.insert(session.address.to_ascii_uppercase());
+        // A stub tells only where its session runs, and one naming no
+        // machine not even that.
+        let relayed = relayed_from(session);
+        let lives_on = match relayed {
+            None => {
+                said.present.insert(session.address.to_ascii_uppercase());
+                Some(&session.machine[..])
+            }
+            // A session living here, or on the node that relays it, is
+            // no stub, so such a name places it no more than none does.
+            Some(machine) => {
+                let named = machine.as_str().filter(|named| !named.is_empty());
+                named.filter(|named| *named != session.machine && *named != here)
+            }
+        };
+        if let Some(machine) = lives_on.filter(|_| !session.id.is_empty()) {
+            let on = Seen {
+                machine: machine.to_owned(),
+                relayed: relayed.is_some(),
+            };
+            said.on.insert(session.id.clone(), on);
+        }
     }
-    for session in sessions.iter().filter(|session| session.machine != here) {
+    let own = |session: &&Session| session.machine != here && relayed_from(session).is_none();
+    for session in sessions.iter().filter(own) {
         let running = matches!(session.state, State::Busy | State::Idle);
         let parked = session.presence["state"].as_str() == Some("parked");
         if running || (session.state == State::Ended && !parked) {
@@ -139,6 +221,7 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
                 continue;
             }
             said.asks.push(Ask {
+                session: session.id.clone(),
                 address: session.address.clone(),
                 machine: session.machine.clone(),
                 want: id.to_owned(),
@@ -167,12 +250,114 @@ pub(super) fn unasked(why: &str) -> String {
     json!({"state": "unasked", "why": why}).to_string()
 }
 
+/// An ask run, or running.
+struct Ran {
+    /// Its session's id.
+    session: String,
+    /// Its session's address, in capitals, as sessions are heard by.
+    address: String,
+    /// The machine it was asked from.
+    machine: String,
+    /// What stops it while it runs.
+    stop: Option<oneshot::Sender<()>>,
+    /// Where its session was, where it was stopped for its session
+    /// being on another machine.
+    moved: Option<Seen>,
+    /// The word of the sessions that first said it no more, while they
+    /// say it no more still.
+    unsaid: Option<u64>,
+}
+
+impl Ran {
+    /// The run of `ask`, stopped by `stop` while it runs.
+    fn of(ask: &Ask, stop: Option<oneshot::Sender<()>>) -> Self {
+        Self {
+            session: ask.session.clone(),
+            address: ask.address.to_ascii_uppercase(),
+            machine: ask.machine.clone(),
+            stop,
+            moved: None,
+            unsaid: None,
+        }
+    }
+}
+
 /// The command run for each secret ask, and the asks it runs or ran.
 pub(super) struct Asking {
     /// Its words, the program first, before what names each ask.
     command: Vec<String>,
-    /// Each ask run, by its key, with what stops it while it runs.
-    kept: Mutex<HashMap<String, Option<oneshot::Sender<()>>>>,
+    /// Each ask run, and what the sessions said last.
+    runs: Mutex<Runs>,
+    /// Whether the machines a link reaches are being read for the runs
+    /// ([`Self::unsettled`]), and whether they were asked for again
+    /// while they were.
+    pub(super) looks: super::Reads,
+}
+
+/// Each ask run, by its key, and what the sessions said last, kept
+/// together: the machines a link reaches are files, read apart from the
+/// node's one thread, and what they say is judged against the newest
+/// word of the sessions and the runs that word began, never an older
+/// one.
+#[derive(Default)]
+struct Runs {
+    kept: HashMap<String, Ran>,
+    /// What the sessions said last, but for their asks, of which only
+    /// the keys are kept, as `standing`.
+    said: Asked,
+    standing: HashSet<String>,
+    /// How many words of the sessions were judged.
+    word: u64,
+    /// The word after which the machines in `said` were read.
+    read_for: u64,
+}
+
+impl Runs {
+    /// Takes `asked` as what the sessions said last, the machines it
+    /// names as reached read for this word, and marks each run whose
+    /// session it says no more with the word that first did.
+    fn heard(&mut self, asked: &Asked) {
+        self.word += 1;
+        self.read_for = self.word;
+        self.standing = asked.asks.iter().map(Ask::key).collect();
+        self.said = Asked {
+            asks: Vec::new(),
+            heard: asked.heard.clone(),
+            present: asked.present.clone(),
+            on: asked.on.clone(),
+            linked: asked.linked.clone(),
+        };
+        let (word, said) = (self.word, &self.said);
+        for ran in self.kept.values_mut() {
+            let unsaid = !said.present.contains(&ran.address);
+            ran.unsaid = unsaid.then(|| ran.unsaid.unwrap_or(word));
+        }
+    }
+
+    /// Tells each ask still running that no longer stands where it was
+    /// asked from, by what the sessions said last, to stop: one a
+    /// session heard now no longer holds, one whose session is gone
+    /// from a machine a link reaches, and one whose session is on
+    /// another machine now. Only machines read since a session was said
+    /// no more say it is gone: one reached before then may be reached
+    /// no longer.
+    fn stop_lowered(&mut self) {
+        let (said, standing, read_for) = (&self.said, &self.standing, self.read_for);
+        // Only those still running are judged.
+        let running = self.kept.iter_mut().filter(|(_, ran)| ran.stop.is_some());
+        for (_, ran) in running.filter(|(key, _)| !standing.contains(*key)) {
+            ran.moved = said.left_for(&ran.session, &ran.machine).cloned();
+            let read_since = ran.unsaid.is_some_and(|since| since <= read_for);
+            let ended = said.heard.contains(&ran.address)
+                || (read_since && said.linked.contains(&ran.machine));
+            if (ran.moved.is_some() || ended)
+                && let Some(stop) = ran.stop.take()
+            {
+                // A run already ending has let go of what it heard.
+                let _ = stop.send(());
+            }
+        }
+    }
 }
 
 impl Asking {
@@ -180,30 +365,29 @@ impl Asking {
     pub(super) fn new(command: Vec<String>) -> Option<Self> {
         (!command.is_empty()).then(|| Self {
             command,
-            kept: Mutex::default(),
+            runs: Mutex::default(),
+            looks: super::Reads::default(),
         })
     }
 
+    /// The asks run and what the sessions said last.
+    fn runs(&self) -> MutexGuard<'_, Runs> {
+        self.runs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// The asks in `asked` not run before, each with what tells it to
-    /// stop, and the asks still running that a session heard now no
-    /// longer holds told to stop.
+    /// stop, and the asks still running that no longer stand where they
+    /// were asked from told to stop ([`Runs::stop_lowered`]). `asked` is
+    /// kept as what the sessions said last ([`Runs::heard`]), the
+    /// machines it names as reached with it, so those read for what
+    /// was said before are forgotten: the node names none, and a
+    /// session said no more is judged only by a read begun since
+    /// ([`Self::reached`]).
     pub(super) fn moved(&self, asked: &Asked) -> Vec<(Ask, oneshot::Receiver<()>)> {
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let standing: HashSet<String> = asked.asks.iter().map(Ask::key).collect();
-        for (key, stop) in kept.iter_mut() {
-            let mut words = key.split(' ');
-            let (address, machine) = (
-                words.next().unwrap_or_default(),
-                words.next().unwrap_or_default(),
-            );
-            if asked.says(address, machine)
-                && !standing.contains(key)
-                && let Some(stop) = stop.take()
-            {
-                // A run already ending has let go of what it heard.
-                let _ = stop.send(());
-            }
-        }
+        let mut runs = self.runs();
+        runs.heard(asked);
+        runs.stop_lowered();
+        let kept = &mut runs.kept;
         let new: Vec<Ask> = asked
             .asks
             .iter()
@@ -213,7 +397,7 @@ impl Asking {
         new.into_iter()
             .map(|ask| {
                 let (stop, stopped) = oneshot::channel();
-                kept.insert(ask.key(), Some(stop));
+                kept.insert(ask.key(), Ran::of(&ask, Some(stop)));
                 (ask, stopped)
             })
             .collect()
@@ -222,8 +406,51 @@ impl Asking {
     /// Lets go of what stops `ask`, once it has ended, so it is never run
     /// again nor stopped.
     pub(super) fn ended(&self, ask: &Ask) {
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.insert(ask.key(), None);
+        let mut runs = self.runs();
+        let ran = runs
+            .kept
+            .entry(ask.key())
+            .or_insert_with(|| Ran::of(ask, None));
+        ran.stop = None;
+    }
+
+    /// Where the session of `ask` was, where `ask` was told to stop for
+    /// its session being on another machine than it asked from; none
+    /// for one stopped as lowered.
+    pub(super) fn moved_to(&self, ask: &Ask) -> Option<Seen> {
+        let runs = self.runs();
+        runs.kept.get(&ask.key()).and_then(|ran| ran.moved.clone())
+    }
+
+    /// Whether an ask runs whose session is said no more in what the
+    /// sessions said last. Only the machines a link reaches say whether
+    /// it ended, so they are worth reading ([`Self::reached`]); while
+    /// every run's session is said, parked or out of reach as it may
+    /// be, no file says more than it does.
+    pub(super) fn unsettled(&self) -> bool {
+        let runs = self.runs();
+        let mut running = runs.kept.values().filter(|ran| ran.stop.is_some());
+        running.any(|ran| ran.unsaid.is_some())
+    }
+
+    /// How many words of the sessions were judged, which a read of the
+    /// machines takes before it begins ([`Self::reached`]).
+    pub(super) fn word(&self) -> u64 {
+        self.runs().word
+    }
+
+    /// Takes `linked` as the machines a link reaches, read since the
+    /// sessions' word `begun` ([`Self::word`]), and tells each ask still
+    /// running whose session, by what the sessions said last, is gone
+    /// from one of them to stop. The sessions may have said more since:
+    /// that newer word is the one judged, a session it says is never
+    /// ended by what was read, and one it first said no more after
+    /// `begun` is left to a read begun since.
+    pub(super) fn reached(&self, linked: HashSet<String>, begun: u64) {
+        let mut runs = self.runs();
+        runs.said.linked = linked;
+        runs.read_for = begun;
+        runs.stop_lowered();
     }
 
     /// The words run for `ask`: the command's own, then the room, the
@@ -345,6 +572,7 @@ mod tests {
     use super::*;
     use crate::link::membership::{Membership as _, Realm};
     use crate::node::Shared;
+    use crate::store::Store as _;
     use crate::store::memory::Memory;
 
     /// How long a test waits on a node before failing; each wait ends the
@@ -376,8 +604,8 @@ mod tests {
     }
 
     /// Lets the command a node of [`asking_node`] in `dir` runs answer,
-    /// then the line the node says of how steering its answer went.
-    async fn answered_in(dir: &Path) -> String {
+    /// for as long as what is returned is held.
+    fn let_answer(dir: &Path) -> std::fs::File {
         // Opened to read too, so the write never waits on the command,
         // and held until the line is said, so the pipe keeps the line.
         let mut gate = std::fs::OpenOptions::new()
@@ -386,6 +614,13 @@ mod tests {
             .open(dir.join("gate"))
             .expect("its pipe opens");
         std::io::Write::write_all(&mut gate, b"go\n").expect("its pipe takes a line");
+        gate
+    }
+
+    /// Lets the command a node of [`asking_node`] in `dir` runs answer,
+    /// then the line the node says of how steering its answer went.
+    async fn answered_in(dir: &Path) -> String {
+        let _gate = let_answer(dir);
         // Nothing tells the test when the node has steered the answer, so
         // it looks again every few milliseconds until its log says so.
         tokio::time::timeout(PATIENCE, async {
@@ -401,6 +636,91 @@ mod tests {
         })
         .await
         .expect("the node says how its answer went")
+    }
+
+    /// Waits until no read of the machines runs for `node`'s asks.
+    async fn read_through(node: &Shared<Memory>) {
+        let asking = node.secret_asks.clone().expect("it asks for secrets");
+        // Nothing tells the test when a read has been judged, so it
+        // looks again every few milliseconds until none runs.
+        tokio::time::timeout(PATIENCE, async {
+            while asking.looks.asked().running {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("its read of the machines ends");
+    }
+
+    /// Holds the next read of `node`'s machines. What it answers hears
+    /// once that read waits, lets it go when sent to, and ends the
+    /// holding when joined. A look that waits on the read itself comes
+    /// back only once the read is given up on, and can send it nothing
+    /// then, so a test fails rather than hangs.
+    fn holding_a_read(
+        node: &Shared<Memory>,
+    ) -> (
+        std::sync::mpsc::Receiver<()>,
+        std::sync::mpsc::Sender<()>,
+        std::thread::JoinHandle<()>,
+    ) {
+        let (begun, reads) = std::sync::mpsc::channel();
+        let held = node.store.hold_machines(begun);
+        let (waits, waiting) = std::sync::mpsc::channel();
+        let (go, let_go) = std::sync::mpsc::channel::<()>();
+        let holding = std::thread::spawn(move || {
+            if reads.recv_timeout(PATIENCE).is_ok() {
+                let _ = waits.send(());
+                let _ = let_go.recv_timeout(PATIENCE);
+            }
+            drop(let_go);
+            drop(held);
+        });
+        (waiting, go, holding)
+    }
+
+    /// The first line the node says that holds `part`.
+    async fn line_saying(part: &str) -> String {
+        // Nothing tells the test when the node says a line, so it looks
+        // again every few milliseconds until its log holds one.
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = crate::lines::said();
+                if let Some(line) = said.into_iter().find(|line| line.contains(part)) {
+                    return line;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the node says a line holding {part:?}"))
+    }
+
+    /// `session` as the stub the home node kestrel relays of it, where
+    /// it lives on `machine`: kept under kestrel's name, `relayedFrom`
+    /// naming where it lives, and nothing of what it wants.
+    fn stub_of(session: &Session, machine: &str) -> Session {
+        let mut stub = session.clone();
+        stub.machine = "kestrel".to_owned();
+        stub.presence = json!({"relayedFrom": machine, "state": "idle"}).into();
+        stub
+    }
+
+    /// `session` parked where it ran, as a carry leaves it there.
+    fn parked(session: &Session) -> Session {
+        let mut parked = session.clone();
+        parked.state = State::Ended;
+        parked.presence = json!({"state": "parked"}).into();
+        parked
+    }
+
+    /// `session` as it lands on `machine` once carried there: under the
+    /// new address `address`, its id and its want as they were.
+    fn carried(session: &Session, address: &str, machine: &str) -> Session {
+        let mut landed = session.clone();
+        address.clone_into(&mut landed.address);
+        machine.clone_into(&mut landed.machine);
+        landed
     }
 
     /// The session `address` on `machine`, wanting `kind` with `asked`.
@@ -457,6 +777,7 @@ mod tests {
         assert_eq!(
             asks(&sessions),
             [Ask {
+                session: "aaaaaa".to_owned(),
                 address: "AAAAAA".to_owned(),
                 machine: "tern".to_owned(),
                 want: "secret-ask@2026-12-02T18:59:00Z".to_owned(),
@@ -566,6 +887,155 @@ mod tests {
         );
     }
 
+    // The council on #720 (round -000017 B, round -000098 F3 and F14)
+    // and on this change: a session carried while its ask stood before
+    // the person is asked for again from where it lands, and the ask it
+    // left stood on beside that one wherever no link reached the room
+    // it left to say it had gone. A node holds one presence of a
+    // session, so each look sees it in one place.
+    #[test]
+    fn a_run_is_taken_back_once_its_session_runs_on_another_machine() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let on_tern = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let run = |session: &Session| {
+            let sessions = std::slice::from_ref(session);
+            asking.moved(&asked(sessions, "skiff"))
+        };
+        let (_, mut stopped) = run(&on_tern).pop().expect("one");
+        assert!(run(&parked(&on_tern)).is_empty(), "parked, it asks nothing");
+        assert!(stopped.try_recv().is_err(), "and unheard, its ask goes on");
+        // A carry lands it under a new address, its id as it was.
+        let landed = carried(&on_tern, "LANDED", "wren");
+        let mut runs = run(&landed);
+        assert_eq!(stopped.try_recv(), Ok(()), "the ask it left is taken back");
+        let (ask, mut stopped) = runs.pop().expect("and it is asked for where it runs");
+        assert_eq!((&ask.address[..], &ask.machine[..]), ("LANDED", "wren"));
+        // Carried on to this machine, it asks the person itself.
+        let home = carried(&landed, "HOME22", "skiff");
+        assert!(run(&home).is_empty(), "none is run for it");
+        assert_eq!(stopped.try_recv(), Ok(()), "and the ask it left goes too");
+
+        // Carried behind another node, it is known only by a stub.
+        let on_tern = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        let (_, mut stopped) = run(&on_tern).pop().expect("one");
+        let relayed = stub_of(&on_tern, "wren");
+        assert!(run(&relayed).is_empty(), "a stub asks for nothing");
+        assert_eq!(stopped.try_recv(), Ok(()), "and the ask it left goes too");
+
+        // Parked where it landed, it has left where it asked from too.
+        let on_tern = wanting("EEEEEE", "tern", KIND, Some("{}"));
+        let (_, mut stopped) = run(&on_tern).pop().expect("one");
+        let resting = parked(&carried(&on_tern, "RESTED", "wren"));
+        assert!(run(&resting).is_empty(), "parked, it asks nothing");
+        assert_eq!(stopped.try_recv(), Ok(()), "and the ask it left goes too");
+
+        // Sessions saying no id aren't known to be one session.
+        let mut nameless = wanting("CCCCCC", "tern", KIND, Some("{}"));
+        nameless.id = String::new();
+        let (_, mut stopped) = run(&nameless).pop().expect("one");
+        let other = carried(&nameless, "DDDDDD", "wren");
+        assert_eq!(run(&other).len(), 1, "another is asked for");
+        assert!(
+            stopped.try_recv().is_err(),
+            "and the first one's ask goes on"
+        );
+    }
+
+    // 259FDF08 (38ccd3bc): a home node tells its other links of a
+    // worker's sessions as stubs, so a second node given the command
+    // would ask the person again for a session its own link never
+    // carried, should a stub come to say what its session wants.
+    #[test]
+    fn a_stub_another_node_relayed_neither_asks_nor_lowers() {
+        let on_wren = wanting("AAAAAA", "wren", KIND, Some("{}"));
+        let mut wants = stub_of(&on_wren, "wren");
+        let mut presence = (*wants.presence).clone();
+        presence["wanting"] = on_wren.presence["wanting"].clone();
+        wants.presence = presence.into();
+        assert!(asks(&[wants]).is_empty(), "a stub's want isn't asked for");
+        // As a home node relays one today, it says nothing of what is
+        // wanted, so one of the machine an ask came from lowers nothing.
+        let asking = Asking::new(shell("true")).expect("a command");
+        let on_tern = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        let (_, mut stopped) = asking
+            .moved(&asked(std::slice::from_ref(&on_tern), "skiff"))
+            .pop()
+            .expect("one");
+        let relayed = asked(&[stub_of(&on_tern, "tern")], "skiff");
+        assert!(asking.moved(&relayed).is_empty(), "a stub asks for nothing");
+        assert!(
+            stopped.try_recv().is_err(),
+            "held only as a stub where it asked from, its ask goes on"
+        );
+        // Nor does one naming no machine, the node that relayed it or
+        // this one say where its session is.
+        for unnamed in [json!(true), json!(""), json!("kestrel"), json!("skiff")] {
+            let mut nowhere = stub_of(&on_tern, "tern");
+            nowhere.presence = json!({"relayedFrom": unnamed, "state": "idle"}).into();
+            let unplaced = asked(&[nowhere], "skiff");
+            assert!(asking.moved(&unplaced).is_empty(), "it asks for nothing");
+            assert!(stopped.try_recv().is_err(), "and the ask goes on");
+        }
+        // Gone from a machine a link reaches, a session has ended,
+        // whatever stub of it another node still relays.
+        let mut gone = asked(&[stub_of(&on_tern, "tern")], "skiff");
+        gone.linked.insert("tern".to_owned());
+        assert!(asking.moved(&gone).is_empty(), "nothing is asked for");
+        assert_eq!(stopped.try_recv(), Ok(()), "and its ask is taken back");
+    }
+
+    // The council on this change: nothing drove a node's own asks
+    // through a carry.
+    #[tokio::test]
+    async fn a_carried_sessions_ask_is_taken_back_and_asked_for_where_it_runs() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        shared.ask_secrets();
+        line_saying("from AAAAAA on tern (secret-ask@2026-12-02T18:59:00Z) is put").await;
+        // Parked to be carried, then landed on wren under a new address,
+        // its presence on tern gone: a node holds one of a session.
+        let (left, landed) = (parked(&asker), carried(&asker, "LANDED", "wren"));
+        shared.lock().state.set_sessions(vec![left]);
+        shared.ask_secrets();
+        shared.lock().state.set_sessions(vec![landed]);
+        shared.ask_secrets();
+        assert_eq!(
+            line_saying("taken back").await,
+            "the secret ask from AAAAAA on tern was taken back, \
+             its session said to be on wren now",
+            "the log says why one ask went and another came"
+        );
+        line_saying("from LANDED on wren (secret-ask@2026-12-02T18:59:00Z) is put").await;
+        shared.ask_secrets();
+        assert_eq!(
+            answered_in(dir.path()).await,
+            "the secret ask from LANDED on wren can't be answered: no link reaches wren now",
+            "and the one ask left standing is the one from where it runs"
+        );
+        let said = crate::lines::said();
+        let put = said
+            .iter()
+            .filter(|line| line.contains(" is put to the person"));
+        assert_eq!(put.count(), 2, "each was put once: {said:?}");
+
+        // Carried behind another node, nothing here asks for it.
+        let asker = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        shared.ask_secrets();
+        line_saying("from BBBBBB on tern (secret-ask@2026-12-02T18:59:00Z) is put").await;
+        let relayed = stub_of(&asker, "wren");
+        shared.lock().state.set_sessions(vec![relayed]);
+        shared.ask_secrets();
+        assert_eq!(
+            line_saying("behind another node").await,
+            "the secret ask from BBBBBB on tern was taken back, \
+             its session said to be on wren now, behind another node, \
+             so it isn't asked for from here"
+        );
+    }
+
     #[test]
     fn an_ask_that_ended_is_neither_stopped_nor_run_again() {
         let asking = Asking::new(shell("true")).expect("a command");
@@ -647,9 +1117,9 @@ mod tests {
         shared.lock().state.set_sessions(vec![asker.clone()]);
         shared.ask_secrets();
         // Carried home under its address while the person reads its ask.
-        let mut carried = asker;
-        carried.machine = "skiff".to_owned();
-        shared.lock().state.set_sessions(vec![carried]);
+        let mut home = asker;
+        home.machine = "skiff".to_owned();
+        shared.lock().state.set_sessions(vec![home]);
         assert_eq!(
             answered_in(dir.path()).await,
             "the secret ask from AAAAAA on tern can't be answered: \
@@ -659,6 +1129,28 @@ mod tests {
         assert!(
             !dir.path().join("steer").join("AAAAAA").exists(),
             "and nothing is left for the session going by its address here"
+        );
+
+        // 259FDF08 (45172d3f): a carry as it lands, under a new address
+        // and its presence where it asked from gone, a node holding one
+        // of a session, while its answer is on its way.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        shared.ask_secrets();
+        let landed = carried(&asker, "LANDED", "skiff");
+        shared.lock().state.set_sessions(vec![landed]);
+        let _gate = let_answer(dir.path());
+        assert_eq!(
+            line_saying("from BBBBBB on tern can't be answered").await,
+            "the secret ask from BBBBBB on tern can't be answered: \
+             no session goes by BBBBBB now",
+            "its answer is refused once its session has left"
+        );
+        assert!(
+            !dir.path().join("steer").join("LANDED").exists(),
+            "and nothing is left for the address it landed under"
         );
     }
 
@@ -687,6 +1179,238 @@ mod tests {
             !dir.path().join("steer/AAAAAA").exists(),
             "nothing is written for the address on this machine"
         );
+    }
+
+    // The council on #720 (round -000017 C and E, -000057 F4, -000098
+    // F9): the realm's machines were read, from files, on the node's one
+    // thread each time the sessions were judged, and no node drove the
+    // end of a session gone from a room a link reaches.
+    #[tokio::test]
+    async fn a_look_for_asks_waits_on_no_read_of_the_machines() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        shared.store.put_machine(&tern).expect("tern is kept");
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        // Told of each read of the machines, none of them held yet.
+        let (begun, reads) = std::sync::mpsc::channel();
+        drop(shared.store.hold_machines(begun));
+        shared.ask_secrets();
+        line_saying("is put to the person").await;
+        shared.ask_secrets();
+        assert!(
+            reads.try_recv().is_err(),
+            "while each ask's session is heard, no file says more than it does"
+        );
+        // Parked where it asked from, it is said still, so no file says
+        // whether it ended either.
+        shared.lock().state.set_sessions(vec![parked(&asker)]);
+        shared.ask_secrets();
+        assert!(
+            reads.try_recv().is_err() && !asking.looks.asked().running,
+            "nor while its session is said, though no want of it is heard"
+        );
+        let (begun, reads) = std::sync::mpsc::channel();
+        let held = shared.store.hold_machines(begun);
+        // Lets the machines be read only once the looks have come back
+        // and a read of them waits; a look that waits on the read itself
+        // is given up on, so it fails rather than hangs.
+        let (back, came_back) = std::sync::mpsc::channel::<()>();
+        let letting_go = std::thread::spawn(move || {
+            let came = came_back.recv_timeout(Duration::from_secs(10)).is_ok();
+            let read = came && reads.recv_timeout(PATIENCE).is_ok();
+            drop(held);
+            (read, read && reads.recv_timeout(PATIENCE).is_ok())
+        });
+        // Its session is said no more, and only the machines a link
+        // reaches say whether it ended.
+        shared.lock().state.set_sessions(Vec::new());
+        shared.ask_secrets();
+        // A look while that read waits starts none of its own: it is
+        // served by one more after it.
+        shared.ask_secrets();
+        assert!(asking.looks.asked().again, "one read runs at a time");
+        // Given up on, it no longer listens.
+        let _ = back.send(());
+        let (apart, again) = tokio::task::spawn_blocking(move || letting_go.join())
+            .await
+            .expect("it is waited on")
+            .expect("it lets the read go");
+        assert!(
+            apart,
+            "the look comes back while its read of the machines still waits"
+        );
+        assert!(
+            again,
+            "and they are read once more for the look made meanwhile"
+        );
+        assert_eq!(
+            line_saying("taken back").await,
+            "the secret ask from AAAAAA on tern was lowered, so it was taken back",
+            "and once they are read, tern being reached, its ask ended with it"
+        );
+        // An ask that ended asks for no read, though its session stays
+        // said no more: one begun would wait here, and so be seen.
+        read_through(&shared).await;
+        let (begun, _reads) = std::sync::mpsc::channel();
+        let _held = shared.store.hold_machines(begun);
+        shared.ask_secrets();
+        assert!(!asking.looks.asked().running, "nothing more is read for it");
+    }
+
+    // The council on this change: nothing proved that what the machines
+    // say is judged against the newest word of the sessions, nor that
+    // only a machine a link reaches says a session gone from it ended.
+    #[tokio::test]
+    async fn the_machines_read_are_judged_against_the_newest_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let reached = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        let mut unreached = reached.clone();
+        unreached.state = crate::facts::Readiness::Unreachable;
+        shared.store.put_machine(&unreached).expect("tern is kept");
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        shared.ask_secrets();
+        line_saying("is put to the person").await;
+        // Said no more while no link reaches tern, it may yet stand.
+        shared.lock().state.set_sessions(Vec::new());
+        shared.ask_secrets();
+        read_through(&shared).await;
+        // A link reaches tern again, and the read saying so waits.
+        shared.store.put_machine(&reached).expect("tern is kept");
+        let (waiting, go, letting_go) = holding_a_read(&shared);
+        shared.ask_secrets();
+        assert!(
+            waiting.recv_timeout(PATIENCE).is_ok(),
+            "the machines are read for it"
+        );
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        assert!(asking.unsettled(), "out of reach, its ask stood");
+        // While it waits, its session is heard again, wanting still.
+        shared.lock().state.set_sessions(vec![asker]);
+        shared.ask_secrets();
+        assert!(
+            go.send(()).is_ok(),
+            "the looks came back while the read still waited"
+        );
+        let let_go = tokio::task::spawn_blocking(move || letting_go.join()).await;
+        let_go
+            .expect("it is waited on")
+            .expect("it lets the read go");
+        read_through(&shared).await;
+        // Only a run still standing answers, so this waits on no clock.
+        assert_eq!(
+            answered_in(dir.path()).await,
+            "the secret ask from AAAAAA on tern can't be answered: no link reaches tern now",
+            "an older word of its session ended no ask: it stands to be answered"
+        );
+        let said = crate::lines::said();
+        let taken = said.iter().any(|line| line.contains("taken back"));
+        assert!(!taken, "nor was it taken back: {said:?}");
+    }
+
+    // The council on this change (round -000010): a read of the
+    // machines begun before a session was said no more was judged
+    // against the word that said so, and could end its ask though its
+    // machine was reached only before that.
+    #[test]
+    fn a_session_said_no_more_is_ended_only_by_a_read_begun_since() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let tern: HashSet<String> = ["tern".to_owned()].into();
+        let mut new = asking.moved(&asked(std::slice::from_ref(&asker), "skiff"));
+        let (_, mut stopped) = new.pop().expect("it is asked for");
+        assert!(!asking.unsettled(), "its session is said");
+        // A read begun while its session is said finds tern reached.
+        let before = asking.word();
+        asking.reached(tern.clone(), before);
+        assert!(asking.moved(&asked(&[], "skiff")).is_empty());
+        assert!(asking.unsettled(), "its session is said no more");
+        asking.reached(tern.clone(), before);
+        assert!(
+            stopped.try_recv().is_err(),
+            "tern was reached before its session went, which says nothing"
+        );
+        // Said again, parked, then no more again: a read begun before
+        // it went the second time says nothing of that.
+        let between = asking.word();
+        assert!(asking.moved(&asked(&[parked(&asker)], "skiff")).is_empty());
+        assert!(!asking.unsettled(), "its session is said again");
+        assert!(asking.moved(&asked(&[], "skiff")).is_empty());
+        asking.reached(tern.clone(), between);
+        assert!(
+            stopped.try_recv().is_err(),
+            "tern was read before its session went again, which says nothing"
+        );
+        // A look that says it no more still keeps the word that first
+        // did, so a read begun before that look ends it.
+        let since = asking.word();
+        assert!(asking.moved(&asked(&[], "skiff")).is_empty());
+        asking.reached(tern, since);
+        assert_eq!(
+            stopped.try_recv(),
+            Ok(()),
+            "read since it went, tern is reached still, so its session ended"
+        );
+        assert!(!asking.unsettled(), "an ask that ended asks for no read");
+    }
+
+    // The council on this change (round -000012): nothing proved the
+    // node takes the sessions' word before it reads the machines, so a
+    // read could end an ask whose session went while it was made.
+    #[tokio::test]
+    async fn a_read_ends_no_ask_whose_session_went_after_it_began() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        shared.store.put_machine(&tern).expect("tern is kept");
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        let look = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.ask_secrets();
+        };
+        let later = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        look(vec![
+            wanting("AAAAAA", "tern", KIND, Some("{}")),
+            later.clone(),
+        ]);
+        line_saying("from AAAAAA on tern (").await;
+        line_saying("from BBBBBB on tern (").await;
+        // One session is said no more, and the read made for it waits.
+        let (waiting, go, letting_go) = holding_a_read(&shared);
+        look(vec![later]);
+        assert!(
+            waiting.recv_timeout(PATIENCE).is_ok(),
+            "the machines are read for it"
+        );
+        // While it waits the other is said no more too, and the read
+        // made for that look is held in its turn.
+        look(Vec::new());
+        let (begun, reads) = std::sync::mpsc::channel();
+        let held = shared.store.hold_machines(begun);
+        assert!(
+            go.send(()).is_ok(),
+            "the looks came back while the read still waited"
+        );
+        let let_go = tokio::task::spawn_blocking(move || letting_go.join()).await;
+        let_go
+            .expect("it is waited on")
+            .expect("it lets the read go");
+        let read = tokio::task::spawn_blocking(move || reads.recv_timeout(PATIENCE)).await;
+        assert!(
+            read.expect("it is waited on").is_ok(),
+            "the machines are read again for the look made meanwhile"
+        );
+        line_saying("from AAAAAA on tern was lowered").await;
+        assert!(
+            asking.unsettled(),
+            "a read begun before the other went says nothing of it"
+        );
+        drop(held);
+        line_saying("from BBBBBB on tern was lowered").await;
     }
 
     #[tokio::test]

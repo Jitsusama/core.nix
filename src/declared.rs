@@ -1125,7 +1125,7 @@ fn parts(path: &Path) -> Vec<std::ffi::OsString> {
 /// Whether `entry`, as `said` describes it, belongs to one of `declarers`
 /// and lets no other write it. A link's own mode is never used, so only
 /// its owner is asked.
-fn trusted(entry: &Path, said: &fs::Metadata, declarers: &[u32]) -> Result<(), String> {
+pub(crate) fn trusted(entry: &Path, said: &fs::Metadata, declarers: &[u32]) -> Result<(), String> {
     use std::os::unix::fs::MetadataExt;
 
     if !declarers.contains(&said.uid()) {

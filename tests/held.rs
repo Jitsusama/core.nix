@@ -417,16 +417,21 @@ fn a_start_answers_as_its_holder_holds_and_never_waits_on_its_program() {
         "it answers its id before its program has ended: {}",
         String::from_utf8_lossy(&started.stderr)
     );
-    // How it ended is kept with the hold, where an attach reads it.
+    // How it ended is kept with the hold, where an attach reads it. Its
+    // holder keeps it as its program ends and again once its last words
+    // are read (the council on this change, F3, F8, F16), so the one
+    // waited for is the one holding them.
     let kept = home.path().join("r/mycelium/harbour.held");
-    let ended = (0..100).find_map(|_| {
+    let mut last = None;
+    let whole = (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(100));
-        mycelium::hold::outcome::read(&kept, &id).ok().flatten()
+        last = Some(mycelium::hold::outcome::read(&kept, &id));
+        matches!(&last, Some(Ok(Some(ended))) if ended.how() == "exited 64"
+            && ended.tail.last().map(String::as_str) == Some("refused at the bar"))
     });
-    let ended = ended.unwrap_or_else(|| panic!("its end is kept, {:?} on", began.elapsed()));
-    assert_eq!(
-        (ended.how().as_str(), ended.tail.last().map(String::as_str)),
-        ("exited 64", Some("refused at the bar")),
-        "how it ended, and its last words, are kept with the hold"
+    assert!(
+        whole,
+        "how it ended, and its last words, are kept with the hold, {:?} on: {last:?}",
+        began.elapsed()
     );
 }

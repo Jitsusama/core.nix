@@ -49,7 +49,7 @@ fn a_share_to_a_machine_gives_it_the_quest_and_to_no_name_is_refused() {
     let given = home.join("s/mycelium/given");
 
     let (ran, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
-    assert_eq!(line["reason"], "no-link", "with no node: {line}");
+    assert_eq!(line["reason"], "no-node", "with no node: {line}");
     assert!(!ran.status.success(), "and so not held");
     assert!(
         given.join("skiff").join(QUEST).exists(),
@@ -81,13 +81,17 @@ fn a_wait_says_why_in_a_json_line_and_fails_unless_held() {
     assert_eq!(line["reason"], "refused", "{line}");
 
     let (ran, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
-    assert!(!ran.status.success(), "with no node, no link reaches skiff");
-    assert_eq!(line["reason"], "no-link", "{line}");
+    assert!(
+        !ran.status.success(),
+        "with no node, nothing is known of skiff"
+    );
+    assert_eq!(line["reason"], "no-node", "{line}");
     assert_eq!(line["files"], 1, "{line}");
     assert_eq!(line["holding"], 0, "{line}");
     assert_eq!(line["lacking"][0], "record/README.md", "{line}");
     assert!(
-        String::from_utf8_lossy(&ran.stderr).contains("no link reaches skiff from kestrel"),
+        String::from_utf8_lossy(&ran.stderr)
+            .contains("so whether a link reaches skiff isn't known"),
         "why is said on stderr too"
     );
 }
