@@ -16331,15 +16331,18 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_machine_back_in_reach_is_logged_unsaid_only_where_its_node_stays_silent() {
         use facts::{ArrivalFence, Attended};
-        const EACH: [&str; 5] = ["kestrel", "tern", "heron", "plover", "osprey"];
+        const EACH: [&str; 6] = ["kestrel", "tern", "heron", "plover", "osprey", "gull"];
         let skiff = Memory::default();
         // Osprey, a node too old to say either word, said neither
-        // before its link dropped; each of the others said both.
+        // before its link dropped; kestrel said only who works there,
+        // gull only that it keeps an arrival's fence, the others both.
         for name in EACH {
             let mut kept = facts::measure(name, &facts::Sources::nowhere());
             kept.state = Readiness::Unreachable;
-            if name != "osprey" {
+            if !matches!(name, "osprey" | "gull") {
                 kept.attended = Attended::ByAPerson;
+            }
+            if !matches!(name, "osprey" | "kestrel") {
                 kept.arrival_fence = ArrivalFence::AsDeclared;
             }
             skiff.put_machine(&kept).expect("a record from before");
@@ -16368,6 +16371,20 @@ mod tests {
             Vec::<String>::new(),
             "whether a node stays silent isn't known as its link is let in"
         );
+        let silent = |name: &str| {
+            format!(
+                "{name} is back in reach: who works there, and whether it keeps the fence an \
+                 arrival declares, go unsaid until its node says its machine again"
+            )
+        };
+        // Gull's link ends within its first minute, its node silent:
+        // its record keeps no word for a later link to find dropped,
+        // so the line is said as the link ends, or never (round
+        // 000013: F1, F7, F10, F13).
+        let (gull, far_writing, lines) = ends.pop().expect("gull's end");
+        drop((far_writing, lines));
+        let _ = gull.await;
+        assert_eq!(unsaid(), [silent("gull")], "said as its link ends");
         // Tern's node says its machine again, both words with it, and
         // they stand; heron's says only who works there and plover's
         // only that it keeps an arrival's fence, and a node that says
@@ -16385,8 +16402,6 @@ mod tests {
             let again = [(Readiness::Ready, attended, fence)];
             until(&skiff, |store| words(store, EACH[at]) == again).await;
         }
-        let silent = "kestrel is back in reach: who works there, and whether it keeps the fence \
-                      an arrival declares, go unsaid until its node says its machine again";
         // The line is said at the link's first keep, of the one whose
         // node said a word before and has said none since, and once.
         for minute in 1..=2 {
@@ -16396,8 +16411,8 @@ mod tests {
             }
             assert_eq!(
                 unsaid(),
-                [silent],
-                "only the silent node that had said a word, and once (minute {minute})"
+                [silent("gull"), silent("kestrel")],
+                "only a silent node that had said a word, and once (minute {minute})"
             );
         }
         assert_eq!(
