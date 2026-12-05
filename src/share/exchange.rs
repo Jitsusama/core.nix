@@ -8791,7 +8791,8 @@ mod tests {
     // whatever stood there, so a pipe a session left where a mark would
     // be stopped the look that read it, the quest's ledger held, until
     // something wrote to it. A mark is read only as the ledger holds
-    // it, a plain file a look found, so a pipe names no machine.
+    // it, a plain file a look found, so a pipe names no machine, and
+    // the carry beside it that started elsewhere stays home all the same.
     #[test]
     fn a_pipe_where_a_starts_mark_would_be_stops_no_look() {
         let skiff = Machine::new("skiff");
@@ -8800,15 +8801,26 @@ mod tests {
         let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
         let handover = handover.join("skiff");
         fs::create_dir_all(&handover).expect("made");
-        let bundle = fs::File::create(handover.join("piped.bundle")).expect("made");
-        bundle.set_len(WORKER_LARGEST + 1).expect("sized");
-        let says = r#"{"session":"piped","trees":[{"bundle":"piped.bundle"}]}"#;
-        let done = handover.join("piped.done.json");
-        fs::write(&done, says).expect("written");
         // Long enough past to stand as read.
         let long_since = std::time::SystemTime::now() - Duration::from_secs(3600);
-        let done = fs::File::options().write(true).open(done).expect("opened");
-        done.set_modified(long_since).expect("timed");
+        let written = |name: &str, text: &str| {
+            let path = handover.join(name);
+            fs::write(&path, text).expect("written");
+            let file = fs::File::options().write(true).open(path).expect("opened");
+            file.set_modified(long_since).expect("timed");
+        };
+        let done = |session: &str| {
+            let bundle = fs::File::create(handover.join(format!("{session}.bundle")));
+            let bundle = bundle.expect("made");
+            bundle.set_len(WORKER_LARGEST + 1).expect("sized");
+            let says =
+                format!(r#"{{"session":"{session}","trees":[{{"bundle":"{session}.bundle"}}]}}"#);
+            written(&format!("{session}.done.json"), &says);
+            content(says.as_bytes()).hash
+        };
+        done("piped");
+        let away = done("away");
+        written("away.started", &format!("away\ngull\n{away}\n"));
         let mark = handover.join("piped.started");
         let made = std::process::Command::new("mkfifo")
             .arg(&mark)
@@ -8832,6 +8844,10 @@ mod tests {
         assert!(
             heard.contains(&format!("scratch/{HANDOVER}/skiff/piped.bundle")),
             "and the carry's file is sent, a pipe naming no machine: {heard:?}"
+        );
+        assert!(
+            !heard.contains(&format!("scratch/{HANDOVER}/skiff/away.bundle")),
+            "where one beside it that started elsewhere stays home: {heard:?}"
         );
     }
 
