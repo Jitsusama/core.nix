@@ -1,0 +1,558 @@
+//! The tests of a line that reached nobody: its sender is told, a
+//! minute after the node kept it, where no link sent it on and no
+//! session here answers to whom it names, and told why.
+
+use super::*;
+
+/// How long a test waits, by the paused clock, for what the node says
+/// a minute after a line came.
+const A_WHILE: Duration = Duration::from_secs(150);
+
+/// A presence of `session`, answering to `address`.
+fn answers_to(session: &str, address: &str) -> Value {
+    let at = jiff::Timestamp::now().to_string();
+    json!({"session": session, "addresses": [address], "groups": [],
+           "busy": true, "state": "working", "at": at})
+}
+
+/// Sends a line from `from` to each of `to` on `store`'s machine,
+/// answering with its id.
+fn says(store: &Memory, from: &str, to: &[&str]) -> String {
+    static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let tail = SAID.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let now = jiff::Timestamp::now();
+    let id = format!("{}-{from}-1-{tail:08x}", now.as_millisecond());
+    store.send_here(
+        &id,
+        json!({"v": 1, "id": id, "at": format!("{now:.3}"), "from": from, "to": to,
+               "text": "are you there?", "pid": 1}),
+    );
+    id
+}
+
+/// What a node told the sender of the line `id`, each as it is kept.
+fn told(store: &Memory, id: &str) -> Vec<Value> {
+    (store.message_ids(0).iter())
+        .filter_map(|one| store.message(one))
+        .filter(|body| {
+            body["re"] == id
+                && (body["from"].as_str()).is_some_and(|from| from.starts_with("mycelium@"))
+        })
+        .collect()
+}
+
+/// The words of the one thing a node told the sender of `id`, waited
+/// for.
+async fn told_once(store: &Memory, id: &str) -> String {
+    tokio::time::timeout(A_WHILE, async {
+        while told(store, id).is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("the sender of {id} is told it reached nobody"));
+    let told = told(store, id);
+    assert_eq!(told.len(), 1, "told once: {told:?}");
+    told[0]["text"].as_str().expect("it says words").to_owned()
+}
+
+/// Waits until the node of each of `machines`, its socket under `dir`,
+/// answers: it takes a client only once it has read what its store
+/// held as it started, which it tells nobody of, so a line said after
+/// comes as a change, as a session's does.
+async fn started(dir: &Path, machines: &[&str]) {
+    for machine in machines {
+        let socket = dir.join(machine).join("work.sock");
+        let answered = ask(socket, Request::Machines).await;
+        assert!(answered.is_ok(), "{machine}'s node answers: {answered:?}");
+    }
+}
+
+/// A node of skiff, alone, on `store`, its socket in a folder of its
+/// own under `dir`.
+fn skiff(
+    dir: &Path,
+    store: &Memory,
+) -> (
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<io::Result<()>>,
+) {
+    alone(store, "skiff", &socket_in(dir, "skiff"))
+}
+
+/// Where the node of `machine` listens: in a folder under `dir` that
+/// is its owner's alone, as a node's socket must be.
+fn socket_in(dir: &Path, machine: &str) -> PathBuf {
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(dir.join(machine))
+        .expect("the machine's folder, its owner's alone");
+    dir.join(machine).join("work.sock")
+}
+
+// A line sent to a seat that no session answered to went nowhere and
+// said nothing: its sender waited on an answer that could not come.
+#[tokio::test(start_paused = true)]
+async fn the_sender_of_a_line_that_reached_nobody_is_told_after_a_minute() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+
+    let id = says(&store, "OWN001", &["@NOBODY"]);
+    tokio::time::sleep(Duration::from_secs(50)).await;
+    assert!(
+        told(&store, &id).is_empty(),
+        "nothing is told of a line under a minute old"
+    );
+    let words = told_once(&store, &id).await;
+    assert!(
+        words.contains(&id) && words.contains("NOBODY"),
+        "it names the line and whom it was for: {words}"
+    );
+    assert!(
+        words.contains("no session is known by that address"),
+        "it says why: {words}"
+    );
+    let notice = &told(&store, &id)[0];
+    assert_eq!(notice["from"], "mycelium@skiff", "the node's own word");
+    assert_eq!(notice["to"], json!(["@OWN001"]), "to the sender alone");
+    assert_eq!(notice["intent"], "finding");
+
+    tokio::time::sleep(Duration::from_secs(180)).await;
+    assert_eq!(
+        told(&store, &id).len(),
+        1,
+        "a line is told once, however long it stands"
+    );
+    assert!(
+        told(&store, notice["id"].as_str().expect("its id")).is_empty(),
+        "and nothing is told of what the node said"
+    );
+}
+
+// Only a line whose every target is a peer's address, that reached
+// none of them, is told: one a session here answers to, living or
+// parked, a group's, the machine's, the node's own and one that
+// reached any of those it names are not. The line said last is told,
+// and each before it was judged before it.
+#[tokio::test(start_paused = true)]
+async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), true);
+    // Parked, so its process is gone while its holder starts it again
+    // for what is sent to it: it stands, as the links read it.
+    let mut parked = answers_to("s-doze", "DOZE01");
+    parked["state"] = json!("parked");
+    store.start_here("s-doze", parked, false);
+
+    let untold = [
+        says(&store, "OWN001", &["@NEAR01"]),
+        says(&store, "OWN001", &["@DOZE01"]),
+        says(&store, "OWN001", &["@near01"]),
+        says(&store, "OWN001", &["#peer/near01"]),
+        says(&store, "OWN001", &["@NEAR01", "@NOBODY"]),
+        says(&store, "OWN001", &["#harness"]),
+        says(&store, "OWN001", &["@NOBODY", "#harness"]),
+        says(&store, "OWN001", &["#machine"]),
+        says(&store, "mycelium@skiff", &["@NOBODY"]),
+        says(&store, "github@skiff", &["@NOBODY"]),
+    ];
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let last = says(&store, "OWN001", &["@NOBODY"]);
+    told_once(&store, &last).await;
+    for id in untold {
+        assert!(
+            told(&store, &id).is_empty(),
+            "{id} reached someone or names no peer alone: {:?}",
+            store.message(&id)
+        );
+    }
+}
+
+// What is told says which it is, by what the node knows: no session
+// known by the address, its machine out of reach, its machine in
+// reach with the line sent there by no link, or its session here
+// ended. A machine is in reach with a line sent by no link only where
+// the link is the node's own, which holds its claim, so the node
+// knows what it sent. A peer's own group is its address spelled
+// another way, and is told as its address is.
+#[tokio::test(start_paused = true)]
+async fn the_sender_is_told_which_it_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    // Kept before the node starts, with no link to wren: out of reach.
+    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-old", answers_to("s-old", "OLD001"), false);
+    tokio::time::timeout(PATIENCE, async {
+        let out_of_reach = || {
+            let kept = store.presences();
+            (kept.iter()).any(|one| one.session == "s-wren" && one.unreachable_since.is_some())
+        };
+        while !out_of_reach() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a machine no link reaches is out of reach once the node starts");
+    let _linked = (store.claim("tern"))
+        .expect("tern's claim is asked for")
+        .expect("held as the node's own link with tern holds it");
+    store.start_elsewhere("s-tern", "tern", answers_to("s-tern", "TERN01"));
+
+    let cases = [
+        ("ASK001", "@NOBODY", "no session is known by that address"),
+        (
+            "ASK002",
+            "@WREN01",
+            "its session's machine, wren, is out of reach",
+        ),
+        (
+            "ASK003",
+            "@TERN01",
+            "its session's machine, tern, is in reach and no link has sent it there",
+        ),
+        (
+            "ASK004",
+            "@OLD001",
+            "the session known by that address here has ended",
+        ),
+        (
+            "ASK005",
+            "#peer/nobody",
+            "no session is known by that address",
+        ),
+        (
+            "ASK006",
+            "#Peer.WREN01",
+            "its session's machine, wren, is out of reach",
+        ),
+    ];
+    let said = cases.map(|(from, to, why)| (says(&store, from, &[to]), why));
+    for (id, why) in said {
+        let words = told_once(&store, &id).await;
+        assert!(words.contains(why), "{id} is told {why:?}: {words}");
+    }
+}
+
+// A burst to a dead address is one line a minute for its sender: the
+// rest go untold, and the next thing told says how many did.
+#[tokio::test(start_paused = true)]
+async fn a_sender_is_told_once_a_minute_and_how_many_went_untold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    let first = says(&store, "OWN001", &["@NOBODY"]);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let burst = [
+        says(&store, "OWN001", &["@NOBODY"]),
+        says(&store, "OWN001", &["@NOONE1"]),
+    ];
+    let others = says(&store, "OWN002", &["@NOBODY"]);
+    told_once(&store, &first).await;
+    told_once(&store, &others).await;
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    for id in &burst {
+        assert!(
+            told(&store, id).is_empty(),
+            "a second line within the minute goes untold: {id}"
+        );
+    }
+
+    let later = says(&store, "OWN001", &["@NOBODY"]);
+    let words = told_once(&store, &later).await;
+    assert!(
+        words.contains("2 more of your lines"),
+        "the next thing told says how many went untold: {words}"
+    );
+    for id in &burst {
+        assert!(told(&store, id).is_empty(), "they stay untold: {id}");
+    }
+}
+
+// A line a link sent on reached its far end, and one that came from a
+// far end is held there: neither is told, though no session here
+// answers to whom it names. A line seats on one machine say to each
+// other comes up from it where that machine's node knows no session
+// by the address, and telling its sender it was held back would be
+// false every time; nor is it less held there where that machine
+// reads out of reach by the look, as it does once the link has
+// dropped (F52 of the round's second reading). The line said last is
+// sent on too, as one for a peer known nowhere is, so the node it
+// ends at tells its sender.
+#[tokio::test(start_paused = true)]
+async fn a_line_a_far_end_has_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let far_socket = socket_in(dir.path(), "kestrel");
+    let far_store = Memory::default();
+    let _far = alone(&far_store, "kestrel", &far_socket);
+    let dial = Piped {
+        machine: "kestrel",
+        store: far_store.clone(),
+        socket: far_socket,
+        held: dir.path().join("held"),
+        proven: false,
+        asks_back: false,
+        shares: None,
+    };
+    let store = Memory::default();
+    let socket = socket_in(dir.path(), "skiff");
+    let _node = node(&store, "skiff", vec![dial], None, &socket);
+    started(dir.path(), &["kestrel", "skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    far_store.start_here("s-kes", answers_to("s-kes", "KES001"), true);
+    tokio::time::timeout(PATIENCE, async {
+        while !store.presences().iter().any(|one| one.session == "s-kes") {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("skiff hears of kestrel's session");
+    // Skiff alone holds a session of kestrel's by this address, as one
+    // kestrel's node let go of and skiff has yet to hear went.
+    store.start_elsewhere("s-gone", "kestrel", answers_to("s-gone", "KES002"));
+    // And one by this address that reads out of reach, as each of
+    // kestrel's does once a link with it has dropped.
+    store.start_elsewhere("s-left", "kestrel", answers_to("s-left", "KES003"));
+    let left = jiff::Timestamp::now().as_millisecond();
+    store
+        .mark_unreachable("s-left", "kestrel", left, Some(left))
+        .expect("it is marked out of reach");
+
+    let sent_on = says(&store, "OWN001", &["@KES001"]);
+    let came_up = says(&far_store, "KES001", &["@KES002"]);
+    let held_there = says(&far_store, "KES001", &["@KES003"]);
+    tokio::time::timeout(PATIENCE, async {
+        let crossed = || {
+            far_store.message(&sent_on).is_some()
+                && store.message(&came_up).is_some()
+                && store.message(&held_there).is_some()
+        };
+        while !crossed() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("each line crosses the link");
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let last = says(&store, "OWN001", &["@NOBODY"]);
+    let words = told_once(&store, &last).await;
+    assert_eq!(
+        told(&store, &last)[0]["from"],
+        "mycelium@kestrel",
+        "the node a line ends at tells of it: {words}"
+    );
+    for id in [sent_on, came_up, held_there] {
+        assert!(
+            told(&store, &id).is_empty() && told(&far_store, &id).is_empty(),
+            "a line a far end has is told by neither node: {id}: {:?}",
+            told(&store, &id)
+        );
+    }
+}
+
+// Our round on #946 (F29): a link another machine dialled runs in a
+// process of its own, on a store it opened itself, so what it sent
+// never reached its machine's node, which told the sender of every
+// line that link delivered that no link had sent it. A node judges a
+// line by the links it runs itself: where a link apart from it reaches
+// the machine a line is for, or any machine while a line names an
+// address known nowhere, it can't know, and tells nobody. The node at
+// the link's other end, whose link is its own, tells of the line that
+// ends there.
+#[tokio::test(start_paused = true)]
+async fn a_line_a_link_apart_from_the_node_may_have_carried_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let far_socket = socket_in(dir.path(), "kestrel");
+    let far_store = Memory::default();
+    let _far = alone(&far_store, "kestrel", &far_socket);
+    // Kestrel's end of the link holds a store of its own, opened apart
+    // from its node's, as the end of a link skiff dialled does.
+    let dial = Piped {
+        machine: "kestrel",
+        store: far_store.apart(),
+        socket: far_socket,
+        held: dir.path().join("held"),
+        proven: false,
+        asks_back: false,
+        shares: None,
+    };
+    let store = Memory::default();
+    let socket = socket_in(dir.path(), "skiff");
+    let _node = node(&store, "skiff", vec![dial], None, &socket);
+    started(dir.path(), &["kestrel", "skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    far_store.start_here("s-kes", answers_to("s-kes", "KES001"), true);
+    tokio::time::timeout(PATIENCE, async {
+        let each_knows = || {
+            let knows = |store: &Memory, session: &str| {
+                (store.presences().iter()).any(|one| one.session == session)
+            };
+            knows(&store, "s-kes") && knows(&far_store, "s-own")
+        };
+        while !each_knows() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("each node hears of the other's session");
+
+    let delivered = says(&far_store, "KES001", &["@OWN001"]);
+    tokio::time::timeout(PATIENCE, async {
+        while store.message(&delivered).is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the link apart from kestrel's node delivers the line");
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let dead = says(&far_store, "KES001", &["@NOBODY"]);
+    let words = told_once(&far_store, &dead).await;
+    assert_eq!(
+        told(&far_store, &dead)[0]["from"],
+        "mycelium@skiff",
+        "the node whose own link carried the line tells of it: {words}"
+    );
+    tokio::time::sleep(Duration::from_secs(120)).await;
+    assert_eq!(
+        told(&far_store, &dead).len(),
+        1,
+        "and the node that can't know what its link sent tells nothing"
+    );
+    assert!(
+        told(&far_store, &delivered).is_empty() && told(&store, &delivered).is_empty(),
+        "a line the link apart delivered is told by neither node"
+    );
+}
+
+// The second reading of our round on #946 (F48): a link that ends
+// marks its far machine's sessions out of reach, so once a link apart
+// from the node had dropped, nothing the node read said one had ever
+// stood, and it told the sender of a line that link had delivered
+// that its session's machine was out of reach, and of one it had sent
+// on that no session was known. A link apart from its node marks that
+// it stands, where the node reads it, and a node tells nobody of a
+// line bound past its store that such a link may have carried: one
+// sent while it stood, or a little before it last did. One that ends
+// in its own store it tells of still, so its silence is of those
+// lines alone.
+#[tokio::test(start_paused = true)]
+async fn a_line_a_link_apart_carried_is_never_told_though_that_link_has_dropped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let far_socket = socket_in(dir.path(), "kestrel");
+    let far_store = Memory::default();
+    let _far = alone(&far_store, "kestrel", &far_socket);
+    // Kestrel's end is the end of a link skiff dialled in every way:
+    // it asks back for its node, and holds a store opened apart.
+    let dial = Piped {
+        machine: "kestrel",
+        store: far_store.apart(),
+        socket: far_socket,
+        held: dir.path().join("held"),
+        proven: false,
+        asks_back: true,
+        shares: None,
+    };
+    let store = Memory::default();
+    let socket = socket_in(dir.path(), "skiff");
+    let (stop, dialling) = node(&store, "skiff", vec![dial], None, &socket);
+    started(dir.path(), &["kestrel", "skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    far_store.start_here("s-kes", answers_to("s-kes", "KES001"), true);
+    let knows = |store: &Memory, session: &str| {
+        (store.presences().into_iter()).find(|one| one.session == session)
+    };
+    tokio::time::timeout(PATIENCE, async {
+        while knows(&store, "s-kes").is_none() || knows(&far_store, "s-own").is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("each node hears of the other's session");
+
+    far_store.start_here("s-old", answers_to("s-old", "OLD001"), false);
+    let delivered = says(&far_store, "KES001", &["@OWN001"]);
+    let sent_on = says(&far_store, "KES001", &["@NOBODY"]);
+    // From another sender, so that what its sender is told is paced
+    // apart from the two above.
+    let ended_here = says(&far_store, "KES002", &["@OLD001"]);
+    tokio::time::timeout(PATIENCE, async {
+        while store.message(&delivered).is_none() || store.message(&sent_on).is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the link apart from kestrel's node carries each line");
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    drop(stop);
+    let ended = tokio::time::timeout(PATIENCE, dialling).await;
+    assert!(ended.is_ok(), "skiff's node ends, and its link with it");
+    tokio::time::timeout(PATIENCE, async {
+        let out_of_reach =
+            || knows(&far_store, "s-own").is_some_and(|one| one.unreachable_since.is_some());
+        while !out_of_reach() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("kestrel's end of the link marks skiff's session out of reach");
+
+    tokio::time::sleep(A_WHILE).await;
+    let words = told_once(&far_store, &ended_here).await;
+    assert!(
+        words.contains("the session known by that address here has ended"),
+        "kestrel's node tells of a line that ends in its own store: {words}"
+    );
+    assert_eq!(told(&far_store, &ended_here)[0]["from"], "mycelium@kestrel");
+    for id in [delivered, sent_on] {
+        assert!(
+            told(&far_store, &id).is_empty(),
+            "a line the link apart carried is never told: {:?}",
+            told(&far_store, &id)
+        );
+    }
+}
+
+// The second reading of our round on #946 (F56): a reading of the
+// presences that came up short says nothing of the sessions it leaves
+// out, each of which may stand as it did, yet the node judged by it
+// as by any other, and told the sender of a line a living session
+// here had that no session was known by its address. A line due while
+// the presences read short is passed over, and one due once they read
+// whole again is told as any is.
+#[tokio::test(start_paused = true)]
+async fn a_line_due_while_the_presences_read_short_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), true);
+
+    store.refuse_presences(&["s-near"]);
+    let id = says(&store, "OWN001", &["@NEAR01"]);
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        told(&store, &id).is_empty(),
+        "the session it names may stand, unread: {:?}",
+        told(&store, &id)
+    );
+
+    store.refuse_presences(&[]);
+    let dead = says(&store, "OWN001", &["@NOBODY"]);
+    told_once(&store, &dead).await;
+    assert!(
+        told(&store, &id).is_empty(),
+        "and the line passed over stays untold: {:?}",
+        told(&store, &id)
+    );
+}

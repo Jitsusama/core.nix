@@ -112,14 +112,39 @@ The harness mesh's messages and presence, carried between machines:
   far the loads spread; and a sentence for each thing wrong, saying what
   follows: a machine over while another has room, one resource spent
   while the other idles, loads spread too far, or facts too old to
-  place by. In a terminal its table keeps the columns that fit whole and
+  place by. Its head also says what the machines that cost money
+  carry between them: how many there are, are stopped, are out of
+  reach and take work, the sessions held on those that take work, as a
+  least where not all say now what they hold, and how many of their
+  cores are busy, on how many of them where not all say now how busy
+  theirs are. A machine's sessions are the more of what its node holds
+  and what the mesh knows running there, so where it has both kinds
+  the count can be short, by the fewer at most. Each figure is the machine's own
+  word, and it is no count of what is rented: it counts the machines
+  the node answers `machines` with that declare they cost money, so
+  one that declares nothing, one rented that never linked, one past the end it
+  was made to, or, while the node's book of what it made is in doubt,
+  one with no end known, is its provider's to say, and with none left
+  it says nothing of them, which is not none rented. In a terminal its
+  table keeps the columns that fit whole and
   names those left out; into a pipe it has every one, and each of its
   sentences is one line.
-  `-o json` prints the same as one JSON line. `--follow` reads
+  `-o json` prints the same as one JSON line, what the machines that
+  cost money carry as its `paid`. `--follow` reads
   each minute, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file
   a day, and the latest whole in `now.json` beside them, written and
-  renamed into place, for a node to serve as a kind.
+  renamed into place, for a node to serve as a kind. `--hours N` reads
+  those kept lines back rather than a node, and says what the machines
+  that cost money carried over the last N hours: the mean of what each
+  reading said, the share of their cores busy over the whole stretch,
+  and the reading with the most cores busy, in a line or with `-o json`
+  as one JSON line. Its sessions are a least where a machine that took
+  work didn't say how many it held. Only readings that say it count,
+  and where none of the stretch does it fails, naming `--follow`, so a
+  unit sending the figure each hour fails aloud rather than say an idle
+  hour. The lines are those of the machine asked: one that runs no
+  `--follow` keeps none, so the figure is asked where it runs.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
   while short of memory, and while another has room, carry one to a
@@ -149,7 +174,9 @@ The harness mesh's messages and presence, carried between machines:
   is flattered, and the count of changes says by how far. Every other
   kept answer, an ask of where or a run, is answered again too, and
   counted with those that would have differed, but only starts are
-  judged. An answer today's rules wouldn't give under the weights that
+  judged. An answer that was no start and was weighed filling no room,
+  as every run is, is answered again filling none, by the other weights
+  given. An answer today's rules wouldn't give under the weights that
   gave it, as work on a worker that didn't name it, is counted as stale
   and left as it was, so a rule's change isn't read as the weights'.
 - `mycelium unanswered` shows what holds the mesh up, oldest first:
@@ -221,8 +248,9 @@ The harness mesh's messages and presence, carried between machines:
   `mycelium receptors found SOURCE` takes what it read, a line a
   unit, and the node tells each cell what moved of what it senses;
   `mycelium sensed --cell ADDRESS` prints what a cell was told, to
-  that cell alone, so no cell reads the source itself, and with
-  `--wait SECONDS` waits for something of the cell's to move.
+  that cell and to the person's own login alone, so no cell reads the
+  source itself, and with `--wait SECONDS` waits for something of the
+  cell's to move.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells

@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # What the merge gate's tests share, sourced once each has named ${gate}:
 # a folder of their own for the repositories they make, a git that reads
-# no one's settings, the checks kept as passed at a commit, whether the
-# gate merged or refused one, saying what, and an end saying if any case
-# failed.
+# no one's settings, the checks kept as passed at a head or at main,
+# whether the gate merged or refused one, saying what, and an end saying
+# if any case failed.
 
 : "${gate:?Name the gate before sourcing gate-test-kit.sh}"
 work=$(mktemp -d)
@@ -26,20 +26,49 @@ commit() {
   git rev-parse HEAD
 }
 
-# Every Linux check kept as passed at a commit, but the ones named.
-pass() {
-  local sha=$1
-  shift
-  local check
-  for check in agents-cargo-goes-through-nix-offload counts-name-their-lines \
-    counts-only-fall markdown-is-clean merge-gate-holds \
-    mycelium mycelium-as-shipped mycelium-needs-no-libraries mycelium-passes-clippy \
-    mycelium-tests-pass-in-dev names-stay-out \
-    nix-is-clean rust-is-formatted toml-is-clean tree-keeps-its-rules; do
-    if [[ " $* " != *" ${check} "* ]]; then
+# The checks a merge waits for, and those left for main, as the gate
+# lists them.
+waited_for=(agents-cargo-goes-through-nix-offload counts-name-their-lines
+  counts-only-fall markdown-is-clean merge-gate-holds mycelium-passes-clippy
+  mycelium-tests-pass-in-dev names-stay-out nix-is-clean rust-is-formatted
+  toml-is-clean tree-keeps-its-rules)
+left_for_main=(mycelium mycelium-as-shipped mycelium-needs-no-libraries)
+
+# Each check named after `sha` and `but` kept as passed at `sha`, but
+# those `but` names, a word each. A name `but` gives that isn't among
+# them ends the test, since the case that named it would then leave
+# nothing out and pass for another reason.
+keep() {
+  local sha=$1 but=$2 check name
+  shift 2
+  for name in ${but}; do
+    if [[ " $* " != *" ${name} "* ]]; then
+      echo "FAIL ${name} isn't a check kept at ${sha:0:12}, so it can't be left out" >&2
+      exit 1
+    fi
+  done
+  for check in "$@"; do
+    if [[ " ${but} " != *" ${check} "* ]]; then
       printf '{"check":"checks.x86_64-linux.%s","dir":null}\n' "${check}"
     fi
   done > "${MERGE_GATE_PASSED}/${sha}"
+}
+
+# A head as one arrives to merge: every check a merge waits for kept as
+# passed at a commit, but the ones named, and none of those left for
+# main, which nothing builds before it lands.
+pass() {
+  local sha=$1
+  shift
+  keep "${sha}" "$*" "${waited_for[@]}"
+}
+
+# Main once its release builds ran: every Linux check kept as passed at
+# a commit, but the ones named.
+pass_as_main() {
+  local sha=$1
+  shift
+  keep "${sha}" "$*" "${waited_for[@]}" "${left_for_main[@]}"
 }
 
 # Whether the gate let `sha` merge (`merges`) or refused it (`refuses`),

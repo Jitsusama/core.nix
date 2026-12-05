@@ -8,7 +8,9 @@
 //! worker, since two rooms seldom link each other and what one says to
 //! the other crosses this node. Never a peer's to another peer, which
 //! link each other themselves, and never a stub again, so a stub is one
-//! hop.
+//! hop. A stub told stands a while after the link that carried its
+//! session drops ([`lapses_at`]), so a link back within that leaves
+//! the session standing wherever its stub was told.
 //!
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
@@ -33,6 +35,9 @@
 //! link sees by that alone that it has nothing new to send. Made by
 //! each link at each pass, a node of 46 links spent a fifth of a core
 //! on 5 December making them and as much again judging each as moved.
+//!
+//! Long because its tests, over half of it, each tell a link of a realm
+//! of sessions made by hand.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -68,6 +73,11 @@ pub struct Told {
     pub stubs: BTreeMap<String, Arc<Value>>,
     /// Each session left unsaid, by its id, with why.
     pub unsaid: BTreeMap<String, String>,
+    /// When the first of the stubs that stand with no link carrying
+    /// their sessions stops standing ([`lapses_at`]), in milliseconds
+    /// since the epoch, if any does: nothing moves in presence then,
+    /// so the link told looks again by it.
+    pub lapses: Option<i64>,
 }
 
 /// The stub of each presence of a reading, in the reading's order: none
@@ -97,32 +107,35 @@ thread_local! {
     static KEPT: RefCell<Kept> = RefCell::default();
 }
 
-/// The stubs of `reading`'s sessions ([`make`]), made only by the first
-/// link to ask for that reading.
-fn made(reading: &Reading) -> Arc<Made> {
+/// The stubs of `reading`'s sessions at `now` ([`make`]), made only by
+/// the first link to ask for that reading: one that stood as they were
+/// made and stands no longer is still among them, and left out as each
+/// link's are chosen.
+fn made(reading: &Reading, now: i64) -> Arc<Made> {
     KEPT.with_borrow_mut(|kept| {
         if let Some((id, made)) = &kept.read
             && *id == reading.id
         {
             return Arc::clone(made);
         }
-        let made = Arc::new(make(&reading.presences, &mut kept.stubs));
+        let made = Arc::new(make(&reading.presences, &mut kept.stubs, now));
         kept.read = Some((reading.id, Arc::clone(&made)));
         made
     })
 }
 
 /// A stub of each of `presences` that lives on another machine, is
-/// carried by a link now and is no stub already, whichever link is told
-/// it, each in its presence's place. One that says what the stub of its
+/// carried by a link at `now` or was until a little before
+/// ([`living`]), and is no stub already, whichever link is told it,
+/// each in its presence's place. One that says what the stub of its
 /// session in `before` says is that stub, and `before` then holds each
 /// made.
-fn make(presences: &[Presence], before: &mut HashMap<String, Arc<Value>>) -> Made {
+fn make(presences: &[Presence], before: &mut HashMap<String, Arc<Value>>, now: i64) -> Made {
     let held = held_by(presences);
     let made: Made = presences
         .iter()
         .map(|presence| {
-            if !living(presence) || presence.body.get(RELAYED_FROM).is_some() {
+            if !living(presence, now) || presence.body.get(RELAYED_FROM).is_some() {
                 return None;
             }
             let stub = stub_of(presence, presence.elsewhere.as_deref()?, &held);
@@ -141,22 +154,25 @@ fn make(presences: &[Presence], before: &mut HashMap<String, Arc<Value>>) -> Mad
     made
 }
 
-/// What `there` is told of `reading`'s sessions, as [`chosen`] says,
-/// each stub the one every link is told of that reading ([`made`]).
+/// What `there` is told of `reading`'s sessions at `now`, in
+/// milliseconds since the epoch, as [`chosen`] says, each stub the one
+/// every link is told of that reading ([`made`]).
 pub fn told_of(
     reading: &Reading,
     there: &str,
     worker: bool,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
+    now: i64,
 ) -> Told {
-    let made = made(reading);
+    let made = made(reading, now);
     chosen(
         (&reading.presences, &made),
         there,
         worker,
         is_worker,
         told_before,
+        now,
     )
 }
 
@@ -170,16 +186,33 @@ pub fn told(
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
 ) -> Told {
-    let made = KEPT.with_borrow_mut(|kept| make(presences, &mut kept.stubs));
-    chosen((presences, &made), there, worker, is_worker, told_before)
+    let now = super::now();
+    let made = KEPT.with_borrow_mut(|kept| make(presences, &mut kept.stubs, now));
+    chosen(
+        (presences, &made),
+        there,
+        worker,
+        is_worker,
+        told_before,
+        now,
+    )
 }
 
-/// What `there`, a link to a `worker` or not, is told of `presences`,
-/// each by the stub in its place in `made`, which holds none of a
-/// session that doesn't live, isn't carried now or is a stub already:
-/// a stub of each session living through another link, where `there` or
-/// the machine it lives on is a worker, as `is_worker` says, but none of
-/// `there`'s own, none out of reach, and none that is a stub already.
+/// What `there`, a link to a `worker` or not, is told of `presences` at
+/// `now`, each by the stub in its place in `made`, which holds none of
+/// a session that doesn't live, wasn't carried of late or is a stub
+/// already: a stub of each session living through another link, where
+/// `there` or the machine it lives on is a worker, as `is_worker` says,
+/// but none of `there`'s own, and none that is a stub already.
+///
+/// One no link carries now, its machine out of reach, is told only
+/// where `told_before` says `there` holds its stub already, and only
+/// until [`lapses_at`]: a link that drops and comes back inside the
+/// hold, as a worker's node replaced as it runs has its do, then ends
+/// no session and begins none anew at the machines told of it. One new
+/// to `there` has no stub to stand, so it waits for the session's
+/// presence, and a session that went with its machine reads as living
+/// that much longer where it was told.
 ///
 /// An address another session standing goes by, living, parked or woken,
 /// on any machine, this one's own and `there`'s included, is left off its
@@ -199,14 +232,24 @@ fn chosen(
     worker: bool,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
+    now: i64,
 ) -> Told {
+    let mut lapses: Option<i64> = None;
     let mut sorted: Vec<(bool, bool, &str, &Presence, &Arc<Value>)> = presences
         .iter()
         .zip(made)
         .filter_map(|(presence, stub)| {
             let machine = presence.elsewhere.as_deref()?;
             let new = !told_before(&presence.session);
-            Some((new, is_worker(machine), machine, presence, stub.as_ref()?))
+            let stub = stub.as_ref()?;
+            if let Some(since) = presence.unreachable_since {
+                let until = lapses_at(since);
+                if new || now >= until || machine == there {
+                    return None;
+                }
+                lapses = Some(lapses.map_or(until, |first| first.min(until)));
+            }
+            Some((new, is_worker(machine), machine, presence, stub))
         })
         .collect();
     sorted.sort_by(|one, other| {
@@ -214,7 +257,10 @@ fn chosen(
             .cmp(&(other.1, other.0))
             .then_with(|| one.3.session.cmp(&other.3.session))
     });
-    let mut told = Told::default();
+    let mut told = Told {
+        lapses,
+        ..Told::default()
+    };
     let mut from: HashMap<&str, usize> = HashMap::new();
     for (_, of_worker, machine, presence, stub) in sorted {
         if machine == there || !(worker || of_worker) {
@@ -239,9 +285,26 @@ fn chosen(
     told
 }
 
-/// Whether `presence` lives and a link carries it now.
-fn living(presence: &Presence) -> bool {
-    presence.lives && presence.unreachable_since.is_none()
+/// Whether `presence` lives and a link carries it at `now`, or did
+/// until less than the hold before ([`lapses_at`]).
+fn living(presence: &Presence, now: i64) -> bool {
+    presence.lives
+        && presence
+            .unreachable_since
+            .is_none_or(|since| now < lapses_at(since))
+}
+
+/// When a stub told of a session out of reach since `since` stops
+/// standing, both in milliseconds since the epoch: as long after as a
+/// home node holds a worker's word that a session ended
+/// ([`super::ENDS_AFTER`]), which was sized by how long a worker's node
+/// replaced as it runs is without its sessions. Counted from the drop,
+/// whatever links come since, so a node back later than that has its
+/// sessions end where their stubs were told, and begin again as each
+/// says its presence.
+fn lapses_at(since: i64) -> i64 {
+    let held = i64::try_from(super::ENDS_AFTER.as_millis()).unwrap_or(i64::MAX);
+    since.saturating_add(held)
 }
 
 /// How many sessions standing go by each address, upper case, as
@@ -458,7 +521,7 @@ mod tests {
         // One reading's stubs are made by the first link to ask for it,
         // and are those made before of sessions that say the same.
         let reading = Reading::new(lanes().to_vec());
-        let of = |there: &str, worker| told_of(&reading, there, worker, workers, |_| false);
+        let of = |there: &str, worker| told_of(&reading, there, worker, workers, |_| false, 0);
         assert!(
             Arc::ptr_eq(
                 &of("tern", false).stubs["once-k1"],
@@ -479,7 +542,7 @@ mod tests {
             lane("twin", "wren", &["TWINW1"]),
         ]);
         let from = |there: &str| {
-            let told = told_of(&twins, there, true, workers, |_| false);
+            let told = told_of(&twins, there, true, workers, |_| false, 0);
             told.stubs["twin"][RELAYED_FROM].clone()
         };
         assert_eq!(from("wren"), "kestrel", "wren is told kestrel's");

@@ -17,7 +17,10 @@
 //! without a name another session holds, held back to be judged, or not
 //! taken at all, and its session hears its address on its machine all
 //! the same. One for a group no presence names still goes, since a
-//! session may hear a group its presence doesn't name. Sent to every
+//! session may hear a group its presence doesn't name. A peer's own
+//! group, or one under it, is the exception: no session of a worker's
+//! may list one, so none is ever named there, and a message for one
+//! is judged as one for that peer's address is. Sent to every
 //! worker, a message for such a peer was of use to none: each time a
 //! peer ended, or its presence was gone for a moment, every room was
 //! sent its last hour of messages. Presences cross a single
@@ -123,8 +126,10 @@ impl Members {
 /// a plain one wouldn't.
 ///
 /// It is one rule for every word, a group to the mesh or not, and a
-/// peer's own spelled as a group among them, which is matched as any
-/// group is and never by the address it names. So two words that
+/// peer's own spelled as a group among them, which over a link not a
+/// worker's is matched as any group is and never by the address it
+/// names; a worker's link judges it by that address
+/// ([`Target::peers_own`]). So two words that
 /// matched by their letters in lower case, as every group once was
 /// matched, still do: alike, one under the other, or a quest down
 /// another's chain ([`within`]). The quest groups a worker's stub is
@@ -163,6 +168,24 @@ impl Target {
             None
         }
     }
+
+    /// The address of the peer whose own group this is, or is under,
+    /// upper case, which a link to a worker judges it by. A worker's
+    /// session may list no such group, at its own node's socket or as
+    /// this end keeps its presence, so none is ever named there; left
+    /// a group it was known nowhere and went to every worker at once,
+    /// as a message for a peer no presence names did. The mesh sends
+    /// a peer what is sent to its own group, so it goes only where a
+    /// session of the worker's is that peer. The group of every peer,
+    /// named alone, is no one peer's and has none.
+    fn peers_own(&self) -> Option<String> {
+        let Self::Group(group) = self else {
+            return None;
+        };
+        let under = group.strip_prefix("#peer/")?;
+        let (peer, _) = under.split_once('/').unwrap_or((under, ""));
+        (!peer.is_empty()).then(|| peer.to_ascii_uppercase())
+    }
 }
 
 /// The most peers and groups a link keeps of a message it holds back
@@ -171,6 +194,19 @@ const MOST_AIMED: usize = 64;
 
 /// The most bytes of names a link keeps of a message it holds back.
 const MOST_AIMED_BYTES: usize = 4096;
+
+/// The longest sender of an answered message a link keeps, in bytes:
+/// one longer is no address a session lists, and is looked for again
+/// each minute rather than kept.
+const MOST_FROM: usize = 64;
+
+/// What a link counts for each name it keeps beside the name's own
+/// bytes, toward the most it keeps of them all ([`Aim::weight`]).
+const NAME_WEIGHS: usize = 32;
+
+/// What a link counts for each message it keeps names of beside
+/// them, toward that most.
+const AIM_WEIGHS: usize = 96;
 
 /// What a message is judged by: what it is sent to and what it
 /// answers. A link keeps this of each message it holds back, so
@@ -186,6 +222,9 @@ pub struct Aim {
     to: Option<Vec<Option<Target>>>,
     /// What it answers.
     answers: Answers,
+    /// How many it lists, and the bytes of their names and of the id
+    /// it answers, as the message spells them.
+    names: (usize, usize),
 }
 
 /// The message a message answers, as far as it is known.
@@ -194,8 +233,11 @@ enum Answers {
     /// It answers none.
     Nothing,
     /// It answers the message of this id, which the store has yet to
-    /// hold: it is looked for again at each judging, as it may come.
-    Unfound(String),
+    /// hold, as it may come. Once it `waits`, having been looked for
+    /// and not found, or found with a sender too long to keep, it is
+    /// looked for no more until the minute says to
+    /// ([`Aim::look_again`]), so no judging between reads for it.
+    Unfound { id: String, waits: bool },
     /// It answers one from this peer, upper case, or one that names
     /// no sender.
     From(Option<String>),
@@ -206,25 +248,47 @@ impl Aim {
     fn whole(body: &Value) -> Self {
         let to = body.get("to").and_then(Value::as_array);
         let answers = body.get("re").and_then(Value::as_str);
-        Self {
-            to: to.map(|to| to.iter().map(Target::of).collect()),
-            answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound(id.to_owned())),
-        }
-    }
-
-    /// What `body`, a message, is judged by, for a link to keep while
-    /// it holds the message back; none for one that names over
-    /// [`MOST_AIMED`] or over [`MOST_AIMED_BYTES`] of names, which is
-    /// read from the store at each judging instead, so what a link
-    /// keeps of each held back is bounded whatever a message lists.
-    #[must_use]
-    pub fn of(body: &Value) -> Option<Self> {
-        let to = body.get("to").and_then(Value::as_array);
-        let listed = to.map_or(0, Vec::len);
         let named = |name: &Value| name.as_str().map_or(0, str::len);
         let bytes =
             to.into_iter().flatten().map(named).sum::<usize>() + body.get("re").map_or(0, named);
-        (listed <= MOST_AIMED && bytes <= MOST_AIMED_BYTES).then(|| Self::whole(body))
+        Self {
+            to: to.map(|to| to.iter().map(Target::of).collect()),
+            answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound {
+                id: id.to_owned(),
+                waits: false,
+            }),
+            names: (to.map_or(0, Vec::len), bytes),
+        }
+    }
+
+    /// This, for a link to keep while it holds its message back; none
+    /// for one that names over [`MOST_AIMED`] or over
+    /// [`MOST_AIMED_BYTES`] of names, which is read from the store to
+    /// be judged instead, so what a link keeps of each held back is
+    /// bounded whatever a message lists.
+    fn kept(self) -> Option<Self> {
+        let (listed, bytes) = self.names;
+        (listed <= MOST_AIMED && bytes <= MOST_AIMED_BYTES).then_some(self)
+    }
+
+    /// What keeping this counts for, in bytes, toward the most a link
+    /// keeps: its names as the message spells them, [`NAME_WEIGHS`]
+    /// more for each and [`AIM_WEIGHS`] for the message, which covers
+    /// the sender kept of what it answers. It is the same however long
+    /// the aim is kept.
+    #[must_use]
+    pub fn weight(&self) -> usize {
+        let (listed, bytes) = self.names;
+        bytes + listed * NAME_WEIGHS + AIM_WEIGHS
+    }
+
+    /// Has the message this answers looked for again at its next
+    /// judging, where it wasn't found: once a minute, as it may have
+    /// come since.
+    pub fn look_again(&mut self) {
+        if let Answers::Unfound { waits, .. } = &mut self.answers {
+            *waits = false;
+        }
     }
 }
 
@@ -302,18 +366,31 @@ impl Lives {
     /// a group known nowhere, or to a peer known nowhere that, where
     /// the far end is a worker, a session it sent says it is reached
     /// by, or, over a link not a worker's, to any group, or it answers
-    /// a message, as `earlier` finds it, from a peer there.
+    /// a message, as `earlier` finds it, from a peer there. A worker
+    /// is sent one for a peer's own group as it is one for that peer
+    /// ([`Target::peers_own`]).
+    ///
+    /// With that, what it was judged by, for a link that holds it
+    /// back to keep ([`Aim::kept`]): with who sent the message it
+    /// answers where `earlier` found it, or that it wasn't found, so
+    /// the next judging reads for neither.
     #[must_use]
-    pub fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
-        self.aimed(&mut Aim::whole(body), earlier)
+    pub fn judged(
+        &self,
+        body: &Value,
+        earlier: impl FnOnce(&str) -> Option<Value>,
+    ) -> (bool, Option<Aim>) {
+        let mut aim = Aim::whole(body);
+        (self.aimed(&mut aim, earlier), aim.kept())
     }
 
     /// Whether the far end can use the message `aim` was kept of, as
-    /// [`Self::use_for`] judges it whole: a message it answers that
+    /// [`Self::judged`] judges it whole: a message it answers that
     /// `earlier` finds is kept in `aim` once found, so it is looked
-    /// for no more.
+    /// for no more, and one it doesn't find is looked for again only
+    /// once the minute says to ([`Aim::look_again`]).
     #[must_use]
-    pub fn aimed(&self, aim: &mut Aim, earlier: impl Fn(&str) -> Option<Value>) -> bool {
+    pub fn aimed(&self, aim: &mut Aim, earlier: impl FnOnce(&str) -> Option<Value>) -> bool {
         let Some(to) = &aim.to else {
             return true;
         };
@@ -327,6 +404,18 @@ impl Lives {
             if !self.worker && matches!(target, Target::Group(_)) {
                 return true;
             }
+            // Only a worker's link judges a group, so this is one: a
+            // peer's own group goes as its address would, held back
+            // until a session the worker sent says the address while
+            // no presence names it.
+            if let Some(peer) = target.peers_own() {
+                let there = self.there.addresses.contains(&peer);
+                let known = self.anywhere.addresses.contains(&peer);
+                if there || (!known && self.said.contains(&peer)) {
+                    return true;
+                }
+                continue;
+            }
             // A worker passes nothing on, so a peer known nowhere is no
             // reason to send it there, unless a session it sent says it
             // is reached by that address. A group known nowhere still
@@ -338,383 +427,25 @@ impl Lives {
                 return true;
             }
         }
-        if let Answers::Unfound(id) = &aim.answers
-            && let Some(answered) = earlier(id)
-        {
+        let found = match &mut aim.answers {
+            Answers::Unfound { id, waits } if !*waits => {
+                *waits = true;
+                earlier(id)
+            }
+            _ => None,
+        };
+        if let Some(answered) = found {
             let from = answered.get("from").and_then(Value::as_str);
-            aim.answers = Answers::From(from.map(str::to_ascii_uppercase));
+            let from = from.map(str::to_ascii_uppercase);
+            if from.as_ref().is_some_and(|from| from.len() > MOST_FROM) {
+                // Too long to keep: judged by it this once.
+                return from.is_some_and(|from| self.there.addresses.contains(&from));
+            }
+            aim.answers = Answers::From(from);
         }
         matches!(&aim.answers, Answers::From(Some(from)) if self.there.addresses.contains(from))
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use serde_json::json;
-
-    use super::*;
-
-    /// When each case judges, past every mark its presences carry.
-    const NOW: i64 = 1_796_321_306_621;
-
-    fn presence(session: &str, elsewhere: Option<&str>, body: Value) -> Presence {
-        Presence {
-            session: session.to_owned(),
-            body: Arc::new(body),
-            elsewhere: elsewhere.map(str::to_owned),
-            lives: true,
-            unreachable_since: None,
-        }
-    }
-
-    /// Where kestrel's, osprey's and this machine's sessions live, as a
-    /// link to kestrel, a `worker` or not, judges them.
-    fn lives_as(worker: bool) -> Lives {
-        Lives::of(
-            &[
-                presence(
-                    "kestrel-1",
-                    Some("kestrel"),
-                    json!({"addresses": ["20KSI7"], "groups": ["#quest/root/4uhc5q"]}),
-                ),
-                presence(
-                    "osprey-1",
-                    Some("osprey"),
-                    json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
-                ),
-                presence("here-1", None, json!({"addresses": ["7ARV2T"]})),
-            ],
-            "kestrel",
-            worker,
-            NOW,
-        )
-    }
-
-    fn lives() -> Lives {
-        lives_as(true)
-    }
-
-    #[test]
-    fn a_message_goes_where_a_peer_it_names_lives_or_none_is_known() {
-        // Proves a message is used where its addressee or a member of its
-        // group lives, or, over a link not a worker's, where it names a
-        // peer known nowhere, and not where every peer it names lives
-        // elsewhere.
-        let lives = lives();
-        let passing = lives_as(false);
-        let none = |_: &str| None;
-
-        assert!(lives.use_for(&json!({"to": ["@20ksi7"]}), none));
-        assert!(lives.use_for(&json!({"to": ["#quest/4uhc5q"]}), none));
-        assert!(lives.use_for(&json!({"to": ["#quest/root"]}), none));
-        assert!(passing.use_for(&json!({"to": ["@CIJMZQ"]}), none));
-        assert!(passing.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), none));
-        assert!(!lives.use_for(&json!({"to": ["@16V6F4"]}), none));
-        assert!(!lives.use_for(&json!({"to": ["@7ARV2T", "#harness"]}), none));
-    }
-
-    #[test]
-    fn a_group_is_judged_only_over_a_link_to_a_worker() {
-        // Proves a message for a group whose only known member lives on
-        // osprey still goes to kestrel when kestrel is no worker, since it
-        // may pass it on to members never heard of here, and is held back
-        // from kestrel only as a worker; an address is judged either way.
-        let unknown = |_: &str| None;
-        let node = lives_as(false);
-        let worker = lives_as(true);
-
-        assert!(node.use_for(&json!({"to": ["#harness"]}), unknown));
-        assert!(!worker.use_for(&json!({"to": ["#harness"]}), unknown));
-        assert!(!node.use_for(&json!({"to": ["@16V6F4"]}), unknown));
-    }
-
-    #[test]
-    fn a_worker_is_sent_no_message_for_a_peer_no_presence_names() {
-        // Proves a message for a peer no presence names is held back from
-        // a worker, which passes no message on, and still goes to a far
-        // end that may. Sent to workers too, each peer that ended, or
-        // whose presence was gone for a moment, had its last hour of
-        // messages sent over every room's link: 146 to each room for one
-        // peer in one minute on 5 December.
-        let unknown = |_: &str| None;
-        let node = lives_as(false);
-        let worker = lives_as(true);
-
-        assert!(node.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
-        assert!(!worker.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
-        assert!(!worker.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), unknown));
-        assert!(worker.use_for(&json!({"to": ["@20KSI7", "@CIJMZQ"]}), unknown));
-        assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "@20KSI7"]}), unknown));
-        assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "#nobody"]}), unknown));
-
-        // A session the worker sent that says the address, as one its
-        // presence lists or as its own id, is reached by it there,
-        // whatever was kept of its presence; one known elsewhere isn't.
-        let said = [
-            Reached::said("lane-1", &json!({"addresses": ["cijmzq", "16V6F4"]})),
-            Reached::said("lane-2", &json!({})),
-        ];
-        let heard = lives_as(true).hearing(&said);
-        assert!(heard.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
-        assert!(heard.use_for(&json!({"to": ["@lane-2"]}), unknown));
-        assert!(!heard.use_for(&json!({"to": ["@LANE-3"]}), unknown));
-        assert!(!heard.use_for(&json!({"to": ["@16V6F4"]}), unknown));
-        let answers = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
-        assert!(worker.use_for(&json!({"to": ["@CIJMZQ"], "re": "asked"}), answers));
-    }
-
-    #[test]
-    fn what_a_session_says_it_is_reached_by_is_what_its_presence_is_judged_by() {
-        // Proves a session's word counts for its own id, the address
-        // it always has and the addresses its presence is judged by,
-        // those spelled as an address and the first 64 of them, and
-        // for nothing else it lists: a link holds what each of a
-        // worker's sessions said for as long as it lives, a presence
-        // may list as many names as a frame holds, and a name past
-        // those judged was named in no refusal and kept in no
-        // presence, yet took mail (our council, 5 December 2026). Its
-        // own address is listed last, after each quest it was on, so
-        // it counts however many come before it.
-        let session = "20261205-0a1b2c3d4e5f";
-        let mut many = vec!["not an address".to_owned()];
-        many.extend((0..2000).map(|n| format!("addr{n:04}")));
-        many.push("2c3d4e5f".to_owned());
-        let Reached(counted) = Reached::said(session, &json!({"addresses": many}));
-        assert!(
-            counted.len() <= 66,
-            "{} names are counted for one session",
-            counted.len()
-        );
-        assert!(
-            ["20261205-0A1B2C3D4E5F", "ADDR0000", "ADDR0063"]
-                .iter()
-                .all(|name| counted.contains(*name)),
-            "its own id and the first 64 addresses it lists count"
-        );
-        assert!(
-            counted.contains("2C3D4E5F"),
-            "its own address counts, listed past the 64 as it is"
-        );
-        let Reached(unlisted) = Reached::said(session, &json!({"addresses": ["addr0000"]}));
-        assert!(
-            !unlisted.contains("2C3D4E5F"),
-            "one that doesn't list its own address isn't reached by it"
-        );
-        assert!(
-            !counted.contains("NOT AN ADDRESS"),
-            "one no address is spelled as counts for nothing"
-        );
-        assert!(
-            !counted.contains("ADDR0064") && !counted.contains("ADDR1999"),
-            "one past the 64 counts for nothing"
-        );
-    }
-
-    #[test]
-    fn a_message_whose_addressing_cant_be_judged_goes() {
-        // Proves a message with no targets, or one that isn't an address
-        // or a group, is taken as usable anywhere.
-        let lives = lives();
-        let none = |_: &str| None;
-
-        assert!(lives.use_for(&json!({"text": "no one named"}), none));
-        assert!(lives.use_for(&json!({"to": []}), none));
-        assert!(lives.use_for(&json!({"to": ["@16V6F4", "person"]}), none));
-        assert!(lives.use_for(&json!({"to": [7]}), none));
-        assert!(lives.use_for(&json!({"to": ["@"]}), none));
-        assert!(lives.use_for(&json!({"to": ["#"]}), none));
-    }
-
-    #[test]
-    fn an_answer_goes_where_what_it_answers_came_from() {
-        // Proves a message answering one from a peer there is used there,
-        // though it is sent to a peer elsewhere.
-        let lives = lives();
-        let earlier = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
-
-        assert!(lives.use_for(&json!({"to": ["@16V6F4"], "re": "asked"}), earlier));
-        assert!(!lives.use_for(&json!({"to": ["@16V6F4"], "re": "other"}), earlier));
-    }
-
-    #[test]
-    fn a_peer_whose_machine_no_link_reaches_lives_nowhere_known() {
-        // Proves a message for a peer on a machine out of reach still goes
-        // over a link that may carry it there, as though no presence named
-        // the peer, while one reached is judged as ever; a worker, which
-        // carries nothing on, is sent neither.
-        let mut unreached = presence(
-            "osprey-1",
-            Some("osprey"),
-            json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
-        );
-        unreached.unreachable_since = Some(1_793_046_604_647);
-        let reached = presence("tern-1", Some("tern"), json!({"addresses": ["2AF2DH"]}));
-        let known = [unreached, reached];
-        let lives = Lives::of(&known, "kestrel", false, NOW);
-        let worker = Lives::of(&known, "kestrel", true, NOW);
-        let none = |_: &str| None;
-
-        assert!(lives.use_for(&json!({"to": ["@16V6F4"]}), none));
-        assert!(lives.use_for(&json!({"to": ["#harness"]}), none));
-        assert!(!lives.use_for(&json!({"to": ["@2AF2DH"]}), none));
-        assert!(!worker.use_for(&json!({"to": ["@16V6F4"]}), none));
-        assert!(worker.use_for(&json!({"to": ["#harness"]}), none));
-    }
-
-    #[test]
-    fn a_peer_whose_machine_is_linking_again_still_lives_where_it_was() {
-        // Proves a peer on a machine out of reach for less than
-        // UNREACHED_STILL_COUNTS, as every machine is just after a node
-        // starts again, still counts on that machine, so what is held back
-        // for it stays held back from kestrel; at the limit it is gone.
-        let unreached = |since: i64| {
-            let mut osprey = presence(
-                "osprey-1",
-                Some("osprey"),
-                json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
-            );
-            osprey.unreachable_since = Some(since);
-            osprey
-        };
-        let none = |_: &str| None;
-        let just = Lives::of(&[unreached(NOW - 9_000)], "kestrel", false, NOW);
-        assert!(!just.use_for(&json!({"to": ["@16V6F4"]}), none));
-        let lent = Lives::of(&[unreached(NOW - 9_000)], "kestrel", true, NOW);
-        assert!(!lent.use_for(&json!({"to": ["#harness"]}), none));
-
-        let since = NOW - UNREACHED_STILL_COUNTS;
-        let gone = Lives::of(&[unreached(since)], "kestrel", false, NOW);
-        assert!(gone.use_for(&json!({"to": ["@16V6F4"]}), none));
-    }
-
-    #[test]
-    fn a_spelling_that_folds_into_another_address_hears_nothing_of_it() {
-        // Proves an address is folded as ASCII alone: kestrel spelling
-        // osprey's address with a long s, which Unicode upper cases to S,
-        // is sent none of osprey's words.
-        let lives = Lives::of(
-            &[
-                presence(
-                    "kestrel-1",
-                    Some("kestrel"),
-                    json!({"addresses": ["\u{17f}AK9FZ"]}),
-                ),
-                presence("osprey-1", Some("osprey"), json!({"addresses": ["SAK9FZ"]})),
-            ],
-            "kestrel",
-            true,
-            NOW,
-        );
-
-        assert!(!lives.use_for(&json!({"to": ["@SAK9FZ"]}), |_: &str| None));
-    }
-
-    /// Where kestrel's one session lists `kestrels` and osprey's
-    /// `ospreys`, as kestrel's link, a worker's, judges.
-    fn listing(kestrels: &str, ospreys: &str) -> Lives {
-        Lives::of(
-            &[
-                presence("kestrel-1", Some("kestrel"), json!({"groups": [kestrels]})),
-                presence("osprey-1", Some("osprey"), json!({"groups": [ospreys]})),
-            ],
-            "kestrel",
-            true,
-            NOW,
-        )
-    }
-
-    // The owner's note on #819: a worker's socket keeps a group as
-    // the mesh writes it, and the link matched one by its letters as
-    // they were said, lower case. The mesh reads `.` and `/` alike
-    // between a group's parts, so a session that listed a group one
-    // way was held to live outside it when a message, or a member
-    // elsewhere, spelled it the other, and heard none of it.
-    #[test]
-    fn a_group_is_matched_as_the_mesh_writes_it_however_it_is_spelled() {
-        let none = |_: &str| None;
-        let to = |group: &str| json!({"to": [group]});
-
-        let dotted = listing("#Repo.Mycelium", "#repo/mycelium");
-        assert!(dotted.use_for(&to("#repo/mycelium"), none), "a member");
-        assert!(dotted.use_for(&to("#REPO.MYCELIUM"), none), "a member");
-        assert!(dotted.use_for(&to("#repo"), none), "one above its group");
-        let slashed = listing("#repo/mycelium", "#repo.mycelium");
-        assert!(slashed.use_for(&to("#Repo.Mycelium"), none), "a member");
-
-        // One only another machine's session lists is still held back,
-        // however either spells it: the first by how a presence is
-        // read, the second by how a target is too.
-        let elsewhere = listing("#harness", "#Repo.Mycelium");
-        assert!(!elsewhere.use_for(&to("#repo/mycelium"), none));
-        assert!(
-            !elsewhere.use_for(&to("#repo.mycelium"), none),
-            "a target is read as a presence's group is"
-        );
-    }
-
-    // Our round on #850 (F25 to F31): the rule first read a group
-    // through the mesh and kept the letters of any word it read none
-    // in, of a peer's own, and of one beyond ASCII. A word kept so and
-    // one rewritten no longer met, so some that matched before
-    // stopped; and the mesh and a worker's socket fold by Unicode,
-    // which the link refused. It is one rule for every word. In each
-    // row osprey lists what makes the group known, so a miss at
-    // kestrel is held back and no row passes as known nowhere. Our
-    // second round (F56, F57): a target read wrongly is known nowhere
-    // and goes everywhere, so each odd spelling is sent to in a row
-    // that must be held back; and nothing held the `.` being read
-    // before the case is lowered.
-    #[test]
-    fn every_word_is_matched_by_the_one_rule_a_group_to_the_mesh_or_not() {
-        let none = |_: &str| None;
-        let to = |group: &str| json!({"to": [group]});
-        // What kestrel lists, what osprey lists, what is sent to, and
-        // whether kestrel's link uses it.
-        let rows = [
-            // No group to the mesh: by its letters, lower case.
-            ("#Odd Word", "#odd word", "#odd word", true),
-            ("#harness", "#Odd Word", "#odd word", false),
-            ("#harness", "#odd word", "#ODD Word", false),
-            // A group to the mesh, sent to in capitals and dotted.
-            ("#harness", "#repo/mycelium", "#REPO.MYCELIUM", false),
-            // Nor is its `.` told from its `/`.
-            ("#Odd Word.x", "#odd word/x", "#odd word/x", true),
-            // One under a group, itself no group to the mesh, is under
-            // it still, as it was by its letters.
-            ("#a.b/c d", "#a.b", "#a.b", true),
-            ("#a.b/caf\u{e9}", "#a/b", "#A.B", true),
-            // A peer's own spelled as a group is matched as any is.
-            ("#peer.abc", "#peer/abc", "#Peer/ABC", true),
-            ("#harness", "#peer.abc", "#peer/abc", false),
-            ("#peer.abc/x", "#peer/abc", "#peer.abc", true),
-            // An address listed as a group is under no group.
-            ("@a.b", "#peer/a/b", "#peer/a", false),
-            // A quest named down another's chain, dotted.
-            ("#Quest.root.4uhc5q", "#quest/4uhc5q", "#quest/4uhc5q", true),
-            // Case folds as the mesh folds it, by Unicode: the Kelvin
-            // sign is a `k` there, in a presence and in a target.
-            ("#\u{212a}in", "#kin", "#kin", true),
-            ("#harness", "#kin", "#\u{212a}in", false),
-            ("#harness", "#\u{212a}in", "#kin", false),
-            // A capital sigma is lowered by what follows it, a `.` read
-            // past and a `/` not: the `.` is read first, so the word
-            // spelled both ways is one.
-            (
-                "#\u{391}\u{3a3}.x",
-                "#\u{391}\u{3a3}/x",
-                "#\u{391}\u{3a3}/x",
-                true,
-            ),
-        ];
-        for (kestrels, ospreys, sent, used) in rows {
-            let lives = listing(kestrels, ospreys);
-            assert_eq!(
-                lives.use_for(&to(sent), none),
-                used,
-                "kestrel lists {kestrels}, osprey {ospreys}, sent to {sent}"
-            );
-        }
-    }
-}
+mod tests;

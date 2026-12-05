@@ -18,15 +18,19 @@
 //! more than one of them.
 
 mod ends;
+mod far;
 pub(crate) mod folder;
 pub mod folders;
 mod left;
 #[cfg(test)]
 pub mod memory;
 mod reading;
+mod tidy;
 mod waited;
 
+pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
+pub use tidy::{Tidied, hourly as tidy_hourly};
 pub use waited::Waited;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -356,6 +360,17 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// (a wake) never follows it again.
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool>;
 
+    /// Tidies the messages held as files, as of `now` in milliseconds
+    /// since the epoch, and says what it did ([`tidy`]): each one six
+    /// hours old moves out of where every reader lists, a standing
+    /// hold and its thread aside, and each a week old goes. A store
+    /// that keeps none as files has nothing to tidy. It lists a week
+    /// of files, so it is asked away from the node's one thread, and
+    /// only by a node that serves workers.
+    fn tidy_messages(&self, _now: i64) -> io::Result<Tidied> {
+        Ok(Tidied::default())
+    }
+
     /// Every presence held, this machine's and others', as one reading,
     /// which a store may share among its readers until presence changes:
     /// never past a write it made itself, nor past a change it was told.
@@ -383,6 +398,14 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// another link holds it.
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>>;
 
+    /// The machines whose claim this store, as it was opened, and each
+    /// copy of it hold now ([`Self::claim`]). A link holds its machine's
+    /// claim while it runs, so these are the machines linked by the
+    /// process that opened this store, and never one linked by a link
+    /// another process runs over the same folders, as the end of a link
+    /// another machine dialled does.
+    fn claimed_here(&self) -> BTreeSet<String>;
+
     /// Asks the link holding `machine`'s claim to let it go, for a newer
     /// link with it, as of now, or a millisecond past the last ask where
     /// that is as late, so each ask's mark is later than the one before.
@@ -408,6 +431,18 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Records that a link with `machine` was let in at `at`.
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()>;
+
+    /// Until when a link that runs apart from this machine's node, as
+    /// the end of one another machine dialled does, last stood over
+    /// what this store holds, in milliseconds since the epoch, if one
+    /// ever did ([`Self::mark_apart`]).
+    fn apart_until(&self) -> Option<i64>;
+
+    /// Records that a link apart from this machine's node stands over
+    /// what this store holds as of `at`. Kept where every store over
+    /// the same folders reads it, the node's among them, which reads
+    /// nothing else such a link notes.
+    fn mark_apart(&self, at: i64) -> io::Result<()>;
 
     /// The ids of the messages held back from `machine`, or let go to it
     /// since without its saying it holds them, kept for the next link to
@@ -441,6 +476,20 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// where none is given. What is taken is kept no more, so each is
     /// judged by one taker.
     fn take_waited(&self, machine: &str, at_least: Option<std::time::Duration>) -> Vec<Waited>;
+
+    /// Notes that the far end of this node's link with `machine` has
+    /// the message `id`: `sent` there by that link, or held there
+    /// already, as one that came from there or that it listed is.
+    /// Kept in memory, and only of a message sent lately, by this
+    /// store as it was opened and each copy of it ([`far`]), so a
+    /// link another process runs notes nothing its node can read.
+    fn note_far_has(&self, machine: &str, id: &str, sent: bool);
+
+    /// The far ends a link noted as having the message `id`
+    /// ([`Self::note_far_has`]), none where no link did; or nothing
+    /// where what is kept can't say, as more were noted than it
+    /// keeps.
+    fn far_has(&self, id: &str) -> Option<FarEnds>;
 
     /// Hands `leavings`, what a link with `machine` left to be
     /// watched once it ended, to the one watch the machine has

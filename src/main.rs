@@ -323,9 +323,10 @@ enum Action {
     /// and what the unit holds now. `--after` leaves out those that
     /// haven't moved since a count read before, and `--wait` waits for
     /// one to move, so a cell that waits needn't ask again and again.
-    /// Answered only to the
-    /// session that is that cell: any other asker ends 77, as one asking
-    /// where no node answers, or a node too old to, ends 69.
+    /// Answered to the session that is that cell, and to the person's
+    /// own login, which reads any cell's of its machine: any other
+    /// asker ends 77, as one asking where no node answers, or a node
+    /// too old to, ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
     Sensed(SensedAsked),
     /// Prints how the realm's network stands, for a daily read.
@@ -350,11 +351,18 @@ enum Action {
     /// the loads spread, and what is wrong, each in a sentence saying what
     /// follows: a machine over while another has room, one resource spent
     /// while the other idles, loads spread too far, or facts too old to
-    /// place by. With `-o json`, the same as one JSON line. With
+    /// place by; and, where any costs money, what those carry between
+    /// them: how many take work, their cores and how many are busy, and
+    /// their sessions. With `-o json`, the same as one JSON line. With
     /// `--follow`, again each minute, each saying the flags seen in most
     /// of the last ten, each kept as a JSON line in the state folder's
     /// `balance`, one file a day, and the latest kept whole in its
-    /// `now.json`.
+    /// `now.json`. With `--hours`, what the machines that cost money
+    /// carried over that many hours, from the lines kept: the mean of
+    /// what each said, the share of their cores busy, and the reading
+    /// with the most busy; it asks no node, and fails where no line of
+    /// those hours says it. The lines are this machine's: only one that
+    /// runs `--follow` keeps any.
     #[command(after_help = "Example:\n  mycelium balance --follow")]
     Balance(BalanceAsked),
     /// Says how well this node placed work, judged in hindsight.
@@ -1129,15 +1137,18 @@ struct Node {
     /// of any other is refused.
     #[arg(long, requires = "worker_socket")]
     worker_uid: Option<u32>,
-    /// Lets `--worker-socket` say what this machine's cells want of
-    /// outside sources: the units, and nothing of which cell wants
-    /// one, to any process of the worker's account, as a room's
-    /// reader asks them with `receptors wants`. Given only where
-    /// every session of that account may know them, as on a room;
-    /// without it the worker socket refuses the ask, whatever is said
-    /// to it.
+    /// Opens `--worker-socket` to what this machine's cells sense of
+    /// outside sources, as a room needs, where nothing but the node
+    /// opens the node's own socket. It says the units they want, and
+    /// nothing of which cell wants one, to any process of the
+    /// worker's account, as a room's reader asks them with
+    /// `receptors wants`; takes what that reader found, marked as
+    /// that account's word; and says a lane what its own cell was
+    /// told. Given only where every session of that account may know
+    /// and say them, as on a room; without it the worker socket
+    /// refuses each, whatever is said to it.
     #[arg(long, requires = "worker_socket")]
-    worker_says_wanted: bool,
+    worker_senses: bool,
     /// The program, by its absolute path, that answers the gates the
     /// workers `--answers-for` names ask of this machine, and the lends
     /// those `--lends-for` names ask: the one start a worker may ask, run
@@ -1321,8 +1332,12 @@ enum Format {
 #[derive(clap::Args)]
 struct BalanceAsked {
     /// Reads each minute until stopped, keeping each line.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "hours")]
     follow: bool,
+    /// Says what the machines that cost money carried over this many
+    /// hours, from the lines kept, rather than reading now.
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+    hours: Option<u16>,
     #[command(flatten)]
     output: Output,
     #[command(flatten)]
@@ -1649,7 +1664,8 @@ struct Sharing {
     /// what a session there writes of its record comes home: each file
     /// only where built on this machine's copy, and otherwise put beside
     /// it, never its harness log and never a deletion. Sharing it again to
-    /// that machine without `--write` takes the writing back.
+    /// that machine without `--write` leaves it given so, and `mycelium
+    /// unshare --from` takes it back, writing and all.
     #[arg(long, requires = "to")]
     write: bool,
 }
@@ -1820,9 +1836,10 @@ enum ReceptorAct {
     /// Prints what this machine's cells want read of a source.
     ///
     /// The cover of every sense the node has taken of SOURCE, a unit a
-    /// line in the order units sort by: each wanted unit that no other
-    /// wanted unit holds, and nothing of which cell wants it. A receptor
-    /// reads these and no more, and only of a run that ended well: one
+    /// line in the order units sort by: each wanted unit once, a change
+    /// wanted by its number beside its repository wanted whole, and
+    /// nothing of which cell wants it. A receptor reads these and no
+    /// more, and only of a run that ended well: one
     /// that didn't says nothing of what is wanted. No line and a run
     /// that ended well mean no sense of that source is taken here, as
     /// of a word no unit opens with, since no list of sources is kept.
@@ -1848,7 +1865,8 @@ enum ReceptorAct {
 /// Which cell's senses to read.
 #[derive(clap::Args)]
 struct SensedAsked {
-    /// The cell's address, which is the asking session's own.
+    /// The cell's address: the asking session's own, or from the
+    /// person's own login any cell's of this machine.
     #[arg(long)]
     cell: String,
     /// Only what moved after this count, a `seq` read before.
@@ -3171,16 +3189,12 @@ fn settles_kept(state: &Path, realm: &str) -> Settles {
 
 /// The worker socket the node serves on, answering only `uid`, where it
 /// was given both; clap asks for each with the other. It says the
-/// cover only where the node's start line `says_wanted`.
-fn worker_given(
-    socket: Option<PathBuf>,
-    uid: Option<u32>,
-    says_wanted: bool,
-) -> Option<node::Worker> {
+/// cover only where the node's start line says it `senses`.
+fn worker_given(socket: Option<PathBuf>, uid: Option<u32>, senses: bool) -> Option<node::Worker> {
     socket.zip(uid).map(|(socket, uid)| node::Worker {
         socket,
         uid,
-        says_wanted,
+        senses,
     })
 }
 
@@ -3432,7 +3446,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         feeds_to: feeds_to(&node.feeds_dir)?,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
-        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_says_wanted),
+        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_senses),
         gates: gates_given(node.answers_with, node.answers_for, node.lends_for)?,
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
@@ -4152,9 +4166,13 @@ const BALANCE_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
 fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
     let BalanceAsked {
         follow,
+        hours,
         output,
         here,
     } = asked;
+    if let Some(hours) = hours {
+        return balance_over(realm, hours, here.state, output.json());
+    }
     let print = |reading: &mycelium::balance::Reading| {
         if output.json() {
             return print_line(reading);
@@ -4187,6 +4205,57 @@ fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
         }
         std::thread::sleep(BALANCE_EVERY);
     }
+}
+
+/// Prints what the machines that cost money carried over the last
+/// `hours`, by the readings kept in `state`'s `balance`, as a JSON line
+/// or, for a person, a line for `realm`.
+fn balance_over(realm: &str, hours: u16, state: Option<PathBuf>, json: bool) -> io::Result<()> {
+    let now = jiff::Zoned::now();
+    let since = now
+        .timestamp()
+        .checked_sub(jiff::SignedDuration::from_hours(i64::from(hours)))
+        .map_err(io::Error::other)?;
+    // A follower names a day's file by its own calendar, which may be a
+    // day behind this asker's: the file of the day before is read too,
+    // and each line's own time says whether it is of the stretch.
+    let since_day = since.to_zoned(now.time_zone().clone()).date();
+    let since_day = since_day.yesterday().unwrap_or(since_day);
+    let kept = state.unwrap_or_else(place::state).join("balance");
+    let readings: Vec<mycelium::balance::Reading> = kept_lines(&kept, since_day)?;
+    let Some(stretch) = mycelium::balance::over(&readings, since, hours) else {
+        let last = if hours == 1 {
+            "hour".to_owned()
+        } else {
+            format!("{hours} hours")
+        };
+        // A machine that keeps no line is sent to where one is kept; one
+        // that keeps them is told what they don't say, not to start what
+        // already runs.
+        let silent = mycelium::balance::within(&readings, since, hours).len();
+        let why = match silent {
+            0 => format!(
+                "no reading was kept in the last {last}; \
+                 `mycelium balance --follow` keeps one each minute, in {}, \
+                 on the machine that runs it, and no other keeps any",
+                kept.display()
+            ),
+            _ => format!(
+                "none of the {silent} {} kept in the last {last} says what the machines that \
+                 cost money carry: none cost money then, or an older \
+                 `mycelium balance --follow` kept {}, in {}",
+                if silent == 1 { "reading" } else { "readings" },
+                if silent == 1 { "it" } else { "them" },
+                kept.display()
+            ),
+        };
+        return Err(io::Error::other(why));
+    };
+    if json {
+        return print_line(&stretch);
+    }
+    let shown = mycelium::balance::stretch_said(&stretch, realm);
+    writeln!(io::stdout().lock(), "{shown}")
 }
 
 /// Prints what hindsight says of the placements kept over the last
@@ -6620,18 +6689,19 @@ mod tests {
         );
     }
 
-    // HBZALA's ruling (ccb5e827): a worker socket says what its
-    // machine's cells want only where the node's own start line says
-    // so, which is where a room's image writes it and no lane can.
+    // HBZALA's rulings (ccb5e827, a0bb7772): a worker socket says what
+    // its machine's cells want, takes what a reader found and says a
+    // lane its tray only where the node's own start line says so,
+    // which is where a room's image writes it and no lane can. The
+    // one word is named for all it opens, and its older name, which
+    // named the cover alone, opens nothing.
     #[test]
-    fn a_node_says_the_cover_to_workers_only_where_its_start_line_says_so() {
+    fn a_node_opens_what_cells_sense_to_workers_only_where_its_start_line_says_so() {
         let node = |words: &[&str]| {
             Command::try_parse_from([["mycelium", "node"].as_slice(), words].concat())
         };
         assert_eq!(
-            node(&["--worker-says-wanted"])
-                .err()
-                .map(|error| error.kind()),
+            node(&["--worker-senses"]).err().map(|error| error.kind()),
             Some(clap::error::ErrorKind::MissingRequiredArgument),
             "a node with no worker socket has none to say it on"
         );
@@ -6642,12 +6712,19 @@ mod tests {
             "1001",
         ];
         assert!(
-            node(&[served.as_slice(), &["--worker-says-wanted"]].concat()).is_ok(),
+            node(&[served.as_slice(), &["--worker-senses"]].concat()).is_ok(),
             "one that serves workers may be started to"
+        );
+        assert_eq!(
+            node(&[served.as_slice(), &["--worker-says-wanted"]].concat())
+                .err()
+                .map(|error| error.kind()),
+            Some(clap::error::ErrorKind::UnknownArgument),
+            "the name that said the cover alone is no word of a node's"
         );
         let says = |started_to| {
             super::worker_given(Some("/run/work/socket".into()), Some(1001), started_to)
-                .map(|worker| worker.says_wanted)
+                .map(|worker| worker.senses)
         };
         assert_eq!(says(false), Some(false), "a start line without says none");
         assert_eq!(says(true), Some(true), "and one with does");

@@ -18,7 +18,10 @@ mod lend;
 mod own;
 mod reads;
 mod said;
+mod sensed;
+mod tidy;
 mod wanted;
+mod watch;
 use super::*;
 use crate::store::memory::Memory;
 
@@ -227,7 +230,7 @@ fn worker_beside(dir: &Path, uid: u32) -> Given {
         worker: Some(Worker {
             socket: dir.join("worker").join("socket"),
             uid,
-            says_wanted: false,
+            senses: false,
         }),
         ..bare(dir.join("steer"), None)
     }

@@ -6,7 +6,8 @@
 //! Every lane of a room runs as the worker's account, and a reader
 //! runs in no hold, so where this is answered it is answered to any
 //! process of that account. What keeps it shut everywhere else is the
-//! node's own start line (HBZALA, 5 December): a node not started to
+//! node's own start line (HBZALA, 5 December), the one word that
+//! opens what cells sense to workers (`sensed`): a node not started to
 //! say it refuses, whatever is said on the socket, so a home node,
 //! whose worker socket an agent in a fence reaches, never says what
 //! the person's cells want.

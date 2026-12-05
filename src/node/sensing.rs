@@ -1210,7 +1210,7 @@ mod tests {
     }
 
     #[test]
-    fn the_cover_of_what_cells_sense_is_held_naming_no_cell() {
+    fn the_cover_of_what_cells_sense_holds_each_unit_once_naming_no_cell() {
         let sensing = Sensing::at(None);
         let told = sensing.told();
         let cells = BTreeMap::from([
@@ -1222,13 +1222,23 @@ mod tests {
                 "bbbbbb".to_owned(),
                 taken("BBBBBB", &[TERN, &format!("{SKIFF}/3")], Kind::None),
             ),
+            (
+                "cccccc".to_owned(),
+                taken("CCCCCC", &[&format!("{TERN}/12 on=checks")], Kind::None),
+            ),
         ]);
         sensing.keep(cells.clone(), 7);
         let records = sensing.records();
         assert_eq!(
             records.keys().collect::<Vec<_>>(),
-            [&format!("wanted:{SKIFF}/3"), &format!("wanted:{TERN}")],
-            "a unit another holds is read with it"
+            [
+                &format!("wanted:{SKIFF}/3"),
+                &format!("wanted:{TERN}"),
+                &format!("wanted:{TERN}/12"),
+            ],
+            "a unit two cells want is read once, and a change wanted by its number is \
+             read by it though its repository is wanted whole: that is read as its open \
+             changes, so it says nothing of one that ended"
         );
         assert_eq!(
             records[&format!("wanted:{TERN}")],
@@ -2077,6 +2087,262 @@ mod tests {
         assert!(stranger.contains("no session"), "{stranger}");
         (shared.client, shared.client_started) = (None, None);
         unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
+    }
+
+    /// Writes under `dir`, in the stand-in for /proc a [`sensing_node`]
+    /// there looks at, that process `pid` is no pi and was started by
+    /// the machine itself in `unit` of the person's account.
+    fn runs_in(dir: &Path, pid: i32, unit: &str) {
+        let process = dir.join("proc").join(pid.to_string());
+        fs::create_dir_all(&process).expect("its folder is made");
+        fs::write(process.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status");
+        let group = format!("0::/user.slice/user-1000.slice/user@1000.service/{unit}\n");
+        fs::write(process.join("cgroup"), group).expect("its group");
+    }
+
+    /// A unit a terminal of the person's own login runs in.
+    const TERMINAL: &str = "app.slice/terminal.scope";
+
+    #[tokio::test]
+    async fn the_persons_own_login_reads_any_cells_tray_and_no_agent_does() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let (one, other) = ((58, 500), (62, 900));
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_pi(dir.path(), other, "bbbbbb", "HOME=/home/jsama\0");
+        let (tern, skiff) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        store.start_here("bbbbbb", presence("BBBBBB", Some(other), &[&skiff]), true);
+        shared.gather_senses_once(&open).await;
+        let said = |read: crate::wire::Reply| -> Vec<Value> {
+            let Ok(Response::Sensed(records)) = read else {
+                panic!("the person's own login reads a cell's tray: {read:?}");
+            };
+            records
+                .iter()
+                .map(|record| record["said"].clone())
+                .collect()
+        };
+        // A terminal of the person's, which is no session of any cell.
+        runs_in(dir.path(), 70, TERMINAL);
+        (shared.client, shared.client_started) = (Some(70), None);
+        assert_eq!(
+            said(shared.sensed("AAAAAA".to_owned(), 0).await),
+            [json!(tern)],
+            "the person looks at what a cell of this machine is told"
+        );
+        assert_eq!(
+            said(shared.sensed("BBBBBB".to_owned(), 0).await),
+            [json!(skiff)],
+            "each cell's by its address, of a unit open to some fences only too"
+        );
+        let read = shared.sensing.tray.seq();
+        assert_eq!(
+            said(shared.sensed("BBBBBB".to_owned(), read).await),
+            [json!(null); 0],
+            "after a count, as a cell reads its own"
+        );
+        let unheld = |read: crate::wire::Reply| match read {
+            Ok(Response::Unheld(why)) => why,
+            other => panic!("told it holds none: {other:?}"),
+        };
+        // A unit an agent started lands among the agents' own.
+        runs_in(dir.path(), 71, "jobs.slice/jobs-work.slice/look.service");
+        (shared.client, shared.client_started) = (Some(71), None);
+        let agent = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
+        assert!(agent.contains("no session"), "{agent}");
+        // On a machine no person works on, every asker is an agent's.
+        shared.processes = Arc::new((*shared.processes).clone().unattended());
+        (shared.client, shared.client_started) = (Some(70), None);
+        let unattended = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
+        assert!(unattended.contains("no session"), "{unattended}");
+    }
+
+    // Council 000001 of #934 (F1, F8): the person is told as a run's
+    // asker is, fence marks and all. A fenced agent's command that
+    // left its pi's line stands in the person's own unit below no pi,
+    // and would else read every cell's tray, of units shut to its
+    // fence too.
+    #[tokio::test]
+    async fn a_fenced_process_that_left_its_pi_reads_no_cells_tray_as_the_person() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let tern = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        shared.gather_senses_once(&open).await;
+        // Two shells in a terminal's unit, started by the machine
+        // itself, alike but that one is barred from gaining
+        // privileges, as a fence bars what it runs.
+        for (shell, marks) in [(70, ""), (72, "NoNewPrivs:\t1\n")] {
+            runs_in(dir.path(), shell, TERMINAL);
+            let status = dir
+                .path()
+                .join("proc")
+                .join(shell.to_string())
+                .join("status");
+            fs::write(status, format!("Name:\tsh\nPPid:\t1\n{marks}")).expect("its status");
+        }
+        (shared.client, shared.client_started) = (Some(70), None);
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("a shell that bears no fence's marks is the person's: {read:?}");
+        };
+        assert_eq!(records.len(), 1, "and reads the cell's tray: {records:?}");
+        (shared.client, shared.client_started) = (Some(72), None);
+        for read in [
+            shared.sensed("AAAAAA".to_owned(), 0).await,
+            shared.sensed_within("AAAAAA".to_owned(), 0, 30).await,
+        ] {
+            let Ok(Response::Unheld(why)) = read else {
+                panic!("a fenced process is no person's login: {read:?}");
+            };
+            assert!(why.contains("no session"), "{why}");
+        }
+    }
+
+    // The round on that mend (council-20261205T075813394-000002, F1,
+    // F4, F6, F8): a session's claim above the asker is the mend's
+    // other half, and must be what refuses here. Two shells stand
+    // alike in a terminal's unit, below no pi and bearing no fence's
+    // marks, each under a process of that unit; a session's presence
+    // claims the one's parent and nothing claims the other's.
+    #[tokio::test]
+    async fn a_process_below_one_a_session_claims_reads_no_cells_tray_as_the_person() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let (tern, skiff) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        // A session that says a process of the terminal's unit owns it,
+        // which nothing proves: a presence is its session's own word.
+        store.start_here(
+            "cccccc",
+            presence("CCCCCC", Some((74, 700)), &[&skiff]),
+            true,
+        );
+        shared.gather_senses_once(&open).await;
+        for (shell, parent) in [(75, 74), (77, 76)] {
+            runs_in(dir.path(), parent, TERMINAL);
+            runs_in(dir.path(), shell, TERMINAL);
+            let status = dir
+                .path()
+                .join("proc")
+                .join(shell.to_string())
+                .join("status");
+            fs::write(status, format!("Name:\tsh\nPPid:\t{parent}\n")).expect("its status");
+        }
+        (shared.client, shared.client_started) = (Some(77), None);
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("a shell no session claims is the person's: {read:?}");
+        };
+        assert_eq!(records.len(), 1, "and reads the cell's tray: {records:?}");
+        (shared.client, shared.client_started) = (Some(75), None);
+        for read in [
+            shared.sensed("AAAAAA".to_owned(), 0).await,
+            shared.sensed_within("AAAAAA".to_owned(), 0, 30).await,
+        ] {
+            assert!(
+                matches!(read, Ok(Response::Unheld(_))),
+                "the same shell below a process a session claims is no person's: {read:?}"
+            );
+        }
+    }
+
+    // The same council (F2, F9, F17, F21, F22): the person's waits are
+    // counted a cell, so an address no cell here senses by is told so
+    // at once, and can neither wait an hour for nothing nor be a count
+    // of its own for every string asked.
+    #[tokio::test(start_paused = true)]
+    async fn the_person_is_told_at_once_of_an_address_no_cell_here_senses_by() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let tern = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        shared.gather_senses_once(&open).await;
+        runs_in(dir.path(), 70, TERMINAL);
+        (shared.client, shared.client_started) = (Some(70), None);
+        for mistyped in ["AAAAAB", "aaaaaa", ""] {
+            let read = shared.sensed(mistyped.to_owned(), 0).await;
+            let Ok(Response::Unheld(why)) = read else {
+                panic!("{mistyped:?} is no cell here, which is said: {read:?}");
+            };
+            assert!(why.contains("no cell of this machine senses by"), "{why}");
+            let waiting = shared.sensed_within(mistyped.to_owned(), 0, 3600);
+            let waited = tokio::time::timeout(Duration::from_secs(1), waiting).await;
+            assert!(
+                matches!(waited, Ok(Ok(Response::Unheld(_)))),
+                "and a wait on it is answered at once, holding no place: {waited:?}"
+            );
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_persons_waits_on_a_cells_tray_are_counted_apart_from_the_cells_own() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_in(dir.path(), 70, TERMINAL);
+        let mine = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        let read = shared.sensing.tray.seq();
+        let wait = |shared: &Shared<Memory>| {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), read, 30).await })
+        };
+        let mut person = shared.clone();
+        (person.client, person.client_started) = (Some(70), None);
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        let mut waits: Vec<_> = (0..4).map(|_| wait(&person)).collect();
+        settled().await;
+        assert!(
+            waits.iter().all(|waiting| !waiting.is_finished()),
+            "the person's look waits for the cell's record to move, as the cell's own does"
+        );
+        let fifth = tokio::time::timeout(Duration::from_secs(1), wait(&person)).await;
+        let Ok(Ok(Err(why))) = fifth else {
+            panic!("one ask more than the person may wait by on a cell is refused: {fifth:?}");
+        };
+        assert!(why.contains("wait already"), "{why}");
+        waits.push(wait(&shared));
+        settled().await;
+        assert!(
+            waits.iter().all(|waiting| !waiting.is_finished()),
+            "and the person's waits take none of the places the cell waits by"
+        );
+        let line = json!({"unit": mine, "fields": {"draft": "no"}});
+        let found = shared.sensing.tray.found("changes", &[line], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        for waiting in waits {
+            let answered = tokio::time::timeout(Duration::from_secs(1), waiting).await;
+            let Ok(Ok(Ok(Response::Sensed(moved)))) = answered else {
+                panic!("each wait is answered as the record moves: {answered:?}");
+            };
+            assert_eq!(moved[0]["told"][0]["unit"], json!(mine));
+        }
     }
 
     #[tokio::test(start_paused = true)]

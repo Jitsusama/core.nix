@@ -148,9 +148,15 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             Some((said.unit, kept))
         })
         .collect();
+    // Whether lanes said into the tray rests beside them, and is read
+    // as set only where it says so: nothing here ever unsets it.
+    let lanes = rested
+        .as_ref()
+        .and_then(|rested| rested.get("lanes")?.as_bool());
     Ok(Some(Held {
         seq,
         units,
+        lanes: lanes == Some(true),
         ..Held::default()
     }))
 }

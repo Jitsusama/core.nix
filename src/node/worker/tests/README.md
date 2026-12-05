@@ -40,7 +40,23 @@ area, each a module of `tests.rs` that shares its helpers:
   answers, and steers nothing; a strict hold, one whose fence the node
   never said, and one beside its node's own account read their own
   machine's cells alone.
+- `sensed.rs`: what cells sense, as a room asks it. A reader says what
+  it found and a lane reads what its own cell was told, at once or
+  waiting, only where the node's start line opens it; every unit so
+  told is marked as the worker account's word, and a process in no
+  hold reads no cell's tray.
+- `tidy.rs`: the node's own tidy of the mesh's messages. Where it
+  serves workers it moves each message six hours old into its day's
+  folder, a standing hold and its thread staying at the top, and lets
+  go of each a week old, as it starts and each hour after; a node
+  that serves none tidies nothing. A read marker naming a message a
+  week old and a staged write last touched a week ago go too, and
+  nothing else does. A session that asks is told which kinds of file
+  the node tidies.
 - `wanted.rs`: the cover a room's reader asks. A node says it through
   the worker socket only where its own start line says it may, whatever
   a worker says, and then as units alone, to an ask that names nothing
   on a connection of its own.
+- `watch.rs`: what a watch is first sent. The latest of what its
+  session may hear, after its marker, however much the node took for
+  others meanwhile.
