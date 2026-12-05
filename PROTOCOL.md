@@ -3865,9 +3865,20 @@ from `MemAvailable` in `/proc/meminfo`, `pressure` from
 `/proc/pressure`, `takes` of none, and `over` judged by the node's own
 lines, `memory` from memory pressure 10 and `cpu` from processor
 pressure 70. These are the readings of the kernel the node runs on, so a
-node in a container says its host's. The room is `null` where the
-queue's record is of another shape or unwritten for two minutes, since
-a harness that stopped is a fault no reading should hide; where the
+node in a container says its host's. Where the node is told of a
+queue's record another account keeps, as a room's worker does, the room
+is still its kernel's and only `takes` is the record's, of none where
+nobody keeps it: the record is a session's word, so its memory,
+pressure and limits are never read. Such a record is read only as a
+plain file of 64 KiB or less, never through a link or a pipe, and is
+kept by nobody once its heartbeat is two minutes from the node's clock
+either way. One that isn't there, can't be read, is no record or is of
+another shape takes none too. A node told of such a record no longer reads its
+own login's for its room, so that one gone stale no longer makes the
+room `null`; whose work is queued is still read from its own login's.
+Untold, the room is `null` where its own login's record is of another
+shape or unwritten for two minutes, since a harness that stopped is a
+fault no reading should hide; told or not, where the
 machine runs within another and its host's word has lapsed, since its
 kernel doesn't see its host's work; and where its kernel can't say all
 of its pressure and memory free, as a Mac's. A machine keeps no reserve
