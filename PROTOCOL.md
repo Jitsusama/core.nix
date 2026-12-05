@@ -1963,6 +1963,28 @@ Three seams shape a link:
   stays until a try is let in.
 - **Discovery** (`link::discovery::Discovery`): which machines to link
   with, as they are found. Today, a list given to the node.
+  A node told its machine's own way (`--way FILE`: one line, `NAME
+  ADDRESS KIND KEY KIND KEY`, its name, the address it is dialled at
+  in numbers, then the key its links are let in by and the key its
+  host answers with, each as SSH writes a key's kind and the key)
+  reads it every 30 seconds, refused as a vias file is and where it
+  names another machine than its own. It keeps a way for each other
+  machine as a file under that machine's name in `ways/` in
+  mycelium's folder: a line `# heard from NAME at TIME`, the machine
+  it heard it from and when the way's own machine said it, over the
+  way's line. A way stands a day from that time, and then its file is
+  removed. One said from more than an hour ahead of this node's
+  clock, one that isn't six words of those shapes with one space
+  between each, and one naming another machine than its file does are
+  passed over, as the node's log says the once. Told `--ways FILE`,
+  the node writes there every way it holds, its own and at most 255
+  more, the first by name where more are kept, each under its line of
+  who it was heard from: whole, and again only where the ways or who
+  they were heard from changed, so a time there may be older than the
+  one kept. The node dials none of them and lets none in: what keeps
+  the machine's links and its let-in keys reads the file and judges
+  each way itself. No link says a way yet, so `ways/` holds only what
+  the node's own account put there.
 - **Membership** (`link::membership::Membership`): which machines to admit,
   and whether the far end is proven to be the machine it says. Today, a
   realm: any machine of the same realm speaking the same version, never
@@ -1970,6 +1992,48 @@ Three seams shape a link:
   machine refused says why, naming both versions and which machine to
   update when they differ, and the node keeps it until a link is
   admitted, so `health` gives it as the link's why.
+
+  A machine can be held off for a while as well, so two rooms can
+  show they carry a line with their home out of the path without
+  anyone stopping a node. `mycelium hold-off MACHINE --minutes N`
+  writes the time the hold ends, to the second as RFC 3339 says it
+  and N at most 30, to the file `held-off/MACHINE` in the folder its
+  machine's node says it keeps as its own (`Keeps`, The Socket), and
+  says it: `osprey is held off until 2026-12-05T20:25:03Z`. Until
+  then every membership on that machine, its node's and each dialled
+  end's, refuses that machine's hello as `osprey is held off until
+  TIME by a word said on kestrel (mycelium hold-off)`, kept and given
+  by `health` as any refusal's why. A link that stands as its other
+  end's machine is held off, whichever end dialled it, looks every
+  two seconds and ends with the same words, leaving as any link that
+  ends does: the machine held off reads out of reach from then, and
+  its sessions with it. A dialled end that ends so, or that refused
+  the hello so, says nothing more to its other end, which reads that
+  as the link's end and hangs up; what the end was asked before then
+  is finished before its process ends, as at any end of a link.
+  Said again while a hold stands, the word names the time
+  that stood and sets the new one from now, so none reaches further
+  than 30 minutes from the last word; `--end` or `--minutes 0` takes
+  the file away and names the time that stood. A time that has passed,
+  that doesn't read, or that is further off than 30 minutes holds
+  nothing, so a hold ends by itself through any restart and no file
+  written there by hand holds longer than a word could. Nothing else
+  changes: the machine's sessions run on, its links with every other
+  machine stand, and the machine held off dials again as after any
+  refusal, from 2 seconds doubling to a minute, and is admitted at
+  the first dial past the time. Four limits.
+  The far machine isn't told why: an end that hangs up so says its
+  words only once its other end has let go, so that machine's log
+  says a link ended and its `health` that the link is down, and the
+  words are read on the machine that said the hold alone. An end
+  says its own hello before it hears
+  the other's, so the machine held off hears a hello at each dial and
+  takes each for a link that stood and dropped at once. The word
+  asks nothing of who says it: whoever may write the node's own
+  folder holds a machine off, which on a room is the node's account
+  alone and on a person's machine is every unfenced process of
+  theirs. And no record but the refusals kept
+  says a hold was set or lifted.
 
 ## A Shared Quest
 
@@ -2477,7 +2541,8 @@ made it: the end that said in its hello that it `releases` the
 machine, with which a worker shares whatever that end declares, be it
 nothing, as a home with no declaration written does, or that it is a
 worker, as a room that makes a room does. Rooms link with one another,
-and a quest given to one room is given to no other by that link. Until
+and a quest given to one room is given to no other by that link: two
+rooms carry between them only a carry's handover, as below. Until
 the other end's `Machine` comes saying what it declares, a worker's
 end says nothing of a quest and takes nothing said of one, and an end
 that takes no facts is never taken to have declared anything, so a
@@ -2488,8 +2553,9 @@ so that word says no more than that the way in can: a node given
 such a way in to a machine another node made is taken for its maker
 at both ends, and lets the machine go on that machine's word that it
 has handed over, whatever its maker has yet to take of it. Two
-workers so share nothing with each other unless one reached the other
-through a provider's program, as the node that made it does. A
+workers so share nothing with each other but a carry's handover
+unless one reached the other through a provider's program, as the
+node that made it does. A
 machine that is no worker takes no hello's word for who made it: it
 goes by what the two declare. A worker whose declaration
 comes to read as nothing, as one that can't be read does, stays one,
@@ -2497,6 +2563,50 @@ to itself and to the end that heard it declare itself one, while
 their link stands; with the end that made it, it so goes on sharing
 whatever either declares until that link ends, where the same machine
 linked anew would go by what the two declare.
+
+Two machines that each declare themselves a worker, neither of which
+made the other or reached it as its maker does, as two rooms of one
+home are, carry between them only a carry's handover. An end says, of
+each quest given to the other end as a quest is given to any worker,
+that it shares it, with `handover` its one scratch folder where that
+folder is shared, no clone, and neither as ended nor as shared for
+the quests under it; and it says and sends of that quest only the
+files under its own folder of the handover, `handover/<machine>/`,
+named by its machine's name up to the first dot as a leaving machine
+names it, each held to the sizes a worker is sent. The other end
+takes that only of a quest marked as taken from this end for a carry:
+an empty file `siblings/<machine>/<quest>/carry` in the shares'
+state, made on the word of the end that made the taking machine and
+never on the sending end's, which stands until the quest is taken
+back from that machine (`mycelium unshare --from`). Of a marked quest
+it takes the files under the sending end's folder of the handover and
+nothing else, whatever that end says: no file of the record, no other
+scratch, no clone, no word that the quest ended, and no deletion, so
+a handover swept away where it was left stays where it was taken. It
+says back what it then holds of those files, which the sending end
+keeps apart as it keeps a worker's word, so a carry waiting for its
+handover to reach that machine reads it there, and no deletion waits
+on either end for the other. A quest an end speaks of that isn't
+marked is refused whole; what it said is kept, the quests it named,
+1,024 at most, and what it holds of each one's handover, 10,000 files
+at most, and heard at the first look after the mark is made, since
+that end says nothing twice. An ask is answered only for a file under
+the asked end's own folder of the handover of a quest given to the
+asker, and an ask by name never. The log says the first of each kind
+refused of a quest, once a link, of 1,024 at most. A file half
+crossed as the link drops is asked on from where it stopped when the
+link is made again, as any file crossing in pieces is. Neither end
+takes the other's word that its machine has handed over: what a
+machine holds beyond a carry's handover is never said between them,
+so an end that took the word would let the machine go with its other
+files untaken. An end on a
+build before this one shares nothing with another worker and lets go
+what one says of a quest. Three things this leaves as they are: a
+machine whose hostname differs from the name its link gives it hands
+nothing over so; the taking end bounds what it takes of a marked
+quest's handover only by its disk; and a taking end that held no
+ledger of the quest shares it from then, so says it to its home,
+which takes nothing of a quest it never gave that worker.
 
 An end whose own node has yet to answer it what the machine declares,
 as one a node that is restarting or slow leaves so, says its machine
@@ -7258,6 +7368,60 @@ the line of each kind before, and of the kind it stopped on where
 its node was asked a take, answered or not, then says why it stopped
 and ends 1. A run that stopped or failed ends 1 whether or not
 anything still reads its lines.
+
+The records come to a machine by `mycelium records --from REMOTE
+--branch NAME --into DIR`, which a timer runs beside the follower's,
+so nothing stands between whoever builds and a machine but the remote
+the builds are made from: no machine that must be awake to hand a
+record on. The builder publishes a kind's record as a file at the tip
+of a branch of its own on that remote, `mycelium.json` and
+`harness.json`, once the build a record names is signed and where
+machines fetch builds. A run fetches the branch's tip with git,
+without its history, into a store made anew each run under mycelium's
+own folder, refused where another account could have put a store
+there, so what a branch any hand could push makes a machine keep
+is one commit's files until the next run; and, given `--line NAME`,
+that branch of the same remote into a store beside it, kept from run
+to run and removed where a fetch into it fails, so the next run makes
+it anew. Each fetch has two minutes and asks no password of a
+terminal; git is asked to end, then killed two seconds on. A branch
+that isn't fetched ends the run badly, saying what git called fatal
+or an error, after the line before it where that is no warning or
+hint, else its last words, and naming the remote without the name
+and password a URL carries; nothing a run before fetched is read.
+One run at a time holds the stores: a second waits two
+seconds for them, then ends 1, saying so. For each kind, mycelium
+before the harness, it does the first of these that holds:
+
+1. The tip holds no file of the kind's name: nothing, and what is
+   laid in `DIR` stays, so a branch that loses a record takes no
+   machine off the build it follows.
+2. The tip holds the name as other than a plain file, a link, a
+   folder or a program, or as more than 64 KiB, or the follower
+   wouldn't read it as the kind's record (its `v`, `kind`, `sha` and
+   `path` as above): it is unread, and what is laid stays.
+3. The record is mycelium's, the run is given `--line NAME`, and its
+   `sha` isn't the whole name of a commit on the branch `NAME` of
+   the same remote as this run fetched it: it is refused, and what
+   is laid stays. The branch of records may be one any hand that
+   pushes to the remote could move; this holds a record of mycelium
+   to commits the line the builds are made from holds, and no more:
+   it says nothing of who published it, nor that `path` is that
+   commit's build, and a harness's record names a commit of another
+   remote, so it is held to none.
+4. What is laid in `DIR` is the same, byte for byte: nothing.
+5. Otherwise it lays the record whole in `DIR` as the follower reads
+   one, making `DIR` where it isn't there as its account's alone.
+
+It prints a line a kind, `{"kind", "did", "sha"?, "path"?, "why"?}`,
+`did` being `nothing`, `unread`, `refused`, `same` or `laid`, and
+ends 1 where a record was unread or refused, whether or not anything
+still reads its lines. Where the machine itself couldn't tell or lay
+a kind's record, a store of its own that doesn't answer or a folder
+it can't write, it prints no line of that kind, which is no word on
+the record: it says why after the lines of the others, naming the
+folder, and ends 1. What a node takes of a path laid is the node's
+to judge, as said above.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the

@@ -13,7 +13,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use process::{made, mycelium};
 
@@ -372,4 +372,235 @@ fn a_link_believes_no_socket_in_a_folder_open_to_others() {
     assert!(why.contains("is open to others"), "{why}");
     assert!(asked.try_recv().is_err(), "nothing there was asked");
     assert!(!theirs.exists(), "and nothing was made where it said");
+}
+
+/// A link's end started as [`dialled`] starts one, once the far end
+/// said hello as `far`: each line it says after its own hello is sent
+/// on, and an empty one as it ends.
+struct Greeted {
+    end: Running,
+    says: mpsc::Receiver<String>,
+}
+
+impl Greeted {
+    /// What it says next, empty where it ended without more.
+    fn next(&self) -> String {
+        self.says
+            .recv_timeout(PATIENCE)
+            .expect("the link says more or ends")
+    }
+
+    /// What it said as it ended, once it has.
+    fn ended(mut self) -> String {
+        while !self.next().is_empty() {}
+        let mut why = String::new();
+        let mut errors = self.end.0.stderr.take().expect("why it ended is kept");
+        errors.read_to_string(&mut why).expect("why it ended");
+        why
+    }
+}
+
+/// A link's end beside `node`'s node, in the login `login` holds, told
+/// the far end is `far` in a hello otherwise its own.
+fn greeted(login: &Path, node: &Path, far: &str) -> Greeted {
+    met(login, node, far, false)
+}
+
+/// A link's end as [`greeted`] starts one, which where `measured` is
+/// told of `far`'s machine too, in what the end says of its own.
+fn met(login: &Path, node: &Path, far: &str, measured: bool) -> Greeted {
+    let mut end = Running(
+        mycelium(login, &["link"])
+            .env("XDG_RUNTIME_DIR", node.join("r"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the link starts"),
+    );
+    let mut said = BufReader::new(end.0.stdout.take().expect("what it says is kept"));
+    let mut hello = String::new();
+    said.read_line(&mut hello).expect("its hello is read");
+    let mut ours: Value = serde_json::from_str(&hello)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {hello}"));
+    ours["Hello"]["machine"] = json!(far);
+    let mut hears = end.0.stdin.take().expect("what it hears is kept");
+    writeln!(hears, "{ours}").expect("the far end says hello");
+    let (telling, says) = mpsc::channel();
+    let far = far.to_owned();
+    std::thread::spawn(move || {
+        // Held for as long as the end is read, so it hears no end of
+        // what the far end says before it is done.
+        let mut hears = hears;
+        loop {
+            let mut line = String::new();
+            let read = said.read_line(&mut line);
+            let over = !matches!(read, Ok(read) if read > 0);
+            let theirs = serde_json::from_str::<Value>(&line)
+                .ok()
+                .filter(|frame| measured && frame["Machine"].is_object());
+            if let Some(mut theirs) = theirs {
+                theirs["Machine"]["name"] = json!(far);
+                // An end that left already hears none of it.
+                let _ = writeln!(hears, "{theirs}");
+            }
+            if telling.send(line).is_err() || over {
+                break;
+            }
+        }
+    });
+    Greeted { end, says }
+}
+
+/// What `mycelium hold-off` said, run with `args` in the login `home`
+/// holds: whether it ended well, and its words.
+fn held_off(home: &Path, args: &[&str]) -> (bool, String) {
+    let said = mycelium(home, &["hold-off"])
+        .args(args)
+        .output()
+        .expect("the word runs");
+    let words = [said.stdout, said.stderr].concat();
+    (
+        said.status.success(),
+        String::from_utf8_lossy(&words).into_owned(),
+    )
+}
+
+/// How `home`'s node says `machine` stands, if it lists it.
+fn stands(home: &Path, machine: &str) -> Option<String> {
+    let said = mycelium(home, &["machines", "-o", "json"])
+        .output()
+        .expect("the word runs");
+    let said = String::from_utf8_lossy(&said.stdout);
+    let answer: Value = serde_json::from_str(said.lines().next().unwrap_or_default())
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {said}"));
+    let machines = answer["Ok"]["Machines"].as_array()?;
+    let listed = machines.iter().find(|listed| listed["name"] == machine)?;
+    listed["state"].as_str().map(str::to_owned)
+}
+
+/// Each time `words` name, as RFC 3339 says one to the second.
+fn times(words: &str) -> Vec<&str> {
+    words
+        .split_whitespace()
+        .map(|word| word.trim_end_matches([',', ';', '.', ':']))
+        .filter(|word| word.len() == 20 && word.ends_with('Z') && word.contains('T'))
+        .collect()
+}
+
+// Two rooms prove they carry a line with their home out of the path by
+// each holding its home's link off for ten minutes, and nothing let a
+// machine refuse the one that dials it: a hand could only stop a node
+// (the owner's order for the slice with no hub, 5 December 2026).
+#[test]
+fn a_machine_held_off_has_its_hello_refused_until_the_time_said() {
+    let node = tempfile::tempdir().expect("the node's home");
+    let login = tempfile::tempdir().expect("the login's home");
+    let (node, login) = (node.path(), login.path());
+    let _node = serving(node, &["--machine", "kestrel"].map(OsStr::new));
+
+    // No more than half an hour is held, and what is refused holds
+    // nothing.
+    let (held, said) = held_off(node, &["osprey", "--minutes", "31"]);
+    assert!(!held && said.contains("30"), "31 minutes were held: {said}");
+    let admitted = greeted(login, node, "osprey");
+    assert!(
+        !admitted.next().is_empty(),
+        "a word refused held osprey off: {}",
+        admitted.ended()
+    );
+
+    let (held, said) = held_off(node, &["osprey", "--minutes", "10"]);
+    assert!(held, "the word failed: {said}");
+    let [until] = times(&said)[..] else {
+        panic!("it names no one time the hold ends: {said}");
+    };
+    assert!(said.contains("osprey"), "it names no machine: {said}");
+    let refused = greeted(login, node, "osprey").ended();
+    assert!(
+        refused.contains("held off") && refused.contains(until),
+        "osprey's hello wasn't refused in words naming {until}: {refused}"
+    );
+    // Only the machine named is held off, and one linked as it is named
+    // has its link ended.
+    let heron = greeted(login, node, "heron");
+    assert!(
+        !heron.next().is_empty(),
+        "another machine was refused: {}",
+        heron.ended()
+    );
+    let (held, said) = held_off(node, &["heron", "--minutes", "1"]);
+    assert!(held, "the word failed: {said}");
+    let ended = heron.ended();
+    assert!(
+        ended.contains("held off"),
+        "a link that stood as its machine was held off stood on: {ended}"
+    );
+
+    // Said again while it stands, it says the time that stood.
+    let (held, said) = held_off(node, &["osprey", "--minutes", "5"]);
+    assert!(held, "the word failed: {said}");
+    let [stood, sooner] = times(&said)[..] else {
+        panic!("it names no time that stood and one that stands: {said}");
+    };
+    assert_eq!(stood, until, "it says another time stood: {said}");
+    let refused = greeted(login, node, "osprey").ended();
+    assert!(
+        refused.contains(sooner),
+        "the refusal names no time said since: {refused}"
+    );
+
+    // Lifted, the machine is admitted, and a time that passed or that
+    // no word could have said holds nothing off.
+    let (held, said) = held_off(node, &["osprey", "--end"]);
+    assert!(held && said.contains(sooner), "the word failed: {said}");
+    let holds = node.join("s").join("mycelium").join("held-off");
+    for kept in [
+        None,
+        Some("1970-01-02T00:00:00Z"),
+        Some("3000-01-01T00:00:00Z"),
+    ] {
+        if let Some(kept) = kept {
+            fs::write(holds.join("osprey"), format!("{kept}\n")).expect("a hold is written");
+        }
+        let admitted = greeted(login, node, "osprey");
+        assert!(
+            !admitted.next().is_empty(),
+            "osprey was refused with {kept:?} kept: {}",
+            admitted.ended()
+        );
+    }
+}
+
+// A link ended for a hold ended outside its own run, so nothing it
+// kept was let go: its machine read as linked for as long as the node
+// ran, and work could be placed on a machine no line reached (the
+// council on the hold-off word, 5 December 2026).
+#[test]
+fn a_link_a_hold_ends_leaves_its_machine_out_of_reach() {
+    let node = tempfile::tempdir().expect("the node's home");
+    let login = tempfile::tempdir().expect("the login's home");
+    let (node, login) = (node.path(), login.path());
+    let _node = serving(node, &["--machine", "kestrel"].map(OsStr::new));
+
+    let heron = met(login, node, "heron", true);
+    // Asked until the node has taken what the end was told, each ask a
+    // process of its own.
+    let asked = Instant::now();
+    while stands(node, "heron").as_deref() != Some("ready") {
+        assert!(asked.elapsed() < PATIENCE, "heron never read as linked");
+    }
+
+    let (held, said) = held_off(node, &["heron", "--minutes", "1"]);
+    assert!(held, "the word failed: {said}");
+    let ended = heron.ended();
+    assert!(
+        ended.contains("held off"),
+        "a link that stood as its machine was held off stood on: {ended}"
+    );
+    assert_eq!(
+        stands(node, "heron").as_deref(),
+        Some("unreachable"),
+        "a machine whose link a hold ended reads as linked still"
+    );
 }
