@@ -316,6 +316,19 @@ let
     alsoJoins.other.links = [ "two" ];
   };
   bothOn = linux both;
+  # A machine that tells two groups each hour what paid machines carried,
+  # from a name of its own, and the words its unit starts with.
+  telling = linux (
+    both
+    // {
+      tellsPaid = [
+        "peer.kelp01"
+        "quest.reef"
+      ];
+      tellsPaidAs = "FLEET";
+    }
+  );
+  tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -523,6 +536,17 @@ onLinux {
     bash ${./tests/starts-its-link.sh} ${lib.head (lib.splitString " " linuxNode)}
     touch "$out"
   '';
+
+  # The hour's line is read whole before any of it is sent, on standard
+  # input, to each group, and an hour with nothing to say sends nothing
+  # and fails (tells-paid.sh). The script the unit runs is held to each
+  # case in tests/tells-paid.sh, with a stand-in mycelium.
+  mycelium-tells-paid-reads-then-sends =
+    pkgs.runCommandLocal "mycelium-tells-paid-reads-then-sends" { }
+      ''
+        bash ${./tests/tells-paid.sh} ${lib.head (lib.splitString " " tellingStart)}
+        touch "$out"
+      '';
 }
 // {
   # A flow is kept by both realms' nodes, one way: the sending realm's node
@@ -1207,6 +1231,51 @@ onLinux {
           ]
         && !(bothLinux ? mycelium-other-balance)
         && !(apart.systemd.user.services ? mycelium-balance)
+      );
+
+  # A machine naming groups to tell says, each hour, what its home realm's
+  # machines that cost money carried over it, from the name it gives, in
+  # the agents' slice; one naming none, or in no realm, has no such unit
+  # or timer, so nothing is told by default.
+  mycelium-tells-what-paid-machines-carried =
+    holds "mycelium-tells-what-paid-machines-carried"
+      "A machine naming groups to tell doesn't tell them each hour, from the name it gives, what its home realm's paid machines carried, tells them outside the agents' slice, or one naming none or in no realm has a unit or a timer that tells."
+      (
+        let
+          service = telling.systemd.user.services.tells-paid-machines.Service;
+          timer = telling.systemd.user.timers.tells-paid-machines;
+          # Whether `home` is refused for naming groups nothing can tell.
+          refused =
+            home: lib.any (one: !one.assertion && lib.hasInfix "tellsPaid" one.message) home.assertions;
+          named = {
+            tellsPaid = [ "peer.kelp01" ];
+          };
+          words = lib.splitString " " tellingStart;
+        in
+        lib.hasSuffix "/bin/mycelium-tells-paid" (lib.head words)
+        && lib.hasSuffix "/bin/mycelium" (lib.elemAt words 1)
+        &&
+          lib.drop 2 words == [
+            "home"
+            "FLEET"
+            "peer.kelp01"
+            "quest.reef"
+          ]
+        && service.Type == "oneshot"
+        && service.Slice == "agents.slice"
+        && service.TimeoutStartSec == "1min"
+        && timer.Timer.OnCalendar == "hourly"
+        && !(timer.Timer ? Persistent)
+        && timer.Install.WantedBy == [ "timers.target" ]
+        # No unit of the agents' slice named as a realm's node is.
+        && !(telling.systemd.user.services ? mycelium-tells-paid)
+        && !(bothLinux ? tells-paid-machines)
+        && !(bothOn.systemd.user.timers ? tells-paid-machines)
+        && !refused telling
+        && !refused bothOn
+        && !((linux named).systemd.user.services ? tells-paid-machines)
+        && refused (linux named)
+        && refused (mac (both // named))
       );
 
   # The home realm's node on Linux shows the Nix builders nix-offload's
