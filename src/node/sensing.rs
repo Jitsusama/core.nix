@@ -1,6 +1,10 @@
 //! The node gathering what its own cells want told of outside sources
 //! (`sense`), and holding the cover of it for a receptor to read.
 //!
+//! Long because its tests, more than half of it, walk each way a cell
+//! could be told of more than its fence allows, or say more than its
+//! bound, beside the rule that stops it.
+//!
 //! A cell says its senses in its presence, which is its own writing, so
 //! the node takes none of it on that word: each sense is read within the
 //! grammar's bounds, and its unit must be one the person's sealed table
