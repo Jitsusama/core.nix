@@ -7467,6 +7467,49 @@ mod tests {
             said.last().map(String::as_str),
             Some("turned away by tern, and the node sent it to tern again")
         );
+        // Second round of our council (5 December): the repeat pinned was
+        // the last machine's alone, so a guard on the last would pass.
+        let (code, asked, said) = taken(
+            working(&["cores=12"]),
+            &[ended("tern", 75), ended("skiff", 75), ended("tern", 75)],
+        );
+        assert_eq!((code, asked.len()), (75, 3));
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some("turned away by tern, skiff, and the node sent it to tern again"),
+            "any machine that turned it away ends it, not only the last"
+        );
+    }
+
+    // Second round of our council on asking again (5 December): an
+    // asking again the node never answered, as while it restarts, ended
+    // the run 1 with the bare error, losing the 75 a machine had given
+    // it and saying nothing of that machine.
+    #[test]
+    fn a_run_turned_away_whose_next_asking_goes_unanswered_still_ends_75() {
+        let unanswered = || io::Error::other("no node answers at work.sock");
+        let mut goes = vec![Ok(ended("tern", 75)), Err(unanswered())].into_iter();
+        let mut said = Vec::new();
+        let code = run_where_taken(
+            working(&["cores=12"]),
+            |_: &Work| goes.next().expect("asked twice and no more"),
+            |line| said.push(line),
+        )
+        .expect("a machine turned it away, so it ends as turned away");
+        assert_eq!(code, 75, "its asker reads what the machine's queue gave");
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some(
+                "turned away by tern; asked again, the node didn't answer: no node answers \
+                 at work.sock"
+            ),
+            "the machine that turned it away, and why nothing came of asking again"
+        );
+        let first = run_where_taken(working(&["cores=12"]), |_: &Work| Err(unanswered()), |_| {});
+        assert!(
+            first.is_err(),
+            "an asking no machine came before fails as any command its node doesn't answer"
+        );
     }
 
     #[test]
