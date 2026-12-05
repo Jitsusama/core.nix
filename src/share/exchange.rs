@@ -969,11 +969,11 @@ pub struct Exchange {
     /// quest so, and each is said once the quest is given it to write.
     home: BTreeMap<String, Home>,
     /// The gates' files of each quest the other end, a worker, sent here
-    /// on this link, each with its hash, until a look finds one, and
-    /// enters that the worker holds it where it is as it was sent
-    /// ([`Self::sent_held`]): at most
-    /// [`SENT_KEPT`], one past them judged at the next link, when the
-    /// worker says what it holds again.
+    /// on this link, or says it holds of those it sent on one before
+    /// ([`Self::sent_before`]), each with its hash, until a look finds
+    /// one, and enters that the worker holds it where it is as it was
+    /// sent ([`Self::sent_held`]): at most [`SENT_KEPT`], one past them
+    /// judged when the worker says what it holds again.
     sent_here: BTreeMap<String, BTreeMap<String, String>>,
     /// The scratch files of each quest the other end, a worker, asked
     /// for by name on this link ([`Self::hear_name`]), which it is sent
@@ -2315,9 +2315,8 @@ impl Exchange {
                 if gate::kind(key) == "outbox" {
                     self.outbox_failed.remove(&asked);
                     self.outbox_hashes.insert(asked, hash.to_owned());
-                } else if self.sent_here.values().map(BTreeMap::len).sum::<usize>() < SENT_KEPT {
-                    let sent = self.sent_here.entry(id.to_owned()).or_default();
-                    sent.insert(key.to_owned(), hash.to_owned());
+                } else {
+                    self.keep_sent(id, key, hash);
                 }
                 said!(
                     "{}: took {key} of {id} from {}, a worker",
@@ -2326,6 +2325,49 @@ impl Exchange {
                 );
             }
             Err(why) => self.gate_refused(id, key, why),
+        }
+    }
+
+    /// Keeps that the other end, a worker, holds the gate's file `key`
+    /// of quest `id` at `hash` for the look that finds it
+    /// ([`Self::sent_held`]), where fewer than [`SENT_KEPT`] are kept.
+    fn keep_sent(&mut self, id: &str, key: &str, hash: &str) {
+        if self.sent_here.values().map(BTreeMap::len).sum::<usize>() < SENT_KEPT {
+            let sent = self.sent_here.entry(id.to_owned()).or_default();
+            sent.insert(key.to_owned(), hash.to_owned());
+        }
+    }
+
+    /// Keeps each gate's file of quest `id` that the worker says, in
+    /// `files`, it holds, which is one a worker sends ([`gate::sent`]),
+    /// is a file here, and is not yet held by the worker so in
+    /// `ledger`, with those it sent on this link ([`Self::keep_sent`]).
+    /// One taken on a link that ended before a look found it is known
+    /// held by the worker only by this word: the ledger keeps none of it
+    /// while it holds no such file, and no look says the file once it
+    /// does, so the worker's wait for it to be held here would end only
+    /// at the link after this.
+    fn sent_before(&mut self, id: &str, ledger: &Ledger, files: &BTreeMap<String, State>) {
+        let scratch = self.places.scratch.join(id);
+        let here = |key: &str| {
+            let at = key
+                .strip_prefix("scratch/")
+                .map(|within| scratch.join(within));
+            at.and_then(|at| fs::symlink_metadata(at).ok())
+                .is_some_and(|found| found.is_file())
+        };
+        let entered = ledger.read.get(&self.other);
+        let owed: Vec<(&String, &String)> = files
+            .iter()
+            .filter_map(|(key, state)| Some((key, state.hash.as_ref()?)))
+            .filter(|(key, _)| gate::kind(key) != "outbox" && gate::sent(key).is_ok())
+            .filter(|(key, hash)| {
+                let held = entered.and_then(|read| read.get(*key));
+                held.and_then(|held| held.hash.as_ref()) != Some(*hash) && here(key)
+            })
+            .collect();
+        for (key, hash) in owed {
+            self.keep_sent(id, key, hash);
         }
     }
 
@@ -2361,7 +2403,9 @@ impl Exchange {
     /// Keeps what this end's worker said it holds of `id`, a quest it was
     /// given, apart from what the ledger takes ([`Ledger::read`]), as word
     /// that the quest reached it: nothing of it is taken but the gates'
-    /// and outbox's files asked for ([`Self::gates_wanted`]). A quest this machine no
+    /// and outbox's files asked for ([`Self::gates_wanted`]), and a
+    /// gate's file it sent on a link before is said held at the next
+    /// look ([`Self::sent_before`]). A quest this machine no
     /// longer shares is left unshared: holding a ledger makes one, and
     /// keeping it would share the quest again.
     ///
@@ -2377,6 +2421,7 @@ impl Exchange {
         if self.writes(id) {
             self.hold_journey(id, &held.ledger, &files);
         }
+        self.sent_before(id, &held.ledger, &files);
         if held.ledger.read_by(&self.other, files) {
             held.keep()?;
         }
@@ -3474,7 +3519,9 @@ impl Exchange {
     /// was said the worker while it wrote the quest, and no look since
     /// found it changed, so none left it home, and the worker asks
     /// again only for what it is said again: given the quest to write
-    /// once more, it is said this one with the rest.
+    /// once more, it is said this one with the rest. The log says the
+    /// first such ask of a quest on this link, so whoever wonders why
+    /// the worker's asks go unanswered can see.
     fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
         let stands = |entry: &Entry| entry.hash.is_some();
         if self.worker
@@ -3484,6 +3531,17 @@ impl Exchange {
         {
             let kept = self.home.entry(id.to_owned()).or_default();
             kept.keys.insert(key.to_owned());
+            if !std::mem::replace(&mut kept.asked, true) {
+                said!(
+                    "{} of {}, asked for by {}, a worker given the quest only to read \
+                     since it was said the file, is sent it no longer, nor is any other \
+                     it asks for that stays home from a reader, of which no more is \
+                     said: given the quest to write again, it is said each",
+                    crate::declared::controls_escaped(key),
+                    crate::declared::controls_escaped(id),
+                    self.other,
+                );
+            }
         }
     }
 
@@ -3525,7 +3583,7 @@ impl Exchange {
                 "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
                  it only to read, as does each that joins them, unsaid: its handover, and \
                  each attachment of over {READER_LARGEST} bytes; given it to write, it is \
-                 sent them",
+                 said them as any worker is",
                 home.len(),
                 crate::declared::controls_escaped(id),
                 home.keys().filter_map(length).sum::<u64>(),
@@ -3536,7 +3594,8 @@ impl Exchange {
     }
 
     /// Enters in quest `id`'s ledger that the other end, a worker, holds
-    /// each gate's file it sent here on this link ([`Self::gate_whole`])
+    /// each gate's file it sent here, on this link ([`Self::gate_whole`])
+    /// or one before ([`Self::sent_before`]),
     /// that `ledger` holds now as it was sent, naming each in `changed`
     /// so it is said held, and answering the ledger as it is kept. The
     /// worker's word that it holds one came before this machine held the
@@ -6143,6 +6202,9 @@ struct Home {
     said: bool,
     /// Whether the log said that some stay home, which it says once.
     logged: bool,
+    /// Whether the log said that the worker asked for one, which it
+    /// says once.
+    asked: bool,
 }
 
 /// What a link holds of a scratch file it withholds from a worker for
