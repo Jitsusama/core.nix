@@ -40,6 +40,11 @@ area, each a module of `tests.rs` that shares its helpers:
   answers, and steers nothing; a strict hold, one whose fence the node
   never said, and one beside its node's own account read their own
   machine's cells alone.
+- `sensed.rs`: what cells sense, as a room asks it. A reader says what
+  it found and a lane reads what its own cell was told, at once or
+  waiting, only where the node's start line opens it; every unit so
+  told is marked as the worker account's word, and a process in no
+  hold reads no cell's tray.
 - `wanted.rs`: the cover a room's reader asks. A node says it through
   the worker socket only where its own start line says it may, whatever
   a worker says, and then as units alone, to an ask that names nothing

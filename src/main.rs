@@ -6623,18 +6623,19 @@ mod tests {
         );
     }
 
-    // HBZALA's ruling (ccb5e827): a worker socket says what its
-    // machine's cells want only where the node's own start line says
-    // so, which is where a room's image writes it and no lane can.
+    // HBZALA's rulings (ccb5e827, a0bb7772): a worker socket says what
+    // its machine's cells want, takes what a reader found and says a
+    // lane its tray only where the node's own start line says so,
+    // which is where a room's image writes it and no lane can. The
+    // one word is named for all it opens, and its older name, which
+    // named the cover alone, opens nothing.
     #[test]
-    fn a_node_says_the_cover_to_workers_only_where_its_start_line_says_so() {
+    fn a_node_opens_what_cells_sense_to_workers_only_where_its_start_line_says_so() {
         let node = |words: &[&str]| {
             Command::try_parse_from([["mycelium", "node"].as_slice(), words].concat())
         };
         assert_eq!(
-            node(&["--worker-says-wanted"])
-                .err()
-                .map(|error| error.kind()),
+            node(&["--worker-senses"]).err().map(|error| error.kind()),
             Some(clap::error::ErrorKind::MissingRequiredArgument),
             "a node with no worker socket has none to say it on"
         );
@@ -6645,8 +6646,15 @@ mod tests {
             "1001",
         ];
         assert!(
-            node(&[served.as_slice(), &["--worker-says-wanted"]].concat()).is_ok(),
+            node(&[served.as_slice(), &["--worker-senses"]].concat()).is_ok(),
             "one that serves workers may be started to"
+        );
+        assert_eq!(
+            node(&[served.as_slice(), &["--worker-says-wanted"]].concat())
+                .err()
+                .map(|error| error.kind()),
+            Some(clap::error::ErrorKind::UnknownArgument),
+            "the name that said the cover alone is no word of a node's"
         );
         let says = |started_to| {
             super::worker_given(Some("/run/work/socket".into()), Some(1001), started_to)
