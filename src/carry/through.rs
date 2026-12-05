@@ -2,7 +2,7 @@
 //! machine's node over its socket, the quest's handover in its scratch,
 //! `pi-carry` for what no session carries, and the quest's share.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
@@ -22,6 +22,7 @@ use crate::client::Client;
 use crate::placement::Placement;
 use crate::record::Session;
 use crate::share::exchange::Places;
+use crate::share::tree::content;
 use crate::wire::{Reply, Request, Response, Start, Started, Taking};
 
 /// How long between looks at what a carry waits for.
@@ -66,6 +67,10 @@ pub struct Through {
     /// When the carry began, before any session was told: a refusal
     /// older than this is an earlier carry's.
     began: jiff::Timestamp,
+    /// The hash of each done file as [`Hands::done`] last read it, by
+    /// session: what a start's mark says the start was of, whatever
+    /// stands at the done file's name once the start has answered.
+    read: BTreeMap<String, String>,
 }
 
 impl Through {
@@ -93,6 +98,7 @@ impl Through {
             handover,
             until: Instant::now() + patience,
             began: jiff::Timestamp::now(),
+            read: BTreeMap::new(),
         }
     }
 
@@ -222,11 +228,17 @@ impl Hands for Through {
     }
 
     fn done(&mut self) -> Result<Vec<Done>, String> {
-        unstarted(&self.handover)
+        let read = unstarted(&self.handover)?;
+        self.read = read
+            .iter()
+            .map(|(one, hash)| (one.session.clone(), hash.clone()))
+            .collect();
+        Ok(read.into_iter().map(|(one, _)| one).collect())
     }
 
-    fn started(&mut self, one: &Done) -> Result<(), String> {
-        mark_started(&self.handover, &one.session)
+    fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
+        let from = self.read.get(&one.session).map(String::as_str);
+        mark_started(&self.handover, &one.session, to, from)
     }
 
     fn ties(&mut self) -> Result<Vec<Value>, String> {
@@ -627,8 +639,9 @@ pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
 }
 
 /// The done files in `handover` whose sessions haven't started on another
-/// machine since they were written, by session.
-fn unstarted(handover: &Path) -> Result<Vec<Done>, String> {
+/// machine since they were written, by session, each with the hash of
+/// what it held as it was read here.
+fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -656,9 +669,9 @@ fn unstarted(handover: &Path) -> Result<Vec<Done>, String> {
             .ok()
             .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|since| since.as_nanos().to_string());
-        done.push(one);
+        done.push((one, content(read.as_bytes()).hash));
     }
-    done.sort_by(|one, other| one.session.cmp(&other.session));
+    done.sort_by(|(one, _), (other, _)| one.session.cmp(&other.session));
     Ok(done)
 }
 
@@ -666,14 +679,38 @@ fn unstarted(handover: &Path) -> Result<Vec<Done>, String> {
 /// it. The done file stays where it is: `pi-carry` on the other machine
 /// reads it there, and the share would carry its rename or removal there
 /// as its deletion, perhaps before it had been read.
-fn mark_started(handover: &Path, session: &str) -> Result<(), String> {
-    if Path::new(session).file_name() != Some(OsStr::new(session)) {
+///
+/// The mark is a line each: the session, the machine it started on,
+/// `to`, and `from`, the hash of the done file as the carry read it.
+/// The done file isn't read again here, since a session carried again
+/// may have written another at its name while the start was out, which
+/// this start was never of. Where `from` is unknown, or `to` is no
+/// plain line, the mark is the session alone, and says nothing of
+/// where: the start is marked all the same, since it happened.
+fn mark_started(
+    handover: &Path,
+    session: &str,
+    to: &str,
+    from: Option<&str>,
+) -> Result<(), String> {
+    let plain = |line: &str| !line.is_empty() && line.trim() == line && !controls(line);
+    if Path::new(session).file_name() != Some(OsStr::new(session)) || controls(session) {
         return Err(format!(
-            "{session} isn't a session's id a file can be named for"
+            "{session:?} isn't a session's id a file can be named for"
         ));
     }
     let mark = handover.join(format!("{session}{STARTED}"));
-    fs::write(&mark, format!("{session}\n")).map_err(|error| format!("{}: {error}", mark.display()))
+    let said = match from {
+        Some(from) if plain(to) => format!("{session}\n{to}\n{from}\n"),
+        _ => format!("{session}\n"),
+    };
+    fs::write(&mark, said).map_err(|error| format!("{}: {error}", mark.display()))
+}
+
+/// Whether `line` holds a control character, a line's end among them,
+/// so it would read as more or other than the one line it is to be.
+fn controls(line: &str) -> bool {
+    line.chars().any(char::is_control)
 }
 
 /// Puts what `brought` says of its session's cell in `handover`, beside
@@ -923,6 +960,7 @@ mod tests {
     use crate::carry::cell::Brought;
     use crate::carry::{Refused, Untaken, ground};
     use crate::placement::Placement;
+    use crate::share::tree::content;
     use crate::wire::{Request, Response, Taking};
 
     #[test]
@@ -984,7 +1022,7 @@ mod tests {
         unstarted(handover)
             .expect("read")
             .into_iter()
-            .map(|one| one.session)
+            .map(|(one, _)| one.session)
             .collect()
     }
 
@@ -995,7 +1033,7 @@ mod tests {
         write_done(handover, "s-first");
         write_done(handover, "s-second");
         assert_eq!(sessions(handover), ["s-first", "s-second"], "both carried");
-        mark_started(handover, "s-first").expect("marked");
+        mark_started(handover, "s-first", "tern", None).expect("marked");
         assert_eq!(
             sessions(handover),
             ["s-second"],
@@ -1007,12 +1045,52 @@ mod tests {
         );
     }
 
+    // A handover keeps every carry made through it, and the share is to
+    // read a start's mark to tell which of them arrived, and where: so
+    // the mark is of the done file as the carry read it, whatever stands
+    // at its name once the start has answered.
+    #[test]
+    fn a_starts_mark_names_the_machine_and_the_done_file_the_carry_read() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let said = || fs::read_to_string(handover.join("s-first.started")).expect("a mark");
+        write_done(handover, "s-first");
+        let done = handover.join("s-first.done.json");
+        let read = content(&fs::read(&done).expect("a done file")).hash;
+        let carried = unstarted(handover).expect("read");
+        assert_eq!(carried.len(), 1, "one session is carried");
+        let from = Some(carried[0].1.as_str());
+        fs::write(&done, "{\"session\": \"s-first\", \"trees\": [\"since\"]}")
+            .expect("written afresh while its start is out");
+        mark_started(handover, "s-first", "tern", from).expect("marked");
+        assert_eq!(
+            said(),
+            format!("s-first\ntern\n{read}\n"),
+            "a line each: the session, where it started, the carry it started from"
+        );
+
+        // A name that is no plain line is left out, and what the mark is
+        // of with it, as is a done file these hands never read: the
+        // start is marked all the same.
+        for odd in ["", " tern", "tern ", "te\nrn"] {
+            mark_started(handover, "s-first", odd, from).expect("marked all the same");
+            assert_eq!(said(), "s-first\n", "{odd:?} names no machine");
+        }
+        mark_started(handover, "s-first", "tern", None).expect("marked all the same");
+        assert_eq!(
+            said(),
+            "s-first\n",
+            "of no done file read, the session alone"
+        );
+        assert!(sessions(handover).is_empty(), "and it is carried no more");
+    }
+
     #[test]
     fn a_session_carried_again_after_it_started_is_carried_again() {
         let handover = tempfile::tempdir().expect("a handover");
         let handover = handover.path();
         write_done(handover, "s-first");
-        mark_started(handover, "s-first").expect("marked");
+        mark_started(handover, "s-first", "tern", None).expect("marked");
         write_done(handover, "s-first");
         let later = SystemTime::now() + Duration::from_secs(60);
         fs::File::options()
@@ -1035,12 +1113,12 @@ mod tests {
             unstarted(handover)
                 .expect("read")
                 .into_iter()
-                .map(|one| one.started_before)
+                .map(|(one, _)| one.started_before)
                 .collect::<Vec<_>>()
         };
         write_done(handover, "s-first");
         assert_eq!(before(), [None], "never started from here");
-        mark_started(handover, "s-first").expect("marked");
+        mark_started(handover, "s-first", "tern", None).expect("marked");
         let mark = handover.join("s-first.started");
         let earlier = SystemTime::now() - Duration::from_secs(120);
         fs::File::options()
@@ -1053,7 +1131,7 @@ mod tests {
         assert!(first[0].is_some(), "carried since it started: {first:?}");
         write_done(handover, "s-first");
         assert_eq!(before(), first, "the same, taken again before it starts");
-        mark_started(handover, "s-first").expect("marked");
+        mark_started(handover, "s-first", "tern", None).expect("marked");
         fs::File::options()
             .write(true)
             .open(&mark)
@@ -1153,7 +1231,7 @@ mod tests {
         // An earlier carry's, which finished: its done file started.
         cell("s-busy01");
         write_done(handover, "s-busy01");
-        mark_started(handover, "s-busy01").expect("marked");
+        mark_started(handover, "s-busy01", "tern", None).expect("marked");
         // A session that refused an earlier carry: no done file.
         cell("s-refuse");
         // A failed attempt's, its done file not yet started.
@@ -1162,7 +1240,7 @@ mod tests {
         // One this carry brings afresh, though its done file started.
         cell("s-there3");
         write_done(handover, "s-there3");
-        mark_started(handover, "s-there3").expect("marked");
+        mark_started(handover, "s-there3", "tern", None).expect("marked");
         // Planted by something that writes the handover: no cell.
         fs::create_dir(handover.join("s-plant.cell.json")).expect("a folder");
         let keeping = BTreeSet::from(["s-there3".to_owned()]);
@@ -1195,8 +1273,11 @@ mod tests {
         let handover = tempfile::tempdir().expect("a handover");
         let handover = handover.path().join("skiff");
         fs::create_dir(&handover).expect("this machine's handover");
-        for odd in ["../s-elsewhere", "..", ""] {
-            assert!(mark_started(&handover, odd).is_err(), "{odd:?} is refused");
+        for odd in ["../s-elsewhere", "..", "", "s-first\ntern"] {
+            assert!(
+                mark_started(&handover, odd, "tern", None).is_err(),
+                "{odd:?} is refused"
+            );
         }
         assert_eq!(
             fs::read_dir(handover.parent().expect("above"))

@@ -2578,6 +2578,10 @@ fn redial_waits(wait: Duration, stood: Duration, up: bool, ever: bool) -> (Durat
 /// provider's words, as [`Keeping`] keeps it.
 type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
 
+/// Says a made machine left at a time, ending its link by the second
+/// it is handed, as [`Keeping`] keeps it.
+type SaysLeft = Box<dyn FnOnce(jiff::Timestamp, &mut dyn FnMut()) + Send>;
+
 /// Where a machine made from an offer is kept: the book of what was made
 /// and let go, its leaving from the realm's machines once let go, and
 /// its booking, taken away then, so no start is held to a machine that
@@ -2585,8 +2589,9 @@ type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
 struct Keeping {
     book: Book,
     /// Says, whole, that the machine left at the time given, unless a
-    /// make of its name was booked since.
-    leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    /// make of its name was booked since, ending its link by what it
+    /// is handed as it does ([`Shared::leaves`]).
+    leaves: SaysLeft,
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
@@ -2764,9 +2769,12 @@ async fn keep_made(
     // A room's link keeps it past its handover ([`keep_linked`]), so it is
     // let go here once nothing has run there a while.
     let emptied = demand::emptied(used);
+    // Kept past the choice below, so its link is ended by the leaving
+    // and nowhere before it.
+    let mut linked = Box::pin(linked);
     // A link lets its machine go itself once its work has handed over.
     let (release, gone) = tokio::select! {
-        linked = linked => match linked {
+        linked = &mut linked => match linked {
             Linked::HandedOver => (None, false),
             Linked::Gone(said) => (Some(format!("its provider says it is gone ({said})")), true),
             Linked::Stopped(said) => {
@@ -2776,7 +2784,10 @@ async fn keep_made(
                 let by = refused::stopped_by(&said).to_owned();
                 return unlinked(&made, &why, Box::new(move |at| stops(at, &by)), unbook);
             }
-            Linked::Unnamed => return unlinked(&made, "nothing names it now", leaves, unbook),
+            Linked::Unnamed => {
+                let leaves = Box::new(move |at: jiff::Timestamp| leaves(at, &mut || ()));
+                return unlinked(&made, "nothing names it now", leaves, unbook);
+            }
         },
         () = unwanted.notified() => {
             (Some("nothing started on it once it was made".to_owned()), false)
@@ -2788,8 +2799,11 @@ async fn keep_made(
     };
     // A make of the same name since stands, so its sessions and its
     // record are its own: the leaving is said whole under the bookings'
-    // lock, where no such make can be booked meanwhile.
-    leaves(jiff::Timestamp::now());
+    // lock, where no such make can be booked meanwhile. Its link, where
+    // it stands yet, is dropped by the leaving, which tells what that
+    // kept of what waited from what was kept before.
+    let mut link = Some(linked);
+    leaves(jiff::Timestamp::now(), &mut || drop(link.take()));
     unbook();
     let why = match release {
         None => "its work handed over".to_owned(),
@@ -14563,8 +14577,8 @@ impl<S: Store> Shared<S> {
         let (stopping, stopped) = (self.clone(), made.clone());
         Keeping {
             book: self.book.clone(),
-            leaves: Box::new(move |at| {
-                leaving.leaves(&left, at);
+            leaves: Box::new(move |at, ends| {
+                leaving.leaves(&left, at, ends);
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
@@ -14627,7 +14641,20 @@ impl<S: Store> Shared<S> {
     /// lock, so a make booked meanwhile ([`Shared::book_for`]) forgets it
     /// after rather than finding its record stamped. The store's claim is
     /// only tried, so nothing here waits under the lock.
-    fn leaves(&self, made: &Made, at: jiff::Timestamp) -> bool {
+    ///
+    /// What waited as its links ended goes with it, and is said
+    /// ([`link::let_go_with_its_machine`]), since a machine let go
+    /// makes no next link to take it up. `ends` ends the link it has
+    /// yet, whose drop keeps what waited through it, and it is ended
+    /// here, with nothing awaited from what was kept before to the
+    /// letting go, so what the drop kept is told from the rest: where
+    /// a newer make stands, that alone goes, since it is the old
+    /// make's for sure. What links that left kept before is kept by
+    /// the machine's name alone, and may be the newer one's, so it
+    /// stays for its time.
+    fn leaves(&self, made: &Made, at: jiff::Timestamp, ends: &mut dyn FnMut()) -> bool {
+        let before = self.store.take_waited(&made.machine, None);
+        ends();
         let inner = self.lock();
         let ours = inner
             .booked
@@ -14635,6 +14662,11 @@ impl<S: Store> Shared<S> {
             .is_none_or(|(place, _)| *place == made.place);
         if ours {
             store::left(&self.store, &made.machine, at);
+            self.store.keep_waited(&made.machine, before);
+            link::let_go_with_its_machine(&self.store, &made.machine, true);
+        } else {
+            link::let_go_with_its_machine(&self.store, &made.machine, false);
+            self.store.keep_waited(&made.machine, before);
         }
         drop(inner);
         ours
@@ -16622,7 +16654,7 @@ mod tests {
     /// Runs a node of skiff in the work realm on `socket`, as `given`
     /// says and linked to nothing, until `stop` is dropped.
     pub(super) fn alone_with(
-        store: &Memory,
+        store: &impl Store,
         socket: &Path,
         given: Given,
     ) -> (
@@ -18000,6 +18032,316 @@ mod tests {
             None,
             "with no mark of the node's"
         );
+    }
+
+    /// A dial to a worker over a pipe: [`Piped`], its machine one a
+    /// provider lent.
+    #[derive(Clone)]
+    struct PipedToWorker(Piped);
+
+    impl Dial for PipedToWorker {
+        fn describe(&self) -> String {
+            self.0.describe()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let dialled = self.0.dial(realm);
+            async move {
+                let connection = dialled.await?;
+                Ok(Connection {
+                    worker: true,
+                    ..connection
+                })
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.0.there(words)
+        }
+
+        fn machine(&self) -> Option<String> {
+            self.0.machine()
+        }
+    }
+
+    // Our round on what waits as a node ends a link itself (F18): the
+    // link's own tests drop a bare link, and this is the node's way to
+    // it. A worker's line leaves with a message waiting that the
+    // worker's next link won't say again, said more than a minute
+    // before, and its machine leaves the realm; the line put back,
+    // its sender's presence comes and the message is taken.
+    #[tokio::test]
+    async fn what_waits_for_a_worker_whose_line_leaves_is_taken_once_the_line_is_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("tern").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("tern"))
+            .expect("tern's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "tern", &far_socket);
+        let dial = PipedToWorker(Piped {
+            machine: "tern",
+            store: far_store.clone(),
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        });
+        let near_store = Memory::default();
+        let keep = |named| {
+            let membership = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            tokio::spawn(keep_linked(
+                Arc::new(dial.clone()),
+                near_store.clone(),
+                membership,
+                (None, starting_in(dir.path()), Refusals::default()),
+                Whose::Given(named),
+                || false,
+            ))
+        };
+        let comes = async |what: &str, came: &dyn Fn() -> bool| {
+            tokio::time::timeout(PATIENCE, async {
+                while !came() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{what}"));
+        };
+        let lives = |session: &str, address: &str| {
+            let at = jiff::Timestamp::now().to_string();
+            json!({"session": session, "addresses": [address], "groups": [],
+                   "busy": true, "state": "working", "at": at})
+        };
+        let kept = |store: &Memory, session: &str| {
+            let kept = store.presences();
+            kept.iter().any(|one| one.session == session)
+        };
+
+        let (naming, named) = link::discovery::naming(1);
+        let keeping = keep(named);
+        near_store.start_here("hub001", lives("hub001", "WCJQSG"), true);
+        comes("tern hears whom the message is for", &|| {
+            kept(&far_store, "hub001")
+        })
+        .await;
+        let said = jiff::Timestamp::now().as_millisecond() - 90_000;
+        let id = format!("{said}-SAK9FZ-1-1");
+        far_store.send_here(
+            &id,
+            json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        );
+        let waits = format!("said {id} as SAK9FZ");
+        comes("the message waits for its sender's presence", &|| {
+            crate::lines::said()
+                .iter()
+                .any(|line| line.contains(&waits))
+        })
+        .await;
+
+        naming.unname();
+        let linked = tokio::time::timeout(PATIENCE, keeping)
+            .await
+            .expect("a machine no longer named has its link ended")
+            .expect("the link ends");
+        assert_eq!(linked, Linked::Unnamed);
+        assert_eq!(near_store.message(&id), None, "it waits still");
+
+        let (_naming, named) = link::discovery::naming(2);
+        let _keeping = keep(named);
+        // Our round on #893 (F22): the worker's next link says again
+        // what it said in the last minute, so only the line that the
+        // new link took up what was kept tells this from that.
+        let taken_up = "the link with tern takes up 1 of its messages that waited";
+        comes("the line put back takes up what was kept", &|| {
+            crate::lines::said()
+                .iter()
+                .any(|line| line.contains(taken_up) && line.contains(&id))
+        })
+        .await;
+        far_store.start_here("sak9fz", lives("sak9fz", "SAK9FZ"), true);
+        comes("it is taken once its sender's presence comes", &|| {
+            near_store.message(&id).is_some()
+        })
+        .await;
+    }
+
+    // Our round on #893 (F18, F19): the node drops a made machine's
+    // link too, as it lets the machine go, and nothing drove that
+    // with a message waiting. What the drop kept stood for its time,
+    // said to be kept for a next link that a machine let go never
+    // makes, and a machine made under its name within that time took
+    // it up as its own. It goes with the machine now, and is said.
+    // The line the link's drop says first, that it is kept, isn't
+    // asked for (our second round, F51): it holds for no longer than
+    // the call that follows it.
+    #[tokio::test]
+    async fn what_waits_for_a_made_machine_goes_with_it_as_it_is_let_go() {
+        let (near_store, id) = tern_let_go_with_one_waiting(|_| ()).await;
+        assert!(
+            line_names("tern has left the realm, let go by this node", &id),
+            "what waited goes with the machine, and is said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            near_store.take_waited("tern", None).is_empty(),
+            "so none is left for a machine made under its name to take up"
+        );
+    }
+
+    // Our second round on #893 (F46): where a newer make of the name
+    // was booked while the old one's link stood, the old make's end
+    // says no leaving, and let what its dropped link kept stand too,
+    // for the newer machine's link to take up as its own. What the
+    // drop kept goes with the old make; what was kept before, by the
+    // name alone, may be the newer one's and stays.
+    #[tokio::test]
+    async fn what_an_old_makes_link_kept_goes_though_a_newer_make_stands() {
+        let earlier = "1-SAK9G3-1-1";
+        let (near_store, id) = tern_let_go_with_one_waiting(|shared| {
+            let body = json!({"id": earlier, "from": "SAK9G3", "to": ["@WCJQSG"], "text": "done"});
+            let came = tokio::time::Instant::now();
+            (shared.store).keep_waited("tern", vec![(came, earlier.to_owned(), body)]);
+            let mut newer = made_by("/nowhere/lend", "tern", a_day_out());
+            newer.place = "tern-elsewhere".to_owned();
+            shared.book_for(&newer);
+        })
+        .await;
+        let goes = "the tern that said them is let go by this node";
+        assert!(
+            line_names(goes, &id) && !line_names(goes, earlier),
+            "what the old make's link kept goes with it, and is said: {:?}",
+            crate::lines::said()
+        );
+        let kept = near_store.take_waited("tern", None).into_iter();
+        assert_eq!(
+            kept.map(|(_, id, _)| id).collect::<Vec<_>>(),
+            [earlier],
+            "and what was kept before stays, since it may be the newer make's"
+        );
+        assert_eq!(near_store.left_at("tern"), None, "which isn't held left");
+    }
+
+    // And F48: a machine that dies has no link to drop. Its link left
+    // of itself, keeping what waited, and its provider then says it
+    // is gone, so what was kept before its end goes with it too.
+    #[tokio::test]
+    async fn what_a_made_machines_links_left_goes_with_it_once_it_is_gone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let made = made_by("/nowhere/lend", "tern", a_day_out());
+        let (dial, keeping) = (shared.book_for(&made), shared.keeping(&made));
+        let id = "1-SAK9FZ-1-1";
+        let body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        let came = tokio::time::Instant::now();
+        (shared.store).keep_waited("tern", vec![(came, id.to_owned(), body)]);
+        let gone = async { Linked::Gone("mycelium-gone: tern no longer exists".to_owned()) };
+        let keeps = keep_made(dial, made, keeping, Arc::new(Notify::new()), gone);
+        Box::pin(tokio::time::timeout(PATIENCE, keeps))
+            .await
+            .expect("a machine gone is let go");
+        assert!(
+            line_names("tern has left the realm, let go by this node", id),
+            "what its links left goes with the machine, and is said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            shared.store.take_waited("tern", None).is_empty(),
+            "so none is left for a machine made under its name to take up"
+        );
+    }
+
+    /// Whether a line this thread's node said holds `words` and `id`.
+    fn line_names(words: &str, id: &str) -> bool {
+        let lines = crate::lines::said();
+        (lines.iter()).any(|line| line.contains(words) && line.contains(id))
+    }
+
+    /// Lets go a made worker, tern, whose link holds one message
+    /// waiting for its sender's presence, as nothing started on it,
+    /// once `first` has had its way with the node: the node's store
+    /// and the message's id.
+    async fn tern_let_go_with_one_waiting(first: impl FnOnce(&Shared<Memory>)) -> (Memory, String) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("tern").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("tern"))
+            .expect("tern's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "tern", &far_socket);
+        let piped = PipedToWorker(Piped {
+            machine: "tern",
+            store: far_store.clone(),
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        });
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let hello = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), hello, given, to_dial);
+        let near_store = shared.store.clone();
+        let made = made_by("/nowhere/lend", "tern", a_day_out());
+        let (dial, keeping) = (shared.book_for(&made), shared.keeping(&made));
+        let carries = (None, starting_in(dir.path()), Refusals::default());
+        let linked = keep_linked(
+            Arc::new(piped),
+            near_store.clone(),
+            membership,
+            carries,
+            Whose::Made,
+            || false,
+        );
+        let unwanted = Arc::new(Notify::new());
+        let keeps = keep_made(dial, made, keeping, Arc::clone(&unwanted), linked);
+        let keeps = tokio::spawn(keeps);
+        let comes = async |what: &str, came: &dyn Fn() -> bool| {
+            tokio::time::timeout(PATIENCE, async {
+                while !came() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{what}"));
+        };
+
+        let at = jiff::Timestamp::now().to_string();
+        let hub = json!({"session": "hub001", "addresses": ["WCJQSG"], "groups": [],
+                         "busy": true, "state": "working", "at": at});
+        near_store.start_here("hub001", hub, true);
+        comes("tern hears whom the message is for", &|| {
+            let kept = far_store.presences();
+            kept.iter().any(|one| one.session == "hub001")
+        })
+        .await;
+        let id = format!("{}-SAK9FZ-1-1", jiff::Timestamp::now().as_millisecond());
+        let body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        far_store.send_here(&id, body);
+        comes("the message waits for its sender's presence", &|| {
+            line_names("as SAK9FZ", &format!("said {id}"))
+        })
+        .await;
+
+        first(&shared);
+        unwanted.notify_one();
+        tokio::time::timeout(PATIENCE, keeps)
+            .await
+            .expect("a machine nothing started on is let go")
+            .expect("its keeping ends");
+        (near_store, id)
     }
 
     #[tokio::test]
@@ -38934,7 +39276,10 @@ exec sleep 30 >/dev/null 2>&1
         let at = jiff::Timestamp::now();
         shared.book_for(&old);
         describes(&shared);
-        assert!(shared.leaves(&old, at), "alone, a make's end leaves");
+        assert!(
+            shared.leaves(&old, at, &mut || ()),
+            "alone, a make's end leaves"
+        );
         assert_eq!(
             shared.store.left_at("tern"),
             Some(at),
@@ -38954,7 +39299,7 @@ exec sleep 30 >/dev/null 2>&1
             "made again, tern hasn't left"
         );
         assert!(
-            !shared.leaves(&old, at),
+            !shared.leaves(&old, at, &mut || ()),
             "the old make's end, once a newer one is booked, leaves nothing"
         );
         assert_eq!(
@@ -38967,7 +39312,10 @@ exec sleep 30 >/dev/null 2>&1
             None,
             "nor is its record stamped with the old one's leaving"
         );
-        assert!(shared.leaves(&new, at), "the new make's own end leaves");
+        assert!(
+            shared.leaves(&new, at, &mut || ()),
+            "the new make's own end leaves"
+        );
     }
 
     pub(super) fn made_by(provider: &str, machine: &str, until: jiff::Timestamp) -> Made {
