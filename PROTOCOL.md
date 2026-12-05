@@ -1114,7 +1114,13 @@ Three seams shape a link:
   link never told is said ended to that end once as well: a link
   before it may have told it, and the Have that opens a link names
   every session living, so that end would keep it, out of reach,
-  until a later link opened. It holds to that count
+  until a later link opened. That end is said only once the other
+  end says a machine that declares itself a worker: one that turns
+  out lasting is told the session instead, and an end said ahead of
+  its word had it let go a living session and its leases each time
+  a link was made again. One that ends here as it waits is said
+  ended at once, whatever the other end is, since its end is true.
+  It holds to that count
   too while the other end has yet to say its machine, so no link
   between two workers opens with more than 64 told, and tells the
   rest once that end says a machine that declares itself no worker.
