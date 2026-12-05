@@ -7,6 +7,11 @@ area, each a module of `tests.rs` that shares its helpers:
   runs in. The node finds the hold by the kernel's word, writes the
   command where its holder reads the program's own, and names none for
   a process in no hold.
+- `far.rs`: a quest its node's store doesn't hold, read by a room's
+  session. The node asks the machine it hangs from over the link that
+  machine dialled and answers as it answered, two at once; a record
+  under another key is refused, an older link is handed nothing and
+  stands, and a hold that reads no quest asks no machine anything.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
