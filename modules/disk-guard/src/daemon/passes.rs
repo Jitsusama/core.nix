@@ -632,15 +632,16 @@ impl Guard {
         scan: &mut Scan,
     ) -> End {
         let unpaid = self.deletes_unpaid;
-        // Told when a delete that frees too little begins a rest this pass
-        // didn't already have, which only a nearly full disk's can be.
-        let Some((path, spaced, for_little, tells)) = self.watched.get(&device).map(|watched| {
+        // Spaced only for a delete that freed too little, a pass goes on past
+        // the garbage it keeps for that, unless an account asked for that
+        // garbage: its ask is answered waiting, as the asker reads a
+        // collected one as garbage taken.
+        let Some((path, measured, spaced, for_little)) = self.watched.get(&device).map(|watched| {
             let forecast = matches!(why, Why::Reach).then_some(band);
             let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
             let spaced = spacing(unpaid);
-            let for_little = spaced && !spacing(false);
-            let tells = !spaced && spacing(true);
-            (watched.path.clone(), spaced, for_little, tells)
+            let for_little = spaced && !spacing(false) && why != Why::Collect;
+            (watched.path.clone(), watched.band, spaced, for_little)
         }) else {
             return End::Exhausted;
         };
@@ -698,7 +699,7 @@ impl Guard {
         no_pass_at_work(&mut self.passing, &self.beaten);
         self.refused.extend(reclaim.inner.take_refused());
         let deletes = reclaim.inner.deletes();
-        self.rest_deletes(tick, deletes, report.freed, tells);
+        self.rest_deletes(tick, deletes, report.freed, measured);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);

@@ -4,7 +4,9 @@
 //! neither file passes 800 lines.
 
 use disk_guard::band::Band;
-use disk_guard::pass::{End, Failing, Outcome, Report, failed_line, failing, told, unheard_line};
+use disk_guard::pass::{
+    End, Failing, Outcome, Report, failed_line, failing, told, unheard_line, unpaid_line,
+};
 use std::path::PathBuf;
 
 const GIB: u64 = 1 << 30;
@@ -135,6 +137,16 @@ fn a_system_daemon_that_couldnt_be_asked_is_said_with_why() {
         unheard_line(None, "2026-11-14 14:18:48"),
         "disk-guard: at 2026-11-14 14:18:48 the system daemon couldn't be asked about the \
          processes this account can't read, so what they might use was kept"
+    );
+}
+
+#[test]
+fn a_rest_for_too_little_says_what_was_freed_how_long_the_next_waits_and_why() {
+    assert_eq!(
+        unpaid_line(140 << 20, 230.5, 922.0, "2026-12-04 19:43:24"),
+        "disk-guard: at 2026-12-04 19:43:24 a pass while nearly full freed only 140.0 MiB for \
+         a delete of 230.5 s, under the 1.0 GiB that pays for one, so the next waits at least \
+         922 s: what fills the disk is mostly what the guard doesn't take, for someone to judge"
     );
 }
 

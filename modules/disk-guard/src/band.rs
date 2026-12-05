@@ -39,17 +39,31 @@ pub fn spaces_deletes(measured: Band, forecast: Option<Band>, unpaid: bool) -> b
     short || unpaid
 }
 
-/// What a pass's Nix delete must free, measured, for the next on a nearly
-/// full disk to go at once: a delete costs a read of every entry in Nix's
-/// links folder whatever it frees, and less than this a pass leaves the
-/// disk no further from full than a minute of the writers filling it.
+/// What a pass's Nix delete must take for the next on a nearly full disk
+/// to go at once, by the listing's sizes or by the room the pass measured:
+/// a delete costs a read of every entry in Nix's links folder whatever it
+/// frees, and less than this a pass leaves the disk no further from full
+/// than a minute of the writers filling it. Either alone pays, since the
+/// room measured is net of every writer on the disk, and a delete holding
+/// the line under a busy build measures little.
 pub const DELETE_PAYS: u64 = 1 << 30;
 
-/// Whether a pass whose delete ran and that freed `freed`, measured, left
-/// the next delete on a nearly full disk to rest, as [`spaces_deletes`]
-/// says.
-pub fn delete_unpaid(freed: u64) -> bool {
-    freed < DELETE_PAYS
+/// Whether a nearly full disk's deletes rest for little after a pass, the
+/// `unpaid` [`spaces_deletes`] takes: from whether they did before, `was`,
+/// the band the disk `measured` as the pass began, and what its deletes
+/// `took` when one took garbage, as the listing sized it and the room the
+/// pass freed. Only a delete made nearly full judges it, since one short
+/// of nearly full frees kilobytes as a matter of course and a disk would
+/// arrive at nearly full already resting; any other band ends it. A pass
+/// whose deletes took nothing, failing, refused or put off, says nothing
+/// of what the garbage frees, and leaves it as it was.
+pub fn unpaid_after(was: bool, measured: Band, took: Option<(u64, u64)>) -> bool {
+    if measured != Band::NearlyFull {
+        return false;
+    }
+    took.map_or(was, |(listed, freed)| {
+        listed < DELETE_PAYS && freed < DELETE_PAYS
+    })
 }
 
 /// A filesystem's space as the guard reads it: `free` is what an

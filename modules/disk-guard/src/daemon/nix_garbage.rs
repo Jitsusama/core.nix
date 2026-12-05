@@ -2,6 +2,7 @@
 //! them: when a listing is due, how deletes rest, and the store's floor.
 
 use super::hearing::spoken_for;
+use super::passes::WARNING_LEVEL;
 use super::{GARBAGE, Guard, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -101,6 +102,11 @@ pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
 /// apart, and one freeing 408 bytes nine minutes after the one before.
 /// Past nearly full the batches go back to back, room coming first.
 pub(super) const DELETE_REST: f64 = 4.0;
+
+/// The longest a nearly full disk's deletes rest after one that took too
+/// little, however long it ran: one that ran to its half-hour limit would
+/// otherwise hold the next off for two hours, on a disk 95% full.
+pub(super) const UNPAID_LONGEST_REST: f64 = 1800.0;
 
 /// How many times its own length a listing rests after it ends before a
 /// relist brings another on a healthy disk, so listing takes at most a
@@ -261,22 +267,34 @@ impl Guard {
     /// Rests Nix's deletes [`DELETE_REST`] times as long as a pass's last
     /// took, from when the pass ended, and has the garbage looked at again
     /// once a pass kept some for that rest or for another writer, as the
-    /// garbage's own rest allows, whatever kind of pass it was. A pass whose
-    /// delete ran and that freed `freed` too little rests a nearly full
-    /// disk's next delete too, saying so as the rest begins when it `tells`,
-    /// since a guard that holds off nearly full owes the person the reason.
-    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes, freed: u64, tells: bool) {
-        let Some(took) = deletes.last else {
-            self.collect |= deletes.again;
-            return;
-        };
-        let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
-        let rest = DELETE_REST * took;
-        self.deletes_rest = Some(ended + rest);
-        self.deletes_unpaid = crate::band::delete_unpaid(freed);
-        if self.deletes_unpaid && tells {
-            let when = crate::clock::stamp(ended);
-            say!("{}", crate::pass::unpaid_line(freed, took, rest, &when));
+    /// garbage's own rest allows, whatever kind of pass it was. A pass on a
+    /// disk `measured` nearly full whose deletes took too little, the pass
+    /// freeing `freed`, rests that disk's next delete too, at most
+    /// [`UNPAID_LONGEST_REST`], and says so at a warning as the rest first
+    /// holds, since a guard that holds off nearly full owes the person the
+    /// reason.
+    pub(super) fn rest_deletes(
+        &mut self,
+        tick: &Tick,
+        deletes: Deletes,
+        freed: u64,
+        measured: Band,
+    ) {
+        let was = self.deletes_unpaid;
+        let yielded = deletes.listed.map(|listed| (listed, freed));
+        self.deletes_unpaid = crate::band::unpaid_after(was, measured, yielded);
+        if let Some(took) = deletes.last {
+            let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
+            let mut rest = DELETE_REST * took;
+            if self.deletes_unpaid {
+                rest = rest.min(UNPAID_LONGEST_REST);
+            }
+            self.deletes_rest = Some(ended + rest);
+            if self.deletes_unpaid && !was {
+                let when = crate::clock::stamp(ended);
+                let line = crate::pass::unpaid_line(freed, took, rest, &when);
+                say!("{WARNING_LEVEL}{line}");
+            }
         }
         self.collect |= deletes.again;
     }

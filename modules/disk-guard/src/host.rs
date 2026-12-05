@@ -3,7 +3,7 @@
 
 use crate::activity::{self, Process, Use};
 use crate::anchor::Dir;
-use crate::band::{Band, Thresholds};
+use crate::band::{Band, DELETE_PAYS, Thresholds};
 use crate::commands::{self, Job, Output, Ran};
 use crate::pace::{Pacer, Stopped};
 use crate::pass::{Outcome, Reclaimer};
@@ -299,6 +299,14 @@ pub struct Deletes {
     /// writing Nix's database, so it's looked at again once that's over:
     /// a pass of another kind may meet it, and nothing else would.
     pub again: bool,
+    /// What the listing sized the garbage this pass's deletes took at, when
+    /// one took some: a delete that failed, was refused or put off takes
+    /// none, and so says nothing of what the store's garbage frees.
+    pub listed: Option<u64>,
+    /// Whether garbage was kept for another process writing Nix's
+    /// database, which ends a pass reaching for room whatever spaced it:
+    /// the garbage waits for a lock, not for having freed too little.
+    writer_kept: bool,
     /// Whether the guard's rest after the last delete still ran as the
     /// pass began, so it makes none short of nearly full.
     resting: bool,
@@ -309,9 +317,11 @@ pub struct Deletes {
     /// whatever the disk reads, and any account may ask in any band.
     spaced: bool,
     /// Whether they're spaced only as the last delete freed too little on
-    /// a nearly full disk, so garbage kept for that doesn't end a pass
+    /// a nearly full disk, so garbage kept for that rest doesn't end a pass
     /// reaching for room: what else it would take is what the disk needs
-    /// when its garbage frees so little.
+    /// when its garbage frees so little. A batch the listing sizes at
+    /// [`DELETE_PAYS`] or more isn't spaced at all then, since it isn't the
+    /// little the rest is for.
     for_little: bool,
 }
 
@@ -454,25 +464,28 @@ impl<'a> Reclaim<'a> {
     /// nearly full a pass deletes once, and none while the guard rests
     /// after the last; and none while another process writes Nix's
     /// database, which would wait on it and keep that writer waiting.
-    /// Nearly full and past, room comes first.
+    /// Nearly full and past, room comes first, unless the last delete freed
+    /// too little and the batch of `size` is small too.
     fn collect(
         &mut self,
         nix: PathBuf,
         roots: PathBuf,
         database: &Path,
-        paths: Vec<String>,
+        (paths, size): (Vec<String>, u64),
         links: &BTreeSet<crate::held::File>,
     ) -> Outcome {
         if self.stale {
             return Outcome::Kept("its listing was found stale this pass".to_owned());
         }
-        if self.deletes.spaced {
+        let spaced = self.deletes.spaced && !(self.deletes.for_little && size >= DELETE_PAYS);
+        if spaced {
             if self.deletes.resting || self.deletes.last.is_some() {
                 self.deletes.again = true;
                 return Outcome::Kept("Nix's deletes rest, each reading all its links".to_owned());
             }
             if crate::nix_database::database_written(database) {
                 self.deletes.again = true;
+                self.deletes.writer_kept = true;
                 return Outcome::Kept("another process is writing Nix's database".to_owned());
             }
         }
@@ -486,7 +499,6 @@ impl<'a> Reclaim<'a> {
         let gentle = self.gentle;
         let tried = free.len();
         let began = Instant::now();
-        let spaced = self.deletes.spaced;
         let database = database.to_owned();
         let writing = move || spaced && crate::nix_database::database_written(&database);
         let deleting = self.waiting(move || garbage::delete(&nix, &roots, &free, gentle, writing));
@@ -500,6 +512,7 @@ impl<'a> Reclaim<'a> {
             Ok(Ok(deleted)) if deleted.put_off => {
                 self.refused.extend(deleted.refused);
                 self.deletes.again = true;
+                self.deletes.writer_kept = true;
                 Outcome::Kept("another process is writing Nix's database".to_owned())
             }
             Ok(Ok(deleted)) => {
@@ -508,6 +521,7 @@ impl<'a> Reclaim<'a> {
                 if all {
                     return Outcome::Kept("the system refuses to let it go".to_owned());
                 }
+                self.deletes.listed = Some(self.deletes.listed.unwrap_or(0).saturating_add(size));
                 Outcome::Reclaimed
             }
             Ok(Err(why)) => Outcome::Failed(why),
@@ -598,7 +612,8 @@ impl Reclaimer for Reclaim<'_> {
     }
 
     fn waiting(&self) -> bool {
-        (self.deletes.again && !self.deletes.for_little) || self.system_waits
+        (self.deletes.again && (!self.deletes.for_little || self.deletes.writer_kept))
+            || self.system_waits
     }
 
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
@@ -686,7 +701,7 @@ impl Reclaimer for Reclaim<'_> {
             } => {
                 let (nix, roots, paths) = (nix.clone(), roots.clone(), paths.clone());
                 let (database, links) = (database.clone(), links.clone());
-                self.collect(nix, roots, &database, paths, &links)
+                self.collect(nix, roots, &database, (paths, candidate.size), &links)
             }
             Action::Trim { .. } => reclaim::trimmed(&root, root_path, candidate),
             Action::Workspace { .. } => {

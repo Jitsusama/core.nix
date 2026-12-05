@@ -254,7 +254,7 @@ fn deletes_are_spaced_short_of_nearly_full_but_not_for_the_guards_own_forecast()
 
 #[test]
 fn nearly_full_deletes_are_spaced_after_one_that_freed_too_little_but_not_critically_full() {
-    use disk_guard::band::{Band, DELETE_PAYS, delete_unpaid, spaces_deletes};
+    use disk_guard::band::{Band, spaces_deletes};
     assert!(
         spaces_deletes(Band::NearlyFull, None, true),
         "a nearly full disk deleted again at once after a delete that freed too little"
@@ -275,19 +275,53 @@ fn nearly_full_deletes_are_spaced_after_one_that_freed_too_little_but_not_critic
         !spaces_deletes(Band::Healthy, Some(Band::CriticallyFull), true),
         "a forecast of critically full on a healthy disk was spaced"
     );
-    assert!(delete_unpaid(DELETE_PAYS - 1), "just under the floor paid");
-    assert!(!delete_unpaid(DELETE_PAYS), "the floor itself didn't pay");
-    assert!(delete_unpaid(0), "nothing freed paid");
+    // A forecast's lead is used up by a rest, and the flag is never set
+    // short of nearly full, so a filling disk forecast to cross goes at once.
+    assert!(
+        !spaces_deletes(Band::Filling, Some(Band::NearlyFull), true),
+        "a forecast of nearly full from a filling disk was spaced"
+    );
 }
 
 #[test]
-fn a_rest_for_too_little_says_what_was_freed_and_how_long_the_next_waits() {
-    let line = disk_guard::pass::unpaid_line(140 << 20, 230.5, 922.0, "2026-12-04 19:43:24");
+fn only_a_delete_made_nearly_full_that_took_little_starts_the_rest_and_one_that_pays_ends_it() {
+    use disk_guard::band::{Band, DELETE_PAYS, unpaid_after};
+    let little = Some((4096, 0));
     assert!(
-        line.starts_with("disk-guard: at 2026-12-04 19:43:24 a pass while nearly full"),
-        "{line}"
+        unpaid_after(false, Band::NearlyFull, little),
+        "a nearly full delete that took little left the next unrested"
     );
-    for said in ["140.0 MiB", "230.5 s", "1.0 GiB", "922 s"] {
-        assert!(line.contains(said), "{said} unsaid: {line}");
+    for band in [Band::Healthy, Band::Filling, Band::CriticallyFull] {
+        assert!(
+            !unpaid_after(false, band, little),
+            "a delete made {band:?} started a nearly full rest, arriving there untold"
+        );
+        assert!(
+            !unpaid_after(true, band, None),
+            "a rest carried on through a pass made {band:?}"
+        );
     }
+    assert!(
+        !unpaid_after(true, Band::NearlyFull, Some((DELETE_PAYS, 0))),
+        "a delete the listing sized at the floor, measuring little under a writer, kept the rest"
+    );
+    assert!(
+        !unpaid_after(true, Band::NearlyFull, Some((4096, DELETE_PAYS))),
+        "a delete that freed the floor, measured, kept the rest"
+    );
+    let under = DELETE_PAYS - 1;
+    assert!(
+        unpaid_after(false, Band::NearlyFull, Some((under, under))),
+        "just under the floor both ways paid"
+    );
+    // A delete that failed, was refused or put off took nothing, and so says
+    // nothing of what the garbage frees.
+    assert!(
+        unpaid_after(true, Band::NearlyFull, None),
+        "a pass whose delete took nothing ended the rest"
+    );
+    assert!(
+        !unpaid_after(false, Band::NearlyFull, None),
+        "a pass whose delete took nothing started a rest, blaming what the guard doesn't take"
+    );
 }
