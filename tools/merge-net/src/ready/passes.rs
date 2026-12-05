@@ -297,7 +297,10 @@ pub fn ungated(root: &Path, commit: &str) -> String {
         "no changed-checks run that built what it named passed at {}, or at an earlier \
          commit of the same change; run changed-checks there, committed so it's sent, and \
          merge again. Where another machine ran it, copy {THEIRS} to {}, ask merge-net \
-         needs here, which reads what that run named, and merge again",
+         needs here, which reads what that run named, and merge again. A record of an \
+         earlier commit of the change goes beside it under that commit's own name, never \
+         this head's: its lines name no commit, so under another's name they would read \
+         as that one's run",
         short(commit),
         ours(root, commit)
     )
@@ -499,6 +502,9 @@ mod tests {
             "/var/lib/nix-offload-passed/COMMIT where it runs the keeper",
             "to the file /state/passed-elsewhere/0123456789abcdef here, making its folder",
             "ask merge-net needs here",
+            // Round 1 of #8142: the words named only the head's file, so
+            // an earlier commit's record was steered under the head's name.
+            "under that commit's own name, never this head's",
         ] {
             assert!(
                 ungated.contains(part),
