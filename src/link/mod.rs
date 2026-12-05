@@ -4452,7 +4452,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (reading, mut living, holdings) = self.read_living(Store::holdings).await?;
+        let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -4491,7 +4491,7 @@ impl<S: Store> End<S> {
             let leases = if stub {
                 Vec::new()
             } else {
-                mesh::carried_leases(&holdings, &session)
+                carried.get(&session).cloned().unwrap_or_default()
             };
             let said = Sent::of(body, read, leases, held, started_by);
             // A session new, or whose leases, holder or starter moved,
@@ -4640,7 +4640,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<(Arc<Reading>, Living, T)> {
         // One reading of presence, and of holds, shared by every link told
         // of the same change, read away from the node's one thread, as is
-        // what `first` reads, such as the holdings, a folder of their own.
+        // what `first` reads, such as the leases held, a folder of their own.
         // Read first, a lease moved between the two reads is left for the
         // next pass, its own change's, which sends it at once with a body
         // as new as it. Read after, a lease went with a body older than
