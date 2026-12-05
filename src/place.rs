@@ -13,7 +13,8 @@ use crate::share::exchange::Places;
 mod records;
 
 pub use records::{
-    joined_realm, machine, node_machine, record_machine, recorded_machine, settle_realm,
+    joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
+    settle_realm,
 };
 
 /// The variable naming the login's runtime folder outright, ahead of
@@ -578,11 +579,22 @@ mod tests {
             "before its node starts, nothing is recorded"
         );
         record_machine(dir.path(), "kestrel").expect("its name is recorded");
+        let recorded = || recorded_machine(dir.path()).expect("the record reads");
         assert_eq!(
-            recorded_machine(dir.path()).expect("the record reads"),
+            recorded(),
             Some("kestrel".to_owned()),
             "after, the name its node goes by"
         );
+        // A node settling its realm records its name with it, the first
+        // time and each time after, and none in a realm it can't join.
+        let settled = |realm, name| settle_named(dir.path(), realm, name);
+        settled("work", "osprey").expect("the first realm is taken");
+        assert_eq!(recorded(), Some("osprey".to_owned()), "its first name");
+        settled("work", "tern").expect("and taken again");
+        assert_eq!(recorded(), Some("tern".to_owned()), "under a new name");
+        let refused = settled("personal", "skiff").expect_err("another realm");
+        assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(recorded(), Some("tern".to_owned()), "its name stands");
     }
 
     #[test]

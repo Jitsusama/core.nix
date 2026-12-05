@@ -3152,7 +3152,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let mut builds = builds_given(&node, &state, &realm);
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
-    // given, else the system's, recorded once its realm is settled.
+    // given, else the system's, recorded as its realm is settled, below.
     let machine = place::node_machine(node.here.machine.as_deref())?;
     let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
@@ -3167,7 +3167,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         ssh: "ssh".to_owned(),
     };
     let mut here = node.here;
-    here.machine = Some(machine);
+    here.machine = Some(machine.clone());
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
     let told = folders_told(&mut here, &realm, &state);
@@ -3178,8 +3178,12 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         before: place::former_runtime().map(|dir| dir.join("mycelium")),
         log: state.join("crossings.jsonl"),
     };
+    // Its name before its realm: the realm is what lets a link in, so a
+    // link that finds it finds the name its node goes by. Opening the
+    // store settles the realm again, as every command's does, and finds
+    // it settled.
+    place::settle_named(&state, &realm, &machine)?;
     let (store, membership, shares) = open(here, realm)?;
-    place::record_machine(&state, &membership.machine)?;
     builds.linked = linked_by(&store, &membership.machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
@@ -3834,9 +3838,12 @@ fn open_dialled(
 /// last answered: another realm is refused at once, as nothing would
 /// settle it. A link that had to wait then waits out the looks it has
 /// left for `named` to give the name it goes by: the one it was given,
-/// else the one its node records just after its realm, rather than say
-/// hello under the system's name. With none left it goes by that name,
-/// as a link that never waited does.
+/// else the one its node records, rather than say hello under the
+/// system's name. A node records it before its realm, so it is there at
+/// the first look where its node settled the realm; where one of the
+/// machine's own commands did, no node may have recorded one yet. With
+/// none left it goes by the system's name, as a link that
+/// never waited does.
 fn node_awaited(
     (within, every): (std::time::Duration, std::time::Duration),
     mut joined: impl FnMut() -> io::Result<()>,
@@ -5705,10 +5712,11 @@ mod tests {
         assert_eq!(open("personal"), Err(ErrorKind::PermissionDenied));
     }
 
-    // A node records its machine's name just after it settles its realm,
-    // and a link SSH starts is given no name, so it goes by that record: one
-    // that was waiting on the realm would join between the two and say
-    // hello under the system's name.
+    // A link SSH starts is given no name, so it goes by the one its node
+    // records. A node records it before its realm, so a link that waited
+    // finds it at its first look; where one of the machine's own commands
+    // settled the realm, as here, no name is there yet, and a link joining
+    // then would say hello under the system's name: it looks again.
     #[test]
     fn a_link_that_waited_for_its_node_goes_by_the_name_the_node_records() {
         use std::time::Duration;

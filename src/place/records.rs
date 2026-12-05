@@ -78,13 +78,34 @@ fn machine_record(state: &Path) -> PathBuf {
 
 /// Records in `state` that this machine's node goes by `name`, for every
 /// command on the machine to go by it too. It is written whole, beside
-/// its place and then moved there, so a command never reads half of it.
+/// its place, synced and then moved there, so a command never reads half
+/// of it and a reset leaves no realm recorded after it beside an empty
+/// name. Where it can't be, nothing written aside is left, and the
+/// error names the name and its record: it is the first thing a
+/// starting node writes, so the first that a full disk or a folder not
+/// its own stops.
 pub fn record_machine(state: &Path, name: &str) -> io::Result<()> {
-    fs::create_dir_all(state)?;
+    use std::io::Write as _;
+
     let record = machine_record(state);
     let staged = state.join(".machine.staged");
-    fs::write(&staged, format!("{name}\n"))?;
-    fs::rename(&staged, &record)
+    let recorded = fs::create_dir_all(state).and_then(|()| {
+        let mut file = fs::File::create(&staged)?;
+        file.write_all(format!("{name}\n").as_bytes())?;
+        file.sync_all()?;
+        fs::rename(&staged, &record)
+    });
+    recorded.map_err(|error| {
+        let _ = fs::remove_file(&staged);
+        io::Error::new(
+            error.kind(),
+            format!(
+                "the name {name}, which this machine's node goes by, couldn't be recorded at \
+                 {}: {error}",
+                record.display()
+            ),
+        )
+    })
 }
 
 /// The name this machine's node recorded in `state`, if it has.
@@ -106,12 +127,34 @@ pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
 /// settled already is only read, so a command that changes nothing writes
 /// nothing, and one run where the state is closed to writing still reads.
 pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
+    if !held_realm(&state.join("realm"))?.is_empty() {
+        return joined_realm(state, realm);
+    }
+    settle(state, realm, || Ok(()))
+}
+
+/// Settles `realm` as [`settle_realm`] does, for a node that goes by
+/// `name`, recording the name ([`record_machine`]) before the realm. A
+/// link is let in once the realm is recorded and goes by the name it
+/// finds then, so one that finds a realm its node settled finds the
+/// name, and a name that can't be recorded leaves no realm. A node of
+/// another realm than the machine's is refused before it records
+/// anything. That is all the order holds: a realm a command settled
+/// ([`settle_realm`]) has only the name a node left there before, if
+/// one did, a realm
+/// that can't be recorded leaves the name standing, and in a realm
+/// settled before, a link dialled before the node records goes by the
+/// name the last one left.
+pub fn settle_named(state: &Path, realm: &str, name: &str) -> io::Result<()> {
+    settle(state, realm, || record_machine(state, name))
+}
+
+/// Settles `realm` in `state` under its lock, doing `first` once the
+/// realm is known to be this one or none, and before one is recorded.
+fn settle(state: &Path, realm: &str, first: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
     use std::io::Write as _;
 
     let marker = state.join("realm");
-    if !held_realm(&marker)?.is_empty() {
-        return joined_realm(state, realm);
-    }
     fs::create_dir_all(state)?;
     // A file of its own, since the rename replaces the record's.
     let settling = fs::OpenOptions::new()
@@ -122,6 +165,7 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
     settling.lock()?;
     match held_realm(&marker)?.as_str() {
         "" => {
+            first()?;
             let staged = state.join(".realm.staged");
             let written = fs::File::create(&staged).and_then(|mut file| {
                 file.write_all(format!("{realm}\n").as_bytes())?;
@@ -137,7 +181,7 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
             let _ = fs::File::open(state).and_then(|folder| folder.sync_all());
             Ok(())
         }
-        _ => joined_realm(state, realm),
+        _ => joined_realm(state, realm).and_then(|()| first()),
     }
 }
 
