@@ -6405,6 +6405,10 @@ thing as a part after it. `changes/git.example/jsama/tern/12` is one
 change and `changes/git.example/jsama/tern` every change of its
 repository. A unit is itself and everything beneath it, by whole parts:
 `.../tern/12` is beneath `.../tern` and never beneath `.../tern/1`.
+Units are compared byte for byte, so a receptor says a unit as it was
+asked. The source of a unit names what is told, a change or a ref,
+whoever keeps it; the sources a receptor counts for its person, above,
+name where a count was read.
 
 A sense is one line of at most 256 bytes: a unit, then terms, a single
 space between each.
@@ -6413,13 +6417,16 @@ space between each.
 | --- | --- |
 | source | 1 to 16 lowercase letters |
 | path | 1 to 8 parts after the source, a `/` before each |
-| part | 1 to 100 letters, digits, `.`, `_` and `-`, and not only dots |
+| part | 1 to 100 letters, digits, `.`, `_`, `-`; not only dots, no `-` first |
 | term | `key=value,value`, each key named once, at most 8 terms |
 | key | 1 to 16 lowercase letters |
-| value | 1 to 100 letters, digits and `._-:/()`, 1 to 8 a term |
+| value | 1 to 100 letters, digits, `._-:/()`; no `-` first; 1 to 8 a term |
 
-The term `on` names the fields whose change is wanted, and a sense
-naming none wants any change. Every other term names a field and the
+A unit of more than 256 bytes is no unit. A part holds no `:`, so a
+host kept at a port goes by a name its receptor's machine gives it.
+
+The term `on` names the fields whose change is wanted, each written as
+a key is, and a sense naming none wants any change. Every other term names a field and the
 values it may hold now, a field that is a list holding by any one of
 its values, and every term must hold. So
 `changes/git.example/jsama/tern/12 on=checks checks=passing,failing`
@@ -6428,19 +6435,25 @@ of a coarser unit, cut from what was read of that unit, so a finer one
 asks no further reading of its source.
 
 A cell says each sense as a standing want in its presence's `wanting`
-list, as a secret ask is: `{"id": "sense@SINCE", "kind": "sense",
-"since", "said"}`, the sense as `said`. Its id is `sense@` and then
-what its harness names it by, at most 64 bytes of visible ASCII. It is
-lowered by leaving it out of the presence and ends with its session.
-It is no wait on the person, which a presence says as `wants`.
+list, beside any secret ask: `{"id": "sense@SINCE", "kind": "sense",
+"since", "said"}`, the sense itself as `said`, and no `asked`. Its id
+is `sense@` and then what its harness names it by, letters, digits and
+`._:+-` as a time is written, the whole id at most 64 bytes; its
+harness gives each sense of a presence an id of its own. It is lowered
+by leaving it out of the presence and ends with its session. It is no
+wait on the person, which a presence says as `wants`.
 
 A presence is its session's own writing, so a reader holds it to
-bounds: at most 16 senses a cell, in the order said, and no more than
-32 wants of the kind read at all. One that is malformed, or sound but
-past the 16, is refused by its id with why, and never taken in part; a
-second of one id, and one whose id isn't of the kind, is dropped. A
-sense grants no reading: whether a cell may be told of a unit is its
-machine's word, never its own. No node answers a sense yet; its shape
+bounds: at most 16 senses a cell, in the order said, and only the
+first 32 wants of the kind read at all, whatever becomes of each. One
+of those that is malformed, or sound but past the 16, is refused by its
+id with why, and never taken in part, so as many as 32 may be refused;
+a second of one id, and one whose id isn't of the kind, is dropped,
+having no id of its own to be refused by. A sense is taken by its shape
+alone: whether its source has the fields it names is judged where
+senses are answered. A sense grants no reading: whether a cell may be
+told of a unit is its machine's word, never its own. No node answers a
+sense yet; its shape
 is fixed here so that a harness and a node can each be built to it.
 
 ### Forages
