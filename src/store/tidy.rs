@@ -30,10 +30,13 @@
 //!
 //! A week is counted from this node's clock, and a clock a week ahead
 //! would make everything old at once. So where the newest message the
-//! folder holds is itself over [`KEPT`] old, a tidy does nothing: no
-//! message was sent for a week or the clock is wrong, and it can't
-//! tell which. What a tidy is refused, reading, moving or letting go,
-//! it counts, and says the first with its reason.
+//! folder holds, at the top or in a day's folder, is itself over
+//! [`KEPT`] old, a tidy does nothing: no message was sent for a week
+//! or the clock is wrong, and it can't tell which. It holds only
+//! until a message stamped by that clock is kept, which reads as
+//! sent since. What a tidy is refused, reading, moving or letting
+//! go, it counts, and says the first with its reason; a file gone
+//! since it was listed, as another's sweep leaves it, is none.
 //!
 //! What was left beside the messages goes with them. A read marker
 //! holds the id of the last message its session read, and goes once
@@ -59,7 +62,8 @@ use super::folders::{day_of, is_day, is_record_name, read_in, sent_at};
 
 /// The fewest digits that say when a message was sent: milliseconds
 /// since the epoch have had thirteen since 2001, so a shorter number
-/// is a year, a count or a time in seconds.
+/// is a year, a count or a time in seconds, and so is one made that
+/// long with zeros before it.
 const STAMP_DIGITS: usize = 13;
 
 /// How long a message stays at the top, where every reader looks for
@@ -108,17 +112,21 @@ pub struct Tidied {
     /// The first of those, and why.
     pub refusal: Option<String>,
     /// Whether it did nothing, the newest message the folder holds
-    /// being over a week old by the clock it was given.
+    /// being over a week old by the clock it was given, or beyond
+    /// its finding, which is then counted as refused.
     pub late: bool,
 }
 
 impl Tidied {
     /// What `done` gave, where it went through; nothing where it
     /// didn't, counted as refused, and kept where it is the first:
-    /// `name` couldn't be `what`, a word for what was tried.
+    /// `name` couldn't be `what`, a word for what was tried. One that
+    /// is there no longer was refused nothing: both sweeps may run,
+    /// and what the other took since the listing is as well gone.
     fn went<T>(&mut self, name: &str, what: &str, done: io::Result<T>) -> Option<T> {
         match done {
             Ok(went) => Some(went),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => {
                 self.refused += 1;
                 (self.refusal)
@@ -171,15 +179,17 @@ impl Said {
 
 /// When the id `id` says its message was sent and who by, where it is
 /// of the mesh's shape, `<millis>-<from>-<pid>-<tail>`: a stamp of at
-/// least [`STAMP_DIGITS`] digits, a sender, which may hold a `-`, a
-/// process's number and letters or digits after it.
+/// least [`STAMP_DIGITS`] digits that opens with no zero, a sender,
+/// which may hold a `-`, a process's number and letters or digits
+/// after it.
 fn parts(id: &str) -> Option<(i64, &str)> {
     let (rest, tail) = id.rsplit_once('-')?;
     let (rest, pid) = rest.rsplit_once('-')?;
     let (millis, from) = rest.split_once('-')?;
     let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
     let lettered = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    if millis.len() < STAMP_DIGITS || !digits(millis) || from.is_empty() || !digits(pid) {
+    let stamp = millis.len() >= STAMP_DIGITS && digits(millis) && !millis.starts_with('0');
+    if !stamp || from.is_empty() || !digits(pid) {
         return None;
     }
     Some((millis.parse().ok().filter(|_| lettered)?, from))
@@ -371,7 +381,7 @@ fn clear_staged(messages: &Folder, names: &[(String, Kind)], week: i64, tidied: 
             tidied.stale += 1;
         }
     }
-    let Ok(writing) = messages.folder(WRITING) else {
+    let Some(writing) = tidied.went(WRITING, "opened", messages.folder(WRITING)) else {
         return;
     };
     let within = tidied.went(WRITING, "listed", writing.names());
@@ -382,23 +392,41 @@ fn clear_staged(messages: &Folder, names: &[(String, Kind)], week: i64, tidied: 
     }
 }
 
-/// When the newest message `messages` holds was sent, `names` being
-/// its listing: of those at the top, or where it holds none there, of
-/// those in its latest day's folder.
-fn newest(messages: &Folder, names: &[(String, Kind)]) -> Option<i64> {
+/// Whether the newest message `messages` holds, `names` being its
+/// listing, was sent before `week`: the newest at the top, or where
+/// that is as old or the top holds none, the newest in the latest
+/// day's folder that holds any, since what stays at the top longest
+/// is a hold nobody ended. A day's folder it can't list on the way
+/// leaves it unable to say, which reads as late and is counted in
+/// `tidied`. A folder that holds no message at all isn't late.
+fn late(messages: &Folder, names: &[(String, Kind)], week: i64, tidied: &mut Tidied) -> bool {
     let latest = |names: &[(String, Kind)]| {
         (names.iter())
             .filter(|(_, kind)| *kind == Kind::File)
             .filter_map(|(name, _)| Some(stamped(name)?.1))
             .max()
     };
-    latest(names).or_else(|| {
-        let day = (names.iter())
-            .filter(|(name, kind)| *kind == Kind::Folder && is_day(name))
-            .map(|(name, _)| name.as_str())
-            .max()?;
-        latest(&messages.folder(day).ok()?.names().ok()?)
-    })
+    let top = latest(names);
+    if top.is_some_and(|at| at >= week) {
+        return false;
+    }
+    let mut days: Vec<&str> = (names.iter())
+        .filter(|(name, kind)| *kind == Kind::Folder && is_day(name))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    days.sort_unstable_by(|one, other| other.cmp(one));
+    for day in days {
+        let listed = match messages.folder(day).and_then(|folder| folder.names()) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            listed => tidied.went(day, "listed", listed),
+        };
+        match listed.map(|listed| latest(&listed)) {
+            None => return true,
+            Some(Some(at)) => return at < week,
+            Some(None) => {}
+        }
+    }
+    top.is_some()
 }
 
 /// Tidies `messages`, the mesh's folder of them, as of `now` in
@@ -408,13 +436,13 @@ fn newest(messages: &Folder, names: &[(String, Kind)]) -> Option<i64> {
 /// that stands and its thread. A read marker whose message is as old
 /// as [`KEPT`] goes too, and a write staged that long ago. One it
 /// can't move or remove is left for the next tidy, and counted; only
-/// a folder that can't be listed fails it. Where the [`newest`]
-/// message is itself over [`KEPT`] before `now` it does none of this,
-/// and says so: `now` may be wrong.
+/// a folder that can't be listed fails it. Where the newest message
+/// is itself over [`KEPT`] before `now` it does none of this, and
+/// says so ([`late`]): `now` may be wrong.
 pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
     let names = messages.names()?;
     let mut tidied = Tidied::default();
-    if newest(messages, &names).is_some_and(|at| at < now - KEPT) {
+    if late(messages, &names, now - KEPT, &mut tidied) {
         tidied.late = true;
         return Ok(tidied);
     }
@@ -452,7 +480,9 @@ pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
 /// where one moved or let go of anything, was refused anything, or
 /// failed; of each read marker it left as holding no id, once, at
 /// most [`UNREAD_MOST`] a tidy; and once where a tidy did nothing as
-/// the newest message is over a week old, until one does again.
+/// the newest message is over a week old, until one does again. One
+/// that did nothing as it couldn't find the newest says what it was
+/// refused in its place.
 pub async fn hourly<S: Store>(store: S) {
     let mut named = BTreeSet::new();
     let mut late = false;
@@ -470,17 +500,15 @@ pub async fn hourly<S: Store>(store: S) {
                 continue;
             }
         };
-        if tidied.late {
-            if !std::mem::replace(&mut late, true) {
-                said!(
-                    "mycelium: nothing of the mesh's messages is tidied: the newest was sent \
-                     over a week before this node's clock, so none was sent since or the \
-                     clock is ahead"
-                );
-            }
-            continue;
+        let was_late = late;
+        late = tidied.late && tidied.refusal.is_none();
+        if late && !was_late {
+            said!(
+                "mycelium: nothing of the mesh's messages is tidied: the newest was sent \
+                 over a week before this node's clock, so none was sent since or the \
+                 clock is ahead"
+            );
         }
-        late = false;
         let room = (NAMED_MOST.saturating_sub(named.len())).min(UNREAD_MOST);
         let unnamed = (tidied.unread.into_iter()).filter(|marker| !named.contains(marker));
         for marker in unnamed.take(room).collect::<Vec<_>>() {

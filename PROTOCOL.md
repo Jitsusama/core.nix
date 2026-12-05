@@ -111,17 +111,25 @@ when it was sent, and a day's folder once it is empty; it follows no
 link, and leaves a file that reads as no message at the top until its
 week is over. An id says when only where it is of the mesh's whole
 shape, `<millis>-<from>-<pid>-<tail>`, its stamp of thirteen digits
-or more: a name that merely opens with a number, as one for a date, a
-count or a time in seconds does, is no message's and is left. A hold
-a week old goes with the rest, ended or not.
+or more and no zero before them: a name that merely opens with a
+number, as one for a date, a count or a time in seconds does, is no
+message's and is left. A hold a week old goes with the rest, ended
+or not.
 
 The node's week is counted by its own clock. Where the newest message
-the folder holds, at the top or else in its latest day's folder, was
-itself sent over a week before that clock, the node moves nothing and
-lets nothing go, and its log says so once: either no message was sent
-for a week or the clock is ahead, and it can't tell which. What a
-tidy is refused the reading, moving or letting go of it leaves, and
-the log says how many and the first with its reason.
+the folder holds was itself sent over a week before that clock, the
+node moves nothing and lets nothing go, and its log says so once:
+either no message was sent for a week or the clock is ahead, and it
+can't tell which. The newest is of those at the top, or where that
+one is as old or none is there, of the latest day's folder that holds
+any. A day's folder the node can't list on the way leaves the newest
+unknown, so nothing goes and the log says that refusal in its place.
+The bound holds only until a message stamped by that clock is kept:
+a clock that stays ahead while sessions go on sending reads as a
+week gone by, and what was kept before it goes. What a tidy is
+refused the reading, moving or letting go of it leaves, and the log
+says how many and the first with its reason; a file gone since the
+tidy listed it is no refusal.
 
 With the messages go what was left beside them. A read marker,
 `.read-<ADDRESS>`, holds the id of the last message its session read,
