@@ -9,7 +9,11 @@
   once for its newest letters, a Return among them acting on the row those letters found,
   steps into For You's looks by :filter look and back out by -, stands the
   selection on the row an arrow lit in the arrow's first frame and draws it on its row as
-  rows above it change, times each part of an arrow's move inside the move, draws again no row a narrowing letter kept and, for a first letter, only
+  rows above it change, times each part of an arrow's move inside the move, says what
+  each spent in the launcher's own words where a case asks for every move, and of arrows
+  heard in one turn says more than the newest's with how many keys their frame drew,
+  draws again no
+  row a narrowing letter kept and, for a first letter, only
   the rows in view and one past them, reads on a long name while it's selected, tells the meaning daemon the
   parts its places hold and adds one meant below what the letters found, saying where it lives,
   and warns of nothing it drew;

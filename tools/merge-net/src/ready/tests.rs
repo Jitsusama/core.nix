@@ -413,8 +413,9 @@ fn mains_commit_pushing_a_shared_file_past_a_checks_limit_is_refused() {
     let before = checked_before(&candidates, &record, &on_main, &|at: &str| {
         sharing(&files, moved(at))
     });
-    assert!(
-        !before.speaks_for_the_head(),
+    assert_eq!(
+        before.speaker(),
+        None,
         "ready let a head merge as it stands over main's move past a check's limit: \
          {merged} lines on main"
     );
@@ -461,16 +462,19 @@ fn passes_sharing_mains_moves_are_read_no_further_than_two() {
 #[test]
 fn only_a_clean_pass_speaks_for_the_head() {
     // The train lands a recut candidate on an earlier pass only so.
-    assert!(
-        Before::Clean("old".to_owned()).speaks_for_the_head(),
+    assert_eq!(
+        Before::Clean("old".to_owned()).speaker(),
+        Some("old"),
         "a pass main moved none of its files under didn't speak for the head"
     );
-    assert!(
-        !Before::Shares("old".to_owned(), owned(&["b.md"])).speaks_for_the_head(),
+    assert_eq!(
+        Before::Shares("old".to_owned(), owned(&["b.md"])).speaker(),
+        None,
         "a pass main moved a shared file under spoke for the head"
     );
-    assert!(
-        !Before::Unchecked.speaks_for_the_head(),
+    assert_eq!(
+        Before::Unchecked.speaker(),
+        None,
         "no pass at all spoke for the head"
     );
 }
