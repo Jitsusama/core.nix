@@ -18,6 +18,8 @@ pub enum Off {
     KitFirst(String),
     /// No one heard which VM tests run before it merges.
     Unheard,
+    /// A VM test needs named for it has no pass kept, as `passed` said.
+    Unpassed,
     /// It waits for an earlier gate sharing its files, which `turn` said.
     Held,
     /// It can't merge with main as main stands.
@@ -38,6 +40,8 @@ pub struct Asks<'a> {
     pub kit_first: &'a dyn Fn() -> Option<String>,
     /// Whether `merge-net needs` was heard for it.
     pub heard: &'a dyn Fn() -> bool,
+    /// Whether each VM test needs named passed, saying which didn't.
+    pub passed: &'a dyn Fn() -> bool,
     /// Whether an earlier gate on its files holds it.
     pub held: &'a dyn Fn() -> bool,
     /// Whether it conflicts with main.
@@ -60,6 +64,9 @@ pub fn boarding(asks: &Asks) -> Result<String, Off> {
     if !(asks.heard)() {
         return Err(Off::Unheard);
     }
+    if !(asks.passed)() {
+        return Err(Off::Unpassed);
+    }
     if (asks.held)() {
         return Err(Off::Held);
     }
@@ -78,7 +85,7 @@ pub fn boarding(asks: &Asks) -> Result<String, Off> {
 
 /// The next step for a head kept off by what neither a rebase nor a run
 /// again ends, said whether it sits on main or behind it: a hold, a draft,
-/// a kit reader going first, unheard needs or no branch. Nothing for the
+/// a kit reader going first, unheard needs, an unpassed test or no branch. Nothing for the
 /// rest, which a rebase or a run again does end.
 pub fn own_step(off: &Off) -> Option<String> {
     match off {
@@ -89,6 +96,13 @@ pub fn own_step(off: &Off) -> Option<String> {
              tests it names, and merge again; if needs was already asked there, main's \
              list has named more for its files since, and asking again answers the same, so \
              take main in first, push, and gate it again"
+                .to_owned(),
+        ),
+        // Round 1 of #8124: a rider whose test had no pass was told
+        // needs wasn't heard, and to take main in and gate again.
+        Off::Unpassed => Some(
+            "a VM test merge-net needs named for it has no pass kept, as said above, so do \
+             as that says and merge again"
                 .to_owned(),
         ),
         Off::NoBranch => Some(
@@ -168,6 +182,7 @@ mod tests {
         Asks {
             kit_first: &nothing,
             heard: &yes,
+            passed: &yes,
             held: &no,
             conflicts: &no,
             branch: &branch,
@@ -214,6 +229,10 @@ mod tests {
                 note("heard");
                 true
             },
+            passed: &|| {
+                note("passed");
+                true
+            },
             held: &|| {
                 note("held");
                 false
@@ -239,6 +258,7 @@ mod tests {
             [
                 "kit_first",
                 "heard",
+                "passed",
                 "held",
                 "conflicts",
                 "branch",
@@ -255,7 +275,7 @@ mod tests {
             offered.set(true);
             Some(String::new())
         };
-        let kept: [(Asks, Off); 6] = [
+        let kept: [(Asks, Off); 7] = [
             (
                 Asks {
                     kit_first: &|| Some("a reader goes first".to_owned()),
@@ -269,6 +289,13 @@ mod tests {
                     ..on(&offer)
                 },
                 Off::Unheard,
+            ),
+            (
+                Asks {
+                    passed: &no,
+                    ..on(&offer)
+                },
+                Off::Unpassed,
             ),
             (
                 Asks {
@@ -352,6 +379,7 @@ mod tests {
             // A needs asked again from a tree behind main's list answers
             // as it did, so the step that ends it is named too.
             (Off::Unheard, "take main in first"),
+            (Off::Unpassed, "has no pass kept"),
             (Off::NoBranch, "from the pull request's branch"),
         ] {
             let words = said(&Err(off));
@@ -369,6 +397,7 @@ mod tests {
             Off::Draft(String::new()),
             Off::KitFirst(String::new()),
             Off::Unheard,
+            Off::Unpassed,
             Off::NoBranch,
         ] {
             assert!(own_step(&off).is_some(), "{off:?} would run again");
