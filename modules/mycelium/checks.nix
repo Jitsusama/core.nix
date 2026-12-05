@@ -5415,6 +5415,11 @@ onLinux {
         "frame Lend"
         "frame Lent"
         "frame Unlend"
+        # A linked end asking for a quest this machine's node holds, and one
+        # document its hypha names, answered only to a worker of this
+        # machine or a machine its node made, reaching the quest by this
+        # machine's own marks.
+        "frame Hypha"
         "frame Hands"
         "frame Started"
         "frame HandedOver"
