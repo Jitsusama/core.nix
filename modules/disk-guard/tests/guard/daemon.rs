@@ -4315,9 +4315,11 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     guard.step(&resting(30.0), &CALM).unwrap();
     drop(guard);
     fs::remove_file(home.root.join("state/memory.json")).unwrap();
-    // A scope frozen with nothing of its own in it is left alone.
+    // A scope frozen with nothing of its own in it is left alone, though
+    // its pid was reused outside it.
     let empty = "disk-guard-freeze-900.scope".to_owned();
     manager.held.lock().unwrap().insert(empty);
+    home.writer(900, &app(uid()), 0);
     home.writer(700, &its_scope(), 2 * GIB);
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
