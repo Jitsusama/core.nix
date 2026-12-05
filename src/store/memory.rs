@@ -34,6 +34,8 @@ struct Held {
     gone: Vec<Presence>,
     holdings: BTreeMap<String, Value>,
     claimed: BTreeSet<String>,
+    /// How many times a machine's claim has been asked for.
+    claims_tried: usize,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
     /// Whether reading when a claim was last asked for fails, as a mark
@@ -323,6 +325,13 @@ impl Memory {
         self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
     }
 
+    /// How many times a machine's claim has been asked for, given or
+    /// not: what reads the store while a link stands asks for it at
+    /// each look.
+    pub fn claims_tried(&self) -> usize {
+        self.held().claims_tried
+    }
+
     /// How many removals of a machine's presence have failed.
     pub fn removes_failed(&self) -> usize {
         self.held().removes_failed
@@ -562,9 +571,12 @@ impl Store for Memory {
     }
 
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
-        if !self.held().claimed.insert(machine.to_owned()) {
+        let mut held = self.held();
+        held.claims_tried += 1;
+        if !held.claimed.insert(machine.to_owned()) {
             return Ok(None);
         }
+        drop(held);
         Ok(Some(Box::new(Claimed {
             store: self.clone(),
             machine: machine.to_owned(),

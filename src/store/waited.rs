@@ -59,3 +59,42 @@ impl Kept {
         taken
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    // KP0L6A's review of #830: what a later link kept for a machine
+    // took the place of what an earlier one had, and a link that left
+    // nothing waiting cleared it.
+    #[test]
+    fn what_is_kept_for_a_machine_is_added_to_never_written_over() {
+        let kept = Kept::default();
+        let first = Instant::now();
+        let (next, later) = (
+            first + Duration::from_secs(1),
+            first + Duration::from_secs(5),
+        );
+        let waited = |came: Instant, id: &str| (came, id.to_owned(), json!({"id": id}));
+        kept.keep("tern", vec![waited(later, "b")]);
+        kept.keep("tern", vec![waited(first, "a"), waited(next, "b")]);
+        kept.keep("tern", vec![waited(later, "c")]);
+        kept.keep("tern", Vec::new());
+        kept.keep("osprey", vec![waited(first, "d")]);
+        let taken: Vec<(Instant, String)> = (kept.take("tern", None).into_iter())
+            .map(|(came, id, _)| (came, id))
+            .collect();
+        let whole =
+            [(first, "a"), (next, "b"), (later, "c")].map(|(came, id)| (came, id.to_owned()));
+        assert_eq!(
+            taken, whole,
+            "each kept once, by the earliest it came, the oldest first"
+        );
+        assert!(
+            kept.take("tern", None).is_empty(),
+            "taken, it is kept no more"
+        );
+    }
+}
