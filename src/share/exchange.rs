@@ -10094,8 +10094,41 @@ mod tests {
         );
     }
 
-    // The same council: a link that stood through the stop heard the
-    // other end's whole Holds before it, into the ledger the stop took
+    // Our council on the seventh cut, 5 December: the README alone
+    // starts from what its share last stopped at, and did so whether
+    // or not it was still here, so one taken away while the quest was
+    // unshared was said taken away as the stop lifted and deleted on
+    // every machine sharing the quest.
+    #[test]
+    fn a_readme_taken_away_while_its_share_was_stopped_is_deleted_nowhere() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write("attachments/map.md", "a map\n");
+        share(&kestrel, QUEST);
+        talk(&mut kestrel.exchange(&skiff), &mut skiff.exchange(&kestrel));
+        assert_eq!(skiff.read("README.md").as_deref(), Some("# Shared\n"));
+
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("its share stopped");
+        let readme = kestrel.places.quests.join(QUEST).join("README.md");
+        fs::remove_file(readme).expect("taken away while it was unshared");
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (
+                skiff.read("README.md").as_deref(),
+                kestrel.read("README.md").as_deref()
+            ),
+            (Some("# Shared\n"), Some("# Shared\n")),
+            "it is deleted nowhere, and comes back"
+        );
+    }
+
+    // The council on the third cut too: a link that stood through the
+    // stop heard the other end's whole Holds before it, into the ledger the stop took
     // away, so the lift took the scratch folders up as new, moved this
     // machine's aside, and asked back only what changed there since.
     #[test]
