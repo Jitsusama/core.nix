@@ -116,10 +116,11 @@ pub struct Entry {
     /// again, at most once a day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved: Option<i64>,
-    /// Whether the orchestrator has been told this must's outside time
-    /// passed, said once whether or not it was said late before.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub past_said: bool,
+    /// The outside time the orchestrator was last told this must had
+    /// passed, so each time it's given is said once, whether or not it was
+    /// said late before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said_past: Option<i64>,
     /// What a line the hour holds to a fix shown has heard of its fix,
     /// and how the hour closed it.
     #[serde(default, skip_serializing_if = "shown::Shown::is_empty")]
@@ -384,7 +385,7 @@ pub fn update(
                 red: false,
                 closed: None,
                 moved: None,
-                past_said: false,
+                said_past: None,
                 shown: shown::Shown::default(),
             });
         }

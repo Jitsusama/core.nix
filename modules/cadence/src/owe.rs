@@ -140,7 +140,6 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         let kept = owed.due.is_none() && beats_an_outside_time(entry);
         let due = if kept { entry.due } else { due };
         entry.late = entry.late && entry.due == due;
-        entry.past_said = entry.past_said && entry.due == due;
         entry.axis = owed.axis;
         entry.owner = Some(owed.owner);
         entry.due = due;
@@ -171,7 +170,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         entry.kind = Some(owed.kind);
         entry.reopened += 1;
         entry.late = false;
-        entry.past_said = false;
+        entry.said_past = None;
         entry.told = Some(date.to_owned());
         date.clone_into(&mut entry.first);
         entry.axis = owed.axis;
@@ -223,7 +222,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         red: false,
         closed: None,
         moved: None,
-        past_said: false,
+        said_past: None,
         shown: Shown::default(),
     });
 }
@@ -816,7 +815,9 @@ mod tests {
             let mut ledger = Vec::new();
             owe(&mut ledger, drag(), "d1", DAY);
             ledger[0].late = true;
-            ledger[0].past_said = true;
+            // Said past the very time it's filed again with, so only
+            // forgetting it on reopening can say it again.
+            ledger[0].said_past = Some(DUE + 3 * DAY);
             ledger[0].put_to = vec!["S".to_owned()];
             let said = done(&mut ledger, key, Some("core #6000"), 2 * DAY).map_err(|f| f.exit);
             assert_eq!(
@@ -862,7 +863,7 @@ mod tests {
                 "{key} reopened with a new owner still named the old: {entry:?}"
             );
             assert!(
-                !entry.late && !entry.past_said && entry.put_to.is_empty(),
+                !entry.late && entry.said_past.is_none() && entry.put_to.is_empty(),
                 "{key} reopened still read as late or past its time from its closed run: {entry:?}"
             );
         }

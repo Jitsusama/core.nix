@@ -135,7 +135,7 @@ pub fn put_late(
             continue;
         }
         entry.late = true;
-        entry.past_said = past_outside(entry, now);
+        entry.said_past = past_outside(entry, now).then_some(entry.due);
         // The hour files every measure past its target, so its red lines
         // go late together; each is said as one count, which would
         // otherwise crowd the day's worse and better off its note. Which
@@ -145,7 +145,7 @@ pub fn put_late(
             drags.insert(owner_said(entry.owner.as_deref()));
             continue;
         }
-        let said = if entry.past_said {
+        let said = if entry.said_past.is_some() {
             "Past its outside time"
         } else {
             "Not on it"
@@ -183,7 +183,7 @@ fn answer_by(entry: &Entry) -> i64 {
 /// said once each time they leave it.
 fn unsaid(entry: &Entry, answers: &impl Fn(&str) -> bool, now: i64) -> bool {
     if past_outside(entry, now) {
-        !entry.past_said
+        entry.said_past != Some(entry.due)
     } else {
         !entry.late && !on_it(entry, answers)
     }

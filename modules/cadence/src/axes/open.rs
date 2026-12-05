@@ -61,7 +61,7 @@ fn on(all: &[Entry], axis: &str) -> Vec<Entry> {
 /// when it was found, and whether the day found its owner not on it.
 fn said(entry: &Entry, sep: &str) -> String {
     let owner = entry.owner.as_deref().unwrap_or("no owner yet");
-    let on_it = if entry.past_said {
+    let on_it = if entry.said_past == Some(entry.due) {
         format!("{sep}past its outside time")
     } else if entry.late {
         format!("{sep}its owner not on it")
@@ -132,7 +132,7 @@ mod tests {
             "units rose · no owner yet · found 2026-11-12 · its owner not on it",
             "a finding the day found its owner not on wasn't said so"
         );
-        entry.past_said = true;
+        entry.said_past = Some(entry.due);
         assert_eq!(
             said(&entry, " · "),
             "units rose · no owner yet · found 2026-11-12 · past its outside time",
