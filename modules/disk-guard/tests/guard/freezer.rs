@@ -6,12 +6,13 @@ use std::sync::{Arc, Mutex};
 use zbus::blocking::connection::Builder;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
-/// What the fake manager was asked, each unit's freezer state, and how
-/// many freezes it fails, then refuses as under way, then cancels, before
-/// one holds.
+/// What the fake manager was asked, the units it has, each unit's freezer
+/// state, and how many freezes it fails, then refuses as under way, then
+/// cancels, before one holds.
 #[derive(Clone, Default)]
 struct Told {
     calls: Arc<Mutex<Vec<String>>>,
+    known: Arc<Mutex<Vec<&'static str>>>,
     units: Arc<Mutex<BTreeMap<String, &'static str>>>,
     fails: Arc<Mutex<u32>>,
     busy: Arc<Mutex<u32>>,
@@ -120,12 +121,17 @@ impl Manager {
         self.0.units.lock().unwrap().insert(name, "running");
     }
 
-    #[expect(
-        clippy::unused_self,
-        reason = "zbus serves a method on its object, which a unit's path needs nothing of"
-    )]
-    fn get_unit(&self, name: &str) -> OwnedObjectPath {
-        unit_path(name)
+    /// A unit's path, or for one it doesn't have the refusal systemd gives,
+    /// or for `BUSY` another.
+    fn get_unit(&self, name: &str) -> Result<OwnedObjectPath, Refused> {
+        if name == BUSY {
+            return Err(Refused::UnitBusy(format!("Unit {name} is busy.")));
+        }
+        let known = self.0.known.lock().unwrap();
+        if !known.iter().any(|unit| *unit == name) {
+            return Err(Refused::NoSuchUnit(format!("Unit {name} not loaded.")));
+        }
+        Ok(unit_path(name))
     }
 
     #[expect(
@@ -192,6 +198,7 @@ impl Unit {
 /// A freezer talking to a fake manager that knows `units` by name.
 fn freezer(units: &[&'static str]) -> (Freezer, Told) {
     let told = Told::default();
+    told.known.lock().unwrap().extend(units);
     let (ours, theirs) = UnixStream::pair().unwrap();
     let serving = told.clone();
     let units: Vec<&'static str> = units.to_vec();
@@ -217,6 +224,22 @@ fn freezer(units: &[&'static str]) -> (Freezer, Told) {
 }
 
 const UNIT: &str = "disk-guard-freeze-10.scope";
+
+/// A unit the fake manager refuses to look up for a reason but its being
+/// gone.
+const BUSY: &str = "disk-guard-freeze-98.scope";
+
+#[test]
+fn a_unit_systemd_no_longer_has_is_not_frozen_and_any_other_refusal_says_nothing() {
+    // The guard lets go of a frozen writer whose scope systemd collected,
+    // as when it was killed, and keeps one systemd won't answer for.
+    let (freezer, _) = freezer(&[UNIT]);
+    let gone = freezer.frozen("disk-guard-freeze-99.scope");
+    let gone = gone.expect("a unit gone said nothing");
+    assert!(!gone, "a unit gone is frozen");
+    let busy = freezer.frozen(BUSY);
+    assert!(busy.is_err(), "a refusal taken for an answer: {busy:?}");
+}
 
 #[test]
 fn a_writer_and_its_descendants_are_frozen_in_a_scope_of_their_own() {

@@ -82,17 +82,32 @@ pub(super) fn thaw(
                 Err(why) => (true, Outcome::Failed(why)),
             }
         } else {
+            // A question left unanswered is asked again a minute on, as a
+            // failing freeze is, rather than at every five-second step.
+            let asked = memory.unanswered.get(&frozen.unit);
+            if asked.is_some_and(|at| tick.wall - at < REFREEZE_AFTER) {
+                still.push(frozen);
+                continue;
+            }
             match freeze.frozen(&frozen.unit) {
-                Ok(true) => (true, Outcome::Reclaimed),
+                Ok(true) => {
+                    if memory.unanswered.remove(&frozen.unit).is_some() {
+                        say!("disk-guard: {} is answered again, frozen", frozen.unit);
+                    }
+                    (true, Outcome::Reclaimed)
+                }
                 Ok(false) => {
                     // Thawed by somebody else, or gone: theirs to decide.
                     memory.spared.push((frozen.pid, frozen.start));
                     (false, Outcome::Kept("thawed already".to_owned()))
                 }
                 // Unanswered, it may be frozen still, and let go it would
-                // be frozen for good: it's asked again at the next step.
+                // be frozen for good: it's kept, and told of once.
                 Err(why) => {
-                    say!("disk-guard: asking after {}: {why}", frozen.unit);
+                    let unit = &frozen.unit;
+                    if memory.unanswered.insert(unit.clone(), tick.wall).is_none() {
+                        say!("disk-guard: asking after {unit}: {why}; kept, asked a minute on");
+                    }
                     (true, Outcome::Reclaimed)
                 }
             }
@@ -112,6 +127,8 @@ pub(super) fn thaw(
             still.push(frozen);
         }
     }
+    let still_frozen = |unit: &String, _: &mut f64| still.iter().any(|frozen| &frozen.unit == unit);
+    memory.unanswered.retain(still_frozen);
     memory.frozen = still;
 }
 
@@ -163,7 +180,7 @@ const RELIST_AFTER: f64 = 600.0;
 /// of a freeze leaves: stopped, writing nothing, so no look for a runaway
 /// would see it and nothing would thaw it. A writer a freeze left behind
 /// is left to its own look a minute on, and a scope whose own writer is
-/// gone to `disk-guard thaw`, as there's nothing to name it by. Fails when
+/// gone to a thaw by hand, as there's nothing to name it by. Fails when
 /// a scope couldn't be listed or asked after, to be looked at again.
 fn adopt_the_unrecorded(
     freeze: &mut dyn crate::freeze::Freeze,
@@ -178,9 +195,7 @@ fn adopt_the_unrecorded(
         let Some(pid) = crate::freeze::pid_of(&unit) else {
             continue;
         };
-        let known = memory.frozen.iter().any(|frozen| frozen.unit == unit)
-            || memory.unfrozen.iter().any(|&(left, _, _)| left == pid);
-        if known {
+        if memory.frozen.iter().any(|frozen| frozen.unit == unit) {
             continue;
         }
         match freeze.frozen(&unit) {
@@ -198,9 +213,16 @@ fn adopt_the_unrecorded(
             sample.pid == pid && sample.cgroup.as_deref().is_some_and(within)
         };
         let Some(sample) = seen.iter().find(own) else {
-            say!("disk-guard: {unit} is frozen with no writer in it; `disk-guard thaw` ends it");
+            let thaw = format!("systemctl --user thaw {unit}");
+            say!("disk-guard: {unit} is frozen with no writer in it; `{thaw}` ends it");
             continue;
         };
+        // One a freeze left behind is left to its own look, but not its pid
+        // come round again to another writer, which that look would forget.
+        let remembered = |&(left, start, _): &(u32, u64, f64)| (left, start) == (pid, sample.start);
+        if memory.unfrozen.iter().any(remembered) {
+            continue;
+        }
         say!("disk-guard: {unit} is frozen and nothing remembers it, so it's taken as frozen");
         memory
             .frozen

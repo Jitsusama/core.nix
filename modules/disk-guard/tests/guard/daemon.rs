@@ -3965,8 +3965,10 @@ struct Manager {
     fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Whether it refuses every thaw.
     thaw_fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    /// Whether it answers no question of whether a unit is frozen.
-    unanswering: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// How many questions of whether a unit is frozen it leaves unanswered.
+    unanswering: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    /// Whether it fails to list the guard's scopes.
+    unlisting: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The units it froze and hasn't thawed.
     held: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// The guard's memory file, and what it read there as it was asked to
@@ -4017,7 +4019,10 @@ impl disk_guard::freezer::Freeze for Manager {
     }
 
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
-        if self.unanswering.load(std::sync::atomic::Ordering::Relaxed) {
+        let relaxed = std::sync::atomic::Ordering::Relaxed;
+        let unanswering = &self.unanswering;
+        let unanswered = unanswering.fetch_update(relaxed, relaxed, |left| left.checked_sub(1));
+        if unanswered.is_ok() {
             return Err("Connection reset by peer".to_owned());
         }
         let thawed = self.thawed.load(std::sync::atomic::Ordering::Relaxed);
@@ -4025,6 +4030,9 @@ impl disk_guard::freezer::Freeze for Manager {
     }
 
     fn ours(&mut self) -> Result<Vec<String>, String> {
+        if self.unlisting.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err("Connection reset by peer".to_owned());
+        }
         Ok(self.held.lock().unwrap().iter().cloned().collect())
     }
 }
@@ -4310,12 +4318,25 @@ fn roomy_stepped(home: &Home, manager: &Manager) {
     roomy.step(&tick(), &CALM).unwrap();
 }
 
-/// That a guard on a disk with room thaws pid 700's scope at its step.
+/// That a guard on a disk with room thaws pid 700's scope at its step,
+/// once, as remembered rather than taken up again, and then forgets it.
 fn thawed_with_room(home: &Home, manager: &Manager) {
     roomy_stepped(home, manager);
-    let thawed = manager.calls().last().cloned();
+    let calls = manager.calls();
+    let thaws = calls.iter().filter(|call| call.starts_with("thaw"));
     let thaw = "thaw disk-guard-freeze-700.scope";
-    assert_eq!(thawed.as_deref(), Some(thaw), "{:?}", manager.calls());
+    assert_eq!(thaws.collect::<Vec<_>>(), [thaw], "{calls:?}");
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen, &serde_json::json!([]), "kept once thawed: {frozen}");
+}
+
+/// Changes the memory `home`'s guard saved, as the next guard reads it.
+fn memory_rewritten(home: &Home, change: impl FnOnce(&mut serde_json::Value)) {
+    let path = home.root.join("state/memory.json");
+    let mut saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    change(&mut saved);
+    fs::write(&path, saved.to_string()).unwrap();
 }
 
 /// A guard measured and resting that froze pid 700 at `resting(30.0)`.
@@ -4332,9 +4353,13 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     // freeze leaves its writer frozen and remembered by nothing but systemd.
     let home = Home::new();
     let manager = Manager::default();
-    // Measured first, so nothing saves the memory once it's gone.
     drop(froze_a_writer(&home, &manager));
-    fs::remove_file(home.root.join("state/memory.json")).unwrap();
+    // Measured first, so nothing saves the memory but the freeze. What's
+    // left is older: a failed freeze of another writer with its pid.
+    memory_rewritten(&home, |saved| {
+        saved["frozen"] = serde_json::json!([]);
+        saved["unfrozen"] = serde_json::json!([[700, 1, 0.0]]);
+    });
     // A scope frozen with nothing of its own in it is left alone, though
     // its pid was reused outside it.
     let empty = "disk-guard-freeze-900.scope".to_owned();
@@ -4348,26 +4373,71 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
     assert_eq!(frozen[0]["name"], "dd", "{frozen}");
     assert!(frozen[1].is_null(), "took a scope with no writer: {frozen}");
+    let taken = &home.memory()["frozen"];
+    assert_eq!(taken[0]["pid"], 700, "taken, and unsaved: {taken}");
     drop(guard);
     thawed_with_room(&home, &manager);
 }
 
 #[test]
-fn a_writer_whose_freeze_goes_unanswered_is_kept_frozen() {
-    // systemd unreachable for a moment says nothing of whether the writer
-    // is frozen, and one let go then would stay frozen with no record.
+fn a_failed_look_at_the_guards_own_scopes_is_tried_again_ten_minutes_on() {
+    // A guard a switch restarts as systemd is away for a moment must still
+    // take up the writer nothing remembers, a while on.
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    memory_rewritten(&home, |saved| saved["frozen"] = serde_json::json!([]));
+    home.writer(700, &its_scope(), 2 * GIB);
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    let relaxed = std::sync::atomic::Ordering::Relaxed;
+    manager.unlisting.store(true, relaxed);
+    let at = wall();
+    let mut taken_at = |seconds: f64| {
+        let stepped = Tick {
+            wall: at + seconds,
+            ..tick()
+        };
+        guard.step(&stepped, &CALM).unwrap();
+        home.status()["frozen"][0]["unit"].clone()
+    };
+    assert!(taken_at(0.0).is_null(), "taken though unlisted");
+    // Listed, but the scope unanswered.
+    manager.unlisting.store(false, relaxed);
+    manager.unanswering.store(1, relaxed);
+    assert!(taken_at(599.0).is_null(), "looked again within ten minutes");
+    assert!(taken_at(600.0).is_null(), "taken though unanswered");
+    assert!(taken_at(1199.0).is_null(), "looked again too soon");
+    let unit = taken_at(1200.0);
+    assert_eq!(unit, "disk-guard-freeze-700.scope", "never looked again");
+}
+
+#[test]
+fn a_writer_systemd_wont_say_is_frozen_is_kept_and_asked_a_minute_on() {
+    // systemd unreachable says nothing of whether the writer is frozen,
+    // and one let go then would stay frozen with no record; asked at every
+    // step, each would cost a call and a line for as long as that lasts.
     let home = Home::new();
     let manager = Manager::default();
     let mut guard = froze_a_writer(&home, &manager);
     let unanswering = &manager.unanswering;
-    unanswering.store(true, std::sync::atomic::Ordering::Relaxed);
+    let relaxed = std::sync::atomic::Ordering::Relaxed;
+    unanswering.store(1000, relaxed);
     home.writer(700, &its_scope(), 2 * GIB);
     guard.step(&resting(35.0), &CALM).unwrap();
+    let told = &home.status()["frozen"];
+    assert_eq!(told[0]["pid"], 700, "let go: {told}");
+    guard.step(&resting(40.0), &CALM).unwrap();
+    assert_eq!(unanswering.load(relaxed), 999, "asked again too soon");
+    guard.step(&resting(95.0), &CALM).unwrap();
+    assert_eq!(unanswering.load(relaxed), 998, "not asked a minute on");
+    // Saved, as five minutes on, and never spared.
+    guard.step(&resting(340.0), &CALM).unwrap();
     let memory = home.memory();
     assert_eq!(memory["frozen"][0]["pid"], 700, "let go: {memory}");
     assert_eq!(memory["spared"], serde_json::json!([]), "spared: {memory}");
     // Answered again, it's thawed with room as any other.
-    unanswering.store(false, std::sync::atomic::Ordering::Relaxed);
+    unanswering.store(0, relaxed);
     drop(guard);
     thawed_with_room(&home, &manager);
 }
@@ -4517,14 +4587,12 @@ fn a_thaw_the_journal_refuses_forgets_no_writer_still_frozen() {
     running_away(&home, &mut guard, &app(uid()));
     drop(guard);
     // A second writer frozen beside it, as the next guard reads them.
-    let path = home.root.join("state/memory.json");
-    let mut saved: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    let mut other = saved["frozen"][0].clone();
-    other["pid"] = 800.into();
-    other["unit"] = "disk-guard-freeze-800.scope".into();
-    saved["frozen"].as_array_mut().unwrap().push(other);
-    fs::write(&path, saved.to_string()).unwrap();
+    memory_rewritten(&home, |saved| {
+        let mut other = saved["frozen"][0].clone();
+        other["pid"] = 800.into();
+        other["unit"] = "disk-guard-freeze-800.scope".into();
+        saved["frozen"].as_array_mut().unwrap().push(other);
+    });
     let unit = "disk-guard-freeze-800.scope".to_owned();
     manager.held.lock().unwrap().insert(unit);
     let mut guard = measured_and_resting(&home, &manager);

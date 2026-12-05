@@ -470,10 +470,12 @@ or launchd, and [`home.nix`][2] the account's.
   hand while every save is refused can be frozen again by a guard
   restarted then, from the record saved before its freeze. A guard a
   switch stops while the disk refuses every save of a freeze leaves no
-  record of it, so a guard starting takes as frozen each of its own scopes systemd calls frozen that
-  nothing remembers, by the writer in it; one with none is left to
-  `disk-guard thaw`. A writer systemd won't say is frozen or not, for a
-  moment unreachable, stays frozen to be asked again, as letting it go
+  record of it, so a guard starting takes as frozen each of its own
+  scopes systemd calls frozen that nothing remembers, by the writer in
+  it, and looks again ten minutes on when systemd doesn't answer. One
+  with no writer of its own is told of with the `systemctl --user thaw`
+  that ends it. A writer systemd won't say is frozen or not stays
+  frozen, told of once and asked again a minute on, as letting it go
   might leave it frozen for good; one systemd no longer has, or calls
   running, is let go, though its thaw was refused.
   Any other writer in a scope of the guard's was frozen and thawed, and
