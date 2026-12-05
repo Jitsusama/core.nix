@@ -5946,8 +5946,9 @@ fn large_beside_marks(quest: &Quest, ledger: &Ledger, changed: &BTreeSet<String>
 /// would read as none.
 fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
     use crate::carry::through::DONE;
-    /// What each time before is multiplied by as the next is added:
-    /// odd, so no two orders of different times fold to the same.
+    /// What each time before is multiplied by as the next is added, so
+    /// two times that change places fold to another value. Three or
+    /// more may still be put in an order that folds to the same.
     const PLACE: u128 = 0x0100_0000_01b3;
     let Some((folder, _)) = key.rsplit_once('/') else {
         return 0;

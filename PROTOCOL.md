@@ -1434,8 +1434,10 @@ bundle it sent here, which the node enters as held by it once a look
 finds the file, since the worker's own word of it came before this end
 held it. A done file over
 1 MiB, or one that isn't JSON, names nothing, nor does one that isn't
-a plain file of that length as it is read, which is as a mark is, so
-a pipe under a done file's name holds nothing. One withheld so is said
+a plain file of 1 MiB or less as it is read for what it names, which
+is as a mark is read, so a pipe under a done file's name holds no ask
+for a file beside it. An ask for the pipe itself, under the done
+file's own name, is read by that name still. One withheld so is said
 once in the node's log for as long as it is, with each done file
 beside it that names nothing and why, and once more when it is
 withheld no longer; it is never said to the worker nor sent it for a
