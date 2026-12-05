@@ -21,17 +21,24 @@
 //! id, which is refused as it is taken anyway, so the body's bound is
 //! the id's too ([`Waiting::wait`]).
 //!
-//! What waits is held with the link alone. The store holds none of it
-//! until it is taken, so this end's next link says it has none of it,
-//! and the worker says it again where it is within a link's reach, a
-//! minute before the worker was last heard. One that waited longer as
-//! its link dropped is lost, and the link names it as it ends.
+//! What waits is held with the link while it stands, and the store
+//! holds none of it as a message until it is taken, so this end's
+//! next link says it has none of it. A worker says again only what
+//! is within a link's reach, a minute before it was last heard, so
+//! one that waited longer as its link dropped was lost with most of
+//! its time left. As a link ends, what waits is kept for the worker's
+//! next link ([`crate::store::Store::keep_waited`]), which takes it
+//! up and judges it by the time it first came; where no link comes
+//! in that time it is let go and said ([`lapse`]). It is kept in this
+//! node's memory alone, so a node that stops loses it, as before.
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
 use serde_json::Value;
 use tokio::time::Instant;
+
+use crate::store::{Store, Waited};
 
 /// How long a message waits for its sender's presence. How long a
 /// worker's node takes to say a session again wasn't measured where
@@ -93,7 +100,7 @@ fn fits(body: &Value) -> bool {
 }
 
 /// A message waiting: when it came, its id and what it says.
-pub(super) type Waits = (Instant, String, Value);
+pub(super) type Waits = Waited;
 
 /// The messages of one worker's that wait, oldest first.
 #[derive(Default)]
@@ -172,6 +179,30 @@ impl Waiting {
     pub(super) fn take(&mut self) -> Vec<Waits> {
         std::mem::take(&mut self.held).into()
     }
+}
+
+/// Lets go what waited for `machine` as a link with it ended, at
+/// `when`, the time of the last of them, where no link came to take
+/// it up: a worker that never links again would otherwise leave it
+/// kept for good. Only what has waited its whole time by then is let
+/// go, so one a later link left again with time still to wait is that
+/// link's to let go; and what a standing link took up is none of
+/// this, since taking it left none kept.
+pub(super) async fn lapse(store: impl Store, machine: String, when: Instant) {
+    tokio::time::sleep_until(when).await;
+    let lapsed = store.take_waited(&machine, Some(WAITS_FOR));
+    if lapsed.is_empty() {
+        return;
+    }
+    let ids: Vec<String> = (lapsed.iter()).map(|(_, id, _)| super::cut(id)).collect();
+    said!(
+        "{} of {machine}'s messages waited for a presence as its link ended, and no link \
+         with it stood as their time came, {} s from when each was said, so they aren't \
+         taken: {}",
+        ids.len(),
+        WAITS_FOR.as_secs(),
+        ids.join(", ")
+    );
 }
 
 /// Whether a message that came at `came` may wait on at `now`.

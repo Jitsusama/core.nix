@@ -830,12 +830,14 @@ Three seams shape a link:
   whose body is more than 65536 bytes as this node would write it,
   or names another id than the one it came under, doesn't wait: it
   is let go, and this node's log says so, which only that log does.
-  One that waits is held with the
-  link alone and in no list of what this end has, so a worker whose
-  link drops, or whose home node stops, says it again over the next
-  where it sent it in the minute before it was last heard; one that
-  waited longer is lost, and named in this node's log as the link
-  ends. One whose name a session elsewhere has taken since it came
+  One that waits is in no list of what this end has. As the link
+  ends, what waits is kept in this node's memory for the worker's
+  next link, which takes it up unsaid and judges it by the time it
+  first came; where no link comes in that time it is let go, and
+  this node's log names it. A home node that stops keeps none of
+  it, so the worker says again over the next link only what it sent
+  in the minute before it was last heard, and one that had waited
+  longer is lost. One whose name a session elsewhere has taken since it came
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that
   presence, its refusal is told. When one is

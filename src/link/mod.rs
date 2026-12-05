@@ -499,6 +499,7 @@ async fn run_paced(
     let (starters, mut learned) = started::Starters::new();
     let inboxes = starting.as_ref().map(|starting| starting.steers.clone());
     let gates = gates_of(starting.as_ref());
+    let taken_up = waited_before(&store, &other.machine);
     let mut end = End {
         store,
         here: membership.hello().machine,
@@ -564,7 +565,7 @@ async fn run_paced(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
-        waiting: waiting::Waiting::default(),
+        waiting: taken_up,
         ending: BTreeMap::new(),
         longest_return: Duration::ZERO,
         stripped: BTreeMap::new(),
@@ -648,6 +649,29 @@ async fn run_paced(
     end.leave_waiting();
     end.end_held(true);
     end.leave(result)
+}
+
+/// The messages of `machine`'s that waited for a presence as its last
+/// link ended, taken up to be judged by this one as its presences
+/// come and at each look, each by the time it first came, and said.
+/// A link takes them up holding the machine's claim, so one link
+/// judges each.
+fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
+    let mut waiting = waiting::Waiting::default();
+    let waited = store.take_waited(machine, None);
+    if !waited.is_empty() {
+        let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
+        said!(
+            "the link with {machine} takes up {} of its messages that waited for a presence \
+             as its last link ended: {}",
+            ids.len(),
+            ids.join(", ")
+        );
+    }
+    for (came, id, body) in waited {
+        waiting.hold(came, id, body);
+    }
+    waiting
 }
 
 /// When a link keeps what it said, a minute on since the start has just
@@ -2394,25 +2418,34 @@ impl<S: Store> End<S> {
         )
     }
 
-    /// Says which of a worker's messages still wait as its link ends, so
-    /// what is read of the link tells one that waited and was taken from
-    /// one that wasn't. The store holds none of them, so the worker's
-    /// next link says again each within its reach, a minute before this
-    /// one was last heard ([`reach_start`]); one that waited longer is
-    /// lost, and named here.
+    /// Keeps a worker's messages that still wait as its link ends for
+    /// its next link, and says which, so what is read of the link
+    /// tells one that waited and was taken from one that wasn't. The
+    /// worker's next link says again only what is within its reach, a
+    /// minute before this one was last heard ([`reach_start`]), so one
+    /// that waited longer would be lost with time still to wait. Each
+    /// keeps the time it came, and where no link comes within the last
+    /// one's time they are let go and said ([`waiting::lapse`]).
     fn leave_waiting(&mut self) {
-        let ids: Vec<String> = (self.waiting.take().into_iter())
-            .map(|(_, id, _)| id)
-            .collect();
-        if !ids.is_empty() {
-            said!(
-                "the link with {} ended with {} of its messages waiting for a presence, \
-                 which its next says again where it sent them in its last minute: {}",
-                self.other,
-                ids.len(),
-                ids.join(", ")
-            );
-        }
+        let waited = self.waiting.take();
+        let Some(last) = waited.iter().map(|(came, _, _)| *came).max() else {
+            return;
+        };
+        let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
+        said!(
+            "the link with {} ended with {} of its messages waiting for a presence, which \
+             are kept for its next link until {} s from when each was said: {}",
+            self.other,
+            ids.len(),
+            waiting::WAITS_FOR.as_secs(),
+            ids.join(", ")
+        );
+        self.store.keep_waited(&self.other, waited);
+        tokio::spawn(waiting::lapse(
+            self.store.clone(),
+            self.other.clone(),
+            last + waiting::WAITS_FOR,
+        ));
     }
 
     /// Holds again a worker's message `id`, which came at `came` and
@@ -11387,11 +11420,11 @@ mod tests {
         );
     }
 
-    // One that waits is held with the link alone: the store holds none
-    // of it until it is taken, so the next link's Have names none of it
-    // and the worker says it again, where one this end said it held
-    // would never come back. Said again before its sender's presence, it
-    // waits for that as the first did.
+    // One that waits is no message the store holds until it is taken,
+    // so the next link's Have names none of it and the worker may say
+    // it again, where one this end said it held would never come back.
+    // Said again before its sender's presence, it is the one that
+    // waits, kept from the link before, and is taken once.
     #[tokio::test]
     async fn a_workers_message_waiting_as_the_link_drops_is_said_again_and_taken() {
         let skiff = Memory::default();

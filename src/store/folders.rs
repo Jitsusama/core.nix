@@ -150,6 +150,9 @@ pub struct Folders {
     /// holds is read from here while the file names an owner that isn't
     /// running.
     own: Arc<Mutex<BTreeMap<String, Own>>>,
+    /// Each worker's messages that waited for their sender's presence
+    /// as its link ended, until its next link takes them up.
+    waited: super::waited::Kept,
     /// A gate a test shuts on the next scan of the presence folder, so
     /// it can ask beside a scan still under way.
     #[cfg(test)]
@@ -268,6 +271,7 @@ impl Folders {
             workers: Arc::default(),
             left: Arc::default(),
             own: Arc::default(),
+            waited: super::waited::Kept::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
             #[cfg(test)]
@@ -867,6 +871,14 @@ impl Store for Folders {
             .cloned()
             .collect();
         write_whole(&self.claims, &file, &Value::from(kept))
+    }
+
+    fn keep_waited(&self, machine: &str, waited: Vec<super::Waited>) {
+        self.waited.keep(machine, waited);
+    }
+
+    fn take_waited(&self, machine: &str, since: Option<Duration>) -> Vec<super::Waited> {
+        self.waited.take(machine, since)
     }
 
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()> {
