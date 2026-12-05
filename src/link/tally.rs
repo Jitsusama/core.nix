@@ -491,13 +491,14 @@ mod tests {
         }
     }
 
-    /// A message, as this machine keeps one said on `worker`, or one
-    /// said here.
+    /// A message, as this machine's link keeps one said on `worker`,
+    /// or one said here.
     fn message(id: &str, worker: Option<&str>) -> Frame {
-        let mut body = json!({"from": "@20KSI7", "text": "the tide turns"});
-        if let Some(worker) = worker {
-            body["worker"] = json!(worker);
-        }
+        let said = json!({"from": "@20KSI7", "text": "the tide turns"});
+        let body = match worker {
+            Some(worker) => crate::link::said_on_worker(said, worker),
+            None => said,
+        };
         Frame::Message {
             id: id.to_owned(),
             body,
@@ -685,40 +686,45 @@ mod tests {
         // late one grew: a quest first shared once 64 are named, each
         // with more than one line, takes a name as soon as more was
         // shared of it than of the least of them, with all it was sent
-        // and what of that was passed on. One that only ties the least
-        // leaves the names as they are, and of those that tie as least
-        // the first by name gives its up. What the others were sent is
-        // then less what the late quest was sent before, and more what
-        // the one that gave its name up was.
+        // and what of that was passed on, before the line that names it
+        // as with it. One that only ties the least leaves the names as
+        // they are, and of those that tie as least the first by name
+        // gives its up. What the others were sent is then less what
+        // the late quest was sent before, and more what the one that
+        // gave its name up was; and that one takes a name back, with
+        // all it was sent before as after, once more is shared of it.
+        // Every line is a file's and as long, a heron's passed on.
         let quest = |nth: usize| format!("QEST-20261118-{nth:06}");
         let (tied, late) = ("QEST-20261118-TIED00", "QEST-20261118-LATE00");
-        let mut frames: Vec<Frame> = (0..128)
-            .map(|nth| want(&quest(nth % 64), "notes.md"))
-            .collect();
-        frames.extend([
-            want(tied, "notes.md"),
-            want(tied, "notes.md"),
-            want(late, "notes.md"),
-        ]);
+        let (own, passed) = (
+            |quest: &str| file(quest, &["skiff"]),
+            |quest: &str| file(quest, &["heron"]),
+        );
+        let mut frames: Vec<Frame> = (0..128).map(|nth| own(&quest(nth % 64))).collect();
+        frames.extend([own(tied), own(tied), passed(late), own(late)]);
         let (before, lines) = counted(&frames).await;
         let line = lines[0];
         assert!(lines.iter().all(|other| *other == line), "{lines:?}");
         assert_eq!(before["quests"][tied], json!(null), "{before}");
         assert_eq!(
             before["others"],
-            json!({"frames": 3, "bytes": 3 * line}),
-            "a quest that only ties the least takes no name, nor one below it: {before}"
+            json!({"frames": 4, "bytes": 4 * line}),
+            "a quest that only ties the least takes no name: {before}"
         );
 
-        frames.push(file(late, &["kestrel"]));
-        let (tally, lines) = counted(&frames).await;
-        let heavy = lines[lines.len() - 1];
+        frames.push(passed(late));
+        let (tally, _) = counted(&frames).await;
         let named = tally["quests"].as_object().expect("quests are named");
+        assert_eq!(before["quests"][late], json!(null), "{before}");
         assert_eq!(named.len(), 64, "{tally}");
         assert_eq!(
             named.get(late),
-            Some(&json!({"frames": 2, "bytes": line + heavy, "passed": one(heavy)})),
-            "the late quest is named, with all it was sent: {tally}"
+            Some(&json!({
+                "frames": 3, "bytes": 3 * line,
+                "passed": {"frames": 2, "bytes": 2 * line},
+            })),
+            "the late quest is named, with all it was sent and what of that was passed \
+             on, before the line that named it as with it: {tally}"
         );
         assert_eq!(
             (0..64).find(|nth| !named.contains_key(&quest(*nth))),
@@ -741,6 +747,26 @@ mod tests {
         // patches, has its ending counted as this machine's; and one
         // that ended is forgotten, so what a link says of that id after
         // is this machine's.
+
+        frames.push(passed(&quest(0)));
+        let (tally, _) = counted(&frames).await;
+        let named = tally["quests"].as_object().expect("quests are named");
+        assert_eq!(
+            named.get(&quest(0)),
+            Some(&json!({"frames": 3, "bytes": 3 * line, "passed": one(line)})),
+            "the one that gave its name up takes one back, with all it was sent: {tally}"
+        );
+        assert_eq!(
+            (0..64).find(|nth| !named.contains_key(&quest(*nth))),
+            Some(1),
+            "from the next by name of the least: {tally}"
+        );
+        assert_eq!(
+            tally["others"],
+            json!({"frames": 4, "bytes": 4 * line}),
+            "the others hold the one that tied and the one that now gave its name up, \
+             and nothing of the one named again: {tally}"
+        );
         let (tally, lines) = counted(&[
             presence("lane", Some("wren")),
             presence("lane", None),

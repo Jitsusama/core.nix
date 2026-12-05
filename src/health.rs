@@ -558,7 +558,8 @@ mod tests {
                 "since": 5,
                 "kinds": {"Share": {"frames": 1, "bytes": 5_000}},
                 "passed": {"Share": {"frames": 1, "bytes": 5_000}},
-                "quests": {quest(1): {
+                // The one quest tern's link leaves out of its ten.
+                "quests": {quest(2): {
                     "frames": 1, "bytes": 5_000,
                     "passed": {"frames": 1, "bytes": 5_000},
                 }},
@@ -651,14 +652,16 @@ mod tests {
             "the line sums what the links passed on: {line}"
         );
         let mut summed = vec![json!({
-            "quest": quest(1), "frames": 2, "bytes": 5_200,
+            "quest": quest(2), "frames": 2, "bytes": 5_200,
             "passedOn": {"frames": 1, "bytes": 5_000},
         })];
         summed.extend(most);
         assert_eq!(
             line["sent"]["quests"],
             Value::Array(summed),
-            "the line sums each quest over the links before it takes the ten: {line}"
+            "the line sums each quest over the links before it takes the ten, so the \
+             quest tern's link left out of its ten is whole here and tern's tenth gives \
+             way to it: {line}"
         );
         assert_eq!(
             line["sent"]["otherQuests"],
