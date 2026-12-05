@@ -865,6 +865,35 @@ mod tests {
         assert!(ends(&more), "a reply ends the talk");
     }
 
+    // The council on #721 (fix-afters D and E): what may go with a
+    // talk was a second list beside the acts, and only an answer was
+    // driven.
+    #[test]
+    fn only_an_act_a_node_delivers_other_than_a_park_goes_with_a_talk() {
+        let acting = |act: &str| Steer {
+            address: "AB12".to_owned(),
+            body: json!({ "act": act })
+                .as_object()
+                .cloned()
+                .unwrap_or_default(),
+            checked: false,
+        };
+        // A park carries only its act, time and asker, a wake says
+        // nothing, and a carry a session asks of itself is no steer.
+        let silent = [PARK, WAKE, ordered::ITSELF];
+        for act in acts() {
+            let talks = !silent.contains(&act);
+            assert_eq!(acting(act).may_talk(), talks, "whether {act} talks");
+        }
+        assert!(
+            !acting("dance").may_talk(),
+            "an act no node delivers goes with no talk"
+        );
+        let worded =
+            |text: &str| Steer::new("AB12", &json!({ "text": text })).is_ok_and(|it| it.may_talk());
+        assert!(worded("hello"), "words go with a talk");
+    }
+
     #[test]
     fn open_talks_are_those_not_yet_answered() {
         let inboxes = inboxes();
