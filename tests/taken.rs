@@ -347,6 +347,105 @@ fn a_node_keeps_what_its_unit_said_of_its_start_from_what_it_starts() {
     assert!(status.success(), "the node ended {status}: {said}");
 }
 
+// A unit that names a record not whole from the root ran well on a
+// build from before the flag, which read past it. Were the first build
+// that knows the variable to refuse its start for it, that build would
+// end before its start is counted and nothing would point the link
+// back: so the node starts, told of none, and says so, as with what is
+// no key. Linux alone says what a process was started with.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_node_whose_unit_names_a_record_not_whole_from_the_root_starts_told_of_none() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .env("MYCELIUM_QUEUE_RECORD", "jobs/queue.json")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let _watching = serving_at(home);
+    let read = fs::read(format!("/proc/{}/cmdline", node.id())).expect("the system says");
+    let words = String::from_utf8_lossy(&read).replace('\0', " ");
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+    assert!(
+        !words.contains("--queue-record"),
+        "it serves told of no record: {words}"
+    );
+    assert!(
+        said.contains("jobs/queue.json isn't named whole from the root"),
+        "and says which name it was given and why it reads none: {said}"
+    );
+}
+
+// A unit names the queue's record its room's worker keeps in the node's
+// environment, since a build from before the flag refuses it. The node
+// starts itself again with the file as its flag and the variable gone,
+// so nothing it starts reads as told of a record, and says on its log
+// why it can't read the one it was told of; a variable left empty tells
+// it of none. Linux alone says what a process was started with.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_node_told_its_queue_s_record_by_its_unit_reads_it_and_keeps_it_from_what_it_starts() {
+    for names in [true, false] {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(home.join("r"))
+            .expect("its runtime folder is made");
+        let (said, record) = (home.join("said"), home.join("queue.json"));
+        let node = mycelium(home, &["node"])
+            .env(
+                "MYCELIUM_QUEUE_RECORD",
+                if names {
+                    record.as_os_str()
+                } else {
+                    "".as_ref()
+                },
+            )
+            .stderr(fs::File::create(&said).expect("somewhere to say"))
+            .spawn()
+            .expect("the node starts");
+        let _watching = serving_at(home);
+        let started_with = |what: &str| {
+            let read = fs::read(format!("/proc/{}/{what}", node.id())).expect("the system says");
+            String::from_utf8_lossy(&read).replace('\0', " ")
+        };
+        let (variables, words) = (started_with("environ"), started_with("cmdline"));
+        let flag = format!("--queue-record={}", record.display());
+        // Waited for only from a node that says it was told, so one that
+        // read past the variable is ended before it is found out.
+        if names && words.contains(&flag) {
+            says(home, &said, "queue.json isn't there");
+        }
+        let pid = rustix::process::Pid::from_child(&node);
+        rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+        let status = ended(node);
+        let said = fs::read_to_string(&said).unwrap_or_default();
+        assert!(status.success(), "the node ended {status}: {said}");
+        assert!(
+            !variables.contains("MYCELIUM_QUEUE_RECORD"),
+            "nothing it starts inherits the record it was told of: {variables}"
+        );
+        assert_eq!(
+            (words.contains(&flag), words.contains("--queue-record")),
+            (names, names),
+            "it serves told of the file its unit named, and of none where it named none: {words}"
+        );
+    }
+}
+
 // A unit that counted the node's start says so, and the node then
 // counts none: a start already counted beside its link is no second.
 #[test]
