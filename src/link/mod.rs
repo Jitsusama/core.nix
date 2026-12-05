@@ -1394,6 +1394,8 @@ async fn run_paced(
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         names_lapse: None,
+        names_next: None,
+        names_unsettled: 0,
         told_refused: HashSet::new(),
         told_by_id: VecDeque::new(),
         opened: now(),
@@ -2970,6 +2972,16 @@ struct End<S: Store> {
     /// without a name: the look after it judges those again, since no
     /// change in presence says a name came free so.
     names_lapse: Option<i64>,
+    /// When a look next judges them where the last pass had no reading
+    /// to judge by ([`Self::names_unsettled`]): a wait and no time of
+    /// day, so no clock set back puts it off.
+    names_next: Option<tokio::time::Instant>,
+    /// How many passes in a row had no reading to give a name back by,
+    /// presence moving through each made, or one failing or coming up
+    /// short: while any did, looks judge again, later the more passes
+    /// in a row did, as what moved presence may tell this end nothing
+    /// more.
+    names_unsettled: u32,
     /// Each session told its words signed with a name went no further,
     /// with that name, so what it said before the link opened is told
     /// once for as long as the link stands ([`Self::tell_refused`]).
@@ -5500,19 +5512,45 @@ impl<S: Store> End<S> {
     /// as a rescan, as the folders' store tells what its watch lost,
     /// since that may have been a holder's machine marked out of
     /// reach, and at the look that finds the time read last has
-    /// come. Where presence moves through every reading made, the
-    /// time stands as last read, and the move brings another pass.
+    /// come. Where presence moves through every reading made, or
+    /// one fails or comes up short, the time stands as last read and
+    /// a look judges again: after two, then four, doubling to
+    /// [`UNSETTLED_LOOKS_MOST`], since what moved presence need tell
+    /// this end nothing more, and for as long no time read last
+    /// brings a pass of its own. A reading that came up short leaves
+    /// out each file it couldn't read, a holder's among them, so it
+    /// gives no name back, for as long as the store counts it short
+    /// ([`Reading::whole`]): a file it has given up on, as one
+    /// unread alone for half a minute, leaves a reading whole and its
+    /// session read as none.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if self.renamed.is_empty() {
             self.names_lapse = None;
+            self.names_next = None;
+            self.names_unsettled = 0;
             return Ok(());
         }
-        let Some(reading) = self.settled_presence().await else {
+        let settled = self.settled_presence().await;
+        let Some(reading) = settled.filter(|reading| reading.whole) else {
+            // Said once a run, and again hourly while none is made.
+            if self.names_unsettled.is_multiple_of(UNSETTLED_SAID_EVERY) {
+                said!(
+                    "gave {} no name back, with no whole reading presence didn't move \
+                     through, {} passes in a row; looks judge again until one is made",
+                    self.other,
+                    self.names_unsettled + 1
+                );
+            }
+            self.names_unsettled = self.names_unsettled.saturating_add(1);
+            let wait = LOOK_EVERY * looks_after(self.names_unsettled);
+            self.names_next = Some(tokio::time::Instant::now() + wait);
             return Ok(());
         };
+        self.names_unsettled = 0;
+        self.names_next = None;
         self.names_lapse = names_lapse(&reading.presences, now());
         let mut back = Vec::new();
         for (session, frame) in &self.renamed {
@@ -5553,8 +5591,9 @@ impl<S: Store> End<S> {
     /// A reading presence didn't move through, to give a name back by, or
     /// none where it can't be read or keeps moving: a session here parking
     /// as it is made must never have its name given to a worker's lane
-    /// ([`Self::settled_reading`]). None waits for no look, as a move
-    /// brings another pass; a reading that fails is said where it fails.
+    /// ([`Self::settled_reading`]). None is asked for again at a look
+    /// ([`Self::names_back`]), as what moved presence, or kept it
+    /// unread, may tell this end nothing more.
     async fn settled_presence(&mut self) -> Option<Arc<Reading>> {
         for _ in 0..SETTLING_READS {
             let moved = self.store.presence_moved();
@@ -6370,8 +6409,19 @@ impl<S: Store> End<S> {
             self.send_presence(writing).await?;
         }
         // Nor does any say that a name came free, its holder's
-        // machine seen out of reach for as long as a name is held.
-        if self.names_lapse.is_some_and(|lapses| now() >= lapses) {
+        // machine seen out of reach for as long as a name is held, or
+        // that a pass with no reading to judge by is due again. That
+        // one is due from half a look before its time: a pass arms
+        // it after its own readings, a moment past the look that
+        // brought it, and would else miss the look it means by that.
+        // While one waits so, the time a holder's names lapse brings
+        // no pass of its own: it stands as last read until a reading
+        // is made, and past, it would bring one at every look.
+        let due = match self.names_next {
+            Some(next) => tokio::time::Instant::now() + LOOK_EVERY / 2 >= next,
+            None => self.names_lapse.is_some_and(|lapses| now() >= lapses),
+        };
+        if due {
             self.names_back(writing).await?;
         }
         let now = tokio::time::Instant::now();
