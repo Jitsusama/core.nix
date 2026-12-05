@@ -62,8 +62,8 @@ load on 5 December, the VM's memory placed); how far the VM's own threads' count
 rose, for the threads that lasted the load, which is the VM's alone; and the VM's
 processes' minor faults, which hold the guest's first touches too, so say less: the runs
 of sixteen starts took 3.4 and 3.8 million without the policy and 1.3 million with it.
-QEMU's heap, its stack and its screen's files stay under no policy; where the few thousand hinting faults left fell wasn't read, and they
-slowed no opening.
+QEMU's heap, its stack and its screen's files stay under no policy; where the few thousand
+hinting faults left fell wasn't read, and they slowed no opening.
 """
 
 from __future__ import annotations
