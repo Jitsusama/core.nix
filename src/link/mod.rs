@@ -1277,15 +1277,16 @@ async fn pull(
 
 /// The next of the frames `queued`, in the order they came, but for two
 /// things. A frame that waits only behind shares and facts goes ahead of
-/// them, if it [`jumps_shares`]: each share is an act on the disk, which
+/// them, if it is [`heard_ahead`]: each share is an act on the disk, which
 /// took seconds apiece on a machine at load 247 on 2026-11-26, and a
 /// cloud machine pulling scratch said hundreds, so a start's answer and
 /// the machine's sessions waited behind them for many minutes, and the
 /// starts there were given up on although they ran. Facts are passed
 /// too, since the other end says them every minute, so an answer would
 /// otherwise wait behind every share said before the latest. Shares and
-/// facts keep their order between them, and every other frame its place
-/// behind them. And where
+/// facts keep their order between them, and what is not heard ahead its
+/// place behind them; only the first frame that is neither is looked
+/// at, so those keep the order they were said in too. And where
 /// facts are taken, the newest waiting before the next share or
 /// handover are taken in their place and the older left out: facts are
 /// said whole every time, so a link whose node fell behind, as one did
@@ -1299,7 +1300,7 @@ fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
         .iter()
         .position(|frame| !matches!(frame, Ok(Frame::Share(_) | Frame::Machine(_))));
     let at = match unshared {
-        Some(at) if queued[at].as_ref().is_ok_and(jumps_shares) => at,
+        Some(at) if queued[at].as_ref().is_ok_and(heard_ahead) => at,
         _ => 0,
     };
     let next = queued.remove(at)?;
@@ -1329,15 +1330,75 @@ fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
     Some(next)
 }
 
-/// Whether `frame` may go ahead of the shares and facts it came behind:
-/// what the other end says of its sessions, and its answers to what this
-/// end asked, none of which a share or the facts said before can be
-/// waiting for. A message may land before a quest file said ahead of
-/// it, which a reader takes as written apart in time, as it is. A new
-/// ask keeps its place, since a carried session's start must find the
-/// shares said before it written, and so does a handover, said once its
-/// shares are, and a frame that couldn't be read, so a link ends where
-/// it broke.
+/// Whether `frame`, the first waiting that is neither a share nor
+/// facts, is heard ahead of the shares and facts before it: whatever
+/// reads nothing a share brings. Every frame is named, so one added
+/// later is weighed here.
+///
+/// What the other end says of its sessions and its answers go ahead
+/// ([`jumps_shares`]), and so does what it asks, but for a start, a
+/// carry and a run. Until 5 December 2026 every ask kept its place, so
+/// a steer the person typed to a session on a machine taking a quest's
+/// scratch waited behind every share said before it. A steer, an end,
+/// an update or a take, a lend and what a machine hands another, and
+/// what stops a run or a lend find nothing in a share, nor do the
+/// talks the other end follows and the carries it tells of.
+///
+/// A start keeps its place, since a carried session's start must find
+/// the shares said before it written, and a carry, which hands a quest
+/// on as this end then holds it. A run does too, whether it names a
+/// quest or not: the node judges it by the ledger of its quest and of
+/// each quest whose sessions hold the tree it runs in, and a share of
+/// any kind may write those, the word of what the other end holds, its
+/// ask for a file, and the first file written of a record kept aside.
+/// The end that sends lets a run pass a file ([`outbox`]), since
+/// holding it there would send the file's bytes ahead of their pace;
+/// waiting for a share already here costs none. So does a handover,
+/// said once its shares are, the word of what the other end has, a
+/// second hello, and a frame that couldn't be read, so a link ends
+/// where it broke.
+///
+/// What keeps its place holds what was said after it, so a steer said
+/// after a run or a start still waits for the shares before that one.
+const fn heard_ahead(frame: &Frame) -> bool {
+    match frame {
+        Frame::Message { .. }
+        | Frame::Presence { .. }
+        | Frame::Patch { .. }
+        | Frame::Ended { .. }
+        | Frame::Replies(_)
+        | Frame::Ran { .. }
+        | Frame::Taken { .. }
+        | Frame::Lent { .. }
+        | Frame::Started { .. }
+        | Frame::Steer { .. }
+        | Frame::Update { .. }
+        | Frame::Take { .. }
+        | Frame::End { .. }
+        | Frame::Unrun { .. }
+        | Frame::Lend { .. }
+        | Frame::Unlend { .. }
+        | Frame::Hands(_)
+        | Frame::Follow { .. }
+        | Frame::Carries { .. } => true,
+        Frame::Hello(_)
+        | Frame::Have { .. }
+        | Frame::Share(_)
+        | Frame::Machine(_)
+        | Frame::Start { .. }
+        | Frame::Carry { .. }
+        | Frame::Run { .. }
+        | Frame::HandedOver => false,
+    }
+}
+
+/// Whether `frame` is what an end says of its sessions or its answer to
+/// what the other end asked, none of which a share or the facts said
+/// before can be waiting for: as it is said it is sent at once, never
+/// kept behind the shares that wait ([`End::say`]), and as it is heard
+/// it goes ahead of those before it ([`heard_ahead`]). A message may
+/// land before a quest file said ahead of it, which a reader takes as
+/// written apart in time, as it is.
 const fn jumps_shares(frame: &Frame) -> bool {
     matches!(
         frame,
@@ -3655,8 +3716,8 @@ impl<S: Store> End<S> {
     /// file, and goes ahead of the shares that wait, behind only the
     /// asks said before it ([`outbox`]); a run follows the first word
     /// of what this end holds of its quest, where that still waits.
-    /// What may go ahead of shares as it is heard ([`jumps_shares`])
-    /// is sent, not said.
+    /// What this end says of its sessions, and its answers
+    /// ([`jumps_shares`]), are sent, not said.
     async fn say(
         &mut self,
         frame: Frame,
@@ -7393,9 +7454,15 @@ mod tests {
         let ended = Frame::Ended {
             session: "a".to_owned(),
         };
-        // A run's piece taken answers this end; a run let go asks it.
+        // A run's piece taken answers this end; a carry asks it, of
+        // the quest as the shares before it leave it held here.
         let taken = Frame::Taken { ask: 3 };
-        let unrun = Frame::Unrun { ask: 4 };
+        let carry = Frame::Carry {
+            ask: 4,
+            quest: "QEST-20261126-SKIFF1".to_owned(),
+            to: "dory".to_owned(),
+            checked: true,
+        };
         let tern = facts::measure("tern", &facts::Sources::nowhere());
         let facts = |cores: u32| {
             let mut machine = tern.clone();
@@ -7408,7 +7475,7 @@ mod tests {
             share("two"),
             started.clone(),
             facts(2),
-            unrun.clone(),
+            carry.clone(),
             Frame::HandedOver,
             share("three"),
             ended.clone(),
@@ -7435,13 +7502,13 @@ mod tests {
                 facts(1),
                 share("two"),
                 facts(2),
-                unrun,
+                carry,
                 Frame::HandedOver,
                 ended,
                 taken,
             ],
             "an answer goes ahead of the shares and facts it came behind, which keep their \
-             order, but never ahead of an ask or a handover; facts, an ask and a handover \
+             order, but never ahead of a carry or a handover; facts, a carry and a handover \
              never go ahead of a share"
         );
         // A frame said while shares still wait goes ahead of them too.
@@ -7470,9 +7537,161 @@ mod tests {
         );
     }
 
+    /// A run for `quest`, as a node says an agent's across a link.
+    fn run_for(ask: u64, quest: Option<&str>) -> Frame {
+        let mut run: Run = serde_json::from_value(json!({
+            "work": {"needs": [], "prefers": [], "tolerates": [], "may_wait": false},
+            "command": ["true"],
+        }))
+        .expect("a run");
+        run.quest = quest.map(str::to_owned);
+        Frame::Run { ask, run }
+    }
+
+    /// The other end's ask for `file` of `quest`.
+    fn want_of(quest: &str, file: &str) -> Frame {
+        Frame::Share(Say::Want {
+            quest: quest.to_owned(),
+            file: file.to_owned(),
+            at: None,
+        })
+    }
+
+    /// A steer to a session here.
+    fn steer_to(ask: u64) -> Frame {
+        Frame::Steer {
+            ask,
+            address: "heron".to_owned(),
+            steer: json!({}),
+            checked: true,
+        }
+    }
+
+    /// A start of a session carried here.
+    fn start_of(ask: u64) -> Frame {
+        let start = serde_json::from_value(json!({
+            "work": {},
+            "command": ["pi-carry", "arrive", "QEST-20261126-SKIFF1"],
+        }))
+        .expect("a start");
+        Frame::Start { ask, start }
+    }
+
+    /// What the other end says that reads nothing a share brings and is
+    /// no answer: one of every such ask, with the talks it follows and
+    /// the carries it tells of.
+    fn reading_no_share() -> Vec<Frame> {
+        let lend = Lend {
+            budget: None,
+            method: "POST".to_owned(),
+            path: "/v1/messages".to_owned(),
+            headers: Vec::new(),
+            body: String::new(),
+        };
+        let hands = Hands {
+            lend: json!({}),
+            key: crate::lend::Key("a key".to_owned()),
+            feeds: Vec::new(),
+        };
+        vec![
+            steer_to(1),
+            Frame::Update { ask: 2 },
+            Frame::Take {
+                ask: 3,
+                from: "dory".to_owned(),
+                kind: crate::take::Kind::Harness,
+                path: PathBuf::from("/nix/store/harness"),
+            },
+            Frame::End {
+                ask: 4,
+                held: "heron".to_owned(),
+                by: hold::end::Asker::Person,
+            },
+            Frame::Unrun { ask: 5 },
+            Frame::Lend { ask: 6, lend },
+            Frame::Unlend { ask: 6 },
+            Frame::Hands(hands),
+            Frame::Follow {
+                talks: vec![steer::Talk {
+                    address: "heron".to_owned(),
+                    id: "t1".to_owned(),
+                    has: 0,
+                }],
+            },
+            Frame::Carries {
+                carries: Vec::new(),
+            },
+        ]
+    }
+
+    // A machine taking a quest's scratch hears hundreds of shares, each
+    // an act on the disk, and until 5 December 2026 a steer the person
+    // typed to a session there waited behind every one said before it.
+    #[test]
+    fn what_reads_nothing_a_share_brings_goes_ahead_of_the_shares_and_facts_before_it() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let facts = Frame::Machine(Box::new(facts::measure("tern", &facts::Sources::nowhere())));
+        for ask in reading_no_share() {
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), facts.clone(), share.clone(), ask.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(next, ask, "{ask:?} goes ahead of the shares and facts");
+        }
+    }
+
+    #[test]
+    fn what_goes_ahead_of_shares_still_follows_what_was_said_before_it() {
+        let share = |file: &str| want_of("QEST-20261126-SKIFF1", file);
+        let mut queued: VecDeque<io::Result<Frame>> = [
+            share("one"),
+            start_of(1),
+            share("two"),
+            steer_to(2),
+            Frame::Update { ask: 3 },
+            share("three"),
+            run_for(4, None),
+            share("four"),
+            Frame::Unrun { ask: 4 },
+        ]
+        .into_iter()
+        .map(Ok)
+        .collect();
+        let mut heard = Vec::new();
+        while let Some(next) = next_waiting(&mut queued) {
+            heard.push(next.expect("read"));
+        }
+        assert_eq!(
+            heard,
+            [
+                share("one"),
+                start_of(1),
+                steer_to(2),
+                Frame::Update { ask: 3 },
+                share("two"),
+                share("three"),
+                run_for(4, None),
+                Frame::Unrun { ask: 4 },
+                share("four"),
+            ],
+            "a steer follows the start said before it, which waited for its share, and \
+             then goes ahead of the shares after that start; what stops a run follows \
+             the run, which waited for the shares before it"
+        );
+    }
+
     // Our council on #482: a carried session's start, or the handover
     // that lets its machine go, said behind shares and taken ahead of
-    // them, finds the quest's files not yet written.
+    // them, finds the quest's files not yet written. A carry hands a
+    // quest's sessions on with the quest as it is then held here. And
+    // a run is judged by the ledgers of its quest and of the quests
+    // whose sessions hold the tree it runs in, whether it names one or
+    // not, which a share of any kind may write: the word of what the
+    // other end holds, its ask for a file, and the first file written
+    // of a record kept aside. Our council on #852 showed a run taken
+    // ahead of those running without its quest or refused its tree.
     #[test]
     fn what_shares_are_waited_on_by_keeps_its_place_behind_them() {
         let share = Frame::Share(Say::Want {
@@ -7489,7 +7708,19 @@ mod tests {
         for waits in [
             Frame::Start { ask: 1, start },
             Frame::HandedOver,
-            Frame::Unrun { ask: 2 },
+            Frame::Carry {
+                ask: 2,
+                quest: "QEST-20261126-SKIFF1".to_owned(),
+                to: "dory".to_owned(),
+                checked: true,
+            },
+            run_for(3, Some("QEST-20261126-SKIFF1")),
+            run_for(4, None),
+            Frame::Have {
+                messages: Vec::new(),
+                living: None,
+            },
+            Frame::Hello(realm("tern").hello()),
             Frame::Machine(Box::new(tern)),
         ] {
             let mut queued = VecDeque::from([Ok(share.clone()), Ok(waits.clone())]);
@@ -7546,7 +7777,19 @@ mod tests {
                 ask: 4,
                 reply: Err("refused".to_owned()),
             },
+            Frame::Patch {
+                session: "a".to_owned(),
+                set: serde_json::Map::new(),
+                unset: vec!["doing".to_owned()],
+                leases: None,
+                held: None,
+                started_by: None,
+            },
         ] {
+            assert!(
+                jumps_shares(&answer),
+                "{answer:?} is sent at once as it is said, as what is heard ahead is"
+            );
             let mut queued: VecDeque<io::Result<Frame>> =
                 [share.clone(), facts.clone(), share.clone(), answer.clone()]
                     .into_iter()
