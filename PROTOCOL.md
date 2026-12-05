@@ -9771,8 +9771,11 @@ clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
-receptor's lines, so nothing else is taken from that file. Nothing of
-the tray is served by the daemon interface or crosses a link.
+receptor's lines, so nothing else is taken from that file. A count
+past 2^53 is no node's, so a file holding one is said and left, as one
+that is no tray's is; and a change that rested as said over a day
+after now is let go as one said over a day ago is. Nothing of the tray
+is served by the daemon interface or crosses a link.
 
 ### Forages
 
