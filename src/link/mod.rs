@@ -20714,6 +20714,166 @@ mod tests {
         );
     }
 
+    /// What skiff answers each of `asks`, the asks numbered so that the
+    /// far end made, and what it said a run numbered 4 came to.
+    async fn answers_to(lines: &mut FarLines, asks: &[u64]) -> (BTreeMap<u64, Reply>, Option<Ran>) {
+        let mut answers = BTreeMap::new();
+        let mut ran = None;
+        tokio::time::timeout(PATIENCE, async {
+            while !asks.iter().all(|ask| answers.contains_key(ask)) || ran.is_none() {
+                let line = lines
+                    .next_line()
+                    .await
+                    .expect("the pipe reads")
+                    .expect("skiff answers");
+                match serde_json::from_str::<Frame>(&line).expect("a frame") {
+                    Frame::Started { ask, reply } => {
+                        answers.insert(ask, reply);
+                    }
+                    Frame::Ran { ask: 4, ran: said } => ran = Some(said),
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("skiff answers each ask");
+        (answers, ran)
+    }
+
+    /// What skiff answers the steer numbered 2.
+    async fn steer_answered(lines: &mut FarLines) -> Reply {
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                if let Frame::Started { ask: 2, reply } =
+                    serde_json::from_str::<Frame>(&line).expect("a frame")
+                {
+                    return reply;
+                }
+            }
+        })
+        .await
+        .expect("skiff answers the steer")
+    }
+
+    // Row 30 (259FDF08 1dd9a4c8): two rooms that link each other came in
+    // by no worker's way, so each took of the other all a peer may ask:
+    // a start, a steer, a run, an end, a word steering its sessions, and
+    // a word said as any session's. Each machine declares itself a
+    // worker, and that is weighed whatever the way in.
+    #[tokio::test(start_paused = true)]
+    async fn two_workers_ask_nothing_of_each_other_and_hear_each_other_as_workers() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = "QEST-20261013-4UHC5Q";
+        let said_by = |opening: Vec<Frame>, message: &str| {
+            let mut frames = opening;
+            frames.extend(a_workers_frames(quest, message).into_iter().skip(2));
+            frames
+        };
+        let refused = |does: &str| Err(format!("skiff {does} a worker"));
+
+        // skiff declares a cost, as a room does, and so does tern, which
+        // skiff's node let in as it lets in a peer.
+        let kept = dir.path().join("rooms");
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let message = recent(0, "SAK9FZ", 0);
+        let steers = recent(0, "SAK9FZ", 1);
+        let mut frames = said_by(tern_opening(Some(declares(true))), &message);
+        // Said ahead of its plain word, so it is weighed by the time
+        // that one is kept.
+        let hold = Frame::Message {
+            id: steers.clone(),
+            body: json!({"id": steers, "from": "SAK9FZ", "to": ["@WCJQSG"], "intent": "hold",
+                         "text": "wait"}),
+        };
+        frames.insert(frames.len() - 7, hold);
+        says(&mut far_writing, &frames).await;
+        let (answers, ran) = answers_to(&mut lines, &[1, 2, 3, 5, 6]).await;
+        assert_eq!(
+            answers,
+            BTreeMap::from([
+                (1, refused("starts nothing for")),
+                (2, refused("takes no steers from")),
+                (3, refused("updates nothing for")),
+                (5, refused("carries nothing for")),
+                (6, refused("ends nothing for")),
+            ]),
+            "a worker can't start, steer, update, carry or end anything on another worker, \
+             though it came in as a peer does"
+        );
+        assert_eq!(
+            ran,
+            Some(Ran::Failed("skiff runs nothing for a worker".to_owned())),
+            "nor run anything there"
+        );
+        until(&skiff, |store| {
+            store.message(&message).is_some()
+                && store.presences().iter().any(|p| p.session == "sak9fz")
+        })
+        .await;
+        let heard = skiff.message(&message).expect("its own session's message");
+        assert_eq!(
+            (heard["text"].as_str(), heard["worker"].as_str()),
+            (Some("[said on tern, a worker machine] done"), Some("tern")),
+            "what a worker's session says is kept as a worker's word by another worker"
+        );
+        assert!(
+            !skiff.presences().iter().any(|p| p.session == "walgit"),
+            "nor does it speak for a session of another machine's"
+        );
+        assert!(
+            skiff.message(&steers).is_none(),
+            "nor does its session hold skiff's sessions"
+        );
+
+        // An end that declares itself no worker is asked of as ever: its
+        // steer is answered by what carries steers, not refused.
+        let kept = dir.path().join("homed");
+        let homed = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&homed, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let lasting = said_by(tern_opening(Some(declares(false))), &recent(0, "SAK9FZ", 2));
+        // All it says up to its start, then its steer alone.
+        let start = lasting.len() - 6;
+        says(&mut far_writing, &lasting[..start]).await;
+        says(&mut far_writing, &lasting[start + 1..start + 2]).await;
+        assert_ne!(
+            steer_answered(&mut lines).await,
+            refused("takes no steers from"),
+            "the machine a worker works for steers its sessions"
+        );
+        // Its sessions came in one breath with what it declares, and
+        // none is weighed ahead of that word.
+        assert!(
+            homed.presences().iter().any(|p| p.session == "walgit"),
+            "and speaks for a session of another machine's, as a worker can't"
+        );
+
+        // A machine whose node has yet to say what it declares may be a
+        // worker, so it hears one that declared itself a worker as one.
+        let kept = dir.path().join("unanswered");
+        let unanswered = Starting {
+            sources: None,
+            ..steering(&kept)
+        };
+        let (mut lines, mut far_writing) = skiff_starting(unanswered, places_in(&kept));
+        let worker = said_by(tern_opening(Some(declares(true))), &recent(0, "SAK9FZ", 3));
+        says(&mut far_writing, &worker[..start]).await;
+        says(&mut far_writing, &worker[start + 1..start + 2]).await;
+        assert_eq!(
+            steer_answered(&mut lines).await,
+            refused("takes no steers from"),
+            "a machine yet to hear what it declares takes no steer from a worker"
+        );
+    }
+
     // A machine is let go once it says it has handed over. A worker that
     // shares no quest with an end has handed it nothing, so it tells that
     // end nothing of the kind until it shares with it.
