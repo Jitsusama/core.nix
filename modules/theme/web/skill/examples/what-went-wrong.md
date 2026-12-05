@@ -9,7 +9,9 @@ the kit's `theme.css` and `base.css`, under a web-design skill of 864 to
 897 lines that ranked five gates first and "the look" last. The four sites
 he's proud of were built outside that skill or before it: the Ledger and
 the Crossing with their own stylesheets, Slack Water with its own faces,
-the Spring taking the kit's colours but not its base. Read this once per
+the Spring taking the kit's colours but not its base. A fifth he loved came
+after, the Forest Floor (`diagnosis.md`), and links both of the kit's sheets
+under its own: the kit was never the fault, stopping at it was. Read this once per
 site, so you know the engineered page on sight.
 
 ## The Template They Share

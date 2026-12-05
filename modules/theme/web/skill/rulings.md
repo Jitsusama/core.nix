@@ -100,6 +100,15 @@ rule below exists.
   cap. "some ornaments and serif is desired" (2026-11-05). Whimsy is
   pervasive on a showcase and kept off the facts on a page read under
   pressure.
+- **What he would see or use is drawn on the page.** After two pages of counts
+  and models, each with its own figure: "what i have looked at so far did not
+  visualize what you are talking about" (2026-12-05). A figure of the argument
+  isn't a picture of the thing. A page that proposes a screen, a map or a way
+  of working sketches it, at the size he works at, before it says a word about
+  it.
+- **A plan is in order of importance, with no dates.** "i don't like dates,
+  they force you to get lazy. just sequence of importance." (2026-12-04). Each
+  change is small enough to land by itself and says what it takes away.
 - **The present, with the past in its place.** The body says where things
   stand now; nothing in it is dated but one true "updated" time. A changelog,
   if any, is grouped by day, newest first, each day a terse overview with its
@@ -340,6 +349,73 @@ causing the page to reformat" (2026-11-10). `layout.js` measures all three.
   will paste it. "human and AI agent empathy needs to be a critical tenet"
   (2026-11-07).
 
+## A Network, and the Ways Into It
+
+His verdicts of 5 December 2026 on sketches of how he would work with a
+network of a thousand cells: a launcher's list, a terminal and a map. They
+bind any page or interface that shows a network or lets him steer one.
+
+- **Each medium does what suits it, and he crosses between them.** "i live in
+  the terminal, find things through the launcher and visualize things through
+  the web. no matter what i am going to want a solution that somehow
+  intersects with all of these mediums and cross cross between them as i
+  want"; "it is important that the modality of interaction is congruent with
+  the medium". The launcher is for short spurts, the terminal for control, the
+  web for seeing the whole: "i do not like engaging for long periods of time
+  with the launcher or the web interfaces". One model sits under all three,
+  one name opens the same thing in each, and each has a key that crosses to
+  the others.
+- **A network is not a queue.** Of a board of columns: "the board option seems
+  not very useful, primarily because we are dealing with networks, not queues.
+  i don't see how it could work, particularly at scale". What was good in it,
+  his order, becomes a way of sorting the other views, never a view of its
+  own.
+- **Draw it for a thousand.** "i plan to be managing hundreds and possibly
+  thousands of cells". A list is never a thousand rows: it shows what needs
+  him, then groups folded to a count and a strip of how their cells stand. A
+  sketch with five rows proves nothing.
+- **One window, and nothing beside the work.** "terminals cannot have left
+  bars, i abhor that ... one window, one TUI. think about how i have pi and
+  neovim setup today. think of a terminal congruent with that." The work fills
+  the window. A finder floats over it when called, set apart by its shade, and
+  goes when a thing is chosen. One line at the bottom speaks for the whole. A
+  list is opened as a buffer he edits. No rail, no tabs ("i don't want to
+  suffer through fomo with a lot of tabs and shit"), no split unless he makes
+  one. Of the redraw: "that new terminal look is quite promising ... a very
+  functional, neovim like interface, with a lot of visual refinement, that
+  gives me a portal into a session, and can even somehow filter and manipulate
+  what i see from them to keep me focused".
+- **A map shows the whole at a glance, in marks.** "the web view has to help
+  me visualize the complete network ... at a glance see whether things i care
+  about are getting the needed attention, see where bottlenecks are happening,
+  see where things are unhealthy and be able to drill down". And "it
+  definitely should not be text heavy, but it should allow me to quickly
+  without a lot of clicking or anything learn more about what a certain area
+  is about and dive in quickly and intuitively". Resting on an area says what
+  it is; one step goes in.
+- **Zoomed out, it draws less and still says a lot.** "when i am zoomed out
+  the complexity of what is shown is reduced, but still communicates a ton".
+  Cells fold into the clusters their talk forms, and each cluster still shows
+  how its cells stand and how heavy its links are.
+- **A mark shows state, load and kind, in the world's own anatomy.** "i do
+  want to be able to see where a lot of communication is happening. seeing
+  links that are overloaded is iportant. being able to see if something is
+  paused, thinking, running a tool or what not is super valuable". He offered
+  a dot's shade for state, a line's thickness for how lively it is, a size for
+  how connected, and line endings that mean something, as "just some
+  thoughts": what must show is his, and how is the designer's. "it would be
+  cool if everything on the screen somehow visualizes the anatomy of the
+  mycelium it fits."
+- **Placed by what's true, never by rank.** "i also don't like how our network
+  map seems to rely on hub and spoke quest hierarchies. that was never our
+  intent. the map should show which cells create which cells, and which cells
+  have formed communication pathways." A node's place comes from what it's
+  tied to. A hub drawn for a grouping that isn't a thing invents a centre.
+- **No machines on it.** "i really don't care about visualizing machines here
+  at all, they don't really matter. they are the place where the abstraction
+  is lost of the mycelium." What runs a thing stays behind the curtain unless
+  the page is about the machines.
+
 ## What He's Loved
 
 - **The Your Sites home, as a walled garden at dusk.** "I love this page!"
@@ -355,6 +431,20 @@ causing the page to reformat" (2026-11-10). `layout.js` measures all three.
   through every mark: the crest, a sprig between beds and at the close, the
   gold bud for what asks something of him. Start a home, an index or a list
   of places from it.
+
+- **The Forest Floor, a diagnosis drawn twice.** "i really love the visuals
+  and style you used for the mycelium changes. they are beautiful and the text
+  is pretty nice to read. how can we make everything default to those design
+  and text, and layout concepts?" (2026-12-05), of five pages that hold a
+  system to its own idea and order its repair (`examples/diagnosis.md`). Each
+  idea is a pair of drawings, today beside what it becomes, in two hues that
+  mean those two things on every page. Each count says where and when it was
+  read. Each change says what it retires and how anyone would know. Rows label
+  and decide in place of paragraphs, and the pages link as one numbered
+  thread. What he asked to be the default is that way of making, the type, the
+  voice and the layout, and it's in SKILL.md's What Becomes the Default. The
+  forest floor itself stays that site's world. Start a diagnosis, a plan or
+  any case of counts and changes from it.
 
 ## What He's Turned Down
 
@@ -399,3 +489,10 @@ Each is a verdict on a real site; the rule it gave is above.
   text everywhere, flashing presence, screen jumping between views.
 - A focus look, hover or selection that differs from the rest of the site, or
   grows a column.
+- Pages of counts and models with no picture of the thing itself: "did not
+  visualize what you are talking about" (2026-12-05).
+- A board of columns for a network, and a list or a map drawn for five things
+  where he has a thousand.
+- A rail down the side of a terminal, tabs to keep track of, and a medium made
+  to do another's job.
+- A machine drawn on a map of the work it runs.

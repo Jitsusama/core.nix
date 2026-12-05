@@ -5,7 +5,9 @@ beyond a page to read: how it opens, how it stays still under its reader,
 its keys, and the terminal replays some pages carry. Load this when the
 site is an interface, or carries a replay or a walked map. Slack Water
 (`examples/tracker.md`) is the model: an interface he uses all day, in a
-world of its own.
+world of its own. What he has ruled on a network's map, and on the launcher,
+the terminal and the web as ways into one, is in `rulings.md`, A Network,
+and the Ways Into It.
 
 ## How It Works
 
