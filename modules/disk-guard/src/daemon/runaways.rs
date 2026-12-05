@@ -74,12 +74,21 @@ pub(super) fn thaw(
                 Ok(()) => (false, Outcome::Reclaimed),
                 Err(why) => (true, Outcome::Failed(why)),
             }
-        } else if let Ok(true) = freeze.frozen(&frozen.unit) {
-            (true, Outcome::Reclaimed)
         } else {
-            // Thawed by somebody else, or gone: theirs to decide.
-            memory.spared.push((frozen.pid, frozen.start));
-            (false, Outcome::Kept("thawed already".to_owned()))
+            match freeze.frozen(&frozen.unit) {
+                Ok(true) => (true, Outcome::Reclaimed),
+                Ok(false) => {
+                    // Thawed by somebody else, or gone: theirs to decide.
+                    memory.spared.push((frozen.pid, frozen.start));
+                    (false, Outcome::Kept("thawed already".to_owned()))
+                }
+                // Unanswered, it may be frozen still, and let go it would
+                // be frozen for good: it's asked again at the next step.
+                Err(why) => {
+                    say!("disk-guard: asking after {}: {why}", frozen.unit);
+                    (true, Outcome::Reclaimed)
+                }
+            }
         };
         if !kept || roomy {
             let line = Line::Action {
@@ -130,23 +139,90 @@ fn adopt_the_frozen(
             continue;
         }
         say!("disk-guard: {unit} is frozen with no record of it, so it's taken as frozen");
-        // Its disk the fullest it has a file open on, which says when it's
-        // thawed; on none, it's thawed at once.
-        let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, pid, **disk);
-        let disks = watched.iter().filter(open);
-        let fullest = disks.max_by_key(|(_, disk)| disk.band);
-        let path = fullest.map(|(_, disk)| disk.path.clone());
-        memory.frozen.push(Frozen {
-            unit,
-            pid,
-            start,
-            name: sample.name.clone(),
-            path: path.unwrap_or_default(),
-            at: wall,
-        });
+        memory
+            .frozen
+            .push(taken_as_frozen(processes, watched, unit, sample, wall));
     }
     memory.unfrozen = still;
     true
+}
+
+/// How long after a failed look at the guard's own scopes it's tried again,
+/// in seconds: a frozen writer nothing remembers waits that long more.
+const RELIST_AFTER: f64 = 600.0;
+
+/// Takes as frozen each scope of the guard's that systemd calls frozen and
+/// nothing remembers, as a guard stopped while the disk refused every save
+/// of a freeze leaves: stopped, writing nothing, so no look for a runaway
+/// would see it and nothing would thaw it. A writer a freeze left behind
+/// is left to its own look a minute on, and a scope whose own writer is
+/// gone to `disk-guard thaw`, as there's nothing to name it by. Fails when
+/// a scope couldn't be listed or asked after, to be looked at again.
+fn adopt_the_unrecorded(
+    freeze: &mut dyn crate::freeze::Freeze,
+    memory: &mut Memory,
+    processes: &Path,
+    watched: &BTreeMap<u64, Watched>,
+    wall: f64,
+) -> Result<(), String> {
+    let mut failed = None;
+    let mut samples = None;
+    for unit in freeze.ours()? {
+        let Some(pid) = crate::freeze::pid_of(&unit) else {
+            continue;
+        };
+        let known = memory.frozen.iter().any(|frozen| frozen.unit == unit)
+            || memory.unfrozen.iter().any(|&(left, _, _)| left == pid);
+        if known {
+            continue;
+        }
+        match freeze.frozen(&unit) {
+            Ok(true) => {}
+            Ok(false) => continue,
+            Err(error) => {
+                failed = Some(format!("asking after {unit}: {error}"));
+                continue;
+            }
+        }
+        let seen = samples.get_or_insert_with(|| writers::sample(processes));
+        let inside = format!("/{unit}");
+        let within = |cgroup: &str| cgroup.ends_with(&inside);
+        let own = |sample: &&writers::Sample| {
+            sample.pid == pid && sample.cgroup.as_deref().is_some_and(&within)
+        };
+        let Some(sample) = seen.iter().find(own) else {
+            say!("disk-guard: {unit} is frozen with no writer in it; `disk-guard thaw` ends it");
+            continue;
+        };
+        say!("disk-guard: {unit} is frozen and nothing remembers it, so it's taken as frozen");
+        memory
+            .frozen
+            .push(taken_as_frozen(processes, watched, unit, sample, wall));
+    }
+    failed.map_or(Ok(()), Err)
+}
+
+/// The record of `sample`, frozen in `unit`: its disk the fullest it has a
+/// file open on, which says when it's thawed, or on none thawed at once.
+fn taken_as_frozen(
+    processes: &Path,
+    watched: &BTreeMap<u64, Watched>,
+    unit: String,
+    sample: &writers::Sample,
+    wall: f64,
+) -> Frozen {
+    let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, sample.pid, **disk);
+    let disks = watched.iter().filter(open);
+    let fullest = disks.max_by_key(|(_, disk)| disk.band);
+    let path = fullest.map(|(_, disk)| disk.path.clone());
+    Frozen {
+        unit,
+        pid: sample.pid,
+        start: sample.start,
+        name: sample.name.clone(),
+        path: path.unwrap_or_default(),
+        at: wall,
+    }
 }
 
 /// Records writer `this` as one a freeze may leave behind, and saves it,
@@ -316,6 +392,22 @@ impl Guard {
         }
     }
 
+    /// Looks at the guard's own scopes for one frozen that nothing
+    /// remembers, once a guard is first able to freeze, and again after a
+    /// look that failed.
+    pub(super) fn adopt_own_scopes(&mut self, wall: f64) {
+        let due = self.scopes_due.is_some_and(|at| wall >= at);
+        let Some(freeze) = self.freeze.as_mut().filter(|_| due) else {
+            return;
+        };
+        let (memory, watched) = (&mut self.memory, &self.watched);
+        let adopted = adopt_the_unrecorded(freeze.as_mut(), memory, &self.processes, watched, wall);
+        self.scopes_due = adopted.err().map(|error| {
+            say!("disk-guard: looking for its own frozen scopes: {error}");
+            wall + RELIST_AFTER
+        });
+    }
+
     /// Freezes what's filling a critically full disk with nothing left to
     /// take, and thaws what was frozen once its disk has room again, or
     /// lets it go when somebody thawed it by hand. Only the account's own
@@ -343,8 +435,8 @@ impl Guard {
         let Some(freeze) = self.freeze.as_mut() else {
             return;
         };
-        let looked = (self.unfrozen_looked).is_some_and(|at| tick.wall - at < REFREEZE_AFTER);
         let (memory, watched) = (&mut self.memory, &self.watched);
+        let looked = (self.unfrozen_looked).is_some_and(|at| tick.wall - at < REFREEZE_AFTER);
         if !looked && adopt_the_frozen(freeze.as_mut(), memory, &self.processes, watched, tick.wall)
         {
             self.unfrozen_looked = Some(tick.wall);

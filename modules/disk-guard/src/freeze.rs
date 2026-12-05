@@ -8,8 +8,8 @@ pub fn unit_for(pid: u32) -> String {
 
 /// Whose scope `unit` is, when it's one the guard names for a writer.
 pub fn pid_of(unit: &str) -> Option<u32> {
-    let pid = unit.strip_prefix("disk-guard-freeze-")?.strip_suffix(".scope")?;
-    pid.parse().ok()
+    let named = unit.strip_prefix("disk-guard-freeze-")?;
+    named.strip_suffix(".scope")?.parse().ok()
 }
 
 /// What the daemon freezes and thaws through: a service manager, or a

@@ -3963,6 +3963,8 @@ struct Manager {
     thawed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Whether its next freeze fails, the writer left in its scope.
     fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Whether it answers no question of whether a unit is frozen.
+    unanswering: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The units it froze and hasn't thawed.
     held: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// The guard's memory file, and what it read there as it was asked to
@@ -4010,8 +4012,15 @@ impl disk_guard::freezer::Freeze for Manager {
     }
 
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
+        if self.unanswering.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err("Connection reset by peer".to_owned());
+        }
         let thawed = self.thawed.load(std::sync::atomic::Ordering::Relaxed);
         Ok(!thawed && self.held.lock().unwrap().contains(unit))
+    }
+
+    fn ours(&mut self) -> Result<Vec<String>, String> {
+        Ok(self.held.lock().unwrap().iter().cloned().collect())
     }
 }
 
@@ -4286,6 +4295,66 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(manager.calls(), asked, "asked again, or thawed");
     drop(guard);
     // Taken as frozen, it's thawed once the disk has room.
+    let mut roomy = home.guard(home.critically_full(false));
+    roomy.freeze_with(Box::new(manager.clone()));
+    roomy.step(&tick(), &CALM).unwrap();
+    let thawed = manager.calls().last().cloned();
+    let thaw = "thaw disk-guard-freeze-700.scope";
+    assert_eq!(thawed.as_deref(), Some(thaw), "{:?}", manager.calls());
+}
+
+#[test]
+fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
+    // A guard a switch stops while the full disk refuses every save of a
+    // freeze leaves its writer frozen and remembered by nothing but systemd.
+    let home = Home::new();
+    let manager = Manager::default();
+    // Measured first, so nothing saves the memory once it's gone.
+    let mut guard = measured_and_resting(&home, &manager);
+    home.writer(700, &app(uid()), 2 * GIB);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    drop(guard);
+    fs::remove_file(home.root.join("state/memory.json")).unwrap();
+    // A scope frozen with nothing of its own in it is left alone.
+    let empty = "disk-guard-freeze-900.scope".to_owned();
+    manager.held.lock().unwrap().insert(empty);
+    home.writer(700, &its_scope(), 2 * GIB);
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    guard.step(&tick(), &CALM).unwrap();
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
+    assert_eq!(frozen[0]["name"], "dd", "{frozen}");
+    assert!(frozen[1].is_null(), "took a scope with no writer: {frozen}");
+    drop(guard);
+    // Taken as frozen, it's thawed once the disk has room.
+    let mut roomy = home.guard(home.critically_full(false));
+    roomy.freeze_with(Box::new(manager.clone()));
+    roomy.step(&tick(), &CALM).unwrap();
+    let thawed = manager.calls().last().cloned();
+    let thaw = "thaw disk-guard-freeze-700.scope";
+    assert_eq!(thawed.as_deref(), Some(thaw), "{:?}", manager.calls());
+}
+
+#[test]
+fn a_writer_whose_freeze_goes_unanswered_is_kept_frozen() {
+    // systemd unreachable for a moment says nothing of whether the writer
+    // is frozen, and one let go then would stay frozen with no record.
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = measured_and_resting(&home, &manager);
+    home.writer(700, &app(uid()), 2 * GIB);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    let unanswering = &manager.unanswering;
+    unanswering.store(true, std::sync::atomic::Ordering::Relaxed);
+    home.writer(700, &its_scope(), 2 * GIB);
+    guard.step(&resting(35.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(memory["frozen"][0]["pid"], 700, "let go: {memory}");
+    assert_eq!(memory["spared"], serde_json::json!([]), "spared: {memory}");
+    // Answered again, it's thawed with room as any other.
+    unanswering.store(false, std::sync::atomic::Ordering::Relaxed);
+    drop(guard);
     let mut roomy = home.guard(home.critically_full(false));
     roomy.freeze_with(Box::new(manager.clone()));
     roomy.step(&tick(), &CALM).unwrap();

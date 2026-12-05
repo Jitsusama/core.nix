@@ -38,6 +38,9 @@ const FREEZE_TRIES: u32 = 3;
 /// What systemd answers a freeze it cancelled with.
 const FREEZE_CANCELLED: &str = "org.freedesktop.systemd1.FreezeCancelled";
 
+/// What systemd answers a question about a unit it doesn't have with.
+const NO_SUCH_UNIT: &str = "org.freedesktop.systemd1.NoSuchUnit";
+
 /// Whether `error` is systemd cancelling a freeze.
 fn cancelled(error: &zbus::Error) -> bool {
     matches!(error, zbus::Error::MethodError(name, ..) if name.as_str() == FREEZE_CANCELLED)
@@ -208,10 +211,15 @@ impl Freezer {
         self.manager("ThawUnit", &unit)
     }
 
-    /// Whether `unit` is frozen, or on its way there.
+    /// Whether `unit` is frozen, or on its way there. One systemd no longer
+    /// has, as a scope whose processes all ended, isn't: any other failure
+    /// says nothing either way.
     pub fn frozen(&self, unit: &str) -> zbus::Result<bool> {
-        let state = self.property(unit, "FreezerState")?;
-        Ok(state == "frozen" || state == "freezing")
+        match self.property(unit, "FreezerState") {
+            Ok(state) => Ok(state == "frozen" || state == "freezing"),
+            Err(zbus::Error::MethodError(name, ..)) if name.as_str() == NO_SUCH_UNIT => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     /// The scopes the guard made that the manager still has.

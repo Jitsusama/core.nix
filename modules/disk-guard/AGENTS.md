@@ -466,9 +466,14 @@ or launchd, and [`home.nix`][2] the account's.
   of and tried again at each step until one lands, not five minutes on,
   while the status, kept off that disk, and the desktop's notice name
   the writer meanwhile. A guard a switch stops while the disk refuses
-  every save of a freeze leaves no record of it. Any
-  other writer in a scope of the guard's was frozen and thawed, and is left
-  alone. Never the guard,
+  every save of a freeze leaves no record of it, so a guard starting
+  takes as frozen each of its own scopes systemd calls frozen that
+  nothing remembers, by the writer in it; one with none is left to
+  `disk-guard thaw`. A writer systemd won't say is frozen or not, for a
+  moment unreachable, stays frozen to be asked again, as letting it go
+  might leave it frozen for good; one systemd no longer has is let go.
+  Any other writer in a scope of the guard's was frozen and thawed, and
+  is left alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk
   is no longer nearly full, or by `disk-guard thaw`, after which it's never frozen
   again.
