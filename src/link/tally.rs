@@ -322,6 +322,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_patch_saying_whose_a_session_is_moves_how_it_is_counted() {
+        // Proves a link follows a session that changes hands with no
+        // presence said whole: a patch that takes the worker's name off
+        // a stub makes the session this machine's from that line on,
+        // and one that puts a worker's name on makes it the worker's.
+        let moved = |session: &str, worker: Option<&str>| Frame::Patch {
+            session: session.to_owned(),
+            set: worker
+                .map(|worker| (stubs::RELAYED_FROM.to_owned(), json!(worker)))
+                .into_iter()
+                .collect(),
+            unset: match worker {
+                Some(_) => Vec::new(),
+                None => vec![stubs::RELAYED_FROM.to_owned()],
+            },
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let (tally, lines) = counted(&[
+            presence("lane", Some("wren")),
+            moved("lane", None),
+            patch("lane"),
+            presence("mine", None),
+            moved("mine", Some("wren")),
+            patch("mine"),
+        ])
+        .await;
+        assert_eq!(tally["kinds"]["Patch"]["frames"], 4, "{tally}");
+        assert_eq!(
+            tally["passed"],
+            json!({
+                "Presence": one(lines[0]),
+                "Patch": {"frames": 2, "bytes": lines[4] + lines[5]},
+            }),
+            "a session is counted as whose its last line said it was: {tally}"
+        );
+    }
+
+    #[tokio::test]
     async fn what_is_shared_is_counted_by_its_quest() {
         // Proves a link counts what it shares by the quest each line
         // names, a file's bytes and what is said of them alike, so a
