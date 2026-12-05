@@ -486,18 +486,44 @@ or launchd, and [`home.nix`][2] the account's.
   is put off without waiting it out again, and is owed its ask half a
   minute on; one ask unanswered alone may be a connection gone stale,
   or an error of its own unit's, so it holds back no other. Each step
-  asks the two owed longest whatever else goes unanswered, and puts
-  the rest owed off again, keeping when each was first put off, so a
-  step waits out four asks at most, and no count of units that never
-  answer, nor a step come late, can hold a writer for good: each put
-  off since is served after it. A writer put off is told of once,
-  naming the two, until at most one frozen writer's ask is left
-  unanswered, as one unit's own error isn't the manager's. With room
-  each ask is a thaw too, refused before the manager is asked, so a
-  step waits out eight calls at most. One whose thaw is refused while
-  systemd calls it frozen is tried a step on, and after a second
-  refusal a minute on, not at every step; one systemd no longer has,
-  or calls running, is let go, though its thaw was refused.
+  asks the two owed longest whatever else goes unanswered, and the
+  rest owed while the owed asks spent and those two still to ask come
+  to fewer than two, as an answer, a thaw and a refusal cost no wait.
+  An owed ask is spent when it goes unanswered or its thaw fails short
+  of a reply on the bus, as by running out its patience, since such a
+  thaw may be answered after whether the writer is frozen; owed asks
+  spent before the two silences count too. A reply, the manager's
+  refusal or the bus's word for a manager gone, comes within the
+  patience though not always at once, and keeps the connection, which
+  any other failure drops for the next call to make afresh. Making it
+  is bounded by a patience of its own, as zbus bounds only calls, so a
+  call that dials may wait two: a dial runs on a thread of its own,
+  and one still under way past it fails the call short of a reply, and
+  is kept for the next call to wait on rather than dial again, so at
+  most one runs and a bus slow to answer is taken up once it does. One
+  kept that failed is dialled afresh, as its failure may be long past.
+  The guard's other dials, the notice's to the session bus, the system
+  bus's and `disk-guard thaw`'s, aren't yet bounded so: a bus that
+  takes the socket and never answers holds them. A step puts the rest
+  owed off again, keeping when each was first put off, so past the
+  first two silences a step makes two spent asks at most, and no count
+  of units that never answer, nor a step come late, can hold a writer
+  for good: each put off since is served after it. One owed walked
+  ahead of the two owed longest may still wait a step, as they're
+  counted before they're asked, and one of them not asked this step
+  holds no wait from the writers walked after it. A writer put off is
+  told of once, naming the two, until at most one frozen writer's ask
+  is left unanswered, as one unit's own error isn't the manager's.
+  With room each ask is a thaw too, refused before the manager is
+  asked, so a step waits out eight calls at most while the manager
+  answers nothing, each two patiences at most where it dials. Before
+  two silences, a thaw that waits out its patience
+  while the manager still answers whether a writer is frozen isn't
+  counted as one, so each such writer costs its patience in the step,
+  uncapped. One whose thaw is refused while systemd calls it frozen
+  is tried a step on, and after a second refusal a minute on, not at
+  every step; one systemd no longer has, or calls running, is let go,
+  though its thaw was refused.
   Any other writer in a scope of the guard's was frozen and thawed, and
   is left alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk

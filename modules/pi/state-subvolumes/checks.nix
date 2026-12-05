@@ -85,7 +85,10 @@
       # what the account has, so one renamed where it's made is seen.
       sweeps = {
         observability = [ "spend-watch.service" ];
-        "work/cut" = [ "pi-sweep.service" ];
+        "work/cut" = [
+          "pi-sweep.service"
+          "pi-sweep-now.service"
+        ];
       };
       others = {
         hosted =
@@ -95,6 +98,7 @@
               "agents.service"
               "pi-restore-file.service"
               "pi-sweep.service"
+              "pi-sweep-now.service"
             ];
           }
           // lib.genAttrs (ofRealm "one") (_: [ "mycelium-one.service" ]);
@@ -102,6 +106,7 @@
           quest-workflow = [
             "pi-restore-file.service"
             "pi-sweep.service"
+            "pi-sweep-now.service"
           ];
         };
       };

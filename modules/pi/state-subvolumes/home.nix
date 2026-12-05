@@ -54,7 +54,8 @@ let
   # Units outside pi's hosts that write a folder, named only where the
   # account has them: a move named before a unit it hasn't is refused.
   present = lib.filter (unit: config.systemd.user.services ? ${lib.removeSuffix ".service" unit});
-  # The sweep removes ended sessions' trees and their records, and the
+  # The sweep, by its timer or by hand, removes ended sessions' trees
+  # and their records, and the
   # agents daemon and the shell's launcher watch orchestrators.json, a
   # watch an exchange of the folder under it would leave on the old one;
   # named, each holds the move back at a switch while it runs, as a
@@ -68,10 +69,14 @@ let
       "agents.service"
       "pi-restore-file.service"
       "pi-sweep.service"
+      "pi-sweep-now.service"
       "quickshell.service"
     ];
     observability = present [ "spend-watch.service" ];
-    "work/cut" = present [ "pi-sweep.service" ];
+    "work/cut" = present [
+      "pi-sweep.service"
+      "pi-sweep-now.service"
+    ];
   }
   # A realm other than the machine's own keeps its state under realms/,
   # as the harness names it only with a name of its own folder's letters,

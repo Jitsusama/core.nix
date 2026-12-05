@@ -120,7 +120,9 @@ the node take them up:
   seeks (the needs it has out and its next open item), what it offers and
   its reach (the machines and networks its cells are on). A sidequest
   becomes a hypha tied to the one it came up beside. A hypha takes new,
-  end once it has landed, and drop.
+  end once it has landed, and drop. `omni hypha` lists the hyphae the
+  node holds, shows one and starts one, and answers to quest too, since
+  the launcher and the quest tool still say quest.
 - **ramus**, replacing subquest: a branch, for a hypha that is part of
   another's work.
 - **rivus**: a channel drawn off a stream, for one reader's filtered view
@@ -230,7 +232,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | release | giving back a tree one holds | prune, reap | `work release`; `quest tree-release` |
 | tidy | reporting which trees on the machine are spent, removing nothing | | `work tidy` |
 | reclaim | taking back the trees nobody owns | | `work reclaim` |
-| tree sweep | the harness giving back ended sessions' spent trees, each quarter hour by a timer of its own, or by each pi host on its thread unless that timer's sweep finished in the last two hours and judged every provider the host has, so always on a Mac, which runs no timer | | `pi-sweep`, `jitsusama.pi.sweep` |
+| tree sweep | the harness giving back ended sessions' spent trees, each quarter hour by a timer of its own once 86 to 101 minutes past the last sweep, or past that rest by its second unit, pi-sweep-now, started by hand, once the machine has room, or by each pi host on its thread unless that timer's sweep finished in the last two hours and judged every provider the host has, so always on a Mac, which runs no timer | | `pi-sweep`, `pi-sweep-now`, `jitsusama.pi.sweep` |
 | scratch folder | a quest's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
