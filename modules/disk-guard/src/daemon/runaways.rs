@@ -88,12 +88,17 @@ pub(super) fn thaw(
             continue;
         }
         // Two silences in a step speak for the manager, so each writer
-        // after them is asked a minute on without waiting it out again.
-        // One alone may be a connection gone stale, which the next call
-        // makes afresh, or an error of its own unit's.
+        // after them is put off without waiting it out again. One alone
+        // may be a connection gone stale, which the next call makes
+        // afresh, or an error of its own unit's. Each put off is asked
+        // half a minute on, on its own, so two units that never answer
+        // can't hold it for good.
         if let [first, second, ..] = missed.as_slice() {
-            let why = format!("not asked, as {first} and {second} went unanswered");
+            let why = format!("put off, as {first} and {second} went unanswered");
             answered(memory, &frozen.unit, &Err(why), tick);
+            if let Some((at, _)) = memory.unanswered.get_mut(&frozen.unit) {
+                *at -= REFREEZE_AFTER / 2.0;
+            }
             still.push(frozen);
             continue;
         }
@@ -165,9 +170,9 @@ pub(super) fn thaw(
     memory.frozen = still;
 }
 
-/// Notes systemd's `answer` to whether `unit` is frozen: one unanswered is
-/// asked again a minute on and told of once for each reason, and one
-/// answered again, frozen or not, is told of too.
+/// Notes systemd's `answer` to whether `unit` is frozen, or why it wasn't
+/// asked: one unanswered is asked again a minute on and told of once for
+/// each reason, and one answered again, frozen or not, is told of too.
 fn answered(memory: &mut Memory, unit: &str, answer: &Result<bool, String>, tick: &Tick) {
     match answer {
         Err(why) => {

@@ -483,9 +483,10 @@ or launchd, and [`home.nix`][2] the account's.
   not stays frozen, room or not, told of once for each reason and
   asked again a minute on, as letting it go might leave it frozen for
   good. Once two go unanswered in a step, each writer after them is
-  told of and asked a minute on without waiting it out again; one
-  alone may be a connection gone stale, or an error of its own unit's,
-  so it holds back no other. One whose thaw is refused while systemd
+  told of and put off without waiting it out again, and asked half a
+  minute on, on its own, so two units that never answer can't hold it
+  for good; one alone may be a connection gone stale, or an error of
+  its own unit's, so it holds back no other. One whose thaw is refused while systemd
   calls it frozen is tried a step on, and after a second refusal a
   minute on, not at every step; one systemd no longer has, or calls
   running, is let go, though its thaw was refused.

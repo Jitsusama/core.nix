@@ -4718,8 +4718,14 @@ fn a_thaw_refused_of_a_writer_still_frozen_is_tried_a_minute_on() {
     assert_eq!(tries_by(ahead), 2, "tried again as the wall clock moved");
     let asks = manager.asked.lock().unwrap().len();
     assert_eq!(asks, 2, "asked after it between the tries");
-    refusing.store(false, relaxed);
+    // A minute from the second refusal, not the first; and one that lasts
+    // is tried once a minute for as long as it does.
+    assert_eq!(tries_by(resting(104.0)), 2, "tried before the minute");
     assert_eq!(tries_by(resting(105.0)), 3, "not tried a minute on");
+    assert_eq!(tries_by(resting(110.0)), 3, "tried again a step on");
+    assert_eq!(tries_by(resting(164.0)), 3, "tried again in the minute");
+    refusing.store(false, relaxed);
+    assert_eq!(tries_by(resting(165.0)), 4, "not tried a minute on again");
     let frozen = &home.memory()["frozen"];
     assert_eq!(frozen, &serde_json::json!([]), "kept once thawed: {frozen}");
 }
@@ -4768,31 +4774,40 @@ fn two_unanswered_asks_in_a_step_spare_the_writers_after_them_the_wait() {
         assert!(!thawed, "thawed past the silence");
         let frozen = &home.status()["frozen"];
         assert_eq!(frozen[2]["pid"], 900, "let go though unasked: {frozen}");
-        assert_eq!(asks_by(99.0), 2, "asked again within the minute");
-        assert_eq!(asks_by(100.0), 5, "not all asked a minute on");
+        assert_eq!(asks_by(69.0), 2, "asked again within the minute");
+        // The one put off is asked half a minute on, on its own.
+        assert_eq!(asks_by(70.0), 3, "not asked half a minute on");
+        assert_eq!(asks_by(100.0), 6, "not all asked a minute on");
     }
 }
 
 #[test]
-fn one_writer_never_answered_spares_none_after_it_its_thaw() {
+fn writers_never_answered_hold_none_after_them_for_good() {
     // An error that stays with one unit isn't the manager's, so it holds
-    // no other writer frozen on a disk with room.
-    let home = Home::new();
-    let manager = Manager::default();
-    let (mut guard, units) = three_frozen(&home, &manager, false);
-    manager.silent.lock().unwrap().insert(units[0].clone());
-    let refusing = &manager.thaw_fails;
-    let relaxed = std::sync::atomic::Ordering::Relaxed;
-    refusing.store(true, relaxed);
-    guard.step(&resting(40.0), &CALM).unwrap();
-    let asked = manager.asked.lock().unwrap().clone();
-    assert_eq!(asked, units, "left unasked after the silent one");
-    refusing.store(false, relaxed);
-    guard.step(&resting(45.0), &CALM).unwrap();
-    let frozen = &home.status()["frozen"];
-    let writers = frozen.as_array().unwrap();
-    let pids: Vec<_> = writers.iter().map(|writer| &writer["pid"]).collect();
-    assert_eq!(pids, [700], "not thawed after the silent one: {frozen}");
+    // no other writer frozen on a disk with room; two such put the rest
+    // off half a minute, and no longer.
+    for silent in [1, 2] {
+        let home = Home::new();
+        let manager = Manager::default();
+        let (mut guard, units) = three_frozen(&home, &manager, false);
+        let never_answering = &manager.silent;
+        let quiet = units[..silent].iter().cloned();
+        never_answering.lock().unwrap().extend(quiet);
+        let refusing = &manager.thaw_fails;
+        let relaxed = std::sync::atomic::Ordering::Relaxed;
+        refusing.store(true, relaxed);
+        guard.step(&resting(40.0), &CALM).unwrap();
+        let asked = manager.asked.lock().unwrap().clone();
+        let due = if silent == 1 { &units[..] } else { &units[..2] };
+        assert_eq!(asked, due, "asked past the silence, or short of it");
+        refusing.store(false, relaxed);
+        guard.step(&resting(70.0), &CALM).unwrap();
+        let frozen = &home.status()["frozen"];
+        let writers = frozen.as_array().unwrap();
+        let pids: Vec<_> = writers.iter().map(|writer| &writer["pid"]).collect();
+        let held = &[700, 800][..silent];
+        assert_eq!(pids, held, "not thawed after the silent: {frozen}");
+    }
 }
 
 #[test]

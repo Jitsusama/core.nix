@@ -65,11 +65,12 @@ pub struct Memory {
     /// taken as frozen.
     #[serde(default)]
     pub unfrozen: Vec<(u32, u64, f64)>,
-    /// The frozen writers systemd last didn't say were frozen or not, by
-    /// unit, with the monotonic time it was asked and why it went
-    /// unanswered: each is asked again a minute on, not at every step, and
-    /// told of once for each reason. Never saved, as a guard started asks
-    /// afresh.
+    /// The frozen writers systemd last didn't say were frozen or not, or
+    /// that weren't asked as two others went unanswered, by unit, with the
+    /// monotonic time it was asked (half a minute earlier for one not
+    /// asked) and why: each is asked again a minute on, not at every step,
+    /// and told of once for each reason. Never saved, as a guard started
+    /// asks afresh.
     #[serde(skip)]
     pub unanswered: std::collections::BTreeMap<String, (f64, String)>,
     /// The frozen writers whose thaw systemd refused while calling them
