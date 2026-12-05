@@ -9286,58 +9286,22 @@ mod tests {
     /// file and the Holds said of that quest earlier. Each is taken as it
     /// would have been in its turn, but nothing the Holds names is asked:
     /// the other end answers no ask of a quest it doesn't share, so each
-    /// would lapse and be waited on for as long as the link stood.
+    /// would lapse and be waited on for as long as the link stood. What
+    /// is asked of a quest still named stands, and so does every ask of
+    /// a quest the other end has yet to name.
     #[test]
     fn what_is_heard_of_a_quest_no_longer_named_lands_its_file_and_asks_nothing() {
+        // Sorted after QUEST, and named by skiff throughout.
+        let other = "QEST-20261026-IZH11J";
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        skiff.write("README.md", "# Shared\n");
-        skiff.write("attachments/old.md", "an old note\n");
-        share(&skiff, QUEST);
-        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
-        talk(&mut near, &mut far);
-        assert_eq!(
-            kestrel.read("attachments/old.md").as_deref(),
-            Some("an old note\n"),
-            "kestrel holds the quest as skiff does"
-        );
-
-        // Skiff's README changes, and kestrel asks for it: the file waits
-        // to go. Behind it skiff says a note is deleted and another
-        // written, and then stops sharing the quest.
-        skiff.write("README.md", "# Shared, and changed\n");
-        near.watch.hear_anything();
-        let mut wants = Vec::new();
-        for say in near.look().expect("skiff looks") {
-            wants.extend(far.hear(say).expect("kestrel hears"));
-        }
-        let mut earlier = Vec::new();
-        for want in wants {
-            earlier.extend(near.hear(want).expect("skiff hears"));
-        }
-        assert!(
-            matches!(earlier[..], [Say::File { .. }]),
-            "skiff sends the README: {earlier:?}"
-        );
-        let old = skiff.places.quests.join(QUEST).join("attachments/old.md");
-        fs::remove_file(old).expect("removed");
-        skiff.write("attachments/new.md", "a new note\n");
-        near.watch.hear_anything();
-        earlier.extend(near.look().expect("skiff looks again"));
-        assert!(
-            matches!(&earlier[..], [_, Say::Holds { files, .. }] if files.len() == 2),
-            "and says what it holds of the two notes: {earlier:?}"
-        );
-        skiff.places.ledgers().stop(QUEST).expect("stopped");
-        let shares = near.look().expect("skiff looks once more");
-        assert!(
-            matches!(&shares[..], [Say::Shares { quests, .. }] if quests.is_empty()),
-            "then that it shares nothing: {shares:?}"
-        );
+        let (mut near, mut far, earlier, shares) = said_ahead_of_a_stop(&skiff, &kestrel, other);
 
         // The Shares goes ahead of the two said before it.
-        for say in shares {
-            far.hear(say).expect("kestrel hears skiff share nothing");
+        let before = crate::lines::said().len();
+        for say in shares.clone() {
+            far.hear(say)
+                .expect("kestrel hears skiff share the other alone");
         }
         let holds = earlier[1].clone();
         let mut said = Vec::new();
@@ -9355,21 +9319,265 @@ mod tests {
             "and the deletion said before it is taken"
         );
         assert!(
-            asked(&said).is_empty(),
-            "the new note isn't asked: {said:?}"
+            said.iter().any(|say| matches!(
+                say,
+                Say::Holds { quest, files } if quest == QUEST
+                    && files
+                        .get("record/attachments/old.md")
+                        .is_some_and(|state| state.hash.is_none())
+            )),
+            "which skiff is told: {said:?}"
         );
-        assert_eq!(far.waiting(), 0, "nor waited on");
-        let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
-        assert!(asked(&later).is_empty(), "nor asked later: {later:?}");
-
-        // An end no Shares has reached asks of the same Holds as ever:
-        // only a Shares says which quests the other end names.
-        let mut unheard = kestrel.exchange(&skiff);
-        let said = unheard.hear(holds).expect("kestrel hears it alone");
+        assert!(
+            asked(&said).is_empty(),
+            "none of the new notes is asked: {said:?}"
+        );
         assert_eq!(
-            asked(&said),
-            [(QUEST, "record/attachments/new.md")],
-            "a Holds heard before any Shares is asked of"
+            far.waited_on(),
+            BTreeSet::from([(other, "record/README.md")]),
+            "nor waited on, while the ask of the quest still named stands"
+        );
+        let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            asked(&later).iter().all(|(quest, _)| *quest != QUEST),
+            "nor asked later: {later:?}"
+        );
+
+        // The log is told once what was let go, however often the quest
+        // is heard of after.
+        let again = far.hear(holds.clone()).expect("kestrel hears it again");
+        assert!(asked(&again).is_empty(), "nor asked as it is heard again");
+        let let_go: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("aren't asked"))
+            .cloned()
+            .collect();
+        assert!(
+            matches!(&let_go[..], [line] if line.contains("skiff")
+                && line.contains(QUEST)
+                && line.contains(&format!("{} files", ASKED_AT_ONCE + 1))),
+            "the log is told once how many files were let go: {let_go:?}"
+        );
+
+        yet_to_be_named_is_asked_of(&kestrel, &skiff, shares, holds);
+        named_again_is_asked_of(&skiff, &mut near, &mut far);
+    }
+
+    /// Skiff and kestrel sharing two quests, and what skiff says as it
+    /// stops sharing the first: both READMEs change and kestrel asks for
+    /// each, but skiff hears the first ask alone, so that file waits to
+    /// go and the ask of `other` is still out. Behind the file skiff says
+    /// a note is deleted and more written than are asked at once, and
+    /// then that it shares `other` alone. Returns each end of the link,
+    /// the file and the Holds said earlier, and the Shares said last.
+    fn said_ahead_of_a_stop(
+        skiff: &Machine,
+        kestrel: &Machine,
+        other: &str,
+    ) -> (Exchange, Exchange, Vec<Say>, Vec<Say>) {
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("attachments/old.md", "an old note\n");
+        share(skiff, QUEST);
+        put(
+            &skiff.places.quests,
+            &format!("{other}/README.md"),
+            "# Other\n",
+        );
+        share(skiff, other);
+        let (mut near, mut far) = (skiff.exchange(kestrel), kestrel.exchange(skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("attachments/old.md").as_deref(),
+            Some("an old note\n"),
+            "kestrel holds the quest as skiff does"
+        );
+
+        skiff.write("README.md", "# Shared, and changed\n");
+        put(
+            &skiff.places.quests,
+            &format!("{other}/README.md"),
+            "# Other, and changed\n",
+        );
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, "record/README.md"), (other, "record/README.md")],
+            "kestrel asks for both"
+        );
+        let mut earlier = Vec::new();
+        for want in wants {
+            if want.quest() == Some(QUEST) {
+                earlier.extend(near.hear(want).expect("skiff hears"));
+            }
+        }
+        assert!(
+            matches!(earlier[..], [Say::File { .. }]),
+            "skiff sends the README: {earlier:?}"
+        );
+        let old = skiff.places.quests.join(QUEST).join("attachments/old.md");
+        fs::remove_file(old).expect("removed");
+        for note in 0..=ASKED_AT_ONCE {
+            skiff.write(&format!("attachments/new-{note}.md"), "a new note\n");
+        }
+        near.watch.hear_anything();
+        earlier.extend(near.look().expect("skiff looks again"));
+        assert!(
+            matches!(&earlier[..], [_, Say::Holds { files, .. }] if files.len() == ASKED_AT_ONCE + 2),
+            "and says what it holds of the notes: {earlier:?}"
+        );
+        skiff.places.ledgers().stop(QUEST).expect("stopped");
+        let shares = near.look().expect("skiff looks once more");
+        assert!(
+            matches!(&shares[..], [Say::Shares { quests, .. }] if *quests == [other]),
+            "then that it shares the other quest alone: {shares:?}"
+        );
+        (near, far, earlier, shares)
+    }
+
+    /// An end no Shares has reached asks of `holds` as ever, and so does
+    /// one whose only Shares, `shares`, named another quest: an end holds
+    /// a quest it has just taken up before it next says what it shares.
+    fn yet_to_be_named_is_asked_of(
+        kestrel: &Machine,
+        skiff: &Machine,
+        shares: Vec<Say>,
+        holds: Say,
+    ) {
+        let mut unheard = kestrel.exchange(skiff);
+        let said = unheard.hear(holds.clone()).expect("kestrel hears it alone");
+        assert_eq!(
+            asked(&said).len(),
+            ASKED_AT_ONCE,
+            "a Holds heard before any Shares is asked of: {said:?}"
+        );
+        let mut unnamed = kestrel.exchange(skiff);
+        for say in shares {
+            unnamed
+                .hear(say)
+                .expect("kestrel hears the other quest named");
+        }
+        let said = unnamed.hear(holds).expect("kestrel hears it after");
+        assert_eq!(
+            asked(&said).len(),
+            ASKED_AT_ONCE,
+            "as is one of a quest no Shares has named yet: {said:?}"
+        );
+    }
+
+    /// Named again by skiff, the quest is asked of as ever.
+    fn named_again_is_asked_of(skiff: &Machine, near: &mut Exchange, far: &mut Exchange) {
+        skiff.places.ledgers().lift_stop(QUEST).expect("lifted");
+        share(skiff, QUEST);
+        near.watch.hear_anything();
+        let mut anew = Vec::new();
+        for say in near.look().expect("skiff looks, sharing it again") {
+            anew.extend(far.hear(say).expect("kestrel hears it shared again"));
+        }
+        assert_eq!(
+            asked(&anew)
+                .iter()
+                .filter(|(quest, _)| *quest == QUEST)
+                .count(),
+            ASKED_AT_ONCE,
+            "a quest named again is asked of: {anew:?}"
+        );
+    }
+
+    /// What skiff says it holds of the quest, a note deleted and one
+    /// written, said before it stops sharing the quest, and kestrel's
+    /// end of the link having heard the Shares that names it no longer.
+    fn stopped_ahead_of_its_holds(skiff: &Machine, kestrel: &Machine) -> (Exchange, Vec<Say>) {
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("attachments/old.md", "an old note\n");
+        share(skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(kestrel), kestrel.exchange(skiff));
+        talk(&mut near, &mut far);
+        let old = skiff.places.quests.join(QUEST).join("attachments/old.md");
+        fs::remove_file(old).expect("removed");
+        skiff.write("attachments/new.md", "a new note\n");
+        near.watch.hear_anything();
+        let holds = near.look().expect("skiff looks");
+        assert!(
+            matches!(&holds[..], [Say::Holds { files, .. }] if files.len() == 2),
+            "skiff says what it holds of the two notes: {holds:?}"
+        );
+        skiff.places.ledgers().stop(QUEST).expect("stopped");
+        for say in near.look().expect("skiff looks again") {
+            far.hear(say).expect("kestrel hears skiff share nothing");
+        }
+        (far, holds)
+    }
+
+    /// The late Holds of a quest the other end names no longer is no
+    /// word to take the quest up by. Where this end has stopped sharing
+    /// it too, the quest isn't shared here again as one of this end's
+    /// own, its record waiting to move aside for a copy never asked for.
+    #[test]
+    fn a_late_holds_of_a_quest_shared_at_neither_end_takes_nothing_up() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (mut far, holds) = stopped_ahead_of_its_holds(&skiff, &kestrel);
+        // Kestrel stops sharing it as a machine does, with no person's
+        // mark to refuse it by.
+        kestrel.places.ledgers().end(QUEST).expect("ended");
+
+        let mut said = Vec::new();
+        for say in holds {
+            said.extend(far.hear(say).expect("kestrel hears what was said earlier"));
+        }
+        assert!(said.is_empty(), "nothing is said back: {said:?}");
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "the quest isn't shared here again"
+        );
+        assert_eq!(
+            kestrel.read("attachments/old.md").as_deref(),
+            Some("an old note\n"),
+            "and its files are let be"
+        );
+        assert_eq!(far.waiting(), 0, "nor is any waited on");
+    }
+
+    /// A late Holds that can't be taken is said to the log as lost, not
+    /// as tried again: the quest is named no longer, so nothing is kept
+    /// of it for a retry and none is made.
+    #[test]
+    fn a_late_holds_that_cant_be_taken_is_said_and_never_tried_again() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let (mut far, holds) = stopped_ahead_of_its_holds(&skiff, &kestrel);
+        // A folder in the deleted note's place can't be read as a file.
+        let note = kestrel.places.quests.join(QUEST).join("attachments/old.md");
+        fs::remove_file(&note).expect("removed");
+        fs::create_dir(&note).expect("made");
+
+        let before = crate::lines::said().len();
+        let mut said = Vec::new();
+        for say in holds {
+            said.extend(far.hear(say).expect("kestrel hears what was said earlier"));
+        }
+        assert!(asked(&said).is_empty(), "nothing is asked: {said:?}");
+        assert!(
+            !far.refused.contains(QUEST) && far.refused_holds.is_empty(),
+            "nothing is kept to take up again"
+        );
+        assert_eq!(far.waiting(), 0, "nor is any waited on");
+        let lines = crate::lines::said()[before..].to_vec();
+        let lost: Vec<&String> = lines
+            .iter()
+            .filter(|line| line.contains("isn't taken"))
+            .collect();
+        assert!(
+            matches!(&lost[..], [line] if line.contains("skiff") && line.contains(QUEST)),
+            "the log says what skiff held isn't taken: {lines:?}"
+        );
+        assert!(
+            lines.iter().all(|line| !line.contains("tried again")),
+            "and promises no retry: {lines:?}"
         );
     }
 
