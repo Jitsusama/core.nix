@@ -601,16 +601,22 @@ same code, each line a JSON value:
    `stewardedBy`.
    Every other goes as a stub of who it is, keeping only `session`,
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
-   `driven`, `fence`, `wake`, `state`, `busy`, `since`, `at`, `title`,
+   `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
    `orchestrates`, `joined`, `cwd` and `signsSince`: what mesh and
    need routing, pivots, hubs from use, the node's hubs, carries,
-   placement, wakes and a start bringing it back read, and who it
+   wakes and a start bringing it back read, and who it
    is. A session a worker's session comes to want goes whole at its
    next pace. Both cuts are the
    sender's alone, so a worker of any build takes them, and they save
    bandwidth rather than keep anything from a worker, which says its
-   own sessions' groups.
+   own sessions' groups. One thing is kept from it: neither form
+   says the session's `fence` to a machine linked as a worker, by
+   its way in, since a worker is lent, nothing on one decides by
+   another machine's fence, and which sessions here run unfenced
+   says where a word of its own would land hardest. A fence that
+   moves alone so sends a worker nothing; a lasting machine is told
+   it as it moves.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by"}}`: `set` holds each field at the top of its body that
@@ -1439,7 +1445,8 @@ Three seams shape a link:
   machine linked as a worker, by its way in, is told no `fence` of a
   session living through another link: it is lent, and the field
   told it only which lanes of other machines run unfenced. This
-  node's own sessions still go to it with theirs. It
+  node's own sessions go to it without theirs too, whole or cut
+  to who they are. It
   says no `at`, and one told with it is kept without: a stub that
   said an address and the time it was written would read, at the node
   it lands on, as a session of the machine that relayed it, and each
