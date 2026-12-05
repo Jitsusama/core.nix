@@ -361,7 +361,8 @@ fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
     let by_now = |at: Option<i64>| at.map(|at| at.min(now));
     kept.left = by_now(kept.left).max(read.left);
     kept.away = by_now(kept.away).max(read.away);
-    let since = *kept.since.insert(by_now(kept.since).unwrap_or(now));
+    // REDMUT
+    let since = *kept.since.get_or_insert(now);
     let ago = |at: i64| span(now.saturating_sub(at));
     let through = sends(text, now);
     if through.through > 0 {
