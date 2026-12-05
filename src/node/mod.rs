@@ -12099,6 +12099,18 @@ impl<S: Store> Shared<S> {
         if asked.command.is_empty() {
             return Err("nothing to start: name a program".to_owned());
         }
+        // Cores are read of the runs a queue says it has in hand, a
+        // record a session writes, which may move a run and never where
+        // a session starts.
+        let work = &asked.work;
+        let mut named = work.needs.iter().chain(&work.prefers);
+        if named.any(|need| matches!(need, Need::Cores(_))) {
+            return Err(
+                "cores are a run's need, read of what a machine's queue says it has in hand: a \
+                 start names none"
+                    .to_owned(),
+            );
+        }
         let asked = self.brought_back_declaring(asked);
         let (by, _, charged) = self.judged_declaring(asked.work.fence).await?;
         self.counted((by, charged), asked, waits, Whither::Placed, None)

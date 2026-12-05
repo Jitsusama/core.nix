@@ -18,8 +18,9 @@
 //! it has in hand are passed on, beside the room its kernel feels. Its
 //! memory free, its pressure and the limits it says it is past are never
 //! read, and nothing that places a session or eases a machine reads the
-//! runs in hand, so a file a session can write changes neither where
-//! work is placed by room nor what a node eases its machine by.
+//! runs in hand (a run's need of cores reads them; no start does), so a
+//! file a session can write changes neither where work is placed by room
+//! nor what a node eases its machine by.
 //!
 //! The runs in hand ([`InHand`]) are the harness's own count of what the
 //! machine carries and is asked to, said as written for whatever sends a
@@ -121,7 +122,8 @@ pub struct Room {
 /// The heavy runs a queue has in hand, as its harness's record says
 /// them: what the machine carries and is asked to, which what it would
 /// start now doesn't say. A harness's own count, passed on as it is
-/// said and judged by nothing here.
+/// said and judged by nothing here: a run's need of cores reads it
+/// where the run is placed, and no start does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InHand {
     /// The heavy runs running now, of every kind.

@@ -249,8 +249,9 @@ pub enum Need {
     /// the heavy runs its queue has in hand ([`crate::room::InHand`]) nor
     /// busy now ([`cores_free`]). Unknown of a machine whose room says no
     /// runs in hand, so needed it keeps a run off such a machine, and
-    /// preferred it sends a run first to one known to have them. Never
-    /// none: work that takes no core names no need of them.
+    /// preferred it sends a run first to one known to have them. Unknown
+    /// of every machine not yet made, so none is made for it. Never none:
+    /// work that takes no core names no need of them.
     Cores(std::num::NonZeroU32),
 }
 
@@ -328,6 +329,7 @@ impl fmt::Display for Need {
             Need::Tool(tool) => write!(f, "tool {tool}"),
             Need::Cloud => write!(f, "a cloud machine"),
             Need::Trees => write!(f, "a machine cutting trees"),
+            Need::Cores(asked) if asked.get() == 1 => write!(f, "1 core free"),
             Need::Cores(asked) => write!(f, "{asked} cores free"),
         }
     }
@@ -1630,16 +1632,17 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         Need::System(system) => shape.system.as_ref().map(|its| its == system),
         Need::Arch(arch) => shape.arch.as_ref().map(|its| its == arch),
         Need::Reach(network) => reaches(shape.declared.as_ref(), &BTreeMap::new(), network),
-        // What a machine not yet made would carry isn't offered yet.
-        Need::Accelerator(_) | Need::Tool(_) => None,
+        // What a machine not yet made would carry isn't offered yet. Nor
+        // are cores free: one just made says no runs in hand, so the work
+        // placed again on it would find them unknown, and none is made
+        // for a need it couldn't then be shown to meet.
+        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) => None,
         // Whatever a provider makes is in the cloud.
         Need::Cloud => Some(true),
         Need::Trees => shape
             .declared
             .as_ref()
             .map(|declared| declared.trees.is_some()),
-        // A machine not yet made has every core it would have free.
-        Need::Cores(asked) => shape.cores.map(|cores| asked.get() <= cores),
     };
     for need in &work.needs {
         match promised(need) {
@@ -1989,7 +1992,14 @@ fn judge(
             hard.push(Because::LeavesFirst(leaves));
         }
     }
+    let away = machine.state != Readiness::Ready;
     for need in &work.needs {
+        // A machine away is missed for that alone: what its room last
+        // said of its cores says nothing of them once it is back, and a
+        // second miss would keep work that may wait from waiting for it.
+        if away && matches!(need, Need::Cores(_)) {
+            continue;
+        }
         match is(machine, need, now) {
             Some(true) => {}
             Some(false) => hard.push(Because::Lacks(need.clone())),
@@ -2084,28 +2094,59 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
 }
 
 /// Whether `machine` has `asked` of its cores free as of `now`, or
-/// unknown: where it doesn't say how many cores it has, or its room,
-/// said within [`ROOM_HEARD_WITHIN`], says no heavy runs in hand.
+/// unknown: where it says neither the cores work there may use nor
+/// those it has, where its room, said within [`ROOM_HEARD_WITHIN`],
+/// says no heavy runs in hand, or where some of those runs said no
+/// cores and nothing covers them.
 ///
-/// Taken are the greater of the cores its runs in hand said, running and
-/// waiting, and the cores busy now, never their sum: a run in hand isn't
-/// counted twice, while work nobody said still counts. That is the rule
-/// by which a machine's own queue turns a run away, with the share of
-/// its cores busy where the queue reads its load, so a run sent by this
-/// is seldom turned away there, and the queue's word is still the last.
-/// A busy share unsaid, or that is no number, counts for nothing.
+/// Its cores are those it declares work may use, as [`headroom`] counts
+/// them, else those it shows. Taken are the greater of the cores its
+/// runs in hand said, running and waiting, and the cores busy now
+/// ([`busy_cores`]), never their sum: a run in hand isn't counted twice,
+/// while work nobody said still counts. That is the rule by which a
+/// machine's own queue turns a run away, with the cores busy where the
+/// queue reads its load, each counted whole, so a run sent by this is
+/// seldom turned away there, and the queue's word is still the last.
+///
+/// A run running that said no cores is covered by the cores busy, which
+/// count what it takes, and is unknown where they are unsaid. A run
+/// waiting uses nothing yet, so one that said none, or whose cores its
+/// harness doesn't say, is covered by nothing.
 fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<bool> {
-    let cores = machine.cpu.cores?;
+    let declared = machine.declared.as_ref().and_then(|said| said.cores);
+    let cores = declared.or(machine.cpu.cores)?;
     let in_hand = machine
         .room
         .as_ref()?
         .in_hand
         .filter(|_| heard(machine, now))?;
-    let waiting = in_hand.waiting_cores.map_or(0, |cores| cores.said);
+    let waiting = match in_hand.waiting_cores {
+        Some(waiting) if waiting.unsaid == 0 => waiting.said,
+        None if in_hand.waiting == 0 => 0,
+        _ => return None,
+    };
+    let busy = busy_cores(machine, now);
+    if in_hand.cores.unsaid > 0 && busy.is_none() {
+        return None;
+    }
     let said = f64::from(in_hand.cores.said) + f64::from(waiting);
-    let busy = machine.cpu.busy.unwrap_or(0.0) * f64::from(cores);
-    // A share that is no number is the lesser of any two.
-    Some(said.max(busy) + f64::from(asked) <= f64::from(cores))
+    let taken = said.max(busy.unwrap_or(0.0));
+    Some(taken + f64::from(asked) <= f64::from(cores))
+}
+
+/// How many of `machine`'s cores are busy as of `now`, counted whole as
+/// a queue counts its load, so part of a busy core takes none: the share
+/// busy of those it shows. None where it says no share, or one that is
+/// no number, where it shows no cores, or where it was measured longer
+/// ago than a room is heard within ([`ROOM_HEARD_WITHIN`]), either way;
+/// facts that don't say when they were measured are taken as of now.
+fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
+    let measured = machine.measured_at.parse::<jiff::Timestamp>();
+    if measured.is_ok_and(|at| now.duration_since(at).abs() > ROOM_HEARD_WITHIN) {
+        return None;
+    }
+    let busy = machine.cpu.busy.filter(|busy| busy.is_finite())?;
+    Some((busy * f64::from(machine.cpu.cores?)).floor())
 }
 
 /// Whether a machine `declared` so reaches `network`: always, as its

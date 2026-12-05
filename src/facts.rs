@@ -693,8 +693,9 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// neither a stale one nor one that can't be looked for says no room
 /// any longer. The told record is a session's word rather than the
 /// node's own: it says only what its queue would start now and the
-/// heavy runs it has in hand, which nothing places or eases by, and
-/// nothing where nobody keeps it or it can't be read
+/// heavy runs it has in hand, which nothing places or eases by (a run's
+/// need of cores reads them; no start does), and nothing where nobody
+/// keeps it or it can't be read
 /// ([`Sources::told_fault`]),
 /// while the memory free, the pressure and the limits it is past stay
 /// its kernel's, so no session's file makes a room look empty or full to
