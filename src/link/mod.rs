@@ -3070,7 +3070,11 @@ impl<S: Store> End<S> {
     /// machine already holds isn't written over, and is said only where
     /// its words differ from what is held, since the worker's own words
     /// again write over nothing, as when it says again over a new link
-    /// one that waited here and was taken since; nothing that steers this
+    /// one that waited here and was taken since. The words are the same
+    /// where what the store reads back equals the whole message as this
+    /// machine would keep it, labelled the worker's, so no words another
+    /// said go unsaid; were the store to read a number back changed, the
+    /// two would differ and the older line be said. Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -3331,8 +3335,15 @@ impl<S: Store> End<S> {
                     self.take_message(&id, body, writing).await?;
                 }
                 Some(Untaken::Waits) => self.wait_on(came, id, body),
-                // Taken already as it was said again, so it waits no more.
-                Some(Untaken::Held) => {}
+                // This machine came to hold its words as it waited, as
+                // when it was said again and taken while a reading failed:
+                // said, since each that waited says how its wait ended.
+                Some(Untaken::Held) => said!(
+                    "{} said {id}, which waited {} ms for its sender's presence and is \
+                     held already in these words, so it waits no more",
+                    self.other,
+                    now.saturating_duration_since(came).as_millis()
+                ),
                 Some(Untaken::Dropped(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
@@ -6728,8 +6739,9 @@ enum Refused {
     Answered(Box<Frame>),
     /// Anything else, let go and said here.
     Dropped(String),
-    /// A presence let go that was said to be as it first was, so
-    /// saying it again fills no log.
+    /// A presence let go that was said to be as it first was, or a
+    /// message this machine holds already in the words said, so saying
+    /// it again fills no log.
     Unsaid,
     /// A presence that can't be judged yet, kept among the unkept to be
     /// judged again, and said here.
@@ -6748,13 +6760,13 @@ enum Refused {
 }
 
 /// Why a worker's message isn't taken as it is judged: the three ways
-/// one is refused, so what judges one again says each and can meet no
-/// other.
+/// one is refused, so what judges one again answers each and can meet
+/// no other.
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
-    /// Let go unsaid: this machine holds it already, in these words as
-    /// the worker's.
+    /// Let go: this machine holds it already, in these words as the
+    /// worker's. Unsaid as it comes, and said of one that waited.
     Held,
     /// Its sender holds no presence through the worker now, so it waits
     /// for one ([`waiting`]).
