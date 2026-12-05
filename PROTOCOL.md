@@ -4177,7 +4177,13 @@ in the cloud costs money too and is never let go, so it is never
 filled, and a node whose `agent-rooms` names none fills nothing. A run
 (`"Run"`) fills nothing either and goes among those with the most: no
 start is kept for a run, so nothing would move a burst of them on from
-the tightest room, and its decision's weights say no `keeps`. A node
+the tightest room, and its decision's weights say no `keeps`. A
+`"Place"` is weighed as a start is, as it is refused a full machine as
+one is, so among rooms being filled it may name a tighter room than the
+run of that work goes to. A `"PlaceToStart"` answered with another
+machine counts nothing until its `"Start"` arrives, so asks answered
+before the first of their starts arrives are all told the same room,
+past the four. A node
 places by the weights it was built with; going back to the machine
 with the most room is a change to them. Headroom is one sum, its weights
 named in `src/placement.rs` to be tuned:
