@@ -15,7 +15,12 @@
 #
 # `mycelium send` ends well whatever the node answers, and prints the
 # answer: only one saying the message was sent counts, so an hour the
-# node refused or failed ends here as a failure with that answer.
+# node refused or failed ends here as a failure with that answer. It
+# prints one answer however many groups it names, since it asks the node
+# once.
+#
+# Asked with fewer words than its usage it ends 64 and reads nothing: a
+# name with no group would be sent to nobody and count as told.
 #
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
@@ -42,6 +47,7 @@ EXIT
   0     the line was sent
   1     nothing was sent: the hour said no one line, or
         the node didn't send it
+  64    asked wrongly: fewer words than its usage
   else  mycelium's own code, where it couldn't read the hour
 EOF
 	exit 0
@@ -49,6 +55,11 @@ EOF
 *) ;;
 esac
 
+if (($# < 4)); then
+	echo "tells-paid: asked with $# words, fewer than its usage:" \
+		"mycelium-tells-paid MYCELIUM REALM FROM GROUP..." >&2
+	exit 64
+fi
 mycelium=$1 realm=$2 from=$3
 shift 3
 said=$("$mycelium" --realm "$realm" balance --hours 1)
