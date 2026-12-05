@@ -420,15 +420,28 @@ same code, each line a JSON value:
    before the next `Share` or `HandedOver`, only the newest, since each
    says the machine whole. It takes every other frame in the order it
    came, but that one waiting only behind `Share` and `Machine` frames
-   goes ahead of them where it is a `Message`, `Presence`, `Patch`,
-   `Ended`, `Replies`, `Ran`, `Taken`, `Lent` or `Started`: what the sending end
-   says of its sessions and its answers, none of which a share or facts
-   before it wait for. Shares and `Machine` frames keep their order
-   between them, since what a machine declares decides which shares
-   are heard. Every other frame keeps its place behind both: an ask,
-   since a carried start must find the shares said before it;
-   `HandedOver`, since it lets the machine go once those shares are;
-   and a line that isn't a frame, so a link ends where it broke. Between
+   goes ahead of them where it reads nothing a share brings. That is a
+   `Message`, `Presence`, `Patch`, `Ended`, `Replies`, `Ran`, `Taken`,
+   `Lent` or `Started`, which are what the sending end says of its
+   sessions and its answers; a `Follow` or a `Carries`; and what it
+   asks, but for a `Start` and a `Carry`: a `Steer`, an `Update`, a
+   `Take`, an `End`, a `Hands`, and a `Run` or a `Lend` with the
+   `Unrun` or `Unlend` that stops one. Until 5 December 2026 every ask
+   kept its place, so a steer waited behind each share said before it,
+   and each is an act on the disk. A `Run` naming a quest still waits
+   for a `Holds` of that quest among the shares before it, unless a
+   file of the quest's comes before that `Holds`, as the sending end
+   has it wait (see `Want`), and goes ahead once that `Holds` is
+   heard. Shares and `Machine` frames keep their order between them,
+   since what a machine declares decides which shares are heard. What
+   keeps its place behind both is a `Start`, since a carried start
+   must find the shares said before it; a `Carry`, which hands a quest
+   on as the end that hears it then holds it; `HandedOver`, since it
+   lets the machine go once those shares are; a `Have`; and a line
+   that isn't a frame, so a link ends where it broke. Only the first
+   frame that is neither a `Share` nor a `Machine` is ever taken
+   ahead, so those are heard in the order they were said, a `Steer`
+   after the `Start` of the session it is to. Between
    two ends that both say `facts`, an end that has heard nothing at all
    for three minutes by the wall clock ends the link, so one left from
    before its machine slept gives way to its dialler's new one. Any end
@@ -1150,10 +1163,12 @@ hearing the other end is said at the next look:
   bytes said before it go with it at once, and count against the files
   after. A `Carry` sends only its own quest's shares so, with any
   `Shares`, and goes ahead of the other quests'. Whatever else it asks,
-  a `Run` or a `Lend` and what stops one, a `Steer`, an `Update`, a
-  `Take`, an `End` or a `Hands`, needs no file to be there: it goes
-  ahead of the shares not yet gone and sends none with it, behind only
-  an ask kept before it. An `Update` and a `Take` are among these
+  a `Run` or a `Lend` and the `Unrun` or `Unlend` that stops one, a
+  `Steer`, an `Update`, a `Take`, an `End` or a `Hands`, needs no file
+  to be there: it goes ahead of the shares not yet gone and sends none
+  with it, behind only an ask kept before it, and the end that hears
+  it takes it ahead of the shares it has still to take (see
+  `Machine`). An `Update` and a `Take` are among these
   because the other end serves each from what its own store fetches,
   so nothing said before one on this link is needed for it. A `Run`
   naming a quest needs that quest's `Holds` heard, since the other end

@@ -699,15 +699,16 @@ async fn pull(
 
 /// The next of the frames `queued`, in the order they came, but for two
 /// things. A frame that waits only behind shares and facts goes ahead of
-/// them, if it [`jumps_shares`]: each share is an act on the disk, which
+/// them, if it is [`heard_ahead`]: each share is an act on the disk, which
 /// took seconds apiece on a machine at load 247 on 2026-11-26, and a
 /// cloud machine pulling scratch said hundreds, so a start's answer and
 /// the machine's sessions waited behind them for many minutes, and the
 /// starts there were given up on although they ran. Facts are passed
 /// too, since the other end says them every minute, so an answer would
 /// otherwise wait behind every share said before the latest. Shares and
-/// facts keep their order between them, and every other frame its place
-/// behind them. And where
+/// facts keep their order between them, and what is not heard ahead its
+/// place behind them; only the first frame that is neither is looked
+/// at, so those keep the order they were said in too. And where
 /// facts are taken, the newest waiting before the next share or
 /// handover are taken in their place and the older left out: facts are
 /// said whole every time, so a link whose node fell behind, as one did
@@ -721,7 +722,7 @@ fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
         .iter()
         .position(|frame| !matches!(frame, Ok(Frame::Share(_) | Frame::Machine(_))));
     let at = match unshared {
-        Some(at) if queued[at].as_ref().is_ok_and(jumps_shares) => at,
+        Some(at) if heard_ahead(queued, at) => at,
         _ => 0,
     };
     let next = queued.remove(at)?;
@@ -751,15 +752,78 @@ fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
     Some(next)
 }
 
-/// Whether `frame` may go ahead of the shares and facts it came behind:
-/// what the other end says of its sessions, and its answers to what this
-/// end asked, none of which a share or the facts said before can be
-/// waiting for. A message may land before a quest file said ahead of
-/// it, which a reader takes as written apart in time, as it is. A new
-/// ask keeps its place, since a carried session's start must find the
-/// shares said before it written, and so does a handover, said once its
-/// shares are, and a frame that couldn't be read, so a link ends where
-/// it broke.
+/// Whether the frame at `at` of `queued`, the first that is neither a
+/// share nor facts, is heard ahead of the shares and facts before it:
+/// whatever reads nothing a share brings. Every frame is named, so one
+/// added later is weighed here.
+///
+/// What the other end says of its sessions and its answers go ahead
+/// ([`jumps_shares`]), and so does what it asks, but for a start and a
+/// carry. Until 5 December 2026 every ask kept its place, so a steer
+/// the person typed to a session on a machine taking a quest's scratch
+/// waited behind every share said before it. The other end sends its
+/// asks by the same rule ([`outbox`]): a steer, an end, an update or a
+/// take, a lend and what a machine hands another, and what stops a run
+/// or a lend find nothing in a share, nor do the talks it follows and
+/// the carries it tells of.
+///
+/// A run naming a quest reads one thing: this end takes the quest only
+/// for a machine it has heard holds it. So it waits while a word of
+/// what the other end holds of its quest is among the shares before
+/// it, with no file of that quest before that word, as the other end
+/// has it wait there ([`outbox::first_held`]), and goes ahead once
+/// that word is heard.
+///
+/// A start keeps its place, since a carried session's start must find
+/// the shares said before it written, and a carry, which hands a quest
+/// on as this end then holds it; so does a handover, said once its
+/// shares are, the word of what the other end has, and a frame that
+/// couldn't be read, so a link ends where it broke.
+fn heard_ahead(queued: &VecDeque<io::Result<Frame>>, at: usize) -> bool {
+    let Some(Ok(frame)) = queued.get(at) else {
+        return false;
+    };
+    match frame {
+        Frame::Message { .. }
+        | Frame::Presence { .. }
+        | Frame::Patch { .. }
+        | Frame::Ended { .. }
+        | Frame::Replies(_)
+        | Frame::Ran { .. }
+        | Frame::Taken { .. }
+        | Frame::Lent { .. }
+        | Frame::Started { .. }
+        | Frame::Steer { .. }
+        | Frame::Update { .. }
+        | Frame::Take { .. }
+        | Frame::End { .. }
+        | Frame::Unrun { .. }
+        | Frame::Lend { .. }
+        | Frame::Unlend { .. }
+        | Frame::Hands(_)
+        | Frame::Follow { .. }
+        | Frame::Carries { .. } => true,
+        Frame::Run { run, .. } => run.quest.as_deref().is_none_or(|quest| {
+            let before = queued.range(..at).filter_map(|said| said.as_ref().ok());
+            outbox::first_held(before, quest).is_none()
+        }),
+        Frame::Hello(_)
+        | Frame::Have { .. }
+        | Frame::Share(_)
+        | Frame::Machine(_)
+        | Frame::Start { .. }
+        | Frame::Carry { .. }
+        | Frame::HandedOver => false,
+    }
+}
+
+/// Whether `frame` is what an end says of its sessions or its answer to
+/// what the other end asked, none of which a share or the facts said
+/// before can be waiting for: as it is said it is sent at once, never
+/// kept behind the shares that wait ([`End::say`]), and as it is heard
+/// it goes ahead of those before it ([`heard_ahead`]). A message may
+/// land before a quest file said ahead of it, which a reader takes as
+/// written apart in time, as it is.
 const fn jumps_shares(frame: &Frame) -> bool {
     matches!(
         frame,
@@ -2752,8 +2816,8 @@ impl<S: Store> End<S> {
     /// file, and goes ahead of the shares that wait, behind only the
     /// asks said before it ([`outbox`]); a run follows the first word
     /// of what this end holds of its quest, where that still waits.
-    /// What may go ahead of shares as it is heard ([`jumps_shares`])
-    /// is sent, not said.
+    /// What this end says of its sessions, and its answers
+    /// ([`jumps_shares`]), are sent, not said.
     async fn say(
         &mut self,
         frame: Frame,
