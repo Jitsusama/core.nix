@@ -250,7 +250,8 @@ mod tests {
         // manager's silence.
         let mut memory = Memory::default();
         memory.put_off.insert(UNIT.to_owned(), PutOff::Owed(10.0));
-        let alone = turn_for(&mut memory, UNIT, &mut silences(1, &[]), &at(70.0));
+        let mut one = silences(1, &LONGER);
+        let alone = turn_for(&mut memory, UNIT, &mut one, &at(70.0));
         assert_eq!(alone, Turn::Owed, "put off behind one silence");
         memory.put_off.insert(UNIT.to_owned(), PutOff::Owed(10.0));
         let mut answered = silences(2, &[]);
