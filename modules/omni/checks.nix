@@ -29,11 +29,13 @@ let
     lib.concatStringsSep " " (
       lib.take (lib.lists.findFirstIndex (lib.hasPrefix "-") (lib.length words) words) words
     );
-  # A line of the check's script for each: the command it means, then its
-  # words as omni hands them over.
-  asks = lib.concatMapStrings (
-    words: "ask ${lib.escapeShellArgs ([ (commandOf words) ] ++ lib.tail words)}\n"
-  ) myceliumRuns;
+  # A line for each, its fields parted by tabs: the command it means, then
+  # its words as omni hands them over.
+  asks = pkgs.writeText "omni-mycelium-routes" (
+    lib.concatMapStrings (
+      words: lib.concatStringsSep "\t" ([ (commandOf words) ] ++ lib.tail words) + "\n"
+    ) myceliumRuns
+  );
   locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
@@ -50,38 +52,7 @@ in
   omni-runs-only-what-mycelium-takes =
     pkgs.runCommandLocal "omni-runs-only-what-mycelium-takes" { }
       ''
-        export HOME=$TMPDIR
-        asked=0
-        failed=
-        ask() {
-          command=$1
-          shift
-          asked=$((asked + 1))
-          if ! timeout 30 ${locked}/bin/mycelium "$@" --help < /dev/null > help 2> refusal; then
-            echo "omni's table runs '$command', which the mycelium core locks refuses:"
-            cat refusal
-            failed=1
-            return
-          fi
-          usage=$(sed -n '/^ *Usage: */{s///p;q}' help)
-          case $usage in
-            "$command" | "$command "[[\<-]*) ;;
-            *)
-              echo "omni's table runs '$command', which the mycelium core locks reads as: $usage"
-              failed=1
-              ;;
-          esac
-        }
-        ${asks}
-        if [ "$asked" -eq 0 ]; then
-          echo "omni's table runs no mycelium command, so nothing was asked."
-          exit 1
-        fi
-        if [ -n "$failed" ]; then
-          echo "Move core's mycelium lock to one that takes each, or change the route in"
-          echo "modules/omni/routes.json in the change that moves the lock."
-          exit 1
-        fi
+        bash ${./runs-what-mycelium-takes.sh} ${locked}/bin/mycelium ${asks}
         touch $out
       '';
 
