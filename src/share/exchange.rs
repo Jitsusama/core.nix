@@ -440,7 +440,8 @@ impl Places {
             // all the same, so a machine sharing it can bring it here:
             // no other command lifts one.
             let lifted = if ledgers.unshared(quest) {
-                ledgers.share_anew(quest)?;
+                ledgers.kept_by_stop(quest)?;
+                ledgers.lift_stop(quest)?;
                 "; a person's stop of it here is lifted, so a machine sharing it brings what \
                  it says it holds of it"
             } else {
@@ -466,8 +467,13 @@ impl Places {
             // It starts again from the ledger the stop kept, less what
             // was taken away here since, but its README from what its
             // share last stopped at: shared since as a quest above, its
-            // README moved on past what the mark holds.
-            let kept = ledgers.share_anew(quest)?;
+            // README moved on past what the mark holds. The mark is
+            // lifted only once that ledger is kept, under the same hold:
+            // a keep that fails leaves the mark and what it holds, and
+            // one cut short between the two leaves both, which a link's
+            // next look ends as a stop cut short, the mark holding the
+            // ledger from then.
+            let kept = ledgers.kept_by_stop(quest)?;
             ledgers.start_from_stopped(quest, &mut held.ledger, self.has_readme(quest));
             if let Some(kept) = kept {
                 let was = self.quest(quest, &kept);
@@ -478,7 +484,8 @@ impl Places {
                 held.ledger.resume(kept, here);
             }
             held.ledger.above = false;
-            held.keep()?;
+            held.keep_anew()?;
+            ledgers.lift_stop(quest)?;
         }
         let handover = (self.scratch.join(quest).join(HANDOVER).is_dir()
             && !scratch.iter().any(|folder| folder == HANDOVER))
@@ -3990,9 +3997,10 @@ impl Exchange {
             return Ok(false);
         }
         // One shared here while this waited for its ledger, as a share
-        // by name holds it from the lift of a person's stop until the
-        // ledger it starts from is kept, is that share's: taken up over
-        // it, this machine's record would wait to move aside.
+        // by name holds it from before the ledger it starts from is
+        // kept until a person's stop is lifted after, is that share's:
+        // taken up over it, this machine's record would wait to move
+        // aside.
         if ledgers.shares(id) {
             return Ok(true);
         }
@@ -13561,6 +13569,66 @@ mod tests {
             ),
             (Some("# Shared\n"), Some("# Shared\n")),
             "it is deleted nowhere, and comes back"
+        );
+    }
+
+    // Left by the change that had the mark hold the ledger: a share by
+    // name took the mark of a person's stop away before the ledger
+    // started from it was kept, so a keep that failed left neither, and
+    // the next share by name began every file at nothing: one changed
+    // here while the quest was unshared could be written over by
+    // another machine's older copy.
+    #[test]
+    fn a_share_by_name_whose_ledger_cant_be_kept_leaves_the_stops_mark() {
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Shared\n");
+        share(&kestrel, QUEST);
+        let ledgers = kestrel.places.ledgers();
+        ledgers.stop(QUEST).expect("its share stopped");
+        let shared = kestrel.places.state.join("shared");
+        let mark = shared.join(format!("{QUEST}.unshared"));
+        let held = fs::read(&mark).expect("the mark holds the ledger");
+        assert!(!held.is_empty(), "as it stood");
+        // Where a ledger is written aside before its rename: a folder
+        // there fails the keep, whoever runs the test.
+        let aside = shared.join(format!("{QUEST}.json.mycelium.tmp"));
+        fs::create_dir(&aside).expect("in the way");
+
+        let refused = kestrel.places.offer(QUEST, &[]);
+        refused.expect_err("the ledger can't be kept");
+        assert!(!ledgers.shares(QUEST), "nothing is shared");
+        assert_eq!(
+            fs::read(&mark).ok(),
+            Some(held),
+            "the mark stays, holding what it held"
+        );
+
+        fs::remove_dir(&aside).expect("out of the way");
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        assert!(ledgers.shares(QUEST), "shared");
+        assert!(!ledgers.unshared(QUEST), "and the mark is lifted");
+    }
+
+    // Left by the same change: a mark that can't be read refused the
+    // share with the disk's words alone, naming neither the quest nor
+    // the mark, so the person couldn't tell what to mend.
+    #[test]
+    fn a_share_refused_for_a_mark_it_cant_read_names_the_mark() {
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Shared\n");
+        let shared = kestrel.places.state.join("shared");
+        // A folder where the mark is can be read by no one as a file.
+        let mark = shared.join(format!("{QUEST}.unshared"));
+        fs::create_dir_all(&mark).expect("a mark no ledger can be read from");
+
+        let refused = kestrel.places.offer(QUEST, &[]);
+        let refused = refused.expect_err("the mark can't be read").to_string();
+        let names = refused.contains(QUEST) && refused.contains(&mark.display().to_string());
+        assert!(names, "the refusal names the quest and its mark: {refused}");
+        assert!(mark.is_dir(), "and the mark stays");
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "with nothing shared"
         );
     }
 
