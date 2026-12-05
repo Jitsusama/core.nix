@@ -350,6 +350,31 @@ fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() 
         error.to_string().contains("of the realm work, not home"),
         "the realm it is of is said: {error}"
     );
+
+    // A node that takes the ask and says nothing is given up on within
+    // the time the read allows (#719's fix-after): its client is let
+    // go only once that read has ended, or five seconds on.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("worker.sock");
+    let listening = std::os::unix::net::UnixListener::bind(&socket).expect("it binds");
+    let (ended, ends) = std::sync::mpsc::channel::<()>();
+    let silent = std::thread::spawn(move || {
+        let client = listening.accept().expect("a client comes");
+        let _ = ends.recv_timeout(std::time::Duration::from_secs(5));
+        drop(client);
+    });
+    let began = std::time::Instant::now();
+    let error = read_here(&socket, "work", std::time::Duration::from_millis(200))
+        .expect_err("a node that says nothing is no mycelium");
+    let took = began.elapsed();
+    ended
+        .send(())
+        .expect("the silent node still holds its client");
+    silent.join().expect("the silent node's run");
+    assert!(
+        took < std::time::Duration::from_secs(3),
+        "it is given up on within its time, not once hung up on: {took:?}, {error}"
+    );
 }
 
 #[test]

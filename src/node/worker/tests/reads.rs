@@ -219,6 +219,19 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
         json!({"Place": {"needs": []}}),
         json!({"id": 1, "ask": "hello"}),
     ];
+    // A machine of the realm's beside its own, which the node knows of
+    // and a read of its own machine's cells never lists (#719's
+    // fix-after).
+    room.store
+        .put_machine(&crate::placement::tests::machine("tern", "linux", 32, &[]))
+        .expect("tern's word is kept");
+    let known = answered(room, Request::Machines);
+    assert!(
+        known["Ok"]["Machines"]
+            .as_array()
+            .is_some_and(|all| all.iter().any(|one| one["name"] == "tern")),
+        "the node knows of another machine: {known}"
+    );
     let clients: Vec<Client> = asks.iter().map(|_| client_of(room)).collect();
     let cells = client_of(room);
     tokio::task::spawn_blocking(move || {
@@ -240,6 +253,13 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
         assert!(
             sessions.iter().all(|one| one["machine"] == "skiff"),
             "no session of another machine's: {read}"
+        );
+        let machines = read["Ok"]["Cells"]["machines"]
+            .as_array()
+            .expect("the machines it reads");
+        assert!(
+            machines.iter().all(|one| one["name"] == "skiff"),
+            "no machine but its own: {read}"
         );
         whole_for_its_own_alone(sessions);
     })
