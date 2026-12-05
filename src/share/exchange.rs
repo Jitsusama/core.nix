@@ -3547,11 +3547,15 @@ impl Exchange {
     fn want(&mut self, id: &str, key: &str, at: Option<u64>) -> io::Result<Vec<Say>> {
         // Asked first with nothing held, so an ask of a quest never
         // shared here takes no lock and leaves no lock's file behind,
-        // and again holding the ledger, so no stop comes between.
+        // and again holding the ledger, so no stop comes between. One
+        // of a quest shared here no longer is let be, with all this
+        // link asked of the quest, so none of it is waited on.
         if !is_quest(id) || !self.places.ledgers().shares(id) {
+            self.asks_none(id);
             return Ok(Vec::new());
         }
         let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
+            self.asks_none(id);
             return Ok(Vec::new());
         };
         let quest = self.quest(id, &held.ledger);
