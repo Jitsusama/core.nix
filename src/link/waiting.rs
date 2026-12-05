@@ -229,20 +229,45 @@ mod tests {
 
     // A worker says what it likes, as often as it likes, so what waits
     // for it is bounded: the oldest goes for each one past the most.
+    // Our round on #795: the bounds of size and id were shown through
+    // the link alone, so they are tried here where they are kept, each
+    // at its edge. One that may not wait lets none go for it, and one
+    // said again as it waits is the one that waits.
     #[test]
     fn only_so_many_wait_and_the_oldest_goes_first() {
         let began = Instant::now();
         let mut waiting = Waiting::default();
         let came = |n: usize| began + Duration::from_millis(u64::try_from(n).unwrap_or(0));
+        let mut wait = |n: usize, id: &str, body: &Value| waiting.wait(came(n), id, body);
         for n in 0..MOST {
-            let let_go = waiting.hold(came(n), format!("m{n}"), json!({}));
-            assert_eq!(let_go, None, "one within the most was let go");
+            let id = format!("m{n}");
+            let let_go = wait(n, &id, &json!({"id": id}));
+            assert!(matches!(let_go, Ok(None)), "one within the most was let go");
         }
-        let let_go = waiting.hold(came(MOST), "one-more".to_owned(), json!({}));
+        let unnamed = wait(MOST, "other", &json!({"id": "another"}));
+        assert!(matches!(unnamed, Err(Unfit::Unnamed)), "another's id waits");
+        let sized = |more: usize| {
+            let empty = json!({"id": "large", "text": ""}).to_string().len();
+            json!({"id": "large", "text": "x".repeat(LARGEST - empty + more)})
+        };
+        let large = wait(MOST, "large", &sized(1));
+        assert!(matches!(large, Err(Unfit::TooLarge)), "one too large waits");
+        let one_more = json!({"id": "one-more"});
+        let let_go = wait(MOST, "one-more", &one_more);
+        let let_go = let_go.ok().flatten();
         assert_eq!(let_go.as_deref(), Some("m0"), "the oldest goes for it");
+        let again = wait(MOST + 1, "one-more", &one_more);
+        assert!(matches!(again, Ok(None)), "one said again let one go");
+        // Our round on #822 (F34): said again with words that may not
+        // wait, it is still the one that waits, not one refused.
+        let again = wait(MOST + 1, "one-more", &json!({"id": "another"}));
+        assert!(matches!(again, Ok(None)), "one said again was judged anew");
+        let largest = wait(MOST + 2, "large", &sized(0));
+        let let_go = largest.ok().flatten();
+        assert_eq!(let_go.as_deref(), Some("m1"), "the largest that may waits");
         let held = waiting.take();
         assert_eq!(held.len(), MOST);
-        assert_eq!(held.last().map(|(_, id, _)| id.as_str()), Some("one-more"));
+        assert_eq!(held.last().map(|(_, id, _)| id.as_str()), Some("large"));
         assert!(waiting.is_empty(), "what is taken waits no more");
     }
 
