@@ -3,7 +3,10 @@
 //! before it, so an hour says whether the call itself slows what Joel
 //! opens. A call span whose openings are more than one and a half times
 //! slower than the span before's is hurting him, and the hour says so once
-//! each span holds enough openings to tell.
+//! each span holds enough openings to tell. Each opening writes two
+//! lines, when it's on screen and when it can be used, and the hour keeps
+//! both times: the second is the one his hands feel, and ran to 241 ms on
+//! 5 December 2026 in openings on screen within 57.
 
 use crate::figures::percentile;
 use serde::Serialize;
@@ -20,6 +23,14 @@ pub const FEWEST: usize = 3;
 
 /// The longest a journal's reason is kept, so one line says it.
 const SAID: usize = 200;
+
+/// What the launcher's line says, after its tag, of an opening on screen,
+/// before its ms.
+const PRESENTED: &str = "opening presented ";
+
+/// The same of an opening that can be used: its list drawn and its keys
+/// taken. What follows its ms changes with the launcher and isn't read.
+const USABLE: &str = "opening usable ";
 
 /// The openings in one span: how many, their median and their p99 in ms.
 /// The median is the middle two's mean on an even count, so half a span's
@@ -48,14 +59,17 @@ pub struct Beside {
 }
 
 /// What the journal gave: each opening over the last hour, as (seconds
-/// since the epoch, ms), and why it wasn't read whole, when it wasn't.
+/// since the epoch, ms) until it was on screen, the same until each could
+/// be used, and why it wasn't read whole, when it wasn't.
 pub struct Read {
     pub opens: Vec<(f64, f64)>,
+    pub usable: Vec<(f64, f64)>,
     pub unread: Option<String>,
 }
 
-/// Each opening over the last hour, from the line the launcher writes to
-/// the shell's journal as it's on screen. Read from the shell's unit, as
+/// Each opening over the last hour, from the lines the launcher writes to
+/// the shell's journal as it's on screen and as it can be used, in one
+/// read, so both are of the same hour. Read from the shell's unit, as
 /// cadence reads it. Not `--quiet`, which keeps journalctl from saying it
 /// found no journal files at all (systemd 262, 22 Nov 2026). short-unix
 /// writes the shell's lines without their colours, as `-o cat` doesn't:
@@ -64,7 +78,7 @@ pub fn read() -> Read {
     let out = Command::new("journalctl")
         .args(["--user", "-u", "quickshell", "--since", "-1h"])
         .args(["--no-pager", "-o", "short-unix"])
-        .args(["--grep", "launcher: opening presented"])
+        .args(["--grep", "launcher: opening (presented|usable) "])
         .output();
     match out {
         Ok(out) => from(
@@ -74,6 +88,7 @@ pub fn read() -> Read {
         ),
         Err(error) => Read {
             opens: Vec::new(),
+            usable: Vec::new(),
             unread: Some(format!("journalctl couldn't start: {error}")),
         },
     }
@@ -83,7 +98,8 @@ pub fn read() -> Read {
 /// the journal wasn't read whole, beside why it wasn't.
 fn from(code: Option<i32>, stdout: &str, stderr: &str) -> Read {
     Read {
-        opens: timed(stdout),
+        opens: timed(stdout, PRESENTED),
+        usable: timed(stdout, USABLE),
         unread: answered(code, stderr).err(),
     }
 }
@@ -105,29 +121,29 @@ fn answered(code: Option<i32>, said: &str) -> Result<(), String> {
 }
 
 /// The openings in `lines` as journalctl's short-unix writes them, each a
-/// line's seconds then the shell's `launcher: opening presented N ms`.
-/// A line not starting with its seconds, a message's own later line, is
-/// no opening.
-pub fn timed(lines: &str) -> Vec<(f64, f64)> {
+/// line's seconds then the shell's `launcher: opening presented N ms`,
+/// or whichever of its lines `said` opens. A line not starting with its
+/// seconds, a message's own later line, is no opening.
+fn timed(lines: &str, said: &str) -> Vec<(f64, f64)> {
     lines
         .lines()
         .filter_map(|line| {
             let (at, text) = line.split_once(' ')?;
-            Some((at.parse().ok()?, took(text)?))
+            Some((at.parse().ok()?, took(text, said)?))
         })
         .collect()
 }
 
-/// The ms in the launcher's `launcher: opening presented N ms ...`, read
-/// as cadence reads it: the launcher's first word after its tag, so text
-/// it logs from elsewhere can't pass for an opening. The number must be
-/// followed by `ms`, so a line cut off partway is no opening, and must be
-/// a time an opening could take.
-fn took(text: &str) -> Option<f64> {
+/// The ms in the launcher's `launcher: opening presented N ms ...`, or in
+/// the line `said` opens, read as cadence reads it: the launcher's first
+/// word after its tag, so text it logs from elsewhere can't pass for an
+/// opening. The number must be followed by `ms`, so a line cut off partway
+/// is no opening, and must be a time an opening could take.
+fn took(text: &str, said: &str) -> Option<f64> {
     let mut words = text
         .split_once("launcher: ")?
         .1
-        .strip_prefix("opening presented ")?
+        .strip_prefix(said)?
         .split(' ');
     let ms: f64 = words.next()?.parse().ok()?;
     (words.next() == Some("ms") && ms.is_finite() && ms >= 0.0).then_some(ms)
@@ -219,7 +235,7 @@ mod tests {
                      1795303703.0 laptop quickshell[2101]: launcher: asked from outside to show \
                      the network x launcher: opening presented 900 ms\n";
         assert_eq!(
-            timed(lines),
+            timed(lines, PRESENTED),
             [(1_795_303_690.981_234, 41.0), (1_795_303_700.5, 7.0)],
             "a later line of a message, a line cut off, a time no opening takes, or the \
              phrase in text from elsewhere, is no opening"
@@ -248,6 +264,39 @@ mod tests {
     }
 
     #[test]
+    fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen() {
+        // The first two as the shell's journal held an opening's lines on
+        // 5 December 2026, the second's cut short past its colon.
+        let stdout = "1796512362.1 main quickshell-hands-over[799048]:   INFO qml: launcher: \
+                      opening presented 32 ms from the chord; 2 frames at 120 Hz from its \
+                      swap to the screen (swapped 516943817.5, shown 516943834.1 monotonic \
+                      ms)\n\
+                      1796512362.3 main quickshell-hands-over[799048]:   INFO qml: launcher: \
+                      opening usable 241 ms from the chord, its longest stall 82 ms, 160 ms \
+                      in: keeping a line from notices 59, joining 3; its thread ran 62 ms\n\
+                      1796512604.2 main quickshell-hands-over[799048]: launcher: opening \
+                      presented 28 ms from the ask\n\
+                      1796512604.4 main quickshell-hands-over[799048]: launcher: opening \
+                      usable 190 ms from the ask, its longest stall 48 ms, 142 ms in: x\n\
+                      1796512700.0 main quickshell-hands-over[799048]: launcher: opening \
+                      usable soon\n\
+                      1796512701.0 main quickshell-hands-over[799048]: launcher: opening \
+                      closed before it was timed, though niri presented it\n";
+        let read = from(Some(0), stdout, "");
+        assert_eq!(
+            read.opens,
+            [(1_796_512_362.1, 32.0), (1_796_512_604.2, 28.0)],
+            "a usable line, or one closed untimed, was read as a time on screen"
+        );
+        assert_eq!(
+            read.usable,
+            [(1_796_512_362.3, 241.0), (1_796_512_604.4, 190.0)],
+            "a usable time wasn't read from its line's head, from the chord or the ask, or \
+             a line saying no time, or a presented one, was"
+        );
+    }
+
+    #[test]
     fn a_journal_not_read_whole_can_t_tell_but_keeps_its_spans() {
         // Three openings a side, the call's four times slower: worse,
         // when the journal was read whole.
@@ -255,6 +304,7 @@ mod tests {
         opens.extend(opened(&[1010.0, 1030.0, 1050.0], 40.0));
         let whole = Read {
             opens,
+            usable: Vec::new(),
             unread: None,
         };
         let kept = written(&whole, 1000, 1100);

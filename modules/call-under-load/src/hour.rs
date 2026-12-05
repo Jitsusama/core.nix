@@ -5,6 +5,7 @@
 
 use crate::figures::Call;
 use crate::history::Waits;
+use crate::launcher::Read as Opened;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::fs::{self, OpenOptions};
@@ -15,6 +16,15 @@ use std::path::Path;
 const OWNER: &str = "5193FV";
 /// Who answers for the launcher's.
 const LAUNCHER: &str = "XY9H5C";
+/// How long the launcher takes until it's on screen, and until it can be
+/// used: its list drawn and its keys taken, the time his hands feel.
+const ON_SCREEN: &str = "launcher open ms p99";
+const USABLE: &str = "launcher usable ms p99";
+/// The most an opening may take until it can be used, in ms: an opening
+/// not yet usable is his first key waiting, so it's held to the bar a
+/// key's result is (docs/design.md, Latency Budgets; Y2YBTS, 5 December
+/// 2026).
+const USABLE_WITHIN: f64 = 100.0;
 /// The one sound figure cadence always reads, higher being better.
 const HEARD: &str = "call sound heard and counted";
 /// Each app's wait figure: the p99 across the hour's 10 s windows of each
@@ -182,32 +192,49 @@ fn sound(call: &Call) -> Vec<Measure> {
     ]
 }
 
-/// The hour's figures: the call's, the apps' waits and the launcher's,
-/// whose note says when the shell's journal wasn't read whole, and why.
+/// The launcher's two figures from the openings `read` in the shell's
+/// journal, the slowest of the hour until on screen and until it could be
+/// used, each note saying when the journal wasn't read whole, and why.
+fn launcher(read: &Opened) -> [Measure; 2] {
+    let slowest = |took: &[(f64, f64)]| {
+        let took: Vec<f64> = took.iter().map(|(_, ms)| *ms).collect();
+        crate::figures::percentile(&took, 99)
+    };
+    let noted = |counted: String| {
+        let mut behind = vec![counted];
+        if let Some(why) = &read.unread {
+            behind.push(format!("the shell's journal wasn't read whole: {why}"));
+        }
+        behind
+    };
+    let on_screen = noted(format!(
+        "{} openings in the last hour, chord or ask to on screen",
+        read.opens.len()
+    ));
+    let usable = noted(format!(
+        "{} openings in the last hour, chord or ask to its list drawn and its keys taken",
+        read.usable.len()
+    ));
+    [
+        measure(ON_SCREEN, slowest(&read.opens), 50.0, true, on_screen),
+        measure(USABLE, slowest(&read.usable), USABLE_WITHIN, true, usable),
+    ]
+    .map(|figure| Measure {
+        owner: LAUNCHER,
+        ..figure
+    })
+}
+
+/// The hour's figures: the call's, the apps' waits and the launcher's
+/// two, from the openings `opened` in the shell's journal.
 pub fn measures(
     call: &Call,
     stand_in: &str,
     chrome: &Waits,
     slack: &Waits,
-    opens: &[f64],
-    unread: Option<&str>,
+    opened: &Opened,
 ) -> Vec<Measure> {
     let call_too = |first: &str| vec![first.to_string(), stand_in.to_string()];
-    let mut behind = vec![format!(
-        "{} openings in the last hour, chord or ask to on screen",
-        opens.len()
-    )];
-    if let Some(why) = unread {
-        behind.push(format!("the shell's journal wasn't read whole: {why}"));
-    }
-    let mut launcher = measure(
-        "launcher open ms p99",
-        crate::figures::percentile(opens, 99),
-        50.0,
-        true,
-        behind,
-    );
-    launcher.owner = LAUNCHER;
     let mut all = vec![
         measure(
             "call camera fps p10",
@@ -283,8 +310,8 @@ pub fn measures(
             true,
             kept_blocked("Slack", slack),
         ),
-        launcher,
     ]);
+    all.extend(launcher(opened));
     all
 }
 

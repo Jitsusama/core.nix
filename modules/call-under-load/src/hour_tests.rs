@@ -140,6 +140,18 @@ fn a_figure_is_rounded_toward_its_worse_side() {
     );
 }
 
+/// What the shell's journal gave: openings on screen in each of `opens`
+/// ms and usable in each of `usable`, read whole unless `unread` says why.
+fn opened(opens: &[f64], usable: &[f64], unread: Option<&str>) -> Opened {
+    let timed =
+        |took: &[f64]| -> Vec<(f64, f64)> { took.iter().map(|ms| (1_000.0, *ms)).collect() };
+    Opened {
+        opens: timed(opens),
+        usable: timed(usable),
+        unread: unread.map(str::to_string),
+    }
+}
+
 fn call() -> Call {
     Call {
         camera: Some(30.0),
@@ -174,10 +186,9 @@ fn every_figure_says_which_way_is_better_and_who_owns_it() {
         "a fake camera",
         &chrome,
         &Waits::default(),
-        &[20.0, 31.0],
-        Some("journalctl ended with code 1: no"),
+        &opened(&[20.0, 31.0], &[], Some("journalctl ended with code 1: no")),
     );
-    assert_eq!(all.len(), 14);
+    assert_eq!(all.len(), 15);
     let named = |name: &str| all.iter().find(|m| m.measure == name).unwrap();
     for (name, now, target) in [
         (HEARD, 1.0, 1.0),
@@ -249,14 +260,62 @@ fn every_figure_says_which_way_is_better_and_who_owns_it() {
 }
 
 #[test]
+fn the_launcher_s_slowest_time_until_usable_is_a_figure_of_its_own() {
+    // On screen within 31 ms and usable only after 241: the first figure
+    // alone read as fine an hour his hands felt as late.
+    let all = measures(
+        &call(),
+        "a fake camera",
+        &Waits::default(),
+        &Waits::default(),
+        &opened(
+            &[20.0, 31.0],
+            &[80.0, 120.0, 241.0],
+            Some("journalctl ended with code 1: no"),
+        ),
+    );
+    let named = |name: &str| all.iter().find(|m| m.measure == name).unwrap();
+    let usable = named("launcher usable ms p99");
+    assert_eq!(
+        (usable.now, usable.target, usable.owner),
+        (Some(241.0), 100.0, "XY9H5C"),
+        "the slowest time until the launcher could be used isn't its own figure, held to \
+         100 ms and owed to the launcher's owner"
+    );
+    assert!(usable.lower_is_better, "a longer wait read as better");
+    assert_eq!(
+        usable.behind,
+        [
+            "3 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "the shell's journal wasn't read whole: journalctl ended with code 1: no",
+        ],
+        "the usable figure doesn't say what it counts, or that the journal wasn't read whole"
+    );
+    let on_screen = named("launcher open ms p99");
+    assert_eq!(
+        (on_screen.now, on_screen.target),
+        (Some(31.0), 50.0),
+        "the time on screen took the usable times, or its bound"
+    );
+}
+
+#[test]
 fn a_journal_read_whole_adds_nothing_to_the_launcher_s_note() {
     let all = measures(
         &call(),
         "a fake camera",
         &Waits::default(),
         &Waits::default(),
-        &[20.0, 31.0],
-        None,
+        &opened(&[20.0, 31.0], &[], None),
+    );
+    let usable = all
+        .iter()
+        .find(|m| m.measure == "launcher usable ms p99")
+        .unwrap();
+    assert_eq!(
+        (usable.now, usable.behind.len()),
+        (None, 1),
+        "an hour with no usable line read as a time, or a journal read whole added a note"
     );
     let launcher = all
         .iter()
@@ -284,8 +343,7 @@ fn sound_that_went_unheard_says_why_beside_each_of_its_figures() {
         "a fake camera",
         &Waits::default(),
         &Waits::default(),
-        &[],
-        None,
+        &opened(&[], &[], None),
     );
     let sound: Vec<&Measure> = all
         .iter()
@@ -324,8 +382,7 @@ fn sound_heard_but_not_all_counted_files_why_on_a_figure_cadence_reads() {
         "a fake camera",
         &Waits::default(),
         &Waits::default(),
-        &[],
-        None,
+        &opened(&[], &[], None),
     );
     let heard = all.iter().find(|m| m.measure == HEARD);
     assert_eq!(
@@ -348,8 +405,7 @@ fn the_hour_is_written_in_cadence_s_shape_and_the_run_kept_beside_it() {
         "a fake camera",
         &Waits::default(),
         &Waits::default(),
-        &[],
-        None,
+        &opened(&[], &[], None),
     );
     write(&root, 1_795_200_000, &all, &json!({"took_s": 190})).unwrap();
     write(&root, 1_795_203_600, &all, &json!({"took_s": 191})).unwrap();
