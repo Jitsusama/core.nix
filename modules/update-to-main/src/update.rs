@@ -263,7 +263,7 @@ fn run(
         return refused;
     }
     if let Some(why) = held::stops(config, &head, &followed, &mut copies) {
-        return Line::Refused { commit: last, why };
+        return refused_unless_stopped(last, why);
     }
 
     tell(&Line::Building {
@@ -307,7 +307,7 @@ fn run(
         .or_else(|| paused(config, following))
         .or_else(|| held::stops(config, &head, &followed, &mut copies))
     {
-        return Line::Refused { commit: last, why };
+        return refused_unless_stopped(last, why);
     }
 
     tell(&Line::Switching {
@@ -1233,4 +1233,14 @@ fn failed(commit: Option<String>, failure: Failure) -> Line {
         why: failure.why,
         lines: failure.lines,
     }
+}
+
+/// A refusal for `why`, or the stop that came while it was judged: a stop
+/// that ends a hold's history walk leaves the hold untold, and an update
+/// stopped must say it was, not that a hold wants lifting.
+fn refused_unless_stopped(commit: Option<String>, why: String) -> Line {
+    if run::stopping() {
+        return failed(commit, Failure::new("the update was stopped"));
+    }
+    Line::Refused { commit, why }
 }

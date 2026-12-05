@@ -412,30 +412,10 @@ where
             began = at;
         }
     }
-    let me = thread::current().id();
-    let stopped = || Failure::new(format!("{what}: the update was stopped"));
-    let child = {
-        let mut running = running();
-        let update = running.entry(me).or_default();
-        if update.stopping {
-            return Err(stopped());
-        }
-        let child = command
-            .spawn()
-            .map_err(|e| Failure::new(format!("{what}: {e}")))?;
-        update.groups.push(child.id().cast_signed());
-        child
-    };
+    let child = reading::started(&mut command, what)?;
     let group = child.id().cast_signed();
     let out = child.wait_with_output();
-    {
-        let mut running = running();
-        let update = running.entry(me).or_default();
-        update.groups.retain(|g| *g != group);
-        if update.stopping {
-            return Err(stopped());
-        }
-    }
+    reading::reaped(group, what)?;
     let out = out.map_err(|e| Failure::new(format!("{what}: {e}")))?;
     let (mut said, errors, errors_too) = match streams {
         Streams::Piped { errors_too } => (
@@ -523,20 +503,7 @@ where
         .process_group(0)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let me = thread::current().id();
-    let stopped = || Failure::new(format!("{what}: the update was stopped"));
-    let mut child = {
-        let mut running = running();
-        let update = running.entry(me).or_default();
-        if update.stopping {
-            return Err(stopped());
-        }
-        let child = command
-            .spawn()
-            .map_err(|e| Failure::new(format!("{what}: {e}")))?;
-        update.groups.push(child.id().cast_signed());
-        child
-    };
+    let mut child = reading::started(&mut command, what)?;
     let group = child.id().cast_signed();
     let heard: Heard = Arc::new(Mutex::new((Instant::now(), String::new(), false)));
     let readers: Vec<_> = [
@@ -570,14 +537,7 @@ where
     for reader in readers {
         let _ = reader.join();
     }
-    {
-        let mut running = running();
-        let update = running.entry(me).or_default();
-        update.groups.retain(|g| *g != group);
-        if update.stopping {
-            return Err(stopped());
-        }
-    }
+    reading::reaped(group, what)?;
     let said = std::mem::take(&mut heard.lock().unwrap_or_else(PoisonError::into_inner).1);
     let status = status.map_err(|e| Failure::new(format!("{what}: {e}")))?;
     if let Some((quiet, pieces)) = quiet {
@@ -787,6 +747,10 @@ fn is_waiting(line: &str) -> bool {
     (line.starts_with("Reason:") && line.contains(" failed") && line.contains("dependenc"))
         || (line.starts_with("error:") && line.contains("dependencies of derivation"))
 }
+
+#[path = "run_reading.rs"]
+mod reading;
+pub use reading::{Hearing, reading};
 
 #[cfg(test)]
 #[path = "run_tests.rs"]
