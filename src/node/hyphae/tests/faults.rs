@@ -170,9 +170,10 @@ fn a_fault_of_the_disk_at_any_step_of_a_quest_leaves_it_out_and_one_of_the_nodes
         Errno::INVAL,
         Errno::BADMSG,
     ];
-    // A fault this machine's disk says reaches the sorting as
-    // itself, never as a name that isn't there, which would read
-    // the quest as none (our council 000043, F9).
+    // A fault handed to `if_there`, as a step's opens and its
+    // measure of a name are, reaches the sorting as itself, never
+    // as a name that isn't there, which would read the quest as
+    // none (our council 000043, F9).
     for fault in disks.into_iter().chain(nodes) {
         assert_eq!(if_there::<()>(Err(fault)), Err(fault), "a fault");
     }

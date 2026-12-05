@@ -679,3 +679,75 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
         "one let go is no longer a store that can't be read"
     );
 }
+
+// Our council 000047 and its judge 000048 (F13, F14, F17), KP0L6A
+// 777ca5d1: a look that stops writes no id it left out, so where a
+// quest's record was refused a document of it was still sent, by
+// the record from before, or refused in the store's other words;
+// and no ask proved the look a document's refusal rests on. A
+// room's node whose every folder faults asks no machine for any
+// quest, as one that can't read its store asks none.
+#[tokio::test]
+async fn a_document_is_refused_as_its_record_is_where_the_index_cant_say_its_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = hanging(dir.path(), "\"fence\"");
+    let store = dir.path().join("quests");
+    fs::create_dir_all(store.join(OSPREY)).expect("the quest's folder");
+    fs::write(store.join(OSPREY).join("README.md"), "# Osprey, Here\n").expect("its README");
+    let (index, disk) = faulty(store.clone());
+    // Before any look, so the one that leaves it out is the first
+    // ask's own.
+    disk.fault(OSPREY, Step::Folder, Errno::IO);
+    let index = Arc::new(index);
+    let documents = document::Documents::of(Some(store.clone()), Arc::clone(&index));
+    room.documents = Arc::new(documents);
+    room.hyphae = Arc::clone(&index);
+    let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
+    let (mut lines, _writing) = dialled(&room, &carry).await;
+    let mut alone = room.clone();
+    alone.lends_from = None;
+    let cant = json!({"Err": "this node can't read its quest store now; ask again"});
+    let document = json!({"Hyphae": {"quest": OSPREY, "document": "README.md"}});
+
+    let first = asking(&alone, document.clone()).await;
+    assert_eq!(
+        first.expect("the reader's run"),
+        cant,
+        "a document, a node's first ask, is refused by a look of its own"
+    );
+
+    // Every quest is read, and the disk then fails under each: the
+    // look stops, the records it held standing.
+    disk.mend();
+    let began = Instant::now();
+    let look = |minutes: u64| {
+        let (index, asked) = (
+            Arc::clone(&index),
+            began + Duration::from_secs(60 * minutes),
+        );
+        tokio::task::spawn_blocking(move || index.ready(asked))
+    };
+    look(1).await.expect("the look's run");
+    let read = asking(&alone, document.clone()).await;
+    let read = read.expect("the reader's run");
+    assert_eq!(
+        read["Ok"]["Hypha"]["record"]["title"],
+        json!("Osprey, Here"),
+        "a document of a quest the index holds: {read}"
+    );
+    disk.fault(SKIFF, Step::Documents, Errno::IO);
+    disk.fault(OSPREY, Step::Documents, Errno::IO);
+    look(2).await.expect("the look's run");
+    for (node, ask) in [
+        (&alone, document.clone()),
+        (&alone, json!({"Hyphae": {"quest": OSPREY}})),
+        // A room's node asks no machine either, for a quest of its
+        // own or for one only that machine holds.
+        (&room, document),
+        (&room, json!({"Hyphae": {"quest": LATER}})),
+    ] {
+        let refused = asking(node, ask.clone()).await.expect("the reader's run");
+        assert_eq!(refused, cant, "{ask} is refused, by no record from before");
+    }
+    assert_eq!(first_handed(&room, &mut lines).await, json!(0), "unasked");
+}
