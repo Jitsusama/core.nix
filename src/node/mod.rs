@@ -37241,14 +37241,10 @@ exec sleep 30 >/dev/null 2>&1
         assert!(tern.sources().busy, "the running node counts its load");
     }
 
-    // On 5 December every room said it took no build while its queue
-    // would start 84: its worker keeps the queue where its node can't
-    // read, and nothing told the node where else to look. A file told
-    // wrong read the same, so the node says once why it can't read it.
-    #[tokio::test]
-    async fn a_node_told_of_a_queue_s_record_measures_by_it_and_says_why_it_can_t() {
-        let home = tempfile::tempdir().expect("a temporary folder");
-        let procs = home.path().join("proc");
+    /// A node on a calm machine named tern, told of the queue's record
+    /// `queue.json` in `home`, which nobody keeps yet, and that file.
+    fn told_of_a_record(home: &Path) -> (Shared<Memory>, PathBuf) {
+        let procs = home.join("proc");
         fs::create_dir_all(procs.join("pressure")).expect("its pressure");
         let calm = "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
                     full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n";
@@ -37260,7 +37256,7 @@ exec sleep 30 >/dev/null 2>&1
             "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
         )
         .expect("its kernel says it");
-        let told = home.path().join("queue.json");
+        let told = home.join("queue.json");
         let given = Given {
             queue_record: Some(told.clone()),
             processes: Processes::Folder(procs),
@@ -37277,6 +37273,17 @@ exec sleep 30 >/dev/null 2>&1
             given,
             to_dial,
         );
+        (tern, told)
+    }
+
+    // On 5 December every room said it took no build while its queue
+    // would start 84: its worker keeps the queue where its node can't
+    // read, and nothing told the node where else to look. A file told
+    // wrong read the same, so the node says once why it can't read it.
+    #[tokio::test]
+    async fn a_node_told_of_a_queue_s_record_measures_by_it_and_says_why_it_can_t() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (tern, told) = told_of_a_record(home.path());
         let said_of_it = || -> Vec<String> {
             crate::lines::said()
                 .into_iter()
@@ -37316,6 +37323,44 @@ exec sleep 30 >/dev/null 2>&1
             takes(),
             Some((84, 6)),
             "and its room takes what the queue would start"
+        );
+    }
+
+    // A fault said with a number the record decides, as where it stops
+    // reading or the shape it claims, is one fault while only the number
+    // moves: a record gaining a digit ahead of what can't be read would
+    // otherwise be said every minute, and its writer is a session.
+    #[tokio::test]
+    async fn a_fault_whose_numbers_move_is_said_once() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (tern, told) = told_of_a_record(home.path());
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("queue.json"))
+                .collect()
+        };
+        let heartbeat = jiff::Timestamp::now().as_second();
+        for free in ["4.0", "40.0", "400.0"] {
+            let unread = format!(
+                r#"{{"v":1,"machine":{{"availableGib":{free}}},"heartbeat":{heartbeat},"room":{{"vms":"six","builds":84}}}}"#
+            );
+            fs::write(&told, unread).expect("its worker keeps a record");
+            tern.each_minute();
+        }
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("stops reading")),
+            "a record unread at a place that moves is said once: {said:?}"
+        );
+        for shape in [2, 3, 40] {
+            fs::write(&told, format!(r#"{{"v":{shape}}}"#)).expect("its worker keeps a record");
+            tern.each_minute();
+        }
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, newer] if newer.contains("is of shape 2")),
+            "and one of another shape once, whatever shape it says next: {said:?}"
         );
     }
 

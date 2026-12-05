@@ -347,6 +347,46 @@ fn a_node_keeps_what_its_unit_said_of_its_start_from_what_it_starts() {
     assert!(status.success(), "the node ended {status}: {said}");
 }
 
+// A unit that names a record not whole from the root ran well on a
+// build from before the flag, which read past it. Were the first build
+// that knows the variable to refuse its start for it, that build would
+// end before its start is counted and nothing would point the link
+// back: so the node starts, told of none, and says so, as with what is
+// no key. Linux alone says what a process was started with.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_node_whose_unit_names_a_record_not_whole_from_the_root_starts_told_of_none() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .env("MYCELIUM_QUEUE_RECORD", "jobs/queue.json")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let _watching = serving_at(home);
+    let read = fs::read(format!("/proc/{}/cmdline", node.id())).expect("the system says");
+    let words = String::from_utf8_lossy(&read).replace('\0', " ");
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+    assert!(
+        !words.contains("--queue-record"),
+        "it serves told of no record: {words}"
+    );
+    assert!(
+        said.contains("jobs/queue.json isn't named whole from the root"),
+        "and says which name it was given and why it reads none: {said}"
+    );
+}
+
 // A unit names the queue's record its room's worker keeps in the node's
 // environment, since a build from before the flag refuses it. The node
 // starts itself again with the file as its flag and the variable gone,
