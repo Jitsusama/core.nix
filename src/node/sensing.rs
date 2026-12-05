@@ -494,6 +494,22 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
     lines
 }
 
+#[cfg(test)]
+impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
+    /// Keeps as of `now` what `judge` gathers on a thread of its own.
+    /// Not yet what a gathering goes through.
+    pub(super) async fn keep_judged(
+        &self,
+        now: i64,
+        judge: impl FnOnce() -> BTreeMap<String, Cell> + Send + 'static,
+    ) {
+        let cells = tokio::task::spawn_blocking(judge).await.unwrap_or_default();
+        for line in self.sensing.keep(cells, now) {
+            said!("{line}");
+        }
+    }
+}
+
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Gathers what the cells of this machine sense as their presences
     /// change, at most once a [`GATHERED_EVERY`], until the node ends;
@@ -1336,5 +1352,163 @@ mod tests {
             "a cell gone senses nothing"
         );
         gathering.abort();
+    }
+
+    /// The lines said so far of a gathering that stopped.
+    fn said_stopped() -> usize {
+        let stopped = "mycelium: a gathering of senses stopped, so they stand as they were for \
+                       up to a minute: ";
+        crate::lines::said()
+            .iter()
+            .filter(|line| line.starts_with(stopped))
+            .count()
+    }
+
+    #[tokio::test]
+    async fn a_gathering_that_falls_over_leaves_what_is_held_for_a_minute_and_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let body = presence("AAAAAA", None, &[TERN]);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&open).await;
+        let held = [format!("wanted:{TERN}")];
+        assert_eq!(covered(&shared), held, "its sense is held");
+        let falls = || -> BTreeMap<String, Cell> {
+            panic!("the judging fell over\nmycelium: BBBBBB senses everything")
+        };
+        let began = 5_000_000;
+        shared.keep_judged(began, falls).await;
+        assert_eq!(said_stopped(), 1, "it is said: {:?}", crate::lines::said());
+        assert!(
+            crate::lines::said().iter().all(|line| {
+                !line.contains('\n') && !line.starts_with("mycelium: BBBBBB") && line.len() < 400
+            }),
+            "as one line of the node's own, whatever stopped it said: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(covered(&shared), held, "what was held stands");
+        assert!(
+            shared.sensing.behind(),
+            "and the gathering is to be made again"
+        );
+        let said = crate::lines::said().len();
+        shared.keep_judged(began + 59_999, falls).await;
+        assert_eq!(
+            (crate::lines::said().len(), covered(&shared)),
+            (said, held.to_vec()),
+            "one that stops again within the minute says nothing more and lowers nothing"
+        );
+        shared.keep_judged(began + 60_000, falls).await;
+        assert_eq!(
+            crate::lines::said().last().map(|line| &line[..]),
+            Some(
+                "mycelium: gatherings of senses have stopped for a minute, so every sense is \
+                 lowered until one is made"
+            ),
+            "once they have stopped a minute, that is said"
+        );
+        assert_eq!(covered(&shared), [""; 0], "and nothing is sensed");
+        let said = crate::lines::said().len();
+        shared.keep_judged(began + 61_000, falls).await;
+        assert_eq!(crate::lines::said().len(), said, "which is said once");
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared), held, "a gathering made takes them again");
+        shared.keep_judged(began, falls).await;
+        assert_eq!(said_stopped(), 2, "and the next to stop is said anew");
+    }
+
+    #[tokio::test]
+    async fn no_look_is_made_until_a_cell_says_a_sense_and_a_fence_it_shows_is_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let owner = (62, 900);
+        runs_pi(dir.path(), owner, "bbbbbb", "PI_SANDBOX=fence\0");
+        let mut other = presence("BBBBBB", Some(owner), &[]);
+        other["wanting"] = json!([{"id": "reply@1", "kind": "reply", "since": "0", "said": "x"}]);
+        shared.store.start_here("bbbbbb", other, true);
+        let told = shared.said.sessions.subscribe();
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            (shared.fences.strictest("bbbbbb"), told.has_changed().ok()),
+            (Ok(Kind::None), Some(false)),
+            "its cell wants something, but no sense, so no look is made"
+        );
+        let senses = presence("BBBBBB", Some(owner), &[TERN]);
+        shared.store.start_here("bbbbbb", senses, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            (shared.fences.strictest("bbbbbb"), told.has_changed().ok()),
+            (Ok(Kind::Fence), Some(true)),
+            "once it says one, the fence its process began in is seen, and told to whoever \
+             watches the sessions"
+        );
+    }
+
+    #[tokio::test]
+    async fn two_presences_of_one_session_each_keep_what_is_open_to_every_cell() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let owner = (58, 500);
+        runs_pi(dir.path(), owner, "aaaaaa", "HOME=/home/jsama\0");
+        let real = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+        let body = presence("AAAAAA", Some(owner), &real);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
+            "alone, its cell is told unfenced"
+        );
+        let mut twin = presence("EVIL", None, &[&format!("{TERN}/7"), &format!("{SKIFF}/7")]);
+        twin["session"] = json!("aaaaaa");
+        shared.store.start_here("zzzzzz", twin, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{TERN}/12"), format!("wanted:{TERN}/7")],
+            "with a second presence naming its session, each senses what is open to every \
+             cell and no more"
+        );
+        let said = crate::lines::said();
+        for line in [
+            format!("mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"),
+            format!("mycelium: EVIL senses {TERN}/7 (sense@0)"),
+        ] {
+            assert!(said.contains(&line), "{line} is said: {said:?}");
+        }
+        let kept = format!("no longer senses {TERN}/12");
+        assert!(
+            !said.iter().any(|line| line.contains(&kept)),
+            "and neither takes the other's place: {said:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_gathers_what_its_store_read_as_its_own_asking_as_one_off_its_thread() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let near = presence("AAAAAA", None, &[&format!("{TERN}/12")]);
+        shared.store.start_here("aaaaaa", near, true);
+        // Read as another machine's, though its own words say it runs
+        // here.
+        let mut far = presence("CCCCCC", None, &[&format!("{TERN}/77")]);
+        far["machine"] = json!("skiff");
+        shared.store.start_elsewhere("cccccc", "tern", far);
+        let before = shared.store.readings_away();
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared),
+            [format!("wanted:{TERN}/12")],
+            "only the presence its store read as this machine's own is a cell here"
+        );
+        assert_eq!(
+            shared.store.readings_away(),
+            before + 1,
+            "and the store is asked as by one away from the node's thread, once a gathering"
+        );
     }
 }
