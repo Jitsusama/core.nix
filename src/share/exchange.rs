@@ -12429,6 +12429,69 @@ mod tests {
         );
     }
 
+    // Council on #901: a file whose lapsed ask is put back to wait its
+    // turn, by a late first piece that found none free or by the room
+    // made for another, is neither asked nor unanswered, so each late
+    // piece of it after was said as sent unasked, of a worker that sent
+    // only what it was asked for. It is said as what it is.
+    #[test]
+    fn a_late_piece_of_an_ask_waiting_its_turn_again_isnt_said_as_unasked() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let piece = usize::try_from(PIECE).expect("a piece fits");
+        let body = vec![b'0'; 2 * piece];
+        let name = |nth: usize| format!("record/attachments/late-{nth}.bin");
+        let files = (0..2 * ASKED_AT_ONCE)
+            .map(|nth| (name(nth), holding(&body)))
+            .collect();
+        let quest = QUEST.to_owned();
+        near.hear(Say::Holds { quest, files })
+            .expect("skiff hears what tern holds");
+        // The first eight asks lapse, the first of them late-0's, and
+        // the other eight take their turns.
+        let next = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(next.len(), ASKED_AT_ONCE, "the rest are asked: {next:?}");
+        let sent = |near: &mut Exchange, at: usize| {
+            near.hear(Say::Piece {
+                quest: QUEST.to_owned(),
+                file: name(0),
+                state: holding(&body),
+                at: u64::try_from(at).expect("fits"),
+                len: 2 * PIECE,
+                body: STANDARD.encode(&body[at..at + piece]),
+                mode: None,
+            })
+            .expect("skiff hears a piece")
+        };
+        let before = crate::lines::said().len();
+        assert!(sent(&mut near, 0).is_empty(), "no turn free, it waits");
+        assert!(sent(&mut near, piece).is_empty(), "its next isn't taken");
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            !said.iter().any(|line| line.contains("unasked")),
+            "a piece of a file asked for is never said as unasked: {said:?}"
+        );
+        assert!(
+            said.iter()
+                .any(|line| line.contains("late-0.bin") && line.contains("waits its turn")),
+            "but as one whose ask waits its turn: {said:?}"
+        );
+        let again = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            matches!(
+                &again[..],
+                [Say::Want { file, at: Some(0), .. }] if *file == name(0)
+            ),
+            "and it is asked again from its start in its turn: {again:?}"
+        );
+    }
+
     // #729 round 9 F: a worker's file said again while its ask was out was
     // passed over, so one that changed as it crossed in pieces, whose later
     // pieces then come under another hash and go astray, was never asked
