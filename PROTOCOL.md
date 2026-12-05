@@ -882,7 +882,10 @@ The lines are:
     carried, as does a day with nothing written. What a file holds
     past such a stage crosses only while the link that carried the
     stage stands: the other end asks for no more of a talk whose copy
-    holds one.
+    holds one as a link opens. One it asks for again within the
+    link, for a reply that left its copy short, is followed anew,
+    until a stage past where it asked from ends it or a day passes
+    with nothing written.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
@@ -1351,7 +1354,9 @@ Three seams shape a link:
   couldn't write, has its talk asked for again the same way,
   whatever the other end is, so the talk doesn't go silent while
   the link stands; while the writing in a talk fails the next ask
-  for that talk waits a look, then two, doubling to eight. A link
+  for that talk waits a look, then two, doubling to eight. It is
+  asked for so though the copy holds a `replied` or `failed` stage,
+  and the other end then holds no stage against it. A link
   judges a message to a group by the presences kept, so a worker is
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names
