@@ -520,6 +520,9 @@ fn runs(pid: u32) -> bool {
 }
 
 #[cfg(test)]
+mod record_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use notify::event::{AccessKind, AccessMode, CreateKind, EventKind, ModifyKind};

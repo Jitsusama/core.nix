@@ -306,15 +306,56 @@ async fn a_sprout_stands_while_its_parents_record_cant_be_read() {
         book.push_str(&line.to_string());
         book.push('\n');
     }
+    // Rounds 000093, 000098: a sprout of a hold whose record is longer
+    // than is read, which a holder that runs may have written, and one
+    // each of a hold gone whose record's name holds what is no record:
+    // a link to that long record, which a look that followed it would
+    // stand by, a socket and a folder. A pipe there is asked of the
+    // look alone, below, since a read that waited on it would end
+    // this test never.
+    let unread = ["a2a2a2a2", "a3a3a3a3", "a4a4a4a4"];
+    let sprouts = ["c5c5c5c5", "c6c6c6c6", "c7c7c7c7"];
+    for (child, parent) in sprouts
+        .into_iter()
+        .zip(unread)
+        .chain([("c8c8c8c8", "b0b0b0b0")])
+    {
+        stands(&held, child);
+        let line = json!({
+            "at": 1_795_000_000_000_i64, "by": {"Agent": "strict"},
+            "started_by": "7WRKR1", "machine": "skiff", "held": child,
+            "sprouted_from": parent,
+        });
+        book.push_str(&line.to_string());
+        book.push('\n');
+    }
     fs::write(socket.with_file_name("starts.jsonl"), book).expect("a book");
     let parent = held.join("5e551011.json");
     only(&parent, 0o000);
+    let named = |id: &str| held.join(format!("{id}.json"));
+    std::os::unix::fs::symlink(named("b0b0b0b0"), named("a2a2a2a2")).expect("a link made");
+    let _bound = std::os::unix::net::UnixListener::bind(named("a3a3a3a3")).expect("a socket");
+    fs::create_dir(named("a4a4a4a4")).expect("a folder made");
+    stands(&held, "b0b0b0b0");
+    let mut long = fs::read(named("b0b0b0b0")).expect("its record");
+    long.resize((8 << 20) + 1, b' ');
+    fs::write(named("b0b0b0b0"), long).expect("its record, a byte past what is read");
 
     let (stop, node) = alone_with(&store, &socket, node_given);
     gone_from(&held, "zzzzzzzz").await;
     assert!(
         held.join("c3c3c3c3.json").exists(),
         "a sprout whose parent's record couldn't be read stands"
+    );
+    for (child, left) in sprouts.into_iter().zip(["a link", "a socket", "a folder"]) {
+        assert!(
+            !held.join(format!("{child}.json")).exists(),
+            "{left} where its parent's record was keeps no sprout standing"
+        );
+    }
+    assert!(
+        held.join("c8c8c8c8.json").exists(),
+        "a sprout whose parent's record is longer than is read stands"
     );
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
@@ -325,6 +366,57 @@ async fn a_sprout_stands_while_its_parents_record_cant_be_read() {
     gone_from(&held, "c3c3c3c3").await;
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+}
+
+// The round on that mend (5 December): what the sweep answers of a
+// parent's name is asked of the look itself, its second look taken
+// already and holding nothing, so no node reads the folder, each kind
+// fails in its own words and none of it needs an account that isn't
+// root's.
+#[test]
+fn a_parents_name_is_judged_by_what_stands_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path();
+    let named = |id: &str| held.join(format!("{id}.json"));
+    stands(held, "b1b1b1b1");
+    stands(held, "b0b0b0b0");
+    let mut long = fs::read(named("b0b0b0b0")).expect("its record");
+    long.resize((8 << 20) + 1, b' ');
+    fs::write(named("b0b0b0b0"), long).expect("its record, a byte past what is read");
+    let piped = std::process::Command::new("mkfifo")
+        .arg(named("a1a1a1a1"))
+        .status();
+    assert!(piped.is_ok_and(|made| made.success()), "a pipe made");
+    std::os::unix::fs::symlink(named("b0b0b0b0"), named("a2a2a2a2")).expect("a link made");
+    let _bound = std::os::unix::net::UnixListener::bind(named("a3a3a3a3")).expect("a socket");
+    fs::create_dir(named("a4a4a4a4")).expect("a folder made");
+    let judged = |id: &str| {
+        let mut looked = Some(BTreeSet::new());
+        may_stand(held, id, &mut looked)
+    };
+    for (id, left) in [
+        ("a1a1a1a1", "a pipe"),
+        ("a2a2a2a2", "a link to a record longer than is read"),
+        ("a3a3a3a3", "a socket"),
+        ("a4a4a4a4", "a folder"),
+        ("a5a5a5a5", "nothing"),
+    ] {
+        assert_eq!(
+            judged(id),
+            None,
+            "{left} where a parent's record was keeps no sprout standing"
+        );
+    }
+    assert_eq!(
+        judged("b1b1b1b1"),
+        None,
+        "a record that reads, of a hold the second look doesn't list, is of one gone"
+    );
+    assert_eq!(
+        judged("b0b0b0b0").as_deref(),
+        Some("its record is longer than is read"),
+        "a record longer than is read may be of a holder that runs, so it isn't known gone"
+    );
 }
 
 #[tokio::test]
