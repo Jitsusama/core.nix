@@ -19956,6 +19956,43 @@ esac
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
     }
 
+    // KP0L6A (1351b1f6, 2 Dec): seven starts on a room parked before
+    // their pi ran, and the cell that asked them couldn't end one:
+    // `holds ID end` let a starter end its start on another machine, and
+    // refused it one held where it asks, as an end only the person or
+    // an orchestrator makes.
+    #[tokio::test]
+    async fn the_cell_that_started_a_hold_here_ends_it_as_its_starter() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let kestrel = standing_as(
+            "s-kestrel",
+            "KESTRL",
+            7006,
+            &["#orchestration/ospht4"],
+            "QEST-20261120-KESTRL",
+        );
+        let (_node, held, holder, program) =
+            kestrels_start_held(&store, &socket, &[kestrel], false).await;
+
+        // KESTRL orchestrates nothing, HARBOR's quest least of all: only
+        // this node's book, which says it asked the start, lets it.
+        assert_eq!(
+            ends_e0d4(&socket, 7006).await,
+            Ok(Response::Ended {
+                machine: "skiff".to_owned(),
+                held: "e0d4".to_owned(),
+                ending: hold::end::Ending::Gently,
+            }),
+            "KESTRL ends the start this node's book says it asked"
+        );
+        assert!(
+            !runs(holder) && !runs(program) && !held.join("e0d4.json").exists(),
+            "its holder and program are gone, and its record"
+        );
+    }
+
     // Council F5, F18 and F23 on #609: where more than one open quest goes
     // by the starter, which is its own can't be told, so its end isn't
     // judged by the record of ended quests in their place.
