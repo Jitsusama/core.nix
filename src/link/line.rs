@@ -1,4 +1,120 @@
-//! What a link reads of a first line longer than a hello is.
+//! The first line read off a link, held to a most length.
+//!
+//! A link's first line is read before any membership has admitted the
+//! end that sent it. It is a hello, a few hundred bytes, and is held to
+//! [`HELLO_MOST`]: a longer one ends the reading, and its link never
+//! stood. A hello can so never grow past that most, since an end built
+//! from here on ends the link at a longer one before it reads what
+//! version it says.
+//!
+//! That bounds one thing: what an end that never ends its first line
+//! has this one keep. It is no bound on whoever reaches a link. A
+//! membership checks only what an end says of itself, and this end
+//! says its realm first, so an end that reaches one can say a hello
+//! that is admitted and then send a line that never ends. Nor does the
+//! reading wait on admission: the lines after the first are read as
+//! they come, while the link is still judging the hello, until an end
+//! turned away has its reading dropped.
+//!
+//! No line after the first has a most yet. Four frames an end sends as
+//! it should have no largest: a `Have`, which names every message in
+//! reach; a `Holds` that says a quest anew, which names every file of
+//! it; a `Replies`, which carries all a talk grew by since the last
+//! look; and a `File` sent whole, of up to 512 MiB, to an end built
+//! before pieces. A most over every line would end the links that
+//! carry those. So each is to be bounded where it is made, and only
+//! then is every line held to a most, an end failing its own write of
+//! a longer one.
+
+use std::io;
+
+use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, BufReader};
+
+/// The most a link's first line may be, in kibibytes, as it is said.
+const HELLO_MOST_KIB: usize = 64;
+
+/// The most bytes a link's first line may be, its ending apart. A hello
+/// says a machine, a realm and what its end can do in a few hundred
+/// bytes, so this leaves it room to grow a hundredfold.
+pub(super) const HELLO_MOST: usize = HELLO_MOST_KIB * 1024;
+
+/// How many bytes of a first line past the most are said, to show how
+/// it began.
+const BEGAN_SHOWN: usize = 64;
+
+/// The lines the other end of a link writes, the first held to
+/// [`HELLO_MOST`].
+pub(super) struct Lines<R> {
+    reading: tokio::io::Lines<BufReader<R>>,
+    /// The first line as far as it has been read, until it has been
+    /// read whole; none from then on.
+    first: Option<Vec<u8>>,
+}
+
+impl<R: AsyncRead + Unpin> Lines<R> {
+    /// The lines read off `reading`.
+    pub(super) fn new(reading: R) -> Self {
+        Self {
+            reading: BufReader::new(reading).lines(),
+            first: Some(Vec::new()),
+        }
+    }
+
+    /// The next line, without its ending, or none once the other end
+    /// has left. The first is read no further than [`HELLO_MOST`] and
+    /// its ending: one that is longer, ended or not, is an error that
+    /// says the most and how the line began. Every line after it is
+    /// read to its end, however long.
+    ///
+    /// A read of the first line let go before it ends loses nothing:
+    /// what it read is kept, and the next takes it up from there, held
+    /// to the same most. A read of a later line let go loses what it
+    /// read, as [`tokio::io::Lines`] does.
+    ///
+    /// # Errors
+    ///
+    /// When the reading fails, a line isn't UTF-8, or the first line
+    /// is longer than [`HELLO_MOST`].
+    pub(super) async fn next_line(&mut self) -> io::Result<Option<String>> {
+        let Some(line) = self.first.as_mut() else {
+            return self.reading.next_line().await;
+        };
+        let ended = HELLO_MOST + "\r\n".len();
+        let left = u64::try_from(ended.saturating_sub(line.len())).map_err(io::Error::other)?;
+        // Read off the reader the later lines come off, which has
+        // handed none out yet.
+        self.reading
+            .get_mut()
+            .take(left)
+            .read_until(b'\n', line)
+            .await?;
+        let Some(mut line) = self.first.take().filter(|line| !line.is_empty()) else {
+            return Ok(None);
+        };
+        if line.last() == Some(&b'\n') {
+            line.pop();
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
+        }
+        if line.len() > HELLO_MOST {
+            let began = String::from_utf8_lossy(line.get(..BEGAN_SHOWN).unwrap_or(&line));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "the other end sent a first line of more than {HELLO_MOST_KIB} KiB, the most \
+                     one may be; it began {began:?}"
+                ),
+            ));
+        }
+        String::from_utf8(line).map(Some).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "stream did not contain valid UTF-8",
+            )
+        })
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -17,12 +133,11 @@ mod tests {
     };
     use crate::store::memory::Memory;
 
+    use super::HELLO_MOST;
+
     /// How long a test waits on what should come at once before it fails
     /// rather than hang.
     const GUARD: Duration = Duration::from_secs(30);
-
-    /// The most bytes a link's first line may be, its ending apart.
-    const HELLO_MOST: usize = 64 * 1024;
 
     /// The frames read of what an end writes: each of `written` in turn,
     /// and then nothing, its end left open as an end that never ends a
@@ -136,6 +251,36 @@ mod tests {
         assert!(
             next(&mut frames).await.is_none(),
             "the reading is over, and reads no more of the line"
+        );
+        a_first_read_let_go_is_taken_up_where_it_left().await;
+    }
+
+    /// Our council on the most a link's first line may be (F20): a read
+    /// of the first line let go before the line ends is taken up by the
+    /// next where it left, still held to the most. No reading of a link
+    /// lets one go, so nothing reaches this but the lines themselves.
+    async fn a_first_read_let_go_is_taken_up_where_it_left() {
+        let (mut far, near) = tokio::io::duplex(2 * HELLO_MOST);
+        let mut lines = super::Lines::new(near);
+        far.write_all(b"a")
+            .await
+            .expect("the far end writes a byte");
+        assert!(
+            tokio::time::timeout(Duration::ZERO, lines.next_line())
+                .await
+                .is_err(),
+            "a first line with no end yet isn't read"
+        );
+        far.write_all(&vec![b'a'; HELLO_MOST + "\n".len()])
+            .await
+            .expect("the far end writes the rest of a line past the most");
+        let read = tokio::time::timeout(GUARD, lines.next_line())
+            .await
+            .expect("a first line past the most ends the read that takes it up");
+        assert_eq!(
+            read.map_err(|error| error.to_string()),
+            Err(past(&"a".repeat(64))),
+            "the byte the read let go read counts toward the most"
         );
     }
 
