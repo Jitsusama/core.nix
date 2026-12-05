@@ -52,6 +52,13 @@ enum Asked {
         /// The message.
         message: Value,
     },
+    /// The leases its session holds, the whole of them, as the harness
+    /// writes them in its holding: on the connection that holds its
+    /// presence, and again whenever they change.
+    Leases {
+        /// Each lease, as the mesh writes one.
+        leases: Vec<Value>,
+    },
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
     End {
@@ -112,6 +119,8 @@ enum Said {
     },
     /// Its message is kept, as the node wrote it.
     Sent(Value),
+    /// Its leases are kept, as the node wrote its holding.
+    Leased,
     /// Its watch has begun.
     Watching,
     /// The hold it runs in is ending, as it asked: its program is told
@@ -175,6 +184,9 @@ const UNCOUNTED_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 struct Connection {
     pid: i32,
     holding: Option<Holding>,
+    /// Whether the node wrote the holding of the session it holds, as
+    /// it does once the session says its leases ([`leases`]).
+    leased: bool,
 }
 
 impl Holdings {
@@ -188,7 +200,11 @@ impl Holdings {
         let mut held = self.lock();
         let id = held.next;
         held.next += 1;
-        let connection = Connection { pid, holding: None };
+        let connection = Connection {
+            pid,
+            holding: None,
+            leased: false,
+        };
         held.connections.insert(id, connection);
         id
     }
@@ -369,7 +385,7 @@ pub(super) async fn serve<S: Store>(
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Send { .. } | Asked::End { .. }) => {
+        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. }) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
         }
@@ -409,6 +425,7 @@ impl<S: Store> Present<'_, S> {
                 let reply = match serde_json::from_str::<Asked>(&line) {
                     Ok(Asked::Presence { presence }) => self.be(presence),
                     Ok(Asked::Send { message }) => self.send(&message),
+                    Ok(Asked::Leases { leases }) => self.lease(&leases),
                     Ok(Asked::End { held }) => {
                         let owned = self.own_hold(&held);
                         if owned.is_ok() {
@@ -445,6 +462,9 @@ impl<S: Store> Present<'_, S> {
                     break;
                 }
             }
+        }
+        if let Some(holding) = self.holdings.of(self.id) {
+            self.unlease(&holding.session);
         }
         if let Some(holding) = self.holdings.close(self.id)
             && let Err(error) = self.shared.store.remove_own_presence(&holding.session)
@@ -491,6 +511,7 @@ impl<S: Store> Present<'_, S> {
                 if let Err(error) = self.shared.store.remove_own_presence(&session) {
                     said!("a worker's presence of {session} couldn't be let go: {error}");
                 }
+                self.unlease(&session);
                 self.holdings.restore(self.id, None);
                 said!("a worker's hold of {session} ended: it reads as another machine's");
             }
@@ -536,6 +557,7 @@ impl<S: Store> Present<'_, S> {
                 // kept as it refused, so the two end together. A refusal
                 // of the same kind that isn't this verdict, as a folder
                 // the account may not write gives, ends nothing.
+                self.unlease(&session);
                 self.holdings.restore(self.id, None);
                 said!("a worker's hold of {session} ended: {error}");
             } else {
@@ -546,13 +568,14 @@ impl<S: Store> Present<'_, S> {
             }
             return Err(format!("the presence of {session} isn't kept: {error}"));
         }
-        if let Some(was) = was.filter(|was| was.session != session)
-            && let Err(error) = self.shared.store.remove_own_presence(&was.session)
-        {
-            said!(
-                "a worker's presence of {} couldn't be let go: {error}",
-                was.session
-            );
+        if let Some(was) = was.filter(|was| was.session != session) {
+            self.unlease(&was.session);
+            if let Err(error) = self.shared.store.remove_own_presence(&was.session) {
+                said!(
+                    "a worker's presence of {} couldn't be let go: {error}",
+                    was.session
+                );
+            }
         }
         if self.holdings.uncounted_rose(&session, uncounted.count) {
             said!(
@@ -662,6 +685,7 @@ use crate::record::Message;
 use watch::Watch;
 
 mod cells;
+mod leases;
 mod lend;
 mod own;
 mod reads;

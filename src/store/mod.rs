@@ -433,6 +433,18 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// here.
     fn put_leases(&self, session: &str, machine: &str, leases: &[Value]) -> io::Result<()>;
 
+    /// Keeps `leases` as the whole of what `session` holds, a session of
+    /// this machine's that the node itself speaks for, as it does for
+    /// one present through its worker socket, or lets its holding go
+    /// when there are none. It is kept as a session here writes its
+    /// own, naming no machine, since a holding that names one is read as
+    /// carried from it and goes no further. One carried from another
+    /// machine under the session's id gives way to what the session
+    /// holds here, as that machine's presence of it did, and is never
+    /// let go for an empty list, which says only that the session
+    /// holds nothing here.
+    fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()>;
+
     /// Says this machine's process `pid` has ended, since the connection
     /// it held to say it was present closed. A session it owns is judged
     /// ended from now on, until `pid` is present again or no process of

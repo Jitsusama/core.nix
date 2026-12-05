@@ -954,6 +954,24 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
+        let mut held = self.held();
+        let carried = held
+            .holdings
+            .get(session)
+            .is_some_and(|holding| holding.get("machine").is_some());
+        if !leases.is_empty() {
+            held.holdings.insert(
+                session.to_owned(),
+                serde_json::json!({"session": session, "leases": leases}),
+            );
+        } else if !carried {
+            held.holdings.remove(session);
+        }
+        held.tell(&Change::Presence);
+        Ok(())
+    }
+
     fn machines(&self) -> Vec<Machine> {
         let gate = self.held().machines_gate.clone();
         Gate::pass(gate);

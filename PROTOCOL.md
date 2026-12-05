@@ -5837,6 +5837,30 @@ as by the session in that hold. It may open a connection, as
 `mycelium holds self end` asks, so a command the session runs ends the
 hold it runs in though it holds no presence, and it ends that
 connection either way. A session can't end another's hold by it.
+`{"Leases": {"leases": [...]}}` says the leases the session holds,
+the whole of them, each as the mesh writes one, on the connection
+that holds its presence and again whenever they change: answered
+`{"Ok": "Leased"}`. The node writes them as the session's holding,
+`leases/<session>.json`, which the session's account may not, as a
+session of this machine writes its own: `{"session", "leases"}`,
+naming no machine, so every link carries them as this machine's. The
+session is the one the connection holds, whatever the leases say. An
+empty list takes the holding away, and so does the node as it lets the
+session's presence go: as the connection closes, as its hold of the
+session ends under another's file, and as it comes to hold another
+session. A holding another machine carried here under the session's
+id gives way to what the session says here, and is not taken away for
+an empty list. At most 256 leases are said, each an object of at most
+4096 bytes as JSON; a list past that, or one saying anything else, is
+refused whole with `{"Err": "why"}` and what was kept stands. Leases
+opening a connection, or said on one whose hold has ended, are
+refused. They are never read from the presence, whose own `leases`
+says something else. A connection that says none leaves the holding
+as it stands, so a harness from before this, which writes the file
+itself, keeps it; a node from before this refuses the ask as no ask
+of the worker socket, which tells a harness to go on writing the
+file. A hand's holding, which names the session it is a hand of, is
+not said so yet.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:

@@ -304,6 +304,32 @@ struct Kept {
 }
 
 impl Folders {
+    /// Writes `holding` as `file` among `holdings`, the leases folder, or
+    /// takes the file away where there is none.
+    fn put_holding(
+        &self,
+        holdings: &Folder,
+        file: &str,
+        holding: Option<&Value>,
+    ) -> io::Result<()> {
+        let path = self.leases().join(file);
+        let was = stamp_at(&path).ok().flatten();
+        let put = match holding {
+            Some(holding) => write_in(holdings, file, holding),
+            None => holdings.remove(file),
+        };
+        // Once the write has landed, whether or not it took, and only
+        // where it changed the file: no clone serves the leases as they
+        // were read before from here, and a watch that sees the write
+        // after finds it seen. Letting go of a holding that was never
+        // there, as most sessions' are, moves nothing.
+        let stamp = stamp_at(&path).ok().flatten();
+        if stamp != was {
+            self.leased.moved.saw(file, stamp);
+        }
+        put
+    }
+
     /// The mesh kept in `dir`, its two folders made if they are missing,
     /// with claims kept as locks in `claims`.
     pub fn open(dir: &Path, claims: &Path) -> io::Result<Self> {
@@ -1310,25 +1336,26 @@ impl Store for Folders {
                 format!("{session:?} holds leases of {whose}'s, not {machine}'s"),
             ));
         }
-        let path = self.leases().join(&file);
-        let was = stamp_at(&path).ok().flatten();
-        let put = if leases.is_empty() {
-            holdings.remove(&file)
-        } else {
-            let holding =
-                serde_json::json!({"session": session, "leases": leases, MACHINE: machine});
-            write_in(&holdings, &file, &holding)
-        };
-        // Once the write has landed, whether or not it took, and only
-        // where it changed the file: no clone serves the leases as they
-        // were read before from here, and a watch that sees the write
-        // after finds it seen. Letting go of a holding that was never
-        // there, as most sessions' are, moves nothing.
-        let stamp = stamp_at(&path).ok().flatten();
-        if stamp != was {
-            self.leased.moved.saw(&file, stamp);
+        let holding = (!leases.is_empty())
+            .then(|| serde_json::json!({"session": session, "leases": leases, MACHINE: machine}));
+        self.put_holding(&holdings, &file, holding.as_ref())
+    }
+
+    fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
+        let file = format!("{}.json", safe(session)?);
+        let holdings = self.folder("leases")?;
+        if leases.is_empty() {
+            // Only its own: one another machine carried here says
+            // what the session held there.
+            let carried =
+                read_in::<Value>(&holdings, &file).is_some_and(|held| held.get(MACHINE).is_some());
+            if carried {
+                return Ok(());
+            }
         }
-        put
+        let holding =
+            (!leases.is_empty()).then(|| serde_json::json!({"session": session, "leases": leases}));
+        self.put_holding(&holdings, &file, holding.as_ref())
     }
 
     fn machines(&self) -> Vec<Machine> {
