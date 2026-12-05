@@ -109,10 +109,11 @@ pub struct Reading {
     /// it changed, such as a want of descriptors. A file gone and one
     /// refused for what it is leave it whole, each read as no presence,
     /// the second until its file changes. So does a file this account
-    /// may not open, and one that has gone unread for half a minute:
-    /// either is read as no presence and tried again each half minute
-    /// and as its file changes, so no one file keeps readings short
-    /// for longer than that.
+    /// may not open, and one that alone has gone unread for half a
+    /// minute: either is read as no presence, and tried again as its
+    /// file changes or at the first reading made half a minute on.
+    /// Files unread together, and one that can't be looked at, keep
+    /// readings short for as long as they stay so.
     pub whole: bool,
 }
 

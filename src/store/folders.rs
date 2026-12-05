@@ -103,15 +103,26 @@ const GONE_KEPT: i64 = 7 * 24 * 60 * 60 * 1000;
 /// so a process whose end no watch tells is still judged again this often.
 const JUDGED_FOR: Duration = Duration::from_secs(60);
 
-/// How long a presence file that isn't read keeps readings short: under
-/// the minute a sense stands while gatherings stop, so a file the disk
-/// fails on for good lowers no cell's senses but its own.
+/// How long one presence file that isn't read keeps readings short,
+/// where no other is unread beside it: under the minute a sense stands
+/// while gatherings stop, so a file the disk fails on for good lowers
+/// no cell's senses but its own.
 const UNREAD_FOR: Duration = Duration::from_secs(30);
 
-/// How often a presence file read as none is tried again while its file
-/// stands as it was: a session parked never writes its own again, so
-/// no change to it would bring it back.
+/// How soon a presence file read as none is tried again while its file
+/// stands as it was, at the first scan made this long on: a session
+/// parked never writes its own again, so no change to it would bring
+/// it back.
 const TRIED_EACH: Duration = Duration::from_secs(30);
+
+/// How many presence files given up are named in the log each
+/// [`NAMED_IN`]: a session writes its own presence and may refuse the
+/// node its file and allow it again, so it must not set how fast the
+/// node's log grows.
+const MOST_NAMED: u32 = 12;
+
+/// The time [`MOST_NAMED`] is counted in.
+const NAMED_IN: Duration = Duration::from_secs(60);
 
 /// How often a scan of the presence folder says why it came up short.
 const SHORT_SAID_EACH: Duration = Duration::from_secs(60);
@@ -267,6 +278,9 @@ struct Patience {
     unread: BTreeMap<String, Unread>,
     /// When a scan last said why it came up short.
     said: Option<Instant>,
+    /// When the time now counted began, and the files named in it as
+    /// given up.
+    named: Option<(Instant, u32)>,
 }
 
 /// A presence file a scan couldn't read, for as long as none reads it.
@@ -280,10 +294,13 @@ struct Unread {
     since: Instant,
     /// When it was last tried.
     tried: Instant,
-    /// Whether it is read as none, in readings that are whole, and has
-    /// been named in the log: so until it is read or gone, and tried
-    /// only each [`TRIED_EACH`] or as its file changes.
+    /// Whether it is read as none, in readings that are whole: so until
+    /// it is read or gone, and tried only a [`TRIED_EACH`] on or as its
+    /// file changes.
     given_up: bool,
+    /// Whether the log has named it as given up; where it hasn't, for
+    /// the many named lately, a later try names it.
+    named: bool,
 }
 
 /// What a scan made of one presence file it tried.
@@ -517,6 +534,7 @@ impl Folders {
         // The files the last scan left unread, each carried on while it
         // is still there and unread.
         let waited = self.patience().unread.clone();
+        let pending = waited.values().filter(|one| !one.given_up).count();
         let mut unread = BTreeMap::new();
         #[cfg(test)]
         self.counted.listed.fetch_add(1, Ordering::Relaxed);
@@ -570,7 +588,11 @@ impl Folders {
                 seen.insert(name, same);
                 continue;
             }
-            match self.presence_tried(&folder, &name, stamp, waited.get(&name), now) {
+            let last = waited.get(&name);
+            // Whether another file is unread and not given up, so that
+            // what fails this one may be no fault of its own.
+            let beside = pending > usize::from(last.is_some_and(|one| !one.given_up));
+            match self.presence_tried(&folder, &name, stamp, (last, beside), now) {
                 Tried::Kept(mut read) => {
                     read.facts = read.body.as_deref().and_then(facts_of);
                     seen.insert(name, read);
@@ -603,29 +625,27 @@ impl Folders {
     }
 
     /// What a scan at `now` makes of the presence file `name`, whose
-    /// `stamp` is new to it or which the last scan `waited` on unread.
+    /// `stamp` is new to it or which the last scan `waited` on unread,
+    /// with whether that scan left another unread `beside` it.
     ///
     /// A file not read for a cause that may pass leaves the scan short,
     /// since it says nothing of its session. One that stays so would
     /// leave every scan short, so every gathering stopped and each cell's
-    /// senses lowered for it: so once it has gone unread for
-    /// [`UNREAD_FOR`] it is read as none, the scan whole, as a file this
-    /// account may not open is from the first, since no later scan is
-    /// likelier to open that. Either is named once, and tried again each
-    /// [`TRIED_EACH`] and as its file changes.
-    #[cfg_attr(
-        not(test),
-        expect(
-            clippy::unused_self,
-            reason = "a test has it refuse a read, which only the store it is asked of may"
-        )
-    )]
+    /// senses lowered for it: so once it alone has gone unread for
+    /// [`UNREAD_FOR`] it is read as none, the scan whole. Files unread
+    /// together are not given up, since what fails them, as a want of
+    /// descriptors does, is then no one file's fault, and a whole scan
+    /// would have every session that wrote meanwhile read as gone. A
+    /// file this account may not open is read as none from the first,
+    /// whatever is unread beside it, since that fault is its own. One
+    /// given up is named ([`Folders::names_unread`]), and tried again as
+    /// its file changes or at the first scan a [`TRIED_EACH`] on.
     fn presence_tried(
         &self,
         folder: &Folder,
         name: &str,
         stamp: Stamp,
-        waited: Option<&Unread>,
+        (waited, beside): (Option<&Unread>, bool),
         now: Instant,
     ) -> Tried {
         if let Some(one) = waited
@@ -674,22 +694,42 @@ impl Folders {
             since: now,
             tried: now,
             given_up: false,
+            named: false,
         });
         one.stamp = stamp;
         one.tried = now;
-        if one.given_up {
-            return Tried::Unread(one, None);
-        }
-        let name = name.escape_debug();
-        if !shut && now.saturating_duration_since(one.since) < UNREAD_FOR {
+        let waits = beside || now.saturating_duration_since(one.since) < UNREAD_FOR;
+        if !one.given_up && !shut && waits {
+            let name = name.escape_debug();
             return Tried::Unread(one, Some(format!("couldn't read {name}: {why}")));
         }
         one.given_up = true;
-        said!(
-            "couldn't read the presence {name}, so it is read as none and tried again each \
-             half minute and as its file changes: {why}"
-        );
+        one.named = one.named || self.names_unread(now, name, &why);
         Tried::Unread(one, None)
+    }
+
+    /// Names in the log the presence file `name`, given up at `now` for
+    /// `why`, unless [`MOST_NAMED`] were named in the [`NAMED_IN`] before:
+    /// whether it did, so one held back is named at a later try.
+    fn names_unread(&self, now: Instant, name: &str, why: &str) -> bool {
+        let mut patience = self.patience();
+        let (since, named) = match patience.named {
+            Some((since, named)) if now.saturating_duration_since(since) < NAMED_IN => {
+                (since, named)
+            }
+            _ => (now, 0),
+        };
+        if named >= MOST_NAMED {
+            return false;
+        }
+        patience.named = Some((since, named + 1));
+        drop(patience);
+        said!(
+            "couldn't read the presence {}, so it is read as none, and tried again as its \
+             file changes or at a reading half a minute on: {why}",
+            name.escape_debug()
+        );
+        true
     }
 
     /// What the scans keep of where they fell short.
