@@ -6981,11 +6981,18 @@ reads no input. Nothing waits between one asking and the next. It ends
 as the first run that ends any other way ended, which is 255 where the
 next machine couldn't run it. It ends 75, so its asker may ask again
 later, once the node asked again answers anything but a machine that
-hasn't turned it away: with a refusal, said in the node's own words
-after each machine that turned it away, whether or not it is of
-placement; or with a machine that already did, as a node too old to
-read `other` sends it, which is then run there a second time and no
-third. A run the node never sent anywhere still ends 255.
+hasn't turned it away, each said after the machines that turned it
+away: a refusal, in the node's own words, whether or not it is of
+placement, as a node too old to read `other` refuses the whole request
+as none it knows; no answer at all, as a node gives while it restarts,
+with why; or a machine that already did, should a node send it there,
+which is then run there a second time and no third. A run asked on a
+worker that names no worker is held to that worker, as any work asked
+there is, so its asking again is refused for needing another machine
+than the one it is held to: such a run needs `"cloud"` to be sent to
+another. A run the node never sent anywhere still ends 255, and one
+whose first asking the node doesn't answer fails as any command its
+node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`

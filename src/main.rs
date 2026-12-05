@@ -610,7 +610,8 @@ enum Action {
     /// once: where it ends 75, as a machine's queue turns away a run past
     /// its cores, it is asked of the next machine that says them free,
     /// and this ends 75 once none is left. Name a machine to be asked
-    /// once.
+    /// once. Asked on a machine lent for work, a run that names no such
+    /// machine stays there: add `--need cloud` for it to go to another.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Steers a session by its address, from standard input.
@@ -6178,8 +6179,10 @@ enum Went {
 /// ends any other way, as the machine that ran it or couldn't ended
 /// it; and turned away where the node, asked again, answers anything
 /// but a machine that hasn't turned it away yet, in the node's words,
-/// which may be of no machine at all. A run no machine turned away
-/// that the node sends nowhere couldn't run.
+/// which may be of no machine at all, or doesn't answer, said with
+/// why. A run no machine turned away that the node sends nowhere
+/// couldn't run, and one whose first asking the node doesn't answer
+/// fails with that.
 fn run_where_taken(
     mut work: Work,
     mut ask: impl FnMut(&Work) -> io::Result<Went>,
@@ -6190,9 +6193,24 @@ fn run_where_taken(
     let again = work.needs.iter().any(cores) && !work.needs.iter().any(named);
     let mut turned: Vec<String> = Vec::new();
     loop {
-        match ask(&work)? {
-            // A node that sends it back where it was turned away, as one
-            // too old to read the need would, is not asked a third time.
+        let went = match ask(&work) {
+            Ok(went) => went,
+            Err(unanswered) if turned.is_empty() => return Err(unanswered),
+            // A machine's queue gave it 75, and that is still how it
+            // ended: its asker may ask again later, as before any asking
+            // again there was.
+            Err(unanswered) => {
+                say(format!(
+                    "turned away by {}; asked again, the node didn't answer: {unanswered}",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
+        };
+        match went {
+            // A node that sends it back where it was turned away is not
+            // asked a third time. None is known to: one too old to read
+            // the need refuses the whole request, and ends it below.
             Went::Ended { machine, code }
                 if again && code == TURNED_AWAY && turned.contains(&machine) =>
             {
