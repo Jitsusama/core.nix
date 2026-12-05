@@ -897,9 +897,13 @@ mod tests {
     fn logs_that_dont_bear_out_a_turn_or_couldnt_be_listed_are_said() {
         let unlisted = "The session logs couldn't be listed, so each session is read by its \
                         presence alone";
-        let two = "By their presences 2 of this machine's sessions ended a turn in the last \
-                   half day that no log of its own shows, so each of them is read by its \
-                   presence alone";
+        let borne = |n: usize| {
+            Some(format!(
+                "By their presences {n} of this machine's sessions ended a turn in the last \
+                 half day that no log of its own shows, so each of them is read by its \
+                 presence alone"
+            ))
+        };
         let logs = |listed: bool| Logs {
             listed,
             ..Logs::default()
@@ -909,12 +913,14 @@ mod tests {
                 unread(&logs(false), 0),
                 unread(&logs(false), 2),
                 unread(&logs(true), 2),
+                unread(&logs(true), 1),
                 unread(&logs(true), 0),
             ],
             [
                 Some(unlisted.to_owned()),
                 Some(unlisted.to_owned()),
-                Some(two.to_owned()),
+                borne(2),
+                borne(1),
                 None,
             ],
             "logs unlisted or not bearing out a turn went unsaid, or ones bearing out \
