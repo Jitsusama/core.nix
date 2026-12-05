@@ -97,9 +97,14 @@ pub struct Reading {
     /// Every presence held, this machine's and others'.
     pub presences: Vec<Presence>,
     /// Whether it holds every presence there was to read. One that
-    /// came up short, as where a disk refused a file or the folder's
-    /// listing for a while, says nothing of the sessions it leaves out:
-    /// each may stand as it did. Not yet said by the folders.
+    /// came up short says nothing of the sessions it leaves out: each
+    /// may stand as it did. A reading is short where the folder, its
+    /// listing or the look at a file failed, or where a file still
+    /// there wasn't read for a cause that may pass with nothing about
+    /// it changed, such as a want of descriptors. A file gone, one
+    /// refused for what it is and one this account may not open leave
+    /// it whole: each is read as no presence, the last two until the
+    /// file changes.
     pub whole: bool,
 }
 

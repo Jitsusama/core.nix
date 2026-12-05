@@ -431,8 +431,19 @@ impl Folders {
                 Some(kind) => Err(io::Error::from(kind)),
                 None => folder.read(&name),
             };
+            if let Err(error) = &read
+                && error.kind() == io::ErrorKind::PermissionDenied
+            {
+                // Said once: it is kept unread until its file changes.
+                said!(
+                    "couldn't open the presence {}, so it is read as none until its file \
+                     changes: {error}",
+                    name.escape_debug()
+                );
+            }
             let Some(mut read) = kept_from(stamp, read) else {
-                // Gone since it was stamped, or refused for a while.
+                // Gone since it was stamped, or not read for a cause that
+                // may pass, which leaves the reading short.
                 whole &= matches!(folder.stamp(&name), Ok(None));
                 continue;
             };
@@ -506,7 +517,13 @@ impl Folders {
             })
             .collect();
         Made {
-            reading: Reading::new(presences),
+            // One that missed a file, the listing or the folder says so,
+            // so no reader takes a session it leaves out as gone.
+            reading: if whole {
+                Reading::new(presences)
+            } else {
+                Reading::short(presences)
+            },
             // A presence refused for a while is read again by the next to
             // ask: a session parked never writes its own again, so no
             // change would bring it back.
@@ -1652,10 +1669,10 @@ fn mark_in(path: &Path) -> Option<i64> {
 
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
 /// body; no body until the stamp moves, when the file was refused for what
-/// it is, as a fix to it moves the stamp; or nothing kept at all, so the
-/// next pass reads it again, when it was gone since its stat or not read
-/// for a cause that may pass, such as a want of descriptors or a refusal to
-/// open.
+/// it is or this account may not open it, as a fix to either moves the
+/// stamp; or nothing kept at all, so the next pass reads it again, when it
+/// was gone since its stat or not read for a cause that may pass, such as
+/// a want of descriptors.
 fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     match read {
         Ok(Some(bytes)) => Some(Kept {
@@ -1673,14 +1690,20 @@ fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     }
 }
 
-/// Whether a read was refused for what the file is, as the store judges
-/// it from the file's own stat (not plain, of two names, or too large),
-/// which its stamp holds, so that only a change to the file can mend it.
-/// Every other failure, a refusal to open included, may pass with nothing
-/// about the file changed: an access policy may be lifted, or descriptors
-/// may run short for a while.
+/// Whether a read was refused for what the file is, so that only a change
+/// to the file can mend it: as the store judges it from the file's own
+/// stat (not plain, of two names, or too large), which its stamp holds, or
+/// as the kernel refuses this account the file, by its mode or its owner,
+/// which a change to either moves the stamp for. Every other failure may
+/// pass with nothing about the file changed, as descriptors or memory may
+/// run short for a while, so a reading that met one came up short. A
+/// refusal by permission never does that: one file the node may not open
+/// would otherwise leave every reading short for as long as it stood.
 fn fails_for_the_file(error: &io::Error) -> bool {
-    error.kind() == io::ErrorKind::InvalidData
+    matches!(
+        error.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::PermissionDenied
+    )
 }
 
 /// Reads the plain file `name` in the mesh's `folder` as `T`, or nothing
@@ -2599,10 +2622,16 @@ mod tests {
                 "{name} is kept unread until its stamp moves"
             );
         }
-        // As the read path's own failures arrive, through rustix.
+        // As the read path's own failures arrive, through rustix. A file
+        // this account may not open is mended by a change to it as well.
+        for shut in [rustix::io::Errno::ACCESS, rustix::io::Errno::PERM] {
+            let refused = kept_from(stamp, Err(io::Error::from(shut)));
+            assert!(
+                refused.is_some_and(|one| one.body.is_none()),
+                "{shut} is kept unread until its stamp moves"
+            );
+        }
         for passing in [
-            rustix::io::Errno::ACCESS,
-            rustix::io::Errno::PERM,
             rustix::io::Errno::MFILE,
             rustix::io::Errno::NFILE,
             rustix::io::Errno::NOMEM,
