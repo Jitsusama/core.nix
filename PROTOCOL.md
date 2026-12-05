@@ -4320,10 +4320,13 @@ whatever is said here, so a count too low costs its reader a try, and
 one too high sends a run elsewhere for as long as the record says so.
 It is left out where the record's `running`,
 `waiting` or `runningCores` is missing, named twice, a list or no
-count, or where `running` names one kind of run twice, as a harness too
-old to count them writes it, where the room is the kernel's with no
-record told, and by a node too old to pass it on; a part of it that
-is no count is left out alone. A machine within another says none,
+count, as a harness too
+old to count them writes it, where `running` names one kind of run
+twice, since which was meant nobody can tell, where the room is the
+kernel's with no record told, and by a node too old to pass it on; a
+part of it that is no count is left out alone. A node from before
+kinds named twice were refused sums the last of each, a count too
+low as above. A machine within another says none,
 though its room is its host's: the runs are its host's queue's, which
 the host says, and said by both they would be counted twice. From a
 record the node is told of, it is as old as the record's heartbeat,
