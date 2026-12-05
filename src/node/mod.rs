@@ -22926,7 +22926,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let (_stop, _node, _client) =
+        let (_stop, _node, mut watching) =
             harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", STRICT)).await;
         steward_claims(&socket).await;
         assert_eq!(
@@ -22938,9 +22938,23 @@ esac
             ),
             "a session claiming a looser fence than its pi began in is refused"
         );
+        harbour_shown(&mut watching, &store, "strict").await;
         assert!(
             !socket.with_file_name("carries.jsonl").exists(),
             "and nothing is kept of it"
+        );
+        // The person's carry of it is asked in the stricter too, the
+        // one the node has seen it in, whatever its presence claims
+        // (the desk's C8).
+        let mut wren = person_reaches_each(&store);
+        wren.arrival_fence = true.into();
+        store.put_machine(&wren).expect("what it said is kept");
+        asks_as_the_person(&socket);
+        let shown = takes_carried(&socket, "s-harbour", "wren").await;
+        let holds_none = "wren declares that no agent's session starts strictly fenced there";
+        assert!(
+            matches!(&shown, Err(why) if why.contains(holds_none)),
+            "its arrival declares the fence it was seen in: {shown:?}"
         );
         fs::remove_file(procs_of(&socket).join("7003").join("environ")).expect("removed");
         assert_eq!(
@@ -22951,6 +22965,39 @@ esac
             ),
             "nor where its process can't be read"
         );
+    }
+
+    /// Once the node `watching` speaks to has seen HARBOR's process in
+    /// the `shown` fence, as it looks when a presence in `store` changes.
+    async fn harbour_shown(watching: &mut Speaking, store: &Memory, shown: &str) {
+        watching
+            .ask(json!({"id": 3, "ask": "watch", "kind": "session"}))
+            .await;
+        let fenced =
+            |record: &Value| record["key"] == "session:s-harbour" && record["fence_shown"] == shown;
+        // Sent whole first, and a change says only what moved, so one
+        // the node's own look already saw there is never said again.
+        let whole = watching.next().await;
+        let records = whole["records"].as_array();
+        if records
+            .expect("the sessions are sent whole first")
+            .iter()
+            .any(fenced)
+        {
+            return;
+        }
+        store.start_here("s-passing", listening("s-passing", &["PASSNG"]), true);
+        let seen = tokio::time::timeout(Duration::from_secs(30), async {
+            loop {
+                let said = watching.next().await;
+                let changed = said["changed"].as_array();
+                if changed.is_some_and(|changed| changed.iter().any(fenced)) {
+                    break;
+                }
+            }
+        })
+        .await;
+        assert!(seen.is_ok(), "the node sees the fence its process shows");
     }
 
     #[tokio::test]
@@ -26057,8 +26104,14 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let mut quests = orchestrations();
-        quests["quests"][2]["sessions"] = json!([]);
-        let (_stop, _node, _client) = orchestrated(&socket, &quests, &[]).await;
+        // Its record holds a session of HARBOR's that ended here and
+        // isn't parked, which a carry is told to no more, so no line is
+        // kept for that one either.
+        quests["quests"][2]["sessions"] = json!(["s-ended"]);
+        let store = Memory::default();
+        store.start_here("s-ended", listening("s-ended", &["HARBOR"]), false);
+        let (_stop, _node, _client) = orchestrated_in(&store, &socket, &quests, &[]).await;
+        listed_as(socket.clone(), "s-ended", |_| true).await;
         asks_as_the_person(&socket);
         assert_eq!(
             ask(
@@ -26080,7 +26133,40 @@ esac
         assert!(
             !socket.with_file_name("carries.jsonl").exists(),
             "with nothing kept, since HARBOR's presence claims a quest whose record doesn't \
-             hold it, and a presence's word names no quest to settle"
+             hold it, and a presence's word names no quest to settle; nor for the one it \
+             holds, which ended here and is told nothing"
+        );
+        // A carry told by an asker whose process the node can't read,
+        // as none is written here, keeps no line either, though this
+        // node's record holds its session, and is remembered no more,
+        // so once its session has gone its arrival is strict (round
+        // 000061).
+        let socket = dir.path().join("unproven").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", UNFENCED)).await;
+        let mut wren = person_reaches_each(&store);
+        wren.arrival_fence = true.into();
+        store.put_machine(&wren).expect("what it said is kept");
+        let steer = json!({"act": "carry", "to": "wren", "from": "person"});
+        let address = "harbor".to_owned();
+        let told = ask(socket.clone(), Request::Steer { address, steer }).await;
+        assert!(told.is_ok(), "it is told all the same: {told:?}");
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "with no line kept as the person's for an asker it never proved"
+        );
+        store.start_elsewhere("s-harbour", "wren", json!({"session": "s-harbour"}));
+        store
+            .remove_presence("s-harbour", "wren")
+            .expect("its presence goes as it ends");
+        unlisted(socket.clone(), "s-harbour").await;
+        asks_as_the_person(&socket);
+        let gone = takes_carried(&socket, "s-harbour", "wren").await;
+        let holds_none = "wren declares that no agent's session starts strictly fenced there";
+        assert!(
+            matches!(&gone, Err(why) if why.contains(holds_none)),
+            "nothing was remembered of it, so it arrives strict: {gone:?}"
         );
     }
 
@@ -37614,6 +37700,22 @@ esac
         );
     }
 
+    /// A start of `true` whose work needs `needs`, nothing else said.
+    fn started_needing(needs: Vec<Need>) -> Request {
+        Request::Start(Start {
+            work: work(needs),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            title: None,
+            owner: None,
+            zone: None,
+        })
+    }
+
     #[tokio::test]
     async fn an_ask_to_start_counts_as_a_start_only_where_its_asker_starts_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -37638,8 +37740,12 @@ esac
                 // Work placed nowhere starts nowhere, so it counts nothing.
                 ask(&Request::PlaceToStart(work(nowhere.clone()))),
                 ask(&Request::Place(work(Vec::new()))),
-                ask(&Request::PlaceToStart(work(nowhere))),
+                ask(&Request::PlaceToStart(work(nowhere.clone()))),
                 ask(&Request::PlaceToStart(work(Vec::new()))),
+                // A start itself is one wherever it is placed, so one
+                // placed nowhere is kept each time it is asked.
+                ask(&started_needing(nowhere.clone())),
+                ask(&started_needing(nowhere)),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -37662,9 +37768,17 @@ esac
                 None,
                 skiff.clone(),
                 None,
-                skiff
+                skiff,
+                None,
+                None
             ],
             "each ask is answered as a plain one would be: {answers:?}"
+        );
+        assert!(
+            answers[6..]
+                .iter()
+                .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
+            "and each start placed nowhere is refused for the machine it names: {answers:?}"
         );
         let mut records: Vec<placements::Record> = fs::read_dir(&kept)
             .expect("the log's folder")
@@ -37679,12 +37793,13 @@ esac
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
-            [false, true, false, true],
+            [false, true, false, true, true, true],
             "only an ask its asker starts here is kept as a start, each time; one \
              placed nowhere is kept once a minute, beside the plain asks and not \
              in their place, so the first is and the one within a minute of it \
              isn't: a start held for a machine that is gone is asked again each \
-             minute, and each line holds every machine's facts"
+             minute, and each line holds every machine's facts; a start itself \
+             placed nowhere is a start all the same, kept each time"
         );
         let placed = |record: &placements::Record, machine: &str| {
             record.loads.get(machine).map_or(0, |load| load.placed)
@@ -37694,7 +37809,7 @@ esac
                 .iter()
                 .map(|one| placed(one, "skiff"))
                 .collect::<Vec<_>>(),
-            [0, 0, 1, 1],
+            [0, 0, 1, 1, 2, 2],
             "the placement after the start weighs it, and one placed nowhere adds nothing"
         );
         stop.send(()).expect("the node is still running");
@@ -40734,6 +40849,85 @@ exec sleep 30 >/dev/null 2>&1
             declared(FenceKind::Strict),
             "one gone with no carry kept arrives strict, never unfenced"
         );
+        seen_and_claimed_raise_what_was_told(&shared, &carries, &arriving);
+    }
+
+    /// The desk's read of 5 December: what `shared`, keeping its carries
+    /// in `carries` and what it saw beside them, carries a session in and
+    /// declares for its arrival where what was told, seen and claimed
+    /// disagree or can't be read, and of whom it remembers a carry.
+    fn seen_and_claimed_raise_what_was_told(
+        shared: &Shared<Memory>,
+        carries: &Path,
+        arriving: &dyn Fn(&str) -> Start,
+    ) {
+        use crate::declared::Kind;
+        let claiming = |id: &str, fence: Value| Session {
+            presence: Arc::new(json!({"session": id, "fence": fence})),
+            ..on_quest(id, "PIER01", "skiff", "idle", "QEST-20261107-HARBOR")
+        };
+        let back = |session: &str| {
+            let fence = shared.brought_back_declaring(arriving(session)).work.fence;
+            fence.map(|said| said.kind)
+        };
+        // One with no claim, or none that can be read, is carried strict.
+        for unread in [Value::Null, json!(7)] {
+            let one = claiming("s-pier", unread.clone());
+            assert_eq!(shared.carried_in(Some(&one)), Kind::Strict, "{unread}");
+        }
+        let silent = Session {
+            presence: Arc::new(json!({"session": "s-pier"})),
+            ..claiming("s-pier", Value::Null)
+        };
+        assert_eq!(shared.carried_in(Some(&silent)), Kind::Strict, "no word");
+        let unfenced = claiming("s-pier", json!("none"));
+        assert_eq!(shared.carried_in(Some(&unfenced)), Kind::None, "as claimed");
+        // A carry is remembered of a session running here alone.
+        let ended = Session {
+            state: SessionState::Ended,
+            ..claiming("s-wharf", json!("none"))
+        };
+        let away = Session {
+            machine: "tern".to_owned(),
+            ..claiming("s-wharf", json!("none"))
+        };
+        shared.remember_fences(&[ended, away]);
+        assert_eq!(shared.told_fence_of("s-wharf"), None, "neither runs here");
+        shared.remember_fences(&[claiming("s-wharf", json!("none"))]);
+        assert_eq!(shared.told_fence_of("s-wharf"), Some(Kind::None));
+        // What it was seen in raises what it claims and what was told.
+        let seen = BTreeMap::from([("s-pier".to_owned(), Kind::Strict)]);
+        assert!(shared.fences.raise(&seen), "it is seen strictly fenced");
+        let fenced = claiming("s-pier", json!("fence"));
+        assert_eq!(
+            shared.carried_in(Some(&fenced)),
+            Kind::Strict,
+            "the stricter of what it claims and was seen in"
+        );
+        let told = json!({
+            "at": jiff::Timestamp::now().to_string(), "session": "s-pier",
+            "from": "skiff", "to": "tern", "fence": "fence",
+        });
+        ordered::keep(carries, &told).expect("the carry is kept");
+        assert_eq!(
+            back("s-pier"),
+            Some(FenceKind::Strict),
+            "told in the agent fence and seen stricter, it arrives strict"
+        );
+        // Once what was seen can't be kept it can't be told, and each
+        // reads strict: one told in the agent fence, and one still here.
+        let file = carries.with_file_name("fences.json");
+        fs::remove_file(&file).expect("what was seen is removed");
+        fs::create_dir(&file).expect("a folder stands in its place");
+        let more = BTreeMap::from([("s-quay".to_owned(), Kind::Strict)]);
+        shared.fences.raise(&more);
+        assert!(
+            shared.fences.strictest("s-harbour").is_err(),
+            "what was seen can't be told"
+        );
+        assert_eq!(back("s-harbour"), Some(FenceKind::Strict), "told looser");
+        let here = claiming("s-harbour", json!("fence"));
+        assert_eq!(shared.carried_in(Some(&here)), Kind::Strict, "still here");
     }
 
     #[test]
@@ -45704,7 +45898,8 @@ esac
             matches!(&fenced, Err(why) if why.contains("s-harbour") && why.contains(turns_strict)),
             "a session running fenced here may be started strict there: {fenced:?}"
         );
-        // One running here no longer arrives declaring the strict fence.
+        // One not here arrives declaring the strict fence, and is refused
+        // by the fence it would start in.
         let gone = takes_carried(&socket, "s-gone", "wren").await;
         assert!(
             matches!(&gone, Err(why) if why.contains("s-gone") && why.contains(holds_none)),
@@ -45717,8 +45912,9 @@ esac
         );
         // Its node's word that an arrival keeps its fence, read as it
         // crosses: the carry told next keeps the fence its session runs
-        // in, which its arrival declares whether or not it has ended, as
-        // it does after a line a node before this one kept, saying none.
+        // in, which its arrival declares whether or not it has ended. A
+        // session still running is read as it runs, never by a line: the
+        // second pass, behind a line saying none, guards only that.
         wren.arrival_fence = true.into();
         store.put_machine(&wren).expect("what it said is kept");
         let carries = socket.with_file_name("carries.jsonl");
@@ -45832,22 +46028,135 @@ esac
             ),
             "where no person works it starts strict: {alone:?}"
         );
+        one_from_elsewhere_is_left_and_one_unseen_carried_as_claimed(&socket, &store).await;
         // An ordered carry is told by the node, whose own look raises
         // it to the agent fence there, so its ask is left to that look
-        // (round 000059, F7).
+        // and placed (round 000059, F7). The same agent's ask of the
+        // person's form is judged as the person's, so that word alone
+        // changes the answer (round 000061). Skiff declares each fence
+        // here, as an agent's ask is weighed against this machine's.
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
         asks_below(&socket, 7003);
         let ordered = takes_as(&socket, "s-dory", "wren", true).await;
         assert!(
-            !matches!(&ordered, Err(why) if why.contains("would be refused")),
-            "an ordered carry's ask isn't judged as the person's: {ordered:?}"
+            matches!(
+                &ordered,
+                Ok(Response::Placement(Placement::Placed { machine, .. })) if machine == "wren"
+            ),
+            "an ordered carry's ask is placed where it goes: {ordered:?}"
         );
-        asks_as_person(&socket);
+        let plain = takes_carried(&socket, "s-dory", "wren").await;
+        let unattended = "with no person working there it starts strictly fenced";
+        assert!(
+            matches!(&plain, Err(why) if why.contains(unattended)),
+            "the same agent's ask of the person's form isn't: {plain:?}"
+        );
+        // Nor that of a pi no session here claims, as Dory's is to
+        // this node, which files Dory under another id: refused as
+        // the person's ask is, by the arrival's own fence, which is
+        // weighed ahead of what its asker runs in.
+        asks_below(&socket, 7004);
+        let own = takes_carried(&socket, "s-dory", "wren").await;
+        assert!(refused(&own, unattended), "nor its own: {own:?}");
+        asks_as_the_person(&socket);
         wren.attended = Attended::ByAPerson;
         store.put_machine(&wren).expect("what it said is kept");
         let theirs = takes_carried(&socket, "s-dory", "wren").await;
         assert!(
             theirs.is_ok(),
             "where a person works it starts as theirs: {theirs:?}"
+        );
+        // Where the arrival's own fence is taken, an agent's ask is
+        // judged in its asker's besides: gull, a Mac fencing no held
+        // start, takes Dory from the person and not from an agent's
+        // pi that no session here claims, which the node judges
+        // strict (round 000096: Dory is filed under another id, so
+        // its claim of that pi is dropped as forged). No node asked
+        // over its socket here can show an asker unfenced; that one
+        // raises nothing is held where a node's own method is asked
+        // (`the_node_carrying_on_asks_as_it_vouched_while_the_asker_ran`).
+        let persons = takes_carried(&socket, "s-dory", "gull").await;
+        assert!(persons.is_ok(), "gull takes it of the person: {persons:?}");
+        asks_below(&socket, 7004);
+        let own = takes_carried(&socket, "s-dory", "gull").await;
+        assert!(
+            refused(&own, "gull is a Mac") && refused(&own, "its asker runs"),
+            "an agent's ask is raised to the fence it is judged in: {own:?}"
+        );
+        asks_as_the_person(&socket);
+        // Told as the person and then gone, it arrives as it was told,
+        // unfenced: read by who works there, not as a strict arrival
+        // (round 000059, F10).
+        let steer = json!({"act": "carry", "to": "wren", "from": "person"});
+        let address = "dory".to_owned();
+        let told = ask(socket.clone(), Request::Steer { address, steer }).await;
+        assert!(told.is_ok(), "the person carries it: {told:?}");
+        store.start_elsewhere("also-0", "wren", json!({"session": "s-dory"}));
+        store
+            .remove_presence("also-0", "wren")
+            .expect("its presence goes as it ends");
+        unlisted(socket.clone(), "s-dory").await;
+        let gone = takes_carried(&socket, "s-dory", "wren").await;
+        assert!(gone.is_ok(), "gone, it arrives as it was told: {gone:?}");
+        wren.attended = Attended::ByNone;
+        store.put_machine(&wren).expect("what it said is kept");
+        let alone = takes_carried(&socket, "s-dory", "wren").await;
+        assert!(
+            refused(&alone, unattended),
+            "and is read by who works there still: {alone:?}"
+        );
+    }
+
+    /// The desk's read of 5 December, where wren says no person works
+    /// there: what the node at `socket` answers a person's ask of an
+    /// arrival carried from another machine, and of a session in `store`
+    /// that ended here, still listed, which it never saw a process of.
+    async fn one_from_elsewhere_is_left_and_one_unseen_carried_as_claimed(
+        socket: &Path,
+        store: &Memory,
+    ) {
+        // An arrival carried from another machine isn't this node's to
+        // judge so, and is left to placement.
+        let one = crate::carry::Done {
+            session: "s-dory".to_owned(),
+            started_before: None,
+        };
+        let starts = vec![crate::carry::arriving(
+            "QEST-20261115-HARBOR",
+            "tern",
+            "wren",
+            &one,
+            None,
+        )];
+        let ordered = false;
+        let taking = Request::Takes(Taking { starts, ordered });
+        let elsewhere = ask(socket.to_owned(), taking).await;
+        assert!(
+            matches!(
+                &elsewhere,
+                Ok(Response::Placement(Placement::Placed { machine, .. })) if machine == "wren"
+            ),
+            "one carried from elsewhere is placement's, which places it: {elsewhere:?}"
+        );
+        // One ended and still listed, which the node never saw a
+        // process of, is asked as it claims, here unfenced, so it is
+        // refused as Dory is and not as a strict arrival (the desk's
+        // C5). Whether one never proved should read strict, as an
+        // ordered carry's does, is the desk's to say.
+        let mut unseen = listening("s-unseen", &["UNSEEN"]);
+        unseen["fence"] = json!("none");
+        store.start_here("s-unseen", unseen, false);
+        listed_as(socket.to_owned(), "s-unseen", |_| true).await;
+        let claimed = takes_carried(socket, "s-unseen", "wren").await;
+        assert!(
+            matches!(&claimed, Err(why) if why.contains(
+                "with no person working there it starts strictly fenced"
+            )),
+            "one ended and never seen is asked as it claims: {claimed:?}"
         );
     }
 
@@ -45917,11 +46226,30 @@ esac
             one.state == SessionState::Ended
         })
         .await;
+        let holds_none = "wren declares that no agent's session starts strictly fenced there";
         let raised = takes_carried(&socket, "s-harbour", "wren").await;
         assert!(
-            matches!(&raised, Err(why) if why.contains("starts strictly fenced there")),
+            matches!(&raised, Err(why) if why.contains(holds_none)),
             "it arrives no looser than it claims since: {raised:?}"
         );
+        // Told again now that it has ended, nothing is told, since no
+        // session runs under its address, so nothing more is kept. The
+        // carry's own passing over of one ended beside one running is
+        // held where HARBOR's record holds `s-ended`.
+        let steer = json!({"act": "carry", "to": "wren", "from": "person"});
+        let address = "harbor".to_owned();
+        let untold = ask(socket.clone(), Request::Steer { address, steer }).await;
+        assert!(
+            matches!(&untold, Err(why) if why.contains("no session goes by")),
+            "an address no session runs under is steered nowhere: {untold:?}"
+        );
+        let kept = fs::read_to_string(&carries).expect("the carries read");
+        let lines = kept.lines().map(serde_json::from_str::<Value>);
+        let persons = lines
+            .filter_map(Result::ok)
+            .filter(|line| line["by"] == "person");
+        assert_eq!(persons.count(), 1, "so no line more is kept: {kept}");
+        harbour_unread_arrives_strict(&socket, &store).await;
         // Once it has ended and gone from here, as wren's link writes
         // it and lets it go, its arrival declares that fence still:
         // not the strict one the carry before it kept, which wren holds
@@ -45938,6 +46266,37 @@ esac
             matches!(&looser, Err(why) if why.contains(mac)),
             "and no looser than it ran: {looser:?}"
         );
+    }
+
+    /// One still listed that claims no fence, or one that can't be
+    /// read, or says no word of one, arrives strict, never in the fence
+    /// told (round 000061): s-harbour in `store`, ended, asked of the
+    /// node at `socket` once it lists each claim, so none is answered
+    /// by the claim before it.
+    async fn harbour_unread_arrives_strict(socket: &Path, store: &Memory) {
+        let holds_none = "wren declares that no agent's session starts strictly fenced there";
+        let claims = [Some(Value::Null), Some(json!(7)), None];
+        let names = ["null", "a number", "no word of a fence"];
+        let listed: [fn(&Session) -> bool; 3] = [
+            |one| one.presence.get("fence").is_some_and(Value::is_null),
+            |one| one.presence.get("fence").is_some_and(Value::is_number),
+            |one| one.presence.get("fence").is_none(),
+        ];
+        for ((claim, listed), name) in claims.into_iter().zip(listed).zip(names) {
+            let mut unread = harbour_once_ended();
+            let words = unread.as_object_mut().expect("a presence is an object");
+            match claim {
+                Some(claim) => words.insert("fence".to_owned(), claim),
+                None => words.remove("fence"),
+            };
+            store.start_here("s-harbour", unread, false);
+            listed_as(socket.to_owned(), "s-harbour", listed).await;
+            let strict = takes_carried(socket, "s-harbour", "wren").await;
+            assert!(
+                matches!(&strict, Err(why) if why.contains(holds_none)),
+                "a claim of {name} is read as strict: {strict:?}"
+            );
+        }
     }
 
     /// HARBOR's presence once its session has ended, claiming the agent
@@ -46025,9 +46384,12 @@ esac
             "quest": "QEST-20261115-HARBOR", "from": "skiff", "to": "wren",
         });
         ordered::keep(&carries, &unsaid).expect("the carry is kept");
+        // Refused as a strict arrival is, in the words of the fence it
+        // would start in, not as an unfenced one (round 000061, F5).
+        let holds_none = "wren declares that no agent's session starts strictly fenced there";
         let strict = takes_carried(&socket, "s-harbour", "wren").await;
         assert!(
-            matches!(&strict, Err(why) if why.contains("starts strictly fenced there")),
+            matches!(&strict, Err(why) if why.contains(holds_none)),
             "a line with no fence word says nothing of one gone: {strict:?}"
         );
     }
@@ -47040,6 +47402,28 @@ esac
             shared.unfenced_asking(By::Agent(Kind::None), strict).await,
             None,
             "but a start declaring the strict fence is never shown unfenced"
+        );
+        // Round 000096: an agent shown unfenced raises nothing in the
+        // look before a person's form of a carry, and one not shown so
+        // is judged in its own fence besides: Dory's arrival, declaring
+        // none, on gull, a Mac fencing no held start.
+        let gull = person_reaches(&Memory::default(), "gull", |one| {
+            one.system = Some("macos".to_owned());
+        });
+        let dory = crate::carry::Done {
+            session: "s-dory".to_owned(),
+            started_before: None,
+        };
+        let arrival = crate::carry::arriving("QEST-20261115-HARBOR", "skiff", "gull", &dory, None);
+        let asked = |unfenced: bool| {
+            let asks = (By::Agent(Kind::Fence), unfenced);
+            shared.refused_once_there(&arrival, std::slice::from_ref(&gull), asks)
+        };
+        assert_eq!(asked(true), None, "shown unfenced, its ask raises nothing");
+        let raised = asked(false).unwrap_or_default();
+        assert!(
+            raised.contains("gull is a Mac") && raised.contains("its asker runs fenced"),
+            "not shown so, it is judged in the fence it asks in besides: {raised}"
         );
     }
 

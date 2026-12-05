@@ -850,6 +850,21 @@ const BEGUN_STANDS: Duration = Duration::from_secs(24 * 60 * 60);
 /// either, but one a carry names ([`too_large_for_worker`]).
 pub(super) const WORKER_LARGEST: u64 = 16 << 20;
 
+/// The largest file sent whole, in its own bytes: one sent whole is one
+/// line on the link, read, hashed and encoded before it goes, so a
+/// file of [`LARGEST_FILE`] would be a line of some 683 MiB. Only an
+/// end older than pieces asks for one whole, and it is sent none
+/// larger. As a line this is under 45 MiB but for the file's state,
+/// which is as long as the machines its version names, and the most a
+/// link's line may be is to be held over that (a lend's largest body
+/// is 32 MiB too).
+pub(crate) const WHOLE_LARGEST: u64 = 32 << 20;
+
+/// How many files refused whole a link's log is told of at most
+/// ([`Exchange::refuse_whole`]), so an end asking for one file under
+/// many names, as a disk that folds case lets it, fills no log.
+const WHOLE_REFUSED_SAID: usize = 16;
+
 /// The largest attachment a worker given a quest only to read is
 /// waited on for, in bytes ([`home_from_a_reader`]): a brief, a rows
 /// file or a map is well under it, and a gallery's images are over.
@@ -987,7 +1002,10 @@ pub enum Say {
         file: String,
         /// Where in it to go on from, for a file crossing in pieces; an end
         /// older than pieces names none, and is sent the file whole, but
-        /// a worker one over [`WORKER_LARGEST`] from its first piece.
+        /// a worker one over [`WORKER_LARGEST`] from its first piece,
+        /// and any other end none over [`WHOLE_LARGEST`]
+        /// ([`Exchange::refuse_whole`]); one found over that only once
+        /// read is sent whole to neither.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
     },
@@ -1118,6 +1136,42 @@ enum Body {
     Whole(Option<Vec<u8>>),
     /// Its piece at `at` of a file `len` long, crossing in pieces.
     Piece { piece: Vec<u8>, at: u64, len: u64 },
+}
+
+impl Body {
+    /// How long this is, if it is a whole file past [`WHOLE_LARGEST`],
+    /// which none is sent as.
+    fn whole_over(&self) -> Option<u64> {
+        let Self::Whole(Some(bytes)) = self else {
+            return None;
+        };
+        let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        (len > WHOLE_LARGEST).then_some(len)
+    }
+
+    /// What is said of file `key` of quest `id` at `state` to send this
+    /// of it, with who may read, write and run it as `mode` says.
+    fn said(self, id: &str, key: &str, state: State, mode: Option<u32>) -> Say {
+        let (quest, file) = (id.to_owned(), key.to_owned());
+        match self {
+            Self::Piece { piece, at, len } => Say::Piece {
+                quest,
+                file,
+                state,
+                at,
+                len,
+                body: STANDARD.encode(piece),
+                mode,
+            },
+            Self::Whole(body) => Say::File {
+                quest,
+                file,
+                state,
+                body: body.map(|bytes| STANDARD.encode(bytes)),
+                mode,
+            },
+        }
+    }
 }
 
 /// What of `quest`'s `shared` file is sent for an ask from `at`: a file
@@ -1278,6 +1332,11 @@ pub struct Exchange {
     /// asking it from its start again and again has it read whole at
     /// most [`REHASHED_AT_MOST`] times a [`REHASHED_FOR`].
     rehashed: BTreeMap<(String, String), (Instant, usize)>,
+    /// Each quest's files the other end asked for whole and was sent
+    /// none of, being past [`WHOLE_LARGEST`], so the log says each once
+    /// for as long as this link stands ([`Self::refuse_whole`]): no
+    /// more than [`WHOLE_REFUSED_SAID`] are kept.
+    whole_refused: BTreeSet<(String, String)>,
     /// What on this machine works inside an ended quest's scratch.
     users: Box<dyn Users>,
     /// What moves this machine's own copy of a quest aside before the
@@ -1628,6 +1687,7 @@ impl Exchange {
             settled: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
+            whole_refused: BTreeSet::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
             sweep_again: BTreeMap::new(),
@@ -5433,11 +5493,20 @@ impl Exchange {
         // or held there as here by the worker's own word. An ask naming
         // no place in it would have it read whole to be sent, whatever
         // its size, so it is answered from its first piece.
-        let large = self.worker
-            && quest
-                .seen_of(&shared)?
-                .is_some_and(|seen| seen.len > WORKER_LARGEST);
+        let seen = quest.seen_of(&shared)?;
+        let large = self.worker && seen.is_some_and(|seen| seen.len > WORKER_LARGEST);
         let at = at.or(large.then_some(0));
+        // No other end is sent in pieces a file it didn't ask for so,
+        // and none is sent whole one past the most a file crosses whole
+        // in: one that large on disk is refused by its size, before it
+        // is hashed or read.
+        let over = seen
+            .map(|seen| seen.len)
+            .filter(|len| at.is_none() && *len > WHOLE_LARGEST);
+        if let Some(len) = over {
+            self.refuse_whole(id, key, ("holds", len));
+            return Ok(Vec::new());
+        }
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off
@@ -5505,25 +5574,52 @@ impl Exchange {
         let Some(entry) = held.ledger.files.get(key) else {
             return Ok(Vec::new());
         };
+        // One past the most only as it was read is no more sent whole
+        // than one found so on disk: one that grew between the look at
+        // its size and its reading, or a record's text, which crosses
+        // with its home folder marked and so may cross longer than it
+        // is on disk. It was read, and hashed, to be found so. This
+        // stays after the last read of the body, which is the one sent,
+        // and holds for a worker too, whose ask was whole for a file
+        // small enough on disk.
+        if let Some(len) = body.whole_over() {
+            self.refuse_whole(id, key, ("crosses as", len));
+            return Ok(Vec::new());
+        }
         let mode = quest.mode_of(&shared)?;
-        Ok(vec![match body {
-            Body::Piece { piece, at, len } => Say::Piece {
-                quest: id.to_owned(),
-                file: key.to_owned(),
-                state: entry.state(),
-                at,
-                len,
-                body: STANDARD.encode(piece),
-                mode,
-            },
-            Body::Whole(body) => Say::File {
-                quest: id.to_owned(),
-                file: key.to_owned(),
-                state: entry.state(),
-                body: body.map(|bytes| STANDARD.encode(bytes)),
-                mode,
-            },
-        }])
+        Ok(vec![body.said(id, key, entry.state(), mode)])
+    }
+
+    /// Says in the log that file `key` of quest `id`, asked for whole,
+    /// isn't sent, being past [`WHOLE_LARGEST`], with how it was found
+    /// so (`how`: that it "holds" them on disk, or "crosses as" them)
+    /// and its bytes (`len`): once for each name it is asked by for as
+    /// long as this link stands, however often it is asked, so whoever
+    /// wonders why it never lands on the other end can see, and what to
+    /// do. The log is told of [`WHOLE_REFUSED_SAID`] names a link at
+    /// most, the last line saying that no more are said, and none is
+    /// forgotten while the link stands, so one refused, sent smaller
+    /// and grown again is refused unsaid. Nothing is said back, as an
+    /// end that old reads no refusal.
+    fn refuse_whole(&mut self, id: &str, key: &str, (how, len): (&str, u64)) {
+        let file = (id.to_owned(), key.to_owned());
+        if self.whole_refused.len() >= WHOLE_REFUSED_SAID || !self.whole_refused.insert(file) {
+            return;
+        }
+        let last = if self.whole_refused.len() == WHOLE_REFUSED_SAID {
+            ". No more files refused so are said on this link"
+        } else {
+            ""
+        };
+        said!(
+            "{} of {} {how} {len} bytes, more than the {WHOLE_LARGEST} a file is sent \
+             whole in, and {} asked for it whole, as a mycelium older than pieces \
+             does, so it is not sent: an end that asks for it in pieces is sent it, \
+             so update mycelium there{last}",
+            crate::declared::controls_escaped(key),
+            crate::declared::controls_escaped(id),
+            self.other,
+        );
     }
 
     /// How many of `file`'s pieces this end keeps asked at once, as its
@@ -11850,6 +11946,279 @@ mod tests {
             fs::read(large_at(&kestrel, "large.bin")).expect("it crossed") == patterned(4, 0),
             "and lands whole"
         );
+    }
+
+    // EBA482F1's 8dd24ec0, ruled by KP0L6A: an ask naming no place in a
+    // file had it read, hashed and encoded whole as one line, up to the
+    // 512 MiB a file may hold, so no most could be set on a link's line
+    // that an honest end didn't pass. Council 000103: refused only once
+    // read and hashed it passed all the same, so it is held to be
+    // refused unread, and a worker, sent it in pieces, to be refused
+    // none.
+    #[test]
+    fn a_file_past_the_most_sent_whole_is_refused_an_end_older_than_pieces() {
+        const BULK: &str = "scratch/bench/bulk.bin";
+        let skiff = Machine::new("skiff");
+        let (kestrel, tern) = (Machine::new("kestrel"), Machine::new("tern"));
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let sized = |len: u64| {
+            fs::File::create(bench.join("bulk.bin"))
+                .expect("made")
+                .set_len(len)
+                .expect("sized");
+        };
+        sized(WHOLE_MOST + 1);
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        let back = wanted(&mut near, BULK, None);
+        assert!(back.is_empty(), "one past the most isn't sent whole");
+        assert!(
+            wanted(&mut near, BULK, None).is_empty(),
+            "nor when asked again"
+        );
+        let told = refused_whole(before);
+        let holds = format!("{BULK} of {QUEST} holds {} bytes", WHOLE_MOST + 1);
+        assert!(
+            told.len() == 1
+                && told[0].contains(&holds)
+                && told[0].contains(&format!(
+                    "more than the {WHOLE_MOST} a file is sent whole in"
+                ))
+                && told[0].contains("kestrel asked for it whole")
+                && told[0].contains("an end that asks for it in pieces is sent it"),
+            "the log says once its size, the most and who is sent it: {told:?}"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        assert!(
+            !ledger.files.contains_key(BULK),
+            "refused by its size, it was never read into the ledger"
+        );
+        assert!(
+            matches!(
+                wanted(&mut near, BULK, Some(0)).as_slice(),
+                [Say::Piece { at: 0, len, .. }] if *len == WHOLE_MOST + 1
+            ),
+            "an end that asks for it in pieces is sent it"
+        );
+        // To write and asked by name, so its size withholds it no more.
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut worker = skiff.exchange(&tern).for_worker();
+        worker.hear(asks_by_name(BULK)).expect("heard");
+        assert!(
+            matches!(
+                wanted(&mut worker, BULK, None).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "a worker asking for it whole is sent it from its first piece"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and is refused none");
+        sized(WHOLE_MOST);
+        let whole = wanted(&mut near, BULK, None);
+        assert!(
+            matches!(whole.as_slice(), [Say::File { body: Some(_), .. }]),
+            "and one of just the most is still sent whole"
+        );
+        let line = serde_json::to_string(&whole).expect("written").len();
+        assert!(line < 45 << 20, "as a line under 45 MiB: {line} bytes");
+        drop(whole);
+        sized(WHOLE_MOST + 1);
+        assert!(
+            wanted(&mut near, BULK, None).is_empty(),
+            "grown past the most again, it is refused again"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and nothing more is said");
+    }
+
+    // Council 000107: a ledger left without the file shows only that
+    // nothing was kept of it, so one refused once read and hashed
+    // passed all the same. One that can't be read is refused by its
+    // size alone, where any read of it would fail the ask.
+    #[test]
+    fn a_file_past_the_most_is_refused_whole_by_its_size_unread() {
+        use std::os::unix::fs::PermissionsExt;
+
+        const BULK: &str = "scratch/bench/bulk.bin";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let bulk = bench.join("bulk.bin");
+        let made = fs::File::create(&bulk).expect("made");
+        made.set_len(WHOLE_MOST + 1).expect("sized");
+        drop(made);
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        fs::set_permissions(&bulk, fs::Permissions::from_mode(0o000)).expect("locked");
+        if fs::File::open(&bulk).is_ok() {
+            eprintln!("skipped: a file locked 0o000 is read here, as it is by root");
+            return;
+        }
+        let before = crate::lines::said().len();
+        let back = near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: BULK.to_owned(),
+            at: None,
+        });
+        assert!(
+            matches!(back.as_deref(), Ok([])),
+            "refused with no read of it to fail: {back:?}"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and the log says so");
+    }
+
+    /// The most a file may hold and be sent whole, as PROTOCOL says.
+    const WHOLE_MOST: u64 = 32 << 20;
+
+    /// What `near` answers an ask for `file` of the quest from `at`.
+    fn wanted(near: &mut Exchange, file: &str, at: Option<u64>) -> Vec<Say> {
+        near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: file.to_owned(),
+            at,
+        })
+        .expect("it hears the file asked")
+    }
+
+    /// The lines said since `before` of a file refused whole.
+    fn refused_whole(before: usize) -> Vec<String> {
+        let said = crate::lines::said();
+        let refused = said[before..]
+            .iter()
+            .filter(|line| line.contains("a file is sent whole in"));
+        refused.cloned().collect()
+    }
+
+    // Council 000103: a record's text crosses with its home folder
+    // marked, so one of the most on disk may cross longer, and is found
+    // so only once read. Nothing held that it is refused then.
+    #[test]
+    fn a_record_past_the_most_only_as_it_crosses_is_not_sent_whole() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        let mut skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        // Shorter than the mark that stands for it in text that crosses.
+        skiff.places.home = PathBuf::from("/r");
+        skiff.write("README.md", "# Shared\n");
+        // The home's name and then nothing to the most, so no 32 MiB is
+        // written to say it.
+        let journey = skiff.places.quests.join(QUEST).join("JOURNEY.md");
+        fs::write(&journey, "/r\n").expect("written");
+        let journey = fs::File::options().write(true).open(journey);
+        let journey = journey.expect("opened");
+        journey.set_len(WHOLE_MOST).expect("sized");
+        drop(journey);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        assert!(
+            wanted(&mut near, JOURNEY, None).is_empty(),
+            "one longer than the most as it crosses isn't sent whole"
+        );
+        let told = refused_whole(before);
+        let crosses = format!("{JOURNEY} of {QUEST} crosses as {} bytes", WHOLE_MOST + 4);
+        assert!(
+            told.len() == 1 && told[0].contains(&crosses),
+            "and the log says what it crosses as: {told:?}"
+        );
+        assert!(
+            matches!(
+                wanted(&mut near, JOURNEY, Some(0)).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "an end that asks for it in pieces is sent it"
+        );
+    }
+
+    // Council 000110: a worker's ask with no place is whole for a file
+    // of 16 MiB or less on disk, and the one refusal it can meet is the
+    // one made once the file is read. Nothing held that it meets it.
+    #[test]
+    fn a_workers_record_past_the_most_as_it_crosses_is_not_sent_whole() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        // Each line three bytes on disk and seven as it crosses: under
+        // the 16 MiB a worker is sent whole, over the most once read.
+        const LINES: usize = 5_000_000;
+        let mut skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        skiff.places.home = PathBuf::from("/r");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &"/r\n".repeat(LINES));
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut worker = skiff.exchange(&tern).for_worker();
+        let before = crate::lines::said().len();
+        assert!(
+            wanted(&mut worker, JOURNEY, None).is_empty(),
+            "a worker asking for it whole isn't sent it whole either"
+        );
+        let told = refused_whole(before);
+        let crosses = format!("{JOURNEY} of {QUEST} crosses as {} bytes", LINES * 7);
+        assert!(
+            told.len() == 1
+                && told[0].contains(&crosses)
+                && told[0].contains("tern asked for it whole"),
+            "and the log says what it crosses as, and who asked: {told:?}"
+        );
+        assert!(
+            matches!(
+                wanted(&mut worker, JOURNEY, Some(0)).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "asking for it in pieces, it is sent it"
+        );
+    }
+
+    // Council 000103: one line a file, with no most a link, let an end
+    // asking for one file under many names fill the log.
+    #[test]
+    fn the_log_is_told_of_sixteen_files_refused_whole_a_link_at_most() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let bulks: Vec<String> = (0..17).map(|nth| format!("bulk-{nth:02}.bin")).collect();
+        for bulk in &bulks {
+            fs::File::create(bench.join(bulk))
+                .expect("made")
+                .set_len(WHOLE_MOST + 1)
+                .expect("sized");
+        }
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        for bulk in bulks.iter().chain(&bulks) {
+            let back = wanted(&mut near, &format!("scratch/bench/{bulk}"), None);
+            assert!(back.is_empty(), "{bulk} isn't sent whole");
+        }
+        let told = refused_whole(before);
+        assert_eq!(told.len(), 16, "sixteen are said, each once: {told:?}");
+        let last = "No more files refused so are said on this link";
+        for (line, bulk) in told.iter().zip(&bulks) {
+            assert_eq!(
+                (line.contains(bulk.as_str()), line.contains(last)),
+                (true, bulk == "bulk-15.bin"),
+                "each names its file, and the last says no more are said: {line}"
+            );
+        }
+        let mut anew = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        let back = wanted(&mut anew, "scratch/bench/bulk-16.bin", None);
+        assert!(back.is_empty(), "another link sends it no more whole");
+        assert_eq!(refused_whole(before).len(), 1, "and says its own");
     }
 
     // EBA482F1's 8dd24ec0, ruled by KP0L6A: a quest said anew was one

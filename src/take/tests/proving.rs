@@ -490,8 +490,12 @@ fn a_link_that_cant_be_pointed_back_is_left_and_the_node_runs_on() {
 // names it, and find its trial still open.
 #[tokio::test]
 async fn a_build_failing_its_health_whose_link_cant_be_pointed_back_stands_unproved() {
-    let (tern, _, path) = restarted_on("ttt-mycelium");
+    let (tern, before, path) = restarted_on("ttt-mycelium");
     std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held");
+    // The build before stood unproved, and is said to still (round
+    // 000021: P3, P5).
+    let unproved = tern.links().join("mycelium.unproved");
+    std::os::unix::fs::symlink(&before, &unproved).expect("said of the build before");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
     };
@@ -522,6 +526,11 @@ async fn a_build_failing_its_health_whose_link_cant_be_pointed_back_stands_unpro
         (&json!(path), &json!("unproved"), &json!(why)),
         "its `taken` fact says so, so whoever asked isn't left waiting: {fact}"
     );
+    assert_eq!(
+        std::fs::read_link(&unproved).ok(),
+        Some(path.clone()),
+        "what said another build stands unproved says this one does now"
+    );
     assert!(
         !beside(&tern, "mycelium.was") && !beside(&tern, "mycelium.started"),
         "its trial is over"
@@ -543,6 +552,10 @@ async fn a_build_failing_its_health_whose_link_cant_be_pointed_back_stands_unpro
 #[tokio::test]
 async fn a_build_whose_link_was_pointed_away_before_its_health_passed_never_says_it_took() {
     let (tern, before, path) = restarted_on("www-mycelium");
+    // The build before stands unproved, and its link is pointed back
+    // to it (round 000021: P4).
+    let unproved = tern.links().join("mycelium.unproved");
+    std::os::unix::fs::symlink(&before, &unproved).expect("said of the build before");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
     };
@@ -561,7 +574,16 @@ async fn a_build_whose_link_was_pointed_away_before_its_health_passed_never_says
         ("pointed back", Some(why)),
         "it answers that it was pointed back"
     );
-    assert_eq!(tern.linked(), Some(before), "its link is left as pointed");
+    assert_eq!(
+        tern.linked(),
+        Some(before.clone()),
+        "its link is left as pointed"
+    );
+    assert_eq!(
+        std::fs::read_link(&unproved).ok(),
+        Some(before),
+        "a pass of a build its link names no more proves nothing of the one it names"
+    );
     assert!(
         !beside(&tern, "mycelium.was") && !beside(&tern, "mycelium.started"),
         "its trial is over"
