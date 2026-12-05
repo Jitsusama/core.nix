@@ -2642,7 +2642,13 @@ hearing the other end is said at the next look:
   (1 MiB from an end built before pieces shrank). The receiving end
   takes a piece of any length and asks next from where it ends. It
   stages it under `~/.local/state/mycelium/pieces/<machine>/` and asks
-  for more, so the link's messages pass between pieces. As the first
+  for more, so the link's messages pass between pieces. What is staged
+  is its account's alone, whatever mode the file is to land at: the
+  file at 0600, in that folder at 0700, under a `pieces/` at 0700.
+  Both folders are set so as a piece is staged and as a link to that
+  machine starts, which shuts what an earlier build staged wider of
+  every machine, those that link no more among them; a file of it is
+  set so by the next piece of it. As the first
   piece comes it asks the next few at once, one for each of the
   quest's eight turns that no asked file or piece holds, and the one
   that many past each piece after, so a lone large file keeps eight
