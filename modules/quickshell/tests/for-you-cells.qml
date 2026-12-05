@@ -205,6 +205,18 @@ QtObject {
                 .map(one => one.id), [1]);
         expect("nothing told, none", Cells.joining(undefined, undefined, undefined, undefined),
             []);
+        // What a join is noted as in an opening's stall says the three
+        // counts its cost turns on: those of pi's it looks a session up
+        // for, as joining passes over the rest, the notices kept and the
+        // sessions held.
+        expect("a join's name says how many of pi's it sought, among how many, to how many held",
+            [Cells.joiningSaid([raised(1), raised(2, { read: true }), raised(3, { cell: null }),
+                raised(4, { app: "mail" }), raised(5, { urgency: "low" }),
+                raised(6, { transient: true }), raised(7, { left: "expired" }),
+                raised(8, { left: "dismissed" }), null], held),
+                Cells.joiningSaid(undefined, undefined)],
+            ["joining 3 unread of pi's among 9 kept to 2 held after",
+                "joining 0 unread of pi's among 0 kept to 0 held after"]);
         // However many notices are asked, each session's addresses are
         // read once: read again for every notice, the search grew as
         // notices times sessions, 30 to 51 ms on a builder for 200 under

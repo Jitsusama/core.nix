@@ -37,6 +37,7 @@
   "Files.qml" = [ "FileFacts.js" ];
   "Finding.js" = [ "LineEditing.js" ];
   "ForYouHolds.qml" = [
+    "Hearing.js"
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];

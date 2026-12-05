@@ -428,6 +428,12 @@ Scope {
         if (from >= 0)
             Hearing.noted(what, notedAs, from, KeyTimes.now());
     }
+    // Sets what a line kept, as `tell` does, so each reader that setting it
+    // runs can say what it did as a span of its own under the line
+    // (Hearing.js's telling), and gives how many did.
+    function telling(tell) {
+        return Hearing.telling(notedAs, () => KeyTimes.now(), tell);
+    }
 
     // While an opening is felt its hearing is noted too, whole and by its
     // parsing and comparing, so a stall says whose lines the thread was in

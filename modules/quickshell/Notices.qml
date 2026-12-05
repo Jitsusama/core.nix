@@ -259,13 +259,25 @@ Singleton {
         // history.
         const kept = Object.values(made).filter(notice => !notice.transient)
             .sort((a, b) => b.at - a.at || b.id - a.id);
+        let readers = 0;
         if (!LiveNotice.same(history, kept)) {
-            history = kept;
+            // Set inside the daemon's telling, so a reader of the history
+            // it runs says what it did under this part (Now's join, its
+            // banding and its saying they moved, and ForYouHolds), and the
+            // part reads as what the rest of them took.
+            readers = daemon.telling(() => {
+                history = kept;
+            });
             set.push("kept");
         }
         daemon.noted("keeping", keeping);
         if (set.length > 0)
             Report.say(`notices set ${set.join(" ")}`);
+        // Said apart, so the sets' line reads as the cases waiting on it
+        // know it: a reader asked inside the telling, which is all that
+        // lets one name its part of a stall.
+        if (readers > 0)
+            Report.say("notices kept told its readers");
         const saying = daemon.noting();
         // Last, so the stack that brings it back reads its new words and how it stands now.
         // The daemon can send a notice's new words and its raise in one batch, and a raise

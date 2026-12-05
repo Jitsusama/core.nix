@@ -940,6 +940,94 @@ ShellRoot {
             }
         },
         {
+            // Joel's Super+N stalled 34 to 139 ms "keeping a line from
+            // notices" (2026-12-05): setting what the line kept runs seven
+            // readers and what reads them, and the line named none. On a
+            // clock that counts its reads, so no time is judged.
+            what: "a reader run as a handler sets what its line kept notes its own part"
+                + " under the line, named once its end is read, one telling inside another"
+                + " leaving that one telling, and none reads a clock or names a part unless"
+                + " an opening listens and a handler tells",
+            holds: () => {
+                const counted = { reads: 0, named: 0, namedAt: [] };
+                const clock = () => {
+                    counted.reads += 1;
+                    return counted.reads;
+                };
+                const reader = () => {
+                    const from = Hearing.reading();
+                    Hearing.read(() => {
+                        counted.named += 1;
+                        counted.namedAt.push(counted.reads);
+                        return "reading after";
+                    }, from);
+                    return from;
+                };
+                const began = [];
+                // How many readers asked is told whether or not one listens.
+                const asked = [Hearing.telling("b", clock, () => began.push(reader())),
+                    Hearing.telling("b", clock, () => undefined)];
+                const unfelt = [began[0], counted.reads, counted.named];
+                Hearing.listen(true);
+                asked.push(Hearing.telling("b", clock, () => began.push(reader())));
+                // Outside a handler's telling a reader notes nothing, and
+                // one that threw leaves none telling.
+                began.push(reader());
+                try {
+                    Hearing.telling("b", clock, () => {
+                        throw new Error("a reader threw");
+                    });
+                } catch (thrown) {
+                    began.push(String(thrown.message));
+                }
+                began.push(Hearing.reading());
+                // A connection tells by the name its lines are noted
+                // under, its place too, on the shell's clock.
+                unlinked.watching = { place: "notices-desktop" };
+                asked.push(unlinked.telling(() => reader()));
+                unlinked.watching = ({});
+                const spans = Hearing.listen(false);
+                const flat = [counted.reads, counted.named, counted.namedAt[0]];
+                // A reader that tells another daemon's readers leaves its
+                // own line telling: the reader after it is still counted,
+                // and named under the outer line, not the inner or none.
+                // Two ask before the inner one's reader, so a count the
+                // inner left behind isn't the one the outer stood at.
+                Hearing.listen(true);
+                const inner = [];
+                const outer = Hearing.telling("b", clock, () => {
+                    reader();
+                    reader();
+                    inner.push(Hearing.telling("c", clock, () => reader()));
+                    reader();
+                });
+                const nested = Hearing.listen(false).map(span => span.name.slice(-1)).join("");
+                // A name is made once the reader's end is read, the
+                // clock's second read here, so one that counts what it
+                // read over is no part of what it names.
+                return JSON.stringify([unfelt, began, flat, spans[0], spans.length, asked])
+                    === JSON.stringify([[-1, 0, 0], [-1, 1, -1, "a reader threw", -1], [2, 2, 2],
+                        { name: "reading after a line from b", from: 1, to: 2 }, 2, [1, 0, 1, 1]])
+                    && spans[1].name
+                        === "reading after a line from noted-child for notices-desktop"
+                    && spans[1].to >= spans[1].from
+                    && JSON.stringify([outer, inner, nested]) === '[3,[1],"bbcb"]';
+            },
+            shows: () => {
+                Hearing.listen(true);
+                Hearing.telling("b", () => 1, () => Hearing.read(() => "reading after",
+                    Hearing.reading()));
+                unlinked.telling(() => Hearing.read(() => "reading after", Hearing.reading()));
+                const tells = [];
+                tells.push(Hearing.telling("b", () => 1, () => {
+                    Hearing.reading();
+                    tells.push(Hearing.telling("c", () => 1, () => Hearing.reading()));
+                    Hearing.read(() => "reading after", Hearing.reading());
+                }));
+                return `noted ${JSON.stringify(Hearing.listen(false))}, asked ${tells}`;
+            }
+        },
+        {
             // A connection the shell let go itself, as OnSelection's does
             // once nothing needs it, was said as one gone wrong (#6287's
             // F31), so a journal read for a daemon's faults found ones

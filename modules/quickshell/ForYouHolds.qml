@@ -13,6 +13,7 @@ pragma Singleton
 import qs
 import Quickshell
 import QtQuick
+import "Hearing.js" as Hearing
 import "launcher/LookWants.js" as LookWants
 import "pieces/Holding.js" as Holding
 
@@ -44,16 +45,24 @@ Singleton {
     // it is, once, and not at all while it asks nothing back, as a look from a file
     // (launcher/LookWants.js); read here, since Now sets only the looks from files.
     readonly property var wantLooks: LookWants.looks(Sessions.wanting)
-    readonly property var holds: Holding.held({
-        wanting: LookWants.asking(Sessions.wanting),
-        toDo: WaitingOnYou.now,
-        looks: looks.concat(wantLooks.waiting.filter(one => !wantsTaken.includes(one.id))),
-        given: given,
-        toReopen: Sessions.toReopen,
-        notices: Notices.history,
-        joined: joined,
-        // The notices with a card up, those still open and not resting.
-        onScreen: Object.keys(Notices.live).filter(id => !(id in Notices.resting))
-    })
+    // Run as the notices' history is set while an opening listens, it says
+    // what it took, so a stall keeping a line from notices names it
+    // (Hearing.js's telling).
+    readonly property var holds: {
+        const from = Hearing.reading();
+        const held = Holding.held({
+            wanting: LookWants.asking(Sessions.wanting),
+            toDo: WaitingOnYou.now,
+            looks: looks.concat(wantLooks.waiting.filter(one => !wantsTaken.includes(one.id))),
+            given: given,
+            toReopen: Sessions.toReopen,
+            notices: Notices.history,
+            joined: joined,
+            // The notices with a card up, those still open and not resting.
+            onScreen: Object.keys(Notices.live).filter(id => !(id in Notices.resting))
+        });
+        Hearing.read(() => "For You's holding after", from);
+        return held;
+    }
     readonly property int count: Holding.count(holds)
 }

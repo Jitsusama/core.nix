@@ -6,6 +6,7 @@
   first to answer to one keeping it, in
   reach or not, compared whatever their case, a presence naming one address bare answering to
   it whole and a record misshapen passed over, joining only the unread that ask something and
-  haven't expired or been withdrawn,
+  haven't expired or been withdrawn, a join named for a stall by how many of those it sought
+  among how many kept and to how many sessions held,
   kept as one list till that moves, and sets Agents above every heading
 ''

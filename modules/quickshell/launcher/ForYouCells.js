@@ -184,19 +184,40 @@ function joining(notices, held, wanting, among) {
     const off = among?.putOff ?? {};
     const reachable = typeof among?.reachable === "function" ? among.reachable
         : session => session.reachable !== false;
-    const gone = notice => Boolean(notice.left) && notice.left !== "dismissed";
     const raising = raisedBy(held);
     const asking = raisedBy(wanting);
     return (Array.isArray(notices) ? notices : []).filter(notice => {
-        if (notice === null || typeof notice !== "object" || notice.app !== "pi"
-            || notice.read === true || notice.transient === true
-            || notice.urgency === "low" || gone(notice)) {
+        if (!standing(notice)) {
             return false;
         }
         const cell = raising(notice);
         return cell !== null && reachable(cell) && asking(notice) === null
             && off[String(cell.address).toUpperCase()] !== true;
     });
+}
+
+// Whether a notice is one of pi's still Joel's to read, which is all a
+// join looks a session up for: unread, kept, not low, and not gone from
+// the screen but by his putting it away.
+function standing(notice) {
+    return notice !== null && typeof notice === "object" && notice.app === "pi"
+        && notice.read !== true && notice.transient !== true && notice.urgency !== "low"
+        && !(Boolean(notice.left) && notice.left !== "dismissed");
+}
+
+// What a join of `notices` to the sessions `held` is noted as where an
+// opening's stall names it (Now.qml's cellNotices), with the three counts
+// its cost turns on, so Joel's journal says what share of "keeping a line
+// from notices" the join was and over how many: those of pi's still
+// standing, each of which it may look a session up for, the notices it
+// passed over to find them, and the sessions held, whose addresses it
+// reads once the first of those names a cell. They bound its work; a
+// join whose notices name no cell reads no session however many are held.
+function joiningSaid(notices, held) {
+    const all = Array.isArray(notices) ? notices : [];
+    const sessions = Array.isArray(held) ? held.length : 0;
+    const sought = all.filter(standing).length;
+    return `joining ${sought} unread of pi's among ${all.length} kept to ${sessions} held after`;
 }
 
 // `kept` while it holds the notices `joined` does, in its order, each
