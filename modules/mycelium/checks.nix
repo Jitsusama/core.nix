@@ -4887,10 +4887,15 @@ onLinux {
   # hands it what was found, in mycelium's words and not its own: its unit
   # gives the source and the realms, and sense-reader's round.rs the words
   # between them. So the locked mycelium is run on both for every realm,
-  # with no node to answer: words it takes end 1 for want of a node, and
-  # words it doesn't end as a usage error. A reader ahead of the mycelium
-  # that hears it fails here then, not as rounds that each say nothing was
-  # read. It proves the words parse, not what a node does with them.
+  # with no node to answer: words it takes end 1 saying no node answers,
+  # and words it doesn't end as a usage error. Every error of mycelium's
+  # ends 1, so what it said is held too: a source or a realm it won't
+  # take would end 1 as well. A reader ahead of the mycelium that hears
+  # it fails here then, not as rounds that each say nothing was read. It
+  # proves the words parse, not what a node does with them. The words
+  # between the realm and the source are written here as round.rs writes
+  # them, and sense-reader's own rounds hold round.rs to the same ones
+  # (its tests/round.rs), so one that changes there is changed here.
   mycelium-takes-the-changes-reader-s-words =
     let
       mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
@@ -4936,7 +4941,13 @@ onLinux {
           timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
           || ended=$?
         case $ended in
-          1) ;;
+          1)
+            grep -q 'no node answers' told || {
+              echo "mycelium ended 1 on the reader's words, and not for want of a node:" "$@"
+              cat told
+              exit 1
+            }
+            ;;
           0) echo "mycelium found a node where none runs:" "$@"; cat said told; exit 1 ;;
           # timeout ends 124 on its TERM, and 137 once it kills a run that
           # ignored that.

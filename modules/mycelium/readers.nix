@@ -143,8 +143,11 @@ in
 
   # GitHub's changes are read by the built-in program, before any other
   # the machine names for github.com, on a machine with the GitHub broker:
-  # the program asks through the broker's token, which only reads, and so
-  # needs no credential of its own.
+  # the program asks through the broker's token, and so needs no
+  # credential of its own. That token can write to pull requests and
+  # issues; what holds the program to reading is repos, which sends a
+  # query only where it reads (its github.rs), so another program put
+  # beside this one is held by nothing of the kind.
   builtIn = lib.mkIf (config.systemd.user.sockets ? github-broker) {
     "github.com".programs = lib.mkBefore [ (lib.getExe github) ];
   };
