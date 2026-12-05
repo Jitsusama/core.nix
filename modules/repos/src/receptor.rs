@@ -25,12 +25,14 @@
 //! repository GitHub answers isn't there for its asker, one the App isn't
 //! installed on or that is gone, is not such a refresh: it is left out,
 //! the refresh's own log naming it, and the rest are counted and named.
+//! With none of the rest read it is one, since nothing is then known of
+//! what waits.
 
 use std::ffi::OsString;
 
 use receptor_say::{Declared, Owners, Source, Speaker, State, Told, named};
 
-use crate::github::{Seen, UNSEEN};
+use crate::github::{Seen, is_unseen};
 use crate::model::Change;
 
 /// How often the receptor is said, the refresh's own timer (home.nix),
@@ -59,8 +61,10 @@ fn holds(owners: &Owners, key: &str) -> bool {
 /// asked, since a review waits on Joel until he gives it. Mycelium refuses
 /// an `addressed` past `today`, so the two count from the same changes.
 /// It's failing while any of the owners' repositories went unread, its
-/// counts then of those read; one its asker can't see, or that is gone,
-/// is left out and fails nothing, since no later refresh would read it.
+/// counts then of those read. One its asker can't see, or that is gone,
+/// is left out and fails nothing while another of theirs was read, since
+/// no later refresh would read it; with none read it fails the refresh,
+/// since a realm that reads nothing knows nothing of what waits.
 pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
     let read: Vec<&Change> = seen
         .changes
@@ -72,12 +76,15 @@ pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
     // A repository its asker can't see stays so until a person changes
     // what the asker sees, so it is left out rather than read as a
     // refresh that failed, which would name no change of any other.
-    let unread = seen.unread.iter().any(|why| {
-        !why.ends_with(UNSEEN)
-            && why
-                .split_once(": ")
-                .is_some_and(|(key, _)| holds(owners, key))
-    });
+    let (unseen, failed): (Vec<&str>, Vec<&str>) = seen
+        .unread
+        .iter()
+        .filter_map(|why| why.split_once(": "))
+        .filter(|(key, _)| holds(owners, key))
+        .map(|(_, why)| why)
+        .partition(|why| is_unseen(why));
+    let any_read = seen.changes.keys().any(|key| holds(owners, key));
+    let unread = !failed.is_empty() || (!unseen.is_empty() && !any_read);
     let addressed = count(
         read.iter()
             .filter(|change| change.review_asked_of.iter().any(|one| login.is(one))),
@@ -206,9 +213,14 @@ impl Receptor {
 
     /// The words naming the changes asking review, after the counts, as
     /// `Owners::naming` words them; each item's owner is one of the
-    /// declared, ASCII case aside. None is said while a repository went
-    /// unread, since its changes are then missing rather than closed, and
-    /// clearing them would feed every cell again once the read came back.
+    /// declared, ASCII case aside. None is said while the refresh failed,
+    /// since an unread repository's changes are then missing rather than
+    /// closed, and clearing them would feed every cell again once the
+    /// read came back. A repository its asker can't see fails nothing
+    /// beside one that was read, so its changes do go unnamed, and are
+    /// named again if a person lets the asker see it: that one feeding
+    /// again costs less than every other repository's asks going unsaid
+    /// for as long as it stays unseen.
     fn items(&self, seen: &Seen, state: State) -> Vec<OsString> {
         if state == State::Failing {
             return Vec::new();

@@ -194,17 +194,35 @@ fn within_review_requests(error: &Value) -> bool {
 
 /// Why GitHub couldn't see a repository, said for a person: one the App
 /// isn't installed on, or a sign-in can't read, answers as one that isn't
-/// there.
+/// there. Only the repository itself not found says so, at its alias
+/// alone; something not found beneath one GitHub did find says nothing
+/// of what the asker sees, and is said in GitHub's words.
 fn unseen(error: &Value, why: &str, through: Through) -> String {
+    let itself = error["path"].as_array().is_some_and(|path| path.len() == 1);
+    if itself && error["type"].as_str() == Some("NOT_FOUND") {
+        unseen_through(through)
+    } else {
+        format!("{UNREADABLE}: {why}")
+    }
+}
+
+/// The whole reason a repository its asker can't see is unread for.
+fn unseen_through(through: Through) -> String {
     let asker = match through {
         Through::App => "GitHub's App",
         Through::Gh => "gh's sign-in",
     };
-    if error["type"].as_str() == Some("NOT_FOUND") {
-        format!("{UNREADABLE}: {asker} {UNSEEN}")
-    } else {
-        format!("{UNREADABLE}: {why}")
-    }
+    format!("{UNREADABLE}: {asker} {UNSEEN}")
+}
+
+/// Whether `why`, a repository's reason in [`Seen::unread`] after its
+/// key, is that its asker can't see it: the whole reason, as only
+/// [`parse`] writes it, since a reason may otherwise end in GitHub's
+/// own words.
+pub fn is_unseen(why: &str) -> bool {
+    [Through::App, Through::Gh]
+        .into_iter()
+        .any(|through| why == unseen_through(through))
 }
 
 /// One open change as GitHub says it, or none where it says too little.
@@ -464,8 +482,9 @@ impl Seen {
 /// How a repository no way could read is said, wherever it's shown.
 pub const UNREADABLE: &str = "not readable here";
 
-/// How a repository's unreadable reason ends when its asker can't see it:
-/// it stays so until a person changes what the asker sees.
+/// How a repository's unreadable reason ends when its asker can't see it
+/// ([`is_unseen`]): it stays so until a person changes what the asker
+/// sees.
 pub const UNSEEN: &str = "can't see it, or it's gone";
 
 /// A token GitHub is asked with, from the broker or gh. It says nothing
