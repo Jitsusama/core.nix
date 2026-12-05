@@ -8849,6 +8849,23 @@ link that came in by that room's own key ([A Link](#a-link), `Hypha`),
 so a room with the smaller name is refused by one with a larger until
 a dialled line its maker told a room is taken for proof too.
 
+A quest another machine answered says which:
+`{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
+the link that answered knows it, never a word the record carries, and
+left out where this node's own index answered. The node remembers the
+last 64 quests it read so, each with its record and that machine, and
+the index's first page lists them beside what it holds:
+`{"Ok": {"Hyphae": {"records", "more", "elsewhere"}}}`, `elsewhere`
+each `{"from", "record"}` in the order of their ids, left out where
+there is none and on a page asked from after an id. A room's node
+knows a quest it doesn't hold only by having read it, so that is all
+its list says of one, and it is kept in memory alone: gone as the
+node stops. Past 64 the one read longest ago goes. A record longer
+than 16 KiB as written is read by its asker and not remembered, nor
+what was remembered of its quest before, and the list says nothing of
+it. One the node's own index comes to hold is listed as its own from
+then on.
+
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once
 wait on a look, neither longer than five seconds; one that finds two

@@ -48,12 +48,19 @@
 //! quest the room was given whose files haven't come or can't be
 //! read; a quest under one it was given is still that machine's alone
 //! to answer.
+//!
+//! A quest another machine answered is said with that machine, by
+//! the name the link that answered knows it by, so a reader knows
+//! whose copy it has; and the index's first page lists the last such
+//! quests read with the machine each was read from, until the index
+//! itself holds them ([`Hyphae::elsewhere`]).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::net::unix::OwnedWriteHalf;
 
 use super::super::hyphae::{Holding, Hyphae, KIND, Reading};
@@ -74,6 +81,32 @@ pub(super) const MOST_LISTED: usize = 1024;
 /// still be listed, alone; none is, while a record names at most 128
 /// documents by 64 letters each.
 pub(super) const LISTED_BYTES: usize = 1024 * 1024;
+
+/// A page of the index of quests, as the worker socket says one:
+/// each record as the daemon interface lists it, the first by id,
+/// how many `more` follow the last of them, and on the first page
+/// each quest this node read `elsewhere`, as `{"from", "record"}`,
+/// left out where there is none.
+#[derive(Debug, Serialize)]
+pub(super) struct Page {
+    records: Vec<crate::daemon::Record>,
+    more: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    elsewhere: Vec<Value>,
+}
+
+/// One quest's record, as the worker socket says it, and the
+/// document asked for of it, if one was: sent whole, or kept and
+/// why. Where another machine answered it, `from` is that machine,
+/// by the name the link that answered knows it by.
+#[derive(Debug, Serialize)]
+pub(super) struct One {
+    record: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    document: Option<crate::wire::Document>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from: Option<String>,
+}
 
 /// What a read of the quests names: nothing, for the index from its
 /// first; `after`, for the index from after that id; `quest`, for that
@@ -178,10 +211,11 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
                 return Err(CANT_READ.to_owned());
             }
             let got = shared.document(session_in(&held), quest, name).await?;
-            Ok(Said::Hypha {
+            Ok(Said::Hypha(One {
                 record: got.record,
                 document: got.document,
-            })
+                from: None,
+            }))
         }
         (None, Some(_), _) => Err("a document is asked for by its quest and its name".to_owned()),
         (Some(_), _, Some(_)) => {
@@ -288,10 +322,14 @@ async fn elsewhere<S: Store>(
         None => format!("read {from}'s record of {quest}"),
     };
     shared.hyphae.told_of(&by, &read);
-    Ok(Said::Hypha {
+    // The machine as the link that answered names it, whatever the
+    // record says of itself.
+    shared.hyphae.elsewhere.read(quest, &from, &answer.record);
+    Ok(Said::Hypha(One {
         record: answer.record,
         document: answer.document,
-    })
+        from: Some(from),
+    }))
 }
 
 /// The machines beside this one that are asked for `quest` too:
@@ -498,7 +536,20 @@ async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -
     let (records, more) = shared.hyphae.after(after, (MOST_LISTED, LISTED_BYTES));
     let read = format!("read the index of quests: {} records", records.len());
     shared.hyphae.told_of(&session_in(held), &read);
-    Ok(Said::Hyphae { records, more })
+    // What this node read of other machines' quests, on the first
+    // page alone: few and short ([`Hyphae::elsewhere`]), and none
+    // the index has come to hold since.
+    let elsewhere = if after.is_some() {
+        Vec::new()
+    } else {
+        let held = |quest: &str| matches!(shared.hyphae.holding(quest), Holding::Held(_));
+        shared.hyphae.elsewhere.listed(held)
+    };
+    Ok(Said::Hyphae(Page {
+        records,
+        more,
+        elsewhere,
+    }))
 }
 
 /// The record of the quest `quest`, where this node's index holds it.
@@ -517,8 +568,9 @@ async fn one<S: Store>(shared: &Shared<S>, held: &str, quest: &str) -> Reply {
     };
     let read = format!("read the record of {quest}");
     shared.hyphae.told_of(&session_in(held), &read);
-    Ok(Said::Hypha {
+    Ok(Said::Hypha(One {
         record,
         document: None,
-    })
+        from: None,
+    }))
 }

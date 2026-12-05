@@ -72,6 +72,7 @@ use super::Shared;
 use crate::daemon;
 use crate::store::Store;
 
+mod elsewhere;
 mod readme;
 #[cfg(test)]
 pub(super) mod tests;
@@ -284,6 +285,8 @@ pub(super) struct Hyphae {
     /// What the log was told of each reader of the index within the
     /// last minute, and since when.
     told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
+    /// The quests read from another machine, and which.
+    pub(super) elsewhere: elsewhere::Elsewhere,
 }
 
 /// What a look keeps for the next, and how the one under way stands.
@@ -353,6 +356,7 @@ impl Hyphae {
             asking: Arc::new(Semaphore::new(ASKING_AT_ONCE)),
             asking_wait: ASKING_WAIT,
             told_of: Mutex::default(),
+            elsewhere: elsewhere::Elsewhere::default(),
         }
     }
 
