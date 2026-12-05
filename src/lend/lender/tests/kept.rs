@@ -248,6 +248,34 @@ fn a_kept_lend_that_fails_a_check_is_removed_unread_and_the_log_says_which() {
             );
         }
     }
+
+    // A folder opened to others between two hands: the second isn't
+    // kept, and neither is the first any more.
+    let runtime = in_memory();
+    let runtime = runtime.path();
+    let lender = started(runtime);
+    let hand = || {
+        lender
+            .hand(hands(&runtime.join("relay.sock"), "Bearer handed-key"))
+            .expect("the lend is taken");
+    };
+    hand();
+    assert!(is_kept(runtime), "what was handed is kept");
+    fs::set_permissions(runtime.join("mycelium"), fs::Permissions::from_mode(0o755))
+        .expect("its folder's mode is changed");
+    hand();
+    assert!(
+        !is_kept(runtime),
+        "what is handed into a folder open to others isn't kept, nor what was kept before it"
+    );
+    let lines = said("isn't kept through its node's start");
+    assert!(
+        lines
+            .last()
+            .is_some_and(|line| line.contains("its folder is open to others")),
+        "which the log says: {lines:?}"
+    );
+    assert!(lender.lends(), "though it is held, and lent, all the same");
 }
 
 #[test]
