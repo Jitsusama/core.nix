@@ -2157,10 +2157,10 @@ fn cores_of(machine: &Machine) -> Option<u32> {
 }
 
 /// Whether `machine`, away now, could have `asked` of its cores free
-/// once it is back: not where it has fewer in all, unknown where it
-/// says no cores or its room last said no runs in hand, as it then
-/// never may, and otherwise it could, whatever its room last said of
-/// them.
+/// once it is back: unknown where it says no cores or its room last
+/// said no runs in hand, as it then never may, whatever count is asked;
+/// not where it has fewer in all; and otherwise it could, whatever its
+/// room last said of them.
 fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
     let cores = cores_of(machine)?;
     machine.room.as_ref()?.in_hand?;
@@ -2169,7 +2169,9 @@ fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
 
 /// How many of `machine`'s cores are busy as of `now`, counted whole as
 /// a queue counts its load, so part of a busy core takes none: the share
-/// busy of those it shows. None where it says no share, or one that is
+/// busy of those it shows, one below none read as none busy, since a
+/// share is a peer's word and less than none would give back cores its
+/// runs said. None where it says no share, or one that is
 /// no number, where it shows no cores, or where the share was measured
 /// longer from now than a room is heard within ([`ROOM_HEARD_WITHIN`]),
 /// either way, or at no time it says. None too of a machine that
@@ -2186,7 +2188,7 @@ fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
         return None;
     }
     let busy = machine.cpu.busy.filter(|busy| busy.is_finite())?;
-    Some((busy * f64::from(machine.cpu.cores?)).floor())
+    Some((busy * f64::from(machine.cpu.cores?)).floor().max(0.0))
 }
 
 /// Whether a machine `declared` so reaches `network`: always, as its
@@ -5804,6 +5806,21 @@ pub(crate) mod tests {
         );
     }
 
+    // KP0L6A, reading #1051: a share is a peer's word, and one below
+    // none took cores back from what its runs said.
+    #[test]
+    fn a_busy_share_below_none_gives_back_no_cores_its_runs_said() {
+        let mut machine = with_runs(machine("kestrel", "linux", 60, &[]), 6, None, Some(-0.5));
+        let room = machine.room.as_mut().expect("a room");
+        room.in_hand.as_mut().expect("runs in hand").cores.unsaid = 1;
+        assert_eq!(
+            because(&machine, 3, now()),
+            Some(vec![Because::Lacks(cores(3))]),
+            "six said of eight leave two, whatever share below none its node says busy"
+        );
+        assert_eq!(because(&machine, 2, now()), None);
+    }
+
     // The same round: a busy share is of the processors a machine lists,
     // and one given a share of its host says only the cores it is given.
     #[test]
@@ -5936,6 +5953,18 @@ pub(crate) mod tests {
             },
             "nor does work wait for a machine whose room said no runs in hand"
         );
+        waits.needs = vec![cores(9)];
+        assert_eq!(
+            judged(&silent, &waits),
+            Placement::Refused {
+                misses: vec![Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Unreachable, Because::Unknown(cores(9))],
+                }]
+            },
+            "and it hasn't said whatever count is asked, past all its cores too"
+        );
+        waits.needs = vec![cores(8)];
         let mut stopped = with_runs(kestrel(), 8, None, None);
         stopped.state = Readiness::Stopped;
         assert_eq!(
