@@ -906,9 +906,10 @@ ShellRoot {
         Sessions.resume("s-kept", "QEST-KEPT", "/tmp", told("s-kept"));
         Sessions.resume("s-gone", "QEST-GONE", root.state, told("s-gone"));
         Sessions.resume("s-gone", "QEST-NONE", "", told("s-none"));
-        // One whose id holds a shell's words names no session: nothing is
-        // opened for it, nor started afresh in the folder given.
-        Sessions.resume("s;worded", "QEST-WORDED", "/tmp", told("s-worded"));
+        // One whose id is no plain word names no session: no file is
+        // looked for by it, where `*` would find another's, so it starts
+        // afresh on its quest as one with no session file does.
+        Sessions.resume("*", "QEST-STARRED", "/tmp", told("s-starred"));
         // A walk begun with nothing to count, as the harness begins one,
         // holds s-uncounted, its folder gone, so Reopen Them All's lists
         // below join a walk with no tally of their own, and their count
@@ -982,7 +983,7 @@ ShellRoot {
             .filter(command => command.startsWith("sessions ") && !command.includes("attach r-far")
                 && !command.includes("attach --host") && !command.includes('attach "$1"'));
         // Six reopened at once, and the three woken that no holder keeps.
-        if (kitties.length < 9 || unopened.length < 4 || !steered || !talked()
+        if (kitties.length < 10 || unopened.length < 3 || !steered || !talked()
             || !kitties.some(one => one.endsWith(" pi --session s-orphan"))
             || root.unfiled === "" && !Niri.spawns.some(one => one.includes("QEST-NOFILE"))
             || !("FENCED" in root.asleep) && !Niri.spawns.some(one => one.includes("s-fenced"))
@@ -1093,15 +1094,16 @@ ShellRoot {
         expect("one held elsewhere joined again by its words, in its folder here",
             kitties.includes(`${kitty} /tmp ssh -t lighthouse mycelium attach s-far`),
             kitties.join("\n"));
-        expect("nine opened, none in the home folder nor a gone one", kitties.length === 9
+        expect("one whose id is no plain word started afresh on its quest, no file looked for",
+            opened([`${kitty} /tmp env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-STARRED zsh -lic `, " pi"])
+            && !kitties.some(one => one.includes("--session *")), kitties.join("\n"));
+        expect("ten opened, none in the home folder nor a gone one", kitties.length === 10
             && !kitties.some(one => one.includes(`--directory ${Quickshell.env("HOME")} `)
-                || one.includes("given-back") || one.includes("QEST-NONE")
-                || one.includes("WORDED")),
+                || one.includes("given-back") || one.includes("QEST-NONE")),
             kitties.join("\n"));
         expect("each not opened as asked told why", JSON.stringify(unopened.slice().sort())
             === JSON.stringify(["s-given-back /given-back ",
-                `s-gone ${state}/trees/given-back ${state}`, `s-none ${state}/trees/given-back `,
-                "s-worded  "]),
+                `s-gone ${state}/trees/given-back ${state}`, `s-none ${state}/trees/given-back `]),
             JSON.stringify(unopened));
         // Forgetting one, the daemon is asked, which keeps it, by pi's id
         // for it, since the ask's own id is the interface's.

@@ -189,8 +189,9 @@ ShellRoot {
         Sessions.reopen({ id: "s-twice", cwd: root.folder }, () => {});
         Sessions.reopen({ id: "s-twice", cwd: root.folder }, () => {});
         // One the restore list names for what every object has is marked
-        // as any other, so its second Reopen is left alone too.
-        Sessions.reopen({ id: "__proto__", cwd: root.folder }, () => {});
+        // as any other, so its second Reopen is left alone too; and its
+        // model, a shell's words, is never said.
+        Sessions.reopen({ id: "__proto__", cwd: root.folder, model: "m; touch x" }, () => {});
         Sessions.reopen({ id: "__proto__", cwd: root.folder }, () => {});
         Sessions.reopen({ id: "s-after", cwd: root.folder }, () => {});
         Expect.expect("begun moments ago, a row's Reopen and a resume are said left alone",
@@ -212,7 +213,8 @@ ShellRoot {
         Expect.expect("and the second is left alone once the first has begun it",
             root.leftBegun[4] === "s-twice reopened", JSON.stringify(root.leftBegun));
         Expect.expect("and so is one named for what every object has, begun once",
-            spawned("__proto__").length === 1 && root.leftBegun[5] === "__proto__ reopened",
+            spawned("__proto__").length === 1 && root.leftBegun[5] === "__proto__ reopened"
+                && !Niri.spawns.some(command => command.includes("touch")),
             `${JSON.stringify(root.leftBegun)}\n${Niri.spawns.join("\n")}`);
         Expect.expect("the one handed back is begun once, by the walk",
             spawned("s-stayed").length === 1, Niri.spawns.join("\n"));

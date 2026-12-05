@@ -1201,16 +1201,18 @@ QtObject {
             [throws(() => Reopening.seenEnded(begunOnes, closedHosted(1200))),
                 throws(() => Reopening.queuedOnce([], [asked("s-a")], ["s-a"]))],
             [true, true]);
-        // An id names a session only as a plain word that is no name every
-        // object has, as marks are kept by id.
+        // An id names a session, where a way in words it for a shell, only
+        // as a plain word that is no name every object has: the marks take
+        // any, but maps beside them are plain objects.
         expect("a plain word names a session; a shell's word or an object's own doesn't",
             ["s-a", "019f.a_B-7", "", "s a", "s;a", "__proto__", "constructor", "toString"]
                 .map(id => Reopening.plainId(id)),
             [true, true, false, false, false, false, false, false]);
-        expect("nor does one a shell could take for a flag, though a minted id does",
-            ["-c", "--help", ".hidden", Places.freshId(0, () => 0.5)]
-                .map(id => Reopening.plainId(id)),
-            [false, false, false, true]);
+        expect("nor does one led by a dash, a dot or a line, or holding a line's end",
+            ["-c", "--help", ".hidden", "_s", "s-a\n", "s-a\nb"].map(id => Reopening.plainId(id)),
+            [false, false, false, false, false, false]);
+        expect("though one the shell mints does", Reopening.plainId(Places.freshId(0, () => 0.5)),
+            true);
         expect("and one that is no text names none, the helper's own guard",
             Reopening.plainId(7), false);
         // The marks themselves take an id of any name, as the restore list's
