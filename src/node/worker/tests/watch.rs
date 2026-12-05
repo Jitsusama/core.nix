@@ -160,8 +160,45 @@ async fn a_watchs_first_state_holds_the_end_of_its_hold_whatever_others_ended() 
         }
         assert_eq!(
             state(json!({"session": "01b6", "recent": 2})),
-            [parking, end, last],
+            [parking.clone(), end.clone(), last.clone()],
             "the hold, its end though two between others came since, and its own word"
+        );
+        // Our round on #953 (000055): what holds already, pinned. A
+        // marker at the hold or past it leaves its end heard, by the
+        // hold it answers, and nothing at or before the marker.
+        assert_eq!(
+            state(json!({"session": "01b6", "recent": 2, "since": parking})),
+            [end.clone(), last.clone()],
+            "after a marker at the hold, its end is heard still"
+        );
+        assert_eq!(
+            state(json!({"session": "01b6", "recent": 2, "since": end})),
+            std::slice::from_ref(&last),
+            "and after one at its end, only what came since"
+        );
+        // A second end of the hold is heard as the first is, counting
+        // for nothing, and one sent the session itself counts as any
+        // word sent it does.
+        let more = json!({"re": parking, "endsHold": true});
+        let again = said_here("g", "@16V6F4", more.clone());
+        let own = said_here("h", "@7WRKR6", more);
+        let began = Instant::now();
+        while !state(json!({"session": "01b6", "recent": 100})).contains(&own) {
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "the node read what was said"
+            );
+            std::thread::yield_now();
+        }
+        assert_eq!(
+            state(json!({"session": "01b6", "recent": 2})),
+            [last.clone(), again.clone(), own.clone()],
+            "its own end counts, and the other's between takes no place"
+        );
+        assert_eq!(
+            state(json!({"session": "01b6", "recent": 3})),
+            [parking, end, last, again, own],
+            "and both ends between others are heard beside the hold"
         );
     })
     .await
