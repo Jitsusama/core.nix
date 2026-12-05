@@ -18,6 +18,7 @@ mod proving;
 mod rooting;
 mod signing;
 mod telling;
+mod unproved;
 
 /// A store path's hash, as nix spells one: each letter it is written
 /// in, once.

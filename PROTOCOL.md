@@ -1699,7 +1699,10 @@ Three seams shape a link:
 ## A Shared Quest
 
 `mycelium share QEST-...` shares a quest from this machine, and each link
-carries it from its next look. A quest is shared while its ledger,
+carries it from its next look. The line it prints says so, and where
+it lists a folder of the quest's scratch, that a worker given the
+quest only to read is sent none of its scratch unasked. A quest is
+shared while its ledger,
 `~/.local/state/mycelium/shared/<QUEST>.json`, says so; the ledger keeps
 each file's version, counted per machine, and its content's hash.
 `mycelium unshare QEST-...` stops a share at once, with no node restart:
@@ -4039,6 +4042,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Carry": {"machine", "reopens", "hyphae"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
+| `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
 
 A `Send` naming another realm, and a `Cross`, may be refused by a flow,
 answered `{"Refused": {"code", "why"}}` beside `Ok` and `Err`: `why` is
@@ -6464,9 +6468,16 @@ is left as it was, since nothing here changed and the fact may be
 another take's ending its asker has yet to read; so a machine that
 asks what it has loses no node to it. A build the
 link names that the node doesn't run is restarted on, and one the
-node runs by no link is pointed at, as any other. So is one the
-`taken` fact says stands `unproved`: taken again it stands trial
-again, which is the one way it is proved.
+node runs by no link is pointed at, as any other. So is one that
+stands `unproved`: taken again it stands trial again, which is the
+one way it is proved. That is said by `links/mycelium.unproved`, a
+link to the build, until a trial passes: of that build, or of one
+taken after it, which the link names from then. Another build taken
+meanwhile and pointed back to it leaves it. It is said by the
+`taken` fact too while that is the last ending, which is all that
+says so where the link couldn't be written. Tried again and failing
+again, the build stands `unproved` still, its link having named it
+before that trial too, so there is no build to point back to.
 
 A build on trial started a second time before it proved itself
 crashed or was stopped first, and is pointed back: the link is made
@@ -6506,7 +6517,8 @@ node's. Its clock starts once the node takes clients, having read what
 its store holds, which a busy node may read for minutes; one that takes
 none within 15 minutes of its start is failed as unanswered. Answered
 within two minutes of taking clients, it removes `links/mycelium.was`
-and `links/mycelium.started`, and the take stands; where the link no
+and `links/mycelium.started`, and `links/mycelium.unproved`
+whichever build that names, and the take stands; where the link no
 longer names the build by then, pointed away by another hand, it says
 `pointed back` instead and stops, to be started as what the link
 names. Refused, or
@@ -6515,7 +6527,8 @@ on the build before, and is ended if it hasn't stopped a minute and
 a half later. A link that can't be pointed back is left, and the
 node runs on as the build taken, never restarted onto it: it removes
 `links/mycelium.was` and `links/mycelium.started`, so a later take is
-not refused for a trial that can't end, and says the take ended
+not refused for a trial that can't end, having first made
+`links/mycelium.unproved` name the build, and says the take ended
 `unproved`.
 
 A build that answers its own socket and links with no machine would
@@ -6538,8 +6551,9 @@ where the link names none, as `MYCELIUM_OWN_BUILD` in the
 environment of the node it starts, a store path, which set to
 nothing says none. A node that runs the build its link names, and
 finds its unit's own says a newer revision, removes the link, and
-`links/mycelium.was`, `links/mycelium.started` and
-`links/mycelium.linked` with it, and both of nix's roots, so nothing
+`links/mycelium.was`, `links/mycelium.started`,
+`links/mycelium.linked` and `links/mycelium.unproved` with it, and
+both of nix's roots, so nothing
 there names a build to go back to; it says so as `let go`, and ends
 badly, to be started as its unit's own. Once the link is gone it
 says so whatever else couldn't be removed, which it logs. Where the
@@ -7754,7 +7768,12 @@ runs in no hold, so its node tells it neither variable and what starts
 it names both; one told the socket and not the realm looks for a
 node's socket, which a room's worker account has none of, and where
 none answers is told that the worker socket wasn't asked and which
-realm it was told before it fails. `found` says
+realm it was told before it fails. `mycelium hyphae list` and
+`hyphae show` ask it by that rule too, a connection an ask, and each
+fails saying to restart a node started before it answered them; on a
+machine they list the node's `hypha` records, every one in one page
+and picked from after an id by the command, and ask its own socket's
+`Hypha`. `found` says
 eight sayings a connection, the most the socket answers, and what is
 left on a fresh one, and gives the node ten seconds to read each
 saying whole and ten more to answer it whole, however little of
@@ -10186,7 +10205,8 @@ A program whose words resume a session, after `--session` or
 `--session-id`, whole or within a shell's words, waits for its turn
 before its first start, so a restart's sessions come back a few at a
 time. Its holder says `held` at once, records it `parked` with a
-`pid` of 0, and asks its realm's node `{"Turn": {"session"}}`,
+`pid` of 0, and asks its realm's node for its turn, as
+`{"Turn": {"session"}}` or told while it waits (below),
 holding the connection open. The node answers `"Turn"` at once for a
 session no record names, which has nothing to resume, and otherwise
 once fewer than 4 resumed sessions are on their first turn. A turn
@@ -10207,9 +10227,28 @@ A holder may ask `{"TurnTold": {"session"}}` instead, and is given
 its turn the same way, told while it waits: where its turn isn't
 given at once the node answers `"Waits"` as the wait begins and again
 each second, and then `"Turn"`. A node that took the ask and says
-nothing for longer than that won't answer, which a holder asking
+nothing for many of those seconds won't answer, which a holder asking
 `"Turn"` can't tell from its place in the queue. A holder the node
 can't tell has gone, and leaves the queue as one that hangs up does.
+
+A holder asks so first. Once it has heard `"Waits"`, one that then
+hears nothing for 10 seconds starts its program, as it does where
+its node isn't there, and says so on its own log, which is the
+node's where the node started it and nowhere where a terminal did:
+ten of the node's seconds, since a node busy with a hundred holders
+may be late with some, and starting them all then is what turns are
+for stopping. One that has heard nothing at all waits 15 minutes before
+it does, as long as a node started on a build it took has to take
+clients: a node that has just started takes none until it has read
+the messages its store held, which takes minutes on a busy machine,
+and its holders ask meanwhile. A node that refuses the ask as no
+request it knows, as one older than it does, answering
+`not a request: unknown variant` naming `TurnTold`, is asked
+`"Turn"` and waited on however long, as before; refused that too,
+or refused for any other reason, the program starts at once. A
+holder that was running before it could ask so asks `"Turn"` until
+its hold is started anew, and one running keeps the bounds of the
+build it started on.
 
 A parked program (below) that `<id>.wake` or a steer wakes asks for
 its turn the same way before it starts, where the command it starts
