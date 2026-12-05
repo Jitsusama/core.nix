@@ -8189,6 +8189,24 @@ the node's sessions run as its own account. It is a connection's
 first and only ask, refused after a presence, and the node's log
 says which of the two went. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+`{"ParkOwn": {}}` marks the hold its asker runs in as parked, found
+as `EndOwn` finds it and naming none: the node writes `<id>.parked`
+(see A Held Session), empty, as a program writes it just before it
+quits to park, so the holder keeps that run parked however it ends.
+A room's session asks it because it can't write the file: the folder
+of holds is its node's alone, and one a session's account could
+write would let any session of that account mark any hold. It is
+answered `{"Ok": "Parked"}`, also where the mark stands already, or
+`{"Err": "why"}` where the process runs in no hold here or in more
+than one, can't be told from one that took its number, or the mark
+can't be written: a link in its place isn't followed. It may open a
+connection, which it then ends, or be asked on the one that holds a
+presence, which goes on after, and the node's log says which hold
+was marked. Nothing takes the mark back but the holder, once that
+run has ended: a seat whose quit then fails stays marked until its
+program next ends. `MYCELIUM_PARKED` is told as before, for a
+program that may write there. A node from before this answers it
+`{"Err": "not an ask of the worker socket: ..."}`.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
@@ -10876,13 +10894,26 @@ the node last judged them before the read, the later of a judgement
 begun once the jobs were read. A session in the hold that came
 between the two, or whose state, since when it stands so, or last
 turn's end changed between them, bars the end, since the jobs' read
-may have missed what it took up meanwhile; one whose presence says
-neither of the last two as a time bars it where that presence was
-written again. A change the store's watch hasn't told it of by the
-later look may still be missed. Where the sessions aren't judged again
-within ten seconds of the jobs' read the end is refused too, sooner
-than a node relaying the end stops waiting for its answer where the
-jobs' read itself was short. Either is to be asked again.
+may have missed what it took up meanwhile. A presence may say
+`changed`: an ISO time, a string written as `at` is, which a harness
+that says it writes as it first writes the presence and again each
+time its session goes from idle to a run or from a run to idle, and at
+no beat. The node reads it where it reads as a time no later than the
+node's own clock as the later look is made, and a change in it then
+bars the end too. A `changed` that is absent, no such string, or ahead
+of that clock says nothing, and its presence is read as if it said
+none. A session whose presence says none of the three as a time, read
+so, bars the end where that presence was written again, so a beat of
+it between the looks does: a harness may say since when only while a
+run is under way and a turn's end only once a model call has ended, as
+pi's does by its owner's reading, so a lane idle since it started may
+say neither, and is told by `changed` once its harness writes it. Each
+mark is compared as it is written. A change the store's watch hasn't
+told it of by the later look may still be missed. Where the sessions
+aren't judged again within ten seconds of the jobs' read the end is
+refused too, sooner than a node relaying the end stops waiting for its
+answer where the jobs' read itself was short. Either is to be asked
+again.
 Each refusal opens with its word, as a link's answer is
 plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
 (for one at work or waiting on its job, or one that came or changed
@@ -10903,7 +10934,16 @@ and what that machine answers may be that it holds the id no longer.
 A machine sent an end is waited on for the hold's ten seconds and
 the thirty a steer is answered in; one silent past that may still
 end it. A holder that no longer answers on its socket has
-its stale record taken away, and nothing it names is signalled. The
+its stale record taken away, and nothing it names is signalled. One
+whose record is longer than is read (below), so that what it names
+can't be told, stands in no list. An end asked of its own machine's
+node is answered as one of an id held nowhere, since that node
+looks in the list first. An end that reaches the hold without the
+list, a person's over a link, a starter's of a start it relayed or
+that of a sprout never present, is refused while anything answers
+at its socket, nothing signalled and nothing of it taken away;
+once nothing answers, such an end takes what it left as a stale
+record goes. The
 program's process group is told to end (`TERM`) and has ten seconds,
 then its holder is told; what still runs is killed, and the answer's
 `ending` says which, `gently` or `killed`. Its record and socket go,
@@ -10921,7 +10961,11 @@ holder still runs, and `mycelium holds <id>` prints one. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left
 among the records, is passed over as one that doesn't parse is,
-wherever what is held is listed. Each start of
+wherever what is held is listed. A record passed over for its
+length is named in the log of whatever read it, once for each
+record's path while that process runs, and not again where it
+comes back within the bound and passes it once more, since its
+holder may well run and stands in no list meanwhile. Each start of
 the program, the first and every one after a park, has the person's
 environment as their service manager has it then (systemd's user
 manager's `Environment`, read with `busctl`), over the one its holder

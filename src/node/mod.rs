@@ -9332,7 +9332,9 @@ impl<S: Store> Shared<S> {
     /// A session held as `held` that came between the looks, or stands
     /// at the later otherwise than at the earlier ([`idle::turned`]),
     /// bars the end as at work, to be asked again: what it took up
-    /// meanwhile the jobs' read may have missed. So a turn the node
+    /// meanwhile the jobs' read may have missed. A presence that says
+    /// when it last `changed` is told by that, held to this node's
+    /// clock, and not by a beat of it. So a turn the node
     /// judged while the jobs were read bars it, and one the store was
     /// told of that no judgement had taken up; one the store's watch
     /// hasn't told it of by the later look may still be missed. A
@@ -9357,7 +9359,8 @@ impl<S: Store> Shared<S> {
         let now = self.lock().state.sessions();
         let inboxes = (self.steers.as_path(), working.as_ref());
         orphan_barred((held, machine), orphaned, &now, inboxes)?;
-        idle::turned(&before, &now, (held, machine)).map_or(Ok(()), |turned| {
+        let at = jiff::Timestamp::now();
+        idle::turned(&before, &now, (held, machine), at).map_or(Ok(()), |turned| {
             Err(format!(
                 "{ORPHAN_BUSY} {} came or changed in {held} since {machine} judged its \
                  sessions before reading its jobs, so it isn't ended for {ender}; ask again",
@@ -22168,6 +22171,105 @@ esac
         assert!(
             !runs(holder) && !runs(program),
             "its holder and program are gone"
+        );
+    }
+
+    /// HARBOR's presence, held as `e0d4` in `held` and idle since it
+    /// started, having run no turn, written now: it says when it last
+    /// went from idle to a run or back as `changed`, where one is given.
+    fn harbour_unturned(held: &Path, changed: Option<&str>) -> Value {
+        let mut says = json!({
+            "session": "s-harbour", "addresses": ["HARBOR"],
+            "groups": ["#orchestration/wcjqsg", "#repo/mycelium"],
+            "busy": false, "state": "listening",
+            "at": jiff::Timestamp::now().to_string(),
+            "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
+            "fence": "strict", "wake": held.join("e0d4.wake"),
+            "owner": {"pid": 7003, "startTicks": started_at(7003)},
+        });
+        if let Some(changed) = changed {
+            says["changed"] = json!(changed);
+        }
+        says
+    }
+
+    /// Has HARBOR's presence written again in `store` as `says`, as a
+    /// beat writes it, and answers once the node at `socket` has judged
+    /// it as written then.
+    async fn harbour_beats(store: &Memory, socket: &Path, says: Value) {
+        let written = says["at"].clone();
+        store.start_here("s-harbour", says, true);
+        let listing = socket.to_path_buf();
+        let seen = tokio::task::spawn_blocking(move || {
+            let mut client = Client::connect(&listing).expect("the client connects");
+            // Nothing tells a client when the node has read a presence, so
+            // it asks again every few milliseconds until it has.
+            loop {
+                let Ok(Ok(Response::Sessions(all))) = client.ask(&Request::Sessions) else {
+                    panic!("the node lists its sessions");
+                };
+                let judged = all.iter().any(|one| {
+                    one.held.as_deref() == Some("e0d4") && one.presence["at"] == written
+                });
+                if judged {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        tokio::time::timeout(PATIENCE, seen)
+            .await
+            .expect("the node judges HARBOR's beat in time")
+            .expect("the client asks");
+    }
+
+    /// What a node answers the end of `e0d4`, asked here once its
+    /// starter ended, where HARBOR, idle in it since it started and
+    /// saying `changed` if one is given, beats while its jobs are read
+    /// and the node judges the beat meanwhile; and whether its hold
+    /// stands after.
+    async fn ends_e0d4_as_harbour_beats(changed: Option<&'static str>) -> (Reply, bool) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], true).await;
+        let _let_go = LetGo(vec![holder, program]);
+        harbour_beats(&store, &socket, harbour_unturned(&held, changed)).await;
+        let (begins, letting_go, lapsed, holding) = leases_held(&store);
+
+        let ending = tokio::spawn({
+            let socket = socket.clone();
+            async move { ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await }
+        });
+        begun(begins).await.expect("its lane's leases are read");
+        harbour_beats(&store, &socket, harbour_unturned(&held, changed)).await;
+        assert!(
+            !lapsed.load(std::sync::atomic::Ordering::SeqCst),
+            "it beats while the leases' read is held"
+        );
+        letting_go.send(()).expect("the reads are still held");
+        holding.join().expect("the reads are let go");
+        let ended = ending.await.expect("its end runs whole");
+        (ended, runs(holder) && runs(program))
+    }
+
+    // KP0L6A (d9bf5e11): a lane idle since it started says neither a
+    // run's start nor a turn's end, so each beat of it between an end's
+    // two looks refused the end. One that says when it last changed is
+    // told by that. As in the test above, a read held here that was the
+    // node's own minute's would have the end taken either way.
+    #[tokio::test]
+    async fn an_orphans_end_is_taken_for_a_lane_that_only_beat_as_its_jobs_were_read() {
+        let (ended, stands) = ends_e0d4_as_harbour_beats(Some("2026-11-28T20:00:00Z")).await;
+        assert!(
+            ended.is_ok() && !stands,
+            "a beat of one saying when it last changed turns nothing: {ended:?}"
+        );
+        let (barred, stands) = ends_e0d4_as_harbour_beats(None).await;
+        let changed = "busy: HARBOR came or changed in e0d4 since skiff judged its sessions";
+        assert!(
+            barred.as_ref().is_err_and(|why| why.starts_with(changed)) && stands,
+            "a beat of one saying nothing of it is all that tells its turn: {barred:?}"
         );
     }
 
