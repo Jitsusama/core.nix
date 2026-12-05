@@ -1514,6 +1514,56 @@ mod tests {
         );
     }
 
+    // Council 000047 (F1, F8, F10, F13, F18, F20): a node reading whether
+    // a person works at a machine acts on each of the three, so each is
+    // held as read, and a word this build can't read costs only itself:
+    // it is untold, never either, and the rest of the machine stays.
+    #[test]
+    fn a_word_on_whether_a_person_works_there_that_cant_be_read_is_untold() {
+        let mut said = serde_json::to_value(measure("osprey", &Sources::nowhere()))
+            .expect("a machine says itself");
+        let mut heard_as = |word: Option<serde_json::Value>| {
+            match word {
+                Some(word) => said["attended"] = word,
+                None => drop(said.as_object_mut().expect("an object").remove("attended")),
+            }
+            let heard: Machine = serde_json::from_value(said.clone()).expect("the rest is heard");
+            let again = serde_json::to_value(&heard).expect("a machine says itself");
+            (heard.attended, again.get("attended").cloned())
+        };
+        for unread in [
+            "sometimes".into(),
+            1.into(),
+            serde_json::json!({"by": "one"}),
+        ] {
+            assert_eq!(
+                heard_as(Some(unread)),
+                (Attended::Untold, None),
+                "a word that is neither is untold, and left out again"
+            );
+        }
+        assert_eq!(
+            heard_as(Some(false.into())),
+            (Attended::ByNone, Some(false.into())),
+            "false is no person, said again as false, never as silence"
+        );
+        assert_eq!(
+            heard_as(Some(true.into())),
+            (Attended::ByAPerson, Some(true.into())),
+            "true is a person, said again as true"
+        );
+        assert_eq!(
+            heard_as(Some(serde_json::Value::Null)),
+            (Attended::Untold, None),
+            "null is untold"
+        );
+        assert_eq!(
+            heard_as(None),
+            (Attended::Untold, None),
+            "and so is a node too old to say"
+        );
+    }
+
     #[test]
     fn a_machine_naming_a_band_this_build_doesnt_know_keeps_the_rest() {
         let mut said = serde_json::to_value(Machine {
