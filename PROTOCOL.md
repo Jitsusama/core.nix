@@ -1486,17 +1486,29 @@ A machine that declares itself a worker, as a room does, shares quests
 only over a link whose other end has declared itself none, as the
 machine it works for does, whichever end dialled, or whose other end
 made it: the end that said in its hello that it `releases` the
-machine, with which a worker shares though it declares nothing, as a
-home with no declaration written does. Rooms link with one another,
+machine, with which a worker shares whatever that end declares, be it
+nothing, as a home with no declaration written does, or that it is a
+worker, as a room that makes a room does. Rooms link with one another,
 and a quest given to one room is given to no other by that link. Until
 the other end's `Machine` comes saying what it declares, a worker's
 end says nothing of a quest and takes nothing said of one, and an end
 that takes no facts is never taken to have declared anything, so a
-worker shares nothing with it unless it made the worker. Two workers
-so share nothing with each other. A worker whose declaration comes to
-read as nothing, as one that can't be read does, stays one, to itself
-and to the end that heard it declare itself one, while their link
-stands.
+worker shares nothing with it; not so the end that made the worker,
+with which it shares from the link's opening. Every dial through a
+provider's program says `releases`, whichever node made the machine,
+so that word says no more than that the way in can: a node given
+such a way in to a machine another node made is taken for its maker
+at both ends, and lets the machine go on that machine's word that it
+has handed over, whatever its maker has yet to take of it. Two
+workers so share nothing with each other unless one reached the other
+through a provider's program, as the node that made it does. A
+machine that is no worker takes no hello's word for who made it: it
+goes by what the two declare. A worker whose declaration
+comes to read as nothing, as one that can't be read does, stays one,
+to itself and to the end that heard it declare itself one, while
+their link stands; with the end that made it, it so goes on sharing
+whatever either declares until that link ends, where the same machine
+linked anew would go by what the two declare.
 
 An end whose own node has yet to answer it what the machine declares,
 as one a node that is restarting or slow leaves so, says its machine
@@ -1505,9 +1517,14 @@ sayings of its machine, before it says anything of a quest. It waits
 no longer once the other end speaks of a quest, as an end on a build
 before this rule does as the link opens: where that end has declared
 itself no worker, what it said is heard and not let go. An end linked
-with the one that made its machine waits on nothing: it shares with a
-maker that declares no worker, or nothing, whatever its own node comes
-to say. A node that answers at that keep has its end begin as the
+with the one that made its machine waits on no keep. Once its node
+says it is a worker, it shares with its maker whatever either
+declares. Until then its machine may be no worker, so it takes the
+hello's word only of a maker that declares nothing, and shares with
+one that declares no worker as any end does; what a maker that
+declares a cost says meanwhile is let go, and the link ends to begin
+again once that node answers. A node that answers at that keep
+has its end begin as the
 machine declares. One that doesn't has its end taken for a worker's
 from then until it does.
 
@@ -1516,14 +1533,31 @@ only what is shared with it, once the other end has said its machine,
 which an end that takes facts does as the link opens. An end that said
 its machine with nothing declared, and nothing of a quest, is waited
 on: nothing is shared with it until it declares itself or speaks of a
-quest. Not so an end this machine reached by a way in that makes it a
+quest. Not so an end a machine reached by a way in that makes it a
 worker, as a maker reaches a room through a provider's program: it is
-served what it was given from the link's opening, whatever it has yet
-to declare, as that way in served it before this rule, since a new
-room's node is often slow to answer as its first link opens. An end
+served what it was given from the link's opening, as that way in
+served it before this rule, whatever either end declares or comes to,
+the maker itself a worker or its node yet to answer: a new room's
+node is often slow to answer as its first link opens, and a machine
+that makes rooms may itself declare a cost. A machine the node made
+for the person is reached as no worker, so its maker goes by what
+the two declare; where such a machine declares itself a worker and
+its maker a cost, the made end shares, and says it has handed over,
+to a maker that takes none of it. A made machine takes what such a
+maker serves it only as a worker: one that declares itself none, or
+nothing, serves that maker as any machine serves a worker, and takes
+up a quest that maker names which it has no record of as one a
+worker began, the quest given to it among them, which it so holds
+with its maker given it to write. Where the maker declares a cost,
+or has yet
+to say what it declares, both ends must run a build with this rule:
+against an end on an older one, the newer end shares and the older
+takes none of it, and a leaving room stands until its make runs out.
+Elsewhere an end
 that declares itself a worker, or speaks of a quest
-having never said what it declares, is served as a worker is, whatever
-its way in: only the quests given to it, and of what it says of one
+having never said what it declares, is served as a worker is, though
+its way in makes it none: only the quests given to it, and of what it
+says of one
 only what it was given to write is taken. So a room that dials the
 machine it works for takes no more through that link than it was
 given. Only what is shared is narrowed so: what a worker may not ask
@@ -1547,14 +1581,24 @@ says all it shares anew, where an ask let go is never asked again and
 a file is said again only as it changes. The node's log says why an
 end shares no quest with another, the first thing let go on a link,
 when a worker's end begins to share and whether the other end declared
-itself no worker or made the machine, when a machine is served as a
+itself no worker, made the machine or was reached as a worker, when a
+machine is served as a
 worker and whether it declared itself one or spoke of a quest
 undeclared, and, as a link ends for any of this, how quests were
 shared, how they would be now, and what each end was last taken for.
 
-A worker about to leave says `HandedOver` only to an end it shares
-quests with, since it handed the other nothing, and an end that shares
-none with a machine doesn't let it go on its `HandedOver`, since it
+A worker about to leave says `HandedOver` only to the end whose
+hello said it `releases` the machine, as the end that made it does,
+and only while it shares quests with that end, since it handed the
+other nothing; it shares with it whatever either declares, so a maker
+that declares a cost is told. A node that reached the machine through
+a provider's program without having made it is told as its maker is,
+and releases the machine on that word, having been handed whatever
+it gave that machine to write, and having taken up each quest that
+machine named which it had no record of as one begun there, as a
+maker must of a room it lets go, the quests another node gave that
+machine among them. An end that shares no
+quest with a machine doesn't let it go on its `HandedOver`, since it
 heard nothing of what that machine holds.
 
 Here alone an end takes the other end's word for what it is, where
