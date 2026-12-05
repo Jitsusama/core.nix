@@ -133,7 +133,10 @@ in
   # sessions waits for it to stay away. Only a key or a touch makes the
   # mark: the start used to touch it as well, so every switch read as Joel
   # at the machine for two minutes, stopping what waited for him to be
-  # away (2026-11-11). A session ended has nobody.
+  # away (2026-11-11). A session ended has nobody, and a watcher that
+  # died leaves the mark up (watcher-ended.sh), since it can't say Joel
+  # went away. One that hangs, or is stopped by hand, still leaves the
+  # mark as it last made it.
   systemd.user.services.swayidle-away = {
     Unit = {
       Description = "Locks the screen and turns the screens off as Joel steps away";
