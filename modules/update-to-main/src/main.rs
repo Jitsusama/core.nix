@@ -357,12 +357,18 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     built_elsewhere.asking(&config, &heads)
                 } else {
                     // A system built elsewhere is had while a switch
-                    // spaces the next, so the ask that follows finds it
-                    // here; what it would ask is dropped until then.
+                    // spaces the next, once at each heads, so the ask that
+                    // follows finds it here; what it would ask is said
+                    // and dropped until then.
                     if config.built_elsewhere.is_some()
                         && follower.should_build_ahead(&heads, &ended, Instant::now(), every)
+                        && let Some(had) = built_elsewhere.asking(&config, &heads)
                     {
-                        drop(built_elsewhere.asking(&config, &heads));
+                        follower.built_ahead(&heads);
+                        println!(
+                            "{}",
+                            update_to_main::stamped(&follow::had_ahead_at(&heads, had.system()))
+                        );
                     }
                     None
                 };
