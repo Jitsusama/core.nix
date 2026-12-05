@@ -554,6 +554,9 @@ impl Real {
             .state
             .join("logs")
             .join(format!("land-{}.log", branch.replace('/', "-")));
+        // The log is written on after the rounds before, so only what this
+        // run says is read for whether it checked anything.
+        let before = fs::metadata(&log).map_or(0, |meta| meta.len());
         let checked = Command::new("changed-checks")
             .args(["--base", &cut_from, FIRST])
             .current_dir(self.checkout())
@@ -561,11 +564,14 @@ impl Real {
             .stderr(file(&log)?)
             .status()
             .map_err(|error| format!("running changed-checks: {error}"))?;
-        if untaken(checked.code()) {
-            return Err(format!("{UNCHECKED}, {}", log.display()));
+        if let Some(why) = unchecked(checked.code(), lines_since(&log, before), &log) {
+            return Err(why);
         }
         if !checked.success() {
-            let failed = unbuilt(lines_of(&log));
+            // This run's failures alone: a round tried again writes after
+            // the one before, whose failures would stand in for one of
+            // this round's that names no check, and land it.
+            let failed = unbuilt(lines_since(&log, before));
             let new: Vec<&String> = failed
                 .iter()
                 .filter(|check| !self.fails_at(&cut_from, check))
@@ -780,6 +786,78 @@ pub fn unfetched(log: impl IntoIterator<Item = impl AsRef<str>>, commit: &str) -
     })
 }
 
+/// Whether a build's log says nix couldn't open its store, so nothing was
+/// built: on 5 December a room's store took 64 connections at once, the
+/// net's catching up went past that, and 23 runs the store never let in
+/// were read as failures, one of them as a merge to revert. A build's own
+/// lines come with its name before them, so only nix's own are read.
+/// `log` is the run's own part, not what the sends before it left in the
+/// same file. A line saying a build failed outranks it: the run got in,
+/// and that failure is the check's whatever another connection met.
+pub fn unopened(log: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
+    let mut shut = false;
+    for line in log {
+        let line = line.as_ref().trim_start();
+        if FAILED_BUILDS.iter().any(|start| line.starts_with(start)) {
+            return false;
+        }
+        shut |= shut_out(line);
+    }
+    shut
+}
+
+/// Whether `line`, with nothing before it, is nix saying the store on
+/// this machine wouldn't take its connection. The same words of an
+/// `ssh-ng://` store are a builder lost midway through a copy, which
+/// nix-offload says and then sends again itself, so they aren't read.
+fn shut_out(line: &str) -> bool {
+    line.strip_prefix(STORE_SHUT)
+        .is_some_and(|store| HERE.iter().any(|here| store.starts_with(here)))
+}
+
+/// How nix's own line begins when a store wouldn't take a connection.
+const STORE_SHUT: &str = "error: cannot open connection to remote store '";
+
+/// How the store on this machine is named after `STORE_SHUT`: by its
+/// socket, or as the daemon.
+const HERE: [&str; 2] = ["unix://", "daemon'"];
+
+/// How nix's own lines begin when a build ran and failed, and what
+/// changed-checks says after one.
+const FAILED_BUILDS: [&str; 4] = [
+    "error: Cannot build '",
+    "error: builder for '",
+    "Reason: builder failed",
+    CHANGED_FAILED,
+];
+
+/// How a revert's changed-checks run that ended `code`, saying `said` in
+/// its own part of `log`, failed without checking everything, so that
+/// it's tried again next round: no builder took it, or the store here
+/// shut one of its builds out. Unlike one check's run, a failure beside
+/// a refusal doesn't outrank it: changed-checks builds several at once,
+/// and the revert lands when every failure it names was failing before,
+/// which a build that never ran can't be asked.
+fn unchecked(
+    code: Option<i32>,
+    said: impl IntoIterator<Item = impl AsRef<str>>,
+    log: &Path,
+) -> Option<String> {
+    if untaken(code) {
+        return Some(format!("{UNCHECKED}, {}", log.display()));
+    }
+    let shut = code != Some(0)
+        && said
+            .into_iter()
+            .any(|line| shut_out(line.as_ref().trim_start()));
+    shut.then(|| {
+        format!(
+            "{UNCHECKED}: the nix store here wouldn't take a connection, {}",
+            log.display()
+        )
+    })
+}
+
 /// A log's lines, read one at a time and ended as `str::lines` ends them,
 /// what isn't UTF-8 in them replaced, and none for a log that can't be
 /// opened. A VM test's log runs to tens
@@ -787,7 +865,17 @@ pub fn unfetched(log: impl IntoIterator<Item = impl AsRef<str>>, commit: &str) -
 /// from 591 to 981 MB in sixteen minutes, nearly all of it full 64 MB
 /// allocator arenas, which each thread keeps at the most it ever held.
 pub fn lines_of(log: &Path) -> impl Iterator<Item = String> {
-    fs::File::open(log).into_iter().flat_map(|file| {
+    lines_since(log, 0)
+}
+
+/// The lines of `log` from its byte `from` on, read as `lines_of` reads
+/// them: one run's part of a log the runs before it wrote to as well.
+fn lines_since(log: &Path, from: u64) -> impl Iterator<Item = String> {
+    let opened = fs::File::open(log).and_then(|mut file| {
+        file.seek(SeekFrom::Start(from))?;
+        Ok(file)
+    });
+    opened.into_iter().flat_map(|file| {
         BufReader::new(file)
             .split(b'\n')
             .map_while(Result::ok)
@@ -1186,10 +1274,27 @@ fn ended(
 ) -> Option<i32> {
     loop {
         match child.try_wait() {
-            // A run whose builder couldn't fetch the commit's source ran
-            // nothing, so it's sent again like one no builder took.
-            Ok(Some(status)) if !status.success() && unfetched(lines_of(log), commit) => {
-                return Some(UNSENT);
+            // A run whose builder couldn't fetch the commit's source, or
+            // whose store wouldn't take its connection, ran nothing, so
+            // it's sent again like one no builder took. Only its own part
+            // of the log says so: the sends before it wrote there too.
+            Ok(Some(status)) if !status.success() => {
+                let from = u64::try_from(clock.from).unwrap_or(u64::MAX);
+                if unfetched(lines_since(log, from), commit) {
+                    return Some(UNSENT);
+                }
+                if unopened(lines_since(log, from)) {
+                    // Said where the net's own lines go, since a store
+                    // that keeps refusing is the machine's to mend.
+                    eprintln!(
+                        "merge-net: the nix store here wouldn't take a connection, so a run at {} \
+                         built nothing and is sent again; {} says so",
+                        commit.get(..12).unwrap_or(commit),
+                        log.display()
+                    );
+                    return Some(UNSENT);
+                }
+                return status.code();
             }
             Ok(Some(status)) => return status.code(),
             Ok(None) if dropped() || clock.overdue(log, Instant::now()) => {
@@ -1956,6 +2061,192 @@ mod tests {
             !unfetched("error: builder failed with exit code 1".lines(), commit),
             "a builder that failed was taken as a fetch that failed"
         );
+    }
+
+    /// What nix said on 5 December as the store here turned it away.
+    const SHUT: &str = "error: cannot open connection to remote store \
+                        'unix:///run/nix-untrusted/worker.sock': error: write of 16 bytes: Broken pipe";
+
+    #[test]
+    fn a_store_that_refused_the_connection_is_no_failure() {
+        for refusal in [
+            "'unix:///run/nix-untrusted/worker.sock': error: write of 16 bytes: Broken pipe",
+            "'unix:///run/nix-untrusted/worker.sock': error: read of 32768 bytes: Connection reset by peer",
+            "'daemon': error: read of 32768 bytes: Connection reset by peer",
+        ] {
+            let log = format!(
+                "nix-offload: no builder is lent, so this builds here\n\
+                 error: cannot open connection to remote store {refusal}\n"
+            );
+            assert!(
+                unopened(log.lines()),
+                "a store that refused the connection ({refusal}) was taken as the check's failure"
+            );
+        }
+        assert!(
+            unopened(
+                format!("error:\n       \u{2026} while evaluating\n\n       {SHUT}\n").lines()
+            ),
+            "a refusal nix said under a trace, indented, was taken as the check's failure"
+        );
+        assert!(
+            !unopened(
+                "a-check> error: cannot open connection to remote store 'daemon': refused".lines()
+            ),
+            "a build's own line about a store was taken as nix's, which built nothing"
+        );
+        assert!(
+            !unopened(
+                "       > error: cannot open connection to remote store 'daemon': refused".lines()
+            ),
+            "a failed build's last lines, as nix quotes them, were taken as nix's own"
+        );
+        assert!(
+            !unopened("error: builder failed with exit code 1".lines()),
+            "a builder that failed was taken as a store that refused the connection"
+        );
+    }
+
+    #[test]
+    fn a_builder_lost_midway_or_a_failed_build_beside_a_refusal_is_no_refusal() {
+        // nix-offload passes on what nix says of a builder it lost during
+        // a copy, sends the copy again and builds, all in the one run.
+        let lost = "error: cannot open connection to remote store 'ssh-ng://x': \
+                    Connection reset by peer\n\
+                    a-check> assertion failed\n\
+                    error: Cannot build '/nix/store/aaa-a-check.drv'.\n\
+                    \x20      Reason: builder failed with exit code 1.\n";
+        assert!(
+            !unopened(lost.lines()),
+            "a lost builder nix-offload recovered from hid the failure of what it then built"
+        );
+        assert!(
+            !unopened("error: cannot open connection to remote store 'ssh-ng://x': reset".lines()),
+            "a builder's store that refused was taken as the store here"
+        );
+        for failed in [
+            "error: Cannot build '/nix/store/aaa-a-check.drv'.",
+            "       Reason: builder failed with exit code 1.",
+            "error: builder for '/nix/store/aaa-a-check.drv' failed with exit code 1",
+            CHANGED_FAILED,
+        ] {
+            for log in [format!("{SHUT}\n{failed}\n"), format!("{failed}\n{SHUT}\n")] {
+                assert!(
+                    !unopened(log.lines()),
+                    "a build that failed ({failed}) was hidden by a refusal beside it: {log}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_reverts_checks_the_store_shut_out_are_tried_again() {
+        let log = Path::new("land.log");
+        let tried = |code, said: &str| unchecked(code, said.lines(), log);
+        let shut = tried(Some(1), SHUT).expect("a refused store left the revert's checks as run");
+        assert!(
+            shut.starts_with(UNCHECKED) && shut.contains("nix store") && shut.contains("land.log"),
+            "a refusal isn't tried again, or doesn't say it was the store's: {shut}"
+        );
+        let beside = format!("error: Cannot build '/nix/store/aaa-a-check.drv'.\n{SHUT}\n");
+        assert!(
+            tried(Some(1), &beside).is_some(),
+            "a failure beside a build the store shut out was taken as every check run"
+        );
+        let untaken = tried(Some(UNSENT), "").expect("checks no builder took were read as run");
+        assert!(
+            untaken.starts_with(UNCHECKED) && !untaken.contains("nix store"),
+            "checks no builder took were blamed on the store: {untaken}"
+        );
+        assert_eq!(
+            tried(Some(1), "error: Cannot build '/nix/store/aaa-a-check.drv'."),
+            None,
+            "checks that failed were read as never run"
+        );
+        assert_eq!(
+            tried(
+                Some(1),
+                "error: cannot open connection to remote store 'ssh-ng://x': reset"
+            ),
+            None,
+            "a builder's store that refused was taken as the store here"
+        );
+        assert_eq!(
+            tried(Some(0), SHUT),
+            None,
+            "checks that passed were read as never run"
+        );
+    }
+
+    #[test]
+    fn a_run_whose_store_refused_the_connection_is_sent_again() {
+        let dir = std::env::temp_dir().join(format!("net-unopened-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("the test's folder is made");
+        let log = dir.join("log");
+        let commit = "df45383375c37fbbfb1cee0afa8943ff123e4ac6";
+        // The sends before it wrote `before` to the log, and the run that
+        // exits `code` writes `ours` after it.
+        let ending = |before: &str, ours: &str, code: u8| {
+            fs::write(&log, before).expect("the log is written");
+            let mut clock = Clock::new(&log, Instant::now());
+            let mut child = Command::new("sh")
+                .args(["-c", &format!("exit {code}")])
+                .spawn()
+                .expect("sh starts");
+            let written = file(&log).and_then(|mut log| {
+                write!(log, "{ours}").map_err(|error| format!("writing the log: {error}"))
+            });
+            written.expect("the run's part is written");
+            // Waited for here, so `ended` finds it ended at its first look.
+            child.wait().expect("sh ends");
+            ended(child, &mut clock, commit, &log, &|| false)
+        };
+        let shut = format!("{SHUT}\n");
+        let failed = "a-check> assertion failed\n\
+                      error: Cannot build '/nix/store/aaa-a-check.drv'.\n";
+        assert_eq!(
+            ending("", &shut, 1),
+            Some(UNSENT),
+            "a run the store never let in was read as the check failing"
+        );
+        assert_eq!(
+            ending("", failed, 1),
+            Some(1),
+            "a check that failed was read as one the store never let in"
+        );
+        assert_eq!(
+            ending(&shut, failed, 1),
+            Some(1),
+            "a check that failed once it got in was sent again for the send before it"
+        );
+        assert_eq!(
+            ending(&shut, "error: attribute 'a-check' missing\n", 1),
+            Some(1),
+            "a run that failed without building was sent again for the send before it"
+        );
+        assert_eq!(
+            ending(&shut, "a-check> passed\n", 0),
+            Some(0),
+            "a check that passed once it got in was read by the send before it"
+        );
+        assert_eq!(
+            ending("", &shut, 0),
+            Some(0),
+            "a run that ended well was read again for a line in its log"
+        );
+        let fetch =
+            format!("       \u{2026} while fetching the input 'github:someone/core/{commit}'\n");
+        assert_eq!(
+            ending(&fetch, failed, 1),
+            Some(1),
+            "a check that failed was sent again for a fetch the send before it lost"
+        );
+        assert_eq!(
+            ending("", &fetch, 1),
+            Some(UNSENT),
+            "a run whose builder couldn't fetch the source was read as the check failing"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

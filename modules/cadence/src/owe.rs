@@ -115,6 +115,19 @@ pub fn beats_an_outside_time(entry: &Entry) -> bool {
     entry.kind.is_some() && entry.evidence.ends_with(" with `cadence owe`")
 }
 
+/// Whether `entry` is a must a session filed itself with `cadence owe`,
+/// with an outside time to beat or none, so its key, its owner and its
+/// words are that session's word alone, which the hour's own asks aren't.
+#[must_use]
+pub fn filed_by_a_session(entry: &Entry) -> bool {
+    let evidence = entry.evidence.as_str();
+    entry.kind.is_some()
+        && evidence
+            .strip_suffix(NO_OUTSIDE)
+            .unwrap_or(evidence)
+            .ends_with(" with `cadence owe`")
+}
+
 /// What a must `owner` filed with `cadence owe` says it was filed by.
 fn filed_by(owner: &str) -> String {
     format!("filed by {owner} with `cadence owe`")
@@ -649,6 +662,17 @@ mod tests {
             ),
             (true, false),
             "a must filed before, or an ask the hour filed, was misread"
+        );
+        // Each of the three a session filed is its word alone, whatever
+        // time it has to beat; the hour's ask isn't.
+        let own: Vec<bool> = [&ledger[0], &ledger[1], &legacy, &hours]
+            .into_iter()
+            .map(filed_by_a_session)
+            .collect();
+        assert_eq!(
+            own,
+            [true, true, true, false],
+            "a must a session filed wasn't read as its own, or the hour's ask was"
         );
     }
 

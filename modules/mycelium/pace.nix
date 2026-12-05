@@ -72,7 +72,10 @@ let
   awaySet =
     options.jitsusama.mycelium.paceShares.awayBytesPerMinute.highestPrio < (lib.mkOptionDefault null)
     .priority;
-  warned = isLinux && config.jitsusama.mycelium.realm != null;
+  # Whether this machine's nodes can tell Joel there from away, so an
+  # away rate means something on it, set or not: only such a machine
+  # is warned.
+  twoRates = isLinux && config.jitsusama.mycelium.realm != null;
 in
 {
   options.paceShares = {
@@ -125,6 +128,11 @@ in
         says so within seconds of the switch that changes it, as
         `journalctl --user -u mycelium --grep 'now go'` shows; one
         that says nothing there is still to be started again.
+
+        Going back to a generation from before the pace was kept here
+        takes the file away, so each Linux node says it can't take it
+        and keeps its last pace until it is started again, as on the
+        way in.
       '';
     };
     fasterWhileThere = lib.mkOption {
@@ -195,10 +203,11 @@ in
   # settings sit behind such a link though they name a program the
   # node runs, the one that says a call is on, and two files it
   # reads; and a running node reads them again, so a file put there
-  # is taken within seconds, not at the node's next start. It widens
+  # is taken within seconds, not at the node's next start. For
+  # whatever can write the account's configuration it widens
   # nothing, as home.nix says of the vias file: the program runs as
-  # the account, and whatever can write the account's configuration
-  # can already run one so, with the same key's agent beside it,
+  # the account, and such a writer can already run one so, with the
+  # same key's agent beside it,
   # through a user unit of its own on Linux and a launch agent of
   # its own on a Mac, whose agents are the account's files too. A
   # fenced run on Linux writes nothing outside its folder, this
@@ -206,9 +215,27 @@ in
   # Mac's is given only its folder and the account's temporary one
   # to write (home.nix, fenceRuns), which nothing here runs to show.
   # A run whose folder is the account's configuration writes this
-  # place on either, as it could a user unit before this. Keeping
-  # the program and the files in the store and only the rates here
-  # would take a mycelium that reads two files.
+  # place on either, as it could a user unit before this. So does
+  # one whose folder is this place's alone, which reaches no user
+  # unit: that is new with this place, on a machine naming no via,
+  # which kept no file here that a node runs a program from. The
+  # two differ in when they take hold. A fenced run reaches none of
+  # the user bus, so a unit it wrote loads only once something
+  # outside the fence reloads the account's units, where a file put
+  # here, the account's own in place of the link, is read by a node
+  # outside the fence within seconds and the program it names run
+  # the next time the node asks whether a call is on, waiting on
+  # nothing more. The fence
+  # refuses a run a folder that is the account's home or holds it
+  # (vm-a-fenced-run-stays-fenced), and nothing here shows it
+  # refusing one under the account's configuration, so whoever
+  # names a run's folder may name the user units' as soon as this
+  # one. Two things would close it: the fence refusing a folder at
+  # or above a node's settings, which is the fence's to make, or a
+  # node taking its pace only from a file root owns, as the store's
+  # is and none the account makes can be, which is mycelium's.
+  # Keeping the program and the files in the store and only the
+  # rates here would take a mycelium that reads two files.
   #
   # Every node running reads these settings, whatever build it is,
   # and a Linux node runs on across switches, so the file's keys are
@@ -218,19 +245,27 @@ in
   # mycelium that reads it was: such a change says so, and the
   # check holds each key to the locked mycelium's.
   #
-  # A node starting reads the file once, asking then only that it
-  # holds these settings and not whose it is, which the locked
-  # mycelium asks at each read after. It doesn't start with none, or
-  # with one that isn't these settings: its service starts it again
-  # every few seconds until the file is back. So a missing file
-  # never has it share unpaced, though it holds no link meanwhile.
+  # A node starting reads the file once, and the locked mycelium
+  # asks of it then what it asks at each read after: that it holds
+  # these settings, and is this account's or root's with no other
+  # able to write it (`Settings::read` in its
+  # src/link/share_pace.rs, which its own tests hold; no check here
+  # does). It doesn't start with none, with one that isn't these
+  # settings, or with one it refuses for whose it is or who may
+  # write it: its service starts it again every few seconds until
+  # a file it takes is there. So no such file ever has it share
+  # unpaced, though it holds no link meanwhile, where a running
+  # node met with the same keeps its pace and its links.
   # A Mac's switch from none to a pace links the file as it loads
   # the agents, in an order home-manager doesn't promise, so a node
   # started ahead of its file ends once and launchd starts it again
   # half a minute later (units.nix). A Linux node whose pace went to
-  # null runs on at the last it read, and says in its journal that
-  # it can't take the file, later each time and some thirty times in
-  # a day (vm-a-switch-paces-a-running-node).
+  # null runs on at the last it read and goes on reading, so a pace
+  # set again reaches it (vm-a-switch-paces-a-running-node). The
+  # locked mycelium says in its journal that it can't take the file
+  # and, while the reason and the file stay as said, says it no more
+  # (`refused` in its src/link/share_pace.rs, which its own tests
+  # hold; no check here does).
   files = lib.optionalAttrs paced { ${kept}.text = settings; };
 
   # Warned of rather than refused: a node paced faster while Joel is
@@ -259,7 +294,7 @@ in
   warnings =
     lib.optional
       (
-        warned
+        twoRates
         && !cfg.fasterWhileThere
         && paced
         && cfg.awayBytesPerMinute != null
@@ -267,6 +302,6 @@ in
       )
       "jitsusama.mycelium.paceShares.bytesPerMinute (${toString cfg.bytesPerMinute}) is above awayBytesPerMinute (${toString cfg.awayBytesPerMinute}), so each node shares faster while Joel is at the machine than while he's away. Where the away rate was set to leave the connection to others at home, lower bytesPerMinute to it; otherwise raise awayBytesPerMinute, or set paceShares.fasterWhileThere where the machine means it."
     ++
-      lib.optional (warned && !paced && awaySet && cfg.awayBytesPerMinute != null)
+      lib.optional (twoRates && !paced && awaySet && cfg.awayBytesPerMinute != null)
         "jitsusama.mycelium.paceShares.awayBytesPerMinute (${toString cfg.awayBytesPerMinute}) is set beside a null bytesPerMinute, which paces no share, while Joel is away either. Set bytesPerMinute to pace them, or set awayBytesPerMinute to null, by lib.mkForce null where a module the machine shares set it.";
 }
