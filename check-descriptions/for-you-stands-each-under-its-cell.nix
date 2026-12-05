@@ -1,7 +1,8 @@
 ''
   For You stands what needs Joel now under the cell behind each, the cells by their heaviest
   and what a cell asks leading it, heads each in the words Agents says it in, finds a
-  session's own notices by the cell they name, joining only the unread that ask something and
-  haven't expired or been withdrawn,
+  session's own notices by the cell they name, each session's addresses read once however
+  many notices ask and the first to answer to one keeping it, in reach or not, joining only
+  the unread that ask something and haven't expired or been withdrawn,
   kept as one list till that moves, and sets Agents above every heading
 ''

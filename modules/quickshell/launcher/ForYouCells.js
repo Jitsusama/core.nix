@@ -115,13 +115,40 @@ function cellNamed(notice) {
 // among Joel's own. Away mode names a session by its own address, which it
 // keeps whatever its quest.
 function noticeCell(notice, held) {
-    const address = cellNamed(notice);
-    if (address === "") {
-        return null;
-    }
-    const answers = session => [session.address].concat(session.presence?.addresses ?? [])
-        .some(name => String(name ?? "").toUpperCase() === address);
-    return (Array.isArray(held) ? held : []).find(answers) ?? null;
+    return cellsOf(held)(notice);
+}
+
+// What finds the session among `held` that raised a notice, as noticeCell
+// does, for as many notices as are asked of it: every address each session
+// answers to is read once, as the first notice naming a cell asks, the
+// first session down `held` to answer to one keeping it, as a search down
+// it finds that one. Asked of every session again for each notice, the
+// notices unread under their cells cost a notice's line 57 to 139 ms of
+// Joel's keys with some 170 sessions held (his journal, 2026-12-05,
+// "keeping a line from notices"). Kept in a plain object with no
+// prototype, which Qt's engine fills four times as fast as a Map.
+function cellsOf(held) {
+    let answering = null;
+    const keep = (name, session) => {
+        const address = String(name ?? "").toUpperCase();
+        if (answering[address] === undefined) {
+            answering[address] = session;
+        }
+    };
+    const read = () => {
+        answering = Object.create(null);
+        for (const session of Array.isArray(held) ? held : []) {
+            keep(session.address, session);
+            for (const name of session.presence?.addresses ?? []) {
+                keep(name, session);
+            }
+        }
+        return answering;
+    };
+    return notice => {
+        const address = cellNamed(notice);
+        return address === "" ? null : (answering ?? read())[address] ?? null;
+    };
 }
 
 // The notices that stand under their cell among what needs Joel now: pi's
@@ -154,14 +181,16 @@ function joining(notices, held, wanting, among) {
     const reachable = typeof among?.reachable === "function" ? among.reachable
         : session => session.reachable !== false;
     const gone = notice => Boolean(notice.left) && notice.left !== "dismissed";
+    const raising = cellsOf(held);
+    const asking = cellsOf(wanting);
     return (Array.isArray(notices) ? notices : []).filter(notice => {
         if (notice === null || typeof notice !== "object" || notice.app !== "pi"
             || notice.read === true || notice.transient === true
             || notice.urgency === "low" || gone(notice)) {
             return false;
         }
-        const cell = noticeCell(notice, held);
-        return cell !== null && reachable(cell) && noticeCell(notice, wanting) === null
+        const cell = raising(notice);
+        return cell !== null && reachable(cell) && asking(notice) === null
             && off[String(cell.address).toUpperCase()] !== true;
     });
 }

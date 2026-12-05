@@ -205,6 +205,31 @@ QtObject {
                 .map(one => one.id), [1]);
         expect("nothing told, none", Cells.joining(undefined, undefined, undefined, undefined),
             []);
+        // However many notices are asked, each session's addresses are
+        // read once: read again for every notice, the search grew as
+        // notices times sessions, and held a notice's line 57 to 139 ms on
+        // Joel's keys (2026-12-05).
+        // Two sessions answering to one address, the first down the list
+        // is the notice's, as a search down it found.
+        let read = 0;
+        const counted = address => ({ address, get presence() {
+                read += 1;
+                return { addresses: [address, "SHARED01"] };
+            } });
+        const crowd = [counted("AAAA01"), counted("KELP01"), counted("ZZZZ09")];
+        const many = [1, 2, 3, 4, 5].map(id => raised(id, { cell: "mycelium:cell/KELP01" }));
+        expect("each session's addresses are read once, however many notices ask",
+            [Cells.joining(many, crowd, [], {}).map(one => one.id), read], [[1, 2, 3, 4, 5], 3]);
+        expect("the first session down the list to answer to an address is its notice's",
+            Cells.noticeCell({ cell: "mycelium:cell/SHARED01" }, crowd), crowd[0]);
+        // That first one out of reach, the notice joins nothing, though a
+        // session after it answers to the address and is in reach: it was
+        // never searched past (Y2YBTS, 2026-12-05).
+        const shared = [raised(1, { cell: "mycelium:cell/SHARED01" })];
+        expect("the first to answer out of reach, its notice joins nothing, whoever else answers",
+            [Cells.joining(shared, crowd, [], { reachable: one => one !== crowd[0] }).length,
+                Cells.joining(shared, crowd, [], { reachable: one => one === crowd[0] }).length],
+            [0, 1]);
         // The list kept while it holds the same notices saying the same, so
         // one said anew, or read since For You opened, as Lately.js's
         // holdingStill gives it again unread with its read stamped, makes
