@@ -13,13 +13,21 @@ use super::Unit;
 /// holds, each once, in the order units sort by. Units of two sources
 /// never hold each other, so the cover of several sources' wants is
 /// each source's cover, one after another.
+///
+/// `wanted` is the units of senses already taken, each judged open to
+/// its cell ([`super::Open::opens`]): the cover is all a receptor
+/// reads, so a shut unit given here would be read, and one left to be
+/// judged after it could stand in for an open unit beneath it.
 #[must_use]
 pub fn cover<'a>(wanted: impl IntoIterator<Item = &'a Unit>) -> Vec<Unit> {
     let mut sorted: Vec<&Unit> = wanted.into_iter().collect();
     sorted.sort_unstable();
     // A unit sorts just ahead of everything beneath it, so each one
     // already covered follows the unit that covers it, with nothing but
-    // others it covers between.
+    // others it covers between. That holds because units order by their
+    // source and then part by part, never by how they are written: as
+    // written, `tern-2/4` would sort between `tern` and `tern/4` and
+    // part them (`a_unit_covers_by_whole_parts_and_within_its_source_alone`).
     let mut cover: Vec<Unit> = Vec::new();
     for unit in sorted {
         if !cover.last().is_some_and(|last| last.holds(unit)) {

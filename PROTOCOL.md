@@ -6458,7 +6458,10 @@ of its source: each wanted unit that no other wanted unit holds, once.
 So a unit two cells want is read once, a repository wanted whole is
 read once for every change wanted beneath it, and two changes are
 never widened to their repository. A receptor is told the cover alone,
-never which cell wants what.
+never which cell wants what. The cover is taken only over senses
+already judged open to their cells, as below: a sense of a shut unit
+is refused before it, so it neither adds a unit to what is read nor
+stands in for an open one beneath it.
 
 A sense grants no reading: whether a cell may be told of a unit is its
 person's word, never its own, kept as the stimuli table is in a file
@@ -6468,11 +6471,15 @@ with everything beneath it, to every cell of the machine alike, so it
 names only what each of them could read for itself. Cells differ in
 what they can read, so the table may open more to the less fenced: a
 list `fenced` to a cell not strictly fenced, and a list `unfenced` to
-a cell in no fence, each judged by the strictest fence its cell was
-ever seen in. Every other unit is shut, a unit above an open one among
-them, and so is every unit where the file isn't sealed so, can't be
-read, or holds anything but units under those three names: the table
-only opens, and has no way to say what is shut.
+a cell in no fence. A cell is judged by the strictest of the fence its
+process shows and any it was seen in before, and as strictly fenced
+where its process hasn't been looked at or can't be told: a cell never
+seen fenced is not thereby one seen unfenced. Every other unit is
+shut, a unit above an open one among them, and so is every unit where
+the file isn't sealed so, can't be read, or is anything but one object
+holding units under those three names, each once: the table only
+opens, and has no way to say what is shut. It is read once, as the
+node starts, so a change to it holds from the node's next start.
 
 No node answers a sense yet; its shape is fixed here so that a harness
 and a node can each be built to it.
