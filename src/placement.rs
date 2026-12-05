@@ -1994,13 +1994,15 @@ fn judge(
     }
     let away = machine.state != Readiness::Ready;
     for need in &work.needs {
-        // A machine away is missed for that alone: what its room last
-        // said of its cores says nothing of them once it is back, and a
-        // second miss would keep work that may wait from waiting for it.
-        if away && matches!(need, Need::Cores(_)) {
-            continue;
-        }
-        match is(machine, need, now) {
+        // A machine away is judged for cores by what no return changes
+        // alone: what its room last said of them says nothing of them
+        // once it is back, and a miss for that would keep work that may
+        // wait from waiting for it.
+        let has = match need {
+            Need::Cores(asked) if away => cores_ever(machine, asked.get()),
+            _ => is(machine, need, now),
+        };
+        match has {
             Some(true) => {}
             Some(false) => hard.push(Because::Lacks(need.clone())),
             None => hard.push(Because::Unknown(need.clone())),
@@ -2100,21 +2102,22 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
 /// cores and nothing covers them.
 ///
 /// Its cores are those it declares work may use, as [`headroom`] counts
-/// them, else those it shows. Taken are the greater of the cores its
-/// runs in hand said, running and waiting, and the cores busy now
-/// ([`busy_cores`]), never their sum: a run in hand isn't counted twice,
-/// while work nobody said still counts. That is the rule by which a
-/// machine's own queue turns a run away, with the cores busy where the
-/// queue reads its load, each counted whole, so a run sent by this is
-/// seldom turned away there, and the queue's word is still the last.
+/// them, else those it shows ([`cores_of`]). Taken are the greater of
+/// the cores its runs in hand said, running and waiting, and the cores
+/// busy now ([`busy_cores`]), never their sum: a run in hand isn't
+/// counted twice, while work nobody said still counts. That is the rule
+/// by which a machine's own queue turns a run away, with the cores busy
+/// where the queue reads its load, each counted whole, so a run sent by
+/// this is seldom turned away there, and the queue's word is still the
+/// last.
 ///
 /// A run running that said no cores is covered by the cores busy, which
-/// count what it takes, and is unknown where they are unsaid. A run
-/// waiting uses nothing yet, so one that said none, or whose cores its
-/// harness doesn't say, is covered by nothing.
+/// may all be its own, so there the two are summed, and it is unknown
+/// where the cores busy are unsaid. A run waiting uses nothing yet, so
+/// one that said none, or whose cores its harness doesn't say, is
+/// covered by nothing.
 fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<bool> {
-    let declared = machine.declared.as_ref().and_then(|said| said.cores);
-    let cores = declared.or(machine.cpu.cores)?;
+    let cores = cores_of(machine)?;
     let in_hand = machine
         .room
         .as_ref()?
@@ -2126,23 +2129,49 @@ fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<boo
         _ => return None,
     };
     let busy = busy_cores(machine, now);
-    if in_hand.cores.unsaid > 0 && busy.is_none() {
-        return None;
-    }
     let said = f64::from(in_hand.cores.said) + f64::from(waiting);
-    let taken = said.max(busy.unwrap_or(0.0));
+    let taken = if in_hand.cores.unsaid > 0 {
+        said + busy?
+    } else {
+        said.max(busy.unwrap_or(0.0))
+    };
     Some(taken + f64::from(asked) <= f64::from(cores))
+}
+
+/// The cores work on `machine` may use: those it declares, else those
+/// it shows.
+fn cores_of(machine: &Machine) -> Option<u32> {
+    let declared = machine.declared.as_ref().and_then(|said| said.cores);
+    declared.or(machine.cpu.cores)
+}
+
+/// Whether `machine`, away now, could have `asked` of its cores free
+/// once it is back: not where it has fewer in all, unknown where it
+/// says no cores or its room last said no runs in hand, as it then
+/// never may, and otherwise it could, whatever its room last said of
+/// them.
+fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
+    let cores = cores_of(machine)?;
+    machine.room.as_ref()?.in_hand?;
+    Some(asked <= cores)
 }
 
 /// How many of `machine`'s cores are busy as of `now`, counted whole as
 /// a queue counts its load, so part of a busy core takes none: the share
 /// busy of those it shows. None where it says no share, or one that is
-/// no number, where it shows no cores, or where it was measured longer
-/// ago than a room is heard within ([`ROOM_HEARD_WITHIN`]), either way;
-/// facts that don't say when they were measured are taken as of now.
+/// no number, where it shows no cores, or where the share was measured
+/// longer from now than a room is heard within ([`ROOM_HEARD_WITHIN`]),
+/// either way, or at no time it says. None too of a machine that
+/// declares its cores: it is given a share of its host, its busy share
+/// is of the processors that host lists ([`crate::busy`]), and it says
+/// only the cores it is given, so the share is of a count nobody says.
 fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
-    let measured = machine.measured_at.parse::<jiff::Timestamp>();
-    if measured.is_ok_and(|at| now.duration_since(at).abs() > ROOM_HEARD_WITHIN) {
+    let declares = |said: &Declared| said.cores.is_some();
+    if machine.declared.as_ref().is_some_and(declares) {
+        return None;
+    }
+    let measured = machine.measured_at.parse::<jiff::Timestamp>().ok()?;
+    if now.duration_since(measured).abs() > ROOM_HEARD_WITHIN {
         return None;
     }
     let busy = machine.cpu.busy.filter(|busy| busy.is_finite())?;

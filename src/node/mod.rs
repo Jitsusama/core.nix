@@ -12099,17 +12099,8 @@ impl<S: Store> Shared<S> {
         if asked.command.is_empty() {
             return Err("nothing to start: name a program".to_owned());
         }
-        // Cores are read of the runs a queue says it has in hand, a
-        // record a session writes, which may move a run and never where
-        // a session starts.
-        let work = &asked.work;
-        let mut named = work.needs.iter().chain(&work.prefers);
-        if named.any(|need| matches!(need, Need::Cores(_))) {
-            return Err(
-                "cores are a run's need, read of what a machine's queue says it has in hand: a \
-                 start names none"
-                    .to_owned(),
-            );
+        if let Some(why) = start_names_cores(&asked.work) {
+            return Err(why);
         }
         let asked = self.brought_back_declaring(asked);
         let (by, _, charged) = self.judged_declaring(asked.work.fence).await?;
@@ -12946,6 +12937,9 @@ impl<S: Store> Shared<S> {
         if asked.command.is_empty() {
             return Err("nothing to start: name a program".to_owned());
         }
+        if let Some(why) = start_names_cores(&asked.work) {
+            return Err(why);
+        }
         // An asking node lets a reopening through without its asker's
         // fence, and which of those it relays were an agent's can't be
         // told here, so each is held to a session that ended here, and
@@ -13466,6 +13460,10 @@ impl<S: Store> Shared<S> {
         }
         if asked.starts.iter().any(|one| one.command.is_empty()) {
             return Err("nothing to start: name a program".to_owned());
+        }
+        let mut works = asked.starts.iter().map(|one| &one.work);
+        if let Some(why) = works.find_map(start_names_cores) {
+            return Err(why);
         }
         if let Some(why) = self.arrives_where_lent(&asked.starts) {
             return Err(why);
@@ -15357,6 +15355,11 @@ impl<S: Store> Shared<S> {
     /// start, since it says the fence a session started for it runs in;
     /// a run is judged without it, so neither is its placement.
     async fn place_asked(&self, work: &Work, counts: Counts) -> Reply {
+        if counts == Counts::Here
+            && let Some(why) = start_names_cores(work)
+        {
+            return Err(why);
+        }
         let (declaring, judged, _) = self.judged_declaring(work.fence).await?;
         let by = if counts == Counts::Never {
             judged
@@ -16138,6 +16141,20 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
 /// it goes, each line written before the next is taken, so a client that
 /// reads slowly slows the run. A client that hangs up, or says anything
 /// more, stops it.
+/// The refusal of `work` that starts a session and names cores, needed
+/// or preferred, at every door that places one: asked, placed for an
+/// asker that starts it itself, relayed, or weighed ahead. Cores are
+/// read of the runs a queue says it has in hand, a record a session
+/// writes, which may move a run and never where a session starts.
+fn start_names_cores(work: &Work) -> Option<String> {
+    let mut named = work.needs.iter().chain(&work.prefers);
+    named.any(|need| matches!(need, Need::Cores(_))).then(|| {
+        "cores are a run's need, read of what a machine's queue says it has in hand: a \
+             start names none"
+            .to_owned()
+    })
+}
+
 async fn hand_on_run<S: Store>(
     shared: &Shared<S>,
     asked: Run,

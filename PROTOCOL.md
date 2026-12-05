@@ -4712,34 +4712,44 @@ those it shows. Taken on it are the greater of two figures, never
 their sum: the cores its runs in hand said, running and waiting, and
 its cores busy now, the share `cpu.busy` of those it shows, counted
 whole, so a run in hand isn't counted twice while work nobody said
-still counts, and part of a busy core takes none. The machine has the
-cores where those taken and the count asked are no more than its
-cores. That is the rule by which a machine's own queue turns a run
-away, reading the cores busy where the queue reads its load, and the
-queue's word is still the last: a run placed by this may be turned
-away there, and one placed without it is no more likely to be taken.
+still counts, and part of a busy core takes none. Where a run running
+said no cores the two are summed instead, since the cores busy may all
+be its own. A machine that declares its cores counts none busy: its
+share is of the processors its host lists, a count it doesn't say. The
+machine has the cores where those taken and the count asked are no
+more than its cores. That is the rule by which a machine's own queue
+turns a run away, reading the cores busy where the queue reads its
+load, and the queue's word is still the last: a run placed by this may
+be turned away there, and one placed without it is no more likely to
+be taken.
 
 A machine hasn't said where it says no cores; where its room says no
 runs in hand, or wasn't said in the last three minutes; where a run
-running said no cores and no busy share measured in the last three
-minutes covers it; or where a run waiting said none, or its harness
-doesn't say what those waiting said. Needed, the work is kept off a
-machine that hasn't said; preferred, it goes first to a machine known
-to have the cores, and otherwise where it would with none named, a
-machine known to lack them ranking with one that hasn't said. A
-machine out of reach or stopped is passed for that alone, whatever
-its room last said, so work that may wait still waits for it. No
-machine is made for cores: an offer hasn't said, since the machine
-made of it says no runs in hand. A count of none, or one that is no
-whole number, is refused as it is read by the node, and
-`--need cores=` refuses one written in anything but digits. The need
-is met where the work is placed and never asked of the machine
-chosen, whose node may be too old to read it. Cores are a run's need
-alone: a `Start` whose work names them, needed or preferred, is
-refused as its node reads it, saying so, since the runs in hand are a
-record a session writes, which may move a run and never where a
-session starts. `Place` still answers where work naming them would
-go.
+running said no cores and the machine counts no cores busy, as one
+does that declares its cores, says no share, or says one measured more
+than three minutes from now or at no time it says; or where a run
+waiting said none, or its harness doesn't say what those waiting said.
+Needed, the work is kept off a machine that hasn't said; preferred, it
+goes first to a machine known to have the cores, and otherwise where
+it would with none named, a machine known to lack them ranking with
+one that hasn't said. A machine out of reach or stopped is passed for
+that alone, whatever its room last said of its cores, so work that may
+wait still waits for it, unless no return gives it them: it lacks a
+count past all its cores, and hasn't said where it says no cores or
+its room last said no runs in hand. No machine is made for cores: an
+offer hasn't said, since the machine made of it says no runs in hand.
+A count of none, or one that is no whole number, is refused as it is
+read by the node, and `--need cores=` refuses one written in anything
+but digits. The need is met where the work is placed and never asked
+of the machine chosen, whose node may be too old to read it. Cores are
+a run's need alone: work that starts a session and names them, needed
+or preferred, is refused as its node reads it, saying so, at each door
+that places one, a `Start`, one relayed, one weighed ahead by `Takes`
+and a `PlaceToStart`, since the runs in hand are a record a session
+writes, which may move a run and never where a session starts. `Place`
+still answers work naming them, weighed in all else as a start is
+(below), so it may pass a machine full of sessions that a run would be
+sent to.
 
 The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
