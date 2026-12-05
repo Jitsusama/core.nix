@@ -726,6 +726,7 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
     room::felt(&sources.procs, &now.to_string()).map(|felt| Room {
         io_full_minute: io_full_minute(declared, sources),
         takes: takes.unwrap_or(felt.takes),
+        in_hand: said.and_then(|said| said.in_hand),
         ..felt
     })
 }

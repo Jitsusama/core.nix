@@ -4247,6 +4247,23 @@ with no `io_full` says nothing of its groups and reads the machine's
 minute. A group that is gone while nothing runs in it reads as one
 that says none, since it can't be told from a misspelt one, so a
 ceiling names groups that stay, as a slice a unit always runs in.
+Its `in_hand` is the heavy runs its queue has in hand, as its harness
+counts them in the record's `room`: `running`, those running now, of
+every kind; `waiting`, those asked and not yet started; `cores`, the
+cores those running said they use, as `said`, the sum, and `unsaid`,
+how many of them said none, so `said` is all of theirs only where
+`unsaid` is 0; `waiting_cores`, the same of those waiting, left out
+by a harness that doesn't say it; and `turned_away`, the runs it
+turned away of late for want of cores, as `runs` and `cores`, the sum
+they asked, left out while there is none. It is the harness's count
+said as written, for whatever sends a heavy run to the machine with
+cores free, and nothing that places a session or eases a machine
+reads it: the machine's own queue takes such a run or turns it away
+whatever is said here. It is left out where the record's `running`,
+`waiting` or `runningCores` is missing or no count, as a harness too
+old to count them writes it, where the room is the kernel's with no
+record told, and by a node too old to pass it on; a part of it that
+is no count is left out alone.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
@@ -4267,9 +4284,10 @@ so does a name not whole from the root in the variable, which the
 node says in its log and starts: a node kept down before its start is
 counted could be mended by no take.
 Where it is told of one, the room
-is still its kernel's and only `takes` is the record's, of none where
-nobody keeps it: the record is a session's word, so its memory,
-pressure and limits are never read. Such a record is read only as a
+is still its kernel's and only `takes` and `in_hand` are the record's,
+of none and left out where nobody keeps it: the record is a session's
+word, so its memory, pressure and limits are never read. Such a record
+is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
 either way. One that isn't there, can't be read, is no record or is of
