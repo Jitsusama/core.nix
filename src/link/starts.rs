@@ -32,11 +32,14 @@ use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started};
 /// answered.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
 
-/// How long a quest asked of another machine has to be answered: the
-/// 25 seconds the answering end gives its node, and the crossing of an
-/// answer of up to 320 KiB in one line, which takes 4 to 10 seconds
-/// over the slowest link (20JEF4 22906402).
-const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(40);
+/// How long a quest asked of another machine has to be answered, from
+/// when this machine's node asks: the 25 seconds the answering end
+/// gives its node, and the crossing of the two answers it may hold to
+/// write at once, each one line of up to 320 KiB that takes as long as
+/// 13 seconds over the slowest link (20JEF4 22906402). The answering
+/// half's tests hold it to those bounds. An ask kept here behind a
+/// start's files waits on the same clock, as a steer does.
+const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(60);
 
 /// How long a start asked of another machine has to be answered: its
 /// holder has ten seconds to hold, and the link carries the rest. On
@@ -392,8 +395,11 @@ impl Asks {
 
     /// Asks `machine` for the quest `quest` its node holds, its record
     /// alone or with its `document`, for `by`, through the link reaching
-    /// it, answering as that end does, or why no answer came. Only a
-    /// quest's answer is taken: the node's asker reads it as one.
+    /// it, answering as that end does, or why no answer came. Only an
+    /// answer for the quest asked is taken, with a document only where
+    /// one was asked: the other end chooses what it says, and the
+    /// node's asker reads it as the quest it named. How long the answer
+    /// is, that end bounds.
     pub async fn hypha(
         &self,
         machine: &str,
@@ -408,7 +414,15 @@ impl Asks {
         };
         let within = Some(QUEST_ANSWERED_WITHIN);
         match self.send(machine, asked, within).await?? {
-            answer @ Response::Hypha(_) => Ok(answer),
+            Response::Hypha(answer) => {
+                let named = answer.record.get("id").and_then(|id| id.as_str());
+                if named != Some(quest) || (document.is_none() && answer.document.is_some()) {
+                    return Err(format!(
+                        "{machine} answered for a quest or a document that wasn't asked"
+                    ));
+                }
+                Ok(Response::Hypha(answer))
+            }
             _ => Err(format!(
                 "{machine} answered a quest's ask as no quest is answered"
             )),

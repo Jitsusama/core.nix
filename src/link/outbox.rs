@@ -38,9 +38,9 @@
 //! it goes ahead of the other quests', which keep to their pace.
 //!
 //! Every other ask needs no file to be there: a run or a lend and what
-//! stops one, a steer, an end, what a machine hands another, and an
-//! update or a take, which renew a machine from what its own store
-//! fetches. Until 5 December 2026 these held their place and sent the
+//! stops one, a steer, an end, a quest asked, what a machine hands
+//! another, and an update or a take, which renew a machine from what
+//! its own store fetches. Until 5 December 2026 these held their place and sent the
 //! files before them at once too, so a session steered every few
 //! seconds sent its link's files at the wire's speed, whatever the pace
 //! had them wait. Now they go ahead of shares, as a message does, and
