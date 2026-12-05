@@ -20,21 +20,36 @@ fn target(root: &Path) -> PathBuf {
     target
 }
 
-/// Whether `free` comes true within a second. A lock belongs to its open
-/// file description, which a child another test forks shares until it
-/// execs and closes it, so a lock the guard let go can look held for a
-/// moment: 34 rounds in 5,000 with a thread spawning, every one free
-/// 50 ms later.
-fn soon(mut free: impl FnMut() -> bool) -> bool {
-    let deadline = std::time::Instant::now() + Duration::from_secs(1);
-    loop {
-        if free() {
-            return true;
+/// A child forked now, holding a copy of every descriptor this process
+/// has open until it's dropped, as a child another test thread forks
+/// holds them until it execs: a lock belongs to its open file description,
+/// so the guard's let go only if it unlocks rather than just closing.
+struct Forked(libc::pid_t);
+
+impl Forked {
+    fn now() -> Self {
+        // SAFETY: the child calls only pause and _exit, which a child of a
+        // threaded process may.
+        let pid = unsafe { libc::fork() };
+        assert!(pid >= 0, "{}", std::io::Error::last_os_error());
+        if pid == 0 {
+            // SAFETY: as above; the child waits to be killed.
+            unsafe {
+                libc::pause();
+                libc::_exit(0);
+            }
         }
-        if std::time::Instant::now() > deadline {
-            return false;
+        Self(pid)
+    }
+}
+
+impl Drop for Forked {
+    fn drop(&mut self) {
+        // SAFETY: plain system calls on this test's own child.
+        unsafe {
+            libc::kill(self.0, libc::SIGKILL);
+            libc::waitpid(self.0, std::ptr::null_mut(), 0);
         }
-        std::thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -56,11 +71,13 @@ fn an_idle_target_is_held_against_cargo_until_let_go() {
         cargo.try_lock_shared().is_err(),
         "the guard doesn't hold it"
     );
+    let copies = Forked::now();
     drop(held);
     assert!(
-        soon(|| cargo.try_lock_shared().is_ok()),
-        "the guard didn't let go"
+        cargo.try_lock_shared().is_ok(),
+        "the guard didn't let go while a copy of its files stayed open"
     );
+    drop(copies);
 }
 
 #[test]
@@ -80,7 +97,7 @@ fn a_target_cargo_holds_is_busy_and_nothing_stays_held() {
     }
     let other = File::open(target.join("debug/.cargo-build-lock")).unwrap();
     assert!(
-        soon(|| other.try_lock().is_ok()),
+        other.try_lock().is_ok(),
         "a lock taken before the busy one stayed held"
     );
 }
@@ -145,11 +162,13 @@ fn an_old_session_nobody_holds_is_held_against_rustc() {
         posix_lock(&lock).is_none(),
         "rustc could lock a session the guard holds"
     );
+    let copies = Forked::now();
     drop(held);
     assert!(
-        soon(|| posix_lock(&lock).is_some()),
-        "the guard didn't let go"
+        posix_lock(&lock).is_some(),
+        "the guard didn't let go while a copy of its file stayed open"
     );
+    drop(copies);
 }
 
 #[test]

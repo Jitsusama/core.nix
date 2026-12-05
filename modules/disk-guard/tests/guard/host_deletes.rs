@@ -184,14 +184,16 @@ fn a_pass_took_what_its_deletes_left_gone_however_each_ended() {
     // without it, so a batch whose every path is alive took nothing and can
     // neither begin nor end a rest for little. A path the system refuses
     // stops Nix there, and a delete failing part way stops it too, each
-    // keeping what went before, which it took all the same.
+    // keeping what went before, which it took all the same. A path gone
+    // before its delete began, as Nix's own collection may take one in a
+    // pass's hours, is none of its taking.
     let dir = tempfile::tempdir().unwrap();
     let nix = crate::garbage_delete::deleting_nix(dir.path());
     let offers = batches(
         dir.path(),
         &nix,
         &[
-            (&["aaa-first"], 4096),
+            (&["aaa-first", "aab-gone"], 2 * 4096),
             (&["bbb-second", "ccc-alive"], 8192),
             (&["ddd-alive"], DELETE_PAYS),
             (&["eee-taken", "fff-refused", "ggg-after"], 3 * 4096),
@@ -199,6 +201,7 @@ fn a_pass_took_what_its_deletes_left_gone_however_each_ended() {
         ],
     );
     let named = |name: &str| dir.path().join("store").join(name);
+    fs::remove_dir(named("aab-gone")).unwrap();
     for marked in ["ccc-alive", "ddd-alive", "fff-refused", "iii-refused"] {
         let (_, mark) = marked.split_once('-').unwrap();
         fs::write(format!("{}.{mark}", named(marked).display()), "").unwrap();
@@ -248,4 +251,32 @@ fn a_pass_took_what_its_deletes_left_gone_however_each_ended() {
     assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
     assert!(named("kkk-breaks").exists(), "the breaking path went");
     assert_eq!(reclaim.take_collected().taken, [store("jjj-taken")]);
+}
+
+#[test]
+fn the_rest_follows_the_last_delete_that_took_not_a_refusal_after_it() {
+    // Nix refuses a batch come alive in moments, and a rest timed from that
+    // let the small garbage go again seconds after a delete of minutes.
+    let dir = tempfile::tempdir().unwrap();
+    let nix = crate::garbage_delete::deleting_nix(dir.path());
+    let given = [(&["aaa-slow"][..], 4096), (&["bbb-alive"][..], 4096)];
+    let offers = batches(dir.path(), &nix, &given);
+    let named = |name: &str| dir.path().join("store").join(name);
+    for marked in ["aaa-slow", "bbb-alive"] {
+        let (_, mark) = marked.split_once('-').unwrap();
+        fs::write(format!("{}.{mark}", named(marked).display()), "").unwrap();
+    }
+    let proc = tempfile::tempdir().unwrap();
+    let mut scan = Scan::new(proc.path(), &proc.path().join("locks"), 42, Duration::ZERO);
+    let mut reclaim = Reclaim::new(&offers, &mut scan)
+        .during(Band::NearlyFull)
+        .spacing_deletes(false, false, false);
+    for offer in &offers {
+        let outcome = reclaim.reclaim(&offer.candidate);
+        assert!(!matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
+    }
+    assert!(!named("aaa-slow").exists(), "the slow path stayed");
+    let last = reclaim.take_collected().deletes.last;
+    let timed = last.is_some_and(|last| last >= 1.0);
+    assert!(timed, "timed from the refusal: {last:?}");
 }
