@@ -2034,7 +2034,7 @@ mod tests {
     // reads after the one said, which a refusal said a read or two
     // late met, so it now comes down the wait and an hour after.
     #[test]
-    fn a_refused_pace_file_waits_as_at_first_only_once_over_an_hour_has_gone_unsaid() {
+    fn a_refused_pace_file_waits_as_at_first_only_once_its_wait_and_an_hour_have_gone_unsaid() {
         let written_until_seven_and_at = |twice: [u32; 2], reads: u32| {
             let (_dir, file, mut followed) = others_may_write();
             refused_at(&mut followed, reads, |read| {
@@ -2056,27 +2056,30 @@ mod tests {
     }
 
     // Round judge-20261205T063636939-000062 (F4): no test held a file
-    // written in two spells an hour apart, the most a refusal can be
-    // said, nor one whose wait had grown before it was left alone.
+    // written in two spells of seven refusals, each as soon as its
+    // wait allows, with the wait and an hour between: the most a
+    // refusal can be said, seven in 2436 reads.
     #[test]
     fn a_refused_pace_file_left_alone_its_wait_and_an_hour_is_said_as_at_first() {
-        let written_until_157_and_from = |from: u32, reads: u32| {
+        let written_until_317_and_from = |from: u32, reads: u32| {
             let (_dir, file, mut followed) = others_may_write();
             refused_at(&mut followed, reads, |read| {
-                if read <= 157 || read >= from {
+                if read <= 317 || read >= from {
                     written_at(&file, u64::from(read));
                 }
             })
         };
         assert_eq!(
-            written_until_157_and_from(2118, 2280),
-            [2, 7, 17, 37, 77, 157, 2118, 2123, 2133, 2153, 2193, 2273],
-            "1961 reads after the one said, its 160 and an hour's and one, it is said as at first"
+            written_until_317_and_from(2438, 2760),
+            [
+                2, 7, 17, 37, 77, 157, 317, 2438, 2443, 2453, 2473, 2513, 2593, 2753
+            ],
+            "2121 reads after the one said, its 320 and an hour's and one, it is said as at first"
         );
         assert_eq!(
-            written_until_157_and_from(2117, 2440),
-            [2, 7, 17, 37, 77, 157, 2117, 2437],
-            "1960 reads after it, the wait doubles as ever"
+            written_until_317_and_from(2437, 3080),
+            [2, 7, 17, 37, 77, 157, 317, 2437, 3077],
+            "2120 reads after it, the wait doubles as ever"
         );
     }
 
@@ -2133,6 +2136,54 @@ mod tests {
             asked.contains("still go at most 6000 bytes")
                 && asked.ends_with(&format!("; a refusal of the file {left}")),
             "{asked}"
+        );
+    }
+
+    // Round judge-20261205T071456092-000068 (F3): the wait left is
+    // named by the first take after a refusal said and by none after
+    // it, which the words didn't say and no test held.
+    #[test]
+    fn a_pace_file_taken_twice_names_the_wait_left_at_the_first_take_alone() {
+        let (_dir, file, mut followed) = others_may_write();
+        refused_at(&mut followed, 40, |read| match read {
+            ..=37 => written_at(&file, u64::from(read)),
+            38 => pace_file(&file, r#"{"bytesPerMinute": 6000}"#, 0o644),
+            40 => pace_file(&file, r#"{"bytesPerMinute": 12000}"#, 0o644),
+            _ => {}
+        });
+        let said = crate::lines::said();
+        let [.., first, second] = said.as_slice() else {
+            panic!("two takes said: {said:?}");
+        };
+        assert!(
+            first.ends_with("in the next 78 seconds is said only once they have passed"),
+            "{first}"
+        );
+        assert!(second.ends_with("still waits that long"), "{second}");
+    }
+
+    // The same round (F5): a take that changed the rate and the way
+    // the person is asked after said the rate alone, so nothing said
+    // a call program had changed where a rate moved with it.
+    #[test]
+    fn a_pace_file_taken_with_another_rate_says_where_the_person_is_asked_after_anew() {
+        let taken = |text: &str| {
+            let (_dir, file, mut followed) = others_may_write();
+            let (pace, _, _) = told(true, None);
+            pace_file(&file, text, 0o644);
+            followed.read(&pace);
+            crate::lines::said().pop().expect("a line said")
+        };
+        let both = taken(r#"{"bytesPerMinute": 12000, "call": ["true"]}"#);
+        assert!(
+            both.contains("now go at most 12000 bytes")
+                && both.contains(", the person now asked after as "),
+            "{both}"
+        );
+        let rate = taken(r#"{"bytesPerMinute": 12000}"#);
+        assert!(
+            rate.contains("now go at most 12000 bytes") && !rate.contains("asked after"),
+            "{rate}"
         );
     }
 
@@ -2224,8 +2275,12 @@ mod tests {
         fs::create_dir(&file).expect("a folder in its place");
         assert_eq!(refused_at(&mut followed, 3, |_| {}), [2]);
         let refusals = refusals();
+        // Round judge-20261205T071456092-000068 (F4): the reason came
+        // last, after all a refusal says of the next start and of its
+        // wait, where whoever reads it looks last.
         assert!(
-            refusals[0].contains("doesn't start with a folder: it isn't a plain file"),
+            refusals[0].contains("can't be taken as this node's pace: it isn't a plain file; ")
+                && refusals[0].ends_with("and doesn't start with a folder"),
             "{refusals:?}"
         );
         assert!(
@@ -2292,8 +2347,7 @@ mod tests {
             .map(|line| {
                 let (_, after) = line.split_once("; another refusal of it in the next ")?;
                 let (seconds, rest) = after.split_once(' ')?;
-                rest.starts_with("seconds is said only once they have passed: ")
-                    .then(|| seconds.to_owned())
+                (rest == "seconds is said only once they have passed").then(|| seconds.to_owned())
             })
             .collect();
         let named = |seconds: &str| Some(seconds.to_owned());
@@ -2356,14 +2410,24 @@ mod tests {
         });
         assert_eq!(said, [2, 7], "{:?}", refusals());
         let refusals = refusals();
+        // Round judge-20261205T071456092-000068 (F1): a file the node
+        // couldn't read was said to be one no node would start with,
+        // which isn't so where the fault is the node's own.
         assert!(
-            refusals[0].contains("shares keep the pace last read, and a node would not start"),
+            refusals[0].ends_with(
+                "shares keep the pace last read, and a node that couldn't read it would not start"
+            ),
             "{refusals:?}"
         );
-        assert_ne!(
-            refusals[0].rsplit(": ").next(),
-            refusals[1].rsplit(": ").next(),
-            "each says its own reason"
+        let why = |line: &str| {
+            let (_, after) = line.split_once("can't be taken as this node's pace: ")?;
+            let (why, _) = after.split_once("; shares keep")?;
+            Some(why.to_owned())
+        };
+        let (first, second) = (why(&refusals[0]), why(&refusals[1]));
+        assert!(
+            first.is_some() && second.is_some() && first != second,
+            "each says its own reason: {refusals:?}"
         );
     }
 
