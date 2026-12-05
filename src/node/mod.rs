@@ -4854,6 +4854,23 @@ fn keep_forages(
     to_read
 }
 
+/// Why nothing is carried to `to`, a machine a provider's link lent, a
+/// room included. A session carried to one ended where it ran and
+/// started nowhere (4 December): its start there ended at once, and
+/// what it would write of its quest isn't taken, since a carry gives a
+/// worker's link the quest to read. So it is refused before any session
+/// is told to carry, by the ask a carry makes of its starts
+/// ([`Shared::would_take`]) and by the node's own carries
+/// ([`Shared::carry_from_here`]), until a carried session is shown to
+/// start there.
+fn carried_starts_nowhere(to: &str) -> String {
+    format!(
+        "{to} is a room or a worker, where a carried session doesn't start yet, so nothing \
+         is carried there and each session stays where it runs; start a new session there \
+         instead"
+    )
+}
+
 /// The carried session `command` starts, in words for the log: its
 /// session, its quest and the machine it left; or none, where it starts
 /// no carried session.
@@ -10201,6 +10218,9 @@ impl<S: Store> Shared<S> {
             .as_carried(self.others())
             .into_iter()
             .find(|machine| machine.name == to);
+        if there.as_ref().is_some_and(ground::kept_as_lent) {
+            return Err(carried_starts_nowhere(to));
+        }
         ground::firm(
             kind,
             crate::declared::read(&self.declared).as_ref(),
@@ -12330,6 +12350,9 @@ impl<S: Store> Shared<S> {
         if asked.starts.iter().any(|one| one.command.is_empty()) {
             return Err("nothing to start: name a program".to_owned());
         }
+        if let Some(why) = self.arrives_where_lent(&asked.starts) {
+            return Err(why);
+        }
         // Each start's fence and line in the book first, up to the first
         // either refuses, then the book weighed once over all of them, so
         // an ask costs one pass however many it holds; then each placed
@@ -12378,6 +12401,31 @@ impl<S: Store> Shared<S> {
             (Some((_, why)), _) | (None, Some(why)) => Err(why),
             (None, None) => answer,
         }
+    }
+
+    /// Why none of `starts` is taken, where one of them is a carry's
+    /// arrival, a session's or its quest's own trees', on a machine a
+    /// provider's link lent ([`carried_starts_nowhere`]); none where each
+    /// goes to a machine of the person's own, or is no carry's.
+    fn arrives_where_lent(&self, starts: &[Start]) -> Option<String> {
+        let arriving: Vec<&str> = starts
+            .iter()
+            .filter(|one| {
+                crate::carry::arrives(&one.command).is_some()
+                    || crate::carry::unordered_arrival(&one.command).is_some()
+            })
+            .filter_map(|one| match one.work.needs.as_slice() {
+                [Need::Machine(to)] => Some(to.as_str()),
+                _ => None,
+            })
+            .collect();
+        if arriving.is_empty() {
+            return None;
+        }
+        self.as_carried(self.others())
+            .iter()
+            .find(|one| arriving.contains(&one.name.as_str()) && ground::kept_as_lent(one))
+            .map(|one| carried_starts_nowhere(&one.name))
     }
 
     /// `asked`, as [`Self::would_take`] weighs one of its starts, from
