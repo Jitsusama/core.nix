@@ -1250,6 +1250,29 @@ mod tests {
         }
     }
 
+    // Our council on #1052: where one ask was let go unsaid, the next
+    // line said "1 asks were let go unsaid".
+    #[tokio::test(start_paused = true)]
+    async fn one_ask_let_go_unsaid_is_said_as_one() {
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        for at in 0..=MOST_ASKED {
+            outbox.ask(wanted("a", u64::try_from(at).expect("a count fits")));
+        }
+        // One more is let go inside the quarter, unsaid, and the next
+        // after the quarter says it.
+        outbox.ask(wanted("b", 1));
+        tokio::time::advance(LET_GO_SAID_APART).await;
+        outbox.ask(wanted("c", 1));
+        let said = crate::lines::said();
+        assert!(
+            said.len() == 2
+                && said.last().is_some_and(
+                    |line| line.contains("; 1 ask was let go unsaid since this was last said")
+                ),
+            "one let go unsaid is said as one: {said:?}"
+        );
+    }
+
     // The same round (F58): the pace was shown to honour the count of
     // tellings it is handed, and nothing showed that a link hands it
     // the count it read as it asked, not the count as the ask runs.
