@@ -73,6 +73,25 @@ pub fn keeper(routes: Option<&str>) -> Option<String> {
     routes.get("ledgers")?.as_str().map(str::to_owned)
 }
 
+/// The cells the summary `read` counts under `named`, each with its
+/// count, the most first: empty where it names none, as a summary from a
+/// hearer that doesn't count by cell yet names none.
+fn by_cell(read: &Value, named: &str) -> String {
+    let mut cells: Vec<(&str, u64)> = read
+        .get(named)
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter_map(|(cell, count)| Some((cell.as_str(), count.as_u64()?)))
+        .collect();
+    cells.sort_by_key(|&(cell, count)| (std::cmp::Reverse(count), cell));
+    cells
+        .iter()
+        .map(|(cell, count)| format!("{cell} {count}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Why the summary `read` says nothing at `now`, if it doesn't.
 fn unread(read: &Value, now: i64) -> Option<String> {
     if read.get("open").and_then(Value::as_u64).is_none() {
@@ -102,7 +121,13 @@ fn unread(read: &Value, now: i64) -> Option<String> {
 /// day with its question's thread never seen, counts with them. Its
 /// class comes last, so it takes the drag only once the rest are in:
 /// the hearer routes each pain to its owner itself, and a drag every
-/// hour would keep broken checks and slow merges from theirs.
+/// hour would keep broken checks and slow merges from theirs. The hearer
+/// sends its keeper no note of a pain an owner was sent, so the row says
+/// which cells were sent one in the hour, and the first thing behind it
+/// names each cell sent one over an hour ago that hasn't taken it up,
+/// which is how an owner gone quiet reaches whoever steers the row. Both
+/// are said only of a summary fresh enough to judge, since a cell may
+/// have answered since an older one was written.
 #[must_use]
 pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
     let mut measure = Measure {
@@ -125,16 +150,26 @@ pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
     let open = read.get("open").and_then(Value::as_u64).unwrap_or_default();
     let lost = read.get("lost").and_then(Value::as_u64).unwrap_or_default();
     measure.now = count(usize::try_from(open.saturating_add(lost)).unwrap_or(usize::MAX));
+    let (sent, unanswered) = (by_cell(&read, "sent_to"), by_cell(&read, "unanswered"));
+    if let Some(why) = unread(&read, now) {
+        measure.target = None;
+        measure.says = format!("{} (unjudged: {why})", measure.says);
+    } else {
+        if !sent.is_empty() {
+            measure.says = format!("{} (sent this hour: {sent})", measure.says);
+        }
+        if !unanswered.is_empty() {
+            measure.behind.push(format!(
+                "unanswered past an hour, by who was sent it: {unanswered}"
+            ));
+        }
+    }
     if lost > 0 {
         measure.behind.push(format!(
             "{lost} lost: past a day, no thread of theirs seen, so only a landing naming its \
              entry closes one, its owner's test --none on its misses line, or pain-points \
              aside for one sent before that ledger began"
         ));
-    }
-    if let Some(why) = unread(&read, now) {
-        measure.target = None;
-        measure.says = format!("{} (unjudged: {why})", measure.says);
     }
     let troubles: Vec<&str> = read
         .get("troubles")
@@ -247,6 +282,35 @@ mod tests {
             worst_of("the \"launcher\" hides", 1),
             ["the worst, said once: \"the 'launcher' hides\""],
             "his own quotes closed the card's, or one time read as 1 times"
+        );
+    }
+
+    /// The hearer's keeper is sent no note of a pain an owner was sent,
+    /// so the row is where an owner gone quiet is seen.
+    #[test]
+    fn the_row_names_who_the_hours_pains_went_to_and_who_left_one_unanswered_past_an_hour() {
+        let summed = |at: i64| {
+            json!({"at": at * 1000, "open": 4,
+                "sent_to": {"ABC123": 1, "GHI789": 3},
+                "unanswered": {"GHI789": 1, "DEF456": 2, "ABC123": 1}})
+            .to_string()
+        };
+        let m = pains(Some(&summed(NOW - 60)), NOW, "WCJQSG");
+        assert_eq!(
+            m.says,
+            format!("{SAYS} (sent this hour: GHI789 3, ABC123 1)"),
+            "the row didn't say which cells the hour's pains went to, the most first"
+        );
+        assert_eq!(
+            m.behind,
+            ["unanswered past an hour, by who was sent it: DEF456 2, ABC123 1, GHI789 1"],
+            "the cells that left a pain unanswered past an hour weren't named first behind it"
+        );
+        let stale = pains(Some(&summed(NOW - STALE_AFTER - 1)), NOW, "WCJQSG");
+        assert!(
+            !stale.says.contains("sent this hour") && stale.behind.is_empty(),
+            "a stale summary's sends were said as this hour's, or a cell that may have \
+             answered since was named as unanswered: {stale:?}"
         );
     }
 

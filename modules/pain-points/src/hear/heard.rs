@@ -1,7 +1,7 @@
 //! What the listener has heard, kept as a line a pain in heard.jsonl, and
-//! how each stands against what others already carry: the asks and misses
-//! ledgers his orchestrator keeps, which it only reads. A pain the ledgers
-//! already hold is carried, and goes to no one again; one alike to others
+//! how each stands against what the misses ledger already carries, in
+//! the lines this listener didn't write. A pain such a line already
+//! holds is carried, and goes to no one again; one alike to others
 //! heard this fortnight counts each of them as a hit, so what he hits most
 //! ranks first.
 
@@ -89,11 +89,6 @@ pub struct Heard {
     /// all the same, so a retry goes back there while it fits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent_late_at: Option<String>,
-    /// When a note to the ledgers' keeper of it, sent to its owner, was
-    /// first held for a node that wasn't answering: it goes in the next
-    /// run's note.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unnoted_since: Option<i64>,
     /// The peer that took it up, by answering or passing on its question,
     /// or the session's own cell, by answering him where he said it.
     #[serde(default)]
@@ -318,7 +313,6 @@ mod tests {
             tried_at: None,
             sends_failed_at: Vec::new(),
             sent_late_at: None,
-            unnoted_since: None,
             taken_by: None,
             answered_at: None,
             closed_by: None,

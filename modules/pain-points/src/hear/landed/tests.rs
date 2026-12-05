@@ -140,26 +140,54 @@ fn a_peer_on_its_thread_is_named_over_the_cell_that_answered_him_where_he_said_i
 }
 
 #[test]
-fn an_unanswered_question_or_the_keepers_note_takes_nothing_up() {
+fn an_unanswered_question_or_the_keepers_note_as_once_worded_takes_nothing_up() {
     assert_eq!(
         stands("e1", &["e1"], &tuple()[..1], true),
         Standing::default(),
         "nobody answered"
     );
+    // A note kept in the mesh from when it named pains owners were sent.
     let mut noted = tuple();
     noted[0].text = format!(
-        "1 new pain heard from Joel, {FOR_THE_KEEPER}: {}",
+        "1 new pain heard from Joel, for you to carry into asks or misses: {}",
         noted[0].text
     );
     assert_eq!(
         stands("e1", &["e1"], &noted, true),
         Standing::default(),
-        "the keeper's note asks nothing of anyone"
+        "the keeper's note as it was once worded joined a pain's thread"
     );
     assert_eq!(
         stands("e9", &["e9"], &tuple(), true),
         Standing::default(),
         "a pain never asked of anyone"
+    );
+}
+
+/// The keeper is asked to steer each pain its note holds, so what it
+/// answers is read as an owner's answer to a finding is.
+#[test]
+fn the_keepers_answer_to_its_note_takes_up_each_pain_the_note_holds() {
+    let mut noted = tuple();
+    noted[0].text = "1 pain heard from Joel that no owner has; yours to steer: name an owner \
+                     for it or take it:\n1. 12:00, mycelium:cell/LR3WMN#e1, corrected: \"i am \
+                     not able\"."
+        .into();
+    assert_eq!(
+        stands("e1", &["e1"], &noted[..2], false),
+        taken("WCJQSG"),
+        "the keeper answered its note and the pain it holds stayed with nobody"
+    );
+    // His words quote the old note on a line after the listener's own.
+    let mut quoting = tuple();
+    quoting[0].text.push_str(
+        "\n1. 12:00, mycelium:cell/LR3WMN#e1, corrected: \"stop the notes, for you to carry \
+         into asks or misses\".",
+    );
+    assert_eq!(
+        stands("e1", &["e1"], &quoting[..2], false),
+        taken("WCJQSG"),
+        "a finding whose pain quotes the old note was left out of its thread"
     );
 }
 

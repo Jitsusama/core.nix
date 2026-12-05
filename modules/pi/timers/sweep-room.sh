@@ -69,10 +69,14 @@
 # hour's run, a minute late, will find the stamp young enough to wait
 # its whole wait, so the run after a rest reads the machine first; at
 # the unit's numbers that ends a timer's rest at about 86 to 101
-# minutes, whatever the REST past that, which then bounds only a run
-# started by hand late in a quarter. The rest is
+# minutes, whatever the REST past that, which then bounds only a
+# timer's run fired late in a quarter, as on waking. The rest is
 # judged after the stamp's early exits, so a stamp missing, unreadable
-# or ahead of the clock starts the sweep and never rests it.
+# or ahead of the clock starts the sweep and never rests it. The rest's
+# line names the unit that sweeps past it, pi-sweep-now, whose run
+# gives no REST and so judges the room as any run does, rather than
+# telling the timer's runs from a run by hand: systemd hands a timer's
+# TRIGGER_UNIT on to the next start by hand of the unit it started.
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
 
@@ -116,6 +120,10 @@ pi-sweep-room  wait for room before the tree sweep
   The sweep's unit runs it before each sweep, with the
   arguments this shows:
     systemctl --user show pi-sweep -p ExecCondition
+  and pi-sweep-now, a sweep started by hand, gives it
+  no REST; its journal says what it did:
+    systemctl --user start --no-block pi-sweep-now
+    journalctl --user -u pi-sweep-now
 
 EXAMPLES
   cd ~/.local/state/pi/agentic-harness.pi/work
@@ -286,12 +294,15 @@ fi
 # unit gives it, a run slow to start, and a second ticking between the
 # readings of the clock. That run may still skip when its wait runs
 # out, as any run does while the next can start before the hosts, and
-# the run after it then starts at once.
+# the run after it then starts at once. The line names the unit that
+# sweeps past the rest, still waiting for room, and --no-block, since
+# a oneshot's start holds the terminal for the wait and the sweep.
 left=$(to_the_quarter)
 spare=60
 if [ "$ago" -lt "$rest" ] && [ $((ago + left + spare)) -le $((latest - most)) ]; then
   echo "pi-sweep rests: the last sweep ended $((ago / 60)) minutes ago," \
-    "within its rest of $((rest / 60))"
+    "within its rest of $((rest / 60)); to sweep past it:" \
+    "systemctl --user start --no-block pi-sweep-now"
   skipping=true
   exit 1
 fi
