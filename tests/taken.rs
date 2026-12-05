@@ -567,6 +567,15 @@ fn a_node_whose_data_home_isn_t_whole_from_the_root_says_it_looks_for_no_record(
         unlooked(&said).is_empty(),
         "and one whose data home is whole from the root says nothing: {said}"
     );
+    // As a unit that names no data home starts one: it is the folder
+    // under its home, which the line reads as where it looks does.
+    let said = said_by_a_node(|node, _| {
+        node.env_remove("XDG_DATA_HOME");
+    });
+    assert!(
+        unlooked(&said).is_empty(),
+        "nor does one whose data home is the one under its home: {said}"
+    );
 }
 
 // A unit that counted the node's start says so, and the node then

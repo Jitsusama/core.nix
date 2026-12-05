@@ -8269,7 +8269,9 @@ mod tests {
         for said in [
             "mycelium/queue.json",
             "XDG_DATA_HOME",
-            "whole from the root",
+            "only where nothing of that name is there",
+            "not named whole from the root is looked in for none",
+            "says once as it starts",
         ] {
             assert!(
                 help.contains(said),

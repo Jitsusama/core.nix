@@ -482,13 +482,13 @@ mod tests {
         let said = |data_home: Option<&str>| unlooked_in(data_home.map(Path::new));
         // Quoted, so a name that only starts with a space shows.
         for (data_home, named) in [
-            (Some("share"), "\"share\""),
-            (Some(" /world/node/share"), "\" /world/node/share\""),
-            (None, "no data home"),
+            (Some("share"), "its data home \"share\" isn't named"),
+            (Some(" /share"), "its data home \" /share\" isn't named"),
+            (None, "it has no data home;"),
         ] {
             let why = said(data_home).unwrap_or_default();
             assert!(
-                why.contains(named) && why.contains("whole from the root"),
+                why.starts_with(named) && why.contains("name one whole from the root"),
                 "why none is looked for names the folder, or that there is none: {why:?}"
             );
             let found = data_home.and_then(|folder| found_queue_in(Path::new(folder)));
