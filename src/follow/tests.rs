@@ -1,4 +1,7 @@
 //! What a run of the follower asks of its node, keeps and says.
+//!
+//! Long because each rule a run follows by is held here against the one
+//! stand-in for a node and the one kept folder, which they share.
 
 use std::collections::VecDeque;
 use std::io;
