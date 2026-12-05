@@ -13357,6 +13357,41 @@ mod tests {
         );
     }
 
+    // 5 December: a room's start shared a quest above its lanes' to the
+    // room to read, as `mycelium share --to` does without `--write`, and
+    // a seat on that room already wrote the quest. The share emptied the
+    // write mark, so what the seat wrote of it after stayed on the room
+    // with nobody told.
+    #[test]
+    fn a_share_without_write_leaves_a_write_mark_as_it_stands() {
+        let (skiff, tern, mut near, mut far) = lent("tern", "# Given\n", &journey_of(&[]));
+
+        skiff
+            .places
+            .offer_to("tern", QUEST, &[])
+            .expect("shared again to tern, with no word of writing");
+        assert!(
+            skiff.places.given_to_write("tern", QUEST),
+            "a share that doesn't speak of writing leaves the quest given to write"
+        );
+        tern.write("README.md", "# Given, then written on tern\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            readme(&skiff, QUEST).as_deref(),
+            Some("# Given, then written on tern\n"),
+            "so what the worker writes of it after still comes home"
+        );
+
+        skiff
+            .places
+            .offer_to("heron", QUEST, &[])
+            .expect("shared with a worker given nothing yet");
+        assert!(
+            skiff.places.given("heron", QUEST) && !skiff.places.given_to_write("heron", QUEST),
+            "and one never given it to write is still given it only to read"
+        );
+    }
+
     // #729 round 9 D: a worker's file was written at no mode, which keeps
     // the mode of the file it lands on, so what a worker wrote over a file
     // this machine runs was left for it to run. Its bytes land in a file
