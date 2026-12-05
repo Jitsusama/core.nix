@@ -622,8 +622,9 @@ pub struct Exchange {
     /// carry names it ([`Self::withholds_large`]).
     too_large: BTreeMap<String, BTreeMap<String, Withheld>>,
     /// The gates' files of each quest the other end, a worker, sent here
-    /// on this link, each with its hash, until a look finds one and
-    /// enters that the worker holds it ([`Self::sent_held`]): at most
+    /// on this link, each with its hash, until a look finds one, and
+    /// enters that the worker holds it where it is as it was sent
+    /// ([`Self::sent_held`]): at most
     /// [`SENT_KEPT`], one past them judged at the next link, when the
     /// worker says what it holds again.
     sent_here: BTreeMap<String, BTreeMap<String, String>>,
@@ -2510,8 +2511,11 @@ impl Exchange {
     /// worker's word that it holds one came before this machine held the
     /// file, so the ledger kept none of it ([`Ledger::read_by`]), and a
     /// bundle past what a worker is sent would be withheld back from it.
-    /// One no look found yet waits for the look that does, as does each
-    /// where the ledger can't be held or kept now.
+    /// One no look found yet waits for the look that does, whatever the
+    /// ledger holds of its key from before, as does each where the
+    /// ledger can't be held or kept now. One a look found changed from
+    /// what was sent, named in `changed` as this is asked, is waited for
+    /// no longer.
     fn sent_held(
         &mut self,
         ledgers: &Ledgers,
@@ -2522,6 +2526,11 @@ impl Exchange {
         let Some(mut sent) = self.sent_here.remove(id) else {
             return Ok(ledger);
         };
+        let found: BTreeSet<String> = sent
+            .keys()
+            .filter(|key| changed.contains(*key))
+            .cloned()
+            .collect();
         let as_sent = |ledger: &Ledger, sent: &BTreeMap<String, String>| {
             let held = |(key, hash): (&String, &String)| {
                 let entry = ledger.files.get(key)?;
@@ -2559,7 +2568,12 @@ impl Exchange {
                 }
             }
         }
-        sent.retain(|key, _| !ledger.files.contains_key(key));
+        // The ledger names a key it held before, deleted or not, until
+        // a look finds the file the worker sent there.
+        sent.retain(|key, hash| {
+            let held = ledger.files.get(key).and_then(|entry| entry.hash.as_ref());
+            held != Some(&*hash) && !found.contains(key)
+        });
         if !sent.is_empty() {
             self.sent_here.insert(id.to_owned(), sent);
         }
