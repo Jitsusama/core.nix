@@ -99,17 +99,10 @@ pub fn put_late(
     let mut lines = Vec::new();
     let mut drags: BTreeSet<String> = BTreeSet::new();
     let mut dragged = 0;
-    // One back, its figure in, waits only on its owner's word of the fix,
-    // which it was asked for, so it goes to nobody else; nor does one
-    // waiting only on the change its owner named going live here, which
-    // is the switch's to do.
-    for entry in ledger.iter_mut().filter(|e| {
-        e.open
-            && answer_by(e) < now
-            && unsaid(e, &answers, now)
-            && e.back.is_none()
-            && !e.shown.awaits_switch(now)
-    }) {
+    for entry in ledger
+        .iter_mut()
+        .filter(|e| sayable(e, now) && answer_by(e) < now && unsaid(e, &answers, now))
+    {
         // A must its owner filed stays its owner's, so it's only ever late.
         let found = if entry.kind.is_none() {
             holder_for(entry, hubs, &stands, &takes, &held)
@@ -162,19 +155,25 @@ pub fn put_late(
     (put, lines)
 }
 
+/// Whether `entry` may go on at `now`, to a hub or the orchestrator: it's
+/// open, and not back with its figure in, which waits only on its owner's
+/// word of the fix, which it was asked for, so it goes to nobody else;
+/// nor waiting only on the change its owner named going live here, which
+/// is the switch's to do.
+fn sayable(entry: &Entry, now: i64) -> bool {
+    entry.open && entry.back.is_none() && !entry.shown.awaits_switch(now)
+}
+
 /// Says each open must in `ledger` past its outside time at `now` that
 /// hasn't been said so, as [`put_late`] says it, judging no one's work:
 /// the one time the day reads by the clock, so it's said on a day nobody
 /// is at work too, and nothing else is.
 pub fn past_outside_alone(ledger: &mut [Entry], now: i64) -> Vec<String> {
     let mut lines = Vec::new();
-    for entry in ledger.iter_mut().filter(|e| {
-        e.open
-            && past_outside(e, now)
-            && e.said_past != Some(e.due)
-            && e.back.is_none()
-            && !e.shown.awaits_switch(now)
-    }) {
+    for entry in ledger
+        .iter_mut()
+        .filter(|e| sayable(e, now) && past_outside(e, now) && e.said_past != Some(e.due))
+    {
         entry.late = true;
         entry.said_past = Some(entry.due);
         lines.push(said_late(entry));
