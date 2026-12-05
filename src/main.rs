@@ -13,6 +13,7 @@ use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use clap::{CommandFactory as _, Parser, Subcommand};
 use mycelium::awake::Awake;
@@ -1655,9 +1656,11 @@ struct Sharing {
     #[arg(long, requires = "to")]
     write: bool,
     /// Takes back the writing `--to` was given with `--write` and leaves
-    /// it the quest to read, so what a session there writes of it from
-    /// then on comes home no longer. A share that says neither leaves
-    /// the machine's writing as it stands.
+    /// it the quest to read, so what a session there wrote of it that
+    /// this machine hasn't taken, and what it writes from then on, comes
+    /// home no longer. It is taken back though the share is then refused.
+    /// A share that says neither leaves the machine's writing as it
+    /// stands.
     #[arg(long, requires = "to", conflicts_with = "write")]
     read: bool,
 }
@@ -4774,44 +4777,54 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     }
 }
 
+/// Whether the machine `to` is marked as writing `quest`, read only where
+/// `to` is one folder's name, so no mark is read outside the gifts'.
+fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
+    let name = std::path::Component::Normal(to.as_ref());
+    Path::new(to).components().eq([name]) && shares.given_to_write(to, quest)
+}
+
 /// Shares `quest` with its `scratch` and gives it to the machine `to` as
-/// `gift` says, answering what that left of `to`'s writing as a share's
-/// answer names it: `given` where it writes the quest, by this share or
-/// one before it, `taken-back` where this one took its writing back, and
-/// nothing where it only read the quest and does still. Writing taken
-/// back, or left by a share that named none, is said on stderr too.
+/// `gift` says. Writing `--read` takes back is taken back first, which
+/// needs no ledger, so a share refused or held up after has taken it
+/// back all the same: `taken` is set as it is. Writing taken back, or
+/// left by a share that named none, is said on stderr.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
     scratch: &[String],
-    gift: Gift,
-) -> io::Result<Option<&'static str>> {
-    // First as it stands, which refuses what can't be a machine's name
-    // before any mark of it is read.
-    shares.offer_to(to, quest, scratch)?;
+    (gift, taken): (Gift, &AtomicBool),
+) -> io::Result<()> {
     match gift {
-        Gift::Stands if shares.given_to_write(to, quest) => tell!(
+        Gift::Read if writes_it(shares, to, quest) => {
+            shares.give(to, quest)?;
+            taken.store(true, Ordering::Relaxed);
+            tell!(
+                "mycelium: {quest} is given to {to} only to read from now, as --read asked: \
+                 what it wrote of it that this machine hasn't taken, and what it writes \
+                 from now, comes home no longer"
+            );
+        }
+        Gift::Stands if writes_it(shares, to, quest) => tell!(
             "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
              the writing back only with --read"
         ),
-        Gift::Write => shares.give_to_write(to, quest)?,
-        Gift::Read if shares.given_to_write(to, quest) => {
-            shares.give(to, quest)?;
-            tell!(
-                "mycelium: {quest} is given to {to} only to read from now, as --read asked: \
-                 what is written of it there comes home no longer"
-            );
-            return Ok(Some("taken-back"));
-        }
-        Gift::Stands | Gift::Read => {}
+        _ => {}
     }
-    Ok(shares.given_to_write(to, quest).then_some("given"))
+    shares.offer_to(to, quest, scratch)?;
+    if matches!(gift, Gift::Write) {
+        shares.give_to_write(to, quest)?;
+    }
+    Ok(())
 }
 
 /// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
 /// says ([`given_as`]), and waits for it to hold them, all `within` its
-/// bound, answering what [`reached::reach`] found, and what the gift left
-/// of the machine's writing where it was given. Each waits for whoever on
+/// bound, answering what [`reached::reach`] found, and what stands of the
+/// machine's writing as it answers: `taken-back` where this share took
+/// it back, `given` where its mark says it writes the quest, by this
+/// share or one before it, and nothing where it only reads it. Each of
+/// the offer and the wait waits for whoever on
 /// this machine holds the quest's ledger, as the node's link does while
 /// it reads a handover's bundles, so they run apart from the wait for
 /// them, which ends [`SHARE_SAYS_PAST`] the bound saying which of them
@@ -4829,23 +4842,19 @@ fn shared_within(
     within: std::time::Duration,
     socket: &Path,
 ) -> (io::Result<Reached>, Option<&'static str>) {
-    use std::sync::OnceLock;
     use std::sync::mpsc::RecvTimeoutError;
     let began = std::time::Instant::now();
-    // Set once the quest is offered and given, to what that left of the
-    // machine's writing.
-    let offered = Arc::new(OnceLock::new());
+    // Whether the quest was offered and given, and its writing taken back.
+    let done = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     let (tell, told) = std::sync::mpsc::channel();
-    let run = (quest.clone(), to.clone(), Arc::clone(&offered));
-    let socket = socket.to_owned();
+    let run = (quest.clone(), to.clone(), Arc::clone(&done));
+    let (marks, socket) = (shares.clone(), socket.to_owned());
     std::thread::spawn(move || {
-        let (quest, to, offered) = run;
-        let given = given_as(&shares, (&to, &quest), &scratch, gift);
-        if let Ok(writing) = &given {
-            let _ = offered.set(*writing);
-        }
+        let (quest, to, done) = run;
+        let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
+        done.0.store(given.is_ok(), Ordering::Relaxed);
         let left = within.saturating_sub(began.elapsed());
-        let reached = given.and_then(|_| {
+        let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
             reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
         });
@@ -4858,7 +4867,7 @@ fn shared_within(
             let secs = within.as_secs();
             let why = if ended == RecvTimeoutError::Disconnected {
                 format!("the sharing of {quest} with {to} ended without saying what it found")
-            } else if offered.get().is_some() {
+            } else if done.0.load(Ordering::Relaxed) {
                 format!(
                     "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
                  ended {} seconds past the {secs} it was given: it still waited on this \
@@ -4879,7 +4888,12 @@ fn shared_within(
                 ..Reached::refused(&quest, &to, why)
             })
         });
-    (reached, offered.get().copied().flatten())
+    let writing = if done.1.load(Ordering::Relaxed) {
+        Some("taken-back")
+    } else {
+        writes_it(&marks, &to, &quest).then_some("given")
+    };
+    (reached, writing)
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every
