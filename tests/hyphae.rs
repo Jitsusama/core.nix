@@ -447,9 +447,9 @@ fn told(ran: &Output) -> String {
     told
 }
 
-// The word's own round (F1, F11, F38): a line that was JSON and no object
-// panicked the command, one cut short read as no JSON, and nothing
-// held what a person is told of a node that answers wrongly.
+// The word's own round (F1, F11, F38): a line that was JSON and no
+// object panicked the command, one cut short read as no JSON, and
+// nothing held what a person is told of a node that answers wrongly.
 #[test]
 fn an_answer_that_is_none_fails_in_words() {
     let home = tempfile::tempdir().expect("a home");
@@ -489,12 +489,20 @@ fn an_answer_that_is_none_fails_in_words() {
         told.contains("restart it") && !told.contains("worker socket"),
         "a machine's older node is said to be one, and no room's: {told}"
     );
+    // Its list is the daemon interface's, and fails as the node's too.
+    let (ran, _) = on_a_machine(home.path(), &socket, &["list"]);
+    let unlisted = format!("the node at {} didn't list its quests", socket.display());
+    assert!(
+        self::told(&ran).contains(&unlisted),
+        "which node, and what of it: {ran:?}"
+    );
 }
 
-// The word's own round (F3, F17, F21, F30): only the first quest was shown to
-// a person, so nothing held that a record's words are escaped, that
-// its parent and what it holds more of are said, that a document goes
-// into a pipe whole, or what is said of one kept for a known reason.
+// The word's own round (F3, F17, F21, F30): only the first quest was
+// shown to a person, so nothing held that a record's words are
+// escaped, that its parent and what it holds more of are said, that a
+// document goes into a pipe whole, or what is said of one kept for a
+// known reason.
 #[test]
 fn a_person_is_shown_a_quest_with_nothing_that_steers() {
     let (home, socket) = home();
@@ -535,9 +543,9 @@ fn a_person_is_shown_a_quest_with_nothing_that_steers() {
     }
 }
 
-// The word's own round (F7, F37): a machine listed from after any word at
-// all, where a room's node refuses what is no quest's id, and said the
-// node lists no quest where it lists none after the one named.
+// The word's own round (F7, F37): a machine listed from after any
+// word at all, where a room's node refuses what is no quest's id, and
+// said the node lists no quest where it lists none after the one named.
 #[test]
 fn a_machine_lists_from_after_a_quests_id_as_a_room_does() {
     let (home, socket) = home();
@@ -560,9 +568,9 @@ fn a_machine_lists_from_after_a_quests_id_as_a_room_does() {
     );
 }
 
-// The word's own round (F15): nothing held that the word is one that asks a
-// worker socket, so a session held in another realm than it asked was
-// told nothing of the socket it was told.
+// The word's own round (F15): nothing held that the word is one that
+// asks a worker socket, so a session held in another realm than it
+// asked was told nothing of the socket it was told.
 #[test]
 fn a_session_held_in_another_realm_is_told_its_worker_socket_wasnt_asked() {
     let (home, socket) = home();
@@ -575,6 +583,23 @@ fn a_session_held_in_another_realm_is_told_its_worker_socket_wasnt_asked() {
         "no node of the realm asked, and why its own wasn't: {told}"
     );
     assert_eq!(taken(&asked), [""; 0], "which was asked nothing");
+
+    // Nor is it asked where a socket is named, in its own realm too:
+    // the socket named is, as a node's own.
+    let own = home.path().join("named.sock");
+    let named = stand_in(&own, node);
+    let at = own.to_string_lossy();
+    let words = ["--socket", &*at, "hyphae", "show", KESTRL, "--json"];
+    let ran = room::roomed(home.path(), &socket, "work", &words, "");
+    assert!(ran.status.success(), "the socket named answers: {ran:?}");
+    assert_eq!(
+        (taken(&named), taken(&asked)),
+        (
+            vec![format!(">{}", json!({"Hypha": {"quest": KESTRL}}))],
+            vec![]
+        ),
+        "the socket named is asked as a node's own, and the worker socket nothing"
+    );
 }
 
 /// What `mycelium hyphae` and `words` did, asked of the node whose
