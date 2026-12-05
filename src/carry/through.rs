@@ -1277,6 +1277,71 @@ mod tests {
         );
     }
 
+    // Left by that mend: a done file that holds no carry's JSON, or
+    // can't be read as a file, still failed the handover's reading, so
+    // one such file, which anything writing in a handover can leave
+    // there, failed every carry through it after its sessions were
+    // told. It is passed over as one no mark fits is, and said once a
+    // carry with why.
+    #[test]
+    fn a_done_file_that_cant_be_read_is_said_once_a_carry_and_holds_no_other() {
+        use super::{Hands, Places, Through};
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261205-UNREAD";
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let at = handover(&places.scratch, quest, &host);
+        fs::create_dir_all(&at).expect("a handover");
+        write_done(&at, "s-first");
+        fs::write(at.join("s-junk.done.json"), "no done file \u{1b} at all").expect("a file");
+        fs::create_dir(at.join("s-folder.done.json")).expect("a folder");
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places,
+            quest,
+            Duration::from_secs(1),
+        );
+        let before = crate::lines::said().len();
+        for look in ["first", "second"] {
+            let done = hands.done().expect("the handover is read");
+            let carried: Vec<&str> = done.iter().map(|one| one.session.as_str()).collect();
+            assert_eq!(carried, ["s-first"], "at the {look} look");
+        }
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(quest))
+            .cloned()
+            .collect();
+        let of = |name: &str| said.iter().filter(|line| line.contains(name)).count();
+        assert_eq!(
+            of("s-junk.done.json"),
+            1,
+            "the one that holds no done file is said once: {said:?}"
+        );
+        assert_eq!(
+            of("s-folder.done.json"),
+            1,
+            "the one that is no file is said once: {said:?}"
+        );
+        assert!(
+            said.iter()
+                .all(|line| line.contains("move it out of the handover")),
+            "each with what mends it: {said:?}"
+        );
+        assert!(
+            said.iter().all(|line| !line.contains('\u{1b}')),
+            "and nothing of it said as it is: {said:?}"
+        );
+    }
+
     #[test]
     fn a_session_carried_again_after_it_started_is_carried_again() {
         let handover = tempfile::tempdir().expect("a handover");
