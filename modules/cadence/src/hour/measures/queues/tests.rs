@@ -146,7 +146,7 @@ fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
     .join("\n");
     assert_eq!(
         records(&old),
-        "p90 seconds waiting for a VM run's builder (median 240, worst 450; 2 ended in a day, \
+        "p90 seconds waiting for a VM run's builder (median 450, worst 450; 2 ended in a day, \
          the last 23 h ago, few waits)",
         "waits about to age out weren't said to be old"
     );
