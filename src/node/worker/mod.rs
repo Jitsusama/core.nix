@@ -85,6 +85,9 @@ enum Asked {
     EndOwn {},
     /// The program the asker's own hold starts next ([`own::Naming`]).
     AgainOwn(own::Naming),
+    /// What `AgainOwn` named for the asker's own hold, taken back
+    /// ([`own::named`]), naming none, as `EndOwn` names none.
+    UnnameOwn {},
     /// A lane sprouted below the hold the asking process runs in, as the
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
@@ -165,6 +168,9 @@ enum Said {
     Ending,
     /// The hold it runs in, `held`, starts next with what it named.
     Named { held: String },
+    /// The hold it runs in, `held`, starts next as it would have had
+    /// it named nothing.
+    Unnamed { held: String },
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
     /// The builder it borrows is being lent, as the machine it borrows
@@ -423,8 +429,8 @@ pub(super) async fn serve<S: Store>(
                 own::end(&shared.held, held).await;
             }
         }
-        Ok(Asked::AgainOwn(naming)) => {
-            let _ = write(&mut writing, &own::named(&shared, client, &naming)).await;
+        Ok(asked @ (Asked::AgainOwn(_) | Asked::UnnameOwn {})) => {
+            let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
         Ok(Asked::Sprout(asked)) => {
             let reply = sprout::sprout(&shared, pid, &asked)
@@ -518,9 +524,12 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_)) => {
                         Err("what cells sense is asked on a connection of its own".to_owned())
                     }
-                    Ok(Asked::Sprout(_) | Asked::Lend(_) | Asked::AgainOwn(_)) => {
-                        Err("a sprout, lend or naming asks a connection of its own".to_owned())
-                    }
+                    Ok(
+                        Asked::Sprout(_)
+                        | Asked::Lend(_)
+                        | Asked::AgainOwn(_)
+                        | Asked::UnnameOwn {},
+                    ) => Err("a sprout, lend or naming asks a connection of its own".to_owned()),
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
