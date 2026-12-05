@@ -15009,6 +15009,18 @@ mod tests {
             says(&mut near, &held).is_empty() && holds_said(&mut near).is_empty(),
             "and once that is entered, the word said again keeps and says nothing"
         );
+
+        // Council 000092: a file taken away here, which the ledger
+        // keeps as deleted, and taken anew is held under no other hash.
+        let at = lend_path(&skiff, QUEST, "request.json");
+        fs::remove_file(&at).expect("taken away");
+        holds_said(&mut near);
+        fs::write(&at, request).expect("written again");
+        assert_eq!(
+            says(&mut near, &[(&lent, holding(request.as_bytes()))]),
+            BTreeSet::from([lent.clone()]),
+            "and a word of a file taken anew, kept as taken away till a look, is kept"
+        );
     }
 
     // What a worker sent was forgotten as soon as the ledger named its
