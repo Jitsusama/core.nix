@@ -10939,6 +10939,10 @@ impl<S: Store> Shared<S> {
         if there.as_ref().is_some_and(ground::kept_as_lent) {
             return Err(carried_starts_nowhere(to));
         }
+        // An unfenced one bound where its node says no person works
+        // arrives declaring the agent fence, so it is judged, and its
+        // carry kept, as one running in that from here on.
+        let kind = ground::arrives_declaring(kind, there.as_ref());
         let here = crate::declared::read(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref())?;
         // The start that brings it back there is an agent's, so it is
@@ -23254,6 +23258,139 @@ esac
                  there: WCJQSG, which asks it, runs strictly fenced"
             ),
             "a strict orchestrator's order lands on no looser ground: {looser:?}"
+        );
+    }
+
+    /// What a node on skiff answers WCJQSG, unfenced, ordering HARBOR,
+    /// unfenced there, carried to a tern that says `tern` of itself, and
+    /// the fence its carry is kept by, where one is kept.
+    async fn harbour_carried_to(tern: &Value) -> (Reply, Option<Value>) {
+        let none = ("none", UNFENCED);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &orchestrations(), &[], none).await;
+        steward_runs_in(&store, &socket, none);
+        steward_claims(&socket).await;
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
+        store
+            .put_machine(&serde_json::from_value(tern.clone()).expect("a machine's facts"))
+            .expect("what it said is kept");
+        let answered = orders_harbour(&socket, 7001).await;
+        let kept = fs::read_to_string(socket.with_file_name("carries.jsonl"))
+            .ok()
+            .and_then(|kept| {
+                let line = kept.lines().last()?;
+                let line: Value = serde_json::from_str(line).expect("a carry's line");
+                Some(line["fence"].clone())
+            });
+        (answered, kept)
+    }
+
+    // Councils 000043 to 000049: whether a person works where a carry
+    // goes is its node's alone to say, so the look judged every machine
+    // as one where none may, and refused an unfenced session any whose
+    // strict fence holds no agent. It is read now as that node says it,
+    // and silence as neither answer (259FDF08, on the change that added
+    // the word).
+    #[tokio::test]
+    async fn an_ordered_carry_reads_whether_a_person_works_where_it_goes() {
+        // Tern's strict fence holds no session of the agent's, and its
+        // node says it keeps the fence an arrival declares.
+        let mut says = serde_json::to_value(fenced_each_way("tern", true)).expect("it is JSON");
+        says["arrives_as_declared"] = json!(true);
+        let saying = |word: Value| {
+            let mut says = says.clone();
+            says["attended"] = word;
+            says
+        };
+        let refused =
+            |answered: &Reply, why: &str| matches!(answered, Err(said) if said.contains(why));
+        let untold = "tern doesn't say whether a person works there, or its node is too old to \
+                      say, so it may start strictly fenced";
+        // A node too old to say meets the look: neither a person's
+        // machine nor a room, so the session stays.
+        let (old, kept) = harbour_carried_to(&says).await;
+        assert!(
+            refused(&old, untold),
+            "silence on who works there is read as neither answer: {old:?}"
+        );
+        assert_eq!(kept, None, "and nothing refused is kept as carried");
+        let (unread, _) = harbour_carried_to(&saying(json!("sometimes"))).await;
+        assert!(
+            refused(&unread, untold),
+            "as is a word that can't be read: {unread:?}"
+        );
+        // Where a person works, their link's end starts it as theirs.
+        let (theirs, kept) = harbour_carried_to(&saying(json!(true))).await;
+        assert!(
+            matches!(theirs, Ok(Response::Steered { .. })),
+            "an unfenced session goes where a person works: {theirs:?}"
+        );
+        assert_eq!(
+            kept,
+            Some(json!("none")),
+            "its arrival declaring the fence it ran in"
+        );
+        // Where none does, declaring none it would start strict, so its
+        // arrival declares the agent fence, which that node keeps.
+        let (raised, kept) = harbour_carried_to(&saying(json!(false))).await;
+        assert!(
+            matches!(raised, Ok(Response::Steered { .. })),
+            "and where none works: {raised:?}"
+        );
+        assert_eq!(
+            kept,
+            Some(json!("fence")),
+            "its arrival declaring the agent fence"
+        );
+        // Only one that couldn't go otherwise is raised: where the strict
+        // fence there holds an agent's session, it goes as it did.
+        let mut open = saying(json!(false));
+        open["declared"] =
+            serde_json::to_value(fenced_each_way("tern", false).declared).expect("it is JSON");
+        let (as_ran, kept) = harbour_carried_to(&open).await;
+        assert!(
+            matches!(as_ran, Ok(Response::Steered { .. })) && kept == Some(json!("none")),
+            "one that starts strict where it may is carried as it ran: {as_ran:?}, {kept:?}"
+        );
+        let mut shut = saying(json!(false));
+        shut["declared"]["fence"]["fence"]["holds_no_agent"] = json!(true);
+        let (held, kept) = harbour_carried_to(&shut).await;
+        assert!(
+            refused(
+                &held,
+                "tern declares that no agent's session starts fenced there"
+            ),
+            "but not where that fence holds no agent's session: {held:?}"
+        );
+        assert_eq!(kept, None, "which keeps nothing as carried");
+        // The word on who works there is no word that the fence declared
+        // is kept: each is its node's to say.
+        for word in [true, false] {
+            let mut silent = saying(json!(word));
+            silent
+                .as_object_mut()
+                .expect("a machine's facts")
+                .remove("arrives_as_declared");
+            let (unkept, _) = harbour_carried_to(&silent).await;
+            assert!(
+                refused(&unkept, "tern doesn't say it keeps the fence"),
+                "one that doesn't say it keeps an arrival's fence takes none: {unkept:?}"
+            );
+        }
+        // Nor is it read of a machine no link reaches now.
+        let mut gone = saying(json!(true));
+        gone["state"] = json!("unreachable");
+        let (away, _) = harbour_carried_to(&gone).await;
+        assert!(
+            refused(&away, "tern is out of reach"),
+            "a record kept of a machine out of reach passes nothing: {away:?}"
         );
     }
 
