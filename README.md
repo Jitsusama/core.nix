@@ -326,8 +326,9 @@ The harness mesh's messages and presence, carried between machines:
   holds something shaped like a token, or it is longer than an answer
   may be. On a room, where a session has no node's socket, each asks
   the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). A node has
-  30 seconds to answer, and a room's 110 for one quest or a document
-  of one, since it may ask the machine it hangs from. `-o json`
+  30 seconds to answer, each piece of a machine's list within that,
+  and a room's 110 for one quest or a document of one, since it may
+  ask the machine it hangs from. `-o json`
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a
   quest, with `document` only where one was asked for, a kept one
