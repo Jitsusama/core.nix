@@ -72,11 +72,12 @@ pub fn queue() -> Option<PathBuf> {
 
 /// Where a node told of no queue's record looks for one another account
 /// keeps, as a room's door does where the room's node and its worker
-/// share a data home: `queue.json` in mycelium's folder of what
-/// `XDG_DATA_HOME` names, or of `.local/share` under the home folder.
-/// Nowhere where that isn't named whole from the root.
+/// share a data home: `queue.json` in mycelium's folder of its data home
+/// ([`data_home_of`]). Nowhere where the account has no data home or
+/// it isn't named whole from the root.
 pub fn found_queue() -> Option<PathBuf> {
-    found_queue_in(&xdg("XDG_DATA_HOME", &[".local", "share"]))
+    let data_home = data_home_of(env::var_os("XDG_DATA_HOME").as_ref(), env::home_dir())?;
+    found_queue_in(&data_home)
 }
 
 /// Where a node told of no queue's record looks for one another account
@@ -389,9 +390,12 @@ fn xdg(variable: &str, default: &[&str]) -> PathBuf {
 }
 
 /// The data home of an account whose `XDG_DATA_HOME` says `named` and
-/// whose home folder is `home`.
-fn data_home_of(_named: Option<&OsString>, _home: Option<PathBuf>) -> Option<PathBuf> {
-    None
+/// whose home folder is `home`: the folder named, else `.local/share`
+/// under its home where the variable is unset or says nothing, and
+/// none with neither. Never the temporary folder every other folder
+/// here falls to, which any account may write.
+fn data_home_of(named: Option<&OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
+    set(named).or_else(|| home.map(|home| home.join(".local").join("share")))
 }
 
 #[cfg(test)]

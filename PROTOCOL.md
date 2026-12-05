@@ -4605,7 +4605,8 @@ It is left out where the record's `running`,
 count, as a harness too
 old to count them writes it, where `running` names one kind of run
 twice, since which was meant nobody can tell, where the room is the
-kernel's with no record told, and by a node too old to pass it on; a
+kernel's with no record told or found, and by a node too old to pass
+it on; a
 part of it that is no count is left out alone. A node from before
 kinds named twice were refused sums the last of each, a count too
 low as above. A machine within another says none,
@@ -4634,18 +4635,25 @@ so does a name not whole from the root in the variable, which the
 node says in its log and starts: a node kept down before its start is
 counted could be mended by no take.
 A node told of none looks for one at a fixed name, `queue.json` in the
-`mycelium` folder of its data home, which is what `XDG_DATA_HOME`
-names or `.local/share` under its home, and nowhere where that isn't
-named whole from the root. So a room has three records and one speaks
-at a time: the one its node is told of, there or not; told of none,
-the one found once anything of that name is there; and only where
-nothing is, its own login's. One found is read by every rule of a told
-one below. One found that is stale, too long, a link, no plain file or
-unreadable is not passed over for its login's, so a keeper that
-stopped never reads as an idle room; one behind a fault of its
+`mycelium` folder of its data home: the folder `XDG_DATA_HOME` names,
+or `.local/share` under its home where that is unset or says nothing.
+It looks nowhere where it has neither or the folder isn't named whole
+from the root, and never in a temporary folder, which any account may
+write. So a room has three records and one speaks at a time: the one
+its node is told of, there or not; told of none, the one found once
+anything of that name is there; and only where nothing is, its own
+login's. One found is read by every rule of a told one below. One
+found that is stale, too long, a link, no plain file or unreadable is
+not passed over for its login's, so a keeper that stopped never reads
+as an idle room, and it speaks so for as long as it is left there, a
+restart of the node changing nothing; one behind a fault of its
 folder's is taken as there, and one whose name sits below a plain file
-as not. Whoever may write the node's data home so says what its room
-has in hand, and with that where runs needing cores are sent.
+as not. So on a machine whose kernel can't say its room, as a Mac,
+anything of that name leaves it no room, as a record told would.
+Whoever may write the node's data home so says what its room has in
+hand, and with that where runs needing cores are sent: on a room its
+worker, and on a person's own machine the account whose login's record
+says its room already.
 Where it is told of one or finds one, the room
 is still its kernel's and only `takes` and `in_hand` are the record's,
 of none and left out where nobody keeps it: the record is a session's
@@ -4665,9 +4673,11 @@ own login's for its room, so that one gone stale no longer makes the
 room `null`; whose work is queued is still read from its own login's.
 A link another machine dialled measures by itself while the node
 doesn't answer it within five seconds, as while it restarts, and is
-told of no record: for that minute it says the room by one found in
+told of no record, whatever its node is told of: for that minute it
+says the room by one found in
 its own data home, else by its own login's, of none on a room.
-Untold, the room is `null` where its own login's record is of another
+Untold and finding none, the room is `null` where its own login's
+record is of another
 shape or unwritten for two minutes, since a harness that stopped is a
 fault no reading should hide; told or not, where the
 machine runs within another and its host's word has lapsed, since its

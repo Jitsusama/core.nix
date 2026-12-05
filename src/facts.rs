@@ -489,10 +489,11 @@ pub struct Sources {
 }
 
 impl Sources {
-    /// Where this machine's account keeps each. A machine measured in a
-    /// test looks for no record in its data home: one a door keeps on
-    /// the machine building the tests would say that machine's runs for
-    /// every node a test starts.
+    /// Where this machine's account keeps each. A machine measured in
+    /// this crate's own tests looks for no record in its data home: one
+    /// a door keeps on the machine building the tests would say that
+    /// machine's runs for every node such a test starts. A test outside
+    /// the crate gives what it starts a data home of its own.
     #[must_use]
     pub fn here() -> Self {
         Self {
@@ -517,8 +518,9 @@ impl Sources {
     /// where it reads or is kept by nobody. Its room says it
     /// takes none either way, so this is the node's to say on its log.
     /// Told of none, it is the fault of the one found in its place
-    /// ([`Sources::kept_by_another`]), which is never that it isn't
-    /// there.
+    /// ([`Sources::kept_by_another`]), which is that it isn't there
+    /// only where it went between being found and being read, as one
+    /// removed then is; one renamed over never is.
     #[must_use]
     pub fn told_fault(&self, now: jiff::Timestamp) -> Option<String> {
         let told = self.kept_by_another()?;
