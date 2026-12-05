@@ -6520,6 +6520,67 @@ to the one cell it fed. Like a signal, it grants nothing: a fact for
 the cell to weigh, never an order. A feeding fades at ten minutes even
 when its receptor went off or its items can't be read.
 
+#### Sensing
+
+A cell says what it wants to be told of an outside source, so it need
+not read that source again and again itself. What a source holds is a
+tree of units, coarse to fine, each named by a path whose first word is
+the source: an interface, never a product, with the host that keeps a
+thing as a part after it. `changes/git.example/jsama/tern/12` is one
+change and `changes/git.example/jsama/tern` every change of its
+repository. A unit is itself and everything beneath it, by whole parts:
+`.../tern/12` is beneath `.../tern` and never beneath `.../tern/1`.
+Units are compared byte for byte, so a receptor says a unit as it was
+asked. The source of a unit names what is told, a change or a ref,
+whoever keeps it; the sources a receptor counts for its person, above,
+name where a count was read.
+
+A sense is one line of at most 256 bytes: a unit, then terms, a single
+space between each.
+
+| Part | What it may be |
+| --- | --- |
+| source | 1 to 16 lowercase letters |
+| path | 1 to 8 parts after the source, a `/` before each |
+| part | 1 to 100 letters, digits, `.`, `_`, `-`; not only dots, no `-` first |
+| term | `key=value,value`, each key named once, at most 8 terms |
+| key | 1 to 16 lowercase letters |
+| value | 1 to 100 letters, digits, `._-:/()`; no `-` first; 1 to 8 a term |
+
+A unit of more than 256 bytes is no unit. A part holds no `:`, so a
+host kept at a port goes by a name its receptor's machine gives it.
+
+The term `on` names the fields whose change is wanted, each written as
+a key is, and a sense naming none wants any change. Every other term
+names a field and the values it may hold now, a field that is a list
+holding by any one of its values, and every term must hold. So
+`changes/git.example/jsama/tern/12 on=checks checks=passing,failing`
+wants word once that change's checks have settled. A sense is a subset
+of a coarser unit, cut from what was read of that unit, so a finer one
+asks no further reading of its source.
+
+A cell says each sense as a standing want in its presence's `wanting`
+list, beside any secret ask: `{"id": "sense@SINCE", "kind": "sense",
+"since", "said"}`, the sense itself as `said`, and no `asked`. Its id
+is `sense@` and then what its harness names it by, letters, digits and
+`._:+-` as a time is written, the whole id at most 64 bytes; its
+harness gives each sense of a presence an id of its own. It is lowered
+by leaving it out of the presence and ends with its session. It is no
+wait on the person, which a presence says as `wants`.
+
+A presence is its session's own writing, so a reader holds it to
+bounds: at most 16 senses a cell, in the order said, and only the
+first 32 wants of the kind read at all, whatever becomes of each. One
+of those that is malformed, or sound but past the 16, is refused by its
+id with why, and never taken in part, so as many as 32 may be refused;
+a second of one id, and one whose id isn't of the kind, is dropped,
+having no id of its own to be refused by. A sense is taken by its shape
+alone: whether its source has the fields it names is judged where
+senses are answered. A sense grants no reading: whether a cell may be
+told of a unit is its machine's word, never its own. No node answers a
+sense yet; its shape
+is fixed here so that a harness and a node can each be built to it.
+
 ### Forages
 
 A forage is a cell's own purpose, with the research, plans and reports

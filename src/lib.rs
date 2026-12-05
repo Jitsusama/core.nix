@@ -61,6 +61,8 @@
 //!   every view
 //! - [`machines`]: the realm's machines and builders as a person reads
 //!   them in a terminal
+//! - [`sense`]: what a cell asks to be told of an outside source, as its
+//!   presence says it
 //! - [`watching`]: watches of folders that hear only what changes them
 //! - [`lines`]: the lines a node says in its log, which a test reads
 //! - [`client`]: a client of the socket
@@ -137,6 +139,7 @@ pub mod rejoin;
 pub mod replay;
 pub mod room;
 pub mod run;
+pub mod sense;
 pub mod served;
 pub mod share;
 pub mod sprout;
