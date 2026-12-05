@@ -34010,6 +34010,10 @@ esac
                 Some(json!({"Ok": "Turn"})),
                 "ask {asked}: a turn given at once is said first, never that it waits"
             );
+            // The round on the mend (5 December): and alone, the
+            // node's end being closed once it has answered.
+            let after = said.next_line().await.expect("the end of what it said");
+            assert_eq!(after, None, "ask {asked}: nothing is said after its turn");
         }
     }
 
