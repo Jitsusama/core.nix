@@ -616,6 +616,17 @@ impl Settler {
         }
     }
 
+    /// Keeps as [`Self::keep`] does.
+    fn keep_each(
+        &self,
+        id: &str,
+        outcome: &Outcome,
+        _every: Duration,
+        _waiting: impl FnMut(&io::Error),
+    ) -> io::Result<()> {
+        self.keep(id, outcome)
+    }
+
     /// Keeps what settling the carry `id` came to, as a line of its own,
     /// and lets each line kept more than `FADES_AFTER` ago fade (`faded`),
     /// so the file doesn't grow for good.
@@ -677,6 +688,31 @@ impl Settler {
         }
         Ok(())
     }
+}
+
+/// Opens `lock` and holds it, waiting for as long as it takes.
+fn locked(lock: &std::path::Path, _waited: Duration) -> io::Result<File> {
+    let keeping = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(lock)?;
+    keeping.lock()?;
+    Ok(keeping)
+}
+
+/// Puts `whole` in the place of `file`.
+fn put_whole(file: &std::path::Path, whole: &[u8]) -> io::Result<()> {
+    let aside = file.with_extension("jsonl.new");
+    let written = File::create(&aside).and_then(|mut aside| {
+        aside.write_all(whole)?;
+        aside.sync_all()
+    });
+    if let Err(error) = written.and_then(|()| fs::rename(&aside, file)) {
+        let _ = fs::remove_file(&aside);
+        return Err(error);
+    }
+    Ok(())
 }
 
 /// The most of one line said beside an answer that is kept, in bytes, so
@@ -1145,6 +1181,210 @@ mod tests {
             stuck,
             ["\"s-\\u{1b}[31m:1\"", "line 4"],
             "a stuck line is named by its carry, escaped, or by its line where it names none"
+        );
+    }
+
+    /// Sees `carries` back in one look on a thread of its own, as the
+    /// node's loop sees them, answering what that look said in the log.
+    fn seen_back(
+        node: &Arc<Settler>,
+        carries: &[Kept],
+        lines: &HashMap<String, Value>,
+    ) -> mpsc::Receiver<Vec<String>> {
+        let (done, looked) = mpsc::channel();
+        let (node, carries, lines) = (Arc::clone(node), carries.to_vec(), lines.clone());
+        std::thread::spawn(move || {
+            for carry in &carries {
+                node.stands(carry, State::Back, lines.get(&carry.id));
+            }
+            drop(done.send(crate::lines::said()));
+        });
+        looked
+    }
+
+    // KP0L6A (8f6a71cc): the wait on the lock had no bound, and a
+    // session seen back has its line kept on the node's own loop. The
+    // councils on the change: a stuck lock is waited on once, not for
+    // each carry, and waited on again once a keeping had it between.
+    #[test]
+    fn carries_seen_back_wait_on_their_settles_lock_once_while_it_is_stuck() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = settler(dir.path(), dir.path().join("pi-carry"), ANSWERS_WITHIN);
+        let carries = [carried(25), carried(26), carried(27)];
+        for carry in &carries {
+            node.keep(&carry.id, &Outcome::Held("a tree holds work".into()))
+                .expect("its held line is kept");
+        }
+        let held_lines = node.settled().expect("it reads");
+        let lock = dir.path().join("settles.jsonl.lock");
+        let held = fs::File::create(&lock).expect("its lock");
+        held.lock().expect("another keeping holds it");
+
+        // Two seen back in one look.
+        let waited = seen_back(&node, &carries[..2], &held_lines).recv_timeout(PATIENCE);
+        // One waiting on it still goes on as its holder lets go.
+        drop(held);
+        let said = waited.expect("the look waits on the lock only a while");
+        let unkept = |said: &&String| said.contains("can't be kept for good (");
+        let unkept: Vec<&String> = said.iter().filter(unkept).collect();
+        let shown = lock.display();
+        let first = format!("held its lock {shown} each time it was asked for over 2s)");
+        let next = format!("(another keeping holds its lock {shown})");
+        assert!(
+            unkept.len() == 2 && unkept[0].contains(&first) && unkept[1].contains(&next),
+            "the first waits two seconds and the next asks once: {said:?}"
+        );
+        let stand = node.settled().expect("it reads");
+        assert_eq!(stand, held_lines, "their lines stand as they were");
+        // The lock let go, a look keeps both: the next, or one after it
+        // where a child another test starts still holds the lock's file
+        // open as that look asks, since each asks once until one has it.
+        let began = std::time::Instant::now();
+        let kept = loop {
+            let lines = node.settled().expect("it reads");
+            for carry in &carries[..2] {
+                node.stands(carry, State::Back, lines.get(&carry.id));
+            }
+            let kept = node.settled().expect("it reads");
+            let closed = |carry: &Kept| kept[&carry.id]["again"].is_null();
+            if carries[..2].iter().all(closed) || began.elapsed() > PATIENCE {
+                break kept;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        for carry in &carries[..2] {
+            let kept = &kept[&carry.id];
+            assert_eq!(
+                (&kept["did"], &kept["again"]),
+                (&json!("kept"), &Value::Null),
+                "kept for good at the next look: {kept}"
+            );
+        }
+
+        // Held once more, a look waits once more, one having kept since.
+        let held = fs::File::create(&lock).expect("its lock");
+        held.lock().expect("another keeping holds it again");
+        let waited = seen_back(&node, &carries[2..], &held_lines).recv_timeout(PATIENCE);
+        drop(held);
+        let said = waited.expect("the look waits on the lock only a while");
+        let waits = said.iter().any(|said| said.contains(&first));
+        assert!(
+            waits,
+            "kept between, a look waits two seconds again: {said:?}"
+        );
+    }
+
+    // The councils on the change: a settling keeps on a thread of its
+    // own, where a line not kept is asked for again only by a node
+    // started afresh, so it goes round again where a look gives up.
+    #[test]
+    fn a_keeping_asks_for_its_lock_as_long_as_it_may_wait_and_a_settling_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = settler(dir.path(), dir.path().join("pi-carry"), ANSWERS_WITHIN);
+        let lock = dir.path().join("settles.jsonl.lock");
+        let held = fs::File::create(&lock).expect("its lock");
+        held.lock().expect("another keeping holds it");
+
+        let (done, asked) = mpsc::channel();
+        let asking = std::thread::spawn({
+            let lock = lock.clone();
+            move || {
+                let began = std::time::Instant::now();
+                let asked = super::locked(&lock, Duration::from_millis(50)).map(drop);
+                done.send((asked, began.elapsed()))
+            }
+        });
+        let gave_up = asked.recv_timeout(PATIENCE);
+        // A settling goes round again each time it gave up, saying so.
+        let (waits, waited) = mpsc::channel();
+        let (done, kept) = mpsc::channel();
+        let keeping = std::thread::spawn({
+            let node = Arc::clone(&node);
+            move || {
+                let every = Duration::from_millis(20);
+                let settled = Outcome::Settled { let_go: 1 };
+                let waiting = |error: &io::Error| drop(waits.send(error.to_string()));
+                let kept = node.keep_each("s-held:1", &settled, every, waiting);
+                done.send(kept.map_err(|error| error.kind()))
+            }
+        });
+        let once = gave_up.as_ref().ok().map(|_| waited.recv_timeout(PATIENCE));
+        let twice = once.as_ref().map(|_| waited.recv_timeout(PATIENCE));
+        let meanwhile = node.settled().expect("it reads").len();
+        // One waiting on it goes on as its holder lets go.
+        drop(held);
+        drop(asking);
+
+        let (gave_up, took) = gave_up.expect("it asks only as long as it may wait");
+        let gave_up = gave_up.expect_err("held by another, it isn't had");
+        assert_eq!(gave_up.kind(), io::ErrorKind::TimedOut);
+        assert!(took >= Duration::from_millis(50), "and as long: {took:?}");
+        let shown = lock.display();
+        let over = |waited| {
+            format!(
+                "another keeping held its lock {shown} each time it was asked for over \
+                 {waited}"
+            )
+        };
+        assert_eq!(
+            gave_up.to_string(),
+            over("50ms"),
+            "naming its file and how long"
+        );
+        let said = |said: Option<Result<String, _>>| said.and_then(Result::ok);
+        let each = Some(over("20ms"));
+        assert_eq!(
+            (said(once), said(twice), meanwhile),
+            (each.clone(), each, 0),
+            "a settling says it gave up and asks again, keeping none meanwhile"
+        );
+        let kept = kept.recv_timeout(PATIENCE).expect("let go, it keeps");
+        assert_eq!(kept, Ok(()), "and its line is kept");
+        let heard = keeping.join().expect("the keeping ends");
+        heard.expect("and its word is heard");
+        assert_eq!(node.settled().expect("it reads").len(), 1);
+    }
+
+    // The same ruling: the lines were written again through whatever
+    // stood where they are set aside, and with a new file's mode.
+    #[test]
+    fn what_settling_came_to_is_written_through_no_link_and_keeps_its_mode() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = settler(dir.path(), dir.path().join("pi-carry"), ANSWERS_WITHIN);
+        let file = dir.path().join("settles.jsonl");
+        let at = jiff::Timestamp::now().to_string();
+        let before = json!({"carry": "s-before:1", "did": "settled", "let": 2, "at": at});
+        fs::write(&file, format!("{before}\n")).expect("a line kept before");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("its mode");
+        // A link to another's file stands where they are set aside.
+        let other = dir.path().join("anothers");
+        fs::write(&other, "untouched").expect("another's file");
+        let aside = dir.path().join("settles.jsonl.new");
+        std::os::unix::fs::symlink(&other, &aside).expect("a link in the way");
+
+        node.keep("s-next:1", &Outcome::Settled { let_go: 1 })
+            .expect("it is kept");
+
+        let others = fs::read_to_string(&other).expect("another's file reads");
+        assert_eq!(others, "untouched", "nothing is written through the link");
+        let kept = fs::symlink_metadata(&file).expect("the file stands");
+        assert!(kept.is_file(), "and no link is put in the file's place");
+        assert_eq!(node.settled().expect("it reads").len(), 2, "both are kept");
+        assert_eq!(kept.permissions().mode() & 0o777, 0o666, "with its mode");
+        assert!(
+            fs::symlink_metadata(&aside).is_err(),
+            "and nothing is left aside"
+        );
+
+        // A file that can't be moved into place, as onto a folder, is
+        // left aside no more than one that couldn't be made.
+        let folder = dir.path().join("folder.jsonl");
+        fs::create_dir(&folder).expect("a folder where a file would stand");
+        super::put_whole(&folder, b"lines").expect_err("no file replaces a folder");
+        assert!(
+            fs::symlink_metadata(folder.with_extension("jsonl.new")).is_err(),
+            "one refused its place is taken away"
         );
     }
 
