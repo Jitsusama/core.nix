@@ -400,6 +400,22 @@ The lines are:
    first link reaches back to nothing, since a
    session takes every message that arrives as new, and a week of talk
    from before the machines were linked was never its to hear.
+   A `Have` names at most 48 MiB of message ids, over a million as
+   the mesh writes them: the newest that fit, by the time each id
+   says it was sent, an id counted at the most it could take written
+   escaped, and one stamped more than ten minutes ahead of the end's
+   clock taken as the oldest. The oldest go unnamed, and the end's
+   log says how many. An end sends every message in its reach that
+   the other's `Have` didn't name, whole and oldest first, before it
+   takes the other's next frame. So past the most each end sends the
+   other all it holds that the other left unnamed, though the other
+   holds them, and each is kept no second time. That comes again at
+   each opening until the reach moves on, which it does once a
+   catch-up has crossed and the link has stood a minute past it; a
+   link that drops sooner sends them again, ahead of what the other
+   end lacks. Below the most nothing changes. The sessions a `Have`
+   names as living have no most:
+   they are as many as the machine runs.
 3. `{"Message": {"id", "body"}}`: a message the other end lacks, first
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or

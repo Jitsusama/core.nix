@@ -123,6 +123,15 @@ use tally::Counted;
 /// so a link never hands back a message the other end has already let go.
 const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+/// The most a `Have` names of messages, in the bytes their ids take
+/// in its line, which is longer by the living sessions it names and
+/// the little that wraps them: over a million ids as the mesh writes
+/// them. The newest that fit are named and the oldest left
+/// ([`newest_that_fit`]), so the line no longer grows with all a
+/// machine holds. It is set high, since each message left unnamed is
+/// one the other end sends again whole where it holds it.
+const HAVE_LARGEST: usize = 48 << 20;
+
 /// How long, by when it was sent, a message held back from the other end
 /// stays held and kept for the next link: an hour. A worker's link holds
 /// back nearly every message, about 25,000 a day on a busy machine, so a
@@ -3500,7 +3509,17 @@ impl<S: Store> End<S> {
     /// this end's machine, the carries its node ordered, its sessions and
     /// the talks it follows.
     async fn open(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        let messages = self.store.message_ids(self.reach);
+        let held = self.store.message_ids(self.reach);
+        let (messages, left) = newest_that_fit(held, HAVE_LARGEST, now());
+        if left > 0 {
+            said!(
+                "{} is told of the newest {} messages held within reach, as many as fit a \
+                 Have of {HAVE_LARGEST} bytes of ids; older ones left unnamed: {left}, each of \
+                 which it sends again whole where it holds it, to be kept no second time",
+                self.other,
+                messages.len()
+            );
+        }
         let living = Some(self.living().await?.into_keys().collect());
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
@@ -8196,6 +8215,49 @@ fn reach_start(store: &impl Store, machine: &str) -> i64 {
         .linked_until(machine)
         .map_or(now, |until| until.saturating_sub(millis(KEEP_EVERY)))
         .max(week)
+}
+
+/// The newest of `ids` that fit `most` bytes of a `Have`'s line, by
+/// when each says it was sent, and how many older are left out; all of
+/// them, as they came, where they fit. The newest are taken until one
+/// doesn't fit, so each named is newer than every one left, or of its
+/// millisecond and before it as they came. One whose id says it was
+/// sent more than [`store::NOTED_WITHIN`] after `now` is taken as sent
+/// long ago, as one that says no time is: an id is whatever an end
+/// said, and one stamped far ahead would else hold a newer one's
+/// place for good. An id counts as the most bytes it could take in
+/// the line, its quotes and comma with it: six a byte where any of it
+/// is written escaped.
+fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>, usize) {
+    let takes = |id: &String| {
+        let escaped = |byte: u8| byte < 0x20 || byte == b'"' || byte == b'\\';
+        let each = if id.bytes().any(escaped) { 6 } else { 1 };
+        id.len().saturating_mul(each).saturating_add(3)
+    };
+    let all = ids
+        .iter()
+        .fold(0_usize, |sum, id| sum.saturating_add(takes(id)));
+    if all <= most {
+        return (ids, 0);
+    }
+    let ahead = now.saturating_add(store::NOTED_WITHIN);
+    ids.sort_by_cached_key(|id| {
+        std::cmp::Reverse(store::folders::sent_at(id).filter(|at| *at <= ahead))
+    });
+    let mut room = most;
+    let fit = ids
+        .iter()
+        .take_while(|id| {
+            let fits = takes(id) <= room;
+            if fits {
+                room -= takes(id);
+            }
+            fits
+        })
+        .count();
+    let left = ids.len() - fit;
+    ids.truncate(fit);
+    (ids, left)
 }
 
 fn now() -> i64 {
