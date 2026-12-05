@@ -4,6 +4,8 @@
 //! the message comes.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use serde_json::Value;
 use tokio::io::BufReader;
@@ -53,7 +55,10 @@ impl Watch {
         // file for each message it sends, a thousand for a watch
         // opened again from a marker, so it is run off the node's one
         // thread, which answers everyone else meanwhile: what the
-        // node says of new messages waits in the watch's backlog.
+        // node says of new messages waits in the watch's backlog. A
+        // client that says anything more or hangs up meanwhile ends
+        // the watch as it does later, and the walk it left reads no
+        // file after the one it is in.
         let mut held = Vec::new();
         let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), |state| {
             if recent > 0 {
@@ -65,8 +70,28 @@ impl Watch {
             Vec::new()
         } else {
             let (watch, store) = (self.clone(), shared.store.clone());
-            let walk = move || watch.first(&held, recent, |id| store.message(id));
-            let Ok(first) = tokio::task::spawn_blocking(walk).await else {
+            let left = Arc::new(AtomicBool::new(false));
+            let leaving = Arc::clone(&left);
+            let read = move |id: &str| {
+                let stays = !leaving.load(Ordering::Relaxed);
+                stays.then(|| store.message(id)).flatten()
+            };
+            let began = Instant::now();
+            let walked = tokio::select! {
+                walked = tokio::task::spawn_blocking(move || watch.first(&held, recent, read)) => {
+                    walked.ok()
+                }
+                _ = lines.next_line() => {
+                    left.store(true, Ordering::Relaxed);
+                    said!(
+                        "a worker's watch for {} left as its first state was read, {} seconds in",
+                        self.holding.session,
+                        began.elapsed().as_secs()
+                    );
+                    None
+                }
+            };
+            let Some(first) = walked else {
                 shared.unwatch(id);
                 return;
             };
