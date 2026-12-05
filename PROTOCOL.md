@@ -11230,6 +11230,48 @@ work. The holder is its own process, in a session of its own, rather
 than the node's: restarting the node's service stops everything the node
 started, and a closing window hangs up on its own session only.
 
+`mycelium attach <name>`, where no hold of this login's has or had
+`<name>` as its id, joins a session by its cell's name. It reads the
+node's cells, finds the one `<name>` names as `mycelium cells <name>`
+does, by its address in either case or by words of its title, which
+are one argument, and reads that session in the node's `Sessions`
+and the node's own machine in its `Machine` (The Socket), each
+answer whole within four seconds. A session on another machine is
+joined by becoming its `attach` words, which its node builds, so it
+is joined on whichever machine holds it. One on the node's own
+machine is joined by this command itself and its `attach` is never
+read: a session in a pi host there is given the words its presence
+says view it, which are that session's own text. So one held there
+is joined as `attach <id>` joins its hold, and one in a pi host
+there as `mycelium attach --host <key> --session <conversation>`
+does, ending as that does, 3 once its host releases the
+conversation and 69 where no host answers. Where a session runs is
+its node's word, never its presence's. It first says which session
+the name picked and what of it is joined, as `mycelium: joining
+FAR001 (Far Harbour) on tern, held as 5e55aaaa` or `..., in its pi
+host work-attended as c0ffee`, since a title, a hold and a
+conversation are a peer's text. A hold's
+id comes first: one held here is joined as before, and one that
+ended here says how, whatever cell goes by the same name. A word
+shaped as a hold's id, eight digits of lower-case hex, names a hold
+alone and is looked for in no cell: the words a node says join a
+hold here are this command with that id, which a window keeps past
+its hold, and a cell's address is said in capitals. A name
+that picks no session to join runs nothing and exits 1, saying why: that
+nothing is held as it and no cell is named it, or why no cell could
+be read; `<name> could be A or B` where several go by it, as every
+session of one quest does by its title; that the cell is a machine,
+a receptor or a builder, and only a session is joined; that the
+session isn't held, so only its own window joins it; that it is
+held, or in a pi host, on a machine no link of this node's reaches
+now; that its host says no conversation to join it by, or is no
+host of this realm; that its node didn't say its sessions or its
+machine; that it went as it was read; or that the words that join
+it didn't run, naming them. One picked whose hold has gone says, as
+`attach <id>` does, that nothing is held as it. `holds <name>
+attach` reads the same. An attach asked through a machine's link
+key takes a hold's id alone.
+
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
 "at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?}`, `code` its
