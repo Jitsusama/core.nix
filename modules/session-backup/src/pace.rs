@@ -1,11 +1,21 @@
-//! How fast a copy goes up while Joel is at the machine.
+//! How fast a copy goes up, with Joel at the machine and away from it.
 //!
 //! A run sends whatever has settled since the last, and after a busy day
 //! that is hundreds of megabytes: on 3 December one run sent 254 MB in ten
 //! minutes, up to 39 MB a minute, over a home line a call shares. So while
-//! he is at the machine a copy goes up at `bytesPerMinute` at most, and
-//! while he is away it goes as fast as the line takes it, which is most of
-//! the night.
+//! he is at the machine a copy goes up at `bytesPerMinute` at most.
+//!
+//! While he is away it goes up at `awayBytesPerMinute` at most: the line
+//! is still shared then, by the links his agents work over and by
+//! everything else at home, and on 5 December a run with him away sent
+//! 93 MB of sealed logs, up to 43 MB a minute. Sealed logs aren't urgent,
+//! and the line is.
+//!
+//! Each rate stands alone: without one, a copy goes as fast as the line
+//! takes it while that rate would hold, and the other still holds in its
+//! turn. Nothing keeps his rate under the away rate. Where it is above,
+//! every answer below that keeps the line his sends faster than the away
+//! rate with him away from this machine, which the module warns of.
 //!
 //! He is at the machine while swayidle-away's mark is there, which it
 //! keeps for two minutes after a key or a touch; while rhythm's last
@@ -84,11 +94,28 @@ impl Clock for Wall {
     }
 }
 
+/// How a run says how long its copies waited on the pace: in seconds
+/// under two minutes, since every paced copy waits a second for its first
+/// step and a run that sent two small logs didn't wait a minute, and in
+/// whole minutes from there.
+#[must_use]
+pub fn waited(held: Duration) -> String {
+    match held.as_secs() {
+        1 => "1 second".to_owned(),
+        seconds @ ..120 => format!("{seconds} seconds"),
+        seconds => format!("{} minutes", seconds / 60),
+    }
+}
+
 /// How the settings say a copy is paced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pace {
-    /// The most a copy sends in a minute while Joel is at the machine.
-    pub per_minute: u64,
+    /// The most a copy sends in a minute while Joel is at the machine, or
+    /// `None` for as fast as the line takes it.
+    pub per_minute: Option<u64>,
+    /// The most it sends in a minute while he's away, or `None` for as
+    /// fast as the line takes it.
+    pub away_per_minute: Option<u64>,
     /// swayidle-away's mark of someone at the machine.
     pub mark: Option<PathBuf>,
     /// rhythm's minutes he was at the machine, the last line the latest,
@@ -198,12 +225,14 @@ fn call_on(call: &[String]) -> bool {
 }
 
 /// A reader that hands out what `inner` holds no faster than `per_minute`
-/// while `presence` says Joel is at the machine, and at once while not.
+/// while `presence` says Joel is at the machine, and while not, no faster
+/// than its away rate; without either rate, at once while it would hold.
 pub struct Paced<R, P, C> {
     inner: R,
     presence: P,
     clock: C,
-    per_minute: u64,
+    per_minute: Option<u64>,
+    away_per_minute: Option<u64>,
     allowed: u64,
     filled_at: Duration,
     asked_at: Option<Duration>,
@@ -212,15 +241,25 @@ pub struct Paced<R, P, C> {
 }
 
 impl<R: Read, P: Presence, C: Clock> Paced<R, P, C> {
-    /// `inner`, paced to `per_minute` while `presence` says he's there.
+    /// `inner`, paced to `per_minute` while `presence` says he's there
+    /// and to `away_per_minute` while he's away, and not at all for
+    /// `None`. A rate of nothing is no rate, since a copy held to it
+    /// would never end.
     #[must_use]
-    pub fn new(inner: R, presence: P, clock: C, per_minute: u64) -> Self {
+    pub fn new(
+        inner: R,
+        presence: P,
+        clock: C,
+        per_minute: Option<u64>,
+        away_per_minute: Option<u64>,
+    ) -> Self {
         let filled_at = clock.now();
         Paced {
             inner,
             presence,
             clock,
-            per_minute,
+            per_minute: per_minute.filter(|rate| *rate > 0),
+            away_per_minute: away_per_minute.filter(|rate| *rate > 0),
             allowed: 0,
             filled_at,
             asked_at: None,
@@ -230,27 +269,37 @@ impl<R: Read, P: Presence, C: Clock> Paced<R, P, C> {
     }
 
     /// How long the copy has waited on its pace, so a run can say what
-    /// giving Joel the line cost it.
+    /// leaving the line to others cost it.
     #[must_use]
     pub fn held(&self) -> Duration {
         self.held
     }
 
-    /// The most the allowance holds: a step's worth, at least a byte.
-    fn most(&self) -> u64 {
-        let step = u128::from(self.per_minute) * STEP.as_millis() / 60_000;
-        u64::try_from(step).unwrap_or(u64::MAX).max(1)
+    /// The rate a copy goes at now, or `None` for as fast as the line
+    /// takes it.
+    fn rate(&self) -> Option<u64> {
+        if self.here {
+            self.per_minute
+        } else {
+            self.away_per_minute
+        }
     }
 
-    /// Grow the allowance by what the time since it last grew earned.
-    fn fill(&mut self, now: Duration) {
+    /// Grow the allowance by what the time since it last grew earned at
+    /// `per_minute`, and hold it to a step's worth of that rate, at least
+    /// a byte. Holding it on every look, not only when it grows, keeps a
+    /// step earned at the away rate from being spent at his.
+    fn fill(&mut self, now: Duration, per_minute: u64) {
+        let step = u128::from(per_minute) * STEP.as_millis() / 60_000;
+        let most = u64::try_from(step).unwrap_or(u64::MAX).max(1);
         let earned =
-            u128::from(self.per_minute) * now.saturating_sub(self.filled_at).as_millis() / 60_000;
+            u128::from(per_minute) * now.saturating_sub(self.filled_at).as_millis() / 60_000;
         if earned > 0 {
             let earned = u64::try_from(earned).unwrap_or(u64::MAX);
-            self.allowed = min(self.allowed.saturating_add(earned), self.most());
+            self.allowed = self.allowed.saturating_add(earned);
             self.filled_at = now;
         }
+        self.allowed = min(self.allowed, most);
     }
 }
 
@@ -268,11 +317,11 @@ impl<R: Read, P: Presence, C: Clock> Read for Paced<R, P, C> {
                 self.here = self.presence.here();
                 self.asked_at = Some(now);
             }
-            if !self.here {
+            let Some(per_minute) = self.rate() else {
                 self.filled_at = now;
                 return self.inner.read(buf);
-            }
-            self.fill(now);
+            };
+            self.fill(now, per_minute);
             if self.allowed > 0 {
                 let most = usize::try_from(self.allowed)
                     .map_or(buf.len(), |allowed| min(allowed, buf.len()));

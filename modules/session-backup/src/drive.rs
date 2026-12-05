@@ -79,8 +79,8 @@ pub struct Drive<'a> {
     /// How to sign in with a login that may use the folder, said when
     /// Drive refuses one that may not.
     pub sign_in: &'a str,
-    /// How fast a copy goes up while Joel is at the machine, or `None`
-    /// for as fast as the line takes it (pace.rs).
+    /// How fast a copy goes up, with Joel at the machine and away from
+    /// it, or `None` for as fast as the line takes it (pace.rs).
     pub pace: Option<&'a Pace>,
     /// How long the copies sent so far waited on that pace.
     pub waited: Cell<Duration>,
@@ -231,7 +231,13 @@ impl Drive<'_> {
             .map_err(|why| Fault::Other(format!("can't read {}: {why}", path.display())))?;
         let mut sent = match self.pace {
             Some(pace) => {
-                let mut paced = Paced::new(file, pace.presence(), Wall::started(), pace.per_minute);
+                let mut paced = Paced::new(
+                    file,
+                    pace.presence(),
+                    Wall::started(),
+                    pace.per_minute,
+                    pace.away_per_minute,
+                );
                 let sent = self.put(token, &location, bytes, &mut paced);
                 self.waited
                     .set(self.waited.get().saturating_add(paced.held()));

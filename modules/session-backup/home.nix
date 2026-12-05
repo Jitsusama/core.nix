@@ -73,17 +73,19 @@ let
         ;
       inherit (cfg) credentials identities;
       # While Joel is at the machine or in a call, a copy goes up no faster
-      # than this, so a run leaves the home line to him (src/pace.rs). The
+      # than this, so a run leaves the home line to him, and while he's
+      # away no faster than the away rate (src/pace.rs). Each rate stands
+      # alone, so only a machine that sets both null is never paced. The
       # mark is swayidle-away's, named within the runtime folder the run
       # finds; the minutes are rhythm's. The call program asks about every
       # machine of his, not this one alone as night-shift's does, since a
       # call on another machine at home shares the same line.
       pace =
-        if cfg.pace.bytesPerMinute == null then
+        if cfg.pace.bytesPerMinute == null && cfg.pace.awayBytesPerMinute == null then
           null
         else
           {
-            inherit (cfg.pace) bytesPerMinute afterSeconds;
+            inherit (cfg.pace) bytesPerMinute awayBytesPerMinute afterSeconds;
             mark = "someone-at-the-machine";
             seen = "${config.xdg.stateHome}/rhythm/seen";
             call = [ (lib.getExe (pkgs.callPackage ../calls/package.nix { })) ];
@@ -186,13 +188,30 @@ in
       bytesPerMinute = lib.mkOption {
         description = ''
           The most a copy sends in a minute while Joel is at the machine or
-          in a call; while he's away it goes as fast as the line takes it.
+          in a call; while he's away `awayBytesPerMinute` holds it.
           The default is under a tenth of a home line's upload: one run sent
           254 MB in ten minutes on 3 December, up to 39 MB a minute, while
-          a call shared the line. Null never paces a copy.
+          a call shared the line. Null doesn't pace a copy while he's
+          there; the away rate still holds while he's away, so a copy is
+          never paced only with both null.
         '';
         type = lib.types.nullOr lib.types.ints.positive;
         default = 6000000;
+      };
+      awayBytesPerMinute = lib.mkOption {
+        description = ''
+          The most a copy sends in a minute while Joel is away from the
+          machine. The line is shared then too, by the links his agents
+          work over and by the rest of the house: a run with him away sent
+          93 MB of sealed logs on 5 December, up to 43 MB a minute. The
+          default is about a seventh of a home line's upload, so a busy
+          day's 250 MB takes 25 minutes of the hour between runs. The rate
+          is this machine's alone: each machine at home that copies its
+          logs takes its own. Null lets an away copy go as fast as the line
+          takes it.
+        '';
+        type = lib.types.nullOr lib.types.ints.positive;
+        default = 10000000;
       };
       afterSeconds = lib.mkOption {
         description = ''
@@ -222,9 +241,21 @@ in
         # minute only while the mark is there (rhythm/src/keep.rs), so only
         # the calls say Joel is there. That still paces a copy through a
         # call, so it's said rather than refused.
+        #
+        # With his rate above the away rate, whatever keeps the line his
+        # (pace.rs) sends faster than the away rate while he is away from
+        # this machine. A machine may mean that, so it's said too.
         warnings =
           lib.optional (cfg.pace.bytesPerMinute != null && !(config.systemd.user.services ? swayidle-away))
-            "jitsusama.session-backup paces a copy while Joel is at the machine, but nothing in this account keeps swayidle-away's mark, so only the calls can say he's there: import core's swayidle module.";
+            "jitsusama.session-backup paces a copy to pace.bytesPerMinute while Joel is at the machine, but nothing in this account keeps swayidle-away's mark, so only the calls can say he's there and a copy otherwise goes at the away rate: import core's swayidle module."
+          ++
+            lib.optional
+              (
+                cfg.pace.bytesPerMinute != null
+                && cfg.pace.awayBytesPerMinute != null
+                && cfg.pace.bytesPerMinute > cfg.pace.awayBytesPerMinute
+              )
+              "jitsusama.session-backup.pace.bytesPerMinute (${toString cfg.pace.bytesPerMinute}) is above awayBytesPerMinute (${toString cfg.pace.awayBytesPerMinute}), so a copy goes faster while Joel counts as there than while he's away, and he counts as there through a call on any machine of his, a call program that can't tell and afterSeconds past rhythm's last minute of him. Where the away rate is there to leave the line to others, lower bytesPerMinute to it.";
 
         home.packages = [ configured ];
 

@@ -22,6 +22,9 @@ const SETTLED_HOURS: u64 = 48;
 const RETRY_SECONDS: [u64; 3] = [2, 10, 30];
 /// How long after rhythm last saw Joel he still counts as at the machine.
 const AFTER_SECONDS: u64 = 600;
+/// The away rate of a `pace` object that names none: the module's default
+/// (home.nix), so settings that lose the key still leave the line to others.
+const AWAY_BYTES_PER_MINUTE: u64 = 10_000_000;
 
 /// The Drive folder every object goes in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,8 +71,8 @@ pub struct Config {
     pub keep: Option<Duration>,
     /// The wait before each retry of a call Drive was busy for.
     pub retries: Vec<Duration>,
-    /// How fast a copy goes up while Joel is at the machine, or `None` to
-    /// send at whatever the line takes.
+    /// How fast a copy goes up, with Joel at the machine and away from it,
+    /// or `None` to send at whatever the line takes.
     pub pace: Option<Pace>,
     pub api: String,
     pub token: String,
@@ -168,14 +171,31 @@ impl Config {
     }
 }
 
-/// The pace the settings' `pace` object gives, or `None` without a rate.
-/// A relative `mark` is in the account's runtime folder, which only the
-/// running account knows, so a module can name it.
+/// The pace the settings' `pace` object gives, or `None` for no object.
+/// His rate is there only as a number above nothing. The away rate is
+/// left out only by a null: an object that doesn't name it, or names
+/// what is no rate, is held to `AWAY_BYTES_PER_MINUTE`, so a key lost or
+/// misread never sends an away copy unpaced. A relative `mark` is in the
+/// account's runtime folder, which only the running account knows, so a
+/// module can name it.
 fn pace(value: &Value) -> Option<Pace> {
-    let per_minute = value
-        .get("bytesPerMinute")
-        .and_then(Value::as_u64)
-        .filter(|rate| *rate > 0)?;
+    if !value.is_object() {
+        return None;
+    }
+    let rate = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_u64)
+            .filter(|rate| *rate > 0)
+    };
+    let per_minute = rate("bytesPerMinute");
+    let away_per_minute = match value.get("awayBytesPerMinute") {
+        Some(Value::Null) => None,
+        _ => rate("awayBytesPerMinute").or(Some(AWAY_BYTES_PER_MINUTE)),
+    };
+    if per_minute.is_none() && away_per_minute.is_none() {
+        return None;
+    }
     let path = |key: &str| value.get(key).and_then(Value::as_str).map(PathBuf::from);
     let mark = path("mark").and_then(|mark| {
         if mark.is_absolute() {
@@ -186,6 +206,7 @@ fn pace(value: &Value) -> Option<Pace> {
     });
     Some(Pace {
         per_minute,
+        away_per_minute,
         mark,
         seen: path("seen"),
         after: Duration::from_secs(

@@ -6,6 +6,9 @@
 # clears, each time ending 0 and saying why. A wait that runs out skips
 # the run, ending 1, unless the run at the next quarter hour might find
 # the last sweep too long ago to wait on, when it starts as before.
+# Given a rest, it skips at once while the last sweep ended less than
+# that long ago, only while the next quarter hour's run could still wait
+# its whole wait.
 set -u
 program=$1
 here=$(mktemp -d)
@@ -36,6 +39,35 @@ machine() {
   mv "$here/memory.new" "$here/memory"
   mv "$here/io.new" "$here/io"
   mv "$here/meminfo.new" "$here/meminfo"
+}
+
+# Fail `$1` unless the check's complaint, in err, has the line `$2`.
+says() {
+  if ! grep -qxF -- "$2" "$here/err"; then
+    complaint=$(cat "$here/err")
+    printf 'on %s the room check complained\n  %s\nnot\n  %s\n' \
+      "$1" "$complaint" "$2" >&2
+    failed=1
+  fi
+}
+
+# Fail `$1` if the check complained, in err, at all.
+unsaid() {
+  if [ -s "$here/err" ]; then
+    complaint=$(cat "$here/err")
+    printf 'on %s the room check complained\n  %s\n' "$1" "$complaint" >&2
+    failed=1
+  fi
+}
+
+# Wait up to five seconds for a check run in the background to say its
+# first line, in `$1`.
+first() {
+  local tries=50
+  while [ ! -s "$1" ] && [ "$tries" -gt 0 ]; do
+    sleep 0.1
+    tries=$((tries - 1))
+  done
 }
 
 # Judge what the check said, `$1`, and how it ended, `$2`, against `$3`,
@@ -463,6 +495,121 @@ said=${said//"waiting 11 s"/"waiting 10 s"}
 judge "$said" "$status" "pi-sweep waits for room: $memory $marks
 pi-sweep starts without room after waiting 10 s: $memory" \
   "a wait that spans a quarter hour"
+# A sweep given a rest skips at once, room or not, while the last ended
+# less than that long ago, and sweeps once it's that long; but never
+# past the point where the next quarter hour's run, a minute late, could
+# no longer wait its whole wait, a second apart at most 7077 s, so while
+# the stamp's age at that quarter is at most 7017 s. A rest of two
+# hours, on a stamp 105 minutes old, 800 s before a quarter hour, so
+# lets a quiet machine sweep.
+machine 0.00 0.00 40000000 64000000
+resting="pi-sweep rests: the last sweep ended"
+clock 600
+touch -d '30 minutes ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
+judge "$said" "$?" "$resting 30 minutes ago, within its rest of 90" \
+  "a sweep within its rest" 1
+touch -d '91 minutes ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
+judge "$said" "$?" "pi-sweep starts: $quiet" "a sweep past its rest"
+clock 1100
+touch -d '105 minutes ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 7200)
+judge "$said" "$?" "$resting 105 minutes ago, within its rest of 120" \
+  "a long rest the next quarter hour still waits on" 1
+clock 800
+touch -d '105 minutes ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 7200)
+judge "$said" "$?" "pi-sweep starts: $quiet" "a long rest the next wait would outlast"
+# At the unit's own numbers, 900 30 and a rest of 5400, a wait must start
+# by 6150 s, so a rest holds while the stamp is at most 6090 s old at the
+# next quarter. A stamp 88 minutes old rests 800 s before a quarter hour,
+# as the next run finds it 6080 s old; 850 s before, that run, a minute
+# late, might find it past 6150 s and start unread, so this one goes on.
+clock 800
+touch -d '5280 seconds ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
+judge "$said" "$?" "$resting 88 minutes ago, within its rest of 90" \
+  "a rest the next quarter hour still waits after" 1
+clock 850
+touch -d '5280 seconds ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
+judge "$said" "$?" "pi-sweep starts: $quiet" "a rest the next quarter hour couldn't wait after"
+# The timer's own runs come on the quarter hour, a full 900 s before the
+# next, so they rest only while the stamp is at most 5190 s old: one
+# 5160 s old rests, and one 5220 s old, which the next run would find
+# 6120 s old and so past 6150 s if it started a minute late, goes on.
+# Each sets the clock afresh, so a slow case before it leaves its mark
+# where it was.
+clock 900
+touch -d '5160 seconds ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
+judge "$said" "$?" "$resting 86 minutes ago, within its rest of 90" \
+  "a timer's rest the next run still waits after" 1
+clock 900
+touch -d '5220 seconds ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
+judge "$said" "$?" "pi-sweep starts: $quiet" \
+  "a timer's rest the next run, a minute late, couldn't wait after"
+# And the run after a rest, a minute late on a stalled machine, finds
+# the stamp 6120 s old and waits for room rather than starting unread;
+# one 6160 s old is too old to wait on.
+machine 3.51 0.00 40000000 64000000
+touch -d '6120 seconds ago' "$here/stamp"
+"$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400 > "$here/said" &
+waiting=$!
+first "$here/said"
+kill "$waiting"
+wait "$waiting"
+said=$(head -n 1 "$here/said")
+judge "$said" 0 "pi-sweep waits for room: $memory $marks" \
+  "the run after a rest"
+touch -d '6160 seconds ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
+judge "$said" "$?" "pi-sweep starts: the last sweep ended 102 minutes ago, too long to wait" \
+  "the run after a rest a little too late"
+machine 0.00 0.00 40000000 64000000
+# A rest never holds a stamp too old to wait on, nor one it can't read.
+clock 800
+touch -d '104 minutes ago' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 7200)
+judge "$said" "$?" "pi-sweep starts: the last sweep ended 104 minutes ago, too long to wait" \
+  "a long rest on a stamp too old to wait on"
+# A rest judged before these exits would still say the same, but with
+# bash's complaint of a number it can't compare, so nothing is said there.
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/none" 5400 2> "$here/err")
+judge "$said" "$?" \
+  "pi-sweep starts: no sweep has left a stamp it can read, so the hosts sweep meanwhile" \
+  "a rest with no stamp"
+unsaid "a rest with no stamp"
+touch -d '10 minutes' "$here/stamp"
+said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400 2> "$here/err")
+judge "$said" "$?" \
+  "pi-sweep starts: no sweep has left a stamp it can read, so the hosts sweep meanwhile" \
+  "a rest with a stamp ahead of the clock"
+unsaid "a rest with a stamp ahead of the clock"
+# A rest that isn't a whole number, is empty or starts with a zero,
+# which arithmetic would read in octal, is asked wrongly, and says so;
+# under a unit it lets the sweep start, as any wrong asking does.
+touch -d '1 minute ago' "$here/stamp"
+"$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 90m > /dev/null 2> "$here/err"
+judge "" "$?" "" "a rest that isn't a number" 64
+says "a rest that isn't a number" "pi-sweep-room takes REST in whole seconds, not 90m"
+"$program" "$here" "$here/meminfo" 900 30 "$here/stamp" "" > /dev/null 2> "$here/err"
+judge "" "$?" "" "an empty rest" 64
+says "an empty rest" "pi-sweep-room takes REST in whole seconds, not "
+"$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 0900 > /dev/null 2> "$here/err"
+judge "" "$?" "" "a rest with a leading zero" 64
+says "a rest with a leading zero" "pi-sweep-room takes REST in whole seconds, not 0900"
+# Nor one of ten digits or more, past any rest a sweep could want, as
+# one too long for `[` would complain and not rest.
+"$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 1000000000 > /dev/null 2> "$here/err"
+judge "" "$?" "" "a rest too long" 64
+says "a rest too long" "pi-sweep-room takes REST in whole seconds, not 1000000000"
+INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 90m \
+  > /dev/null 2> "$here/err"
+judge "" "$?" "" "a unit's rest that isn't a number"
+says "a unit's rest that isn't a number" "pi-sweep-room takes REST in whole seconds, not 90m"
 unset TZ
 # A wait that can't say what it did lets the sweep start rather than skip.
 touch -d '1 minute ago' "$here/stamp"

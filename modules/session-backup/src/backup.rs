@@ -45,8 +45,8 @@ pub struct Done {
     pub removed: usize,
     /// The bytes those logs took.
     pub freed: u64,
-    /// How long the copies sent waited on their pace while Joel was at
-    /// the machine (pace.rs).
+    /// How long the copies sent waited on their pace, with Joel at the
+    /// machine or away from it (pace.rs).
     pub paced: Duration,
 }
 

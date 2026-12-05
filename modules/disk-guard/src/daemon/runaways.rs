@@ -87,10 +87,11 @@ pub(super) fn thaw(
         let again = refusal.filter(|(_, count)| *count > 1);
         let refused = again.map(|(at, _)| *at);
         if paced(asked) || paced(put) || (roomy && paced(refused)) {
+            silences.passed(&frozen.unit);
             still.push(frozen);
             continue;
         }
-        let turn = turn_for(memory, &frozen.unit, &silences, tick);
+        let turn = turn_for(memory, &frozen.unit, &mut silences, tick);
         if let Turn::PutOff { .. } = turn {
             still.push(frozen);
             continue;
@@ -105,6 +106,12 @@ pub(super) fn thaw(
                 // has running already, is let go rather than asked again
                 // at every step for good; one it won't say of is kept.
                 Err(why) => {
+                    // Refused by a reply, it waited less than its patience;
+                    // failed otherwise, it may have waited it out. Read
+                    // before the question, whose own call it would name.
+                    if !freeze.replied() {
+                        silences.spent(&frozen.unit);
+                    }
                     let answer = freeze.frozen(&frozen.unit);
                     answered(memory, &frozen.unit, &answer, tick);
                     if answer.is_err() {

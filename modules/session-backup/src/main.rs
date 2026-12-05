@@ -184,8 +184,8 @@ fn run(context: &Context, config: &Config, most: Option<usize>) -> Result<(), Fa
     if !done.paced.is_zero() {
         let _ = writeln!(
             said,
-            "waited {} minutes on the pace, kept while Joel is at the machine or a call may be on",
-            done.paced.as_secs().div_ceil(60)
+            "waited {} on the pace, which leaves the home line to whatever else is on it",
+            session_backup::pace::waited(done.paced)
         );
     }
     if done.indexed > 0 {
