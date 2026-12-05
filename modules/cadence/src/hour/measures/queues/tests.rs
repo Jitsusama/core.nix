@@ -1,5 +1,7 @@
 use super::*;
 
+mod sends;
+
 /// 2026-11-21T12:00:00Z.
 const NOW: i64 = 1_795_262_400;
 
@@ -130,7 +132,7 @@ fn of_sends(sends: &str) -> Vec<Measure> {
         landed: None,
         aboard: None,
     };
-    queues(&records, NOW)
+    queues(&records, NOW, &mut Sent::default())
 }
 
 #[test]
@@ -165,89 +167,6 @@ fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
         records(&unsaid).ends_with(": 1 ended in a day, the last 1 min ago, no wait said"),
         "a VM run with no wait said lost when it ended: {}",
         records(&unsaid)
-    );
-}
-
-/// A line as nix-offload notes a part that was sent nowhere: built here,
-/// or kept as already passed.
-fn unsent_line(at: i64) -> String {
-    format!(r#"{{"at":{at},"on":null,"seconds":0,"status":0,"sent":null}}"#)
-}
-
-#[test]
-fn sends_with_none_sent_for_longer_than_an_ask_is_given_answer_their_ask() {
-    let read = of_sends;
-    // The last send of any kind left ten days ago; the lines since were
-    // sent nowhere, one of them within the hour.
-    let gone = [
-        send(NOW - 12 * DAY, "vm-12", 450),
-        send(NOW - 10 * DAY - 3600, "nearby", 0),
-        unsent_line(NOW - DAY),
-        unsent_line(NOW - 60),
-    ]
-    .join("\n");
-    let measures = read(&gone);
-    let sent = found(&measures, "sends");
-    assert_eq!(
-        (sent.says.as_str(), sent.target, sent.owner.as_str()),
-        (
-            "seconds waiting for a VM run's builder: none sent from here in over a week, the \
-             last 10 days ago",
-            None,
-            KEEPER
-        ),
-        "sends long gone were judged, read as sent by a line sent nowhere, or didn't say \
-         when the last was"
-    );
-    assert!(
-        answered("queue:sends", &measures),
-        "an ask of sends nothing sends any more stayed open"
-    );
-    // Silent on the edge, a day past an ask's week, the sends are unsent;
-    // a second inside they are quiet, which keeps the ask, as a machine
-    // idle a weekend or one whose every send is wedged reads so.
-    let edge = read(&send(NOW - DUE - DAY, "nearby", 0));
-    assert!(
-        found(&edge, "sends").says.contains(UNSENT) && answered("queue:sends", &edge),
-        "sends silent a day past an ask's week weren't said unsent"
-    );
-    for (what, record) in [
-        (
-            "silent a second less",
-            send(NOW - DUE - DAY + 1, "nearby", 0),
-        ),
-        ("silent two days", send(NOW - 2 * DAY, "vm-12", 450)),
-        // A send ahead of a clock set back says something still sends.
-        (
-            "sent ahead of the hour",
-            [
-                send(NOW - 10 * DAY, "vm-12", 450),
-                send(NOW + 60, "vm-12", 5),
-            ]
-            .join("\n"),
-        ),
-        // No send the hour can read may be a record it can't.
-        ("unread lines", "not a line\n".to_owned()),
-        ("no line", String::new()),
-        ("no send", unsent_line(NOW - 10 * DAY)),
-        (
-            "a time that is no count",
-            r#"{"at":"2026-11-01T00:00:00Z","on":"vm-12","waited":450}"#.to_owned(),
-        ),
-    ] {
-        let measures = read(&record);
-        let sent = found(&measures, "sends");
-        assert!(
-            sent.says.ends_with(QUIET) && !answered("queue:sends", &measures),
-            "sends {what} answered the ask, or weren't said quiet: {sent:?}"
-        );
-    }
-    // A time as far back as a line can say leaves a span to say, not a
-    // count past what the hour can hold.
-    let far = format!(r#"{{"at":{},"on":"vm-12"}}"#, i64::MIN);
-    assert!(
-        found(&read(&far), "sends").says.contains(UNSENT),
-        "a send timed before any day wasn't said unsent"
     );
 }
 
@@ -325,7 +244,7 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
         landed: Some(""),
         aboard: Some(&[]),
     };
-    let measures = queues(&records, NOW);
+    let measures = queues(&records, NOW, &mut Sent::default());
     assert_eq!(measures.len(), 4, "every queue has its line: {measures:?}");
     let walks = found(&measures, "world-walks");
     assert_eq!(
@@ -370,7 +289,8 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
                 aboard: None,
                 ..records
             },
-            NOW
+            NOW,
+            &mut Sent::default()
         )
         .iter()
         .any(|m| m.key == "queue:trains" && m.says.ends_with(UNREAD)),
@@ -410,6 +330,7 @@ fn from_seventeen_waits_the_p90_stands_apart_and_waits_unsaid_keep_the_ask() {
                 ..records
             },
             NOW,
+            &mut Sent::default(),
         );
         let builds = found(&read, "builds");
         assert!(
@@ -425,11 +346,12 @@ fn from_seventeen_waits_the_p90_stands_apart_and_waits_unsaid_keep_the_ask() {
             ..records
         },
         NOW,
+        &mut Sent::default(),
     );
     let sent = found(&sent, "sends");
     assert!(
         sent.target.is_none()
-            && !sent.says.ends_with(QUIET)
+            && !sent.says.contains(QUIET)
             && !answered(&sent.key, std::slice::from_ref(sent)),
         "a queue that let work through without its waits read as quiet: {sent:?}"
     );
@@ -530,7 +452,10 @@ fn every_queue_the_card_reads_is_one_the_definition_of_good_is_checked_against()
         landed: Some(""),
         aboard: Some(&[]),
     };
-    let read: Vec<String> = queues(&read, NOW).into_iter().map(|m| m.key).collect();
+    let read: Vec<String> = queues(&read, NOW, &mut Sent::default())
+        .into_iter()
+        .map(|m| m.key)
+        .collect();
     let all: Vec<String> = ALL.iter().map(|q| format!("{QUEUE}{}", q.key)).collect();
     assert_eq!(
         read, all,
