@@ -1471,7 +1471,9 @@ const NUDGE_HELD: Duration = Duration::from_millis(500);
 /// that was drawing for its own reasons as the nudge came still reads it.
 const NUDGE_SEEN: Duration = Duration::from_millis(50);
 
-/// The program's terminal, as every joined terminal shares it.
+/// The program's terminal, as every joined terminal shares it. The
+/// tests alone kill the program it names as it is dropped (their
+/// `Drop` for it, below): a holder that goes leaves its program be.
 struct Terminal {
     writing: tokio::sync::Mutex<OwnedWritePty>,
     size: Mutex<Size>,
@@ -2607,8 +2609,13 @@ mod tests {
     /// took no terminal, which no terminal's end then hangs up: one led
     /// by awk was still looping seven minutes past its run, starting a
     /// sleep twenty times a second (5 December 2026). The terminal names
-    /// the program only while it runs, so a group whose leader has ended,
-    /// its number free for another to take, is never the one killed.
+    /// the program only until its holder has seen it end, so a group
+    /// whose leader the holder saw end, its number free for another to
+    /// take, is not the one killed; one that ended unseen as the holder
+    /// was dropped is still named, for the instant its number could be
+    /// taken anew. The group is the program's own: what it started in
+    /// a session of its own runs on, and so does a program whose
+    /// holder failed before it had a terminal.
     impl Drop for Terminal {
         fn drop(&mut self) {
             let pid = self.running.load(Ordering::SeqCst);
