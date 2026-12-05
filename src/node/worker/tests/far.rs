@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
@@ -23,8 +23,15 @@ const SKIFF: &str = "QEST-20261124-SKIFF1";
 /// A quest only the machine the room hangs from holds.
 const OSPREY: &str = "QEST-20261101-OSPREY";
 
+/// Another of them.
+const LATER: &str = "QEST-20261102-LATER1";
+
 /// A plan of it.
 const PLAN: &str = "plans/PLAN-20261101-FISHES.md";
+
+/// How long a test's node has an ask past two wait for a turn, said
+/// again here since no test outside the index can name its word.
+const TURN_WAITED: Duration = Duration::from_secs(4);
 
 /// The README of the room's own quest.
 const README: &str = "---\nstatus: active\n---\n# Skiff Rows Out\n";
@@ -244,8 +251,10 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
     let mut second = asking(&room, ask.clone());
     let two = handed(&mut lines, &mut second).await;
     assert_eq!((&one["ask"], &two["ask"]), (&json!(0), &json!(1)), "two");
-    // A third waits for a turn, as long as a test's node gives one,
-    // and is then told to ask again with osprey handed nothing of it.
+    // A third waits for a turn, as long as a test's node gives one
+    // and no less, and is then told to ask again with osprey handed
+    // nothing of it.
+    let began = Instant::now();
     let third = tokio::select! {
         biased;
         handed = heard(&mut lines) => panic!("a third at once was handed: {handed}"),
@@ -257,19 +266,45 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
             "this node is asking osprey for as many quests as it asks at once; ask again"}),
         "a third that found no turn is told to ask again"
     );
+    assert!(
+        began.elapsed() >= TURN_WAITED,
+        "and only once it had waited its turn out: {:?}",
+        began.elapsed()
+    );
 
-    // One that waits is asked as soon as a turn comes back.
+    // One that waits is refused nothing meanwhile, and one that came
+    // after it waits behind it. Our council's re-read (000035) found
+    // neither held: an ask refused at once read the same.
     let mut next = asking(&room, ask);
+    let still = tokio::time::timeout(Duration::from_secs(1), &mut next).await;
+    assert!(still.is_err(), "an ask past two waits its turn: {still:?}");
+    let mut later = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let still = tokio::time::timeout(Duration::from_millis(250), &mut later).await;
+    assert!(still.is_err(), "and so does the one after it: {still:?}");
+    // Each is asked as a turn comes back, in the order it came.
     let answer = json!({"Ok": {"Hypha": {"record": record()}}});
     said(&mut writing, &json!({"ask": 0, "reply": answer})).await;
     assert_eq!(first.await.expect("the reader's run"), answer, "answered");
     let three = handed(&mut lines, &mut next).await;
-    assert_eq!(three["ask"], json!(2), "the next is asked: {three}");
+    assert_eq!(
+        (&three["ask"], &three["asked"]["Hypha"]["quest"]),
+        (&json!(2), &json!(OSPREY)),
+        "the one that came first is asked first: {three}"
+    );
+    said(&mut writing, &json!({"ask": 1, "reply": answer})).await;
+    assert_eq!(second.await.expect("the reader's run"), answer, "answered");
+    let four = handed(&mut lines, &mut later).await;
+    assert_eq!(
+        (&four["ask"], &four["asked"]["Hypha"]["quest"]),
+        (&json!(3), &json!(LATER)),
+        "and then the one after it: {four}"
+    );
     // Each still waiting is answered, so no reader outlives the test.
-    for (ask, waiting) in [(1, second), (2, next)] {
-        said(&mut writing, &json!({"ask": ask, "reply": answer})).await;
-        assert_eq!(waiting.await.expect("the reader's run"), answer);
-    }
+    said(&mut writing, &json!({"ask": 2, "reply": answer})).await;
+    assert_eq!(next.await.expect("the reader's run"), answer);
+    let answer = json!({"Ok": {"Hypha": {"record": record_of(LATER)}}});
+    said(&mut writing, &json!({"ask": 3, "reply": answer})).await;
+    assert_eq!(later.await.expect("the reader's run"), answer);
 }
 
 // KP0L6A 3548e318, 0a6d7d6f: a link from before a quest's ask is
@@ -328,7 +363,11 @@ async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none()
     let room = hanging(strict.path(), "\"strict\"");
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
     let (mut lines, _writing) = dialled(&room, &carry).await;
-    let refused = asking(&room, json!({"Hyphae": {"quest": OSPREY}})).await;
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("osprey was asked for a strict hold: {handed}"),
+        refused = asking(&room, json!({"Hyphae": {"quest": OSPREY}})) => refused,
+    };
     let refused = refused.expect("the reader's run");
     assert!(
         refused["Err"]
@@ -339,9 +378,10 @@ async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none()
     assert_eq!(first_handed(&room, &mut lines).await, json!(0), "of anyone");
 }
 
-/// The number of the first ask `room`'s link is handed from now, by a
+/// The number of the first ask `room`'s link is handed from now, a
 /// steer asked of osprey: nought where the link was handed nothing
-/// before it, since it counts each ask it is handed.
+/// before it, since it counts each ask it is handed. It fails where
+/// the next line the link is handed is any ask but that steer.
 async fn first_handed(room: &Shared<Memory>, lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     let steer = crate::steer::Steer {
         address: "20KSI7".to_owned(),
@@ -355,6 +395,10 @@ async fn first_handed(room: &Shared<Memory>, lines: &mut Lines<BufReader<OwnedRe
         handed = heard(lines) => handed,
         answered = &mut steering => panic!("the link was handed no steer: {answered:?}"),
     };
+    assert!(
+        steered["asked"]["Steer"].is_object(),
+        "the link was handed something before the steer: {steered}"
+    );
     steered["ask"].clone()
 }
 
@@ -407,6 +451,23 @@ async fn only_what_a_record_could_name_is_asked_of_the_machine_a_room_hangs_from
         json!(0),
         "and osprey's link was handed none of them"
     );
+    // A quest's README and journey are a record's to name, so each
+    // is asked for (our council's re-read, 000035).
+    for (ask, name) in [(1, "README.md"), (2, "JOURNEY.md")] {
+        let named = json!({"Hyphae": {"quest": OSPREY, "document": name}});
+        let mut read = asking(&room, named);
+        let asked = handed(&mut lines, &mut read).await;
+        assert_eq!(
+            (&asked["ask"], &asked["asked"]["Hypha"]["document"]),
+            (&json!(ask), &json!(name)),
+            "{name} is asked of osprey: {asked}"
+        );
+        let answer = json!({"Ok": {"Hypha": {
+            "record": record(), "document": {"Said": "# Osprey\n"},
+        }}});
+        said(&mut writing, &json!({"ask": ask, "reply": answer})).await;
+        assert_eq!(read.await.expect("the reader's run"), answer, "{name}");
+    }
 
     // A quest osprey refuses is named in no line of the log, since
     // its asker made the name; one it answers is.
