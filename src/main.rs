@@ -3048,6 +3048,31 @@ fn feeds_to(given: &[String]) -> io::Result<Option<mycelium::lend::lender::feeds
         .map_err(|why| io::Error::other(format!("--feeds-dir isn't taken: {why}")))
 }
 
+/// The steer inboxes, the quests' waiting files, the mesh's store and
+/// `realm`'s folder of held sessions that a node started as `here` says
+/// keeps: each as its flag names it, or else as this login's
+/// environment places it.
+fn folders_told(here: &mut Here, realm: &str, state: &Path) -> Told {
+    let mesh = here.mesh.clone().unwrap_or_else(place::mesh);
+    // Its store is opened on the very folders it holds as its own.
+    here.mesh = Some(mesh.clone());
+    here.state = Some(state.to_owned());
+    Told {
+        steers: here.steer.clone().unwrap_or_else(place::steer),
+        waiting: here.waiting.clone().unwrap_or_else(place::waiting),
+        mesh,
+        held: place::held(realm),
+    }
+}
+
+/// The folders [`folders_told`] places, each by its name.
+struct Told {
+    steers: PathBuf,
+    waiting: PathBuf,
+    mesh: PathBuf,
+    held: PathBuf,
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -3077,8 +3102,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     here.machine = Some(machine);
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
-    let steers = here.steer.clone().unwrap_or_else(place::steer);
-    let waiting = here.waiting.clone().unwrap_or_else(place::waiting);
+    let told = folders_told(&mut here, &realm, &state);
     let flows = Flows {
         to: checked(node.flows_to)?,
         from: checked(node.flows_from)?,
@@ -3086,7 +3110,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         before: place::former_runtime().map(|dir| dir.join("mycelium")),
         log: state.join("crossings.jsonl"),
     };
-    let held = place::held(&realm);
     let (store, membership, shares) = open(here, realm)?;
     place::record_machine(&state, &membership.machine)?;
     builds.linked = linked_by(&store, &membership.machine);
@@ -3095,8 +3118,8 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         scratch: Some(shares.scratch.clone()),
         sharing: Some(shares),
         refusals: Refusals::kept_in(state.join("refused")).lapsing(node.refused_again_after),
-        steers,
-        waiting,
+        steers: told.steers,
+        waiting: told.waiting,
         starter: Some(starter_here()?),
         fences_held: mycelium::facts::FENCES_HELD,
         counts_busy: true,
@@ -3108,7 +3131,9 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         demand,
         flows,
         parked: place::parked(),
-        held,
+        held: told.held,
+        mesh: told.mesh,
+        state: state.clone(),
         processes,
         carries: state.join("carries.jsonl"),
         runs: mycelium::run::Given::at(&state).knowing(place::trees()),

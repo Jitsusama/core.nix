@@ -1736,6 +1736,15 @@ pub struct Given {
     pub parked: PathBuf,
     /// The realm's folder of held sessions on this machine.
     pub held: PathBuf,
+    /// The folder of the mesh's own store on this machine, where the
+    /// realm's messages and presences are kept, as the node's store was
+    /// opened on it.
+    pub mesh: PathBuf,
+    /// Mycelium's own folder on this machine, where its realm, its
+    /// claims and its ledgers are kept: the very folder its shares keep
+    /// their ledgers in, where it shares, or it says no folder at all
+    /// ([`folders_said`]).
+    pub state: PathBuf,
     /// Where the machine tells who runs its processes, which says whether
     /// a client asking to steer as the person is an agent's.
     pub processes: Processes,
@@ -3396,6 +3405,92 @@ fn runs_in(
     }
 }
 
+/// `folder`, which a node keeps its `kind` in, as it says it to a
+/// process standing elsewhere: whole, from the root, as this node reads
+/// it from where it stands, with no link followed.
+///
+/// # Errors
+///
+/// When it can't be made whole, or its name isn't UTF-8, which no line
+/// holds, naming its kind and the folder as nearly as a line can.
+fn said_whole(kind: &str, folder: &Path) -> Result<PathBuf, String> {
+    let whole = std::path::absolute(folder).map_err(|error| {
+        format!(
+            "its folder of {kind}, \"{}\", can't be said whole: {error}",
+            folder.display()
+        )
+    })?;
+    if whole.to_str().is_none() {
+        return Err(format!(
+            "its folder of {kind}, {}, isn't named in UTF-8, so no line says it",
+            whole.display()
+        ));
+    }
+    Ok(whole)
+}
+
+/// [`said_whole`], or nothing where it can't be said, `unsaid` then
+/// holding why.
+fn whole_or_unsaid(unsaid: &mut Vec<String>, kind: &str, folder: &Path) -> PathBuf {
+    said_whole(kind, folder).unwrap_or_else(|why| {
+        unsaid.push(why);
+        PathBuf::new()
+    })
+}
+
+/// The folders a node `given` these says it keeps ([`Shared::keeps`]),
+/// worked out once as it starts: each is said from where the node stood
+/// then, wherever it stands when asked, and one that can't be said is
+/// in the node's own log from its start, not only in what a later asker
+/// is refused. One folder is said as its state, where its realm and
+/// claims are kept and its shares keep their ledgers.
+///
+/// # Errors
+///
+/// When a folder can't be said whole or in a line ([`said_whole`]), or
+/// its shares keep their ledgers in another folder than its state, each
+/// such folder named. One refuses them all: an asker given some would
+/// work the rest out from its own environment, which is what asking is
+/// for it not to do.
+fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
+    let mut unsaid = Vec::new();
+    let state = whole_or_unsaid(&mut unsaid, "its own state", &given.state);
+    let shares = given.sharing.as_ref().map(|places| {
+        // One folder told for both, as a node run from its flags is, is
+        // said, or goes unsaid, once.
+        if places.state != given.state {
+            let ledgers = whole_or_unsaid(&mut unsaid, "its shares' ledgers", &places.state);
+            if unsaid.is_empty() && ledgers != state {
+                unsaid.push(format!(
+                    "its shares keep their ledgers in {}, not in its own state folder, {}, \
+                     and one folder is said for both",
+                    ledgers.display(),
+                    state.display()
+                ));
+            }
+        }
+        crate::wire::Shares {
+            quests: whole_or_unsaid(&mut unsaid, "shared quests", &places.quests),
+            scratch: whole_or_unsaid(&mut unsaid, "quests' scratch", &places.scratch),
+            home: whole_or_unsaid(&mut unsaid, "the account's home", &places.home),
+        }
+    });
+    let keeps = crate::wire::Keeps {
+        steers: whole_or_unsaid(&mut unsaid, "steer inboxes", &given.steers),
+        waiting: whole_or_unsaid(&mut unsaid, "waiting files", &given.waiting),
+        parked: whole_or_unsaid(&mut unsaid, "parked sessions", &given.parked),
+        held: whole_or_unsaid(&mut unsaid, "held sessions", &given.held),
+        mesh: whole_or_unsaid(&mut unsaid, "the mesh's store", &given.mesh),
+        state,
+        shares,
+    };
+    if unsaid.is_empty() {
+        Ok(keeps)
+    } else {
+        Err(unsaid.join("; "))
+    }
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -3414,6 +3509,10 @@ struct Shared<S> {
     boot: Arc<standing::Boot>,
     /// This machine's sessions' steer inboxes.
     steers: PathBuf,
+    /// The quests' waiting files, the mesh's store and mycelium's own
+    /// folder, which it only says, with its other folders
+    /// ([`Self::keeps`]).
+    keeps: Arc<Result<crate::wire::Keeps, String>>,
     /// Where the machine tells who runs its processes, which says who asks
     /// to steer.
     processes: Arc<Processes>,
@@ -3731,6 +3830,7 @@ impl<S: Clone> Clone for Shared<S> {
             parked: self.parked.clone(),
             boot: self.boot.clone(),
             steers: self.steers.clone(),
+            keeps: self.keeps.clone(),
             processes: self.processes.clone(),
             client: self.client,
             client_started: self.client_started,
@@ -5324,6 +5424,10 @@ impl<S: Store> Shared<S> {
         given: Given,
         to_dial: mpsc::UnboundedSender<(Made, Arc<Notify>)>,
     ) -> (Self, Kept) {
+        let keeps = folders_said(&given);
+        if let Err(why) = &keeps {
+            said!("this node will refuse to say where it keeps its folders, since {why}");
+        }
         let Given {
             sharing,
             starter,
@@ -5341,6 +5445,8 @@ impl<S: Store> Shared<S> {
             flows,
             parked,
             held: held_here,
+            mesh: _,
+            state: _,
             processes,
             carries,
             runs,
@@ -5442,6 +5548,7 @@ impl<S: Store> Shared<S> {
             parked,
             boot: Arc::new(standing::Boot::this()),
             steers,
+            keeps: Arc::new(keeps),
             updater,
             store,
             inner,
@@ -7430,6 +7537,18 @@ impl<S: Store> Shared<S> {
         (record, now)
     }
 
+    /// The folders this node was started with, for a process running
+    /// apart from it to read and write where it does: paths alone and
+    /// nothing kept in them, so said to whoever asks, as they were worked
+    /// out when it started ([`folders_said`]).
+    ///
+    /// # Errors
+    ///
+    /// When one couldn't be said whole or in a line, naming it.
+    fn keeps(&self) -> Result<crate::wire::Keeps, String> {
+        (*self.keeps).clone()
+    }
+
     fn answer(&self, request: Request) -> Reply {
         match request {
             Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
@@ -7473,6 +7592,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
+            Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
@@ -15072,6 +15192,8 @@ mod tests {
             flows: Flows::default(),
             parked: "/nowhere/parked".into(),
             held: "/nowhere/held".into(),
+            mesh: "/nowhere/mesh".into(),
+            state: "/nowhere/state".into(),
             processes: Processes::Folder("/nowhere/proc".into()),
             carries: "/nowhere/carries.jsonl".into(),
             runs: run::Given::default(),
@@ -15449,6 +15571,12 @@ mod tests {
         };
         let parked = parks_of(socket);
         let held = held_of(socket);
+        // One folder, as a node run from its flags has: its state is
+        // where its shares keep their ledgers.
+        let state = sharing.as_ref().map_or_else(
+            || socket.with_file_name("state"),
+            |places| places.state.clone(),
+        );
         let kernel = Processes::Folder(procs_of(socket));
         // A test of a machine no person works on leaves this beside the
         // socket before its node starts.
@@ -15492,6 +15620,8 @@ mod tests {
             flows: Flows::default(),
             parked,
             held,
+            mesh: socket.with_file_name("mesh"),
+            state,
             processes,
             carries,
             runs,
@@ -26418,6 +26548,247 @@ esac
             .expect("the node's answer reads")
             .expect("the node answers a line");
         serde_json::from_str(&said).expect("what a lend answers")
+    }
+
+    /// What the node at `socket` answers the one line `asked`, as JSON,
+    /// so an ask is said as PROTOCOL.md writes it.
+    async fn answers_the_line(socket: &Path, asked: &str) -> Value {
+        use tokio::io::AsyncWriteExt as _;
+        let stream = UnixStream::connect(socket).await.expect("the node answers");
+        let (reading, mut writing) = stream.into_split();
+        writing
+            .write_all(format!("{asked}\n").as_bytes())
+            .await
+            .expect("the line is asked");
+        let mut lines = BufReader::new(reading).lines();
+        let said = tokio::time::timeout(PATIENCE, lines.next_line())
+            .await
+            .expect("the node answers in time")
+            .expect("the node's answer reads")
+            .expect("the node answers a line");
+        serde_json::from_str(&said).expect("the node answers in JSON")
+    }
+
+    #[tokio::test]
+    async fn a_node_says_where_it_keeps_its_folders() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: socket.with_file_name("state"),
+        };
+        let given = Given {
+            steers: dir.path().join("told").join("steer"),
+            waiting: dir.path().join("told").join("waiting"),
+            ..given_beside(&socket, None, Some(sharing))
+        };
+        let (parked, held) = (given.parked.clone(), given.held.clone());
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert_eq!(
+            said,
+            json!({"Ok": {"Keeps": {
+                "steers": dir.path().join("told").join("steer"),
+                "waiting": dir.path().join("told").join("waiting"),
+                "parked": parked,
+                "held": held,
+                "mesh": socket.with_file_name("mesh"),
+                "state": socket.with_file_name("state"),
+                "shares": {
+                    "quests": places.join("quests"),
+                    "scratch": places.join("scratch"),
+                    "home": places.join("home"),
+                },
+            }}}),
+            "a node says the folders it was started with, not its asker's, its state the \
+             one its shares keep their ledgers in"
+        );
+    }
+
+    // One folder is said as a node's state, where its asker looks for
+    // its realm, its claims and its shares' ledgers alike.
+    #[tokio::test]
+    async fn a_node_whose_shares_keep_their_ledgers_elsewhere_says_no_folder() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let given = Given {
+            state: socket.with_file_name("state"),
+            ..given_beside(&socket, None, Some(sharing))
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        let ledgers = places.join("state").display().to_string();
+        let state = socket.with_file_name("state").display().to_string();
+        let names_both =
+            |why: &str| why.contains("ledgers") && why.contains(&ledgers) && why.contains(&state);
+        assert!(
+            said["Err"].as_str().is_some_and(names_both),
+            "it is refused in a line naming where the ledgers are and the state they \
+             aren't in, not answered with either folder: {said}"
+        );
+        let logged = crate::lines::said();
+        assert_eq!(
+            logged.iter().filter(|line| names_both(line)).count(),
+            1,
+            "and its log says so once, from its start: {logged:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_sharing_no_quests_says_no_share_places() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let given = given_beside(&socket, None, None);
+        let told = (
+            given.steers.clone(),
+            given.parked.clone(),
+            given.held.clone(),
+        );
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert_eq!(
+            said,
+            json!({"Ok": {"Keeps": {
+                "steers": told.0,
+                "waiting": "/nowhere/waiting",
+                "parked": told.1,
+                "held": told.2,
+                "mesh": socket.with_file_name("mesh"),
+                "state": socket.with_file_name("state"),
+            }}}),
+            "a node sharing nothing says every other folder, its own among them, and names \
+             no place it shares from"
+        );
+    }
+
+    // The asker this is for runs in another folder than its node, so a
+    // folder said as the node was told it, from where the node stands,
+    // would be read as another.
+    #[tokio::test]
+    async fn a_node_says_each_folder_whole_however_it_was_told_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        // Each told from where the node stands, by way of the root, so
+        // the node makes it in the temporary folder and not where it
+        // stands.
+        let stands = std::env::current_dir().expect("the folder the node stands in");
+        let by_the_root = stands
+            .components()
+            .skip(1)
+            .map(|_| "..")
+            .collect::<PathBuf>()
+            .join(
+                dir.path()
+                    .strip_prefix("/")
+                    .expect("a folder from the root"),
+            );
+        let told = |name: &str| by_the_root.join("told").join(name);
+        assert!(told("parked").is_relative(), "{}", told("parked").display());
+        let sharing = Places {
+            quests: told("quests"),
+            scratch: told("scratch"),
+            home: told("home"),
+            state: told("state"),
+        };
+        let given = Given {
+            steers: told("steers"),
+            waiting: told("waiting"),
+            parked: told("parked"),
+            held: told("held"),
+            mesh: told("mesh"),
+            ..given_beside(&socket, None, Some(sharing))
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        let whole = |name: &str| json!(stands.join(told(name)));
+        assert_eq!(
+            said,
+            json!({"Ok": {"Keeps": {
+                "steers": whole("steers"),
+                "waiting": whole("waiting"),
+                "parked": whole("parked"),
+                "held": whole("held"),
+                "mesh": whole("mesh"),
+                "state": whole("state"),
+                "shares": {
+                    "quests": whole("quests"),
+                    "scratch": whole("scratch"),
+                    "home": whole("home"),
+                },
+            }}}),
+            "each folder told from where the node stands is said from the root"
+        );
+    }
+
+    // A line holds no folder whose name isn't UTF-8, and an answer that
+    // can't be written hangs up, which reads as a node that went.
+    #[tokio::test]
+    async fn a_node_says_why_a_folder_no_line_holds_goes_unsaid() {
+        use std::os::unix::ffi::OsStrExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        // Two that can't be said, so one fixed isn't followed by the next.
+        let given = Given {
+            parked: dir.path().join(std::ffi::OsStr::from_bytes(b"park\xffed")),
+            waiting: PathBuf::new(),
+            ..given_beside(&socket, None, None)
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        // As a line shows the byte that is no UTF-8.
+        let names_each = |why: &str| {
+            let parked = why.contains("parked sessions") && why.contains("park\u{fffd}ed");
+            parked && why.contains("UTF-8") && why.contains("waiting files")
+        };
+        let logged = || {
+            let said = crate::lines::said();
+            said.iter().filter(|line| names_each(line)).count()
+        };
+        // Answered anything, the node has started.
+        let _ = answers_the_line(&socket, r#"{"Nothing":{}}"#).await;
+        assert_eq!(logged(), 1, "its log says so as it starts, asked or not");
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert!(
+            said["Err"].as_str().is_some_and(names_each),
+            "it is refused in a line naming each folder and what it holds, not hung up on: \
+             {said}"
+        );
+        let again = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert_eq!(again, said, "asked again, it is refused the same");
+        assert_eq!(
+            logged(),
+            1,
+            "and its log says so once, however often it is asked"
+        );
+    }
+
+    // A folder told as nothing can't be said from the root, and a line
+    // that only said so would leave its reader to guess which of them.
+    #[tokio::test]
+    async fn a_node_says_which_folder_cant_be_said_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let given = Given {
+            waiting: PathBuf::new(),
+            ..given_beside(&socket, None, None)
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let said = answers_the_line(&socket, r#"{"Keeps":{}}"#).await;
+        assert!(
+            said["Err"].as_str().is_some_and(|why| {
+                why.contains("waiting files") && why.contains("can't be said whole")
+            }),
+            "it is refused in a line naming what the folder holds: {said}"
+        );
     }
 
     #[tokio::test]

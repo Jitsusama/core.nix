@@ -42,6 +42,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
   kept while the holders are read, fails them
 - `judged.rs`: a plain run's path judged by `mycelium kept-path`, its
   words read as the run's shell gives them, an empty `HOME` among them
+- `kept.rs`: a node given `--mesh`, `--state`, `--steer` and `--waiting`
+  from where it stands saying each from the root when asked where it
+  keeps its folders, and the rest as its own environment places them
 - `made.rs`: a machine made for a start from a provider's offer, linked,
   started on and let go at its time or once it hands over, each node and
   link a process of its own; nothing of the asker's environment, or its
@@ -62,7 +65,7 @@ The rest of the tests sit beside the code they prove, in `src/`.
   own, saying when it was measured with its day, date and zone
 - `process/`: the `mycelium` command with its folders under a test's own
   home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
-  `named.rs`, `piped.rs`, `stopped.rs` and `unanswered.rs` share
+  `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and `unanswered.rs` share
 - `realm/`: the realm of ten thousand cells these are built for, and the
   bar they are held to, with the counting allocator and thread time
   (`counting.rs`) that `ties.rs`, `forages.rs`, `murmurs.rs` and
