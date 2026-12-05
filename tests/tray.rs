@@ -283,3 +283,49 @@ fn an_asker_that_isnt_the_cell_ends_77_and_one_no_node_can_answer_ends_69() {
         "and no cell named is asked wrongly"
     );
 }
+
+#[test]
+fn a_cell_that_waits_asks_once_and_prints_nothing_where_nothing_moved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, asks) = node_answering(dir.path(), vec![json!({"Ok": {"Sensed": []}})]);
+    let words = ["--cell", "AAAAAA", "--after", "12", "--wait", "30"];
+    let told = sensed(dir.path(), &socket, &words);
+    assert_eq!(
+        next(&asks),
+        json!({"SensedWithin": {"cell": "AAAAAA", "after": 12, "within": 30}}),
+        "the wait is the node's to keep, so it is asked once, by an ask of its own"
+    );
+    assert!(
+        told.stdout.is_empty(),
+        "nothing moved, so nothing is printed"
+    );
+    assert!(
+        told.status.success(),
+        "{}",
+        String::from_utf8_lossy(&told.stderr)
+    );
+}
+
+#[test]
+fn a_node_that_cant_wait_ends_69_and_never_reads_as_nothing_having_moved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let unknown = "not a request: unknown variant `SensedWithin`, expected one of `Sensed`";
+    let (socket, asks) = node_answering(dir.path(), vec![json!({"Err": unknown})]);
+    let told = sensed(dir.path(), &socket, &["--cell", "AAAAAA", "--wait", "30"]);
+    assert_eq!(
+        next(&asks),
+        json!({"SensedWithin": {"cell": "AAAAAA", "after": 0, "within": 30}}),
+        "a wait is no word a node that can't wait takes for a plain read"
+    );
+    assert_eq!(
+        told.status.code(),
+        Some(69),
+        "so a caller that waits again is told why and doesn't ask on and on"
+    );
+    let why = String::from_utf8_lossy(&told.stderr);
+    assert!(why.contains("can't wait"), "{why}");
+    assert!(
+        told.stdout.is_empty(),
+        "and nothing is printed that could read as a record"
+    );
+}

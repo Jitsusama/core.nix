@@ -8097,6 +8097,7 @@ impl<S: Store> Shared<S> {
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+            Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
 
@@ -14981,6 +14982,22 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         }
         if let Ok(Request::Turn { session }) = request {
             take_turn(&shared, &session, lines, writing).await;
+            return;
+        }
+        if let Ok(Request::SensedWithin {
+            cell,
+            after,
+            within,
+        }) = request
+        {
+            // A cell that waits says nothing more; anything it does
+            // send, or its hanging up, ends its wait.
+            tokio::select! {
+                sensed = shared.sensed_within(cell, after, within) => {
+                    let _ = write(&mut writing, &sensed).await;
+                }
+                _ = lines.next_line() => {}
+            }
             return;
         }
         if let Ok(Request::Carry { machine, reopens }) = request {

@@ -322,6 +322,21 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
+    /// As `Sensed`, held open: answered once a record of the cell's
+    /// own has moved after `after`, or with none once `within` seconds
+    /// pass; an asker that hangs up leaves the wait. An ask of its own
+    /// rather than a word more on `Sensed`, which a node that can't
+    /// wait would pass over and answer at once, as though it had
+    /// waited and nothing moved.
+    SensedWithin {
+        /// The cell's address.
+        cell: String,
+        /// The count the asker has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+        /// How long to wait for a record to move, in seconds.
+        within: u32,
+    },
     /// The whole state, then each change, for as long as the client stays.
     Watch {
         /// Which groups' messages to send, or none when not given; sessions
