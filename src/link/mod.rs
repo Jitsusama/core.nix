@@ -11051,10 +11051,24 @@ mod tests {
         let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
         says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
         let mut lines = BufReader::new(far_reading).lines();
-        // A Have at its most is 56 MiB through a small pipe, so it and
-        // the presences after it are each given longer than a line is
-        // elsewhere, two minutes, which only bounds how long a failure
-        // takes to say so: each is a matter of seconds in a dev build.
+        let (messages, living, long) = have_heard(&mut lines).await;
+        let told = presences_heard(&mut lines, told).await;
+        let said = crate::lines::said().into_iter().skip(before);
+        Opened {
+            messages,
+            living,
+            long,
+            told,
+            said: said.filter(|line| line.contains("left unnamed")).collect(),
+        }
+    }
+
+    /// The messages and the living sessions the next `Have` over
+    /// `lines` names, and how long its line is. A Have at its most is
+    /// 56 MiB through a small pipe, so it is given longer than a line
+    /// is elsewhere, two minutes, which only bounds how long a failure
+    /// takes to say so: it is a matter of seconds in a dev build.
+    async fn have_heard(lines: &mut FarLines) -> (Vec<String>, Vec<String>, usize) {
         let have = tokio::time::timeout(PATIENCE * 4, async {
             loop {
                 let line = lines.next_line().await.expect("the pipe reads");
@@ -11065,7 +11079,12 @@ mod tests {
             }
         })
         .await;
-        let (messages, living, long) = have.expect("skiff says its Have in time");
+        have.expect("skiff says its Have in time")
+    }
+
+    /// The sessions of the next `told` presences over `lines`, as they
+    /// come, given as long as a Have is ([`have_heard`]).
+    async fn presences_heard(lines: &mut FarLines, told: usize) -> Vec<String> {
         let presences = tokio::time::timeout(PATIENCE * 4, async {
             let mut sessions = Vec::new();
             while sessions.len() < told {
@@ -11078,14 +11097,7 @@ mod tests {
             sessions
         })
         .await;
-        let said = crate::lines::said().into_iter().skip(before);
-        Opened {
-            messages,
-            living,
-            long,
-            told: presences.expect("skiff says its sessions in time"),
-            said: said.filter(|line| line.contains("left unnamed")).collect(),
-        }
+        presences.expect("skiff says its sessions in time")
     }
 
     /// A message id stamped `at`, `long` bytes in all, with `tag` after
@@ -11218,13 +11230,15 @@ mod tests {
         );
 
         // The twenty minutes above hold the ten from far off, for the
-        // stall. Given the clock, they are held to the millisecond:
+        // stall. Given the clock, they are held to the millisecond,
+        // written out here and not read from the code they judge:
         // of three ids where two fit, the one stamped ten minutes
         // ahead is the newest, and the one a millisecond past it is
         // the oldest, and counted as ahead.
         let at = 1_700_000_000_000;
-        let on = format!("{}-on", at + store::NOTED_WITHIN);
-        let past = format!("{}-past", at + store::NOTED_WITHIN + 1);
+        let ten_minutes = 10 * 60_000;
+        let on = format!("{}-on", at + ten_minutes);
+        let past = format!("{}-past", at + ten_minutes + 1);
         let sent = format!("{at}-sent");
         let most = counted(on.len()) + counted(sent.len());
         let edge = vec![past, sent.clone(), on.clone()];
@@ -11359,7 +11373,7 @@ mod tests {
             opened.living.len()
         );
         assert!(
-            opened.told == [longer, longest.clone()],
+            opened.told == [longer.clone(), longest.clone()],
             "the two left are the first told, by their ids: {} told",
             opened.told.len()
         );
@@ -11375,10 +11389,15 @@ mod tests {
             "with how many it named and how many it left: {} bytes",
             said[0].len()
         );
-        let cut = format!("{} (cut from {} bytes)", &longest[..40], longest.len());
+        let cut = |id: &str| format!("{} (cut from {} bytes)", &id[..40], id.len());
         assert!(
-            said[0].contains(&cut) && said[0].len() < 1024,
+            said[0].contains(&cut(&longest)) && said[0].len() < 1024,
             "and the longest id among them, cut, in a line of no MiB: {} bytes",
+            said[0].len()
+        );
+        assert!(
+            said[0].contains(&cut(&longer)),
+            "and the first of them, from which on every one was left: {} bytes",
             said[0].len()
         );
     }
@@ -11410,6 +11429,83 @@ mod tests {
             said.len() == 1 && said[0].contains("left unnamed: 1,") && said[0].contains(&long),
             "and the log says the one left and how long its id is: {} lines",
             said.len()
+        );
+    }
+
+    // Shortest is by what an id could take in the line, which is what
+    // the most is counted in, and not by its bytes: an id of a quarter
+    // MiB of quotes is counted a MiB and a half. Beside eight plain
+    // ids counted a MiB each it is the one left, though it is the
+    // shortest in bytes; taken first for its bytes, it had left two
+    // of them out. The log names it as the longest of those left,
+    // and as where they begin.
+    #[tokio::test]
+    async fn a_have_takes_the_shortest_ids_by_what_each_could_take_in_its_line() {
+        let plain: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let quoted = format!("0-{}", "\"".repeat(MIB / 4));
+        let mut started = plain.clone();
+        started.push(quoted.clone());
+        let opened = opens_with(skiff_running(&started), 1).await;
+        assert!(
+            opened.living == plain,
+            "the eight counted a MiB each are named: {} named",
+            opened.living.len()
+        );
+        assert!(
+            opened.told == [quoted.clone()],
+            "and the one counted longer is left, and told first"
+        );
+        let said = opened.said;
+        let cut = format!("(cut from {} bytes)", quoted.len());
+        assert!(
+            said.len() == 1 && said[0].matches(&cut).count() == 2,
+            "which the log names as the first left and the longest of them: {} lines",
+            said.len()
+        );
+    }
+
+    // A worker tells an end it has yet to hear no more than 64 of its
+    // sessions, the first by their ids, so those its Have left
+    // unnamed may not be among them: here 66 short ids come before
+    // nine counted a MiB each, of which the last two don't fit. They
+    // keep their place until this end tells of them: as the other end
+    // says it is a lasting machine, which is told every session,
+    // their presences are the first to follow, ahead of the two short
+    // ones and the seven long ones that were named. The opening pass
+    // spent the place of every one left whether or not it told of it,
+    // so those the other end had ended were the last it heard of.
+    #[tokio::test]
+    async fn a_worker_tells_those_its_have_left_unnamed_first_when_it_tells_of_them() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let most = stubs::MOST_FROM;
+        let short: Vec<String> = (0..most + 2).map(|n| format!("0-t{n:03}")).collect();
+        let long: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let skiff = skiff_running(&[short.clone(), long.clone()].concat());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end(
+            (&skiff, "skiff"),
+            near,
+            (dir.path(), true),
+            places_in(dir.path()),
+        );
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let (_, living, _) = have_heard(&mut lines).await;
+        assert!(
+            living == [short.clone(), long[..7].to_vec()].concat(),
+            "the Have names all but the last two of the long ids: {} named",
+            living.len()
+        );
+        assert!(
+            presences_heard(&mut lines, most).await == short[..most],
+            "an end yet to be heard is told the first {most} by their ids"
+        );
+        let tern = facts::measure("tern", &facts::Sources::nowhere());
+        says(&mut far_writing, &[Frame::Machine(Box::new(tern))]).await;
+        assert!(
+            presences_heard(&mut lines, 2).await == long[7..],
+            "heard a lasting machine, it tells first of the two its Have left unnamed"
         );
     }
 
