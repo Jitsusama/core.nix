@@ -3813,6 +3813,12 @@ enum FoundSaid {
     /// Nothing, as while nothing of that name is there.
     #[default]
     Nothing,
+    /// That it speaks for this node's room.
+    Speaks,
+    /// That nobody keeps it.
+    Unkept,
+    /// That it can't be read, and why, but for the numbers in that.
+    Fault(String),
 }
 
 /// What the node's loop and every client share.
@@ -6071,7 +6077,10 @@ impl<S: Store> Shared<S> {
                     fault: Mutex::default(),
                 })
             }),
-            found_queue: Arc::default(),
+            found_queue: Arc::new(FoundQueue {
+                file: facts::Sources::here().found_queue,
+                said: Mutex::default(),
+            }),
             starts_apart,
             asks: Asks::default(),
             said,
@@ -7682,6 +7691,60 @@ impl<S: Store> Shared<S> {
         *said = kind;
     }
 
+    /// Says what the queue's record found in this node's data home
+    /// ([`facts::Sources::found`]) does, each time that changes: that it
+    /// speaks for its room, that nobody keeps it, why it can't be read,
+    /// but for that fault's numbers, and that it is gone. One found
+    /// silences the room's own login's for as long as anything of its
+    /// name is there, so a door that stopped, or a folder left at the
+    /// name, would show only as a room that says no runs in hand. A
+    /// node told of a record says nothing here, and nothing while none
+    /// was ever found.
+    fn say_found(&self) {
+        let Some(looked) = &self.found_queue.file else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        let read = self.sources().found().map(|found| room::told(found, now));
+        let does = match &read {
+            None => FoundSaid::Nothing,
+            Some(Ok(Some(_))) => FoundSaid::Speaks,
+            Some(Ok(None)) => FoundSaid::Unkept,
+            Some(Err(why)) => {
+                let lettered = why.chars().filter(|letter| !letter.is_ascii_digit());
+                FoundSaid::Fault(lettered.collect())
+            }
+        };
+        let mut said = self
+            .found_queue
+            .said
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *said == does {
+            return;
+        }
+        let at = looked.display();
+        match &read {
+            None => said!(
+                "the queue's record found in this node's data home is gone, so its own \
+                 login's speaks for its room again: {at}"
+            ),
+            Some(Ok(Some(_))) => said!(
+                "a queue's record found in its data home speaks for this node's room, and \
+                 its own login's is left unread while anything of that name is there: {at}"
+            ),
+            Some(Ok(None)) => said!(
+                "the queue's record found in this node's data home is one nobody keeps, so \
+                 its room takes none and says no runs in hand: {at}"
+            ),
+            Some(Err(why)) => said!(
+                "the queue's record found in this node's data home can't be read, so its \
+                 room takes none: {why}"
+            ),
+        }
+        *said = does;
+    }
+
     /// Where this machine's facts are measured from.
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
@@ -7689,6 +7752,7 @@ impl<S: Store> Shared<S> {
             taken: self.builds.kept.clone(),
             busy: self.counts_busy,
             told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
+            found_queue: self.found_queue.file.clone(),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -7798,7 +7862,8 @@ impl<S: Store> Shared<S> {
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
     /// wants it, says where the queue's record it is told of stops or
-    /// starts reading, tells its links of its carries, judges which tree and
+    /// starts reading and what one found in its data home does, tells its
+    /// links of its carries, judges which tree and
     /// files networks stand, lets go of machines made whose time is up
     /// and that no link reaches, and takes away the tokens it was fed that
     /// ran out, answering what it runs on.
@@ -7806,6 +7871,7 @@ impl<S: Store> Shared<S> {
         let here = self.measure();
         let power = self.keep_measured(&here);
         self.say_told_fault();
+        self.say_found();
         tell_hosted(&here);
         self.hand_over(&here);
         drop(self.judge_sessions_apart());

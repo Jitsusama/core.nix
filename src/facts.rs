@@ -538,17 +538,26 @@ impl Sources {
     /// Nothing is there where the name isn't, or sits below a plain
     /// file.
     fn kept_by_another(&self) -> Option<&Path> {
-        let found = || {
-            let found = self.found_queue.as_deref()?;
-            let absent = std::fs::symlink_metadata(found).is_err_and(|error| {
-                matches!(
-                    error.kind(),
-                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-                )
-            });
-            (!absent).then_some(found)
-        };
-        self.told_queue.as_deref().or_else(found)
+        self.told_queue.as_deref().or_else(|| self.found())
+    }
+
+    /// The queue's record found where this looks for one
+    /// ([`Sources::found_queue`]) that speaks for this machine's room:
+    /// none where its node is told of one, which wins, or where nothing
+    /// of that name is there.
+    #[must_use]
+    pub fn found(&self) -> Option<&Path> {
+        if self.told_queue.is_some() {
+            return None;
+        }
+        let found = self.found_queue.as_deref()?;
+        let absent = std::fs::symlink_metadata(found).is_err_and(|error| {
+            matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            )
+        });
+        (!absent).then_some(found)
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
