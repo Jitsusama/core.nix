@@ -2056,14 +2056,23 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
         now: jiff::Timestamp::now(),
     };
     let ran = mycelium::follow::follow(&given, &mut OwnNode(socket));
+    followed(ran, print_line)
+}
+
+/// Ends a run as [`follow`] did before: the shape the cases of how a
+/// run ends are written against, which as yet prints nothing of a run
+/// that stopped and passes on whatever stopped it as it is.
+fn followed(
+    ran: mycelium::follow::Ran,
+    mut print: impl FnMut(&mycelium::follow::Line) -> io::Result<()>,
+) -> io::Result<ExitCode> {
     if let Some(stopped) = ran.stopped {
         return Err(stopped);
     }
-    let lines = ran.lines;
-    for line in &lines {
-        print_line(line)?;
+    for line in &ran.lines {
+        print(line)?;
     }
-    let failed = lines.iter().any(mycelium::follow::Line::failed);
+    let failed = ran.lines.iter().any(mycelium::follow::Line::failed);
     Ok(if failed {
         ExitCode::FAILURE
     } else {
@@ -6941,8 +6950,8 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, ended_line, gone_before_joining, held_through, in_place,
-        is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
+        asked_wrongly_by, demand_given, ended_line, followed, gone_before_joining, held_through,
+        in_place, is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
         orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width, within,
         words_of, write_line,
     };
@@ -7624,6 +7633,24 @@ mod tests {
         assert!(
             !processes_here(false).is_unattended(),
             "without it the machine's processes are read as they are"
+        );
+    }
+
+    // A stop whose own error was a broken pipe, as a node hanging up
+    // part-way through an ask gives, was taken for the reader of the
+    // lines having left where it had: the run ended well and silent.
+    #[test]
+    fn a_stop_that_is_a_broken_pipe_is_not_its_reader_leaving() {
+        let (reader, gone) = io::pipe().expect("a pipe");
+        drop(reader);
+        let ran = mycelium::follow::Ran {
+            lines: Vec::new(),
+            stopped: Some(io::Error::from(io::ErrorKind::BrokenPipe)),
+        };
+        let stopped = followed(ran, |_| Ok(())).expect_err("a stop ends the run badly");
+        assert!(
+            !reader_left(&stopped, &gone),
+            "the node hung up, whoever reads the lines: {stopped}"
         );
     }
 

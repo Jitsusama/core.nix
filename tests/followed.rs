@@ -4,8 +4,9 @@
 //! it ends, so only this shows that a refusal ends it badly, that a
 //! machine's `taken` fact is read as its node writes it, that no node
 //! is asked where no record names a build, which build its node is
-//! started from, that a node which never answers holds no run, and
-//! that a run its node stops still prints what it did before.
+//! started from, that a node which never answers holds no run, that
+//! a run its node stops still prints what it did before, and that a
+//! run which failed ends badly though nobody reads its lines.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -270,6 +271,38 @@ fn what_a_run_did_before_its_node_went_unanswered_is_still_printed() {
         String::from_utf8_lossy(&unread.stderr)
     );
     assert!(!unread.stderr.is_empty(), "and why it stopped is said");
+}
+
+// A run that reached every kind but failed one ended well where the
+// reader of its lines had left: the line it couldn't print was taken
+// for an answer read as far as it was wanted.
+#[test]
+fn a_run_that_failed_a_kind_ends_badly_though_nobody_reads_its_lines() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    std::fs::create_dir_all(home.join("records")).expect("the records' folder");
+    std::fs::write(home.join("records/mycelium.json"), "{").expect("half a record");
+    let ran = follows(home);
+    let said = lines(&ran);
+    assert_eq!(
+        (ran.status.code(), said.len(), ran.stderr.is_empty()),
+        (Some(1), 2, true),
+        "half a record fails a run that reaches every kind: {said:?}"
+    );
+
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    let unread = follow(home)
+        .stdout(writer)
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .expect("mycelium runs");
+    assert_eq!(
+        unread.status.code(),
+        Some(1),
+        "a run that failed ends badly with its lines unread: {}",
+        String::from_utf8_lossy(&unread.stderr)
+    );
 }
 
 // The follower asked which build its own program is. A timer started

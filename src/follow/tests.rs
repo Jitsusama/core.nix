@@ -891,8 +891,13 @@ fn a_run_that_stops_leaves_what_it_did_with_each_kind_it_reached() {
     let rooms = Rooms::new();
     rooms.names(Kind::Harness, HARNESS);
     let mut node = Fake::answering([took(Kind::Harness, HARNESS, 0)]);
-    node.closes = Some(rooms.0.path().join("kept"));
+    let kept = rooms.0.path().join("kept");
+    node.closes = Some(kept.clone());
     let ran = follow(&rooms.given(0), &mut node);
+    // Opened again before anything is held to, so the temporary folder
+    // goes with the ask kept in it however the case ends.
+    let open = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+    std::fs::set_permissions(kept, open).expect("open to writing again");
     assert!(ran.stopped.is_some(), "an answer unkept stops it: {ran:?}");
     assert_eq!(
         did(&ran.lines),
