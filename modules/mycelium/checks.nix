@@ -3346,6 +3346,106 @@ onLinux {
         && !refused "changes/a/b/c/d/e/f/g/h"
       );
 
+  # What reads each host's changes is the machine's to say, in a shape the
+  # repositories built on core set, so the shape is held: a host names its
+  # programs and may name a credential and how often it is read, a round is
+  # never under a minute, and a host no unit could hold is refused, since a
+  # reader told of one would never be asked for it.
+  mycelium-changes-reader-takes-its-hosts =
+    holds "mycelium-changes-reader-takes-its-hosts"
+      "jitsusama.mycelium.readers.changes doesn't take a host naming its programs alone with no credential and a minute between reads, takes a round under a minute, a program by a relative path or a host no unit can hold, or its options changed their types."
+      (
+        let
+          program = pkgs.writeShellScript "forge-changes-1.0" "exit 2";
+          reading =
+            changes:
+            linux (
+              both
+              // {
+                readers.changes = changes;
+              }
+            );
+          told =
+            (reading {
+              hosts."git.example".programs = [ "${program}" ];
+              hosts.forge = {
+                programs = [
+                  "${program}"
+                  "/run/current-system/sw/bin/forge-advice"
+                ];
+                credential = "forge-token";
+                every = 300;
+              };
+            }).jitsusama.mycelium.readers.changes;
+          # Refused by the option's type, forced whole.
+          typeRefuses =
+            changes:
+            let
+              read = (reading changes).jitsusama.mycelium.readers.changes;
+            in
+            !(builtins.tryEval (builtins.deepSeq read read)).success;
+          # Refused by the assertion that names the host.
+          refusesHost =
+            name:
+            lib.any
+              (
+                check:
+                !check.assertion
+                && lib.hasPrefix "jitsusama.mycelium.readers.changes.hosts names a host no unit can hold: ${name}. " check.message
+              )
+              (reading {
+                hosts.${name}.programs = [ "${program}" ];
+              }).assertions;
+          # What each option's type says it is, which a repository built on
+          # core reads before setting one.
+          options =
+            ((bareNixos [ self.nixosModules.workstation ]).options.home-manager.users.type.getSubOptions [ ])
+            .jitsusama.mycelium.readers.changes;
+          host = options.hosts.type.getSubOptions [ ];
+        in
+        told.every == 60
+        &&
+          told.hosts."git.example" == {
+            programs = [ "${program}" ];
+            credential = null;
+            every = 60;
+          }
+        && told.hosts.forge.credential == "forge-token"
+        && told.hosts.forge.every == 300
+        && lib.length told.hosts.forge.programs == 2
+        && (reading { }).jitsusama.mycelium.readers.changes.hosts == { }
+        &&
+          lib.all (check: check.assertion)
+            (reading { hosts."git.example".programs = [ "${program}" ]; }).assertions
+        && typeRefuses { every = 59; }
+        && !typeRefuses { every = 60; }
+        && typeRefuses { hosts.forge.programs = [ "bin/forge-changes" ]; }
+        && typeRefuses {
+          hosts.forge = {
+            programs = [ ];
+            every = 0;
+          };
+        }
+        && typeRefuses {
+          hosts.forge = {
+            programs = [ ];
+            credential = "../forge";
+          };
+        }
+        && lib.all refusesHost [
+          "Git.example"
+          ".."
+          "-forge"
+          "forge:8443"
+        ]
+        && options.every.type.description == "integer between 60 and 86400 (both inclusive)"
+        && options.hosts.type.description == "attribute set of (submodule)"
+        && host.programs.type.description == "list of absolute path"
+        &&
+          host.credential.type.description == "null or string matching the pattern [A-Za-z0-9][A-Za-z0-9._-]*"
+        && host.every.type.description == "positive integer, meaning >0"
+      );
+
   # What a machine lends reaches its home realm's node from the store, as the
   # declaration does: an agent runs as the account, so a file in its config
   # folder could raise a machine's cap or send its requests elsewhere. Its
