@@ -361,7 +361,7 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
         let mut kept_listing = |groups: Value| {
             said["groups"] = groups;
             let asked = present.ask(&json!({"Presence": {"presence": said}}));
-            assert_eq!(asked, json!({"Ok": "Present"}));
+            assert!(asked.get("Ok").is_some(), "it is present: {asked}");
             let kept = held
                 .presences()
                 .into_iter()
@@ -415,7 +415,7 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
         assert!(kept.body.get("groups").is_none(), "it listed none");
         said["groups"] = json!([1, 2, 3, 4, 5, 6, 7, 8]);
         let asked = anew.ask(&json!({"Presence": {"presence": said}}));
-        assert_eq!(asked, json!({"Ok": "Present"}));
+        assert!(asked.get("Ok").is_some(), "it is present: {asked}");
     })
     .await
     .expect("the worker's run");
@@ -568,6 +568,75 @@ async fn a_watchs_first_state_holds_only_what_its_session_hears_and_asked_for() 
             first(Some("machine")),
             [parking, end],
             "narrowed to the machine's group, whose hold's end went elsewhere"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// Only the node's log said which of the groups a presence lists don't
+// count, and a fenced session can't read that, so it said to a group
+// it thought it had joined and heard nothing back, with no word why.
+// Its answer names each that doesn't count, as it listed it, and why,
+// so its harness can say so; one that lists none such is answered as
+// it always was.
+#[tokio::test]
+async fn a_presence_is_answered_with_the_groups_it_lists_that_dont_count() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let mut said = presence("01b3", "7WRKR3");
+        let mut answered = |groups: Value| {
+            said["groups"] = groups;
+            present.ask(&json!({"Presence": {"presence": said}}))
+        };
+        let long = format!("#{}", "x".repeat(200));
+        let cut: String = long.chars().take(40).collect();
+        let asked = answered(json!([
+            "#harness",
+            "#peer/p9r1ki",
+            7,
+            long,
+            "harness",
+            "#machine",
+            "#Harness",
+        ]));
+        assert_eq!(
+            asked,
+            json!({"Ok": {"Present": {"uncounted": [
+                {"group": "#peer/p9r1ki", "why": "a peer's own, which only its address reaches"},
+                {"group": "7", "why": "not a word"},
+                {"group": cut, "why": "longer than 128 bytes"},
+                {"group": "harness", "why": "of no shape the mesh reads"},
+            ]}}}),
+            "each that doesn't count, as it was listed, and why; the machine's \
+             and one listed twice are none of them"
+        );
+        // Past the first 64 that count, each is told so, by the name
+        // it was listed under; the answer names 64 and counts the rest.
+        let many: Vec<String> = (0..134).map(|n| format!("#Group{n}")).collect();
+        let asked = answered(json!(many));
+        let told = asked["Ok"]["Present"]["uncounted"]
+            .as_array()
+            .expect("those that don't count")
+            .clone();
+        assert_eq!(told.len(), 64, "the answer is bounded: {asked}");
+        assert_eq!(
+            told[0],
+            json!({"group": "#Group64", "why": "past the first 64"})
+        );
+        assert_eq!(told[63]["group"], json!("#Group127"));
+        assert_eq!(asked["Ok"]["Present"]["more"], json!(6), "{asked}");
+        assert_eq!(
+            answered(json!(["#harness", "#machine"])),
+            json!({"Ok": "Present"}),
+            "one whose groups all count is answered as before"
         );
     })
     .await
