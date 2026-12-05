@@ -6486,25 +6486,36 @@ node starts, so a change to it holds from the node's next start.
 The node is named the table's file as `mycelium node --senses FILE`.
 It gathers what the cells of its own machine sense, a cell being a
 session there that is busy or idle: one elsewhere is its own node's to
-gather, and one that ended or parked holds no sense. It gathers as
-presences change and at most once a second, and reads no source and
-holds no credential in doing so. The node runs on one thread, which a
-gathering holds only to copy the sessions that say a want and to keep
-what it gathered: their senses are read and judged, and their
-processes looked at, on a thread apart.
+gather, and one that ended or parked holds no sense. It gathers from
+the presences its store read as this machine's own, so a presence that
+says in its own words that it runs here, yet was read as another
+machine's, is no cell here. It gathers as presences change and at most
+once a second, and reads no source and holds no credential in doing
+so. The node runs on one thread, which a gathering holds only to keep
+what it gathered: the presences are read, their senses judged and
+their processes looked at on a thread apart. A gathering that stops
+there changes nothing held, says so, and is made again a second on.
 
 Each sense it reads is taken where its unit is open to its cell's
 fence and otherwise refused by its id, saying the unit isn't open to a
 cell so fenced. For that fence the node looks at its cells' processes
-at every gathering and keeps nothing of the look, so a presence saying
-another's session is never judged by a look made of that one. A cell
-is judged by the strictest of what the look shows of it, what the node
-kept of fences seen, and the fence its presence names, which can so
-only raise it. Where one of the three can't be told, the cell is
-judged as strictly fenced and a refusal says its fence can't be told:
-so it is for a cell the look leaves out, for every cell while two
-presences claim one session, and for every cell of a machine that
-can't say when a process started, as a Mac.
+at every gathering, once for them all, and the senses it judges are
+those of the very presences the look's claims were made from, so a
+presence saying another's session is never judged by a look made of
+that one. It is the look the node's record of fences seen is kept by:
+what it shows is raised into that record, as the node's own look every
+two seconds is, and the fence each process began in is remembered
+between looks. So it weighs a bubblewrap below a pi host only where
+the host's record names that session alone; a carry's own look weighs
+it always. A cell is judged by the strictest of what the look shows of
+it, what the node kept of fences seen, and the fence its presence
+names, which can so only raise it. Where one of the three can't be
+told, the cell is judged as strictly fenced and a refusal says its
+fence can't be told, and which of the three couldn't: so it is for a
+cell the look leaves out, for every cell while two presences claim one
+session, and for every cell of a machine that can't say when a process
+started, as a Mac. No look is made where no cell says a sense, nor
+where no unit is open, when every sense is refused saying so.
 
 The cover of what is taken is held under the kind `wanted`, a record a
 unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
