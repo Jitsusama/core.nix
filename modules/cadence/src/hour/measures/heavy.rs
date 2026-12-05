@@ -384,7 +384,8 @@ impl Record {
     fn of(text: &str, from: i64, to: i64) -> Self {
         let read: Vec<Line> = lines(text).map(|outcome| Line::of(&outcome)).collect();
         let strange = text.lines().any(|line| !line.trim().is_empty())
-            && matches!(read.last(), None | Some(Line::Not));
+            // REDMUT
+            && read.iter().all(|line| matches!(line, Line::Not));
         let torn = read
             .iter()
             .filter(|line| matches!(line, Line::Torn(ended) if *ended > from && *ended <= to))
