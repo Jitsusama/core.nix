@@ -574,6 +574,27 @@ in
         machine runs (docs/machines.md). None to build every system here.
       '';
     };
+    builtElsewhere = mkOption {
+      type = types.nullOr (types.nonEmptyListOf types.str);
+      default = null;
+      example = [
+        "/run/current-system/sw/bin/door-build"
+        "--door"
+        "door-room"
+      ];
+      description = ''
+        The command the follower runs, as its account, at heads it would
+        ask at, each given as NAME=COMMIT after its own arguments (main as
+        `self`). It brings into the store a system built elsewhere at those
+        heads and signed by one of `trustedBuilders`, and prints its store
+        path, or prints nothing while none is built there yet. Set, the
+        follower asks only for a system the command names and never has one
+        built here; a command that fails asks nothing at those heads, and
+        says why. The follower waits on it, so it is ended after fifteen
+        minutes, and a copy cut short is taken up at the next look. None to
+        have the follower's asks built as any other.
+      '';
+    };
     health = mkOption {
       type = types.listOf (types.nonEmptyListOf types.str);
       description = ''
@@ -659,6 +680,10 @@ in
       {
         assertion = cfg.follower == null || lib.elem cfg.follower cfg.askers;
         message = "jitsusama.update-to-main.follower has to be one of its askers.";
+      }
+      {
+        assertion = cfg.builtElsewhere == null || (cfg.follower != null && cfg.trustedBuilders != [ ]);
+        message = "jitsusama.update-to-main.builtElsewhere is the follower's, and its systems need a trustedBuilders key.";
       }
       {
         assertion = cfg.hosted == null || (cfg.signers.ssh == [ ] && cfg.signers.openpgp == [ ]);
@@ -800,6 +825,9 @@ in
           # Only when named, so a binary from before it never meets it.
           // lib.optionalAttrs (cfg.trustedBuilders != [ ]) {
             trusted_builders = cfg.trustedBuilders;
+          }
+          // lib.optionalAttrs (cfg.builtElsewhere != null) {
+            built_elsewhere = cfg.builtElsewhere;
           }
           // removeAttrs cfg.system [
             "tools"

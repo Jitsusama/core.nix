@@ -171,13 +171,15 @@ impl DeleteRest {
     /// lengthen it: Nix refusing a batch whole as come alive takes moments,
     /// and a rest timed from that would let the small garbage go back to
     /// back again. Gives the rest for little as it begins, which the guard
-    /// says once, as [`rest_begins`] has it.
+    /// says once, as [`rest_begins`] has it. A pass in which Nix ran no
+    /// delete judges nothing, whatever went meanwhile, so no rest for little
+    /// begins unsaid; the store's band between passes still ends one.
     pub fn after(&mut self, pass: PassDeletes) -> Option<RestBegun> {
+        let took = pass.last?;
         let was = self.unpaid;
         if pass.store == Some(pass.device) {
             self.unpaid = unpaid_after(was, pass.band, pass.listed);
         }
-        let took = pass.last?;
         let rest = delete_rest(took, self.unpaid);
         let until = pass.ended + rest;
         self.until = match (pass.listed, self.until) {

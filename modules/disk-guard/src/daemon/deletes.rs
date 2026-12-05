@@ -30,13 +30,17 @@ pub(super) struct Spacing {
     pub little: bool,
 }
 
-/// Whether a pass for an account's ask ends waiting, as an ask whose
-/// garbage its deletes' rest kept, and which took none, does however else
+/// Whether a pass for an account's ask is answered waiting, as an ask whose
+/// garbage its deletes' rest kept, and which took none, is however else
 /// it ended short of room, stopped or failed included: the asker reads any
-/// other end as its garbage taken. The pass goes on past what the rest
-/// keeps meanwhile, so a batch of a GiB or more behind it still goes.
+/// other end as its garbage taken. Not for a rest only for deletes that
+/// took too little nearly full, which the asker goes on past to its own
+/// files as this guard's reach does, since those are what the disk needs.
+/// The pass goes on past what the rest keeps meanwhile, so a batch of a
+/// GiB or more behind it still goes.
 pub(super) fn ends_waiting(end: &End, why: Why, deletes: Deletes, taken: &[String]) -> bool {
-    why == Why::Collect && deletes.rested && taken.is_empty() && !matches!(end, End::Reached)
+    let waits = deletes.rested && !deletes.little;
+    why == Why::Collect && waits && taken.is_empty() && !matches!(end, End::Reached)
 }
 
 impl Guard {
@@ -86,9 +90,12 @@ impl Guard {
 
     /// Keeps what a pass for `why` on the disk `device`, measured in `band`
     /// as it began, had its Nix deletes come to: the paths the system
-    /// refused, and those come alive, which no batch holds again until a
-    /// listing; and an `end` an ask would misread, as [`ends_waiting`] has
-    /// it. Then rests the deletes as [`crate::band::DeleteRest::after`]
+    /// refused, and those come alive, which are held out a while from the
+    /// pass's end and pay nothing in a batch until a listing. Answers what
+    /// an ask is told in place of the pass's `end`
+    /// when the asker would misread it, as [`ends_waiting`] has it, leaving
+    /// the end itself for the journal and the status: a failure's reason is
+    /// said nowhere else. Then rests the deletes as [`crate::band::DeleteRest::after`]
     /// judges what they took, the paths as the listing sizes them. Has the
     /// garbage looked at again once a pass kept some for that rest or for
     /// another writer, as the garbage's own rest allows, whatever kind of
@@ -100,20 +107,18 @@ impl Guard {
         tick: &Tick,
         (device, band, why): (u64, Band, Why),
         collected: Collected,
-        end: &mut End,
-    ) {
+        end: &End,
+    ) -> Option<End> {
         let Collected {
             deletes,
             taken,
             refused,
             revived,
         } = collected;
-        self.refused.extend(refused);
-        self.revived.extend(revived);
-        if ends_waiting(end, why, deletes, &taken) {
-            *end = End::Waiting;
-        }
         let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
+        self.refused.extend(refused);
+        self.held_alive(revived, ended);
+        let answer = ends_waiting(end, why, deletes, &taken).then_some(End::Waiting);
         let pass = PassDeletes {
             store: self.store().map(|(_, store)| store),
             device,
@@ -128,6 +133,7 @@ impl Guard {
             say!("{WARNING_LEVEL}{line}");
         }
         self.collect |= deletes.again();
+        answer
     }
 
     /// What the listing sized the `taken` paths at, or none when there are

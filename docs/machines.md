@@ -295,7 +295,12 @@ held change refuses the ask before main is read, no input may be named
 beside `self`, and a system whose boot is checked is built here. PATH is
 rooted only once nothing refuses it, so the asker keeps its own root
 until the ask answers. A key is taken out by dropping it from the option
-and switching.
+and switching. With `builtElsewhere` set, the follower asks this way by
+itself: at heads it would ask at, it runs that command as its account
+with each head as NAME=COMMIT, main as `self`, and asks for the system
+the command brought into the store and named, at main's commit. While
+the command names none, or fails, it asks nothing at those heads, so
+nothing is built here, and says why once.
 An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own

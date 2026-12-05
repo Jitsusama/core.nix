@@ -679,7 +679,7 @@ impl Guard {
             .after(images)
             .paced(Rc::clone(&pacer));
         let mut disk = if gentle { disk.patient() } else { disk };
-        let mut report = pass(
+        let report = pass(
             &mut disk,
             &mut reclaim,
             &candidates,
@@ -691,7 +691,7 @@ impl Guard {
         // Only these two fields, as what reclaims still holds the journal.
         no_pass_at_work(&mut self.passing, &self.beaten);
         let collected = reclaim.inner.take_collected();
-        self.after_deletes(tick, (device, measured, why), collected, &mut report.end);
+        let answer = self.after_deletes(tick, (device, measured, why), collected, &report.end);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
@@ -739,7 +739,7 @@ impl Guard {
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
         self.journal_replaced(here, &report, tick.wall);
-        report.end
+        answer.unwrap_or(report.end)
     }
 
     /// The pacer for a pass in `band` on the filesystem at `path`. Until

@@ -1,0 +1,25 @@
+# The checks of sense-reader, which checks.nix gathers with every other
+# folder's; its opening comment says what each kind of check proves.
+{
+  onLinux,
+  passesClippy,
+  pkgs,
+  ...
+}:
+# The reader is started by a systemd timer and builds only on Linux.
+onLinux {
+  # The reader's tests run as it builds, against a stand-in mycelium and
+  # stand-in programs: a host is read once for every realm wanting of it
+  # and each node handed only what its own cover holds; a later program
+  # reads what the earlier said and its fields are kept over theirs; a
+  # program that ended neither 0 nor 1, or ran past its time, says nothing
+  # and is stopped with all it started; a host is read no sooner than its
+  # seconds; its credential reaches its programs alone; and a node that
+  # doesn't answer is never read as wanting nothing.
+  sense-reader-reads-what-cells-sense = pkgs.callPackage ./package.nix { };
+
+  # clippy finds nothing in the reader, its tests included.
+  sense-reader-passes-clippy = passesClippy "sense-reader-passes-clippy" (
+    pkgs.callPackage ./package.nix { }
+  );
+}

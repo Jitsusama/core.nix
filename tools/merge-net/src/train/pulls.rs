@@ -314,6 +314,41 @@ pub fn drafted(branch: &str) -> Option<String> {
     pull.draft.then(|| refused_as_draft(&pull))
 }
 
+/// The repository and number of the open pull request `commit` is of:
+/// what a review round's findings are kept by (`earlier/critical.rs`).
+/// None when there is none; `Err` when GitHub can't say.
+pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, String> {
+    let slug = slug_of(&crate::git(&["remote", "get-url", "origin"])?);
+    let of_branch = if branch.is_empty() {
+        None
+    } else {
+        pull_of(&slug, branch)?
+    };
+    let at = crate::git(&["rev-parse", "HEAD"])?;
+    let pull = of_commit(of_branch, commit, &at, || pull_at(&slug, commit))?;
+    Ok(pull.map(|pull| (slug, pull.number)))
+}
+
+/// The pull request `commit` is of, from the one the tree's branch is,
+/// `of_branch`, and the one `heading` finds the commit to head. The
+/// branch's own counts when the commit is its head. Otherwise the tree
+/// is on another change's branch, or on none, and the one the commit
+/// heads counts: rounds -000082 and -000086 found `ready` asked of
+/// another change's head read the branch's findings. With neither, the
+/// branch's still counts for the commit the tree is `at`, as it must
+/// through a push GitHub doesn't show yet, and for no other commit.
+fn of_commit(
+    of_branch: Option<Pull>,
+    commit: &str,
+    at: &str,
+    heading: impl FnOnce() -> Asked,
+) -> Asked {
+    match of_branch {
+        Some(pull) if pull.head == commit => Ok(Some(pull)),
+        other => Ok(heading()?.or(other.filter(|_| at == commit))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -701,5 +736,59 @@ mod tests {
         );
         assert!(waits.is_empty(), "a rider that left kept its wait");
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_commits_pull_request_is_the_one_it_heads_before_the_branchs() {
+        let pull = |number: u64, head: &str| Pull {
+            number,
+            title: "Ours".to_owned(),
+            head: head.to_owned(),
+            branch: "ours".to_owned(),
+            draft: false,
+            author: None,
+        };
+        let number = |asked: Asked| asked.map(|pull| pull.map(|pull| pull.number));
+        assert_eq!(
+            number(of_commit(Some(pull(1, "abc")), "abc", "abc", || Err(
+                "asked".to_owned()
+            ))),
+            Ok(Some(1)),
+            "the branch's pull request at the commit wasn't taken, or GitHub was asked again"
+        );
+        assert_eq!(
+            number(of_commit(Some(pull(1, "old")), "abc", "abc", || Ok(Some(
+                pull(2, "abc")
+            )))),
+            Ok(Some(2)),
+            "a commit heading another pull request was read as the branch's"
+        );
+        assert_eq!(
+            number(of_commit(Some(pull(1, "old")), "abc", "abc", || Ok(None))),
+            Ok(Some(1)),
+            "a push GitHub doesn't show yet lost the branch's pull request"
+        );
+        assert_eq!(
+            number(of_commit(Some(pull(1, "old")), "abc", "old", || Ok(None))),
+            Ok(None),
+            "a commit the tree isn't at was read as the branch's pull request"
+        );
+        assert_eq!(
+            number(of_commit(None, "abc", "abc", || Ok(Some(pull(2, "abc"))))),
+            Ok(Some(2)),
+            "a tree on no branch didn't find the pull request its commit heads"
+        );
+        assert_eq!(
+            number(of_commit(None, "abc", "abc", || Ok(None))),
+            Ok(None),
+            "a commit of no pull request was given one"
+        );
+        assert_eq!(
+            number(of_commit(Some(pull(1, "old")), "abc", "abc", || Err(
+                "down".to_owned()
+            ))),
+            Err("down".to_owned()),
+            "GitHub failing to say what the commit heads read as the branch's pull request"
+        );
     }
 }

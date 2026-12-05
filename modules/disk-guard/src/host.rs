@@ -277,6 +277,9 @@ pub struct Reclaim<'a> {
     revived: Vec<String>,
     spacing: DeleteSpacing,
     deletes: Deletes,
+    /// How long the last delete that took something ran, which the rest
+    /// after the pass follows rather than a refusal after it.
+    took_last: Option<f64>,
     /// Whether the system daemon this asked kept the store's garbage for
     /// its rest or a writer, so a pass reaching for room waits with it.
     /// Apart from `deletes`, whose wait has this guard look again itself.
@@ -352,6 +355,7 @@ impl<'a> Reclaim<'a> {
             revived: Vec::new(),
             spacing: DeleteSpacing::default(),
             deletes: Deletes::default(),
+            took_last: None,
             system_waits: false,
             band: Band::Healthy,
             pacer: None,
@@ -500,15 +504,25 @@ impl<'a> Reclaim<'a> {
         let database = database.to_owned();
         let writing = move || spaced && crate::nix_database::database_written(&database);
         let deleting = self.waiting(move || garbage::delete(&nix, &roots, &free, gentle, writing));
-        if !matches!(
+        let ran = !matches!(
             deleting,
             Ok(Ok(garbage::Deleted { ran: false, .. })) | Err(Stopped)
-        ) {
-            self.deletes.last = Some(began.elapsed().as_secs_f64());
-        }
+        );
+        let before = self.taken.len();
         let gone = there.into_iter().filter(|path| !exists(path));
         self.taken.extend(gone);
+        if ran {
+            self.deletes.last = Some(began.elapsed().as_secs_f64());
+            if self.taken.len() > before {
+                self.took_last = self.deletes.last;
+            }
+        }
         let outcome = match deleting {
+            Ok(Ok(deleted)) if deleted.stale => {
+                self.refused.extend(deleted.refused);
+                self.revived.extend(deleted.alive);
+                Outcome::Failed(garbage::gave_up())
+            }
             Ok(Ok(deleted)) if deleted.put_off => {
                 self.refused.extend(deleted.refused);
                 self.revived.extend(deleted.alive);
@@ -533,8 +547,13 @@ impl<'a> Reclaim<'a> {
 
     /// What this pass's Nix deletes came to, its paths handed over.
     pub fn take_collected(&mut self) -> Collected {
+        let deletes = Deletes {
+            last: self.took_last.or(self.deletes.last),
+            little: self.deletes.rested && self.spacing.little,
+            ..self.deletes
+        };
         Collected {
-            deletes: self.deletes,
+            deletes,
             taken: std::mem::take(&mut self.taken),
             refused: std::mem::take(&mut self.refused),
             revived: std::mem::take(&mut self.revived),

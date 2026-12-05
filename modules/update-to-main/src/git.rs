@@ -7,10 +7,11 @@ use crate::config::{Config, Follow, Signers};
 use crate::hosted;
 use crate::run::{self, Failure};
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The ref main is kept at in root's copy.
 const MAIN: &str = "refs/heads/main";
@@ -212,20 +213,60 @@ pub fn retried<T>(
 
 /// Whether `newer` descends from `older`, so main wasn't rewritten or
 /// taken back past what the machine runs. An `older` root's copy hasn't
-/// got isn't in `newer`'s history, which it holds whole.
+/// got isn't in `newer`'s history, which it holds whole. Each answer is
+/// read from the first parents where they give one, as they do for a
+/// main that moves by merging onto itself, gone on or taken back; only
+/// what they don't settle walks the whole history, which a stop ends.
 pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> {
     if !has(repo, older) {
         return Ok(false);
     }
+    let onward = among_first_parents(repo, older, newer, 0)?;
+    if onward == Some(true) {
+        return Ok(true);
+    }
+    // A commit can't descend from one of its own first parents, history
+    // having no cycles; the parents start past `older` itself, so a
+    // `newer` named otherwise than `older` isn't taken as before it.
+    let back = among_first_parents(repo, newer, older, 1)?;
+    if back == Some(true) {
+        return Ok(false);
+    }
+    let why = if onward.is_some() && back.is_some() {
+        "neither is among the other's nearest first parents"
+    } else {
+        "their first parents couldn't be read"
+    };
+    eprintln!(
+        "{} and {} in {}: {why}, so the whole history \
+         between them is walked",
+        short(older),
+        short(newer),
+        repo.called
+    );
+    let began = Instant::now();
     // No commit graph is read: a hosted copy borrows a checkout's objects,
     // where its account could write a graph naming parents of its own, and
     // git trusts a graph's parents without reading the commits they name.
-    let status = git(repo)
-        .args(["-c", "core.commitGraph=false"])
-        .args(["merge-base", "--is-ancestor", older, newer])
-        .stderr(std::process::Stdio::null())
-        .status()
-        .map_err(|e| Failure::new(format!("checking {}'s history: {e}", repo.called)))?;
+    let mut walk = git(repo);
+    walk.args(["-c", "core.commitGraph=false"])
+        .args([
+            "merge-base",
+            "--is-ancestor",
+            "--end-of-options",
+            older,
+            newer,
+        ])
+        .stderr(std::process::Stdio::null());
+    let what = format!("checking {}'s history", repo.called);
+    let ((), status) = run::reading(walk, &what, |_| ((), run::Hearing::All))?;
+    eprintln!(
+        "walking {}'s history between {} and {} took {} s",
+        repo.called,
+        short(older),
+        short(newer),
+        began.elapsed().as_secs()
+    );
     match status.code() {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
@@ -235,6 +276,60 @@ pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> 
             short(older)
         ))),
     }
+}
+
+/// How many of a commit's first parents are read for another before the
+/// whole history is walked. It bounds what a miss costs: up to this many
+/// commits read each way, signed ones of about a kilobyte each, so twice
+/// this many at most, and then the walk.
+/// It is many times the longest gap seen between two switches, 1,721
+/// merges on 4 December, so an earlier main is found long before it.
+const FIRST_PARENTS: &str = "100000";
+
+/// Whether `older` is one of `newer`'s nearest first parents, past the
+/// first `past` of them, which a main that moves only by merging onto
+/// itself holds every earlier main as. Read from the commits themselves,
+/// as `descends` reads them, line by line, and ended at the first match,
+/// so a hit costs only the commits up to it. The whole walk can paint
+/// back through every commit a merge brought in, dates and all: millions,
+/// and gigabytes, once a repository's history is imported. A miss isn't
+/// an answer, only a sign the walk must say. A match is one whatever the
+/// read did after it, since each id it says was reached by reading real
+/// first parents; a read that failed before one says nothing either way,
+/// and is none.
+fn among_first_parents(
+    repo: &Repo,
+    older: &str,
+    newer: &str,
+    past: usize,
+) -> Result<Option<bool>, Failure> {
+    let mut read = git(repo);
+    read.args(["-c", "core.commitGraph=false"])
+        .args([
+            "rev-list",
+            "--first-parent",
+            "--max-count",
+            FIRST_PARENTS,
+            "--end-of-options",
+            newer,
+        ])
+        .stderr(std::process::Stdio::null());
+    let what = format!("reading {}'s first parents", repo.called);
+    let (found, status) = run::reading(read, &what, |said| {
+        let found = BufReader::new(said)
+            .lines()
+            .map_while(Result::ok)
+            .skip(past)
+            .any(|commit| commit == older);
+        // A read with no match has been read to its end already.
+        let heard = if found {
+            run::Hearing::Enough
+        } else {
+            run::Hearing::All
+        };
+        (found, heard)
+    })?;
+    Ok((found || status.success()).then_some(found))
 }
 
 /// The file at `path` in `commit`, or none when the commit hasn't one.

@@ -30,7 +30,10 @@ use crate::apart::{
 /// Whether nix-offload's record for a commit holds a changed-checks run that
 /// passed there and built what it named, against a base `on_main` says
 /// origin's main holds, so it named everything a merge onto main moves.
-/// A run that only named or only kept a base built nothing.
+/// A run that only named or only kept a base built nothing, and one for
+/// another system built none of this one's checks: a Mac's comparison
+/// keeps a run line too, and a record brought from one would read as
+/// the gate.
 pub fn built_there(record: &str, on_main: &dyn Fn(&str) -> bool) -> bool {
     record
         .lines()
@@ -42,11 +45,14 @@ pub fn built_there(record: &str, on_main: &dyn Fn(&str) -> bool) -> bool {
             let built = !words
                 .iter()
                 .any(|word| matches!(*word, "--name-only" | "--keep-base"));
-            let base = words
-                .iter()
-                .position(|word| *word == "--base")
-                .and_then(|at| words.get(at + 1));
-            built && base.is_none_or(|base| on_main(base))
+            let given = |flag: &str| {
+                words
+                    .iter()
+                    .position(|word| *word == flag)
+                    .and_then(|at| words.get(at + 1))
+            };
+            let ours = given("--system").is_none_or(|system| *system == crate::SYSTEM);
+            built && ours && given("--base").is_none_or(|base| on_main(base))
         })
 }
 
@@ -285,16 +291,26 @@ pub fn stands_apart(
     !names_gone && read(&base(file), &checked(file), &(main.text)(file), &head)
 }
 
-/// The commits nix-offload kept a passed record for in the last day,
-/// newest first.
+/// The commits a passed record was kept for in the last day, newest
+/// first: nix-offload's here, and those brought from another machine
+/// (`passes.rs`). Round 1 of #8139: a brought gate was read for its own
+/// commit but never listed, so a head rebased since couldn't find it as
+/// an earlier commit of the same change, as it finds one gated here.
 pub fn recent_records() -> Vec<String> {
-    let Some(folder) = record_of("") else {
-        return Vec::new();
-    };
+    let brought = passes::brought(&crate::state::State::from_env().root, "");
+    match record_of("") {
+        Some(own) => recent_in(&[own.as_path(), brought.as_path()]),
+        None => recent_in(&[brought.as_path()]),
+    }
+}
+
+/// The commits a record in any of `folders` was written for in the
+/// last day, newest first, each once.
+pub fn recent_in(folders: &[&Path]) -> Vec<String> {
     let day_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(24);
-    let mut kept: Vec<(std::time::SystemTime, String)> = fs::read_dir(folder)
-        .into_iter()
-        .flatten()
+    let mut kept: Vec<(std::time::SystemTime, String)> = folders
+        .iter()
+        .flat_map(|folder| fs::read_dir(folder).into_iter().flatten())
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let at = entry.metadata().ok()?.modified().ok()?;
@@ -303,7 +319,11 @@ pub fn recent_records() -> Vec<String> {
         })
         .collect();
     kept.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
-    kept.into_iter().map(|(_, name)| name).collect()
+    let mut seen = std::collections::HashSet::new();
+    kept.into_iter()
+        .map(|(_, name)| name)
+        .filter(|name| seen.insert(name.clone()))
+        .collect()
 }
 
 /// Where nix-offload's keeper keeps what passed, which only it may change,

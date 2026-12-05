@@ -165,7 +165,9 @@ filled them was runs that told nobody anything new.
   2026-11-06 one compiled a whole machine's closure there.
 - `changed-checks --build` builds every VM test a change moved, whole, and
   no gate asks for it: on 2026-11-06 one run for a change to the shell
-  alone held every VM builder for 66 minutes.
+  alone held every VM builder for 66 minutes. The one case for it is a
+  test `merge-net needs` names whole whose quarantined subtest fails every
+  time, which keeps a pass no other way (docs/testing.md).
 - A flake.lock bump of one input that moves no VM test, by `merge-net
   needs`, is gated by `changed-checks` alone, and so is one moving only
   inputs [`lock-after.txt`][6] names, whose VM tests the net runs after

@@ -906,6 +906,11 @@ ShellRoot {
         Sessions.resume("s-kept", "QEST-KEPT", "/tmp", told("s-kept"));
         Sessions.resume("s-gone", "QEST-GONE", root.state, told("s-gone"));
         Sessions.resume("s-gone", "QEST-NONE", "", told("s-none"));
+        // One whose id is no plain word names no session, though a file
+        // is there by that name (sessions-state.sh): it's never said in a
+        // shell's words, and starts afresh on its quest as one with no
+        // session file does.
+        Sessions.resume("s;worded", "QEST-WORDED", "/tmp", told("s-worded"));
         // A walk begun with nothing to count, as the harness begins one,
         // holds s-uncounted, its folder gone, so Reopen Them All's lists
         // below join a walk with no tally of their own, and their count
@@ -940,8 +945,14 @@ ShellRoot {
         // Disarmed again, since no window here is Slack's to put back, so
         // no later case inherits it.
         Sessions.puttingBack = null;
-        Sessions.reopenAll([{ id: "s-patient", cwd: "/tmp" }], told("s-patient"), id => null,
-            undefined, root.tally);
+        // One the list names by a flag's words goes ahead of it, which is
+        // left out of the walk and its count, since the walk would say it
+        // in a shell's words. One so named that another machine holds is
+        // joined and counted, since its entry's words say no id.
+        const farDashed = ["ssh", "-t", "lighthouse", "mycelium", "attach", "FARDSH"];
+        Sessions.reopenAll([{ id: "-dashed", cwd: "/tmp" }, { id: "s-patient", cwd: "/tmp" },
+            { id: "-far", cwd: "", machine: "lighthouse", address: "FARDSH", attach: farDashed }],
+            told("s-patient"), id => null, undefined, root.tally);
         patience.start();
     }
     // Saying what the walk still waits on, since s-unkept opened in a
@@ -978,8 +989,9 @@ ShellRoot {
         const kitties = Niri.spawns.map(command => inSessions(command))
             .filter(command => command.startsWith("sessions ") && !command.includes("attach r-far")
                 && !command.includes("attach --host") && !command.includes('attach "$1"'));
-        // Six reopened at once, and the three woken that no holder keeps.
-        if (kitties.length < 9 || unopened.length < 3 || !steered || !talked()
+        // Six reopened at once, the three woken that no holder keeps, and
+        // the one joined again whose id is no plain word.
+        if (kitties.length < 11 || unopened.length < 3 || !steered || !talked()
             || !kitties.some(one => one.endsWith(" pi --session s-orphan"))
             || root.unfiled === "" && !Niri.spawns.some(one => one.includes("QEST-NOFILE"))
             || !("FENCED" in root.asleep) && !Niri.spawns.some(one => one.includes("s-fenced"))
@@ -993,8 +1005,10 @@ ShellRoot {
         // the tally would count each list alone, "1 gone, 0 reopened"
         // (core.nix#6126's round 3); and left with the walk they join,
         // which counts nothing, it would tell none.
-        expect("lists given before the walk begins count as one walk, its own",
-            tallied.join("; ") === "1 gone, 2 reopened", tallied.join("; "));
+        // One named by no plain word is in no count, and one so named
+        // that another machine holds is.
+        expect("lists given before the walk begins count as one walk, less one unworded",
+            tallied.join("; ") === "1 gone, 3 reopened", tallied.join("; "));
         expect("one the daemon's boot kept nowhere comes back held, with no window",
             Niri.spawns.filter(one => one.includes(" pi --session s-unkept ")).length === 1
             && Niri.spawns.some(one => one.includes(" pi --session s-unkept ")
@@ -1090,7 +1104,15 @@ ShellRoot {
         expect("one held elsewhere joined again by its words, in its folder here",
             kitties.includes(`${kitty} /tmp ssh -t lighthouse mycelium attach s-far`),
             kitties.join("\n"));
-        expect("nine opened, none in the home folder nor a gone one", kitties.length === 9
+        expect("one whose id is no plain word started afresh on its quest, its file unread",
+            opened([`${kitty} /tmp env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-WORDED zsh -lic `, " pi"])
+            && !kitties.some(one => one.includes("s;worded")), kitties.join("\n"));
+        expect("one a list named by no plain word was never said to a shell",
+            !Niri.spawns.some(one => one.includes("-dashed")), Niri.spawns.join("\n"));
+        expect("one so named that another machine holds was joined by its own words",
+            kitties.filter(one => one.endsWith(" mycelium attach FARDSH")).length === 1,
+            kitties.join("\n"));
+        expect("eleven opened, none in the home folder nor a gone one", kitties.length === 11
             && !kitties.some(one => one.includes(`--directory ${Quickshell.env("HOME")} `)
                 || one.includes("given-back") || one.includes("QEST-NONE")),
             kitties.join("\n"));

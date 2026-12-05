@@ -3,6 +3,7 @@
 //! store's floor.
 
 use super::hearing::spoken_for;
+use super::revived::batch_name;
 use super::{GARBAGE, Guard, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -466,12 +467,13 @@ impl Guard {
 
     /// The listing's batches, with the files running programs hold known
     /// only by Nix's hard link to them, which only a walk of a batch's
-    /// paths can place, so it's left for the delete of each.
+    /// paths can place, so it's left for the delete of each; and whether
+    /// the last is the batch of what Nix called alive.
     pub(super) fn batches_and_links(
         &self,
         listing: &Listing,
         now: f64,
-    ) -> (Vec<Batch>, BTreeSet<crate::held::File>) {
+    ) -> (Vec<Batch>, BTreeSet<crate::held::File>, bool) {
         let Some((garbage, _)) = self.store() else {
             return Default::default();
         };
@@ -482,11 +484,9 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        // What came alive holds back what it refers to as a root does, as
-        // Nix would refuse that too.
-        roots.extend(self.revived.iter().cloned());
+        roots.extend(self.alive_held(now).cloned());
         let held = listing.held_back(&roots);
-        let batches = listing.batches(
+        let mut batches = listing.batches(
             |dead| {
                 !held.contains(dead.path.as_str())
                     && !self.refused.contains(&dead.path)
@@ -499,7 +499,8 @@ impl Guard {
             garbage.budget.of(space.total),
             MOST_PER_BATCH,
         );
-        (batches, running.links)
+        let alive = self.alive_goes_last(listing, &mut batches);
+        (batches, running.links, alive)
     }
 
     /// What Nix's garbage offers: the listing's batches in the policy's
@@ -533,13 +534,14 @@ impl Guard {
         if self.stale_listing {
             return vec![self.gc_offer(tick, device)];
         }
-        let (batches, links) = self.batches_and_links(listing, tick.wall);
+        let (batches, links, alive) = self.batches_and_links(listing, tick.wall);
+        let last = batches.len().checked_sub(1).filter(|_| alive);
         batches
             .into_iter()
             .enumerate()
             .map(|(order, batch)| Offer {
                 candidate: candidate(
-                    named(store, &format!("{GARBAGE}-{order}")),
+                    named(store, &batch_name(order, last)),
                     Class::Garbage {
                         kept: batch.kept,
                         order: u16::try_from(order).unwrap_or(u16::MAX),
