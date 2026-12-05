@@ -966,7 +966,12 @@ Three seams shape a link:
   that drops does, for a line put back. As it lets go a machine it
   made, no link comes for what waited, so that goes with the
   machine, named in this node's log, and a machine made under that
-  name after takes none of it up. What is kept is in the node's
+  name after takes none of it up. Where one was made under that
+  name already and stands, what waited through the link the node
+  ends as it lets the old one go still goes with it, and what its
+  links left before stays for its time, kept by the name alone, so
+  the newer machine's link may take that up. What is kept is in the
+  node's
   memory, as the line
   that names it says: a home node that stops keeps none of it, so
   the worker says again over the next link only what it sent in the

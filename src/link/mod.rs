@@ -6629,20 +6629,28 @@ fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
 
 /// Lets go, and says, all that is kept for `machine` of what waited
 /// as its links ended, as the node that made the machine lets it go:
-/// it has left the realm, so no link of its comes to take any up,
-/// and one made under its name after is another machine, whose
-/// sessions never said these. The machine's watch finds none left at
-/// each one's time and says nothing more of them.
-pub(crate) fn let_go_with_its_machine(store: &impl Store, machine: &str) {
+/// no link of its comes to take any up, and one made under its name
+/// is another machine, whose sessions never said these. It `left`
+/// the realm, or one made under its name since stands in it, which
+/// the line says. The machine's watch finds none left at each one's
+/// time and says nothing more of them.
+pub(crate) fn let_go_with_its_machine(store: &impl Store, machine: &str, left: bool) {
     let gone = store.take_waited(machine, None);
     if gone.is_empty() {
         return;
     }
-    let ids: Vec<String> = gone.iter().map(|(_, id, _)| cut(id)).collect();
+    let ids: Vec<String> = gone.iter().map(|(_, id, _)| id_said(id)).collect();
+    let why = if left {
+        format!("{machine} has left the realm, let go by this node, which made it")
+    } else {
+        format!(
+            "the {machine} that said them is let go by this node, which made it and \
+             another of its name since"
+        )
+    };
     said!(
         "{} of {machine}'s messages waited for a presence as its link ended, and \
-         {machine} has left the realm, let go by this node, which made it, so they \
-         aren't taken: {}",
+         {why}, so they aren't taken: {}",
         ids.len(),
         ids.join(", ")
     );

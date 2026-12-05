@@ -2543,6 +2543,10 @@ fn redial_waits(wait: Duration, stood: Duration, up: bool, ever: bool) -> (Durat
 /// provider's words, as [`Keeping`] keeps it.
 type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
 
+/// Says a made machine left at a time, ending its link by the second
+/// it is handed, as [`Keeping`] keeps it.
+type SaysLeft = Box<dyn FnOnce(jiff::Timestamp, &mut dyn FnMut()) + Send>;
+
 /// Where a machine made from an offer is kept: the book of what was made
 /// and let go, its leaving from the realm's machines once let go, and
 /// its booking, taken away then, so no start is held to a machine that
@@ -2550,8 +2554,9 @@ type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
 struct Keeping {
     book: Book,
     /// Says, whole, that the machine left at the time given, unless a
-    /// make of its name was booked since.
-    leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    /// make of its name was booked since, ending its link by what it
+    /// is handed as it does ([`Shared::leaves`]).
+    leaves: SaysLeft,
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
@@ -2729,9 +2734,12 @@ async fn keep_made(
     // A room's link keeps it past its handover ([`keep_linked`]), so it is
     // let go here once nothing has run there a while.
     let emptied = demand::emptied(used);
+    // Kept past the choice below, so its link is ended by the leaving
+    // and nowhere before it.
+    let mut linked = Box::pin(linked);
     // A link lets its machine go itself once its work has handed over.
     let (release, gone) = tokio::select! {
-        linked = linked => match linked {
+        linked = &mut linked => match linked {
             Linked::HandedOver => (None, false),
             Linked::Gone(said) => (Some(format!("its provider says it is gone ({said})")), true),
             Linked::Stopped(said) => {
@@ -2741,7 +2749,10 @@ async fn keep_made(
                 let by = refused::stopped_by(&said).to_owned();
                 return unlinked(&made, &why, Box::new(move |at| stops(at, &by)), unbook);
             }
-            Linked::Unnamed => return unlinked(&made, "nothing names it now", leaves, unbook),
+            Linked::Unnamed => {
+                let leaves = Box::new(move |at: jiff::Timestamp| leaves(at, &mut || ()));
+                return unlinked(&made, "nothing names it now", leaves, unbook);
+            }
         },
         () = unwanted.notified() => {
             (Some("nothing started on it once it was made".to_owned()), false)
@@ -2753,8 +2764,11 @@ async fn keep_made(
     };
     // A make of the same name since stands, so its sessions and its
     // record are its own: the leaving is said whole under the bookings'
-    // lock, where no such make can be booked meanwhile.
-    leaves(jiff::Timestamp::now());
+    // lock, where no such make can be booked meanwhile. Its link, where
+    // it stands yet, is dropped by the leaving, which tells what that
+    // kept of what waited from what was kept before.
+    let mut link = Some(linked);
+    leaves(jiff::Timestamp::now(), &mut || drop(link.take()));
     unbook();
     let why = match release {
         None => "its work handed over".to_owned(),
@@ -14133,8 +14147,8 @@ impl<S: Store> Shared<S> {
         let (stopping, stopped) = (self.clone(), made.clone());
         Keeping {
             book: self.book.clone(),
-            leaves: Box::new(move |at| {
-                leaving.leaves(&left, at);
+            leaves: Box::new(move |at, ends| {
+                leaving.leaves(&left, at, ends);
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
@@ -14196,12 +14210,21 @@ impl<S: Store> Shared<S> {
     /// left and let go of its sessions. Said whole under the bookings'
     /// lock, so a make booked meanwhile ([`Shared::book_for`]) forgets it
     /// after rather than finding its record stamped. The store's claim is
-    /// only tried, so nothing here waits under the lock. What waited as
-    /// its links ended goes with it, and is said
-    /// ([`link::let_go_with_its_machine`]): its link was dropped just
-    /// before, or left, either of which kept what waited for a next link
-    /// that a machine let go never makes.
-    fn leaves(&self, made: &Made, at: jiff::Timestamp) -> bool {
+    /// only tried, so nothing here waits under the lock.
+    ///
+    /// What waited as its links ended goes with it, and is said
+    /// ([`link::let_go_with_its_machine`]), since a machine let go
+    /// makes no next link to take it up. `ends` ends the link it has
+    /// yet, whose drop keeps what waited through it, and it is ended
+    /// here, with nothing awaited from what was kept before to the
+    /// letting go, so what the drop kept is told from the rest: where
+    /// a newer make stands, that alone goes, since it is the old
+    /// make's for sure. What links that left kept before is kept by
+    /// the machine's name alone, and may be the newer one's, so it
+    /// stays for its time.
+    fn leaves(&self, made: &Made, at: jiff::Timestamp, ends: &mut dyn FnMut()) -> bool {
+        let before = self.store.take_waited(&made.machine, None);
+        ends();
         let inner = self.lock();
         let ours = inner
             .booked
@@ -14209,7 +14232,11 @@ impl<S: Store> Shared<S> {
             .is_none_or(|(place, _)| *place == made.place);
         if ours {
             store::left(&self.store, &made.machine, at);
-            link::let_go_with_its_machine(&self.store, &made.machine);
+            self.store.keep_waited(&made.machine, before);
+            link::let_go_with_its_machine(&self.store, &made.machine, true);
+        } else {
+            link::let_go_with_its_machine(&self.store, &made.machine, false);
+            self.store.keep_waited(&made.machine, before);
         }
         drop(inner);
         ours
@@ -38326,7 +38353,10 @@ exec sleep 30 >/dev/null 2>&1
         let at = jiff::Timestamp::now();
         shared.book_for(&old);
         describes(&shared);
-        assert!(shared.leaves(&old, at), "alone, a make's end leaves");
+        assert!(
+            shared.leaves(&old, at, &mut || ()),
+            "alone, a make's end leaves"
+        );
         assert_eq!(
             shared.store.left_at("tern"),
             Some(at),
@@ -38346,7 +38376,7 @@ exec sleep 30 >/dev/null 2>&1
             "made again, tern hasn't left"
         );
         assert!(
-            !shared.leaves(&old, at),
+            !shared.leaves(&old, at, &mut || ()),
             "the old make's end, once a newer one is booked, leaves nothing"
         );
         assert_eq!(
@@ -38359,7 +38389,10 @@ exec sleep 30 >/dev/null 2>&1
             None,
             "nor is its record stamped with the old one's leaving"
         );
-        assert!(shared.leaves(&new, at), "the new make's own end leaves");
+        assert!(
+            shared.leaves(&new, at, &mut || ()),
+            "the new make's own end leaves"
+        );
     }
 
     pub(super) fn made_by(provider: &str, machine: &str, until: jiff::Timestamp) -> Made {
