@@ -534,7 +534,8 @@ pub fn heavy(
             "its record ends on a line that doesn't read as the queue's, so none is judged".into(),
         );
     }
-    let unsure = record.torn > 0 && this.is_empty();
+    // REDMUT
+    let unsure = record.torn > 1 && this.is_empty();
     if record.torn > 0 {
         let so = if unsure {
             " and none else counted, so none is judged"
