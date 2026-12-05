@@ -64,7 +64,7 @@ pub mod share_pace;
 mod started;
 pub mod starts;
 pub mod steers;
-mod stubs;
+pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
 mod usable;
@@ -2522,16 +2522,23 @@ impl HeldBack {
 /// to say, and that the log was told of. The other end says a presence
 /// again at each change of its session, so a refusal that stands would
 /// otherwise be said at every change; each is said once, until its
-/// presence is kept or the other end says it ended.
+/// presence is kept or the other end says it ended. A stub that waits
+/// behind the word of the machine it names ([`store::waits_behind`]) is
+/// never said: a node tells a machine of each session living through
+/// its other links, whether or not that session's machine links this
+/// one itself, so nothing is wrong. One that waited and is then refused
+/// outright, its session come to be held under a third machine, is said
+/// as any other is.
 #[derive(Default)]
 struct Refusals(HashSet<String>);
 
 impl Refusals {
     /// Whether `put`, of `session`'s presence, is one to tell the log of:
-    /// any refusal but one as not the other end's to say, which is told
-    /// only the first time.
+    /// any refusal but a stub's that waits, which never is, and one as
+    /// not the other end's to say, which is told only the first time.
     fn first(&mut self, session: &str, put: &io::Result<()>) -> bool {
         match put {
+            Err(error) if store::waits_behind(error) => false,
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
                 self.0.insert(session.to_owned())
             }
@@ -3354,7 +3361,11 @@ impl<S: Store> End<S> {
     /// Whether a session the worker holds a presence for now answers to
     /// `from`, and whether one standing elsewhere does. A sender is named
     /// by an address its presence lists, as the mesh writes it, or by
-    /// its id.
+    /// its id. A stub another node told of a session as living on the
+    /// worker's machine is neither ([`stub_naming`]): a worker's words
+    /// come ahead of its presences as a link opens, so one signed with
+    /// that session's name waits for the worker's own word of it, which
+    /// takes the stub's place.
     fn speaks_as(&self, from: &str, presences: &[store::Presence]) -> (bool, bool) {
         let (mut its_own, mut taken) = (false, false);
         for presence in presences {
@@ -3363,7 +3374,7 @@ impl<S: Store> End<S> {
             }
             if presence.elsewhere.as_deref() == Some(self.other.as_str()) {
                 its_own = true;
-            } else if stands(presence) {
+            } else if stands(presence) && !stub_naming(presence, &self.other) {
                 taken = true;
             }
         }
@@ -3567,12 +3578,13 @@ impl<S: Store> End<S> {
     /// The names one that waits is judged by, by `presences`
     /// ([`Named`]). Gathered once a reading, so judging what waits
     /// costs a lookup or two each rather than every presence's names
-    /// each.
+    /// each. A stub of a session on the worker's machine gives none
+    /// ([`stub_naming`]), as in [`Self::speaks_as`].
     fn named(&self, presences: &[store::Presence]) -> Named {
         let mut named = Named::default();
         for presence in presences {
             let its = presence.elsewhere.as_deref() == Some(self.other.as_str());
-            if !its && !stands(presence) {
+            if !its && (!stands(presence) || stub_naming(presence, &self.other)) {
                 continue;
             }
             let answers = (names(&presence.session, &presence.body).into_iter())
@@ -3607,6 +3619,11 @@ impl<S: Store> End<S> {
     /// back until it ends here, and an idle one says it only once, so
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
+    /// A stub another node told of that very session as living on the
+    /// worker's machine ([`stub_naming`]) is that node's word of it, no
+    /// other session, so it takes no name either: the store keeps the
+    /// worker's own word in the stub's place
+    /// ([`store::Store::put_presence`]).
     /// It is judged by `standing`, the presences the store holds, and
     /// `carried`, whether this node carried a session to it, and can't
     /// be where `carried` can't say.
@@ -3627,6 +3644,9 @@ impl<S: Store> End<S> {
                 && presence.elsewhere.is_none()
                 && carried(session)?
             {
+                continue;
+            }
+            if presence.session == session && stub_naming(presence, &self.other) {
                 continue;
             }
             for name in names(&presence.session, &presence.body) {
@@ -4660,7 +4680,8 @@ impl<S: Store> End<S> {
     /// refuses it for a session another record stands for: this
     /// machine's own, carried there while it still lives here, or a third
     /// machine's, carried from there before that machine's word of its
-    /// end came. Either goes once its record does, and the other end
+    /// end came, or said by that machine itself where the other end's is
+    /// a stub of it. Each goes once its record does, and the other end
     /// won't say it again unless it changes, so dropping it would leave
     /// the session unseen here.
     fn keep_presence(
@@ -4710,6 +4731,7 @@ impl<S: Store> End<S> {
         leases: Option<Vec<Value>>,
         named: Option<(String, Value, Vec<String>)>,
     ) {
+        let stub = kept.get(stubs::RELAYED_FROM).is_some();
         match self.keep_presence(&session, kept, leases.clone()) {
             Ok(()) => {
                 if let Some((why, whole, taken)) = named {
@@ -4718,6 +4740,12 @@ impl<S: Store> End<S> {
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                // A stub that waited was never said, so one refused
+                // outright since is, once, as it would have been.
+                let put = Err(error);
+                if stub && self.refusals.first(&session, &put) {
+                    self.kept(&session, put);
+                }
                 if let Some((_, whole, _)) = named {
                     self.unkept.insert(session, (whole, leases));
                 }
@@ -6492,6 +6520,20 @@ fn woken_here(presence: &store::Presence) -> bool {
             store::folders::boot_id().as_deref(),
             store::folders::boot_began(),
         )
+}
+
+/// Whether `presence` is a stub another node told of a session as
+/// living on `machine`: held under that node, as the store reads a stub
+/// a machine's own word may take the place of
+/// ([`store::Store::put_presence`]), and naming `machine`. A session
+/// of this machine's own that says the field is no stub.
+fn stub_naming(presence: &store::Presence, machine: &str) -> bool {
+    presence.elsewhere.is_some()
+        && presence
+            .body
+            .get(stubs::RELAYED_FROM)
+            .and_then(Value::as_str)
+            == Some(machine)
 }
 
 /// A session's presence `body` as it goes over a link: what it says of
@@ -10947,6 +10989,334 @@ mod tests {
         assert!(
             refusals.first("moved", &denied()),
             "told again once it was kept or ended"
+        );
+    }
+
+    /// What kestrel tells skiff of `session`, living on tern through
+    /// another of kestrel's links: a stub, which holds no lease and
+    /// says so.
+    fn stub_of_terns(session: &str) -> Frame {
+        Frame::Presence {
+            session: session.to_owned(),
+            body: json!({
+                "session": session, "addresses": [], "groups": [], "relayedFrom": "tern",
+            }),
+            leases: Some(Vec::new()),
+            held: None,
+            started_by: None,
+        }
+    }
+
+    /// What `machine` says as its link with skiff opens, then `said`.
+    fn opens_saying(machine: &str, said: Vec<Frame>) -> Vec<Frame> {
+        opening(machine).into_iter().chain(said).collect()
+    }
+
+    // A home tells a room of each session living through its other links,
+    // and a sibling room that links this one says its own first. Each such
+    // stub was refused in the log as not home's to say, once a session at
+    // every link open: 2,628 lines on one room, of nothing wrong. A node
+    // keeps its records in folders, so the refusal those give is the one
+    // that must be told apart, as well as the one the tests' store gives.
+    #[test]
+    fn a_stub_behind_its_machines_own_word_is_told_to_no_log() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folders =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        stub_behind_its_machines_word_is_unsaid(&folders);
+        stub_behind_its_machines_word_is_unsaid(&Memory::default());
+    }
+
+    /// Keeps tern's own word of its session in `skiff`, then puts
+    /// kestrel's stubs of it, and checks which refusal a link says.
+    fn stub_behind_its_machines_word_is_unsaid(skiff: &impl Store) {
+        skiff
+            .put_presence("tern01", "tern", &json!({"session": "tern01"}))
+            .expect("tern's own word is kept");
+        let stub = |relayed: &str| json!({"session": "tern01", "addresses": [], "groups": [], "relayedFrom": relayed});
+        let denied = |put: &io::Result<()>| {
+            put.as_ref()
+                .is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied)
+        };
+        let behind = skiff.put_presence("tern01", "kestrel", &stub("tern"));
+        assert!(
+            denied(&behind),
+            "it isn't kept, and is held to put again: {behind:?}"
+        );
+        let mut refusals = Refusals::default();
+        assert!(
+            !refusals.first("tern01", &behind),
+            "nothing is wrong, so nothing is said: {behind:?}"
+        );
+        let anothers = skiff.put_presence("tern01", "kestrel", &stub("osprey"));
+        assert!(
+            denied(&anothers),
+            "a stub naming another machine took tern's session: {anothers:?}"
+        );
+        assert!(
+            refusals.first("tern01", &anothers),
+            "a stub naming another machine than the one that speaks for it is said"
+        );
+    }
+
+    // A stub that waited was never said, and a refusal is said only as a
+    // presence first comes. One refused outright since, its session's
+    // record come to be one no stub waits behind, must be said then.
+    #[tokio::test]
+    async fn a_stub_that_waited_and_is_then_refused_outright_is_said_once() {
+        let skiff = Memory::default();
+        skiff
+            .put_presence("tern01", "tern", &json!({"session": "tern01"}))
+            .expect("tern's own word is kept");
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let said = opens_saying("kestrel", vec![stub_of_terns("tern01"), present("kest01")]);
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        let refused = "refused tern01 from kestrel";
+        assert_eq!(
+            said_times(refused),
+            0,
+            "the stub waits behind tern's own word, with nothing wrong: {:?}",
+            crate::lines::said()
+        );
+
+        // tern comes to tell of the session as another machine's, so
+        // kestrel's stub of it as tern's waits behind no word of tern's.
+        let relayed = json!({
+            "session": "tern01", "addresses": [], "groups": [], "relayedFrom": "osprey",
+        });
+        skiff
+            .put_presence("tern01", "tern", &relayed)
+            .expect("tern's word of it now");
+        let said = said_holding(refused).await;
+        assert!(said.contains("kestrel"), "the log says whose it is: {said}");
+        says(&mut far_writing, &[present("kest02")]).await;
+        until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
+        assert_eq!(said_times(refused), 1, "and says it once");
+    }
+
+    // Held back behind tern's own word, kestrel's stub of tern's session
+    // is the one way left to it once tern's word is let go: it lands
+    // then, and nothing was said of its wait.
+    #[tokio::test]
+    async fn a_stub_held_behind_its_machines_own_word_lands_once_that_word_is_let_go() {
+        let skiff = Memory::default();
+        let own = json!({"session": "tern01", "title": "tern's own"});
+        skiff
+            .put_presence("tern01", "tern", &own)
+            .expect("tern's own word is kept");
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let said = opens_saying("kestrel", vec![stub_of_terns("tern01"), present("kest01")]);
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        assert!(
+            lives_on(&skiff, "tern01", "tern"),
+            "tern's own word stands while it is held"
+        );
+
+        // Out of reach, tern's word still stands, and the stub waits.
+        skiff
+            .mark_unreachable("tern01", "tern", 1_000, None)
+            .expect("marked out of reach");
+        says(&mut far_writing, &[present("kest02")]).await;
+        until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
+        assert!(
+            lives_on(&skiff, "tern01", "tern"),
+            "a stub took the place of a word out of reach"
+        );
+
+        skiff
+            .remove_presence("tern01", "tern")
+            .expect("tern's word is let go");
+        until(&skiff, |store| lives_on(store, "tern01", "kestrel")).await;
+        assert_eq!(
+            said_times("refused"),
+            0,
+            "a stub that waits, and holds no lease and says so, is refused nothing: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Two rooms that link each other are each a worker to the other, and
+    // a worker may speak for no name a session living elsewhere answers
+    // to. Home's stub of a room's session answers to that session's id
+    // and address, so the room's own word of it was dropped as taken.
+    #[tokio::test]
+    async fn a_worker_speaks_for_its_session_over_a_stub_that_names_its_machine() {
+        let skiff = Memory::default();
+        let stub = |session: &str, address: &str, relayed: &str| {
+            json!({
+                "session": session, "addresses": [address], "groups": [],
+                "relayedFrom": relayed,
+            })
+        };
+        skiff
+            .put_presence("wren01", "kestrel", &stub("wren01", "W1W1W1", "wren"))
+            .expect("kestrel's stub of wren's session is kept");
+        skiff
+            .put_presence("wren02", "kestrel", &stub("wren02", "W2W2W2", "osprey"))
+            .expect("kestrel's stub of osprey's session is kept");
+        // Another session a stub says is wren's, whose address a session
+        // of another id says, and one of skiff's own that says the
+        // field of itself, which makes it no stub.
+        skiff
+            .put_presence("wren04", "kestrel", &stub("wren04", "W4W4W4", "wren"))
+            .expect("kestrel's stub of another of wren's sessions is kept");
+        skiff.start_here("wren03", stub("wren03", "W3W3W3", "wren"), true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let own = |session: &str, address: &str| Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": [address], "groups": []}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let said = vec![
+            own("wren02", "W2W2W2"),
+            own("wren03", "W3W3W3"),
+            own("wren05", "W4W4W4"),
+            own("wren01", "W1W1W1"),
+            own("zz-marker", "ZZZZZZ"),
+        ];
+        says(&mut far_writing, &opens_saying("wren", said)).await;
+        until(&skiff, |store| lives_on(store, "zz-marker", "wren")).await;
+        assert!(
+            lives_on(&skiff, "wren01", "wren"),
+            "wren speaks for the session a stub says is wren's: {:?}",
+            crate::lines::said()
+        );
+        let held = skiff.presences();
+        let held = held.iter().find(|presence| presence.session == "wren01");
+        let held = held.map(|presence| (*presence.body).clone());
+        assert_eq!(
+            held,
+            Some(json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": []})),
+            "as wren said it, its address with it"
+        );
+        assert!(
+            lives_on(&skiff, "wren02", "kestrel"),
+            "a worker took a session a stub says is another machine's"
+        );
+        // Each of those is dropped by the link as a name taken, never
+        // put to the store to wait there for the name to come free.
+        for taken in ["wren02", "wren03"] {
+            assert_eq!(
+                said_times(&format!("wren spoke for {taken} as")),
+                1,
+                "a worker's word of {taken} is dropped as a name taken: {:?}",
+                crate::lines::said()
+            );
+            assert_eq!(
+                said_times(&format!("refused {taken} from wren")),
+                0,
+                "a worker's word of {taken} reached the store"
+            );
+        }
+        let held = skiff.presences();
+        let held = held.iter().find(|presence| presence.session == "wren05");
+        assert_eq!(
+            held.map(|presence| presence.body["addresses"].clone()),
+            Some(json!([])),
+            "a stub of another session of wren's still holds its address"
+        );
+    }
+
+    // A worker's words come ahead of its presences as a link opens. One
+    // signed by a session home's stub names as the worker's was dropped
+    // for good, as signed with a name a session living elsewhere
+    // answers to, a moment before that session's own word took the
+    // stub's place.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_word_waits_for_its_presence_over_a_stub_that_names_its_machine() {
+        let skiff = Memory::default();
+        let stub = json!({
+            "session": "wren01", "addresses": ["W1W1W1"], "groups": [], "relayedFrom": "wren",
+        });
+        skiff
+            .put_presence("wren01", "kestrel", &stub)
+            .expect("kestrel's stub of wren's session is kept");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let word = recent(0, "W1W1W1", 1);
+        let own = Frame::Presence {
+            session: "wren01".to_owned(),
+            body: json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": []}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let said = vec![signed(&word, "W1W1W1"), own];
+        says(&mut far_writing, &opens_saying("wren", said)).await;
+        until(&skiff, |store| store.message(&word).is_some()).await;
+        assert!(
+            lives_on(&skiff, "wren01", "wren"),
+            "wren's own word took the stub's place"
+        );
+        assert_eq!(
+            said_times("which a session living elsewhere answers to"),
+            0,
+            "a stub of wren's own session took its name: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // The other order: kestrel's stub of tern's session stood first, so
+    // tern's own word of it, said over the link tern keeps with skiff,
+    // was refused as not tern's to say, and its leases with it.
+    #[tokio::test]
+    async fn a_machines_own_word_takes_the_place_of_the_stub_told_of_its_session() {
+        let skiff = Memory::default();
+        let stub = json!({
+            "session": "tern01", "addresses": [], "groups": [], "relayedFrom": "tern",
+        });
+        skiff
+            .put_presence("tern01", "kestrel", &stub)
+            .expect("kestrel's stub is kept");
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let own = Frame::Presence {
+            session: "tern01".to_owned(),
+            body: json!({"session": "tern01", "addresses": [], "groups": []}),
+            leases: Some(vec![json!({"name": "tests"})]),
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &opens_saying("tern", vec![own])).await;
+        until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
+        until(&skiff, |store| {
+            let held = store.holdings();
+            held.iter()
+                .any(|one| one["session"] == json!("tern01") && one["machine"] == json!("tern"))
+        })
+        .await;
+        let held = skiff.presences();
+        let held = held.iter().find(|presence| presence.session == "tern01");
+        assert_eq!(
+            held.and_then(|presence| presence.body.get("relayedFrom")),
+            None,
+            "no stub is left of it"
+        );
+        assert_eq!(
+            said_times("refused"),
+            0,
+            "tern's own word of its session was refused: {:?}",
+            crate::lines::said()
         );
     }
 
