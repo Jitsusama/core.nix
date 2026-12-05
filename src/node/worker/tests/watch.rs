@@ -435,15 +435,12 @@ async fn watches_left_as_their_state_is_read_are_said_once_a_minute() {
 
         // Each says something more while the store holds its read, and
         // is hung up on as one that says it later is: the node has
-        // heard both leave by then.
+        // heard both leave by then. This is what holds that a client
+        // which says more mid-read is let go (#997's F2), whatever is
+        // made of the log's pace below.
         let reads = held.hold_reads();
         for which in ["the first", "the second"] {
-            let mut watch = watching(&at);
-            watch.say(&json!("more"));
-            assert!(
-                watch.hung_up(),
-                "{which} is let go as it says more while its state is read"
-            );
+            leaves_mid_read(&at, which);
         }
         (present, reads)
     })
@@ -460,6 +457,174 @@ async fn watches_left_as_their_state_is_read_are_said_once_a_minute() {
         lines.len(),
         1,
         "two left within a minute and one is said: {said:?}"
+    );
+
+    tokio::task::spawn_blocking(move || {
+        drop(reads);
+        drop(present);
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// A watch for 01b8 opened at `worker`, answered that it watches.
+fn watching_01b8(worker: &Path) -> Client {
+    let mut watch = Client::connect(worker).patient(Duration::from_secs(10));
+    let asked = json!({"Watch": {"session": "01b8", "recent": 2}});
+    assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
+    watch
+}
+
+/// Opens a watch for 01b8 at `worker` that says something more while
+/// the store holds its read, and is hung up on as one that says it
+/// later is: the node has heard it leave by then.
+fn leaves_mid_read(worker: &Path, which: &str) {
+    let mut watch = watching_01b8(worker);
+    watch.say(&json!("more"));
+    let mut line = String::new();
+    let read = watch.lines.read_line(&mut line);
+    assert!(
+        matches!(read, Ok(0)),
+        "{which} is hung up on as it says more while its state is read, sent no state and \
+         left waiting for none: {read:?}, {line:?}"
+    );
+}
+
+/// The lines the node said on this thread that start with `start`.
+fn said_starting(start: &str) -> Vec<String> {
+    let mut said = crate::lines::said();
+    said.retain(|line| line.starts_with(start));
+    said
+}
+
+/// The lines the node said on this thread that count watches left
+/// unsaid, whatever their count.
+fn said_counting() -> Vec<String> {
+    let counts = " more of this node's workers' watches left as their first state was read";
+    let mut said = crate::lines::said();
+    said.retain(|line| line.contains(counts));
+    said
+}
+
+/// Moves a paused clock on by `seconds` and lets the node's tasks run.
+/// The clock moves only here: the reads the store holds are blocking
+/// tasks still out, and tokio moves no paused clock by itself while
+/// one is. So nothing waits on time, and a task the clock woke needs
+/// only turns of the one thread to say its line, two as counted and
+/// eight given.
+async fn a_clock_on(seconds: u64) {
+    tokio::time::advance(Duration::from_secs(seconds)).await;
+    for _ in 0..8 {
+        tokio::task::yield_now().await;
+    }
+}
+
+// Our round on #1007 (000011 F1, F2, F3): the pace was pinned inside
+// one instant, so nothing held that a line is said again a minute on;
+// those that left unsaid reached the log only with a later one that
+// left, hours on or never; and their count read as the one session's.
+// They are said by their count once the minute is over, as the
+// node's, and the minute after is paced from that line. Round 000014
+// on this change (H1, H3): one that leaves inside the minute after
+// that line must wait for its own count, and that count names the
+// last session, so a worker that keeps leaving is named each minute.
+#[tokio::test(start_paused = true)]
+async fn watches_left_unsaid_are_said_by_their_count_once_their_minute_is_over() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let (held, at) = (store.clone(), worker.clone());
+    let (present, reads) = tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&at);
+        let said = json!({"Presence": {"presence": presence("01b8", "7WRKR8")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        let now = jiff::Timestamp::now();
+        let id = format!("{}-P9R1KI-1-a", now.as_millisecond());
+        let body = json!({
+            "v": 1, "id": id, "at": now.to_string(), "from": "P9R1KI",
+            "to": ["@7WRKR8"], "text": "a word",
+        });
+        held.send_here(&id, body);
+        let began = Instant::now();
+        while watching_01b8(&at).next()["MessagesChanged"]["messages"][0]["id"] != json!(id) {
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "the node read what was said"
+            );
+            std::thread::yield_now();
+        }
+        let reads = held.hold_reads();
+        for which in ["the first", "the second", "the third"] {
+            leaves_mid_read(&at, which);
+        }
+        (present, reads)
+    })
+    .await
+    .expect("the worker's run");
+
+    let left = "a worker's watch for 01b8 left as its first state was read";
+    let more = |count: u8| {
+        format!(
+            "{count} more of this node's workers' watches left as their first state was read in \
+             the minute now over, the last for 01b8"
+        )
+    };
+    assert_eq!(said_starting(left).len(), 1, "three left and one is said");
+    a_clock_on(59).await;
+    assert_eq!(
+        said_counting(),
+        Vec::<String>::new(),
+        "the two unsaid aren't said before the minute is over"
+    );
+    a_clock_on(1).await;
+    assert_eq!(
+        said_counting(),
+        vec![more(2)],
+        "the minute over, the two unsaid are said by their count, as the node's"
+    );
+
+    // The minute after is paced from that line: one that leaves half
+    // a minute on, a minute and a half after the first, is unsaid, and
+    // is counted once that minute is over and no sooner.
+    a_clock_on(30).await;
+    let at = worker.clone();
+    tokio::task::spawn_blocking(move || leaves_mid_read(&at, "the fourth"))
+        .await
+        .expect("the worker's run");
+    a_clock_on(29).await;
+    let said = (said_starting(left), said_counting());
+    assert_eq!(
+        (said.0.len(), said.1.len()),
+        (1, 1),
+        "one that leaves inside the minute after the count is said by no line yet: {said:?}"
+    );
+    a_clock_on(1).await;
+    assert_eq!(
+        said_counting(),
+        vec![more(2), more(1)],
+        "and is counted once that minute is over, named as the last"
+    );
+
+    // One that leaves a minute after that count is said, and counts
+    // none said already.
+    a_clock_on(60).await;
+    let at = worker.clone();
+    tokio::task::spawn_blocking(move || leaves_mid_read(&at, "the fifth"))
+        .await
+        .expect("the worker's run");
+    let said = said_starting(left);
+    assert_eq!(
+        said.len(),
+        2,
+        "one that leaves a minute on is said: {said:?}"
+    );
+    assert!(
+        said[1].ends_with("seconds in"),
+        "and counts none said already: {said:?}"
     );
 
     tokio::task::spawn_blocking(move || {
