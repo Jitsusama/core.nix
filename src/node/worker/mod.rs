@@ -188,10 +188,12 @@ impl Holdings {
     /// that don't count, is to be said: it is more than was last said
     /// of the session, and nothing was said of it in the last minute.
     /// It then counts as said, and is remembered by session, not by
-    /// connection, so one that connects again and again fills no log
+    /// connection, so one that connects again and again fills no log.
+    /// No more than 64 are said of in a minute, and the one said of
+    /// longest ago is forgotten for one past the 64 remembered
     /// ([`crate::listed::Said::rose`]).
     fn uncounted_rose(&self, session: &str, uncounted: usize) -> bool {
-        self.lock().uncounted_said.rose(session, uncounted)
+        self.lock().uncounted_said.rose(session, [uncounted, 0])
     }
 
     /// What connection `id` holds.

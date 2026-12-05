@@ -1089,7 +1089,7 @@ async fn run_paced(
         held_back,
         routes: HashMap::new(),
         spoken: HashMap::new(),
-        uncounted: Default::default(),
+        uncounted: listed::Said::default(),
         sent: BTreeMap::new(),
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
@@ -2208,12 +2208,13 @@ struct End<S> {
     /// presence. No more than [`MOST_SPOKEN`] sessions' are held.
     spoken: HashMap<String, usable::Reached>,
     /// The worker's sessions whose presence this link last said lists
-    /// groups that don't count, and those it last said lists a
-    /// peer's own, so a node that keeps listing them is said once a
-    /// session and a rise ([`Self::counted`]). Each remembers the
-    /// latest 64 sessions said of, says of no more than 64 in a
-    /// minute, and begins with the link.
-    uncounted: [listed::Said; 2],
+    /// groups that don't count, and how many of them a peer's own,
+    /// so a node that keeps listing them is said once a session and
+    /// a rise ([`Self::counted`]). It remembers the latest 64
+    /// sessions said of, says no more than 64 lines in a minute,
+    /// so where more sessions than that list such groups each is
+    /// said again in its turn, and begins with the link.
+    uncounted: listed::Said,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// Each living session's presence as last heard, so a patch the other
@@ -4446,13 +4447,15 @@ impl<S: Store> End<S> {
     /// words. It is said as the worker's own node says it of a
     /// session: when that is more than this link has said of the
     /// session and it said nothing of it in the last minute
-    /// ([`listed::Said::rose`]). A peer's own are counted apart by the
-    /// same rule, so one listed after a longer list of other words
-    /// is still said. Each is a count, not which were listed, so as
-    /// many of other words in a later presence are said no more. The
+    /// ([`listed::Said::rose`]). A peer's own are counted apart, so
+    /// one first listed after a longer list of other words is said
+    /// at once. Each is a count, not which were listed, so as many
+    /// of other words in a later presence are said no more. The
     /// line is this end's only telling, so it says what was read,
     /// kept or not, and what it means of the worker's node: a
-    /// presence then refused is said of too.
+    /// presence then refused is said of too. The session's id is
+    /// the worker's word as the groups are, so it is said cut as
+    /// they are.
     fn counted(&mut self, mut frame: Frame) -> Frame {
         if !self.worker {
             return frame;
@@ -4486,18 +4489,17 @@ impl<S: Store> End<S> {
             Vec::new()
         };
         body["groups"] = Value::from(groups);
-        let [any, own] = &mut self.uncounted;
-        // Both are asked, so each keeps what it last said.
-        let rose = [any.rose(session, dropped), own.rose(session, peers)];
-        if rose.contains(&true) {
+        if self.uncounted.rose(session, [dropped, peers]) {
             shown.extend(others);
             shown.truncate(UNCOUNTED_SHOWN);
             said!(
-                "{} listed {dropped} groups for {session} that a worker's session can't \
-                 list, {peers} of them a peer's own, so its presence is read without \
-                 them, and its node, which lets them through, is older than the rule, \
-                 to be updated, or not what it says it is: {}",
+                "{} listed {dropped} groups for {} that a worker's session can't list, \
+                 {peers} of them a peer's own, so its presence is read without them, \
+                 and its node let them through: it is older than the rule, to be \
+                 updated, or the session writes its presence past its node's worker \
+                 socket, or the node is not what it says it is: {}",
                 self.other,
+                id_said(session),
                 shown.join(", ")
             );
         }

@@ -61,36 +61,64 @@ const SAID_KEPT: usize = 64;
 /// said it.
 const SAID_AGAIN: Duration = Duration::from_secs(60);
 
+/// How much of a session's id that word is remembered by, in bytes:
+/// the id is the session's own word, of any length.
+const SAID_BY: usize = 128;
+
 /// The sessions whose presence the log last said lists groups that
-/// don't count, the [`SAID_KEPT`] said of latest, each with how many
-/// it said and when ([`Said::rose`]), and how many it has said since
-/// when, which bounds what more sessions than it remembers can have
-/// said.
+/// don't count, the [`SAID_KEPT`] said of latest, each with the most
+/// it said of each count and when ([`Said::rose`]), and how many
+/// lines it has said since when, which bounds what more sessions
+/// than it remembers can have said.
 #[derive(Debug, Default)]
 pub struct Said {
-    of: VecDeque<(String, usize, Instant)>,
+    of: VecDeque<(String, [usize; 2], Instant)>,
     lately: Option<(Instant, usize)>,
 }
 
 impl Said {
-    /// Whether `uncounted`, the groups a presence of `session` lists
-    /// that don't count, is to be said: it is more than was last said
-    /// of the session, and nothing was said of it in the last minute.
-    /// It then counts as said. So a session whose count comes and
-    /// goes at each presence fills no log, and nor does one that
-    /// lists one more each time or is said again and again, since
-    /// what was said is remembered by session. It is a count that is
+    /// Whether `uncounted`, how many groups a presence of `session`
+    /// lists that don't count and how many of those the caller
+    /// counts apart, as a peer's own are, is to be said: either is
+    /// more than was ever said of the session, and nothing was said
+    /// of it in the last minute, or none of that count was said of
+    /// it before, so a peer's own first listed after a longer list
+    /// is said at once. It then counts as said, both counts in one
+    /// line, so one line is remembered whichever rose. So a
+    /// session whose count comes and goes at each presence fills no
+    /// log, and nor does one that lists one more each time, since
+    /// what was said is remembered by session, by the first
+    /// [`SAID_BY`] bytes of its id. They are counts that are
     /// remembered, not which were listed, so as many of other words
-    /// are said no more. One past the latest [`SAID_KEPT`] said of is
-    /// forgotten, so no more than [`SAID_KEPT`] are said in a minute
-    /// either, whatever the sessions: a rise that isn't said is kept
-    /// for none, and is said at the session's next presence that may.
-    pub fn rose(&mut self, session: &str, uncounted: usize) -> bool {
+    /// are said no more.
+    ///
+    /// No more than [`SAID_KEPT`] lines are said in a minute,
+    /// counted from the first said in it, whatever the sessions: a
+    /// rise that isn't said is kept for none, and is said at the
+    /// session's next presence that may. The session said of longest
+    /// ago is forgotten for one past the [`SAID_KEPT`] remembered,
+    /// and is said anew at its next presence that lists any. So
+    /// where more sessions than that list such groups, each is said
+    /// again as its turn comes round, within the lines a minute:
+    /// that many sessions are a node's that is older than the rule
+    /// or false, which the line is there to say.
+    pub fn rose(&mut self, session: &str, uncounted: [usize; 2]) -> bool {
         let now = Instant::now();
+        let mut by = session.len().min(SAID_BY);
+        while !session.is_char_boundary(by) {
+            by -= 1;
+        }
+        let session = &session[..by];
         let at = self.of.iter().position(|(of, _, _)| of == session);
-        let rose = match at.and_then(|at| self.of.get(at)) {
-            Some((_, said, when)) => uncounted > *said && now.duration_since(*when) >= SAID_AGAIN,
-            None => uncounted > 0,
+        let (rose, most) = match at.and_then(|at| self.of.get(at)) {
+            Some((_, said, when)) => {
+                let aged = now.duration_since(*when) >= SAID_AGAIN;
+                let rose =
+                    |count: usize| uncounted[count] > said[count] && (aged || said[count] == 0);
+                let most = [said[0].max(uncounted[0]), said[1].max(uncounted[1])];
+                (rose(0) || rose(1), most)
+            }
+            None => (uncounted != [0, 0], uncounted),
         };
         if !rose || !self.may_say(now) {
             return false;
@@ -100,12 +128,13 @@ impl Said {
         } else if self.of.len() >= SAID_KEPT {
             self.of.pop_front();
         }
-        self.of.push_back((session.to_owned(), uncounted, now));
+        self.of.push_back((session.to_owned(), most, now));
         true
     }
 
     /// Whether one more may be said now, which then counts as said:
-    /// fewer than [`SAID_KEPT`] were in the minute that holds `now`.
+    /// fewer than [`SAID_KEPT`] were in the minute that holds `now`,
+    /// a minute beginning with the first said once the last is over.
     fn may_say(&mut self, now: Instant) -> bool {
         let (began, said) = self.lately.get_or_insert((now, 0));
         if now.duration_since(*began) >= SAID_AGAIN {
