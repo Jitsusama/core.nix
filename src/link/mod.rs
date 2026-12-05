@@ -22953,6 +22953,252 @@ mod tests {
         );
     }
 
+    /// The sessions `store` keeps through tern, in order.
+    fn kept_of_tern(store: &Memory) -> Vec<String> {
+        let mut kept: Vec<String> = (store.presences().into_iter())
+            .filter(|presence| presence.elsewhere.as_deref() == Some("tern"))
+            .map(|presence| presence.session)
+            .collect();
+        kept.sort();
+        kept
+    }
+
+    // Row 30 (a) (259FDF08 e190661e): a worker tells another worker no
+    // more than 64 of its sessions, and the end that hears kept every
+    // one it was told, so the bound held only against an end that kept
+    // to it.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_keeps_few_of_another_workers_sessions_whatever_it_tells() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let most = stubs::MOST_FROM;
+        let named = |n: usize| format!("tide{n:03}");
+        let skiff_hearing = |name: &str, store: &Memory| {
+            let kept = dir.path().join(name);
+            let (near, far) = tokio::io::duplex(1 << 20);
+            let end = declaring_end((store, "skiff"), near, (&kept, true), places_in(&kept));
+            let (far_reading, far_writing) = tokio::io::split(far);
+            (end, far_reading, far_writing)
+        };
+        let told = |from: usize, to: usize| -> Vec<Frame> {
+            (from..to).map(|n| terns(&named(n), &[], &[])).collect()
+        };
+        let ended = |n: usize| Frame::Ended { session: named(n) };
+
+        // tern declares itself a worker and tells three past the most.
+        // The end of its first is said last, so once that is gone and
+        // its second is kept, all before it were heard.
+        let skiff = Memory::default();
+        let (end, reading, mut far_writing) = skiff_hearing("worker", &skiff);
+        let mut frames = tern_opening(Some(declares(true)));
+        frames.extend(told(0, most + 3));
+        frames.push(ended(0));
+        says(&mut far_writing, &frames).await;
+        until(&skiff, |store| {
+            let kept = kept_of_tern(store);
+            kept.contains(&named(1)) && !kept.contains(&named(0))
+        })
+        .await;
+        assert_eq!(
+            kept_of_tern(&skiff),
+            (1..most).map(named).collect::<Vec<_>>(),
+            "a worker keeps the first of another worker's sessions it is told, and no more"
+        );
+        // One left out is kept once there is room, and the next is not.
+        says(
+            &mut far_writing,
+            &[&told(most, most + 2)[..], &[ended(1)]].concat(),
+        )
+        .await;
+        until(&skiff, |store| !kept_of_tern(store).contains(&named(1))).await;
+        assert_eq!(
+            kept_of_tern(&skiff),
+            (2..=most).map(named).collect::<Vec<_>>(),
+            "one left out is kept as another ends, and the one after it is not"
+        );
+
+        // A link made again counts what the last one left that its Have
+        // says still lives.
+        drop((end, reading, far_writing));
+        let (_end, _reading, mut far_writing) = skiff_hearing("again", &skiff);
+        let mut frames = tern_opening(Some(declares(true)));
+        frames[1] = Frame::Have {
+            messages: Vec::new(),
+            living: Some((2..=most).map(named).collect()),
+        };
+        let wave = |n: usize| terns(&format!("wave{n}"), &[], &[]);
+        frames.extend([wave(1), wave(2), ended(2)]);
+        says(&mut far_writing, &frames).await;
+        until(&skiff, |store| !kept_of_tern(store).contains(&named(2))).await;
+        let kept = kept_of_tern(&skiff);
+        assert_eq!(
+            (kept.len(), &kept[most - 2..]),
+            (most - 1, &["wave1".to_owned()][..]),
+            "one past those an earlier link left living was kept, or none up to them"
+        );
+
+        // A lasting machine is kept every session it tells.
+        let home = Memory::default();
+        let (_end, _reading, mut far_writing) = skiff_hearing("lasting", &home);
+        let mut frames = tern_opening(Some(declares(false)));
+        frames.extend(told(0, most + 3));
+        says(&mut far_writing, &frames).await;
+        until(&home, |store| kept_of_tern(store).len() == most + 3).await;
+    }
+
+    /// skiff's end over `store`, declaring itself a worker from a folder
+    /// `name` under `dir`, with the far halves of its pipe for tern to
+    /// speak by. Its way in `releases` tern, as a maker's does, or not.
+    fn skiff_hears(
+        (dir, name): (&std::path::Path, &str),
+        store: &Memory,
+        releases: bool,
+    ) -> (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        ReadHalf<DuplexStream>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let kept = dir.join(name);
+        let (near, far) = tokio::io::duplex(1 << 20);
+        let shares = (places_in(&kept), releases);
+        let end = end_declaring((store, "skiff"), near, (&kept, true), shares);
+        let (far_reading, far_writing) = tokio::io::split(far);
+        (end, far_reading, far_writing)
+    }
+
+    /// tern's sessions numbered `from` up to `to`, each as it tells it.
+    fn tides(from: usize, to: usize) -> Vec<Frame> {
+        (from..to)
+            .map(|n| terns(&format!("tide{n:03}"), &[], &[]))
+            .collect()
+    }
+
+    // Our council's round on what a worker keeps (000040, 5 December
+    // 2026): the count was held only as each presence came, so what was
+    // kept before both ends were heard to be workers stayed whole. An
+    // end that told all it had ahead of its machine, or left more than
+    // the most to a link before, was kept every one.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_lets_go_what_it_kept_past_the_few_once_both_are_workers() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let most = stubs::MOST_FROM;
+        let first: Vec<String> = (0..most).map(|n| format!("tide{n:03}")).collect();
+
+        // tern tells three past the most ahead of its machine, as an
+        // end whose node is slow to answer does: each is kept, as a
+        // lasting machine's would be, until it says it is a worker.
+        let skiff = Memory::default();
+        let (_end, _reading, mut far_writing) = skiff_hears((dir.path(), "late"), &skiff, false);
+        let mut frames = tern_opens_taking(true);
+        frames.extend(tides(0, most + 3));
+        says(&mut far_writing, &frames).await;
+        until(&skiff, |store| kept_of_tern(store).len() == most + 3).await;
+        says(&mut far_writing, &[tern_declaring(Some(declares(true)))]).await;
+        until(&skiff, |store| kept_of_tern(store).len() <= most).await;
+        assert_eq!(
+            kept_of_tern(&skiff),
+            first,
+            "the first by id stay once tern is heard to be a worker"
+        );
+        // One told since whose id comes before the last kept takes its
+        // place, as tern's own count has it when it links again and
+        // tells by ids, ahead of the end of what it now leaves out.
+        says(&mut far_writing, &[terns("aaa000", &[], &[])]).await;
+        until(&skiff, |store| {
+            kept_of_tern(store).contains(&"aaa000".to_owned())
+        })
+        .await;
+        assert_eq!(
+            kept_of_tern(&skiff)[1..],
+            first[..most - 1],
+            "the last kept gave its place to one that comes before it"
+        );
+
+        // A link before this one left three past the most, and the
+        // Have names every one as living.
+        let left = Memory::default();
+        for n in 0..most + 3 {
+            let tide = format!("tide{n:03}");
+            left.start_elsewhere(&tide, "tern", json!({"session": tide}));
+        }
+        let (_end, _reading, mut far_writing) = skiff_hears((dir.path(), "left"), &left, false);
+        let mut frames = tern_opening(Some(declares(true)));
+        frames[1] = Frame::Have {
+            messages: Vec::new(),
+            living: Some((0..most + 3).map(|n| format!("tide{n:03}")).collect()),
+        };
+        says(&mut far_writing, &frames).await;
+        until(&left, |store| kept_of_tern(store).len() <= most).await;
+        assert_eq!(
+            kept_of_tern(&left),
+            first,
+            "those an earlier link left past the most were kept"
+        );
+    }
+
+    // The same round: a link that opens with no Have counted nothing an
+    // earlier link left, so a worker that linked again was kept the
+    // most anew each time. And the count is for two workers alone: a
+    // machine and the one that made it keep every session.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_with_no_have_counts_what_the_last_left_and_a_maker_keeps_all() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let most = stubs::MOST_FROM;
+        let wave = terns("wave", &[], &[]);
+        let ended = Frame::Ended {
+            session: "tide000".to_owned(),
+        };
+
+        // An earlier link left the most, and tern opens with no Have.
+        // The end of its first is said last, so once that is gone all
+        // before it were heard.
+        let left = Memory::default();
+        for n in 0..most {
+            let tide = format!("tide{n:03}");
+            left.start_elsewhere(&tide, "tern", json!({"session": tide}));
+        }
+        let (_end, _reading, mut far_writing) = skiff_hears((dir.path(), "left"), &left, false);
+        let mut frames = tern_opening(Some(declares(true)));
+        frames.remove(1);
+        frames.extend([wave, ended.clone()]);
+        says(&mut far_writing, &frames).await;
+        until(&left, |store| {
+            !kept_of_tern(store).contains(&"tide000".to_owned())
+        })
+        .await;
+        assert_eq!(
+            kept_of_tern(&left),
+            (1..most).map(|n| format!("tide{n:03}")).collect::<Vec<_>>(),
+            "one past those an earlier link left was kept by a link with no Have"
+        );
+
+        // tern made skiff, as its hello says, or skiff's way in
+        // releases tern: either keeps every session, told ahead of the
+        // machine or after it.
+        for (name, made, releases) in [("made", true, false), ("maker", false, true)] {
+            let store = Memory::default();
+            let (_end, _reading, mut far_writing) =
+                skiff_hears((dir.path(), name), &store, releases);
+            let hello = Hello {
+                facts: true,
+                releases: made,
+                ..realm("tern").hello()
+            };
+            let mut frames = tern_opens_taking(true);
+            frames[0] = Frame::Hello(hello);
+            frames.extend(tides(0, most + 2));
+            frames.push(tern_declaring(Some(declares(true))));
+            frames.extend([tides(most + 2, most + 3), vec![ended.clone()]].concat());
+            says(&mut far_writing, &frames).await;
+            let last = format!("tide{:03}", most + 2);
+            until(&store, |store| {
+                let kept = kept_of_tern(store);
+                kept.contains(&last) && !kept.contains(&"tide000".to_owned())
+            })
+            .await;
+            assert_eq!(kept_of_tern(&store).len(), most + 2, "{name} kept fewer");
+        }
+    }
+
     // A machine is let go once it says it has handed over. A worker that
     // shares no quest with an end has handed it nothing, so it tells that
     // end nothing of the kind until it shares with it.
