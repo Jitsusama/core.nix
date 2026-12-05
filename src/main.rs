@@ -1143,9 +1143,11 @@ struct Node {
     /// quests' files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
     /// "afterSeconds": 600, "mark": PATH, "seen": PATH, "call": [WORDS]}`,
-    /// as `mycelium::link::share_pace` says; read once as the node starts.
-    /// Links other machines dial in run apart, and go unpaced. Unnamed,
-    /// shares go as fast as each link takes them.
+    /// as `mycelium::link::share_pace` says; read as the node starts, and
+    /// again every two seconds as it runs, where one others may write,
+    /// or that isn't such settings, leaves the pace last read. Links
+    /// other machines dial in run apart, and go unpaced. Unnamed, shares
+    /// go as fast as each link takes them.
     #[arg(long, value_name = "FILE")]
     pace_shares: Option<PathBuf>,
 }
@@ -1174,7 +1176,8 @@ fn process_readied(node: &Node) -> io::Result<()> {
 }
 
 /// Has every link of this node send quests' files at the pace `file`
-/// says, and says so; with no file, as fast as each link takes them.
+/// says, as it says now and as it comes to say while the node runs, and
+/// says so; with no file, as fast as each link takes them.
 fn pace_shares(file: Option<&Path>) -> io::Result<()> {
     let Some(file) = file else {
         return Ok(());
@@ -1183,16 +1186,11 @@ fn pace_shares(file: Option<&Path>) -> io::Result<()> {
     let rates = settings.rates();
     let pace = share_pace::Pace::new(rates, Box::new(settings.presence()));
     if share_pace::give(pace) {
-        let away = rates.away.map_or_else(
-            || "unpaced".to_owned(),
-            |away| format!("{away} bytes a minute"),
-        );
         tell!(
-            "mycelium: shares over this node's links go at most {} bytes a minute while the \
-             person is at the machine and {away} while away, as {} says",
-            rates.here,
+            "mycelium: shares over this node's links go {rates}, as {} says",
             file.display()
         );
+        share_pace::read_again(file, settings)?;
     }
     Ok(())
 }
