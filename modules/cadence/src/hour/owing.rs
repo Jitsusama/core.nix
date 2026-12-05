@@ -443,8 +443,7 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
                         "cadence hour: {is} {says}, and these of \
                          its {things} are yours: {files}. Please reply with their cause and fix \
                          in his order of importance, never by a date, or why they can't move. \
-                         It closes by itself once \
-                         {closes}."
+                         It closes by itself once {closes}."
                     ),
                     owner,
                 }
@@ -458,8 +457,7 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
         text: format!(
             "cadence hour: {yours}, {says}. Please reply with its cause and fix in \
              his order of importance, never by a date, or why it can't move. It closes by \
-             itself once \
-             its figure is back in."
+             itself once its figure is back in."
         ),
         says,
     }]
@@ -1680,6 +1678,25 @@ mod tests {
         told
     }
 
+    /// Asserts each of the hour's asks in `told` puts its line in Joel's
+    /// order of importance and asks for no date, since a date only says
+    /// when one may rest (Joel, 4 December).
+    fn assert_ordered(told: &[(String, String)]) {
+        let dated = [
+            "within a day",
+            "when it will",
+            "with its date",
+            "by tomorrow",
+            "new date",
+        ];
+        for (to, text) in told {
+            assert!(
+                text.contains("order of importance") && !dated.iter().any(|d| text.contains(d)),
+                "the ask of {to} asked for a date, or not in his order: {text}"
+            );
+        }
+    }
+
     #[test]
     fn a_miss_cadence_cant_see_running_isnt_put_to_its_owner() {
         let mut m = measure("misses", Class::Miss, 1.0, Some(0.0));
@@ -1734,6 +1751,7 @@ mod tests {
             ["OWNER", "WALKS"],
             "the drag still leads, and the worst queue is asked"
         );
+        assert_ordered(&told);
         // Each ask the hour files says the hour filed it, from which
         // measure, not that its owner typed `cadence owe`.
         let evidence: Vec<&str> = ledger.iter().map(|e| e.evidence.as_str()).collect();
@@ -2107,6 +2125,7 @@ mod tests {
             ["OWNER", "BBBBBB", "AAAAAA"],
             "a class of cause wasn't asked of its own owner beside what leads"
         );
+        assert_ordered(&told);
         assert!(
             told[1].1.contains("\"racy test\", on 4 changes") && !told[1].1.contains("stale"),
             "an owner heard of a class not theirs, or not quoted as a sender's words: {}",
@@ -2791,6 +2810,7 @@ mod tests {
         let told = file(&mut ledger, &[idle.clone()], "2026-11-17", 1000);
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(owners, ["ORCH", "PARENT"], "each cell's owner is told");
+        assert_ordered(&told);
         assert!(
             told[0]
                 .1
@@ -3245,6 +3265,7 @@ mod tests {
         ];
         let mut ledger = Vec::new();
         let told = file(&mut ledger, &[lead, untested.clone()], "2026-11-24", 1000);
+        assert_ordered(&told);
         let asked: Vec<&(String, String)> = told
             .iter()
             .filter(|(_, text)| text.contains("pain-points test"))
@@ -3345,6 +3366,7 @@ mod tests {
             ["OWNER", "A2VLJN"],
             "a finding's owner wasn't filed while slips led the drag"
         );
+        assert_ordered(&told);
         assert!(
             told[1]
                 .1
@@ -3363,6 +3385,7 @@ mod tests {
              it · A2VLJN"
         )];
         let told = file(&mut Vec::new(), &[waits], "2026-11-21", 1000);
+        assert_ordered(&told);
         assert!(
             told.len() == 1
                 && told[0]

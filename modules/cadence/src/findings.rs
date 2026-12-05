@@ -977,6 +977,14 @@ pub(crate) mod tests {
             "an owner's message didn't hold both its findings: {}",
             told[0].1
         );
+        // His order says what's taken first, never a date (4 December).
+        assert!(
+            told.iter()
+                .all(|(_, text)| text.contains("in his order of importance")
+                    && !text.contains("tomorrow")
+                    && !text.contains("18:00")),
+            "an owner was asked for its answer by a date: {told:?}"
+        );
         assert!(
             tell(&mut ledger, "d1", Some("W")).is_empty(),
             "a run again the same day told an owner twice"
