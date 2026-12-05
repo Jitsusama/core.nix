@@ -1300,7 +1300,7 @@ async fn run_paced(
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
-    store::reached(&store, &other.machine);
+    let unsaid = store::reached(&store, &other.machine);
     let (handed_on, handed) = watch::channel(None);
     let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
     let (answering, mut answered) = mpsc::unbounded_channel();
@@ -1346,6 +1346,7 @@ async fn run_paced(
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
+        unsaid,
         homed: Homed::new(
             shares.is_some(),
             Here::opening(starting.is_some(), other.releases),
@@ -3136,6 +3137,10 @@ struct End<S: Store> {
     /// What the other machine last declared, kept through a short silence
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
+    /// Whether the other machine's record was put back as ready with a
+    /// word of its node's dropped ([`store::reached`]), until the first
+    /// keep, which logs it where that node has said neither since.
+    unsaid: store::Revived,
     /// Whether this end carries quests with the other now.
     homed: Homed,
     _claim: Claim,
@@ -7169,6 +7174,10 @@ impl<S: Store> End<S> {
                 io::ErrorKind::TimedOut,
                 format!("{} has said nothing for {SILENT_AFTER:?}", self.other),
             ));
+        }
+        // A node that runs has said its machine within this minute.
+        if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
+            store::unsaid_still(&self.store, &self.other);
         }
         // A message is sent as the store's watch tells of it, and a watch
         // can miss one and say nothing: a Mac's messages stopped crossing
