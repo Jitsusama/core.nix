@@ -171,6 +171,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         entry.kind = Some(owed.kind);
         entry.reopened += 1;
         entry.late = false;
+        entry.past_said = false;
         entry.told = Some(date.to_owned());
         date.clone_into(&mut entry.first);
         entry.axis = owed.axis;
@@ -815,6 +816,7 @@ mod tests {
             let mut ledger = Vec::new();
             owe(&mut ledger, drag(), "d1", DAY);
             ledger[0].late = true;
+            ledger[0].past_said = true;
             ledger[0].put_to = vec!["S".to_owned()];
             let said = done(&mut ledger, key, Some("core #6000"), 2 * DAY).map_err(|f| f.exit);
             assert_eq!(
@@ -860,8 +862,8 @@ mod tests {
                 "{key} reopened with a new owner still named the old: {entry:?}"
             );
             assert!(
-                !entry.late && entry.put_to.is_empty(),
-                "{key} reopened still read as late from its closed run: {entry:?}"
+                !entry.late && !entry.past_said && entry.put_to.is_empty(),
+                "{key} reopened still read as late or past its time from its closed run: {entry:?}"
             );
         }
     }

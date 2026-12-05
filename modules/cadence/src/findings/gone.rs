@@ -44,20 +44,30 @@ pub fn owners(
 
 /// Whether `address`'s session is at work on what it holds at `now`, so
 /// the day can read whether its owner is on a finding: its newest
-/// presence runs and is in a turn, or ended one within `QUIET_AT_MOST`,
-/// parked since or not. One that runs but has taken no turn for half a
-/// day reads nothing it's sent, so it isn't, nor is one whose process has
-/// gone; a presence relayed from another machine names no process here,
-/// so it never is.
+/// presence ended a turn within `QUIET_AT_MOST` and runs or is parked for
+/// its holder to start again, or is in a turn whose log, by `logged`, was
+/// written that recently. A turn's end is read from its log once
+/// midnight clears it from the presence, never from when the presence
+/// was written, since a host rewrites that with no turn taken. One that
+/// runs but has taken no turn for half a day reads nothing it's sent, so
+/// it isn't, nor is one stuck in a turn that writes nothing, nor one
+/// whose process has gone; a presence relayed from another machine has no
+/// log here, so it never is.
 pub fn at_work(
     address: &str,
     presences: &[Presence],
+    logged: &BTreeMap<String, i64>,
     running: &impl Fn(&Presence) -> bool,
     now: i64,
 ) -> bool {
     newest(address, presences).is_some_and(|p| {
-        let turned = p.last_turn_ended().or_else(|| said_at(p));
-        running(p) && (p.state == "busy" || turned.is_some_and(|at| now - at <= QUIET_AT_MOST))
+        let log = logged.get(&p.session).copied();
+        let last = if p.state == "busy" {
+            log.max(p.last_turn_ended())
+        } else {
+            p.last_turn_ended().or(log)
+        };
+        (p.state == "parked" || running(p)) && last.is_some_and(|at| now - at <= QUIET_AT_MOST)
     })
 }
 
@@ -266,43 +276,66 @@ mod tests {
     }
 
     /// An owner is on what it holds while its session takes turns: one in
-    /// a turn, or done with one within half a day, parked since or not;
-    /// never one that runs but has taken none for longer, however fresh
-    /// its presence, nor one whose process has gone.
+    /// a turn that writes its log, or done with one within half a day,
+    /// parked since or not, its process there or not; never one that runs
+    /// but has taken none for longer, however fresh its presence or its
+    /// log, nor one stuck in a turn, nor one whose process has gone.
     #[test]
     fn an_owner_is_at_work_while_its_session_takes_turns() {
         let now = 10 * DAY;
         let quiet = now - QUIET_AT_MOST - 1;
-        let turned = |address: &str, state: &str, at: i64, turn: i64| -> Presence {
-            let at = jiff::Timestamp::from_second(at).expect("a time in range");
-            let turn = jiff::Timestamp::from_second(turn).expect("a time in range");
+        let hour = now - 3600;
+        // A session written at `now`, its pid, and its last turn's end.
+        let seat = |address: &str, state: &str, pid: u32, turn: Option<i64>| -> Presence {
+            let stamp = |at: i64| jiff::Timestamp::from_second(at).expect("a time in range");
+            let usage = turn.map_or(serde_json::Value::Null, |turn| {
+                serde_json::json!({"turns": {"last": {
+                    "at": stamp(turn).to_string(), "duration_ms": 0}}})
+            });
             serde_json::from_value(serde_json::json!({
+                "session": address,
                 "addresses": [address],
                 "state": state,
-                "at": at.to_string(),
-                "owner": {"pid": 1},
-                "usage": {"turns": {"last": {"at": turn.to_string(), "duration_ms": 0}}},
+                "at": stamp(now).to_string(),
+                "owner": {"pid": pid},
+                "usage": usage,
             }))
             .expect("a presence is read from its record")
         };
         let presences = [
-            presence("INTURN", "busy", now - DAY, 1),
-            presence("PARKED", "parked", now - 3600, 1),
-            presence("IDLE01", "listening", quiet, 1),
-            turned("FRESH1", "listening", now, quiet),
-            turned("TURNED", "listening", now, now - 3600),
-            presence("CRASHD", "busy", now - 3600, 2),
+            seat("INTURN", "busy", 1, Some(quiet)),
+            seat("WEDGED", "busy", 1, None),
+            seat("PARKED", "parked", 2, Some(hour)),
+            seat("STALEP", "parked", 2, Some(quiet)),
+            seat("IDLE01", "listening", 1, Some(quiet)),
+            seat("FRESH1", "listening", 1, None),
+            seat("RESUMD", "listening", 1, Some(quiet)),
+            seat("TURNED", "listening", 1, Some(hour)),
+            seat("LOGGED", "listening", 1, None),
+            seat("CRASHD", "busy", 2, Some(hour)),
         ];
-        let running = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
-        let working: Vec<&str> = [
-            "CRASHD", "FRESH1", "IDLE01", "INTURN", "NOBODY", "PARKED", "TURNED",
+        let logged: BTreeMap<String, i64> = [
+            ("INTURN", now - 60),
+            ("WEDGED", quiet),
+            ("FRESH1", quiet),
+            ("RESUMD", now - 60),
+            ("LOGGED", hour),
+            ("CRASHD", now - 60),
         ]
         .into_iter()
-        .filter(|a| at_work(a, &presences, &running, now))
+        .map(|(session, at)| (session.to_owned(), at))
+        .collect();
+        let running = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
+        let working: Vec<&str> = [
+            "CRASHD", "FRESH1", "IDLE01", "INTURN", "LOGGED", "NOBODY", "PARKED", "RESUMD",
+            "STALEP", "TURNED", "WEDGED",
+        ]
+        .into_iter()
+        .filter(|a| at_work(a, &presences, &logged, &running, now))
         .collect();
         assert_eq!(
             working,
-            ["INTURN", "PARKED", "TURNED"],
+            ["INTURN", "LOGGED", "PARKED", "TURNED"],
             "a session not taking turns was read as on its findings, or one that is wasn't"
         );
     }

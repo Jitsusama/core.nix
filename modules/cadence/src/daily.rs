@@ -25,6 +25,7 @@ use crate::findings::{gone, hubs};
 use crate::gate;
 use crate::health;
 use crate::holders;
+use crate::hour::measures::cited::agent_folder;
 use crate::judge;
 use crate::machine;
 use crate::mesh::{self, Mesh};
@@ -211,7 +212,10 @@ fn put_late(
     // An owner is on what it holds while its session takes turns, as gone
     // reads it, a must's quest as much as a finding's owner.
     let presences = mesh.all();
-    let at_work = |a: &str| gone::at_work(a, &presences, &running, now);
+    let logged = agent_folder()
+        .map(|agent| mesh::logs_written(&agent.join("sessions")))
+        .unwrap_or_default();
+    let at_work = |a: &str| gone::at_work(a, &presences, &logged, &running, now);
     let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), at_work, now);
     (late, put)
 }
