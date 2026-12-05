@@ -69,15 +69,13 @@ mod tests {
 
     const NOW: i64 = 10 * DAY;
 
-    fn stamp(at: i64) -> String {
-        jiff::Timestamp::from_second(at)
-            .expect("a time in range")
-            .to_string()
-    }
-
     /// A session's presence written at `NOW`, in a pi of its own, its
     /// last turn ended at `turn`, mirrored from the machine `on` if any.
     fn seat(state: &str, turn: Option<i64>, on: Option<&str>) -> Presence {
+        let stamp = |at: i64| {
+            let at = jiff::Timestamp::from_second(at).expect("a time in range");
+            at.to_string()
+        };
         let usage = turn.map_or(
             serde_json::Value::Null,
             |at| serde_json::json!({"turns": {"last": {"at": stamp(at), "duration_ms": 0}}}),
