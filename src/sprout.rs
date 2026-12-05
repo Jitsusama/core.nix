@@ -19,7 +19,7 @@ use crate::declared::{NeedsIn, PrefersIn};
 use crate::flow::{Code, Refusal};
 use crate::placement::{Need, Work};
 use crate::places::{self, Kind, Place, Unfound};
-use crate::wire::{Reply, Response, Sprout, Start};
+use crate::wire::{Model, Reply, Response, Sprout, Start};
 
 /// What a sprout is given: a link, which the session seeds its quest
 /// from, or words, which name the work themselves.
@@ -760,11 +760,21 @@ pub fn reads_as_a_prompt(text: &str) -> bool {
     !text.is_empty() && !text.starts_with(['-', '@', '!', '/'])
 }
 
+/// The flag that tells pi the model a sprout names, before that model,
+/// as the last two words of its command.
+const MODEL_FLAG: &str = "--model";
+
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
 /// word for word: the guard, then pi told first words that read as a
-/// prompt, and its seed where there is one.
+/// prompt, and its seed where there is one; and after pi, at most the
+/// model a sprout names ([`Model`]), which chooses nothing pi loads,
+/// reads or opens.
 #[must_use]
 pub fn is_a_sprouts(asked: &[String]) -> bool {
+    let asked = match asked {
+        [rest @ .., flag, model] if flag == MODEL_FLAG && Model::names(model) => rest,
+        _ => asked,
+    };
     let (first, seed) = match asked {
         [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
         [.., first, seed, last] if last == "pi" => (first, Some(seed)),
@@ -857,6 +867,12 @@ pub fn starting(
     sprouted.kept_here = kept_here;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
+    if let Some(model) = &asked.model {
+        sprouted
+            .start
+            .command
+            .extend([MODEL_FLAG.to_owned(), model.as_str().to_owned()]);
+    }
     Ok(sprouted)
 }
 
@@ -1910,6 +1926,7 @@ pub(crate) mod tests {
             on: on.map(str::to_owned),
             needs: Vec::new(),
             cwd: None,
+            model: None,
         }
     }
 
@@ -2122,6 +2139,7 @@ pub(crate) mod tests {
             on: None,
             needs: Vec::new(),
             cwd: None,
+            model: None,
         };
         let mut sprouted = start(
             None,
@@ -3394,6 +3412,76 @@ pub(crate) mod tests {
             !is_a_sprouts(&command("   ", None)),
             "first words of spaces alone"
         );
+    }
+
+    /// A sprout of `tidy the rows` in `src/rows` naming `model`, read as
+    /// its asker says it.
+    fn naming(model: &str) -> Sprout {
+        serde_json::from_value(serde_json::json!({
+            "words": ["tidy", "the", "rows"],
+            "folder": "src/rows",
+            "model": model,
+        }))
+        .expect("a sprout may name its model")
+    }
+
+    #[test]
+    fn a_sprout_naming_a_model_tells_pi_it_last() {
+        let disk = Held::of(&["/home/kestrel/src/rows"], &[]);
+        let home = Path::new("/home/kestrel");
+        let named = starting(
+            &naming("anthropic/claude-fable-5-2"),
+            home,
+            home,
+            "osprey",
+            &disk,
+        )
+        .expect("it starts")
+        .start;
+        assert_eq!(
+            named.command[named.command.len() - 3..],
+            ["pi", "--model", "anthropic/claude-fable-5-2"]
+        );
+        assert!(is_a_sprouts(&named.command), "a sprout's own still");
+        let plain = starting(
+            &sprouting("tidy the rows", Some("src/rows"), None),
+            home,
+            home,
+            "osprey",
+            &disk,
+        )
+        .expect("it starts")
+        .start;
+        assert_eq!(
+            plain.command.last().map(String::as_str),
+            Some("pi"),
+            "one naming none tells pi none"
+        );
+    }
+
+    #[test]
+    fn a_sprouts_command_naming_a_model_is_its_own_and_nothing_else_past_pi_is() {
+        let past_pi = |words: &[&str]| {
+            let mut said = command("hello", Some(r#"{"v":1}"#));
+            said.extend(words.iter().map(|&word| word.to_owned()));
+            is_a_sprouts(&said)
+        };
+        assert!(past_pi(&["--model", "anthropic/claude-fable-5-2"]));
+        assert!(past_pi(&["--model", "fable_5.2:high"]));
+        for (words, why) in [
+            (&["--model"][..], "a flag with no model"),
+            (&["--model", "-p"], "a flag in a model's place"),
+            (&["--model", "/tmp/model"], "a path"),
+            (&["--model", "./model"], "a path from here"),
+            (&["--model", "x/../../model"], "a path climbing"),
+            (&["--model", "a b"], "two words as one"),
+            (&["--model", ""], "no name"),
+            (&["--model", "m", "--continue"], "a word past the model"),
+            (&["--provider", "anthropic"], "another flag"),
+            (&["--extension", "x"], "what loads code"),
+        ] {
+            assert!(!past_pi(words), "{why}: {words:?}");
+        }
     }
 
     // A harness writes a seeded session's first words from its seed
