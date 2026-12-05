@@ -5956,17 +5956,23 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let new = asking.moved(&secret_asks::asked(&sessions, &self.machine));
         self.read_reached_apart(&asking);
+        for (ask, why) in asking.refused() {
+            let shared = self.clone();
+            tokio::spawn(async move {
+                let who = format!("{} ({})", Self::asker(&ask), ask.want.escape_debug());
+                said!("the secret ask from {who} wasn't put: {why}");
+                let of = format!("the session of the secret ask from {who}");
+                let told = [" was told it wasn't put", " can't be told it wasn't put"];
+                let told = told.map(|told| format!("{of}{told}"));
+                shared
+                    .answer_ask(&ask, &secret_asks::unasked(&why), told)
+                    .await;
+            });
+        }
         for (ask, stopped) in new {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
             tokio::spawn(async move {
-                let words = asking.words(&ask);
-                // A room names its want, so it is said escaped, as a line
-                // of this node's own it can't be made to look like.
-                let who = format!(
-                    "{} on {}",
-                    ask.address.escape_debug(),
-                    ask.machine.escape_debug()
-                );
+                let (words, who) = (asking.words(&ask), Self::asker(&ask));
                 said!(
                     "a secret ask from {who} ({}) is put to the person",
                     ask.want.escape_debug()
@@ -5975,6 +5981,8 @@ impl<S: Store> Shared<S> {
                     Ok(Some(line)) => line,
                     Ok(None) => {
                         Self::say_taken_back(&who, asking.taken_back(&ask));
+                        // A want that waited on this one's place is put.
+                        shared.ask_secrets();
                         return;
                     }
                     Err(why) => {
@@ -5983,26 +5991,42 @@ impl<S: Store> Shared<S> {
                     }
                 };
                 asking.ended(&ask);
-                // The person was shown who asked, so the answer is for
-                // that session, not another come to go by its address.
-                let sessions = shared.lock().state.sessions();
-                if secret_asks::anothers(&sessions, &ask) {
-                    said!(
-                        "the secret ask from {who} can't be answered: \
-                         another session goes by {} there now",
-                        ask.address.escape_debug()
-                    );
-                    return;
-                }
-                let answer = secret_asks::answer(&ask.want, &line);
-                // The person was shown the machine it asked from, so its
-                // answer is for the session there and no other.
-                let there = Some(&ask.machine[..]);
-                match shared.steer_where(&ask.address, &answer, there).await {
-                    Ok(_) => said!("the secret ask from {who} was answered"),
-                    Err(error) => said!("the secret ask from {who} can't be answered: {error}"),
-                }
+                let of = format!("the secret ask from {who}");
+                let answered = [" was answered", " can't be answered"];
+                let answered = answered.map(|answered| format!("{of}{answered}"));
+                shared.answer_ask(&ask, &line, answered).await;
             });
+        }
+    }
+
+    /// Who raised `ask`, for the log. A room names its session and
+    /// itself, so both are said escaped, as a line of this node's own
+    /// they can't be made to look like.
+    fn asker(ask: &secret_asks::Ask) -> String {
+        let (address, machine) = (ask.address.escape_debug(), ask.machine.escape_debug());
+        format!("{address} on {machine}")
+    }
+
+    /// Answers `ask` with `line`, and says how that went: the first
+    /// of `said` where its session was sent it, and the second with
+    /// why where it wasn't.
+    async fn answer_ask(&self, ask: &secret_asks::Ask, line: &str, said: [String; 2]) {
+        let [sent, unsent] = said;
+        // The person was shown who asked, so the answer is for that
+        // session, not another come to go by its address.
+        let sessions = self.lock().state.sessions();
+        if secret_asks::anothers(&sessions, ask) {
+            let address = ask.address.escape_debug();
+            said!("{unsent}: another session goes by {address} there now");
+            return;
+        }
+        let answer = secret_asks::answer(&ask.want, line);
+        // The person was shown the machine it asked from, so its
+        // answer is for the session there and no other.
+        let there = Some(&ask.machine[..]);
+        match self.steer_where(&ask.address, &answer, there).await {
+            Ok(_) => said!("{sent}"),
+            Err(error) => said!("{unsent}: {error}"),
         }
     }
 

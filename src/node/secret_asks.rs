@@ -29,7 +29,10 @@
 //! often its presence is said again, but for one taken back with its
 //! room, below: a want is named by when it began, so a session asking
 //! again asks with a new one. That record grows by one key a want and
-//! empties when the node starts again.
+//! empties when the node starts again. A room names its own sessions
+//! and wants, so the asks before the person at once are bounded
+//! ([`EACH_SESSION`], [`EACH_MACHINE`]): a want past either isn't put,
+//! and its session is answered so ([`Asking::refused`]).
 //!
 //! A session is known by its id, which it keeps where it is carried,
 //! whatever address it lands under, and a node holds one presence of a
@@ -101,6 +104,13 @@ const GRACE: Duration = Duration::from_secs(5);
 /// ten minutes and what it asks for, after which the session lowers its
 /// want and the command's own bound has long ended it.
 const LONGEST_WAIT: Duration = Duration::from_secs(60 * 60);
+
+/// The most asks one session, by its address on its machine, has
+/// before the person at once.
+const EACH_SESSION: usize = 1;
+
+/// The most asks one machine's sessions have before the person at once.
+const EACH_MACHINE: usize = 4;
 
 /// One secret a session on another machine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -397,6 +407,9 @@ struct Ran {
     machine: String,
     /// What stops it while it runs.
     stop: Option<oneshot::Sender<()>>,
+    /// Whether its command may still be before the person: from when
+    /// it is run until it has ended or been taken back.
+    alive: bool,
     /// When it began.
     began: jiff::Timestamp,
     /// When its want was raised, as the want's id says.
@@ -420,6 +433,7 @@ impl Ran {
             session: ask.session.clone(),
             address: ask.address.to_ascii_uppercase(),
             machine: ask.machine.clone(),
+            alive: stop.is_some(),
             stop,
             began: jiff::Timestamp::now(),
             since: ask
@@ -465,6 +479,44 @@ struct Runs {
     /// much of it as one read since, and one that has since been told
     /// to have left is read while its session's ask is unsettled.
     carried: Carried,
+    /// The asks refused and not yet said so, each with why.
+    refused: Vec<(Ask, String)>,
+}
+
+/// What becomes of an ask past what may be before the person at once.
+enum Past {
+    /// It isn't put, and this says why.
+    Refused(String),
+    /// It waits for a run told to stop, which alone keeps it out.
+    Waits,
+}
+
+/// What keeps `ask` from being put while the runs `kept` are before the
+/// person, if anything does: its session has as many there as one may,
+/// or its machine has. A run counts until its command has gone, since
+/// the person has its prompt until then; where only runs told to stop
+/// keep an ask out, it waits for them, as a want does that its session
+/// raises in the word that lowers its last.
+fn past_bound(kept: &HashMap<String, Ran>, ask: &Ask) -> Option<Past> {
+    // Those standing, then those told to stop whose command lives yet.
+    let counted = |of: &dyn Fn(&Ran) -> bool| {
+        let alive = kept.values().filter(|ran| ran.alive && of(ran));
+        let (standing, closing): (Vec<_>, Vec<_>) = alive.partition(|ran| ran.stop.is_some());
+        (standing.len(), standing.len() + closing.len())
+    };
+    let place = (ask.address.to_ascii_uppercase(), ask.machine.clone());
+    let (its_own, with_closing) = counted(&|ran| ran.place() == place);
+    if its_own >= EACH_SESSION {
+        let why = "its session has an ask before the person already";
+        return Some(Past::Refused(why.to_owned()));
+    }
+    let (machines, all) = counted(&|ran| ran.machine == ask.machine);
+    if machines >= EACH_MACHINE {
+        let machine = ask.machine.escape_debug();
+        let why = format!("{machine} has {EACH_MACHINE} asks before the person already");
+        return Some(Past::Refused(why));
+    }
+    (with_closing >= EACH_SESSION || all >= EACH_MACHINE).then_some(Past::Waits)
 }
 
 impl Runs {
@@ -541,29 +593,43 @@ impl Asking {
     /// was said before are forgotten: the node names none, and a
     /// session said no more is judged only by a read begun since
     /// ([`Self::reached`]).
+    ///
+    /// One past what its session or its machine may have before the
+    /// person at once ([`past_bound`]) is not among them: it is kept
+    /// as ended, so it is asked for no more, and waits to be said
+    /// refused ([`Self::refused`]); or, kept out only by a run told to
+    /// stop, it is left to the next look, which the node makes as that
+    /// run goes.
     pub(super) fn moved(&self, asked: &Asked) -> Vec<(Ask, oneshot::Receiver<()>)> {
         let mut runs = self.runs();
         runs.heard(asked);
         runs.stop_lowered();
-        let kept = &mut runs.kept;
-        let new: Vec<Ask> = asked
-            .asks
-            .iter()
-            .filter(|ask| !kept.contains_key(&ask.key()))
-            .cloned()
-            .collect();
-        new.into_iter()
-            .map(|ask| {
-                let (stop, stopped) = oneshot::channel();
-                kept.insert(ask.key(), Ran::of(&ask, Some(stop)));
-                (ask, stopped)
-            })
-            .collect()
+        let Runs { kept, refused, .. } = &mut *runs;
+        let mut put = Vec::new();
+        for ask in &asked.asks {
+            if kept.contains_key(&ask.key()) {
+                continue;
+            }
+            match past_bound(kept, ask) {
+                Some(Past::Refused(why)) => {
+                    kept.insert(ask.key(), Ran::of(ask, None));
+                    refused.push((ask.clone(), why));
+                    continue;
+                }
+                Some(Past::Waits) => continue,
+                None => {}
+            }
+            let (stop, stopped) = oneshot::channel();
+            kept.insert(ask.key(), Ran::of(ask, Some(stop)));
+            put.push((ask.clone(), stopped));
+        }
+        put
     }
 
-    /// The asks refused since last asked, each with why. None yet.
+    /// The asks refused since last asked, each with why, for the node
+    /// to say so once in its log and to their sessions.
     pub(super) fn refused(&self) -> Vec<(Ask, String)> {
-        Vec::new()
+        std::mem::take(&mut self.runs().refused)
     }
 
     /// Lets go of what stops `ask`, once it has ended, so it is never run
@@ -574,7 +640,7 @@ impl Asking {
             .kept
             .entry(ask.key())
             .or_insert_with(|| Ran::of(ask, None));
-        ran.stop = None;
+        (ran.stop, ran.alive) = (None, false);
     }
 
     /// Lets go of what stops `ask`, told to stop before it answered,
@@ -591,7 +657,7 @@ impl Asking {
             runs.kept.remove(&key);
         } else {
             let ran = runs.kept.entry(key).or_insert_with(|| Ran::of(ask, None));
-            ran.stop = None;
+            (ran.stop, ran.alive) = (None, false);
         }
         why
     }
