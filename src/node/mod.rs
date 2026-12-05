@@ -7497,7 +7497,8 @@ impl<S: Store> Shared<S> {
 
     /// Says why the queue's record this node is told of can't be read
     /// ([`facts::Sources::told_fault`]) where that has changed since it
-    /// last said, and that it reads again once it does. Its room takes
+    /// last said, but for its numbers, which the record's writer picks,
+    /// and that it reads again once it does. Its room takes
     /// none through any fault, as it does where nobody keeps the queue,
     /// so the node's log is the one place a file told wrong shows.
     fn say_told_fault(&self) {
@@ -7505,11 +7506,19 @@ impl<S: Store> Shared<S> {
             return;
         };
         let fault = self.sources().told_fault(jiff::Timestamp::now());
+        // The fault as it is held against the last: with no digit, so
+        // one whose numbers the record decides, as where it stops
+        // reading or the shape it claims, is the same fault while only
+        // they move.
+        let kind = fault.as_deref().map(|why| {
+            let lettered = why.chars().filter(|letter| !letter.is_ascii_digit());
+            lettered.collect::<String>()
+        });
         let mut said = told
             .fault
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if *said == fault {
+        if *said == kind {
             return;
         }
         match &fault {
@@ -7522,7 +7531,7 @@ impl<S: Store> Shared<S> {
                 told.file.display()
             ),
         }
-        *said = fault;
+        *said = kind;
     }
 
     /// Where this machine's facts are measured from.

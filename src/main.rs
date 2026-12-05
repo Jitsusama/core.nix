@@ -3604,7 +3604,8 @@ const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
 /// that its start was counted ([`mycelium::take::START_COUNTED`]), and
 /// its unit's own build ([`mycelium::take::started::OWN_BUILD`]), which
 /// said as nothing is none, and the queue's record another account
-/// keeps ([`QUEUE_RECORD_SAID`]), which said as nothing is none.
+/// keeps ([`QUEUE_RECORD_SAID`]), which said as nothing, or as a name
+/// not whole from the root, is none, the node saying so of the name.
 /// Whatever the node starts inherits its environment, and a node a
 /// session started with these there would take builds by the key,
 /// count no start of its own, let its link go for a build its own unit
@@ -3634,10 +3635,22 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .env_remove(OWN_BUILD)
         .env_remove(QUEUE_RECORD_SAID);
     let record = record.filter(|record| !record.is_empty() && node.queue_record.is_none());
-    if let Some(record) = record {
-        let mut said = std::ffi::OsString::from("--queue-record=");
-        said.push(record);
-        again.arg(said);
+    // A name not whole from the root is refused as a flag, and here is
+    // said and left out: a build from before the flag read past it, and
+    // a node kept down for it before its start is counted could be
+    // mended by no take.
+    match record {
+        Some(record) if Path::new(&record).is_absolute() => {
+            let mut said = std::ffi::OsString::from("--queue-record=");
+            said.push(record);
+            again.arg(said);
+        }
+        Some(record) => tell!(
+            "mycelium: this node is told of no queue's record: {} isn't named whole from the \
+             root, as its unit's {QUEUE_RECORD_SAID} must name it",
+            Path::new(&record).display()
+        ),
+        None => {}
     }
     if let Some(own) = own.filter(|own| !own.is_empty() && node.own_build.is_none()) {
         let mut said = std::ffi::OsString::from("--own-build=");
