@@ -41298,12 +41298,14 @@ exec sleep 30 >/dev/null 2>&1
         let ours = [enters::home_of(own), std::env::home_dir()];
         // A run that passes shows none of what it prints, so where Nix
         // builds or shells it, as the gate does, proving nothing fails
-        // (round 000089).
+        // (round 000089). A run without that word of Nix's, as a shell
+        // that unsets it is, still returns with its line.
         let built = std::env::var_os("NIX_BUILD_TOP").is_some();
+        let unproved = "proved nothing, which fails where NIX_BUILD_TOP says Nix runs this";
         let accounts = match fs::read_to_string("/etc/passwd") {
             Ok(accounts) => accounts,
             Err(error) => {
-                assert!(!built, "proved nothing: /etc/passwd: {error}");
+                assert!(!built, "{unproved}: /etc/passwd can't be read: {error}");
                 eprintln!("proved nothing: /etc/passwd here can't be read: {error}");
                 return;
             }
@@ -41314,7 +41316,11 @@ exec sleep 30 >/dev/null 2>&1
             (uid != own && !ours.contains(&Some(home.clone()))).then_some((uid, home))
         });
         let Some((uid, home)) = another else {
-            assert!(!built, "proved nothing: no other account has a home");
+            assert!(
+                !built,
+                "{unproved}: /etc/passwd names no account but {own} with a home that \
+                 isn't one of {ours:?}"
+            );
             eprintln!(
                 "proved nothing: /etc/passwd here names no account but this \
                  one with a home of its own"
