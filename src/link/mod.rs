@@ -29458,14 +29458,14 @@ mod tests {
         assert_eq!(
             answers,
             BTreeMap::from([
-                (1, refused("starts nothing for")),
+                (1, Err(UNPROVEN_SIBLING.to_owned())),
                 (2, refused("takes no steers from")),
                 (3, refused("updates nothing for")),
                 (5, refused("carries nothing for")),
                 (6, refused("ends nothing for")),
             ]),
-            "a worker can't start, steer, update, carry or end anything on another worker, \
-             though it came in as a peer does"
+            "a worker no pinned key proved can't start, steer, update, carry or end anything \
+             on another worker, though it came in as a peer does"
         );
         assert_eq!(
             ran,
@@ -29533,6 +29533,212 @@ mod tests {
             refused("takes no steers from"),
             "a machine yet to hear what it declares takes no steer from a worker"
         );
+    }
+
+    /// What skiff, a room, answers a start asked by tern, a room no
+    /// pinned key proved to it.
+    const UNPROVEN_SIBLING: &str =
+        "skiff starts nothing for tern, a worker no pinned key proved to it";
+
+    /// What skiff, a room, answers a start tern asks it marked as the
+    /// person's carry, and what skiff's node was asked to start, if it
+    /// was: the machine it is from, the start, and whether the end says
+    /// a key proved that machine. tern declares that it `costs` money,
+    /// as a room does, or that it doesn't; skiff's end judges tern by
+    /// `membership` over a connection as `shaped` makes it, and answers
+    /// the gates of a worker named wren where `gated`.
+    async fn a_start_asked_of_a_room(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        (costs, gated): (bool, bool),
+    ) -> (Reply, Option<(String, Start, bool)>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().to_owned();
+        std::fs::write(
+            kept.join("declared.json"),
+            serde_json::to_vec(&declares(true)).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let gates = gated.then(|| {
+            let listed = kept.join("answers-for");
+            std::fs::write(&listed, "wren\n").expect("the list written");
+            Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
+        });
+        let starting = Starting {
+            gates,
+            ..steering(&kept)
+        };
+        let (_node, mut heard) = keeping_node(&starting.node);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let shares = places_in(&kept);
+        let skiff_end = tokio::spawn(async move {
+            let end = shaped(connection(reading, writing));
+            run(
+                Memory::default(),
+                &membership,
+                end,
+                Some(shares),
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let start: Start =
+            serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
+                .expect("a start");
+        let mut frames = tern_opening(Some(declares(costs)));
+        frames.push(Frame::Start { ask: 1, start });
+        says(&mut far_writing, &frames).await;
+        let answered = async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                if let Frame::Started { ask: 1, reply } =
+                    serde_json::from_str::<Frame>(&line).expect("a frame")
+                {
+                    break reply;
+                }
+            }
+        };
+        let reply = tokio::time::timeout(PATIENCE, answered)
+            .await
+            .expect("skiff answers the start in time");
+        skiff_end.abort();
+        // A start handed on is answered only once the node answered it,
+        // so what the node was asked is all heard by now.
+        let mut relayed = None;
+        while let Ok(request) = heard.try_recv() {
+            if let crate::wire::Request::Relayed {
+                from,
+                start,
+                proven,
+            } = request
+            {
+                relayed = Some((from, start, proven));
+            }
+        }
+        (reply, relayed)
+    }
+
+    /// A connection as this node's dial of a line of its SSH file makes
+    /// it: pinned to the first name said over it.
+    fn dialled_by_a_line(connection: Connection) -> Connection {
+        Connection {
+            named: Some(Arc::default()),
+            ..connection
+        }
+    }
+
+    // KP0L6A's piece (3a087efa, 32933d9a): with home out of reach a
+    // seat on one room had no way to put work on another, since a room
+    // refused every start a sibling asked, whatever proved the sibling.
+    #[tokio::test]
+    async fn a_room_lets_in_a_start_from_a_sibling_the_key_its_link_came_in_by_proved() {
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+
+        let (reply, relayed) = a_start_asked_of_a_room(proven(), |end| end, (true, false)).await;
+        assert_eq!(reply, handed_on, "the start is answered by skiff's node");
+        let (from, start, key_proved) = relayed.expect("skiff's node is asked to start it");
+        assert_eq!(from, "tern", "as relayed from the room that asked");
+        assert!(key_proved, "by a machine a key proved");
+        assert!(
+            !start.carries,
+            "never marked as the person's carry, which no room's word makes it"
+        );
+
+        // A room that answers gates for workers answers a sibling by
+        // them, as it did: its whole start stays refused.
+        let (reply, relayed) = a_start_asked_of_a_room(proven(), |end| end, (true, true)).await;
+        assert_eq!(
+            reply,
+            Err(
+                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
+                 answers no such ask for it (unlisted)"
+                    .to_owned()
+            ),
+            "a room answering gates answers a proven sibling by them"
+        );
+        assert!(relayed.is_none(), "and hands its node nothing");
+
+        // A machine skiff borrowed is a worker by its way in, never a
+        // sibling, though both declare themselves workers.
+        let borrowed = |end| Connection {
+            worker: true,
+            ..end
+        };
+        let (reply, relayed) = a_start_asked_of_a_room(proven(), borrowed, (true, false)).await;
+        assert_eq!(
+            reply,
+            Err("skiff starts nothing for a worker".to_owned()),
+            "a worker by its way in starts nothing, whatever proved it"
+        );
+        assert!(relayed.is_none(), "and its node is asked nothing");
+    }
+
+    // The same piece, the other half of each pair: of two rooms only the
+    // larger name dials, so on that room the sibling's end is the node's
+    // own dial of a line of its SSH file, which no key came in by.
+    #[tokio::test]
+    async fn a_room_lets_in_a_start_from_a_sibling_it_dialled_over_a_line_of_its_ssh_file() {
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, false)).await;
+        assert_eq!(reply, handed_on, "the start is answered by skiff's node");
+        let (from, start, key_proved) = relayed.expect("skiff's node is asked to start it");
+        assert_eq!(from, "tern", "as relayed from the room that asked");
+        assert!(
+            key_proved,
+            "as from a machine a key proved, so its fence is taken as its sibling's is"
+        );
+        assert!(!start.carries, "and never marked as the person's carry");
+
+        // A room neither let in by its key nor dialled over such a line
+        // is refused, and told why.
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), |end| end, (true, false)).await;
+        assert_eq!(
+            reply,
+            Err(UNPROVEN_SIBLING.to_owned()),
+            "a sibling no pinned key proved is refused, and told why"
+        );
+        assert!(relayed.is_none(), "and its node is asked nothing");
+
+        // A lasting machine reached over such a line is no sibling: its
+        // start goes on as a peer's does, on no key's word.
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (false, false)).await;
+        assert_eq!(
+            reply, handed_on,
+            "a lasting machine's start goes to the node"
+        );
+        let (_, _, key_proved) = relayed.expect("skiff's node is asked to start it");
+        assert!(
+            !key_proved,
+            "but no line this node dialled proves a machine that is no room"
+        );
+
+        // One dialled by a program that made it, pinned to a name too,
+        // is no line of the SSH file.
+        let made = |end| Connection {
+            releases: true,
+            way: Some("a provider's".to_owned()),
+            ..dialled_by_a_line(end)
+        };
+        let (reply, relayed) = a_start_asked_of_a_room(member("skiff"), made, (true, false)).await;
+        assert_eq!(
+            reply,
+            Err(UNPROVEN_SIBLING.to_owned()),
+            "a way that is no line of the SSH file proves no sibling"
+        );
+        assert!(relayed.is_none(), "and its node is asked nothing");
     }
 
     // Row 30 (b) (259FDF08 e190661e): an end that said its machine and
