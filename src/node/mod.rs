@@ -80,6 +80,7 @@ mod feeding;
 mod fences;
 mod formed;
 pub use formed::Formed;
+mod document;
 mod glyph;
 mod hub;
 mod hyphae;
@@ -3897,6 +3898,8 @@ struct Shared<S> {
     sensing: Arc<sensing::Sensing>,
     /// The quests this machine's store holds, as last looked at (`hyphae`).
     hyphae: Arc<hyphae::Hyphae>,
+    /// The documents of those quests, each got by name (`document`).
+    documents: Arc<document::Documents>,
     /// The machine this one borrows model calls from, if any.
     lends_from: Option<Arc<str>>,
     /// Where the tokens that machine feeds this one are written: nowhere,
@@ -4130,6 +4133,7 @@ impl<S: Clone> Clone for Shared<S> {
             stimuli: self.stimuli.clone(),
             sensing: Arc::clone(&self.sensing),
             hyphae: Arc::clone(&self.hyphae),
+            documents: Arc::clone(&self.documents),
             lends_from: self.lends_from.clone(),
             feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
@@ -5850,6 +5854,8 @@ impl<S: Store> Shared<S> {
             .map(|places| keep_forages(places, &forages, &said, &inner, &hello.machine, &starts));
         let (held, keeping_receptors) = keep_receptors(receptors.clone(), &hello.realm, &said);
         let demand = Arc::new(demand::Demand::of(demand, &hello.realm));
+        let quests = sharing.as_ref().map(|places| places.quests.clone());
+        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         let shared = Self {
             began: jiff::Timestamp::now().as_millisecond(),
             processes: processes.into(),
@@ -5923,9 +5929,8 @@ impl<S: Store> Shared<S> {
             receptors: held,
             stimuli,
             sensing: Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref())),
-            hyphae: Arc::new(hyphae::Hyphae::at(
-                sharing.as_ref().map(|places| places.quests.clone()),
-            )),
+            documents: Arc::new(document::Documents::of(quests, Arc::clone(&hyphae))),
+            hyphae,
             lends_from: lends_from.map(Into::into),
             feeds_to: Arc::new(feeds_to.map_or_else(
                 crate::lend::lender::feeds::Writing::nowhere,
@@ -8070,6 +8075,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
+            Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
@@ -15027,6 +15033,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
+        Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
         Ok(Request::Steer { address, steer }) => shared.steer(&address, &steer).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
@@ -24920,6 +24927,83 @@ esac
             one["title"] == "Fish"
         })
         .await;
+    }
+
+    // Quests looked up across links, its second step (5 December): one
+    // document of one quest is got by the name its hypha lists it under,
+    // whole or kept and why, and nothing its hypha doesn't name.
+    #[tokio::test]
+    async fn a_node_answers_one_document_of_a_quest_by_the_name_its_hypha_lists() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let quests = dir.path().join("quests");
+        let quest = quests.join("QEST-20261116-SKIFFS");
+        fs::create_dir_all(quest.join("plans")).expect("its folders");
+        fs::create_dir_all(quest.join("attachments")).expect("its folders");
+        fs::write(quest.join("README.md"), "---\nstatus: active\n---\n# Row\n")
+            .expect("its README");
+        fs::write(quest.join("attachments").join("chart.md"), "a chart").expect("a chart");
+        let plan = "# Row to Tern\n\n- [ ] push off\n";
+        fs::write(quest.join("plans").join("PLAN-20261116-ROWING.md"), plan).expect("its plan");
+        let home = quests.join("QEST-20261116-TERNS1");
+        fs::create_dir_all(&home).expect("its folder");
+        fs::write(
+            home.join("README.md"),
+            "---\ndocuments: home\n---\n# Fish\n",
+        )
+        .expect("its README");
+        let places = Places {
+            quests: quests.clone(),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().to_owned(),
+            state: dir.path().join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node) = node_sharing(
+            &store,
+            "skiff",
+            Vec::<Piped>::new(),
+            None,
+            &socket,
+            Some(places),
+        );
+        let asked = |quest: &str, document: &str| {
+            let asked = Request::Hypha {
+                quest: quest.to_owned(),
+                document: document.to_owned(),
+            };
+            ask(socket.clone(), asked)
+        };
+        let Ok(Response::Hypha(got)) =
+            asked("QEST-20261116-SKIFFS", "plans/PLAN-20261116-ROWING.md").await
+        else {
+            panic!("the node answers with the plan");
+        };
+        assert_eq!(
+            (&got.record["title"], &got.document),
+            (&json!("Row"), &crate::wire::Document::Said(plan.to_owned())),
+            "the plan comes whole with its quest's record"
+        );
+        assert_eq!(
+            asked("QEST-20261116-SKIFFS", "attachments/chart.md").await,
+            Err("the quest's hypha names no such document".to_owned()),
+            "an attachment is never sent"
+        );
+        assert_eq!(
+            asked("QEST-20261116-ABSENT", "README.md").await,
+            Err("this node holds no such quest".to_owned()),
+        );
+        let Ok(Response::Hypha(kept)) = asked("QEST-20261116-TERNS1", "README.md").await else {
+            panic!("the node answers with the record alone");
+        };
+        assert_eq!(
+            (&kept.record["title"], &kept.document),
+            (
+                &json!("Fish"),
+                &crate::wire::Document::Kept(crate::wire::Kept::Home)
+            ),
+            "a quest that keeps its documents home is answered by its record"
+        );
     }
 
     // H2VYOB's lineage (2026-11-18): a cell this node started is told its
