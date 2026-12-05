@@ -328,6 +328,10 @@ mod tests {
             seat("AHEAD2", "busy", 1, Some(now + DAY)),
             seat("AHEAD3", "listening", 1, Some(now + DAY)),
             seat("NEAR01", "listening", 1, Some(now + 60)),
+            seat("EDGE01", "listening", 1, Some(now + AHEAD_AT_MOST)),
+            seat("EDGE02", "listening", 1, Some(now + AHEAD_AT_MOST + 1)),
+            seat("LOGAHD", "busy", 1, None),
+            seat("LOGAH2", "listening", 1, None),
         ];
         let logged: BTreeMap<String, i64> = [
             ("INTURN", now - 60),
@@ -338,14 +342,17 @@ mod tests {
             ("CRASHD", now - 60),
             ("AHEAD2", now - 60),
             ("AHEAD3", now - 60),
+            ("LOGAHD", now + DAY),
+            ("LOGAH2", now + DAY),
         ]
         .into_iter()
         .map(|(address, at)| (format!("s-{address}"), at))
         .collect();
         let running = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let working: Vec<&str> = [
-            "AHEAD1", "AHEAD2", "AHEAD3", "BUSYTN", "CRASHD", "FRESH1", "IDLE01", "INTURN",
-            "LOGGED", "NEAR01", "NOBODY", "PARKED", "RESUMD", "STALEP", "TURNED", "WEDGED",
+            "AHEAD1", "AHEAD2", "AHEAD3", "BUSYTN", "CRASHD", "EDGE01", "EDGE02", "FRESH1",
+            "IDLE01", "INTURN", "LOGAH2", "LOGAHD", "LOGGED", "NEAR01", "NOBODY", "PARKED",
+            "RESUMD", "STALEP", "TURNED", "WEDGED",
         ]
         .into_iter()
         .filter(|a| at_work(a, &presences, &logged, &running, now))
@@ -353,7 +360,8 @@ mod tests {
         assert_eq!(
             working,
             [
-                "AHEAD2", "AHEAD3", "BUSYTN", "INTURN", "LOGGED", "NEAR01", "PARKED", "TURNED"
+                "AHEAD2", "AHEAD3", "BUSYTN", "EDGE01", "INTURN", "LOGGED", "NEAR01", "PARKED",
+                "TURNED",
             ],
             "a session not taking turns was read as on its findings, or one that is wasn't"
         );
