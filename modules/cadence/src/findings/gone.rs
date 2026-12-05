@@ -86,8 +86,8 @@ pub fn takes(
 }
 
 /// Whether the session `p` is the presence of is at work at `now`, as
-/// [`at_work`] reads a newest presence: for a presence already chosen,
-/// as one of this machine's.
+/// [`at_work`] reads a newest presence, for a presence already chosen.
+/// One that says it ended isn't, whatever runs under its pid.
 pub fn works(
     p: &Presence,
     logged: &BTreeMap<String, i64>,
@@ -97,7 +97,7 @@ pub fn works(
     let near = |at: &i64| *at - now <= AHEAD_AT_MOST;
     let worked = logged.get(&p.session).copied().filter(near);
     let turn = p.last_turn_ended().filter(near);
-    (p.state == "parked" || running(p))
+    (p.state == "parked" || (p.state != "ended" && running(p)))
         && worked.max(turn).is_some_and(|at| now - at <= QUIET_AT_MOST)
 }
 
@@ -422,7 +422,8 @@ mod tests {
     /// nothing, half a day to the second still counts, a turn outranks
     /// older work, a parked session takes no work from a hub, and one
     /// mirrored from another machine runs by its own word while it says
-    /// it's there, and one of this machine's by its process alone.
+    /// it's there, and one of this machine's by its process, unless it
+    /// says it ended.
     #[test]
     fn an_old_presence_and_another_machine_dont_mislead_at_work() {
         let now = 10 * DAY;
@@ -491,6 +492,8 @@ mod tests {
             stale,
             gone,
             named,
+            // This machine's, its process running, but ended.
+            seat("ENDED2", "s-ended2", "ended", now, Some(now - 600)),
             // In a turn whose end is newer than its log's work, half a
             // day old.
             seat("BUSYMX", "s-busymx", "busy", now, Some(now - 600)),
@@ -505,8 +508,8 @@ mod tests {
         let local = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let running = |p: &Presence| seated(p, "here", now, &local);
         let all = [
-            "BUSYMX", "ENDED1", "GONE01", "HALFDY", "MOVED1", "NAMED1", "PARKD2", "REMOTE",
-            "SHADOW", "STALER", "WROTE1",
+            "BUSYMX", "ENDED1", "ENDED2", "GONE01", "HALFDY", "MOVED1", "NAMED1", "PARKD2",
+            "REMOTE", "SHADOW", "STALER", "WROTE1",
         ];
         let working: Vec<&str> = all
             .into_iter()
