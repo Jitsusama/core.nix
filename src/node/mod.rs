@@ -5480,7 +5480,7 @@ impl<S: Store> Shared<S> {
             built: Arc::default(),
             receptors: held,
             stimuli,
-            sensing: Arc::new(sensing::Sensing::at(senses)),
+            sensing: Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref())),
             lends_from: lends_from.map(Into::into),
             feeds_to: Arc::new(feeds_to.map_or_else(
                 crate::lend::lender::feeds::Writing::nowhere,

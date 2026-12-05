@@ -1658,8 +1658,22 @@ pub fn session_reading(
     hosts: &Path,
     spawners: &Spawners,
 ) -> Result<(String, Proof), String> {
-    session_alone(asker, processes, owners, claims, hosts, spawners)
-        .map(|session| (session, Proof::Alone))
+    let why = match session_alone(asker, processes, owners, claims, hosts, spawners) {
+        Ok(session) => return Ok((session, Proof::Alone)),
+        Err(why) => why,
+    };
+    let (Some(pid), _) = asker else {
+        return Err(why);
+    };
+    let host = processes.lineage(pid).get(1).copied();
+    let hosts_child = host.is_some_and(|host| {
+        owners.iter().any(|(_, owner)| *owner == host) && processes.takes_word_of(host)
+    });
+    if !hosts_child {
+        return Err(why);
+    }
+    let named = session_of(Some(pid), processes, owners).map_err(|_| why)?;
+    Ok((named, Proof::Named))
 }
 
 /// The most sessions any pi host's record in `hosts` lists for process

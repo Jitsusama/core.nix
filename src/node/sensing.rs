@@ -287,7 +287,9 @@ pub(super) fn sensing<'a>(sessions: &'a [Session], here: &str) -> Vec<(&'a Sessi
 
 /// What the cell at `address`, judged by `fence`, is taken to sense of
 /// what it `asked`: each sense whose unit `open` opens to a cell so
-/// fenced. A sense of any other unit is refused by its id, saying so.
+/// fenced. A sense of any other unit is refused by its id, saying so,
+/// as is one of a change that its source can never answer
+/// ([`changes::answers`]), so no cell waits on it.
 pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -> Cell {
     let mut cell = Cell {
         address: address.to_owned(),
@@ -297,7 +299,10 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
         if open.opens(unit, fence.kind()) {
-            cell.taken.push(wanted);
+            match unanswered(&wanted) {
+                None => cell.taken.push(wanted),
+                Some(why) => cell.refused.push(Refused { id: wanted.id, why }),
+            }
             continue;
         }
         let why = match fence {
@@ -311,6 +316,15 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         cell.refused.push(Refused { id: wanted.id, why });
     }
     cell
+}
+
+/// Why the source of what `wanted` senses can never answer it, where
+/// it is a source this node knows the fields of.
+fn unanswered(wanted: &Wanted) -> Option<String> {
+    let sense = &wanted.sense;
+    (sense.unit().source() == changes::SOURCE)
+        .then(|| changes::answers(sense).err())
+        .flatten()
 }
 
 /// What each cell among `sessions` running on `here` is taken to sense,
@@ -371,6 +385,9 @@ pub(super) struct Sensing {
     pace: Pace,
     /// What each cell is told of what it senses.
     pub(super) tray: Tray,
+    /// Why what the tray rested as wasn't taken up again, where it
+    /// wasn't, said as gathering starts.
+    unrested: Option<String>,
 }
 
 #[derive(Default)]
@@ -458,7 +475,15 @@ impl Sensing {
             began: Arc::default(),
             pace: Pace::default(),
             tray: Tray::at(None).0,
+            unrested: None,
         }
+    }
+
+    /// As it is, its tray taken up as it rested in `folder`, the
+    /// receptors' folder, and resting there from now on.
+    pub(super) fn resting_in(mut self, folder: Option<&Path>) -> Self {
+        (self.tray, self.unrested) = Tray::at(folder);
+        self
     }
 
     /// As [`Self::at`], its senses saying as much as `pace` allows.
@@ -520,6 +545,7 @@ impl Sensing {
             return Vec::new();
         }
         held.cells.clear();
+        self.tray.stand(&held.cells, now);
         let covered = !held.cover.is_empty();
         held.cover.clear();
         drop(held);
@@ -654,6 +680,7 @@ impl Sensing {
         let changed = covered != *cover;
         *cover = covered;
         *was = cells;
+        self.tray.stand(was, now);
         drop(held);
         if changed {
             self.told.send_modify(|said| *said += 1);
@@ -814,6 +841,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if let Some(why) = why {
             said!("mycelium: {why}");
         }
+        self.sensing.tray.opened(&open);
+        if let Some(why) = &self.sensing.unrested {
+            said!("mycelium: {why}");
+        }
         let mut told = self.said.sessions.subscribe();
         loop {
             let gathered = tokio::time::Instant::now();
@@ -851,6 +882,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         for line in lines {
             said!("{line}");
         }
+        self.rest_tray().await;
     }
 
     /// What each cell of this machine is taken to sense, by its session,
