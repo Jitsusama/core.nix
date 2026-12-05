@@ -277,7 +277,7 @@ pub struct Guard {
     /// the next listing, which says whether it died.
     revived: BTreeMap<String, (f64, u32)>,
     /// The batch of what Nix called alive giving up at the fourth it met,
-    /// until a try of it ends any other way or a listing comes: the next try
+    /// until a try of it judges its paths or a listing comes: the next try
     /// waits a first hold, then leaves out what the give-ups met.
     alive_gave_up: Option<revived::GaveUp>,
     /// What held the store at the last look: the processes with temporary
@@ -530,7 +530,7 @@ mod tests {
     use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
     use super::passes::{pressed, survey_spacing};
-    use super::revived::{GaveUp, held_at, revived_hold};
+    use super::revived::{GaveUp, held_at, judged, revived_hold};
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
     use crate::collected::Deletes;
@@ -684,7 +684,7 @@ mod tests {
         let named = held(&revived, 1450.0, true);
         assert_eq!(named, own, "the four met, or one in its own hold, tried");
         let later = held(&revived, 9000.0, true);
-        assert_eq!(later, met, "the four met offered before a try took any");
+        assert_eq!(later, met, "the four met offered before a try judged them");
         let alone = held(&revived, 1450.0, false);
         assert_eq!(alone, ["f"], "held past own holds with no rest to offer");
         let set_back = held(&revived, 50.0, true);
@@ -697,6 +697,30 @@ mod tests {
         assert_eq!(kept, ["a", "b", "c", "d", "h"], "forgot an earlier give-up");
         let timed = (after.began, after.ended);
         assert_eq!(timed, (2000.0, 2010.0), "timed by an earlier give-up");
+    }
+
+    #[test]
+    fn a_give_ups_names_end_only_with_a_try_that_judged_the_batch() {
+        use crate::pass::{HELD_BY_RUNNING, Outcome, REFUSED_BY_SYSTEM};
+        let kept = |why: &str| judged(&Outcome::Kept(why.to_owned()));
+        assert!(judged(&Outcome::Reclaimed), "a take kept the names");
+        assert!(kept(HELD_BY_RUNNING), "one running programs hold kept them");
+        assert!(kept(REFUSED_BY_SYSTEM), "one the system refuses kept them");
+        let failed = Outcome::Failed("nix store delete timed out".to_owned());
+        assert!(judged(&failed), "a delete that failed kept them");
+        let gave_up = Outcome::Failed(crate::garbage::gave_up());
+        assert!(!judged(&gave_up), "a give-up ended them");
+        // Each of these is kept before a delete runs, so the rest of the
+        // batch wasn't reached and the names must stay.
+        let put_off = [
+            "Nix's deletes rest, each reading all its links",
+            "another process is writing Nix's database",
+            "its listing was found stale this pass",
+            crate::host::STOPPED,
+        ];
+        for why in put_off {
+            assert!(!kept(why), "a try put off by {why:?} ended them");
+        }
     }
 
     fn walked(seconds: f64) -> Walked {

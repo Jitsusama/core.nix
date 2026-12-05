@@ -495,7 +495,7 @@ impl<'a> Reclaim<'a> {
             .filter(|path| !crate::held::holds_linked(Path::new(path), links))
             .collect();
         if free.is_empty() {
-            return Outcome::Kept("running programs hold all of it".to_owned());
+            return Outcome::Kept(crate::pass::HELD_BY_RUNNING.to_owned());
         }
         let gentle = self.gentle;
         let tried = free.len();
@@ -537,7 +537,7 @@ impl<'a> Reclaim<'a> {
                 self.refused.extend(deleted.refused);
                 self.revived.extend(deleted.alive);
                 if all {
-                    return Outcome::Kept("the system refuses to let it go".to_owned());
+                    return Outcome::Kept(crate::pass::REFUSED_BY_SYSTEM.to_owned());
                 }
                 Outcome::Reclaimed
             }

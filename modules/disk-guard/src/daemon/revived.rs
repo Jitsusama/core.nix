@@ -3,7 +3,8 @@
 //! past its hold is offered in one batch after all the others.
 
 use super::Guard;
-use crate::garbage::{Batch, Listing};
+use crate::garbage::{self, Batch, Listing};
+use crate::pass::{HELD_BY_RUNNING, Outcome, REFUSED_BY_SYSTEM};
 use crate::survey::named;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -37,8 +38,7 @@ pub(super) fn batch_name(order: usize, last: Option<usize>) -> String {
 }
 
 /// What the guard keeps of the batch of what Nix called alive giving up at
-/// the fourth it met, until a try of it ends any other way or a listing
-/// comes.
+/// the fourth it met, until a try of it is [`judged`] or a listing comes.
 #[derive(Clone, Debug)]
 pub(super) struct GaveUp {
     /// When the step of the last give-up began and ended.
@@ -51,9 +51,9 @@ pub(super) struct GaveUp {
 
 impl GaveUp {
     /// The mark after a give-up met `met` in the step from `began` to
-    /// `ended`, keeping those that gave up before since the batch last took
-    /// something: dropping them let eight live paths swap in fours ahead
-    /// of a dead one, which was then never tried.
+    /// `ended`, keeping those that gave up before since a try of the batch
+    /// last judged it: dropping them let eight live paths swap in fours
+    /// ahead of a dead one, which was then never tried.
     pub(super) fn again(before: Option<Self>, (began, ended): (f64, f64), met: &[String]) -> Self {
         let mut kept = before.map(|before| before.met).unwrap_or_default();
         kept.extend(met.iter().cloned());
@@ -62,6 +62,21 @@ impl GaveUp {
             ended,
             met: kept,
         }
+    }
+}
+
+/// Whether a try of the batch of what came alive, ending in `outcome`,
+/// judged its paths, which ends a give-up's names: taken, failed short of
+/// a give-up, or kept as running programs or the system hold all of it, so
+/// a rest of the batch that can't go doesn't hold the four out until a
+/// listing. One kept before any delete ran, for the deletes' rest, a writer
+/// of Nix's database, a stale listing or a stop, only put the try off, and
+/// the names stay, as the rest of the batch wasn't reached.
+pub(super) fn judged(outcome: &Outcome) -> bool {
+    match outcome {
+        Outcome::Reclaimed => true,
+        Outcome::Kept(why) => why == HELD_BY_RUNNING || why == REFUSED_BY_SYSTEM,
+        Outcome::Failed(why) => !garbage::stale(why),
     }
 }
 

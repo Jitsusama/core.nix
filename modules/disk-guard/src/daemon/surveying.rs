@@ -1,7 +1,7 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
-use super::revived::GaveUp;
+use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
 use crate::band::Thresholds;
 use crate::clock::Tick;
@@ -586,18 +586,15 @@ impl Guard {
                 // of it says nothing of the listing: the whole batch waits a
                 // first hold, and the rest, never tried, is offered again
                 // without the four the delete met, kept by name with those
-                // met before until a try of it ends any other way: taken,
-                // kept or failed, so a rest that can't go, as one a running
-                // program holds by Nix's link, doesn't hold them out until a
-                // listing, and their own holds, doubled at each refusal,
-                // pace them.
+                // met before until a try of it judges the paths, and their
+                // own holds, doubled at each refusal, pace them after.
                 Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
                     if stale(outcome) {
                         let ended = wall + self.stepped.elapsed().as_secs_f64();
                         let before = self.alive_gave_up.take();
                         let mark = GaveUp::again(before, (wall, ended), given_up);
                         self.alive_gave_up = Some(mark);
-                    } else {
+                    } else if judged(outcome) {
                         self.alive_gave_up = None;
                     }
                 }
