@@ -8130,34 +8130,32 @@ with what it held before. Why it can't goes to the node's log alone.
 A node that hangs from a machine (`--lends-from`), as a room's does,
 holds the quests its room was given and no others. A quest its index
 doesn't hold, or a document of one, it asks of that machine over the
-link the machine dialled (the `Hypha` frame of [A Link](#a-link)),
-for the worker's session in its hold, and answers as that machine
-answered: which quests it answers
-this room for is that machine's to say, by its own record of what it
-gave the room, and no word of the room's. Only a record under the
-quest's own key is taken. A hold is judged first, as above, so a
-strict hold asks no machine anything, and a node that can't read its
-own store asks none either. Only what that machine could answer is
-asked for: a quest by an id shaped as one (`QEST-`, a date and six
+link the machine dialled (the `Hypha` frame of [A Link](#a-link)), for
+the worker's session in its hold, and answers as that machine answered:
+which quests it answers this room for is that machine's to say, by its
+own record of what it gave the room, and no word of the room's. Only a
+record under the quest's own key is taken. A hold is judged first, as
+above, so a strict hold asks no machine anything, and a node that can't
+read its own store asks none either. Only what that machine could answer
+is asked for: a quest by an id shaped as one (`QEST-`, a date and six
 letters or digits), and a document as `README.md`, `JOURNEY.md` or a
-plainly named `.md` file in a folder of documents; any other name
-is refused here. It is the index that is looked in, so a quest the
-store holds and the index doesn't yet is asked of that machine too,
-and the store's own answer for a document of one, above, is a
-room's only for a folder named as no quest's id is. What that
-machine refuses, and what this node or its link refuses for it, as
-where no link reaches it, it doesn't answer in ninety seconds, or
-its link here is older than a quest's ask, is said after
-`this node's index holds no <id>, so it asked <machine>, the machine
-it hangs from:`. Two quests are asked of it at once, as many as its
-link answers at once; an ask past them waits its turn here for ten
-seconds, in the order it came, and is then refused as one to
-`ask again`. The log says which hold read which quest of that
-machine once it has answered, and of one it refused only that a
-quest was asked for and refused, since its asker made the name. A
-reader waits on such an ask longer than on one its own node answers:
-past the ten seconds and the ninety the node waits. A node that
-hangs from no machine refuses as before.
+plainly named `.md` file in a folder of documents; any other name is
+refused here. It is the index that is looked in, so a quest the store
+holds and the index doesn't yet is asked of that machine too, and the
+store's own answer for a document of one, above, is a room's only for a
+folder named as no quest's id is. What that machine refuses, and what
+this node or its link refuses for it, as where no link reaches it, it
+doesn't answer in ninety seconds, or its link here is older than a
+quest's ask, is said after `this node's index holds no <id>, so it asked
+<machine>, the machine it hangs from:`. Two quests are asked of it at
+once, as many as its link answers at once; an ask past them waits its
+turn here for ten seconds, in the order it came, and is then refused as
+one to `ask again`. The log says which hold read which quest of that
+machine once it has answered, and of one it refused only that a quest
+was asked for and refused, since its asker made the name. A reader waits
+on such an ask longer than on one its own node answers: past the ten
+seconds and the ninety the node waits. A node that hangs from no machine
+refuses as before.
 
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once

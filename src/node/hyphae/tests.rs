@@ -22,6 +22,7 @@ mod headings;
 mod looks;
 mod quiet;
 mod store;
+mod turns;
 
 const PLAN: &str = "---\nid: PLAN-20261116-HOVERS\nkind: plan\nstage: build\n---\n# Hover Over the Field\n\n- [x] lift\n- [ ] the plan's own words\n";
 
