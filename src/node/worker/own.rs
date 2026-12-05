@@ -108,8 +108,7 @@ impl Naming {
                 "a command's words hold no NUL, which no program is started with".to_owned(),
             );
         }
-        let id = hold_of(held, pid, processes)?;
-        still_the_asker((pid, started), processes)?;
+        let id = told_hold(held, (pid, started), processes)?;
         match said(&id)? {
             Some(Kind::Fence) => {}
             Some(Kind::Strict) => {
@@ -299,19 +298,56 @@ pub(super) fn named<S: Store>(
     }
 }
 
+/// What an ask is refused with where its process isn't known to be
+/// the one that connected.
+const TAKEN: &str = "the process that asked can't be told from one that took its number since";
+
 /// That the process `pid` is still the one that connected, which
-/// `started` when it did: read again once its hold is found, so one
-/// that took a dead asker's number is judged for no other's hold.
-fn still_the_asker(
+/// `started` when it did, read again now: a process's number is
+/// taken again once it ends, so one that took a dead asker's number
+/// is judged for no other's hold. Where the node reads when a
+/// process began, one that started at another time is refused, and
+/// so is one it read no start of as it took the connection up,
+/// which had gone by then; one that took the number before then is
+/// read as the asker. Where the node reads no start, as on a Mac,
+/// the number is all there is and is taken at its word.
+pub(super) fn still_the_asker(
     (pid, started): (i32, Option<u64>),
     processes: &Processes,
 ) -> Result<(), String> {
-    if started.is_none() || super::super::started_at(Some(pid), processes) != started {
-        return Err(
-            "the process that asked can't be told from one that took its number since".to_owned(),
-        );
+    let told = matches!(processes.kernel(), Processes::Folder(_));
+    let same = started.is_some() && super::super::started_at(Some(pid), processes) == started;
+    if told && !same {
+        return Err(TAKEN.to_owned());
     }
     Ok(())
+}
+
+/// The id of the one hold kept in `held` that the process `client`,
+/// its number and its start as read as its connection was taken up,
+/// runs in ([`hold_of`]), only while it is still that process
+/// ([`still_the_asker`]), read once its hold is found. The one lookup
+/// of an ask that acts on its asker's hold: an end of it, a naming
+/// for it and the taking back of one.
+pub(super) fn asker_hold(
+    held: &Path,
+    client: (i32, Option<u64>),
+    processes: &Processes,
+) -> Result<String, String> {
+    let id = hold_of(held, client.0, processes)?;
+    still_the_asker(client, processes).map(|()| id)
+}
+
+/// [`asker_hold`], and none where the node reads no start of a
+/// process: what a naming writes starts a program, so it trusts no
+/// number alone.
+fn told_hold(
+    held: &Path,
+    client: (i32, Option<u64>),
+    processes: &Processes,
+) -> Result<String, String> {
+    let id = asker_hold(held, client, processes)?;
+    client.1.map(|_| id).ok_or_else(|| TAKEN.to_owned())
 }
 
 /// What a connection whose first ask takes back its own hold's naming
@@ -339,8 +375,7 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
         );
     }
     let held = &shared.held;
-    let id = hold_of(held, client.0, &shared.processes)?;
-    still_the_asker(client, &shared.processes)?;
+    let id = told_hold(held, client, &shared.processes)?;
     if matches!(reads::nodes_word(shared, &id)?, None | Some(Kind::None)) {
         return Err(format!(
             "this node said no fence it started {id} in, so it named it none to take back"
@@ -359,10 +394,15 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
 }
 
 /// What a connection whose first ask is an end of its own hold is
-/// answered, and the hold to end once it was told, if process `pid`
-/// runs in one ([`hold_of`]).
-pub(super) fn ending(held: &Path, pid: i32, processes: &Processes) -> (Reply, Option<String>) {
-    match hold_of(held, pid, processes) {
+/// answered, and the hold to end once it was told, if the process
+/// `client` runs in one and is still the one that connected
+/// ([`asker_hold`]).
+pub(super) fn ending(
+    held: &Path,
+    client: (i32, Option<u64>),
+    processes: &Processes,
+) -> (Reply, Option<String>) {
+    match asker_hold(held, client, processes) {
         Ok(its) => (Ok(Said::Ending), Some(its)),
         Err(why) => (Err(why), None),
     }

@@ -86,6 +86,12 @@ pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -
 /// A client of `room`'s worker socket, served as the node serves each:
 /// the kernel names this process at its other end.
 pub(super) fn client_of(room: &Shared<Memory>) -> Client {
+    client_with(room, &super::super::Holdings::default())
+}
+
+/// [`client_of`], its connection kept among `holdings`, so two of them
+/// are one process's as the node's own are.
+pub(super) fn client_with(room: &Shared<Memory>, holdings: &super::super::Holdings) -> Client {
     let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(super::super::serve(
         theirs,
@@ -94,7 +100,7 @@ pub(super) fn client_of(room: &Shared<Memory>) -> Client {
             uid: own_uid(),
             senses: false,
         },
-        super::super::Holdings::default(),
+        holdings.clone(),
     ));
     let ours = ours.into_std().expect("a plain socket");
     ours.set_nonblocking(false).expect("it waits for an answer");

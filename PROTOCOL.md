@@ -7889,12 +7889,21 @@ below that hold's program here, refusing any other with `{"Err":
 "why"}`, since the presence proves nothing, and answers `{"Ok":
 "Ending"}` before it begins, as the person's own end does, its
 ending said on the node's log. An end opening a connection is refused.
+That process is judged only while it is the one that connected: the
+node reads when it started as it takes the connection up and again
+once its hold is found, and refuses one whose start differs or
+wasn't read, since a process's number is taken again once it ends
+and the one that took it may run in another hold. A number taken
+again before the node took the connection up is read as the
+asker's. Where the node reads no start of a process, as on a Mac,
+the number is taken at its word.
 `{"EndOwn": {}}` ends whichever hold the kernel shows the connection's
 process below here, naming none, since a fenced session isn't told
 its hold's id and nothing it said would prove one: answered `{"Ok":
 "Ending"}` as `End` is, or `{"Err": "why"}` where the process runs in
-no hold here or in more than one, its ending said on the node's log
-as by the session in that hold. It may open a connection, as
+no hold here or in more than one, or can't be told from one that took
+its number, as `End` judges it, its ending said on the node's log as
+by the session in that hold. It may open a connection, as
 `mycelium holds self end` asks, so a command the session runs ends the
 hold it runs in though it holds no presence, and it ends that
 connection either way. A session can't end another's hold by it.
@@ -8423,7 +8432,11 @@ It answers `{"Ok": {"Sent": {...}}}` with the file it kept.
 
 A second connection of the same process may ask `{"Watch":
 {"session", "groups"?, "since"?, "recent"?}}` for a session it holds,
-answered `{"Ok": "Watching"}`. It hears `{"MessagesChanged":
+answered `{"Ok": "Watching"}`. The same process is one of that
+number whose start the node read the same for each as it took its
+connection up, so one that took the number since watches nothing;
+where it read neither's start, the number alone is the same. It
+hears `{"MessagesChanged":
 {"messages"}}` then `{"Message": {"message"}}` for each new one, each
 in its file's shape, and only those the session hears: what goes to
 one of its addresses, to its own quest, to this machine's group, or
