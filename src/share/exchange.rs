@@ -1049,6 +1049,66 @@ impl Say {
     }
 }
 
+/// The most a Holds a look says holds of a quest's files, as the bytes
+/// their keys and states are written in: a Holds is one line on the
+/// link, and one naming every file of a quest said anew grew with the
+/// quest, 64 MiB at some 160,000 files. A file whose key and state
+/// alone are longer is said in a Holds of its own. The most a link's
+/// line may be is to be held well over this, since only what a look
+/// says of a quest is cut so: a state grows as a worker's settled
+/// version is joined into it after ([`Exchange::over_theirs`]), and
+/// the Holds an end answers one heard with, naming the deletions it
+/// took, is as long as what it heard, and as all it kept of the quest
+/// where it kept several to hear as one ([`Exchange::keep_back`]).
+pub(crate) const HOLDS_LARGEST: usize = 4 << 20;
+
+/// How many bytes `value` is written in on the link, or more than any
+/// line holds where it can't be written.
+fn written_in<T: Serialize>(value: &T) -> usize {
+    serde_json::to_string(value).map_or(usize::MAX, |text| text.len())
+}
+
+/// The Holds that say `files` of quest `id`: one where they are
+/// written in [`HOLDS_LARGEST`] bytes or fewer, as nearly every quest's
+/// are, and where they aren't, as many as hold that many each. A Holds
+/// names only some of a quest's files by its nature, each look's
+/// naming those that changed, so the end hearing several takes each
+/// as it takes any. The README is in the first, put there whatever
+/// sorts before it, as its journey does and may be long enough to
+/// fill a Holds: an end where
+/// the quest ended, taking it up again, judges it by the README of
+/// the Holds it hears ([`Exchange::brings_back`]), and once the first
+/// has it taken up the rest are heard as of a quest shared there;
+/// where it brings none back, the rest bring none either, and say
+/// nothing more of it ([`Exchange::take_up`]). None to say is still
+/// one Holds, as a quest said anew with nothing in it is.
+fn holds_of(id: &str, mut files: BTreeMap<String, State>) -> Vec<Say> {
+    let said = |files| Say::Holds {
+        quest: id.to_owned(),
+        files,
+    };
+    let mut holds = Vec::new();
+    let mut next = BTreeMap::new();
+    // The braces the files are written within, less the comma the
+    // last file has none of.
+    let mut held = 1_usize;
+    let readme = files.remove_entry(README);
+    for (key, state) in readme.into_iter().chain(files) {
+        // Each is written with a colon between and a comma after.
+        let more = written_in(&key)
+            .saturating_add(written_in(&state))
+            .saturating_add(2);
+        if !next.is_empty() && held.saturating_add(more) > HOLDS_LARGEST {
+            holds.push(said(std::mem::take(&mut next)));
+            held = 1;
+        }
+        held = held.saturating_add(more);
+        next.insert(key, state);
+    }
+    holds.push(said(next));
+    holds
+}
+
 /// What of a file is sent as it is asked for.
 enum Body {
     /// All of it, or `None` where it is gone.
@@ -1237,6 +1297,10 @@ pub struct Exchange {
     /// The quests of the other end's this link has said aren't taken up
     /// for a person's stop of them here, each said once a link.
     stopped_said: BTreeSet<String>,
+    /// The quests ended here that this link has said a Holds of the
+    /// other end's brings no record back for ([`Self::take_up`]): of
+    /// one said so, a Holds naming no README says no more.
+    ended_said: BTreeSet<String>,
     /// The quests a Shares of the other end's named on this link and its
     /// last names no longer, at most [`MOST_UNNAMED`]. Only of these is
     /// a Holds asked of nothing ([`Self::hear_unnamed`]): one it has yet
@@ -1551,6 +1615,7 @@ impl Exchange {
             refused: BTreeSet::new(),
             stopped_holds: BTreeMap::new(),
             stopped_said: BTreeSet::new(),
+            ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             above_again: true,
@@ -2870,9 +2935,12 @@ impl Exchange {
         if theirs.ended.contains(id) {
             return Err("says it has ended there too");
         }
-        let Some(readme) = files.get(README).filter(|readme| readme.hash.is_some()) else {
-            return Err("says it is live but holds no README of it");
+        let Some(readme) = files.get(README) else {
+            return Err("says it is live in a Holds that names no README of it");
         };
+        if readme.hash.is_none() {
+            return Err("says it is live but holds no README of it");
+        }
         if !readme.version.is_unchanged() && readme.version.of(&self.machine) == readme.version {
             return Err("holds only a README this machine wrote, none newer than its end");
         }
@@ -3499,10 +3567,7 @@ impl Exchange {
             self.above_again |= changed.contains(README);
             let files = self.files_said(&id, &ledger, (!anew).then_some(&changed), &carried);
             if !files.is_empty() || anew {
-                holds.push(Say::Holds {
-                    quest: id.clone(),
-                    files,
-                });
+                holds.extend(holds_of(&id, files));
             }
             let reads = self.worker && !self.writes(&id);
             shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
@@ -4369,7 +4434,9 @@ impl Exchange {
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
-    /// here is taken up only as [`Self::brings_back`] says, and one a
+    /// here is taken up only as [`Self::brings_back`] says, the log
+    /// told why not at the first Holds of it on this link and at each
+    /// that names its README, and one a
     /// person stopped sharing here ([`Ledgers::unshared`]) only as a
     /// quest above others, for its README, and only where this machine
     /// holds no record of it, until it is shared here by name: judged
@@ -4386,11 +4453,17 @@ impl Exchange {
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
         {
-            said!(
-                "{id} has ended here, and {} {why}, so this machine's record of it stays \
-                 where it is",
-                self.other
-            );
+            // A Holds naming no README is some of a quest said in
+            // several, or of files changed since: the one that named
+            // it was judged by it, and said, so this says no more.
+            let first = self.ended_said.insert(id.to_owned());
+            if first || files.contains_key(README) {
+                said!(
+                    "{id} has ended here, and {} {why}, so this machine's record of it \
+                     stays where it is",
+                    self.other
+                );
+            }
             return Ok(false);
         }
         let above = self

@@ -2432,7 +2432,22 @@ hearing the other end is said at the next look:
   counts as in use.
   An end older than `ended` names none, so a quest stays shared with
   it.
-- `{"Holds": {"quest", "files"}}`: each changed file's state.
+- `{"Holds": {"quest", "files"}}`: each changed file's state. What a
+  look says of a quest is one `Holds` where its files' keys and
+  states are written in 4 MiB or less, and otherwise as many as hold
+  that much each, a file longer alone in one of its own, so the line
+  doesn't grow with the quest. The README is in the first, whatever
+  sorts before it, as an end where the quest ended takes it up again
+  by the README of the `Holds` it hears; the rest are heard as any
+  later `Holds` is, each naming only some of the quest's files.
+  Where such an end brings no record back, its log says why at the
+  first `Holds` of the quest it hears on the link, and again only of
+  one that names the README, so the rest say nothing of a README
+  they don't name; an end built before this says it of each. Only
+  what a look says is cut so: the `Holds` an end answers one with,
+  of deletions it took, is as long as what it heard, and as all it
+  kept of the quest where it kept several to hear as one; and a
+  state grows where a worker's settled version is joined into it.
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
   sent the file whole, but a worker one over 16 MiB from its first
@@ -2454,7 +2469,8 @@ hearing the other end is said at the next look:
   so nothing said before one on this link is needed for it. A `Run`
   naming a quest needs that quest's `Holds` heard, since the other end
   takes the quest only for a machine it has heard holds it. While this
-  end's `Holds` of the quest is not yet gone, with no file of the
+  end's `Holds` of the quest, the first of them still to go where a
+  look said several, is not yet gone, with no file of the
   quest's before it, such a `Run` keeps its place as a `Carry` does
   and sends ahead the quest's shares up to that `Holds`, with any
   `Shares`: none carries a file's bytes. That `Holds` is not always
