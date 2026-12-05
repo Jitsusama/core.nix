@@ -83,28 +83,25 @@ fn a_desktop_that_never_answers_is_given_up_on() {
     );
 }
 
+/// How a test's desktop dials a bus.
+type Dial = Box<dyn Fn() -> zbus::Result<Connection> + Send + Sync>;
+
 /// A dial as a bus that takes the socket but answers nothing until the
 /// test drops the other end of `held`, or for 30 s, far past the guard's
 /// patience, and then answers `then`; with a count of its dials. Dialled
 /// again, it refuses.
-fn held(
-    held: mpsc::Receiver<()>,
-    then: zbus::Result<Connection>,
-) -> (
-    impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
-    Arc<AtomicU32>,
-) {
+fn held(held: mpsc::Receiver<()>, then: zbus::Result<Connection>) -> (Dial, Arc<AtomicU32>) {
     let dials = Arc::new(AtomicU32::new(0));
     let counted = Arc::clone(&dials);
     let waiting = Mutex::new(Some((held, then)));
-    let dial = move || {
+    let dial: Dial = Box::new(move || {
         counted.fetch_add(1, Ordering::SeqCst);
         let Some((held, then)) = waiting.lock().unwrap().take() else {
             return Err(zbus::Error::Failure("dialled again".to_owned()));
         };
         let _ = held.recv_timeout(Duration::from_secs(30));
         then
-    };
+    });
     (dial, dials)
 }
 

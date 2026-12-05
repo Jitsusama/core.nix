@@ -278,10 +278,13 @@ fn refused() -> zbus::Result<Connection> {
     Err(refusal())
 }
 
+/// How a test's session dials.
+type Dial = Box<dyn Fn() -> zbus::Result<Connection> + Send + Sync>;
+
 /// A dial that gives `connection` once and refuses after.
-fn once(connection: Connection) -> impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static {
+fn once(connection: Connection) -> Dial {
     let given = Mutex::new(Some(connection));
-    move || given.lock().unwrap().take().ok_or_else(refusal)
+    Box::new(move || given.lock().unwrap().take().ok_or_else(refusal))
 }
 
 /// A dial as a bus that takes the socket but answers nothing until the
@@ -292,21 +295,18 @@ fn held_dial(
     held: mpsc::Receiver<()>,
     first: zbus::Result<Connection>,
     then: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
-) -> (
-    impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
-    Arc<AtomicU32>,
-) {
+) -> (Dial, Arc<AtomicU32>) {
     let dials = Arc::new(AtomicU32::new(0));
     let counted = Arc::clone(&dials);
     let waiting = Mutex::new(Some((held, first)));
-    let dial = move || {
+    let dial: Dial = Box::new(move || {
         counted.fetch_add(1, Ordering::SeqCst);
         let Some((held, first)) = waiting.lock().unwrap().take() else {
             return then();
         };
         let _ = held.recv_timeout(HELD_AT_MOST);
         first
-    };
+    });
     (dial, dials)
 }
 
