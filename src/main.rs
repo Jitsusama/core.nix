@@ -6167,6 +6167,9 @@ enum Went {
     Ended { machine: String, code: u8 },
     /// The node sent it nowhere, saying why.
     Refused(String),
+    /// No node could be asked, so no machine has it: the kind of fault
+    /// and its words.
+    Unanswered { kind: io::ErrorKind, why: String },
 }
 
 /// Asks for a run of `work` by `ask` until a machine takes it, and
@@ -6239,6 +6242,7 @@ fn run_where_taken(
                 ));
                 return Ok(TURNED_AWAY);
             }
+            Went::Unanswered { kind, why } => return Err(io::Error::new(kind, why)),
         }
     }
 }
@@ -7505,8 +7509,11 @@ mod tests {
     // it and saying nothing of that machine.
     #[test]
     fn a_run_turned_away_whose_next_asking_goes_unanswered_still_ends_75() {
-        let unanswered = || io::Error::other("no node answers at work.sock");
-        let mut goes = vec![Ok(ended("tern", 75)), Err(unanswered())].into_iter();
+        let unanswered = || Went::Unanswered {
+            kind: io::ErrorKind::ConnectionRefused,
+            why: "no node answers at work.sock".to_owned(),
+        };
+        let mut goes = vec![Ok(ended("tern", 75)), Ok(unanswered())].into_iter();
         let mut said = Vec::new();
         let code = run_where_taken(
             working(&["cores=12"]),
@@ -7523,10 +7530,59 @@ mod tests {
             ),
             "the machine that turned it away, and why nothing came of asking again"
         );
-        let first = run_where_taken(working(&["cores=12"]), |_: &Work| Err(unanswered()), |_| {});
-        assert!(
-            first.is_err(),
+        let first = run_where_taken(working(&["cores=12"]), |_: &Work| Ok(unanswered()), |_| {});
+        assert_eq!(
+            first.map_err(|error| (error.kind(), error.to_string())),
+            Err((
+                io::ErrorKind::ConnectionRefused,
+                "no node answers at work.sock".to_owned()
+            )),
             "an asking no machine came before fails as any command its node doesn't answer"
+        );
+        // Third round (5 December): every failure of an asking again read
+        // as the node not answering, so a run the next machine had taken
+        // and whose reader then left, as `| head` does, ended 75.
+        let mut goes = vec![
+            Ok(ended("tern", 75)),
+            Err(io::Error::from(io::ErrorKind::BrokenPipe)),
+        ]
+        .into_iter();
+        let broke = run_where_taken(
+            working(&["cores=12"]),
+            |_: &Work| goes.next().expect("asked twice and no more"),
+            |_| {},
+        );
+        assert_eq!(
+            broke.map_err(|error| error.kind()),
+            Err(io::ErrorKind::BrokenPipe),
+            "a failure once the node was asked may be of a run a machine has, so it \
+             fails as it did and never reads as turned away"
+        );
+    }
+
+    #[test]
+    fn an_asking_no_node_could_be_sent_is_said_unanswered() {
+        use super::run_once;
+        use mycelium::wire::Run;
+
+        let nowhere = Path::new("/no-such-folder/of-mycelium/node.sock");
+        let run = Run {
+            work: working(&["cores=12"]),
+            folder: None,
+            command: vec!["true".to_owned()],
+            by: None,
+            from: None,
+            asked_by: None,
+            quest: None,
+        };
+        let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
+        let Went::Unanswered { kind, why } = went else {
+            panic!("{went:?} has a machine or a refusal, with no node asked");
+        };
+        assert_eq!(kind, io::ErrorKind::NotFound, "{why}");
+        assert!(
+            why.starts_with("no node answers at /no-such-folder/of-mycelium/node.sock"),
+            "{why}"
         );
     }
 
