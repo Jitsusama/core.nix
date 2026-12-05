@@ -320,9 +320,25 @@ impl Hands for Through {
                         secret.display()
                     ));
                 }
-                let given = self.shares.offer_to(to, quest, &scratch);
+                // To write, since the session arriving there writes the
+                // quest it came with. Given so already, its mark is left
+                // as it stands, so a carry made again never reads for a
+                // moment as given only to read.
+                let given = self.shares.offer(quest, &scratch).and_then(|said| {
+                    self.shares.give_to_write(to, quest).map_err(|error| {
+                        io::Error::new(
+                            error.kind(),
+                            format!(
+                                "{quest} is shared with this machine's links, but it \
+                                 couldn't be given to {to} to write, so the session \
+                                 carried there isn't served it: {error}"
+                            ),
+                        )
+                    })?;
+                    Ok(said)
+                });
                 if given.is_ok() {
-                    said!("mycelium: {quest} given to {to}, {what}, for a carry");
+                    said!("mycelium: {quest} given to {to}, {what}, to write, for a carry");
                 }
                 given
             }
@@ -1351,6 +1367,67 @@ mod tests {
             (hands.share(quest, "osprey"), hands.share(quest, "kestrel")),
             (Ok(()), Ok(())),
             "while the person's own share it, login and all, in the cloud as on the desk"
+        );
+    }
+
+    // 259FDF08 8d060ae6: a carry gave its quest to a worker to read, and
+    // the session arriving there writes it, its journal for one, so this
+    // machine took none of what it wrote: "a worker spoke of QEST-..., a
+    // quest it was given to read, so it isn't taken" (77672744's carry
+    // to a room, 5 December).
+    #[test]
+    fn a_carry_to_a_worker_gives_its_quest_to_write() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let (quest, above) = ("QEST-20261115-HARBOR", "QEST-20261115-ABOVE1");
+        let readme = |id: &str, text: &str| {
+            fs::create_dir_all(places.record(id)).expect("a record");
+            fs::write(places.record(id).join("README.md"), text).expect("a README");
+        };
+        readme(above, "---\nparent: null\n---\n# Above\n");
+        readme(quest, &format!("---\nparent: {above}\n---\n# Harbor\n"));
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+
+        hands.share(quest, "tern").expect("given");
+        assert!(
+            places.given_to_write("tern", quest),
+            "the session arriving there writes the quest it came with"
+        );
+        assert!(
+            !places.given("tern", above),
+            "the quest alone: none above it is given, to write or to read"
+        );
+        hands.share(quest, "tern").expect("given again");
+        assert!(
+            places.given_to_write("tern", quest),
+            "and carried there again, it is given to write still"
         );
     }
 
