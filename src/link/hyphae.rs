@@ -255,14 +255,13 @@ impl Answering {
             lately.unsaid += 1;
             return;
         }
-        if lately.unsaid > 0 {
-            said!(
-                "{line}; {} more such asks went unsaid before it, past {most} lines a minute",
-                lately.unsaid
-            );
-            lately.unsaid = 0;
-        } else {
-            said!("{line}");
+        match std::mem::take(&mut lately.unsaid) {
+            0 => said!("{line}"),
+            1 => said!("{line}; 1 more such ask went unsaid before it, past {most} lines a minute"),
+            unsaid => said!(
+                "{line}; {unsaid} more such asks went unsaid before it, past {most} lines a \
+                 minute"
+            ),
         }
         let once = mark.cloned().unwrap_or(line);
         lately.recent.push_back((once, Instant::now()));
@@ -283,9 +282,12 @@ impl Drop for Told {
     /// A link that ends with asks unsaid says how many, so none goes
     /// uncounted.
     fn drop(&mut self) {
-        let unsaid = self.heard.unsaid + self.refused.unsaid + self.unread.unsaid;
-        if unsaid > 0 {
-            said!("mycelium: {unsaid} asks for quests over a link went unsaid as it ended");
+        match self.heard.unsaid + self.refused.unsaid + self.unread.unsaid {
+            0 => {}
+            1 => said!("mycelium: 1 ask for quests over a link went unsaid as it ended"),
+            unsaid => {
+                said!("mycelium: {unsaid} asks for quests over a link went unsaid as it ended");
+            }
         }
     }
 }
