@@ -4255,15 +4255,24 @@ how many of them said none, so `said` is all of theirs only where
 `unsaid` is 0; `waiting_cores`, the same of those waiting, left out
 by a harness that doesn't say it; and `turned_away`, the runs it
 turned away of late for want of cores, as `runs` and `cores`, the sum
-they asked, left out while there is none. It is the harness's count
+they asked, left out by a harness that turned none away, which
+leaves it unwritten. It is the harness's count
 said as written, for whatever sends a heavy run to the machine with
 cores free, and nothing that places a session or eases a machine
 reads it: the machine's own queue takes such a run or turns it away
-whatever is said here. It is left out where the record's `running`,
-`waiting` or `runningCores` is missing or no count, as a harness too
+whatever is said here, so a count too low costs its reader a try, and
+one too high sends a run elsewhere for as long as the record says so.
+It is left out where the record's `running`,
+`waiting` or `runningCores` is missing, named twice, a list or no
+count, as a harness too
 old to count them writes it, where the room is the kernel's with no
 record told, and by a node too old to pass it on; a part of it that
-is no count is left out alone.
+is no count is left out alone. A machine within another says none,
+though its room is its host's: the runs are its host's queue's, which
+the host says, and said by both they would be counted twice. From a
+record the node is told of, it is as old as the record's heartbeat,
+which may be two minutes from the node's clock either way, whatever
+the room's `said_at`, which is then the kernel's.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`

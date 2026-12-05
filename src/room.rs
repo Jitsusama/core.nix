@@ -24,8 +24,10 @@
 //! The runs in hand ([`InHand`]) are the harness's own count of what the
 //! machine carries and is asked to, said as written for whatever sends a
 //! heavy run to the machine with cores free. That sender is turned away
-//! or taken by the machine's own queue either way, so a count that
-//! is wrong costs it a try and nothing more.
+//! or taken by the machine's own queue either way: a count too low costs
+//! it a try, and one too high sends it elsewhere for as long as the
+//! record says so, which is what the record's writer can do to the
+//! machine it writes on and to no other.
 //!
 //! Long because a queue's room and a room felt are one reading, and their
 //! tests share its fixtures.
@@ -224,9 +226,9 @@ const TOLD_AT_MOST: u64 = 64 * 1024;
 /// start now, as of `now` in epoch seconds; none where nobody has kept
 /// it within two minutes either way, so one
 /// dated ahead lapses as one behind does and no single write outlives
-/// its keeper. Only its shape, its heartbeat and what it would start
-/// are parsed: the record is a session's word, so what it says of the
-/// machine is never read.
+/// its keeper. Only its shape, its heartbeat, what it would start and
+/// the runs it has in hand are parsed: the record is a session's word,
+/// so what it says of the machine is never read.
 ///
 /// # Errors
 ///
@@ -285,29 +287,15 @@ pub fn told(queue: &Path, now: i64) -> Result<Option<Told>, String> {
     }
     Ok(Some(Told {
         takes: room.takes(),
-        in_hand: room.in_hand(),
+        in_hand: in_hand(&record),
     }))
 }
 
-/// A record's `room`: what its queue would start now and, from a harness
-/// that counts them, the heavy runs it has in hand. Each count is kept
-/// as it was written until it is read, so one that is no count leaves
-/// out what it says and never the rest of the room.
+/// A record's `room`, as far as what its queue would start now.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Left {
     vms: u32,
     builds: u32,
-    #[serde(default)]
-    running: Option<serde_json::Value>,
-    #[serde(default)]
-    waiting: Option<serde_json::Value>,
-    #[serde(default)]
-    running_cores: Option<serde_json::Value>,
-    #[serde(default)]
-    waiting_cores: Option<serde_json::Value>,
-    #[serde(default)]
-    turned_away: Option<serde_json::Value>,
 }
 
 impl Left {
@@ -318,30 +306,55 @@ impl Left {
             vm_tests: self.vms,
         }
     }
+}
 
-    /// The heavy runs in hand, where the record says how many run, by
-    /// kind, how many wait and the cores those running said: a count of
-    /// runs with no cores beside it is none to pack by. The kinds are
-    /// summed, to the most a count holds. The cores of those waiting and
-    /// what was turned away are each said where they read.
-    fn in_hand(&self) -> Option<InHand> {
-        // A list is never one of these, though a list of its counts in
-        // order would otherwise read as the part itself.
-        fn read<T: serde::de::DeserializeOwned>(said: Option<&serde_json::Value>) -> Option<T> {
-            let said = said.filter(|said| !said.is_array())?;
-            T::deserialize(said).ok()
+/// The heavy runs in hand that `record`, a queue's, says in its `room`,
+/// where it says how many run, by kind, how many wait and the cores
+/// those running said: a count of runs with no cores beside it is none
+/// to pack by. The kinds are summed, to the most a count holds. The
+/// cores of those waiting and what was turned away are each said where
+/// they read.
+///
+/// Each part is read from the record by itself, the rest passed over
+/// unjudged, so one that is no count, or named twice, leaves out what it
+/// says and never the room nor another part. A list is never a part,
+/// though a list of its counts in order would otherwise read as one.
+fn in_hand(record: &[u8]) -> Option<InHand> {
+    use serde_json::value::RawValue;
+
+    fn read<T: serde::de::DeserializeOwned>(written: &RawValue) -> Option<T> {
+        let written = written.get();
+        if written.starts_with('[') {
+            return None;
         }
-        let kinds: std::collections::BTreeMap<String, u32> = read(self.running.as_ref())?;
-        Some(InHand {
-            running: kinds
-                .values()
-                .fold(0, |sum, runs| sum.saturating_add(*runs)),
-            waiting: read(self.waiting.as_ref())?,
-            cores: read(self.running_cores.as_ref())?,
-            waiting_cores: read(self.waiting_cores.as_ref()),
-            turned_away: read(self.turned_away.as_ref()),
-        })
+        serde_json::from_str(written).ok()
     }
+    macro_rules! part {
+        ($name:literal) => {{
+            #[derive(Deserialize)]
+            struct Queue {
+                room: Part,
+            }
+            #[derive(Deserialize)]
+            struct Part {
+                #[serde(rename = $name)]
+                written: Box<RawValue>,
+            }
+            serde_json::from_slice::<Queue>(record)
+                .ok()
+                .and_then(|queue| read(&queue.room.written))
+        }};
+    }
+    let kinds: std::collections::BTreeMap<String, u32> = part!("running")?;
+    Some(InHand {
+        running: kinds
+            .values()
+            .fold(0, |sum, runs| sum.saturating_add(*runs)),
+        waiting: part!("waiting")?,
+        cores: part!("runningCores")?,
+        waiting_cores: part!("waitingCores"),
+        turned_away: part!("turnedAway"),
+    })
 }
 
 /// The whole of the plain file at `path`, where it is one of
@@ -471,7 +484,7 @@ fn said(record: &[u8], now: i64) -> Option<Room> {
         cpu_minute: None,
         memory_full_minute: None,
         io_full_minute: None,
-        in_hand: queue.room.in_hand(),
+        in_hand: in_hand(record),
     })
 }
 

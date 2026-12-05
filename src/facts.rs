@@ -692,8 +692,10 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// its own login's is left unread for it, kept, stale or not there, so
 /// neither a stale one nor one that can't be looked for says no room
 /// any longer. The told record is a session's word rather than the
-/// node's own: it says only what its queue would start now, and nothing
-/// where nobody keeps it or it can't be read ([`Sources::told_fault`]),
+/// node's own: it says only what its queue would start now and the
+/// heavy runs it has in hand, which nothing places or eases by, and
+/// nothing where nobody keeps it or it can't be read
+/// ([`Sources::told_fault`]),
 /// while the memory free, the pressure and the limits it is past stay
 /// its kernel's, so no session's file makes a room look empty or full to
 /// what places work or eases a machine. A machine within another, and
@@ -819,8 +821,16 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         .as_ref()
         .and_then(|declared| declared.within.as_ref())
         .and_then(|within| within::told(&within.file, now));
+    // The runs in hand stay its host's to say, whose queue has them:
+    // said by both, whatever sums them would count them twice.
     let (power, room) = match host {
-        Some(host) => (host.power, host.room),
+        Some(host) => (
+            host.power,
+            host.room.map(|room| Room {
+                in_hand: None,
+                ..room
+            }),
+        ),
         None => (read.power, room),
     };
     let disk = disk_of(&sources.home);
