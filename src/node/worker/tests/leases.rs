@@ -486,24 +486,37 @@ async fn own_rules<S: Store>(
             let kept = own(std::slice::from_ref(&second));
             assert_eq!(held("01b2"), Some(kept), "over {what:?}");
         }
+        // A presence said under one that lives is refused, and the
+        // node's hold of the session ends with it: what it kept goes.
+        over("01b2", Over::Lives);
+        let again = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
+        let refused = present.ask(&again);
+        assert!(refuses(&refused, "isn't kept"), "{refused}");
+        assert_eq!(held("01b2"), None, "let go as the hold ended");
+        // A session the node holds no presence of is none of its own,
+        // whatever is left where its presence would be: one whose
+        // hold ended so, one let go as its connection closed, and one
+        // it never held.
+        drop(present_as(&worker, "01d4", "7WRKR4"));
+        gone(&store, "01d4");
+        for session in ["01b2", "01d4", "01e5"] {
+            for what in [Over::Ended, Over::Unread] {
+                over(session, what);
+                let refused = store.put_own_leases(session, said);
+                assert!(
+                    refused.is_err_and(|why| why.to_string().contains("isn't this node's own")),
+                    "{session} over {what:?}"
+                );
+                assert_eq!(held(session), None, "{session} over {what:?}");
+            }
+        }
         // The session's next presence, over one that gives way, is
         // the node's own again.
         over("01b2", Over::Ended);
-        let again = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
-        assert_eq!(again, json!({"Ok": "Present"}));
+        assert_eq!(present.ask(&again), json!({"Ok": "Present"}));
+        assert_eq!(present.ask(&leases(said)), json!({"Ok": "Leased"}));
         assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
         assert_eq!(held("01b2"), None);
-        // And a session the node holds no presence of is none of its
-        // own, whatever is left where its presence would be.
-        for what in [Over::Ended, Over::Unread] {
-            over("01e5", what);
-            let refused = store.put_own_leases("01e5", said);
-            assert!(
-                refused.is_err_and(|why| why.to_string().contains("isn't this node's own")),
-                "over {what:?}"
-            );
-            assert_eq!(held("01e5"), None, "over {what:?}");
-        }
         // A hand's, or one naming another session, is neither written
         // over nor taken away.
         for anothers in [
