@@ -6,14 +6,22 @@
 //! them rather than waiting behind the whole file. The staged pieces are
 //! kept in mycelium's own folder, apart for each machine they come from and
 //! named by the file and the content it is to hold, so two crossings of
-//! different content never mix, and a crossing a link left unfinished is
-//! cleared when that machine links again, or sooner where the machine is
-//! a worker and its staged files reach their bound ([`Pieces::keep_only`]).
+//! different content never mix. A crossing a link left unfinished is
+//! kept for that machine's next link, which asks the file on from where
+//! it stopped if the machine still says the content it was staged under
+//! ([`Pieces::left`]): a file that took longer to cross than its link
+//! stood would otherwise never cross. It goes as a link to that machine
+//! starts over a day from when it was last written to, or as the file
+//! is asked again from its start, or sooner where the machine is a
+//! worker and its staged files reach their bound
+//! ([`Pieces::keep_only`]). Nothing else removes it, so what a machine
+//! that links no more left stays.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// The most of a file one frame carries, in bytes.
 ///
@@ -77,8 +85,8 @@ impl Pieces {
 
     /// Drops each crossing staged here of a file `asked` doesn't name
     /// ([`Self::name_of`]), answering how many went: what a crossing
-    /// that ended unfinished left, which nothing else clears before the
-    /// link is made again.
+    /// that ended unfinished left, which a link made again keeps for
+    /// as long as [`Self::left`] is told to.
     pub fn keep_only(&self, asked: &BTreeSet<String>) -> io::Result<usize> {
         let mut dropped = 0;
         for entry in self.staged()? {
@@ -105,12 +113,48 @@ impl Pieces {
         }
     }
 
-    /// Clears every crossing an earlier link left unfinished.
-    pub fn clear(&self) -> io::Result<()> {
-        match fs::remove_dir_all(&self.folder) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
+    /// What an earlier link left staged here: the hash each file's
+    /// pieces are staged under, by the file's name ([`Self::name_of`]).
+    /// A crossing last written to more than `kept_for` from now goes
+    /// instead, as does what isn't a file's under a hash, a folder
+    /// among them: one whose machine never asks it on would otherwise
+    /// stay for good. Each is judged on its own, so one that can't be
+    /// removed is said and left, and costs the others nothing here:
+    /// [`Self::keep_only`] and [`Self::begin`] still stop at one they
+    /// can't remove.
+    pub fn left(&self, kept_for: Duration) -> io::Result<BTreeMap<String, String>> {
+        let mut left = BTreeMap::new();
+        for entry in self.staged()? {
+            let name = entry.file_name();
+            let staged = name.to_string_lossy();
+            match staged.rsplit_once('-') {
+                Some((file, hash)) if is_hash(hash) && fresh(&entry, kept_for) => {
+                    left.insert(file.to_owned(), hash.to_owned());
+                }
+                _ => {
+                    if let Err(error) = cleared(&entry) {
+                        said!(
+                            "couldn't remove {}, which an earlier link left staged: {error}",
+                            entry.path().display()
+                        );
+                    }
+                }
+            }
         }
+        Ok(left)
+    }
+
+    /// How much of file `key` of quest `id` is staged here under `hash`,
+    /// or none where no crossing of it under that hash is.
+    #[must_use]
+    pub fn staged_to(&self, id: &str, key: &str, hash: &str) -> Option<u64> {
+        if !is_hash(hash) {
+            return None;
+        }
+        fs::metadata(self.staged_at(id, key, hash))
+            .ok()
+            .filter(fs::Metadata::is_file)
+            .map(|staged| staged.len())
     }
 
     /// Stages `body`, the piece at `at` of file `key` of quest `id`, which
@@ -223,6 +267,37 @@ fn file_of(entry: &fs::DirEntry) -> String {
     name.rsplit_once('-')
         .map_or(&*name, |(file, _)| file)
         .to_owned()
+}
+
+/// Whether the staged `entry` is a file last written to within
+/// `kept_for` of now. One dated ahead of now was staged before a clock
+/// was set back, and is as fresh as one dated as far behind: past
+/// `kept_for` ahead, it would else stay until the clock came to it.
+fn fresh(entry: &fs::DirEntry, kept_for: Duration) -> bool {
+    let written = entry
+        .metadata()
+        .ok()
+        .filter(fs::Metadata::is_file)
+        .and_then(|staged| staged.modified().ok());
+    written.is_some_and(|written| {
+        let from_now = written.elapsed().unwrap_or_else(|ahead| ahead.duration());
+        from_now <= kept_for
+    })
+}
+
+/// Removes the staged `entry`, a folder with all it holds, one gone
+/// already being removed.
+fn cleared(entry: &fs::DirEntry) -> io::Result<()> {
+    let path = entry.path();
+    let removed = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+        fs::remove_dir_all(&path)
+    } else {
+        fs::remove_file(&path)
+    };
+    match removed {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
 /// Removes the staged file at `path`, one gone already being removed.
@@ -345,11 +420,6 @@ mod tests {
                 .expect("staged"),
             Staged::Astray,
             "a piece skipping one is passed over"
-        );
-        pieces.clear().expect("cleared");
-        assert!(
-            !dir.path().join("pieces/kestrel").exists(),
-            "a link's start clears what an earlier one left"
         );
     }
 

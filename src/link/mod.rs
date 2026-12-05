@@ -2387,9 +2387,25 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// build that kept no names, or one reached only by a way that keeps
 /// none, would else be refused at every dial until a hand mended the
 /// store. The first way to say such a name is so taken for its
-/// machine's, and it is no other way's from then on. Nothing takes a
-/// kept name away but its being the ninth said longest ago, so what a
-/// place reaches later may say a name kept under it. A way whose kept
+/// machine's, and it is no other way's from then on. A kept name
+/// goes only as the ninth said longest ago, or with a machine the
+/// node made as it is let go ([`Store::forget_named_over`]), which
+/// the node then keeps under no way in's words until it makes one of
+/// that name again, so it stays another way's to each that says it.
+/// A name no machine said it is, as a made machine's that never
+/// linked, is so refused too over a way that doesn't keep it, where
+/// another way is read to keep it: as let go, or from its booking.
+/// A way pinned before this hello, as a links file's line that
+/// reached the machine since the node started, is let in by its pin
+/// still, and writes back no name it keeps no more that another way
+/// keeps or may: one kept as let go, or by the way of a machine made
+/// since under that name. Past the node it is refused as any other
+/// way is. A make's own dial is named ahead, so it is held to the
+/// same: its way keeps its name from its booking, and where that
+/// failed while another way kept the name, not before the node
+/// starts again.
+/// What a place reaches later may so say a name kept under it. A way
+/// whose kept
 /// names can't be read is refused a known name, since it may keep
 /// that very one or eight others: it is no way that keeps nothing.
 /// And while any way's can't be read, a known name no way is read to
@@ -2413,9 +2429,9 @@ fn pinned(
         Ok(reached) => (reached.unwrap_or_default(), None),
         Err(error) => (Vec::new(), Some(error)),
     };
+    let fresh = named.get().is_none() && !reached.iter().any(|kept| kept == said);
     if let Some(way) = way
-        && named.get().is_none()
-        && !reached.iter().any(|kept| kept == said)
+        && fresh
         && let Some(known) = known_as(store, said)
     {
         let first = format!(
@@ -2437,14 +2453,44 @@ fn pinned(
             }
             None => said!("{first} and no way in had kept, so that way is taken to reach it"),
         }
+    } else if let Some(way) = way
+        && fresh
+        && matches!(store.way_kept(said), Ok(true))
+    {
+        // No machine said it is this and no session runs on it, and
+        // a way keeps the name all the same: one the node made that
+        // has yet to link, by its booking, or never did and is kept
+        // as let go. A way that can't be read refuses no such name,
+        // as it refuses no new one.
+        let why = format!(
+            "a machine first reached over {way} said hello as {said}, which no machine this \
+             node knows said it is and another way in reaches"
+        );
+        said!("{why}, so it is refused");
+        return Err(refusal(why));
     }
+    // Pinned before this hello, a name its way keeps no more and
+    // another does, or may where one can't be read, was taken from it
+    // as a made machine's is as it is let go, and isn't its to take
+    // back: not while the name is kept as let go, nor once the way of
+    // a machine made since keeps it.
+    let forgot = way.is_some()
+        && named.get().is_some()
+        && !reached.iter().any(|kept| kept == said)
+        && !matches!(store.way_kept(said), Ok(false));
     let pinned = named.get_or_init(|| said.to_owned());
     if pinned == said {
         if let Some(way) = way
             && reached.last().map(String::as_str) != Some(said)
-            && let Err(error) = store.keep_named_over(way, said)
         {
-            said!("{said} isn't kept as the machine {way} reaches: {error}");
+            if forgot {
+                said!(
+                    "{said} isn't kept as the machine {way} reaches, as another way in keeps it \
+                     or may"
+                );
+            } else if let Err(error) = store.keep_named_over(way, said) {
+                said!("{said} isn't kept as the machine {way} reaches: {error}");
+            }
         }
         return Ok(());
     }
@@ -3549,11 +3595,9 @@ impl<S: Store> End<S> {
                 self.send_presence(writing).await
             }
             // What a watch lost may have been a change in presence,
-            // so the names held are read as at one before the rest.
-            Change::Rescan => {
-                self.names_back(writing).await?;
-                self.catch_up(writing).await
-            }
+            // so the names held are read as at one before the rest
+            // ([`Self::catch_up`]).
+            Change::Rescan => self.catch_up(writing).await,
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
             // A word held back owes a carry, so it is judged again as the
@@ -5508,15 +5552,16 @@ impl<S: Store> End<S> {
     /// off it. When a holder out of reach will next hold its names no
     /// longer is read here alone ([`names_lapse`]): this runs at each
     /// change the store tells as one in presence, a lane's own
-    /// keeping without a name among them, and at each it tells only
-    /// as a rescan, as the folders' store tells what its watch lost,
-    /// since that may have been a holder's machine marked out of
-    /// reach, and at the look that finds the time read last has
-    /// come. Where presence moves through every reading made, or
-    /// one fails or comes up short, the time stands as last read and
-    /// a look judges again: after two, then four, doubling to
-    /// [`UNSETTLED_LOOKS_MOST`], since what moved presence need tell
-    /// this end nothing more, and for as long no time read last
+    /// keeping without a name among them, and at each catch-up: the
+    /// one a rescan brings, as the folders' store tells what its
+    /// watch lost, since that may have been a holder's machine marked
+    /// out of reach, and each minute's, since a watch may lose that
+    /// and tell nothing; and at the look that finds the time read
+    /// last has come. Where presence moves through every reading
+    /// made, or one fails or comes up short, the time stands as last
+    /// read and a look judges again: after two, then four, doubling
+    /// to [`UNSETTLED_LOOKS_MOST`], since what moved presence need
+    /// tell this end nothing more, and for as long no time read last
     /// brings a pass of its own. A reading that came up short leaves
     /// out each file it couldn't read, a holder's among them, so it
     /// gives no name back, for as long as the store counts it short
@@ -7341,8 +7386,14 @@ impl<S: Store> End<S> {
     /// rescan or the next keep. What the other end can't use is held back
     /// as ever, so a link opening again after a drop holds back again, as
     /// its Have is answered, what the last held back, until the first
-    /// presences there, or a later minute's catch-up, judge it.
+    /// presences there, or a later minute's catch-up, judge it. The
+    /// names held are read first, as at a change in presence: a watch
+    /// may lose a holder's machine being marked out of reach and tell
+    /// nothing of it, not even a rescan, and the minute's keep is then
+    /// all that reads when its names are held no longer
+    /// ([`Self::names_back`]).
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        self.names_back(writing).await?;
         self.put_unkept().await;
         let ids = self.reached_or_held();
         self.send_messages(ids, writing, true).await?;
@@ -8533,10 +8584,16 @@ fn speaks_for(body: &Value, worker: &str) -> bool {
 /// Its text opens with where it was said, and `worker` names the machine.
 ///
 /// Whatever it says of where it was heard ([`HEARD_FROM`]) is struck:
-/// kept as a worker's word, it is known to have come over a link.
+/// kept as a worker's word, it is known to have come over a link. An
+/// `omni` said as null is struck too, as the worker's own node sends
+/// none where its session said one so ([`mesh::omni`]), so what a
+/// reader finds under the name doesn't hang on which node wrote it.
 fn said_on_worker(body: Value, worker: &str) -> Value {
     let mut body = unmarked(body);
     if let Some(said) = body.as_object_mut() {
+        if said.get("omni").is_some_and(Value::is_null) {
+            said.remove("omni");
+        }
         if let Some(Value::String(text)) = said.get_mut("text") {
             *text = format!("[said on {worker}, a worker machine] {text}");
         }
@@ -14273,6 +14330,83 @@ mod tests {
         );
     }
 
+    // Round 000028 on #1078 (R1, R15, R16): the names held were read
+    // at a rescan, which covers only a loss the store tells. A watch
+    // may lose a mark and say nothing at all, as the minute's keep is
+    // there for, and that keep caught up with no reading of the names,
+    // so the lane went without its name until a change in presence.
+    #[tokio::test(start_paused = true)]
+    async fn a_name_comes_at_the_minutes_keep_where_the_watch_told_nothing_of_its_holder() {
+        let skiff = Memory::default();
+        let left = json!({"session": "heron65", "addresses": ["QUEST65"], "groups": []});
+        skiff
+            .put_presence("heron65", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let ends = json!({"session": "skiff66", "addresses": ["QUEST66"], "groups": []});
+        skiff.start_here("skiff66", ends.clone(), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let both = vec![
+            lane_of("wren65", &["QUEST65", "W6W6W6W5"]),
+            lane_of("wren66", &["QUEST66", "W6W6W6W6"]),
+        ];
+        says(&mut far_writing, &opens_saying("wren", both)).await;
+        let listed = |store: &Memory, session: &str| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == session);
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store, "wren66").is_some()).await;
+        assert_eq!(
+            [listed(&skiff, "wren65"), listed(&skiff, "wren66")],
+            [Some(json!(["W6W6W6W5"])), Some(json!(["W6W6W6W6"]))],
+            "a name a session holds is held, on a linked machine or here"
+        );
+        // This end's pass for the lanes' own keeping is over once a
+        // message said after it is sent on.
+        let after = recent(0, "16V6F4", 65);
+        said(&skiff, &after, "@W6W6W6W5");
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+        // One holder's machine is marked long out of reach and the
+        // watch tells nothing of it, not even that it lost something.
+        let now = now();
+        let long = 11 * 60_000;
+        skiff.miss_unreachable("heron65", "heron", now - 9 * 3_600_000, Some(now - long));
+        tokio::time::advance(KEEP_EVERY).await;
+        until(&skiff, |store| {
+            listed(store, "wren65") == Some(json!(["QUEST65", "W6W6W6W5"]))
+        })
+        .await;
+        assert_eq!(
+            listed(&skiff, "wren66"),
+            Some(json!(["W6W6W6W6"])),
+            "a name whose holder is here still stays off its lane"
+        );
+        // The keep's own writing of that name is a change in
+        // presence, which would read the names again by itself: its
+        // pass is over once a message said after it is sent on.
+        let later = recent(0, "16V6F4", 66);
+        said(&skiff, &later, "@W6W6W6W6");
+        heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+        // The other's holder ends here, which the watch loses and
+        // tells as a rescan: its name is free outright, with no time
+        // to wait for (R7). The rescan alone brings it: the wait gives
+        // up at half the minute the next keep is away.
+        skiff.miss_start("skiff66", ends, false);
+        skiff.overflow();
+        until(&skiff, |store| {
+            listed(store, "wren66") == Some(json!(["QUEST66", "W6W6W6W6"]))
+        })
+        .await;
+    }
+
     // A machine long out of reach may link again, and its session then
     // holds its names as before, while a worker's lane kept with one
     // meanwhile lists it until its presence is next said. What that
@@ -18225,9 +18359,9 @@ mod tests {
         );
         let [listed, deep, long, sound, plain] =
             [1, 2, 3, 4, 5].map(|count| recent(0, "SAK9FZ", count));
-        let message = |id: &str, omni: Option<Value>| {
+        let from = |from: &str, id: &str, omni: Option<Value>| {
             let mut body =
-                json!({"id": id, "from": "SAK9FZ", "to": ["#repo/mycelium"], "text": "done"});
+                json!({"id": id, "from": from, "to": ["#repo/mycelium"], "text": "done"});
             if let Some(omni) = omni {
                 body["omni"] = omni;
             }
@@ -18236,6 +18370,7 @@ mod tests {
                 body,
             }
         };
+        let message = |id: &str, omni: Option<Value>| from("SAK9FZ", id, omni);
         // Nine deep, itself counted, beside a word at each level; and
         // a byte past 8 KiB as it is written, `{"pad":""}` being ten.
         let nine = (1..9).fold(
@@ -18243,6 +18378,11 @@ mod tests {
             |within, _| json!({"a": "leaf", "nested": within}),
         );
         let past = json!({"pad": "x".repeat(8 * 1024 + 1 - 10)});
+        // One past a bound from a session the worker holds no presence
+        // for, which is let go as it comes, where one within them
+        // waits for its sender's presence (round 000026 on #1066,
+        // S19): what waits is held, and said again over the next link.
+        let unheld = recent(0, "QQ7NNN", 6);
         let ask = json!({
             "ask": {"choices": [{"label": "Keep It"}, {"label": "Roll It Back"}]},
             "intent": "hold",
@@ -18257,6 +18397,7 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 present("sak9fz"),
+                from("QQ7NNN", &unheld, Some(past.clone())),
                 message(&listed, Some(json!(["an ask in a list"]))),
                 message(&deep, Some(nine)),
                 message(&long, Some(past)),
@@ -18268,15 +18409,19 @@ mod tests {
         until(&skiff, |store| store.message(&plain).is_some()).await;
         assert!(
             skiff.message(&listed).is_none(),
-            "one whose omni is a list is taken"
+            "one whose omni is a list isn't taken"
         );
         assert!(
             skiff.message(&deep).is_none(),
-            "one whose omni nests nine deep is taken"
+            "one whose omni nests nine deep isn't taken"
         );
         assert!(
             skiff.message(&long).is_none(),
-            "one whose omni is a byte past the bound is taken"
+            "one whose omni is a byte past the bound isn't taken"
+        );
+        assert!(
+            skiff.message(&unheld).is_none(),
+            "nor one past a bound whose sender has no presence"
         );
         let kept = skiff
             .message(&sound)
@@ -18299,14 +18444,78 @@ mod tests {
                     "its omni nests 9 deep, and a worker says one at most 8 deep"
                 ),
                 told(&long, "its omni is 8193 bytes as the node writes it"),
+                told(&unheld, "its omni is 8193 bytes as the node writes it"),
             ],
-            [1, 1, 1],
-            "and the log says why of each, once"
+            [1, 1, 1, 1],
+            "and the log says why of each, once, as it comes"
         );
         assert_eq!(
             told(&long, "xxxx") + told(&deep, "leaf") + told(&listed, "an ask"),
             0,
             "and nothing of what any held"
+        );
+    }
+
+    // Round 000026 on #1066 (S1, S6, S10): a worker's own node sends
+    // no `omni` where its session said one as null, and the home end
+    // of its link kept the null as sent, so what a reader found under
+    // the name hung on which node had written the message.
+    #[tokio::test]
+    async fn a_workers_omni_said_as_null_is_kept_as_none_by_the_home_end() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let [null, after] = [1, 2].map(|count| recent(0, "SAK9FZ", count));
+        let message = |id: &str, omni: Option<Value>| {
+            let mut body =
+                json!({"id": id, "from": "SAK9FZ", "to": ["#repo/mycelium"], "text": "done"});
+            if let Some(omni) = omni {
+                body["omni"] = omni;
+            }
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                present("sak9fz"),
+                message(&null, Some(Value::Null)),
+                // Said again, as a link's catch-up says it: the same
+                // words as what is held, so nothing is said of it.
+                message(&null, Some(Value::Null)),
+                message(&after, None),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let kept = skiff
+            .message(&null)
+            .expect("one whose omni is null is kept");
+        assert_eq!(
+            (kept.get("omni"), kept.get("worker")),
+            (None, Some(&json!("tern"))),
+            "with no omni, as its own node would have sent it"
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            (said.iter())
+                .filter(|line| line.contains(null.as_str()) && line.contains("again"))
+                .count(),
+            0,
+            "and said again it is the one held, so nothing is refused"
         );
     }
 
@@ -25250,10 +25459,13 @@ mod tests {
         )
         .expect_err("heron's name is kept by a way now, so it is no other's");
         // A machine named ahead, as one the node made is, is held to
-        // that name whatever the store knows of it, and keeps it under
-        // its way, so another way by the same program and place, as a
-        // links file's line for it, reaches it too.
+        // that name whatever the store knows of it, and is kept under
+        // its way as it is booked, so another way by the same program
+        // and place, as a links file's line for it, reaches it too.
         let (made, named) = ("maker-link made-1", OnceLock::from("tern".to_owned()));
+        store
+            .keep_named_over(made, "tern")
+            .expect("its way keeps it from its booking");
         pinned(&store, Some(&named), Some(made), "tern").expect("tern may say its own name");
         pinned(&store, Some(&OnceLock::new()), Some(made), "tern")
             .expect("a second way by the program and place that reach tern");
@@ -25523,6 +25735,143 @@ mod tests {
         let why = refused.expect_err("a name that can't be looked for was let in as new");
         assert!(why.contains("which can't be told"), "it says why: {why}");
         assert_eq!(named, None, "tern was pinned all the same");
+    }
+
+    // A way pinned to a name since the node started, as a links
+    // file's line that reached a made machine is, wrote the name back
+    // under its words at its next hello, though its way had forgotten
+    // it as its machine was let go: the machine let go was its old
+    // place's again, past the node (the fourth round on forgetting a
+    // made machine, 000087 F62, F65 and F69). Its fifth round found a
+    // mend that asked only whether the name was kept as let go undone
+    // as the node made the name again, which ends that keeping
+    // (000089 F70, F78 and F80).
+    #[test]
+    fn a_way_pinned_before_writes_back_no_name_another_way_keeps() {
+        let store = Memory::default();
+        let was = "lend tern-place";
+        store
+            .keep_named_over("\0let go tern", "tern")
+            .expect("tern is kept as let go");
+        let named = OnceLock::from("tern".to_owned());
+        let kept = |store: &Memory| {
+            pinned(store, Some(&named), Some(was), "tern").expect("it is let in by its pin still");
+            store.reached_over(was).expect("its names read")
+        };
+        assert_eq!(
+            kept(&store),
+            [""; 0],
+            "a name kept as let go was written back under the way that forgot it"
+        );
+        // Made again at another place, the name is its make's way's
+        // and let go no more, and still none of the old way's.
+        let again = Memory::default();
+        again
+            .keep_named_over("lend tern-elsewhere", "tern")
+            .expect("its make's way keeps it");
+        assert_eq!(
+            kept(&again),
+            [""; 0],
+            "a name made again elsewhere was written back under the way that forgot it"
+        );
+        // One its way keeps still, beside its keeping as let go, is
+        // that way's to say last again: it never forgot it.
+        let way = "lend pipit-place";
+        for name in ["pipit", "egret"] {
+            store.keep_named_over(way, name).expect("its way keeps it");
+        }
+        store
+            .keep_named_over("\0let go pipit", "pipit")
+            .expect("pipit is kept as let go too");
+        let named = OnceLock::from("pipit".to_owned());
+        pinned(&store, Some(&named), Some(way), "pipit").expect("a way says a name it keeps");
+        let kept = store.reached_over(way).expect("its names read");
+        assert_eq!(
+            kept,
+            ["egret", "pipit"],
+            "a name its way keeps is said last"
+        );
+        // One no way keeps is its own way's to keep again.
+        let named = OnceLock::from("wren".to_owned());
+        pinned(&store, Some(&named), Some("lend wren-place"), "wren")
+            .expect("a way says the name it was pinned to");
+        let kept = store.reached_over("lend wren-place");
+        assert_eq!(kept.expect("its names read"), ["wren"]);
+    }
+
+    // The same over the folders a node runs on, where a way's names
+    // may not read: the keeping as let go unread may be the very one
+    // that holds the name, so nothing is written back by it (000089
+    // F75).
+    #[test]
+    fn a_way_pinned_before_writes_back_no_name_where_a_way_cant_be_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let claims = dir.path().join("claims");
+        let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
+            .expect("the folders open");
+        folders
+            .keep_named_over("\0let go heron", "heron")
+            .expect("heron is kept as let go");
+        // The file that keep made, with a folder in its place.
+        let file = std::fs::read_dir(&claims)
+            .expect("the claims are listed")
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ends| ends == "way"))
+            .expect("the way's file");
+        std::fs::remove_file(&file).expect("it is taken away");
+        std::fs::create_dir(&file).expect("a folder in its place");
+        let named = OnceLock::from("heron".to_owned());
+        pinned(&folders, Some(&named), Some("lend heron-place"), "heron")
+            .expect("it is let in by its pin still");
+        let kept = folders.reached_over("lend heron-place");
+        assert_eq!(
+            kept.expect("its names read"),
+            [""; 0],
+            "a name that may be kept as let go was written back under the way that forgot it"
+        );
+    }
+
+    // A machine the node made that never said what it is, as one
+    // that never came up, is a name the store doesn't know, and only
+    // a known name was asked of the other ways: its old place, given
+    // out again, was let in as it at a first hello and kept the name
+    // anew, beside its keeping as let go (the sixth round on
+    // forgetting a made machine, 000092 F82, F84, F85 and F87).
+    #[test]
+    fn a_name_no_machine_said_is_refused_a_way_where_another_keeps_it() {
+        let store = Memory::default();
+        store
+            .keep_named_over("\0let go tern", "tern")
+            .expect("tern is kept as let go");
+        let first_said = |way: &str, name: &str| {
+            let named = OnceLock::new();
+            let refused = pinned(&store, Some(&named), Some(way), name);
+            (refused.map_err(|why| why.to_string()), named.get().cloned())
+        };
+        let kept = |way: &str| store.reached_over(way).expect("its names read");
+        let (refused, named) = first_said("lend tern-place", "tern");
+        let why = refused.expect_err("a name kept as let go was let in over its old way");
+        assert!(why.contains("another way in reaches"), "it says why: {why}");
+        assert_eq!(named, None, "tern was pinned all the same");
+        assert_eq!(kept("lend tern-place"), [""; 0], "and kept under it");
+        // One booked for a machine made, which has yet to say what it
+        // is, is its make's way's alone meanwhile.
+        store
+            .keep_named_over("lend gull-place", "gull")
+            .expect("its make's way keeps it");
+        let (refused, named) = first_said("link gull-place", "gull");
+        refused.expect_err("a name booked for a make was let in over another way");
+        assert_eq!(named, None, "gull was pinned all the same");
+        assert_eq!(kept("link gull-place"), [""; 0], "and kept under it");
+        let (let_in, named) = first_said("lend gull-place", "gull");
+        assert_eq!(let_in, Ok(()), "its own way says it");
+        assert_eq!(named.as_deref(), Some("gull"));
+        // A name no way keeps is new, and pinned as before.
+        let (let_in, named) = first_said("lend wren-place", "wren");
+        assert_eq!(let_in, Ok(()), "a name new to the node is let in");
+        assert_eq!(named.as_deref(), Some("wren"));
+        assert_eq!(kept("lend wren-place"), ["wren"]);
     }
 
     // The name a given way in pinned lived in memory alone, so a node
