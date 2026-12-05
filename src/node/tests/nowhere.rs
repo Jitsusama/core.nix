@@ -56,6 +56,33 @@ async fn told_once(store: &Memory, id: &str) -> String {
     told[0]["text"].as_str().expect("it says words").to_owned()
 }
 
+/// Each thing a node said whose words name the line `id`.
+fn naming(store: &Memory, id: &str) -> Vec<Value> {
+    (store.message_ids(0).iter())
+        .filter_map(|one| store.message(one))
+        .filter(|body| {
+            (body["from"].as_str()).is_some_and(|from| from.starts_with("mycelium@"))
+                && (body["text"].as_str()).is_some_and(|text| text.contains(id))
+        })
+        .collect()
+}
+
+/// Waits for the node to say a line holding `words` in its log, and
+/// answers with it.
+async fn logged(words: &str) -> String {
+    let said = || (crate::lines::said().into_iter()).find(|line| line.contains(words));
+    tokio::time::timeout(A_WHILE, async {
+        loop {
+            if let Some(line) = said() {
+                return line;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("the node says {words:?} in its log"))
+}
+
 /// Waits until the node of each of `machines`, its socket under `dir`,
 /// answers: it takes a client only once it has read what its store
 /// held as it started, which it tells nobody of, so a line said after
@@ -242,41 +269,116 @@ async fn the_sender_is_told_which_it_is() {
     }
 }
 
-// A burst to a dead address is one line a minute for its sender: the
-// rest go untold, and the next thing told says how many did.
+// A burst to a dead address is one finding a minute for its sender,
+// and each line of it is named. A session that asked two seats that
+// had moved was told of the first; the second was only counted, and
+// the count said only if a later line of its also reached nobody, so
+// a sender that had seen the node speak up took its silence for a
+// line delivered. Lines judged at one look are told together, and
+// those judged within the minute after are held and told together
+// once the minute is up, whether or not their sender says more: the
+// first eight by name, the rest as a count.
 #[tokio::test(start_paused = true)]
-async fn a_sender_is_told_once_a_minute_and_how_many_went_untold() {
+async fn a_sender_is_told_once_a_minute_of_every_line_that_reached_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let _node = skiff(dir.path(), &store);
     started(dir.path(), &["skiff"]).await;
 
     let first = says(&store, "OWN001", &["@NOBODY"]);
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let burst = [
-        says(&store, "OWN001", &["@NOBODY"]),
-        says(&store, "OWN001", &["@NOONE1"]),
-    ];
+    let beside = says(&store, "OWN001", &["@NOONE1"]);
     let others = says(&store, "OWN002", &["@NOBODY"]);
-    told_once(&store, &first).await;
+    // Judged ten seconds after the first is told of: ten lines, where
+    // one finding names eight.
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let burst: Vec<String> = (0..10)
+        .map(|_| says(&store, "OWN001", &["@NOBODY"]))
+        .collect();
+
+    let words = told_once(&store, &first).await;
+    assert!(
+        words.contains(&beside) && words.contains("@NOONE1: no session is known by that address"),
+        "lines judged at one look are told together: {words}"
+    );
+    assert_eq!(naming(&store, &beside).len(), 1, "in the one finding");
     told_once(&store, &others).await;
-    tokio::time::sleep(Duration::from_secs(20)).await;
+
+    // The look is exact by the paused clock, so the minute is held to
+    // within five seconds either side.
+    tokio::time::sleep(Duration::from_secs(55)).await;
     for id in &burst {
         assert!(
-            told(&store, id).is_empty(),
-            "a second line within the minute goes untold: {id}"
+            naming(&store, id).is_empty(),
+            "a line judged within the minute is held: {id}"
         );
     }
-
-    let later = says(&store, "OWN001", &["@NOBODY"]);
-    let words = told_once(&store, &later).await;
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let held = told(&store, &burst[0]);
+    assert_eq!(
+        held.len(),
+        1,
+        "what was held is told once the minute is up, though its sender said no more: {held:?}"
+    );
+    let words = held[0]["text"].as_str().expect("it says words");
+    for id in &burst[..8] {
+        assert!(words.contains(id), "{id} is named: {words}");
+    }
+    for id in &burst[8..] {
+        assert!(!words.contains(id), "{id} is counted: {words}");
+    }
     assert!(
         words.contains("2 more of your lines"),
-        "the next thing told says how many went untold: {words}"
+        "it says how many it doesn't name: {words}"
     );
-    for id in &burst {
-        assert!(told(&store, id).is_empty(), "they stay untold: {id}");
+
+    tokio::time::sleep(Duration::from_secs(180)).await;
+    for id in &burst[..8] {
+        assert_eq!(naming(&store, id).len(), 1, "each is told of once: {id}");
     }
+}
+
+// The watch holds so many lines at once, and so many senders' last
+// tellings, and a line past either was passed over without a word:
+// the log couldn't tell a line that reached someone from one the
+// node never looked at.
+#[tokio::test(start_paused = true)]
+async fn a_line_passed_over_at_the_most_watched_is_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    // Three past the 1,024 lines watched at once.
+    for _ in 0..1027 {
+        says(&store, "OWN001", &["@NOBODY"]);
+    }
+    let line = logged("were watched").await;
+    assert!(
+        line.contains("3 lines kept while 1024 were watched are told of to nobody"),
+        "it says how many it never looked at: {line}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_telling_dropped_at_the_most_senders_is_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    // Three past the 256 senders whose last telling is kept.
+    let said: Vec<String> = (0..259)
+        .map(|sender| says(&store, &format!("ASK{sender:03}"), &["@NOBODY"]))
+        .collect();
+    let line = logged("senders were told").await;
+    assert!(
+        line.contains(
+            "3 lines that reached nobody are told of to nobody, as 256 senders were told"
+        ),
+        "it says how many tellings it dropped: {line}"
+    );
+    let told_of = said.iter().filter(|id| !told(&store, id).is_empty());
+    assert_eq!(told_of.count(), 256, "and the rest are told");
 }
 
 // A line a link sent on reached its far end, and one that came from a
