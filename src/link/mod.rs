@@ -73,6 +73,7 @@ mod takeover;
 pub mod tally;
 mod usable;
 mod waiting;
+pub mod ways;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;

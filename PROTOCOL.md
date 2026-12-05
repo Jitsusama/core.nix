@@ -1963,6 +1963,28 @@ Three seams shape a link:
   stays until a try is let in.
 - **Discovery** (`link::discovery::Discovery`): which machines to link
   with, as they are found. Today, a list given to the node.
+  A node told its machine's own way (`--way FILE`: one line, `NAME
+  ADDRESS KIND KEY KIND KEY`, its name, the address it is dialled at
+  in numbers, then the key its links are let in by and the key its
+  host answers with, each as SSH writes a key's kind and the key)
+  reads it every 30 seconds, refused as a vias file is and where it
+  names another machine than its own. It keeps a way for each other
+  machine as a file under that machine's name in `ways/` in
+  mycelium's folder: a line `# heard from NAME at TIME`, the machine
+  it heard it from and when the way's own machine said it, over the
+  way's line. A way stands a day from that time, and then its file is
+  removed. One said from more than an hour ahead of this node's
+  clock, one that isn't six words of those shapes with one space
+  between each, and one naming another machine than its file does are
+  passed over, as the node's log says the once. Told `--ways FILE`,
+  the node writes there every way it holds, its own and at most 255
+  more, the first by name where more are kept, each under its line of
+  who it was heard from: whole, and again only where the ways or who
+  they were heard from changed, so a time there may be older than the
+  one kept. The node dials none of them and lets none in: what keeps
+  the machine's links and its let-in keys reads the file and judges
+  each way itself. No link says a way yet, so `ways/` holds only what
+  the node's own account put there.
 - **Membership** (`link::membership::Membership`): which machines to admit,
   and whether the far end is proven to be the machine it says. Today, a
   realm: any machine of the same realm speaking the same version, never
