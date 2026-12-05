@@ -97,10 +97,21 @@
 //! the time before, from five up to an hour's, so a file a script
 //! keeps writing, or one refused and taken by turns, is said some
 //! thirty times a day and fills no journal. Taking a file leaves
-//! that wait as it was; a refusal said after twice its wait or more
-//! starts it at five reads again, the file having been left alone a
-//! while. A node given a pace keeps one: taking the file away as it
-//! runs leaves it paced as it last read.
+//! that wait as it was, so one refused for something new inside it
+//! is said only once it has passed, which the line saying a file is
+//! taken again says where more than ten seconds of it are left. The
+//! wait starts at five reads again only once more than an hour has
+//! gone since a refusal was said: longer than any wait, so no file
+//! written on a beat, however slow, earns it. Settings that change
+//! by turns among ones the node takes are each said, and each take
+//! changes the way the person is asked after, so the next send asks
+//! anew, a call program run again however lately one answered. A
+//! node given a pace keeps one: taking the file away as it runs
+//! leaves it paced as it last read.
+//!
+//! A file put right by a change of its mode where it lies can still
+//! be written by whoever opened it while others could, and is taken
+//! all the same: written anew and moved into place, it can't be.
 //!
 //! The start reads the file as it did before any was read again, held
 //! to nothing but being these settings, so no node that started
@@ -787,10 +798,10 @@ struct Followed {
     /// none until one is said. A take leaves it, so a file refused
     /// and taken by turns is said no oftener than one refused
     /// throughout.
-    wait: u32,
+    wait: u64,
     /// How many reads, taken or refused, have followed the refusal
     /// last said.
-    since: u32,
+    since: u64,
 }
 
 /// A refusal said: why, and of which file where that can be told.
@@ -812,15 +823,16 @@ struct Stood {
 }
 
 /// How many reads follow the first refusal said before another is:
-/// ten seconds.
-const SAID_AGAIN_AFTER: u32 = 5;
+/// ten seconds' worth.
+const SAID_AGAIN_AFTER: u64 = 10 / READ_AGAIN_EVERY.as_secs();
 
-/// The most reads a refusal waits on the one said before it: an hour.
-/// Each waits twice what the one before did, so a file written over
-/// and over, or refused and taken by turns, fills no journal; one
-/// said after twice its wait or more waits [`SAID_AGAIN_AFTER`]
-/// again, the file having been left alone a while.
-const SAID_AGAIN_AT_MOST: u32 = 1800;
+/// The most reads a refusal waits on the one said before it: an
+/// hour's worth. Each waits twice what the one before did, so a file
+/// written over and over, or refused and taken by turns, fills no
+/// journal. Only one said more than this many reads after the one
+/// before it waits [`SAID_AGAIN_AFTER`] again: longer than any wait,
+/// so a file written on a beat, however slow, never earns it.
+const SAID_AGAIN_AT_MOST: u64 = 3600 / READ_AGAIN_EVERY.as_secs();
 
 impl Followed {
     /// The settings file `file`, whose settings `taken` its pace has.
@@ -867,13 +879,21 @@ impl Followed {
 
     /// Tells `pace` what `settings`, just read, changed to; and where
     /// a refusal was said since a file was last taken, says this one
-    /// is.
+    /// is, and how long a refusal of it would go unsaid where that
+    /// is more than the first wait.
     fn took(&mut self, settings: Settings, pace: &Pace) {
         let file = self.file.display();
         self.refused = 0;
         let was_said = self.said.take().is_some();
         if settings == self.taken {
-            if was_said {
+            let left = self.wait.saturating_sub(self.since);
+            if was_said && left > SAID_AGAIN_AFTER {
+                said!(
+                    "{file} is taken as this node's pace again; a refusal of it in the \
+                     next {} seconds is said only once they have passed",
+                    left.saturating_mul(READ_AGAIN_EVERY.as_secs())
+                );
+            } else if was_said {
                 said!("{file} is taken as this node's pace again");
             }
             return;
@@ -902,9 +922,10 @@ impl Followed {
     /// after that only where the reason or the file is no longer the
     /// one said, or a file was taken since, once [`SAID_AGAIN_AFTER`]
     /// reads have followed the refusal said, then twice as many, and
-    /// so on up to [`SAID_AGAIN_AT_MOST`]. One said after twice its
-    /// wait or more found the file left alone a while, so the next
-    /// waits [`SAID_AGAIN_AFTER`] again.
+    /// so on up to [`SAID_AGAIN_AT_MOST`]. One said more than
+    /// [`SAID_AGAIN_AT_MOST`] reads after the one before found the
+    /// file left alone longer than any wait, so the next waits
+    /// [`SAID_AGAIN_AFTER`] again.
     fn refused(&mut self, why: String, next: &str) {
         self.refused = self.refused.saturating_add(1);
         if self.refused < 2 || self.since < self.wait {
@@ -923,7 +944,7 @@ impl Followed {
              read, {next}: {why}",
             self.file.display()
         );
-        let quiet = self.since >= self.wait.saturating_mul(2);
+        let quiet = self.since > SAID_AGAIN_AT_MOST;
         self.wait = if self.wait == 0 || quiet {
             SAID_AGAIN_AFTER
         } else {
