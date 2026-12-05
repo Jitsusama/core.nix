@@ -548,7 +548,9 @@ in
       '';
     };
     trustedBuilders = mkOption {
-      type = types.listOf (types.strMatching "[^:]+:[A-Za-z0-9+/=]+");
+      # An ed25519 public key, as Nix writes one, so a mistyped key fails
+      # here rather than refusing every ask as an unsigned system would.
+      type = types.listOf (types.strMatching "[^:[:space:]]+:[A-Za-z0-9+/]{43}=");
       default = [ ];
       example = [ "systems-1:6Ux3vGtMbb0Kc+/Lp5Vb0Q2uQfPBRp1aDhGcPI9lPvw=" ];
       description = ''
@@ -557,9 +559,12 @@ in
         `update-to-main ask --at self=COMMIT --at system=PATH` switch to
         it without fetching, evaluating or building anything here. That
         the system is this machine's main is the key holder's word, so
-        name only a key that signs nothing but systems its holder built
-        from this machine's main: never a builder daemon's key, which
-        signs every path it builds for anyone who asks. None to build
+        name only a key made for this door and this one machine, that
+        signs nothing but systems its holder built from this machine's
+        main: never a builder daemon's key, which signs every path it
+        builds for anyone who asks, nor one the machine takes paths by.
+        Only the system's own path is verified against these keys; what
+        it refers to is trusted as the store trusts it. None to build
         every system here.
       '';
     };

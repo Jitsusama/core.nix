@@ -103,8 +103,8 @@ fn help() -> Help {
                     "main itself and core each at a commit",
                 )
                 .example(
-                    "update-to-main ask --at self=COMMIT --at core=COMMIT --at system=PATH",
-                    "switches to PATH, built at those commits by a trusted builder",
+                    "update-to-main ask --at self=COMMIT --at system=PATH",
+                    "switches to PATH, which a trusted builder says it built at main's COMMIT",
                 )
                 .option(
                     "--at INPUT=COMMIT",
@@ -112,7 +112,8 @@ fn help() -> Help {
                 )
                 .option(
                     "--at system=PATH",
-                    "switches to PATH, signed by a trusted builder, building nothing",
+                    "switches to PATH, signed by a trusted builder, building nothing; \
+                     named beside self alone",
                 )
                 .exit(Exit::Failed, "the update failed")
                 .exit(Exit::Refused, "the update was refused"),

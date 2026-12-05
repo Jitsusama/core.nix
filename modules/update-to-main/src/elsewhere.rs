@@ -48,8 +48,9 @@ pub fn built_by_a_trusted_builder(config: &Config, system: &Path) -> Result<(), 
         info,
         "reading what the store holds of the built system",
         [system],
-    )?;
-    match content_addressed(&said) {
+    )
+    .map_err(what_nix_said)?;
+    match content_addressed(&said, system) {
         Ok(false) => {}
         // Nix counts a content-addressed path as signed by everyone, so
         // its signatures say nothing of who built it.
@@ -88,6 +89,86 @@ pub fn built_by_a_trusted_builder(config: &Config, system: &Path) -> Result<(), 
         [system],
     )
     .map(|_| ())
+    .map_err(what_nix_said)
+}
+
+/// `failure` with what Nix said of it in its why: its first error, or
+/// else its last line, since an unsigned path, a key Nix can't read and a
+/// daemon that didn't answer otherwise all read alike.
+fn what_nix_said(failure: Failure) -> Failure {
+    let said = failure
+        .lines
+        .iter()
+        .find(|line| line.starts_with("error:"))
+        .or_else(|| failure.lines.last())
+        .cloned();
+    match said {
+        Some(said) => Failure {
+            why: format!("{}: {said}", failure.why),
+            lines: failure.lines,
+        },
+        None => failure,
+    }
+}
+
+/// Why `system` is refused as one this machine ran before, if it is: a
+/// generation of `profile` other than the one it names now. A signature
+/// doesn't age, so a key that signs this machine's systems has signed
+/// every older one too, which the profile keeps in the store; switching
+/// to one would step back past the floor while every answer named it.
+pub fn ran_before(profile: &Path, system: &Path) -> Result<Option<String>, Failure> {
+    let (Some(folder), Some(name)) = (profile.parent(), profile.file_name()) else {
+        return Err(Failure::new(format!(
+            "{} names no profile in a folder",
+            profile.display()
+        )));
+    };
+    let generation = format!("{}-", name.to_string_lossy());
+    let asked = std::fs::canonicalize(system)
+        .map_err(|e| Failure::new(format!("reading {} failed: {e}", system.display())))?;
+    // A profile not made yet names no system, so none is its own now.
+    let now = std::fs::canonicalize(profile).ok();
+    let entries = std::fs::read_dir(folder).map_err(|e| {
+        Failure::new(format!(
+            "reading the profile's generations in {} failed: {e}",
+            folder.display()
+        ))
+    })?;
+    for entry in entries {
+        let entry = entry.map_err(|e| {
+            Failure::new(format!(
+                "reading the profile's generations in {} failed: {e}",
+                folder.display()
+            ))
+        })?;
+        let file = entry.file_name();
+        let file = file.to_string_lossy();
+        if !(file.starts_with(&generation) && file.ends_with("-link")) {
+            continue;
+        }
+        // A generation whose system was collected names none to step to.
+        let Ok(named) = std::fs::canonicalize(entry.path()) else {
+            continue;
+        };
+        if named == asked && now.as_ref() != Some(&named) {
+            return Ok(Some(format!(
+                "{} is the profile's {file}, a system this machine ran before, which a \
+                 signature can't say is newer; ask without a {SYSTEM}",
+                system.display()
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// Keeps `system` from being collected while its switch waits, linked as
+/// `link` the way a build here keeps what it built.
+pub fn keep(config: &Config, system: &Path, link: &Path) -> Result<(), Failure> {
+    let mut nix = system::nix(config);
+    nix.args(["build", "--offline", "--out-link"]).arg(link);
+    run::output(nix, "keeping the built system", [system])
+        .map(|_| ())
+        .map_err(what_nix_said)
 }
 
 /// What an ask's `word` for `name` stands for, if it fits: for `system`,
@@ -136,22 +217,45 @@ fn is_public_key(key: &str) -> bool {
     })
 }
 
-/// Whether what `nix path-info --json` said of one path calls it
-/// content-addressed: a list of objects, as older Nix gives, or an object
-/// keyed by path, as newer Nix does, any with a `ca` that isn't null.
-fn content_addressed(said: &str) -> Result<bool, String> {
+/// Whether what `nix path-info --json` said of `path` calls it
+/// content-addressed: a list of objects each naming its path, as older Nix
+/// gives, or an object keyed by path, as newer Nix does, any with a `ca`
+/// that isn't null. Any other shape, a path other than the one asked, or
+/// an info with no `narHash` or no `ca` is an error rather than an answer,
+/// since this read alone stops a path anyone may add passing as signed.
+fn content_addressed(said: &str, path: &Path) -> Result<bool, String> {
     let shown: serde_json::Value = serde_json::from_str(said).map_err(|e| e.to_string())?;
-    let infos: Vec<&serde_json::Value> = match &shown {
-        serde_json::Value::Array(infos) => infos.iter().collect(),
-        serde_json::Value::Object(infos) => infos.values().collect(),
+    let path = path.to_string_lossy();
+    let infos: Vec<(Option<&str>, &serde_json::Value)> = match &shown {
+        serde_json::Value::Array(infos) => infos
+            .iter()
+            .map(|info| (info.get("path").and_then(|p| p.as_str()), info))
+            .collect(),
+        serde_json::Value::Object(infos) => infos
+            .iter()
+            .map(|(named, info)| (Some(named.as_str()), info))
+            .collect(),
         _ => return Err("neither a list nor an object".to_owned()),
     };
     if infos.is_empty() {
         return Err("it names no path".to_owned());
     }
-    Ok(infos
-        .iter()
-        .any(|info| info.get("ca").is_some_and(|ca| !ca.is_null())))
+    let mut addressed = false;
+    for (named, info) in infos {
+        if named != Some(path.as_ref()) {
+            return Err(format!("it names {named:?}, not {path}"));
+        }
+        if info.get("narHash").is_none() {
+            return Err(format!("what it says of {path} isn't a path's info"));
+        }
+        let Some(ca) = info.get("ca") else {
+            return Err(format!(
+                "it doesn't say whether {path} is content-addressed"
+            ));
+        };
+        addressed |= !ca.is_null();
+    }
+    Ok(addressed)
 }
 
 #[cfg(test)]
@@ -159,16 +263,23 @@ mod tests {
     use super::*;
 
     #[test]
+    const ASKED: &str = "/nix/store/a-nixos-system";
+
+    fn addressed(said: &str) -> Result<bool, String> {
+        content_addressed(said, Path::new(ASKED))
+    }
+
+    #[test]
     fn a_path_is_content_addressed_in_either_shape_nix_gives() {
-        let older = r#"[{"path":"/nix/store/a-nixos-system","ca":"fixed:r:sha256:abc"}]"#;
-        let newer = r#"{"/nix/store/a-nixos-system":{"ca":"text:sha256:abc"}}"#;
+        let older = format!(r#"[{{"path":"{ASKED}","narHash":"h","ca":"fixed:r:sha256:abc"}}]"#);
+        let newer = format!(r#"{{"{ASKED}":{{"narHash":"h","ca":"text:sha256:abc"}}}}"#);
         assert_eq!(
-            content_addressed(older),
+            addressed(&older),
             Ok(true),
             "the older list's content address wasn't seen"
         );
         assert_eq!(
-            content_addressed(newer),
+            addressed(&newer),
             Ok(true),
             "the newer object's content address wasn't seen"
         );
@@ -176,24 +287,35 @@ mod tests {
 
     #[test]
     fn a_built_path_isnt_content_addressed() {
+        let said = format!(r#"{{"{ASKED}":{{"narHash":"h","ca":null}}}}"#);
         assert_eq!(
-            content_addressed(r#"{"/nix/store/a-nixos-system":{"ca":null}}"#),
+            addressed(&said),
             Ok(false),
             "a null content address was read as one"
-        );
-        assert_eq!(
-            content_addressed(r#"[{"path":"/nix/store/a-nixos-system"}]"#),
-            Ok(false),
-            "a path with no content address was read as having one"
         );
     }
 
     #[test]
-    fn what_names_no_path_says_so() {
-        for said in ["not json", "3", "[]", "{}"] {
+    fn what_isnt_the_asked_paths_info_says_so() {
+        let other = r#"{"/nix/store/b-nixos-system":{"narHash":"h","ca":null}}"#.to_owned();
+        let wrapped = format!(r#"{{"version":2,"info":{{"{ASKED}":{{"ca":"text:sha256:abc"}}}}}}"#);
+        let no_hash = format!(r#"{{"{ASKED}":{{"ca":null}}}}"#);
+        let no_ca = format!(r#"[{{"path":"{ASKED}","narHash":"h"}}]"#);
+        let unnamed = r#"[{"narHash":"h","ca":null}]"#.to_owned();
+        for said in [
+            "not json".to_owned(),
+            "3".to_owned(),
+            "[]".to_owned(),
+            "{}".to_owned(),
+            other,
+            wrapped,
+            no_hash,
+            no_ca,
+            unnamed,
+        ] {
             assert!(
-                content_addressed(said).is_err(),
-                "{said:?} was read as a path's info"
+                addressed(&said).is_err(),
+                "{said:?} was read as the asked path's info"
             );
         }
     }

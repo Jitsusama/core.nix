@@ -179,10 +179,11 @@ impl World {
                  *'.config.jitsusama.update-to-main.planWith '*) echo \"$*\" >> {planned}; \
                  if [ -e {plan} ]; then cat {plan}; exit 0; fi; \
                  echo \"error: flake does not provide attribute 'planWith'\" >&2; exit 1;;\n\
-                 *' path-info --json --json-format 1 '*) if [ -e {addressed} ]; then \
-                 echo '[{{\"ca\": \"text:sha256:abc\"}}]'; else \
-                 echo '[{{\"ca\": null}}]'; fi; exit 0;;\n\
-                 *' store verify --no-contents --sigs-needed 1 '*" secret-key-files  "*) \
+                 *' build --offline --out-link '*) exit 0;;\n\
+                 *' path-info --json --json-format 1 '*) ca=null; \
+                 [ -e {addressed} ] && ca='\"text:sha256:abc\"'; \
+                 echo \"{{\\\"$last\\\": {{\\\"narHash\\\": \\\"h\\\", \\\"ca\\\": $ca}}}}\"; exit 0;;\n\
+                 *' store verify --no-contents --sigs-needed 1 '*\" secret-key-files  \"*) \
                  key=$(cat {signed_by} 2>/dev/null || echo {key}); \
                  case \" $* \" in *\" --option trusted-public-keys $key \"*) exit 0;; esac; \
                  echo \"error: path '$last' is untrusted\" >&2; exit 1;;\n\
@@ -4345,7 +4346,17 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
     assert_eq!(
         world.read("fetched"),
         fetched,
-        "a system built elsewhere fetched"
+        "a system built elsewhere fetched an input"
+    );
+    let copied = Command::new(program("git"))
+        .arg("-C")
+        .arg(world.config.state.join("repository.git"))
+        .args(["cat-file", "-e", &claimed])
+        .status()
+        .unwrap();
+    assert!(
+        !copied.success(),
+        "a system built elsewhere fetched main, whose copy now holds {claimed}"
     );
     let head = world.system(&claimed);
     assert_eq!(
@@ -4419,6 +4430,28 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
     fs::write(world.root.join("content-addressed"), "").unwrap();
     refuses_the_built(&world, &first, &path, "content-addressed", &ran);
     fs::remove_file(world.root.join("content-addressed")).unwrap();
+    let other = "1".repeat(40);
+    let Line::Refused { why, .. } = asked_at(
+        &world,
+        &[("self", &first), ("core", &other), ("system", &path)],
+    ) else {
+        panic!("an input named beside a system was let through")
+    };
+    assert!(
+        why.contains("names no other input, as core"),
+        "refused for another reason: {why}"
+    );
+    // A system the profile once named, signed as rightly as when it ran.
+    let generation = world.root.join("profile-7-link");
+    std::os::unix::fs::symlink(&system, &generation).unwrap();
+    refuses_the_built(
+        &world,
+        &first,
+        &path,
+        "a system this machine ran before",
+        &ran,
+    );
+    fs::remove_file(&generation).unwrap();
     held::ask(
         &world.config,
         &format!("hold {}", "0".repeat(40)),

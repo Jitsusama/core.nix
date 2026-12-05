@@ -268,13 +268,19 @@ and building nothing here, for a machine whose person would feel its own
 build. PATH must be in the store, a system the machine's kind switches
 to, not content-addressed, and signed by one of the public keys the
 module's `trustedBuilders` names, as Nix verifies; none are named by
-default. That PATH is main's build is the key holder's word, so a key is
-named only when it signs nothing but systems built from the machine's
-main, never a builder daemon's, which signs whatever it builds. Nothing
-the ask names is trusted beyond that: the commit the machine last
-switched to stays the one the next update judges main from, a hold on
-any commit refuses the ask, and a system whose boot is checked is built
-here. A key is taken out by dropping it from the option and switching.
+default. Only PATH itself is verified against those keys; what it
+refers to is trusted as the store trusts it. That PATH is main's build
+is the key holder's word, so a key is named only when it is made for
+this door and this one machine, never a builder daemon's, which signs
+whatever it builds, nor one the machine takes paths by. Nothing the ask
+names is trusted beyond that: the commit the machine last switched to
+stays the one the next update judges main from, a hold on any commit or
+a held change refuses the ask, no input may be named beside `self`, a
+generation of the profile the machine ran before is refused, and a
+system whose boot is checked is built here. The ask can still name an
+older system the key signed that the profile no longer keeps. PATH is
+kept from collection once verified, so the asker needn't root it. A key
+is taken out by dropping it from the option and switching.
 An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own

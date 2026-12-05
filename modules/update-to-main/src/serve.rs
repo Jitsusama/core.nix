@@ -408,12 +408,15 @@ fn at_pairs(words: &[&str]) -> Result<Followed, String> {
     Ok(at)
 }
 
-/// The commits an update was asked at, as its line in the journal ends.
+/// The commits an update was asked at, as its line in the journal ends,
+/// and a system's path whole, since root runs it unfetched and unbuilt.
 fn at_said(at: &Followed) -> String {
     at.iter()
-        .map(|(name, commit)| format!(" with {name} at {}", git::short(commit)))
-        .collect::<Vec<_>>()
-        .concat()
+        .map(|(name, value)| match name.as_str() {
+            crate::update::SYSTEM => format!(" with {name} at {value}"),
+            _ => format!(" with {name} at {}", git::short(value)),
+        })
+        .collect()
 }
 
 /// The update running now, or a new one started for this ask. An ask
