@@ -70,8 +70,9 @@
 # its whole wait, so the run after a rest reads the machine first; at
 # the unit's numbers that ends a timer's rest at about 86 to 101
 # minutes, whatever the REST past that, which then bounds only a run
-# that starts late in a quarter: a timer's on waking, or the timer's
-# unit started by hand. The rest is
+# that starts late in a quarter: a timer's on waking, or held behind a
+# sweep by hand until it ended, or the timer's unit started by hand.
+# The rest is
 # judged after the stamp's early exits, so a stamp missing, unreadable
 # or ahead of the clock starts the sweep and never rests it. The rest's
 # line names the unit that sweeps past it, pi-sweep-now, whose run
