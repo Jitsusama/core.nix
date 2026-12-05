@@ -84,16 +84,23 @@
 //! own owner and mode are judged, not the folders on the way to it,
 //! so the rule holds where those are the person's own: whoever may
 //! write one can point the path at any file this user owns.
+//! A file root owns passes as the person's own does, so where any
+//! account can have root's store keep a file of its choosing, whoever
+//! may write such a folder supplies the settings too.
 //! Nor is one taken that isn't a plain file or isn't these settings,
 //! and each leaves the pace last read, said once two reads running
 //! refuse it, so a file caught half written says nothing and one
 //! written over and over is still said. It is said again once it is
 //! refused for something else, or the file is written again, has its
-//! mode or owner changed or its link pointed at another; and each
-//! time only after twice the reads of the time before, from five up
-//! to an hour's, so a file a script keeps writing is said some thirty
-//! times a day and fills no journal. A node given a pace keeps one:
-//! taking the file away as it runs leaves it paced as it last read.
+//! mode or owner changed or its link pointed at another, or a file
+//! was taken between; and each time only after twice the reads of
+//! the time before, from five up to an hour's, so a file a script
+//! keeps writing, or one refused and taken by turns, is said some
+//! thirty times a day and fills no journal. Taking a file leaves
+//! that wait as it was; a refusal said after twice its wait or more
+//! starts it at five reads again, the file having been left alone a
+//! while. A node given a pace keeps one: taking the file away as it
+//! runs leaves it paced as it last read.
 //!
 //! The start reads the file as it did before any was read again, held
 //! to nothing but being these settings, so no node that started
@@ -102,8 +109,9 @@
 //! write is still taken, program and all, by the next start, which a
 //! refusal says beside its reason, as it says where the file is one
 //! no node would start with, and where it is no plain file, which a
-//! start reads all the same: a pipe for as long as nothing writes to
-//! it, and then for whatever is written.
+//! start reads unchecked: it waits on a pipe for as long as nothing
+//! writes to it, then takes whatever is written, and doesn't start
+//! with a folder.
 
 use std::fmt;
 use std::fs;
@@ -775,16 +783,20 @@ struct Followed {
     /// The refusal last said, kept until a file is taken, so the read
     /// that takes one says so whatever was refused between.
     said: Option<Said>,
+    /// How many reads must follow a refusal said before another is:
+    /// none until one is said. A take leaves it, so a file refused
+    /// and taken by turns is said no oftener than one refused
+    /// throughout.
+    wait: u32,
+    /// How many reads, taken or refused, have followed the refusal
+    /// last said.
+    since: u32,
 }
 
-/// A refusal said: why, of which file where that can be told, how
-/// many reads have refused the file since, and how many must before
-/// one that differs is said.
+/// A refusal said: why, and of which file where that can be told.
 struct Said {
     why: String,
     of: Option<Stood>,
-    reads: u32,
-    wait: u32,
 }
 
 /// Which file a path named and how it stood: its device and its
@@ -799,13 +811,15 @@ struct Stood {
     changed: (i64, i64),
 }
 
-/// How many reads refuse a file before the first refusal that differs
-/// from the one said is said: ten seconds.
+/// How many reads follow the first refusal said before another is:
+/// ten seconds.
 const SAID_AGAIN_AFTER: u32 = 5;
 
-/// The most reads a refusal that differs waits to be said: an hour.
+/// The most reads a refusal waits on the one said before it: an hour.
 /// Each waits twice what the one before did, so a file written over
-/// and over fills no journal.
+/// and over, or refused and taken by turns, fills no journal; one
+/// said after twice its wait or more waits [`SAID_AGAIN_AFTER`]
+/// again, the file having been left alone a while.
 const SAID_AGAIN_AT_MOST: u32 = 1800;
 
 impl Followed {
@@ -818,6 +832,8 @@ impl Followed {
             taken,
             refused: 0,
             said: None,
+            wait: 0,
+            since: 0,
         }
     }
 
@@ -829,6 +845,7 @@ impl Followed {
     /// which waits on a pipe for good.
     fn read(&mut self, pace: &Pace) {
         use crate::link::discovery::{NOT_PLAIN, OTHERS_MAY_WRITE, OTHERS_OWN, read};
+        self.since = self.since.saturating_add(1);
         match read(&self.file).map(|text| Settings::of(&text)) {
             Ok(Ok(settings)) => self.took(settings, pace),
             // The start reads the file as it always has, held to less.
@@ -838,11 +855,11 @@ impl Followed {
                     "though a node starting is held to less and may take it",
                 );
             }
-            // And waits on a pipe, as this read does not.
+            // Which a pipe is, and a folder, and a device.
             Err(why) if why == NOT_PLAIN => self.refused(
                 why,
-                "though a node starting would read it all the same, waiting on a pipe until \
-                 something is written to it",
+                "though a node starting reads it unchecked: it waits on a pipe until \
+                 something is written to it, and doesn't start with a folder",
             ),
             Ok(Err(why)) | Err(why) => self.refused(why, "and a node would not start with it"),
         }
@@ -883,36 +900,37 @@ impl Followed {
     /// so, with what it means for the `next` start, the second time
     /// running one is refused, whatever was written between; and
     /// after that only where the reason or the file is no longer the
-    /// one said, once [`SAID_AGAIN_AFTER`] reads have refused it
-    /// since, then twice as many, and so on up to
-    /// [`SAID_AGAIN_AT_MOST`].
+    /// one said, or a file was taken since, once [`SAID_AGAIN_AFTER`]
+    /// reads have followed the refusal said, then twice as many, and
+    /// so on up to [`SAID_AGAIN_AT_MOST`]. One said after twice its
+    /// wait or more found the file left alone a while, so the next
+    /// waits [`SAID_AGAIN_AFTER`] again.
     fn refused(&mut self, why: String, next: &str) {
         self.refused = self.refused.saturating_add(1);
-        if self.refused < 2 {
+        if self.refused < 2 || self.since < self.wait {
             return;
         }
         let of = stood(&self.file);
-        let wait = match self.said.as_mut() {
-            None => SAID_AGAIN_AFTER,
-            Some(said) => {
-                said.reads = said.reads.saturating_add(1);
-                if said.reads < said.wait || (said.why == why && said.of == of) {
-                    return;
-                }
-                said.wait.saturating_mul(2).min(SAID_AGAIN_AT_MOST)
-            }
-        };
+        if self
+            .said
+            .as_ref()
+            .is_some_and(|said| said.why == why && said.of == of)
+        {
+            return;
+        }
         said!(
             "{} can't be taken as this node's pace, so shares keep the pace last \
              read, {next}: {why}",
             self.file.display()
         );
-        self.said = Some(Said {
-            why,
-            of,
-            reads: 0,
-            wait,
-        });
+        let quiet = self.since >= self.wait.saturating_mul(2);
+        self.wait = if self.wait == 0 || quiet {
+            SAID_AGAIN_AFTER
+        } else {
+            self.wait.saturating_mul(2).min(SAID_AGAIN_AT_MOST)
+        };
+        self.since = 0;
+        self.said = Some(Said { why, of });
     }
 }
 
