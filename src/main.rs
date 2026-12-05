@@ -4017,6 +4017,16 @@ fn ways_given(
     })
 }
 
+/// Starts what a node keeps for as long as it runs: its probing of
+/// what the configuration at `declared` names, and the ways it holds
+/// where it is given any in `ways`.
+fn keeps(declared: PathBuf, ways: Option<link::ways::Given>) {
+    tokio::spawn(mycelium::reach::keep(declared, place::reached()));
+    if let Some(ways) = ways {
+        tokio::spawn(link::ways::keep(ways));
+    }
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -4112,19 +4122,14 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         );
         starter.kit = Some(checked);
     }
-    let ways = ways_given(node.way, node.ways, &state, &machine);
     let runtime = runtime()?;
     let ran = runtime.block_on(async {
         let bound = bound_where_it_serves(&socket, former.as_deref())?;
         // Only now, as the one node that serves here: one started beside
         // it ended above, and is no second start of a build on trial.
         on_trial_at_start(builds, &store, socket.clone())?;
-        // Probing ends with the process, when the node does.
-        tokio::spawn(mycelium::reach::keep(declared, place::reached()));
-        if let Some(ways) = ways {
-            // Kept for as long as the node runs, as its probing is.
-            tokio::spawn(link::ways::keep(ways));
-        }
+        // Each ends with the process, when the node does.
+        keeps(declared, ways_given(node.way, node.ways, &state, &machine));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
         node::run(store, membership, discovery, given, bound, stop).await
     });
