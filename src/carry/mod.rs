@@ -4677,8 +4677,9 @@ mod tests {
     /// What a carry that fails at its last look says it does, and what
     /// one taken again would.
     const STOPS: &str = "the carry stops rather than be said whole without them, and what \
-                         else was carried waits in the handover; taken again, it goes on \
-                         without them";
+                         else was carried waits in the handover; a person's carry taken \
+                         again goes on without a session that has ended here, and stops \
+                         so again while the quest's own done file starts nothing";
 
     /// How many done files a carry of HARBOR from skiff to tern gathers
     /// in `realm`, having told the sessions at `addresses`, or why it
@@ -4782,6 +4783,14 @@ mod tests {
             )),
             "as does a carry of some of the quest's sessions"
         );
+        // Council 000096: the failure said a carry taken again goes on
+        // without them, and nothing took one again. It tells no session
+        // that has ended, so that one's done file is no told session's.
+        assert_eq!(
+            gathered_of(&mut some, &["BUSY01"], false),
+            Ok(1),
+            "and one taken again that tells NAPS02 no longer goes on without it"
+        );
 
         // One no session told is filed as fails no carry, at any look.
         let mut strays = Realm {
@@ -4810,18 +4819,27 @@ mod tests {
             realm.write("s-busy01");
             gathered_of(&mut realm, &["BUSY01"], whole)
         };
+        let stops = Err(format!(
+            "{QUEST}'s own done file, which names the trees no session held, starts \
+             nothing, since {NO_CARRYS}: {STOPS}"
+        ));
 
-        let spoilt = Realm {
+        let mut spoilt = Realm {
             spoils: own(),
             ..realm()
         };
+        spoilt.write("s-busy01");
         assert_eq!(
-            gathered_in(spoilt, true),
-            Err(format!(
-                "{QUEST}'s own done file, which names the trees no session held, starts \
-                 nothing, since {NO_CARRYS}: {STOPS}"
-            )),
+            gathered_of(&mut spoilt, &["BUSY01"], true),
+            stops,
             "left so by the carry's own `pi-carry`, it fails a whole carry"
+        );
+        // Council 000096: the failure said a carry taken again goes on
+        // without it, which no whole carry does.
+        assert_eq!(
+            gathered_of(&mut spoilt, &[], true),
+            stops,
+            "and one taken again, telling no session, while it stays so"
         );
         let stale = || Realm {
             unfit: own(),
