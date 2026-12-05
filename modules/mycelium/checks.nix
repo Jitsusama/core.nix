@@ -81,6 +81,12 @@ let
   stimulatingNode =
     toString
       (linux (links // { stimuli = [ "github" ]; })).systemd.user.services.mycelium.Service.ExecStart;
+  # A machine opening a unit to its cells' senses: its home realm's node,
+  # and the reader that makes its rounds for it.
+  sensing =
+    (linux (links // { senses.open = [ "changes/git.example/jsama" ]; })).systemd.user.services;
+  sensingNode = toString sensing.mycelium.Service.ExecStart;
+  sensingReader = toString sensing.sense-reader-changes.Service.ExecStart;
   # A key program in the store, named with a dot as a versioned package is,
   # and never built, since only its path is read.
   modelsKey = pkgs.writeShellScript "models-key-1.0" "echo 'Bearer stand-in'";
@@ -1503,6 +1509,7 @@ onLinux {
           linuxNode
           otherNode
           stimulatingNode
+          sensingNode
           lendingNode
           sleepingNode
           carryingNode
@@ -4873,6 +4880,71 @@ onLinux {
         }
       }
       ${lib.concatMapStrings login logins}
+      touch $out
+    '';
+
+  # The changes reader asks each realm's node what its cells want read and
+  # hands it what was found, in mycelium's words and not its own: its unit
+  # gives the source and the realms, and sense-reader's round.rs the words
+  # between them. So the locked mycelium is run on both for every realm,
+  # with no node to answer: words it takes end 1 for want of a node, and
+  # words it doesn't end as a usage error. A reader ahead of the mycelium
+  # that hears it fails here then, not as rounds that each say nothing was
+  # read. It proves the words parse, not what a node does with them.
+  mycelium-takes-the-changes-reader-s-words =
+    let
+      mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
+      words = lib.filter (word: word != "") (
+        lib.splitString " " (builtins.unsafeDiscardStringContext sensingReader)
+      );
+      source = lib.elemAt words 1;
+      realms = lib.concatLists (
+        lib.imap0 (at: word: lib.optional (word == "--realm") (lib.elemAt words (at + 1))) words
+      );
+      asks = lib.concatMapStrings (
+        realm:
+        lib.concatMapStrings
+          (act: ''
+            ask ${
+              lib.escapeShellArgs [
+                "--realm"
+                realm
+                "receptors"
+                act
+                source
+              ]
+            }
+          '')
+          [
+            "wants"
+            "found"
+          ]
+      ) realms;
+    in
+    assert lib.assertMsg (realms != [ ]) "the changes reader names no realm: ${sensingReader}";
+    # Kept in Nix because the locked mycelium and the reader's words come
+    # from this evaluation, and a script of its own would only be handed
+    # them back as words.
+    pkgs.runCommandLocal "mycelium-takes-the-changes-reader-s-words" { } ''
+      # One of the reader's asks, in a home, state and runtime folder of its
+      # own, where no node listens.
+      ask() {
+        rm -rf home state runtime
+        mkdir -p home state runtime
+        ended=0
+        HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
+          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
+          || ended=$?
+        case $ended in
+          1) ;;
+          0) echo "mycelium found a node where none runs:" "$@"; cat said told; exit 1 ;;
+          # timeout ends 124 on its TERM, and 137 once it kills a run that
+          # ignored that.
+          124 | 137) echo "mycelium hung, or was killed, on the reader's words:" "$@"; cat told; exit 1 ;;
+          *) echo "mycelium ended $ended on the reader's words:" "$@"; cat told; exit 1 ;;
+        esac
+      }
+      ${asks}
       touch $out
     '';
 
