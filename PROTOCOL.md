@@ -111,6 +111,16 @@ when it was sent, and a day's folder once it is empty; it follows no
 link, and leaves a file that reads as no message at the top until its
 week is over.
 
+With the messages go what was left beside them. A read marker,
+`.read-<ADDRESS>`, holds the id of the last message its session read,
+and goes once that message is a week old, so older than any message
+kept; one that holds no id is left, and a node says so once. A write
+staged and never renamed into place goes once it was last touched a
+week ago: a plain file in `messages/.writing/`, or one at the top of
+`messages/` whose name ends `.tmp`, as older code and a node stage
+theirs. A folder is never taken, nor anything through a link, nor
+anything else in the folder however old.
+
 A message a link carries in wakes each session parked on this machine
 that it gives a turn, as its sender would on its own machine: a pivot
 reaching it, a question or hold to its own address, a question to a
@@ -6744,6 +6754,16 @@ this, which writes the file itself, keeps it. A node from before this
 answers `{"Err": "not an ask of the worker socket: ..."}`, which this
 one never answers to `{"Leases": {...}}`, whatever its `leases`
 holds, so those words tell a harness to go on writing the file.
+`{"Tidies": {}}` asks what of the mesh's folder this node tidies,
+on the connection that holds its presence: answered `{"Ok":
+{"Tidies": {"kinds": ["messages", "markers", "staged"]}}}`, each a
+kind of file the node's hourly tidy clears as a harness's sweep
+does: the messages, the read markers and the staged writes. A
+harness leaves each kind named to the node and sweeps any other
+itself. One opening a connection is refused. A node from before
+this, which may tidy none of them, answers `{"Err": "not an ask of
+the worker socket: ..."}`, which this one never answers to it, so
+those words tell a harness to go on sweeping them all.
 `{"AgainOwn": {"command": [<program>, <argument>...], "at_once"?:
 <bool>}}` names the command the hold its asker runs in, found as
 `EndOwn` finds it, starts with next, as its

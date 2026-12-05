@@ -66,6 +66,14 @@ pub struct Stamp {
     changed: i128,
 }
 
+impl Stamp {
+    /// When the file was last written, in milliseconds since the epoch.
+    #[must_use]
+    pub fn modified_millis(&self) -> i64 {
+        i64::try_from(self.modified / 1_000_000).unwrap_or(i64::MAX)
+    }
+}
+
 /// A count or mode a file's stat says, whose type is each platform's own,
 /// taken as whatever widens without loss.
 fn wide(value: impl Into<u64>) -> u64 {

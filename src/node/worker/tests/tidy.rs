@@ -1,7 +1,8 @@
 //! The node's own tidy of the mesh's messages, on a machine whose node
 //! serves workers: a message six hours old moves to its day's folder,
 //! a standing hold and its thread stay at the top, and one a week old
-//! goes, once as the node starts and each hour after.
+//! goes, with each read marker and staged write as old, once as the
+//! node starts and each hour after.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,8 +11,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::{alone_with, bare, own_uid, worker_beside};
+use super::{Client, alone_with, bare, own_uid, presence, worker_beside};
 use crate::store::folders::Folders;
+use crate::store::memory::Memory;
 
 /// An hour, in the milliseconds a message's id counts.
 const HOUR: i64 = 60 * 60 * 1000;
@@ -317,4 +319,159 @@ async fn the_tidy_runs_each_hour_and_only_where_the_node_serves_workers() {
         let _ = stop.send(());
         node.await.expect("the node's task").expect("the node ends");
     }
+}
+
+/// The line a node says of a read marker it can't read a message's id
+/// in.
+const UNREAD: &str = "names no message";
+
+/// Sets when the file or folder at `path` was last touched to `ago`
+/// milliseconds before now.
+fn touched(path: &Path, ago: i64) {
+    let at = std::time::SystemTime::now() - Duration::from_millis(ago.unsigned_abs());
+    let file = fs::File::open(path).expect("what is touched opens");
+    file.set_modified(at).expect("its time is set");
+}
+
+/// Writes `holds` at `path`, last touched `ago` milliseconds before
+/// now, and answers with the path.
+fn left(path: PathBuf, holds: &str, ago: i64) -> PathBuf {
+    fs::write(&path, holds).expect("a file is written");
+    touched(&path, ago);
+    path
+}
+
+// The harness's sweep also lets go of a read marker once the message
+// it names is a week old, and of a write staged and never renamed into
+// place once it was last touched a week ago. Where the node tidies in
+// its stead those stayed for good: a marker for every address a room
+// ever held, and a staged file for every writer that died. The node
+// lets go of exactly those: a marker naming a newer message stays, as
+// does one it can read no id in, which it says once and no more; a
+// staged write goes by its own time alone, only a plain file in
+// `.writing` or one at the top ending `.tmp`, never a folder, never
+// through a link, and nothing else however old.
+#[tokio::test(start_paused = true)]
+async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (messages, store) = mesh(dir.path());
+    let outside = dir.path().join("outside");
+    fs::create_dir(&outside).expect("a folder outside the messages'");
+    let old = 8 * DAY;
+    let top = |name: &str| messages.join(name);
+    let link_to = |to: &Path, name: &str| {
+        std::os::unix::fs::symlink(to, top(name)).expect("a link at the top");
+        top(name)
+    };
+
+    let stale = left(top(".read-OLD001"), &sent(old, "PEER01"), 0);
+    let read_lately = format!("{}\n", sent(6 * DAY, "PEER01"));
+    let live = left(top(".read-NEW001"), &read_lately, old);
+    let odd = left(top(".read-ODD001"), "no id at all", old);
+    let empty = left(top(".read-NIL001"), "", old);
+    let far_marker = left(outside.join("marker"), &sent(old, "PEER01"), old);
+    let linked_marker = link_to(&far_marker, ".read-LNK001");
+
+    let writing = top(".writing");
+    fs::create_dir(&writing).expect("the folder writes are staged in");
+    let dropped = left(writing.join("a.json.1.2"), "{}", old);
+    let under_way = left(writing.join("b.json.1.3"), "{}", 0);
+    let deeper = writing.join("deeper");
+    fs::create_dir(&deeper).expect("a folder among the staged");
+    touched(&deeper, old);
+    let old_way = left(top("left.tmp"), "{}", old);
+    let own = left(top(".c.json.1.2.mycelium.tmp"), "{}", old);
+    let fresh = left(top("fresh.tmp"), "{}", 0);
+    let folder = top("folder.tmp");
+    fs::create_dir(&folder).expect("a folder named as a staged write");
+    touched(&folder, old);
+    let far = left(outside.join("far.tmp"), "{}", old);
+    let linked = link_to(&far, "linked.tmp");
+    let other = left(top("notes.txt"), "kept", old);
+
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let words = tidied(1, PATIENCE).await;
+
+    assert!(
+        words.contains("4 old markers and staged writes"),
+        "it says how many it let go: {words}"
+    );
+    for gone in [&stale, &dropped, &old_way, &own] {
+        assert!(
+            !gone.exists(),
+            "a marker or staged write a week old goes: {}",
+            gone.display()
+        );
+    }
+    for kept in [&live, &odd, &empty, &under_way, &fresh, &other] {
+        assert!(
+            kept.is_file(),
+            "one newer, unread or of another kind stays: {}",
+            kept.display()
+        );
+    }
+    assert!(
+        deeper.is_dir() && folder.is_dir(),
+        "a folder is never taken, wherever it is and whatever its name"
+    );
+    assert!(
+        linked.is_symlink() && far.is_file() && linked_marker.is_symlink() && far_marker.is_file(),
+        "a link is neither followed nor taken"
+    );
+
+    // An hour on the node tidies again, and finds the same markers it
+    // can read no id in.
+    put(&messages, &sent(7 * HOUR, "OWN001"), &json!({}));
+    tidied(2, Duration::from_secs(61 * 60)).await;
+    let said = crate::lines::said();
+    for marker in [".read-ODD001", ".read-NIL001", ".read-LNK001"] {
+        let told = (said.iter())
+            .filter(|line| line.contains(UNREAD) && line.contains(marker))
+            .count();
+        assert_eq!(told, 1, "a marker it can't read is said once: {marker}");
+    }
+
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A harness swept the folder itself wherever it ran, and a node that
+// tidies in its stead said so nowhere a session could read: a harness
+// that stopped sweeping on every worker's link would leave the folder
+// of a node from before the tidy to grow. A session asks, on the
+// connection that holds its presence, and the node names each kind of
+// file its own tidy clears. A node from before this says "not an
+// ask", which this one never says to it, so those words tell a
+// harness to go on sweeping.
+#[tokio::test]
+async fn a_node_tells_a_session_that_asks_what_it_tidies() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        let asked = json!({"Tidies": {}});
+        let mut first = Client::connect(&worker);
+        let refused = first.ask(&asked);
+        let why = refused["Err"].as_str().unwrap_or_default();
+        assert!(
+            why.contains("opens with a presence or a watch") && !why.contains("not an ask"),
+            "one that opens a connection is refused in words of its own: {refused}"
+        );
+
+        let mut present = Client::connect(&worker);
+        let taken = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(taken, json!({"Ok": "Present"}));
+        assert_eq!(
+            present.ask(&asked),
+            json!({"Ok": {"Tidies": {"kinds": ["messages", "markers", "staged"]}}}),
+            "each kind of file the node's tidy clears"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
 }
