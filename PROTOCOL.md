@@ -988,16 +988,22 @@ starts again, or once the worker asks for it by name. A worker's
 `Name` of a path in the scratch that the link carries, a file there
 or not, has that file said to it and sent whatever its size while the
 link stands, which the node's log says with the worker and the file.
-It crosses in pieces alone, a `Want` of it naming no `at` answered
-from its first piece, so it is never read whole to be sent.
+A worker's `Want` naming no `at` of any file over 16 MiB, named or
+not, is answered from its first piece, so none is read whole to be
+sent; it is still read whole to be hashed as it starts to cross, as
+any file crossing in pieces is, at most twice a minute.
 At most 16 paths a link are named so, and one named again is said
-again at the next look. One the link doesn't carry, one of a gate's
+again at the next look. One the link doesn't carry, a file of a quest
+shared only for those under it among them, one of a gate's
 that no worker is sent, one of a quest the worker wasn't given, and
 one past the 16 are refused in the log, 16 lines a link at most, and
 nothing is said back to the worker. The ask is the link's alone: a
-link made again withholds the file until it is named again, and a
-wait for the worker still names it `withheld` while it crosses. No
-build sends a `Name` yet. Sharing a quest
+link made again withholds the file until it is named again, unless
+the worker has said it holds the file as this end does, which it can
+say once it was named, having the file or not. A wait for the worker
+still names it `withheld` while it crosses. A path within a git clone
+under a shared folder is carried too, though no look says a clone's
+files. No build sends a `Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none

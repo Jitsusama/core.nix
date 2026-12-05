@@ -2600,7 +2600,8 @@ impl Exchange {
 
     /// Takes the other end's ask by name for file `key` of quest `id`
     /// ([`Say::Name`]): a worker is sent a scratch file this link
-    /// carries whatever its size from then on, said at the next look.
+    /// carries whatever its size from then on, said at the next look
+    /// and sent in pieces alone ([`Self::want`]).
     /// It was given the quest, so the file is its to read; what kept it
     /// back was the uplink a stray would take, and a session that names
     /// a file needs it. One that is no scratch file this link carries,
@@ -2621,10 +2622,8 @@ impl Exchange {
         }
         // Judged first: an id that is no quest's has no ledger to look at.
         let served = self.serves(id);
-        // What a worker asks of a quest withheld from it is let be.
-        if served && self.withholds_quest(id)? {
-            return Ok(());
-        }
+        // One shared only for those under it carries its README alone,
+        // so no file of its scratch, and is refused as any other.
         let carried = served && {
             let ledger = self.places.ledgers().look(id)?;
             shared_of(key)
@@ -3694,11 +3693,16 @@ impl Exchange {
         if self.withheld_for_size(id, &quest, &held.ledger, key) {
             return Ok(Vec::new());
         }
-        // One a worker named crosses in pieces alone: an ask naming no
-        // place in it would have it read whole, whatever its size, and
-        // an end that names a file is no end older than pieces.
-        let named = self.named.get(id).is_some_and(|named| named.contains(key));
-        let at = at.or((self.worker && named).then_some(0));
+        // A worker is sent one over the largest it may send home in
+        // pieces alone, however it came to be sent it: named, carried,
+        // or held there as here by the worker's own word. An ask naming
+        // no place in it would have it read whole to be sent, whatever
+        // its size, so it is answered from its first piece.
+        let large = self.worker
+            && quest
+                .seen_of(&shared)?
+                .is_some_and(|seen| seen.len > WORKER_LARGEST);
+        let at = at.or(large.then_some(0));
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off
