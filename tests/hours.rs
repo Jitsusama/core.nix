@@ -25,9 +25,13 @@ fn kept(minutes: i64, paid: Option<Value>) -> (jiff::Timestamp, Value) {
 /// Keeps `readings` under `state` as `--follow` does, a line each in
 /// today's file.
 fn keep(state: &Path, readings: &[Value]) {
+    keep_on(state, jiff::Zoned::now().date(), readings);
+}
+
+/// Keeps `readings` under `state` in the file named for `day`.
+fn keep_on(state: &Path, day: jiff::civil::Date, readings: &[Value]) {
     let folder = state.join("balance");
     std::fs::create_dir_all(&folder).expect("the balance folder");
-    let day = jiff::Zoned::now().date();
     let mut file = std::fs::File::create(folder.join(format!("{day}.jsonl"))).expect("a day file");
     for reading in readings {
         writeln!(file, "{reading}").expect("a line kept");
@@ -83,7 +87,7 @@ fn an_hour_s_kept_readings_say_what_paid_machines_carried_over_it() {
                 "machines": 4.0, "ready": 2.0, "stopped": 0.0, "measured": 1.67,
                 "cores": 160.0, "cores_busy": 64.0, "holding": 2.0, "sessions": 4.0,
             },
-            "used": 0.4,
+            "short": 0, "used": 0.4,
             "busiest": {"at": busiest.to_string(), "cores": 288, "cores_busy": 144.0},
         }),
         "the three readings of the hour that say it: not the one before it, nor the silent one"
@@ -130,6 +134,94 @@ fn an_hour_s_sessions_are_a_least_where_a_machine_did_not_say_its_own() {
     );
 }
 
+// Over a long stretch one short reading moves a mean by less than the
+// hundredth it is said to, so the least is counted, not read off means.
+#[test]
+fn a_long_stretch_still_says_a_least_where_one_reading_was_short() {
+    let made = tempfile::tempdir().expect("a temporary folder");
+    let mut silent = carried(2, 2, 192, 48.0, 8);
+    silent["holding"] = json!(1);
+    let mut readings = vec![kept(301, Some(silent)).1];
+    readings.extend((1..=300).map(|minutes| kept(minutes, Some(carried(2, 2, 192, 48.0, 8))).1));
+    keep(made.path(), &readings);
+
+    let said = asked(made.path(), &["--hours", "6", "-o", "json"]);
+    let line: Value = serde_json::from_slice(&said.stdout).expect("one JSON line");
+    assert_eq!(
+        (&line["readings"], &line["mean"]["holding"], &line["short"]),
+        (&json!(301), &json!(2.0), &json!(1)),
+        "one of them was short, though the mean no longer shows it: {line}"
+    );
+    let said = asked(made.path(), &["--hours", "6"]);
+    let shown = String::from_utf8_lossy(&said.stdout);
+    assert!(
+        shown.trim_end().ends_with("; at least 8 sessions"),
+        "a person still reads a least: {shown}"
+    );
+}
+
+// A follower names a day's file by its own calendar, and an asker whose
+// zone is ahead of it is a day on: the file of the day before the
+// stretch began is read too, or a full hour reads as none kept.
+#[test]
+fn a_reading_kept_under_the_day_before_s_name_counts() {
+    let made = tempfile::tempdir().expect("a temporary folder");
+    let began = jiff::Zoned::now()
+        .checked_sub(jiff::SignedDuration::from_hours(1))
+        .expect("an hour ago");
+    let before = began.date().yesterday().expect("the day before");
+    let (_, one) = kept(10, Some(carried(1, 1, 96, 24.0, 2)));
+    keep_on(made.path(), before, &[one]);
+    let said = asked(made.path(), &["--hours", "1", "-o", "json"]);
+    assert!(
+        said.status.success(),
+        "{}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    let line: Value = serde_json::from_slice(&said.stdout).expect("one JSON line");
+    assert_eq!(line["readings"], json!(1), "{line}");
+}
+
+// A line stamped ahead of now is no part of the hours behind it: counted,
+// it would sit in every stretch and keep a dead follower from showing.
+#[test]
+fn a_reading_stamped_ahead_of_now_is_no_part_of_the_stretch() {
+    let made = tempfile::tempdir().expect("a temporary folder");
+    let (_, ahead) = kept(-120, Some(carried(1, 1, 96, 24.0, 2)));
+    keep(made.path(), &[ahead]);
+    let said = asked(made.path(), &["--hours", "1"]);
+    assert_eq!(
+        said.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&said.stdout)
+    );
+}
+
+// A mean under a twentieth of a machine reads as none, one session is
+// one, and past a day the busiest reading says its day too.
+#[test]
+fn a_stretch_reads_plainly_at_its_edges() {
+    let made = tempfile::tempdir().expect("a temporary folder");
+    let mut stopped = carried(1, 1, 96, 72.0, 1);
+    stopped["stopped"] = json!(1);
+    let (busiest, most) = kept(26 * 60, Some(stopped));
+    let mut readings = vec![most];
+    readings.extend((1..=49).map(|minutes| kept(minutes, Some(carried(1, 1, 96, 24.0, 1))).1));
+    keep(made.path(), &readings);
+
+    let said = asked(made.path(), &["--hours", "48"]);
+    let shown = String::from_utf8_lossy(&said.stdout);
+    let at = busiest.strftime("%-d %b %H:%MZ");
+    assert_eq!(
+        shown.trim_end(),
+        format!(
+            "work · the last 48 hours, 50 readings: 4 machines cost money, 1 ready; \
+             25 of 96 cores busy (26%), at most 72 of 96 at {at}; 1 session"
+        ),
+    );
+}
+
 #[test]
 fn an_hour_with_no_reading_that_says_it_fails_saying_what_keeps_them() {
     let made = tempfile::tempdir().expect("a temporary folder");
@@ -138,17 +230,35 @@ fn an_hour_with_no_reading_that_says_it_fails_saying_what_keeps_them() {
     let said = asked(made.path(), &["--hours", "1"]);
     assert_eq!(said.status.code(), Some(1), "a unit sending it fails aloud");
     let why = String::from_utf8_lossy(&said.stderr);
+    // A follower runs here and keeps lines, so it isn't sent to start
+    // one: it is told what the lines it has don't say.
     assert!(
         why.contains(
-            "no reading kept in the last hour says what the machines that cost money carry"
-        ) && why.contains("mycelium balance --follow"),
+            "none of the 1 reading kept in the last hour says what the machines that cost \
+             money carry"
+        ) && why.contains("none cost money then, or an older `mycelium balance --follow` kept")
+            && !why.contains("no other keeps any"),
         "{why}"
     );
-    // A room's node keeps no realm's balance, so the figure is asked of
-    // the machine that follows it: said, or an empty room reads as a
-    // fault of the realm's.
+}
+
+// A room's node keeps no realm's balance, so the figure is asked of the
+// machine that follows it: said, or an empty room reads as a fault of
+// the realm's. No folder is made for the asking.
+#[test]
+fn an_hour_on_a_machine_that_keeps_no_reading_fails_saying_where_one_is_kept() {
+    let made = tempfile::tempdir().expect("a temporary folder");
+    let said = asked(made.path(), &["--hours", "1"]);
+    assert_eq!(said.status.code(), Some(1), "a unit sending it fails aloud");
+    let why = String::from_utf8_lossy(&said.stderr);
     assert!(
-        why.contains("on the machine that runs it, and no other keeps any"),
+        why.contains("no reading was kept in the last hour")
+            && why.contains("`mycelium balance --follow` keeps one each minute")
+            && why.contains("on the machine that runs it, and no other keeps any"),
         "{why}"
+    );
+    assert!(
+        !made.path().join("balance").exists(),
+        "asking made a folder"
     );
 }
