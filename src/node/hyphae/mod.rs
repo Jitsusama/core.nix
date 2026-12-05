@@ -107,6 +107,11 @@ const STALLED_WAITS: u32 = 12;
 /// held.
 const LOOKING_AT_ONCE: usize = 2;
 
+/// How many quests this node asks of the machine it hangs from at
+/// once ([`Hyphae::asking`]): as many as that machine's link answers
+/// at once, so a room's sessions never hold more of it than it gives.
+const ASKING_AT_ONCE: usize = 2;
+
 /// The most lines a minute the log says of one reader of the index,
 /// each once ([`Hyphae::told_of`]).
 const TOLD_MOST: usize = 64;
@@ -232,6 +237,8 @@ pub(super) struct Hyphae {
     asked: Notify,
     /// The turns [`LOOKING_AT_ONCE`] gives out.
     turns: Arc<Semaphore>,
+    /// The turns [`ASKING_AT_ONCE`] gives out.
+    asking: Arc<Semaphore>,
     /// What the log was told of each reader of the index within the
     /// last minute, and since when.
     told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
@@ -300,6 +307,7 @@ impl Hyphae {
             }),
             asked: Notify::new(),
             turns: Arc::new(Semaphore::new(LOOKING_AT_ONCE)),
+            asking: Arc::new(Semaphore::new(ASKING_AT_ONCE)),
             told_of: Mutex::default(),
         }
     }
@@ -369,6 +377,13 @@ impl Hyphae {
     /// what is held.
     pub(super) fn turn(&self) -> Option<OwnedSemaphorePermit> {
         Arc::clone(&self.turns).try_acquire_owned().ok()
+    }
+
+    /// A turn to ask the machine this node hangs from for a quest it
+    /// doesn't hold, held until that machine answers or the wait on
+    /// it ends; none while [`ASKING_AT_ONCE`] are out.
+    pub(super) fn asking(&self) -> Option<OwnedSemaphorePermit> {
+        Arc::clone(&self.asking).try_acquire_owned().ok()
     }
 
     /// Says on the node's log that `who` `read` of the index: a line

@@ -23,6 +23,15 @@
 //! thread, by as many looks at once as the index gives turns for
 //! ([`Hyphae::turn`]), and the log is told of each reader no more
 //! than the index says of one in a minute ([`Hyphae::told_of`]).
+//!
+//! A room's node holds the quests its room was given and no others.
+//! One its index doesn't hold is asked of the machine the node hangs
+//! from (`--lends-from`), over the link that machine dialled, and
+//! answered as that machine answers it ([`elsewhere`]): which quests
+//! it answers this room for is that machine's to say, by its own
+//! record of what it gave the room, and never this node's. A node
+//! that hangs from no machine answers as before, that its index holds
+//! no such quest.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -30,13 +39,14 @@ use std::time::Instant;
 use serde::Deserialize;
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::hyphae::{Hyphae, Reading};
+use super::super::hyphae::{Hyphae, KIND, Reading};
 use super::super::{Shared, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::daemon;
 use crate::forage;
 use crate::store::Store;
+use crate::wire::Response;
 
 /// The most records one page lists, the first by id.
 pub(super) const MOST_LISTED: usize = 1024;
@@ -105,6 +115,11 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
         document,
         after,
     } = asking;
+    if let (Some(quest), None) = (&quest, &after)
+        && let Some(lender) = lender_of(shared, quest).await?
+    {
+        return elsewhere(shared, (&lender, &held), quest, document.as_deref()).await;
+    }
     match (quest, document, after) {
         (None, None, after) => listed(shared, &held, after.as_deref()).await,
         (Some(quest), None, None) => one(shared, &held, &quest).await,
@@ -120,6 +135,73 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
             Err("the index is listed from after an id, and of no one quest".to_owned())
         }
     }
+}
+
+/// The machine `quest` is asked of in this node's place: the one it
+/// hangs from, where it hangs from one and its own index, looked at
+/// for this reader, holds no such quest. None where the quest is this
+/// node's to answer or to refuse.
+///
+/// # Errors
+///
+/// When the last look couldn't read the store, which then can't say
+/// whether it holds the quest.
+async fn lender_of<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Arc<str>>, String> {
+    let Some(lender) = shared.lends_from.clone() else {
+        return Ok(None);
+    };
+    if !forage::is_quest_id(quest) {
+        return Ok(None);
+    }
+    looked(&shared.hyphae).await?;
+    Ok(shared.hyphae.record(quest).is_none().then_some(lender))
+}
+
+/// What `lender`, the machine this node hangs from, answers for the
+/// quest `quest`, and its `document` where one is named, asked for
+/// the session in the hold `held` over the link that machine dialled.
+/// Its answer is taken only as the quest's own, by its record's key;
+/// what it refuses, and what this node or its link refuses for it, is
+/// said as what came of asking it. As many are asked at once as the
+/// index gives turns for ([`Hyphae::asking`]), and the rest are told
+/// to ask again. The log says which hold asked for which quest, as it
+/// does of a read here.
+async fn elsewhere<S: Store>(
+    shared: &Shared<S>,
+    (lender, held): (&str, &str),
+    quest: &str,
+    document: Option<&str>,
+) -> Reply {
+    let Some(_turn) = shared.hyphae.asking() else {
+        return Err(format!(
+            "this node is asking {lender} for as many quests as it asks at once; ask again"
+        ));
+    };
+    let by = session_in(held);
+    let read = match document {
+        Some(_) => format!("asked {lender} for a document of {quest}"),
+        None => format!("asked {lender} for the record of {quest}"),
+    };
+    shared.hyphae.told_of(&by, &read);
+    let unheld = |why: &str| {
+        format!("this node holds no {quest} and asked {lender}, the machine it hangs from: {why}")
+    };
+    let answer = match shared.asks.hypha(lender, quest, document, &by).await {
+        Ok(Response::Hypha(answer)) => *answer,
+        Ok(_) => return Err(unheld(&format!("{lender} answered no quest"))),
+        Err(why) => return Err(unheld(&why)),
+    };
+    // The link holds an answer to the id asked; the key is what a
+    // reader of the kind knows the record by.
+    if answer.record.get("key").and_then(|key| key.as_str()) != Some(&format!("{KIND}:{quest}")) {
+        return Err(unheld(&format!(
+            "{lender} answered another quest than was asked"
+        )));
+    }
+    Ok(Said::Hypha {
+        record: answer.record,
+        document: answer.document,
+    })
 }
 
 /// Looks at the store for a reader, off the node's thread and in its
