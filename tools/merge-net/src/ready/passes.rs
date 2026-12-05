@@ -29,8 +29,12 @@
 //! #8124 one subtest of such a test, sent with any word, passed it,
 //! which was 11 of the 13 VM tests the list named that day; no record
 //! says which subtests a run left out, so none stands for the rest.
-//! The whole check keeps no pass while a listed subtest fails, and the
-//! test is run again until it passes whole.
+//! Built alone, the whole check keeps no pass while a listed subtest
+//! fails. `changed-checks --build` builds such a test whole and excuses
+//! a failure in the listed subtests alone, as the net judges one, and
+//! nix-offload keeps the test's pass with that run's: the way through
+//! a listed subtest that fails every time, which running the check
+//! alone again never ends.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -229,8 +233,9 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
             said,
             " To run whole: {}; run each at a clean tree there with nix-offload there --here \
              . checks.{SYSTEM}.NAME, which keeps its pass. Subtests sent with run-subtests \
-             pass none of these, and one that main's quarantine list names subtests of \
-             keeps no pass while those fail: run it again until it passes whole.",
+             pass none of these. One that main's quarantine list names subtests of keeps \
+             no pass that way while those fail: changed-checks --build at the clean tree \
+             builds it whole, excuses a failure in those alone and keeps its pass.",
             owed.whole.join(" ")
         );
     }
@@ -440,6 +445,8 @@ mod tests {
             "0123456789ab ",
             "nix-offload there --here . checks.x86_64-linux.NAME",
             "run-subtests --there NAME WORDS",
+            "changed-checks --build at the clean tree",
+            "excuses a failure in those alone and keeps its pass",
             "passed/COMMIT",
             "/state/passed-elsewhere/0123456789abcdef",
         ] {
@@ -448,6 +455,12 @@ mod tests {
         assert!(
             !said.contains("pattern"),
             "a refusal naming no pattern spoke of one: {said}"
+        );
+        // Round 3 of #8124's follow-up: a listed subtest that fails
+        // every time never passes whole, so the way out isn't a rerun.
+        assert!(
+            !said.contains("run it again"),
+            "the refusal sends a lane to rerun a test that can't pass alone: {said}"
         );
         let patterns = Owed {
             whole: names(&["vm-disk-*"]),

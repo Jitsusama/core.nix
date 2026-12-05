@@ -130,6 +130,9 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     for test in &found.tests {
         println!("{}", rules::named(test, &list));
     }
+    if let Some(said) = listed_by_subtests(&found.tests, &list) {
+        println!("{said}");
+    }
     if known.is_none() {
         println!("(the names are patterns: no list of the checks was found to match them against)");
     }
@@ -202,6 +205,26 @@ fn unkept(kept: bool, base: &str) -> Option<String> {
              head until merge-net needs is asked at a clean tree against origin's main"
         )
     })
+}
+
+/// What `needs` adds when a test it names whole is one main's
+/// quarantine `list` names subtests of: how its pass is kept. Round 1
+/// of #8135: the test's own line says a failure in those alone blocks
+/// nothing, which holds only for a run that reads the list, so a lane
+/// that built the check alone learned otherwise from `ready`.
+fn listed_by_subtests(tests: &[String], list: &serde_json::Value) -> Option<String> {
+    tests
+        .iter()
+        .any(|test| {
+            !crate::quarantine::whole(list).contains(test)
+                && !crate::quarantine::subtests_of(list, test).is_empty()
+        })
+        .then(|| {
+            "(a quarantined test's failure in the subtests named blocks nothing where \
+             changed-checks --build builds it, which keeps its pass; built alone it keeps \
+             none while they fail, and ready holds the head)"
+                .to_owned()
+        })
 }
 
 /// Say [`unkept`] where it speaks.
@@ -387,6 +410,27 @@ fn known_vm_tests() -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_listed_by_subtests_is_named_with_how_its_pass_is_kept() {
+        let list = serde_json::json!([
+            { "test": "vm-a", "reason": "r1", "owner_pr": 7, "subtests": ["test_p"] },
+            { "test": "vm-b", "reason": "r2", "owner_pr": 8 },
+        ]);
+        let names = |tests: &[&str]| -> Vec<String> {
+            tests.iter().map(|test| (*test).to_owned()).collect()
+        };
+        let said = listed_by_subtests(&names(&["vm-c", "vm-a"]), &list)
+            .expect("a test main lists by subtests was named with no word on its pass");
+        for part in ["changed-checks --build", "built alone it keeps none"] {
+            assert!(said.contains(part), "the word lacks {part:?}: {said}");
+        }
+        assert_eq!(
+            listed_by_subtests(&names(&["vm-b", "vm-c"]), &list),
+            None,
+            "a test listed whole, or not at all, was spoken of as one listed by subtests"
+        );
+    }
 
     #[test]
     fn an_owning_test_is_named_with_the_commands_that_run_its_subtests() {

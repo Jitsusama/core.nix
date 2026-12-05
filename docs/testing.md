@@ -257,8 +257,9 @@ commit, from nix-offload's record of what passed, are copied into
 `passed-elsewhere/COMMIT` under the net's state folder, since a timing
 test runs alone on a quiet machine. A test main's quarantine list names
 whole is said and not held; one it names subtests of is held as any
-other, and keeps no whole pass while those fail, so it is run again
-until it passes whole.
+other. Built alone it keeps no whole pass while those fail;
+`changed-checks --build` at the clean tree builds it whole, excuses a
+failure in those alone as the net does, and keeps its pass.
 Neither record is signed: they keep a lane from forgetting a test, not
 from lying about one. When no
 review round read the head, it says so and lets it merge on its green
