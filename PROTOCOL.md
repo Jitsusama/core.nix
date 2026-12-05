@@ -2272,15 +2272,19 @@ the quest was offered:
   and starts neither over.
 
 Either line says too what stands of the machine's writing as the
-share answers, as `writing`, where there is any to speak of:
-`taken-back` where this share's `--read` took its writing back, and
-`given` where the machine's mark says it writes the quest, whether
-this share gave it so, one before it did or a carry did. Both are
-said of a share refused or held up as of any other, by the mark as it
-stands then. Stderr says writing taken back as well, and writing a
-share with neither flag found and left. A machine that only reads
-the quest, and one whose name can't be a machine's, is said no
-`writing`.
+share answers, as `writing`, where there is any to speak of: `given`
+where the machine's mark says then that it writes the quest, whether
+this share gave it so, one before it did, a carry did, or another
+gave it again while this one waited; and `taken-back` where this
+share's `--read` took its writing back and the mark says no writing
+since. Both are said of a share refused or held up as of any other.
+One held up that asked `--write` ends as it answers, and may yet
+mark the machine in that instant, after its answer was made. A
+`--read` that can't take the writing back is refused, saying that it
+stands and why. Stderr says writing taken back as well, and writing
+a share with neither flag found and left. A machine that only reads
+the quest is said no `writing`, nor is a `--to` that is no one
+folder's name, for which no mark is read.
 
 ## Carrying a Quest
 

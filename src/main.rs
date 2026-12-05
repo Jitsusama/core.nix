@@ -4787,8 +4787,9 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// Shares `quest` with its `scratch` and gives it to the machine `to` as
 /// `gift` says. Writing `--read` takes back is taken back first, which
 /// needs no ledger, so a share refused or held up after has taken it
-/// back all the same: `taken` is set as it is. Writing taken back, or
-/// left by a share that named none, is said on stderr.
+/// back all the same: `taken` is set as it is, and one that can't take
+/// it back fails saying it stands. Writing taken back, or left by a
+/// share that named none, is said on stderr.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -4797,7 +4798,13 @@ fn given_as(
 ) -> io::Result<()> {
     match gift {
         Gift::Read if writes_it(shares, to, quest) => {
-            shares.give(to, quest)?;
+            shares.give(to, quest).map_err(|error| {
+                let why = format!(
+                    "{quest} stays given to {to} to write, since its writing couldn't be \
+                     taken back: {error}"
+                );
+                io::Error::new(error.kind(), why)
+            })?;
             taken.store(true, Ordering::Relaxed);
             tell!(
                 "mycelium: {quest} is given to {to} only to read from now, as --read asked: \
@@ -4821,9 +4828,10 @@ fn given_as(
 /// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
 /// says ([`given_as`]), and waits for it to hold them, all `within` its
 /// bound, answering what [`reached::reach`] found, and what stands of the
-/// machine's writing as it answers: `taken-back` where this share took
-/// it back, `given` where its mark says it writes the quest, by this
-/// share or one before it, and nothing where it only reads it. Each of
+/// machine's writing as it answers: `given` where its mark says then
+/// that it writes the quest, by this share, one before it or one since
+/// this took it back; `taken-back` where this share took it back and
+/// none gave it since; and nothing where it only reads it. Each of
 /// the offer and the wait waits for whoever on
 /// this machine holds the quest's ledger, as the node's link does while
 /// it reads a handover's bundles, so they run apart from the wait for
@@ -4888,10 +4896,10 @@ fn shared_within(
                 ..Reached::refused(&quest, &to, why)
             })
         });
-    let writing = if done.1.load(Ordering::Relaxed) {
-        Some("taken-back")
+    let writing = if writes_it(&marks, &to, &quest) {
+        Some("given")
     } else {
-        writes_it(&marks, &to, &quest).then_some("given")
+        done.1.load(Ordering::Relaxed).then_some("taken-back")
     };
     (reached, writing)
 }
