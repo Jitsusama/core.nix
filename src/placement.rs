@@ -2096,27 +2096,36 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
 }
 
 /// Whether `machine` has `asked` of its cores free as of `now`, or
-/// unknown: where it says neither the cores work there may use nor
-/// those it has, where its room, said within [`ROOM_HEARD_WITHIN`],
-/// says no heavy runs in hand, or where some of those runs said no
-/// cores and nothing covers them.
+/// unknown where what is taken of them is ([`cores_taken`]). That is
+/// the rule by which a machine's own queue turns a run away, with the
+/// cores busy where the queue reads its load, each counted whole, so a
+/// run sent by this is seldom turned away there, and the queue's word
+/// is still the last.
+fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<bool> {
+    let (cores, taken) = cores_taken(machine, now)?;
+    Some(taken + f64::from(asked) <= f64::from(cores))
+}
+
+/// The cores work on `machine` may use and how many of them are taken
+/// as of `now`, or unknown: where it says neither the cores work there
+/// may use nor those it has, where its room, said within
+/// [`ROOM_HEARD_WITHIN`], says no heavy runs in hand, or where some of
+/// those runs said no cores and nothing covers them. One count, for
+/// placing a run that names its cores and for weighing whether the
+/// machines that cost money pack ([`crate::balance`]), so the two agree.
 ///
 /// Its cores are those it declares work may use, as [`headroom`] counts
 /// them, else those it shows ([`cores_of`]). Taken are the greater of
 /// the cores its runs in hand said, running and waiting, and the cores
 /// busy now ([`busy_cores`]), never their sum: a run in hand isn't
-/// counted twice, while work nobody said still counts. That is the rule
-/// by which a machine's own queue turns a run away, with the cores busy
-/// where the queue reads its load, each counted whole, so a run sent by
-/// this is seldom turned away there, and the queue's word is still the
-/// last.
+/// counted twice, while work nobody said still counts.
 ///
 /// A run running that said no cores is covered by the cores busy, which
 /// may all be its own, so there the two are summed, and it is unknown
 /// where the cores busy are unsaid. A run waiting uses nothing yet, so
 /// one that said none, or whose cores its harness doesn't say, is
 /// covered by nothing.
-fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<bool> {
+pub(crate) fn cores_taken(machine: &Machine, now: jiff::Timestamp) -> Option<(u32, f64)> {
     let cores = cores_of(machine)?;
     let in_hand = machine
         .room
@@ -2135,7 +2144,7 @@ fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<boo
     } else {
         said.max(busy.unwrap_or(0.0))
     };
-    Some(taken + f64::from(asked) <= f64::from(cores))
+    Some((cores, taken))
 }
 
 /// The cores work on `machine` may use: those it declares, else those
