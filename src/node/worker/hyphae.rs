@@ -36,7 +36,7 @@
 //! quest only once that machine has answered for it.
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use tokio::net::unix::OwnedWriteHalf;
@@ -46,9 +46,10 @@ use super::super::{Shared, document, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::forage;
+use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN};
 use crate::share::ledger;
 use crate::store::Store;
-use crate::wire::Response;
+use crate::wire::{Hypha, Response};
 
 /// The most records one page lists, the first by id.
 pub(super) const MOST_LISTED: usize = 1024;
@@ -89,6 +90,10 @@ const CANT_READ: &str = "this node can't read its quest store now; ask again";
 /// the index's word and not the store's, which may hold one made since
 /// the last look, or one past what a look indexes.
 const NO_QUEST: &str = "this node's index holds no such quest";
+
+/// How long the machine a node hangs from is waited on before any
+/// machine beside this one is asked too ([`far`]).
+const BESIDE_AFTER: Duration = Duration::from_secs(10);
 
 /// Who the node's log says read, of a session in the hold `held`.
 fn session_in(held: &str) -> String {
@@ -231,28 +236,59 @@ async fn elsewhere<S: Store>(
              from: {why}"
         )
     };
-    let answer = match shared.asks.hypha(lender, quest, document, &by).await {
-        Ok(Response::Hypha(answer)) => *answer,
-        // No other answer is taken for a quest's ask, and why is said.
-        Ok(_) => return Err(unheld(&format!("{lender} answered no quest"))),
-        Err(why) => return Err(unheld(&why)),
-    };
-    // The link holds an answer to the id asked; the key is what a
-    // reader of the kind knows the record by.
-    if answer.record.get("key").and_then(|key| key.as_str()) != Some(&format!("{KIND}:{quest}")) {
-        return Err(unheld(&format!(
-            "{lender} answered another quest than was asked"
-        )));
-    }
+    let asked = (quest, document, by.as_str());
+    let (from, answer) = far(&shared.asks, (lender, &[]), asked, BESIDE_AFTER)
+        .await
+        .map_err(|why| unheld(&why))?;
     let read = match document {
-        Some(_) => format!("read a document of {quest} from {lender}"),
-        None => format!("read {lender}'s record of {quest}"),
+        Some(_) => format!("read a document of {quest} from {from}"),
+        None => format!("read {from}'s record of {quest}"),
     };
     shared.hyphae.told_of(&by, &read);
     Ok(Said::Hypha {
         record: answer.record,
         document: answer.document,
     })
+}
+
+/// What `lender`, the machine a node hangs from, answers through
+/// `asks` for the quest, the document and the asker `asked` names in
+/// that order, with the machine that answered; or why none did.
+/// Asked of `lender` alone: no machine `beside` is asked yet, however
+/// long `after` is.
+pub(super) async fn far(
+    asks: &Asks,
+    (lender, beside): (&str, &[String]),
+    asked: (&str, Option<&str>, &str),
+    after: Duration,
+) -> Result<(String, Hypha), String> {
+    // Kept for the machines beside, which nothing asks yet.
+    let _ = (beside, after);
+    let said = asks
+        .hypha_within(lender, asked, QUEST_ANSWERED_WITHIN)
+        .await
+        .map_err(String::from)?;
+    answered(lender, asked.0, said)
+}
+
+/// The answer `machine` gave for `quest` in `said`, taken only as
+/// that quest's own; else why it is none.
+fn answered(
+    machine: &str,
+    quest: &str,
+    said: crate::wire::Reply,
+) -> Result<(String, Hypha), String> {
+    let answer = match said? {
+        Response::Hypha(answer) => *answer,
+        // No other answer is taken for a quest's ask, and why is said.
+        _ => return Err(format!("{machine} answered no quest")),
+    };
+    // The link holds an answer to the id asked; the key is what a
+    // reader of the kind knows the record by.
+    if answer.record.get("key").and_then(|key| key.as_str()) != Some(&format!("{KIND}:{quest}")) {
+        return Err(format!("{machine} answered another quest than was asked"));
+    }
+    Ok((machine.to_owned(), answer))
 }
 
 /// Looks at the store for a reader, off the node's thread and in its
