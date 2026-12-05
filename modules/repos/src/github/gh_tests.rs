@@ -97,6 +97,37 @@ fn a_redirect_is_refused_not_followed() {
 }
 
 #[test]
+fn github_s_own_message_follows_why_and_is_left_out_said_plainly() {
+    let here = TcpListener::bind("127.0.0.1:0").expect("a listener");
+    let endpoint = format!("http://{}/graphql", here.local_addr().expect("its address"));
+    let answered = thread::spawn(move || {
+        let (mut caller, _) = here.accept().expect("a caller");
+        let mut asked = [0; 4096];
+        let _ = caller.read(&mut asked).expect("the caller asks");
+        let body = r#"{"message": "API rate limit exceeded for installation 1234"}"#;
+        let refusal = format!(
+            "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        caller.write_all(refusal.as_bytes()).expect("it answers");
+    });
+    let failed = send(&endpoint, &planted().expect("a token"), "query { a }").expect_err("refused");
+    answered.join().expect("the stand-in ends");
+    assert!(failed.refused, "a refused sign-in could be tried again");
+    assert_eq!(
+        failed.why,
+        "GitHub refused the sign-in (403 Forbidden): API rate limit exceeded for installation 1234"
+    );
+    assert_eq!(
+        failed.plainly(),
+        "GitHub refused the sign-in (403 Forbidden)"
+    );
+    let unreachable = Failed::from("can't reach GitHub: timed out".to_owned());
+    assert_eq!(unreachable.plainly(), "can't reach GitHub: timed out");
+}
+
+#[test]
 fn a_sign_in_gh_lacks_marks_each_listed_one_unreadable_and_asks_nothing() {
     let mut asked_github = 0;
     let seen = refresh_through_gh(

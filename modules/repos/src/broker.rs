@@ -2,7 +2,9 @@
 //! key and mints tokens that can read and do nothing else. Its socket
 //! takes `token` and a newline and answers one line, `ok <token> <when it
 //! lapses>` or `no <why>` (github-broker's wire.rs). repos asks it alone,
-//! rather than taking the broker's crate and the signing it carries.
+//! rather than taking the broker's crate and the signing it carries. An
+//! answer in neither shape is never said on: it may hold a token, and
+//! what repos says of a failure is kept, as in a journal.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -33,12 +35,10 @@ pub fn token(socket: &Path) -> Result<Token, String> {
     match said.split_once(' ') {
         Some(("ok", rest)) => match rest.split_once(' ') {
             Some((token, _lapses)) if !token.is_empty() => Ok(Token::new(token.to_owned())),
-            _ => Err(format!("the GitHub broker answered half a token: {rest}")),
+            _ => Err("the GitHub broker answered half a token".to_owned()),
         },
         Some(("no", why)) => Err(format!("the GitHub broker gave no token: {why}")),
-        _ => Err(format!(
-            "the GitHub broker answered something else: {said:?}"
-        )),
+        _ => Err("the GitHub broker answered something that is no answer of its own".to_owned()),
     }
 }
 
@@ -84,6 +84,22 @@ mod tests {
             token(&socket).err(),
             Some("the GitHub broker gave no token: the App isn't installed".to_owned())
         );
+    }
+
+    #[test]
+    fn an_answer_out_of_shape_is_never_said_on() {
+        for (name, answer) in [
+            ("half", "ok ghs_stand-in\n"),
+            ("else", "ghs_stand-in 2026-11-15T16:00:00Z\n"),
+            ("bare", "ghs_stand-in\n"),
+        ] {
+            let (socket, _) = broker(name, answer);
+            let why = token(&socket).expect_err("it is no token");
+            assert!(
+                !why.contains("ghs_stand-in"),
+                "what the broker answered was said on: {why}"
+            );
+        }
     }
 
     #[test]

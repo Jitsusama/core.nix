@@ -402,17 +402,42 @@ pub fn refresh_through_gh(
 pub struct Failed {
     pub why: String,
     pub refused: bool,
+    /// How much of `why` is repos' own words; what GitHub itself said
+    /// follows.
+    own: usize,
 }
 
 impl Failed {
     pub fn refused(why: String) -> Self {
-        Self { why, refused: true }
+        Self {
+            own: why.len(),
+            why,
+            refused: true,
+        }
+    }
+
+    /// The same failure with GitHub's own `message` after why, where it
+    /// sent one.
+    fn saying(mut self, message: Option<&str>) -> Self {
+        if let Some(message) = message {
+            self.why.push_str(": ");
+            self.why.push_str(message);
+        }
+        self
+    }
+
+    /// Why in repos' own words alone, without the message GitHub sent:
+    /// for a place that keeps what it's told, as a journal, where a
+    /// stranger's sentence has no business.
+    pub fn plainly(&self) -> &str {
+        &self.why[..self.own]
     }
 }
 
 impl From<String> for Failed {
     fn from(why: String) -> Self {
         Self {
+            own: why.len(),
             why,
             refused: false,
         }
@@ -616,19 +641,13 @@ fn send(endpoint: &str, token: &Token, query: &str) -> Result<Value, Failed> {
         .read_to_string()
         .map_err(|why| format!("GitHub's answer didn't arrive whole: {why}"))?;
     let said: Value = serde_json::from_str(&text).unwrap_or_default();
-    let why = said["message"]
-        .as_str()
-        .map_or_else(String::new, |why| format!(": {why}"));
-    match status.as_u16() {
-        200 => Ok(said),
-        401 | 403 => Err(Failed::refused(format!(
-            "GitHub refused the sign-in ({status}){why}"
-        ))),
-        _ if status.is_server_error() => {
-            Err(format!("GitHub gave up on the query ({status}){why}").into())
-        }
-        _ => Err(format!("GitHub refused the query ({status}){why}").into()),
-    }
+    let failed = match status.as_u16() {
+        200 => return Ok(said),
+        401 | 403 => Failed::refused(format!("GitHub refused the sign-in ({status})")),
+        _ if status.is_server_error() => format!("GitHub gave up on the query ({status})").into(),
+        _ => format!("GitHub refused the query ({status})").into(),
+    };
+    Err(failed.saying(said["message"].as_str()))
 }
 
 /// The record with what a refresh saw of GitHub: each repository's open
