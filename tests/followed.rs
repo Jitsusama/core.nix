@@ -2,14 +2,16 @@
 //! that answers as a node's does: only the command reads a node's
 //! answers off the socket, names the folder it keeps in and chooses how
 //! it ends, so only this shows that a refusal ends it badly, that a
-//! machine's `taken` fact is read as its node writes it, and that no
-//! node is asked where no record names a build.
+//! machine's `taken` fact is read as its node writes it, that no node
+//! is asked where no record names a build, which build its node is
+//! started from, and that a node which never answers holds no run.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Command, Output};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -17,18 +19,40 @@ const MYCELIUM: &str = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium-0.1
 const HARNESS: &str = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-harness-0.1.0";
 
 /// Serves `socket` as a node would, answering each client that comes
-/// with the next of `answers`, and says what each asked.
+/// with the next of `answers`, and says what each asked. An answer of
+/// null is none: the node goes once it has read the ask. A client that
+/// hasn't come in half a minute ends it, so a command that asks less
+/// than a test expects fails the test and doesn't hold it.
 fn node(socket: &Path, answers: Vec<Value>) -> JoinHandle<Vec<Value>> {
     let listener = UnixListener::bind(socket).expect("the node listens");
+    listener.set_nonblocking(true).expect("it waits by turns");
     std::thread::spawn(move || {
         let mut asked = Vec::new();
         for answer in answers {
-            let (client, _) = listener.accept().expect("a client comes");
+            let waited = Instant::now();
+            let client = loop {
+                match listener.accept() {
+                    Ok((client, _)) => break client,
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(
+                            waited.elapsed() < Duration::from_secs(30),
+                            "no client came for {answer}; asked so far: {asked:?}"
+                        );
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(error) => panic!("a client comes: {error}"),
+                }
+            };
+            client
+                .set_nonblocking(false)
+                .expect("it reads the ask whole");
             let mut line = String::new();
             let mut reading = BufReader::new(&client);
             reading.read_line(&mut line).expect("it asks");
             asked.push(serde_json::from_str(&line).expect("an ask is JSON"));
-            writeln!(&client, "{answer}").expect("it is answered");
+            if !answer.is_null() {
+                writeln!(&client, "{answer}").expect("it is answered");
+            }
         }
         asked
     })
@@ -53,18 +77,23 @@ fn names(home: &Path, kind: &str, path: &str) {
     std::fs::write(records.join(format!("{kind}.json")), record.to_string()).expect("a record");
 }
 
-/// Runs `mycelium follow` over `home`'s records, keeping where it
-/// keeps when told nowhere.
-fn follows(home: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+/// `mycelium follow` over `home`'s records, keeping where it keeps
+/// when told nowhere.
+fn follow(home: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    command
         .args(["--realm", "work", "--socket"])
         .arg(home.join("node.sock"))
         .args(["follow", "--records"])
         .arg(home.join("records"))
         .env("XDG_RUNTIME_DIR", home)
-        .env("XDG_STATE_HOME", home.join("state"))
-        .output()
-        .expect("mycelium runs")
+        .env("XDG_STATE_HOME", home.join("state"));
+    command
+}
+
+/// Runs `mycelium follow` over `home`'s records.
+fn follows(home: &Path) -> Output {
+    follow(home).output().expect("mycelium runs")
 }
 
 /// The lines `ran` printed, each as JSON.
@@ -184,4 +213,115 @@ fn with_no_record_no_node_is_asked_and_a_record_unread_ends_it_badly() {
     let ran = follows(home.path());
     assert_eq!(ran.status.code(), Some(1), "half a record fails the run");
     assert_eq!(lines(&ran)[1]["did"], "unread");
+}
+
+// The follower asked which build its own program is. A timer started
+// from another path than the node then asked the node to take the
+// build it already runs, and a node restarts on any take.
+#[test]
+fn the_build_its_node_is_started_from_isnt_asked_and_kept_is_where_it_is_told() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    names(home, "mycelium", MYCELIUM);
+    names(home, "harness", HARNESS);
+    let links = home.join("state/mycelium/links");
+    std::fs::create_dir_all(&links).expect("the node's links");
+    std::os::unix::fs::symlink(MYCELIUM, links.join("mycelium")).expect("its link");
+    let took = json!({"kind": "harness", "path": HARNESS, "ended": "took",
+        "at": "2026-12-05T10:00:02Z"});
+    let answers = vec![machine(&Value::Null), json!({"Ok": {"Taken": took}})];
+    let node = node(&home.join("node.sock"), answers);
+    let ran = follow(home)
+        .arg("--kept")
+        .arg(home.join("elsewhere"))
+        .output()
+        .expect("mycelium runs");
+    let said = lines(&ran);
+    assert_eq!(
+        (
+            ran.status.code(),
+            said[0]["did"].clone(),
+            said[0]["why"].clone()
+        ),
+        (
+            Some(0),
+            json!("nothing"),
+            json!("this machine's node is started from it")
+        ),
+        "{said:?} {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert_eq!(
+        node.join().expect("the node ends"),
+        [
+            json!("Machine"),
+            json!({"Take": {"machine": "kestrel", "kind": "harness", "path": HARNESS}}),
+        ]
+    );
+    assert!(
+        home.join("elsewhere/harness.json").exists()
+            && !home.join("state/mycelium/followed").exists(),
+        "kept in the folder it is told, and nowhere else"
+    );
+}
+
+// A node that goes before it answers a take of mycelium is one that
+// restarts on it, which only the command reads off the socket.
+#[test]
+fn a_node_that_goes_as_it_takes_mycelium_ends_the_command_well() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    names(home, "mycelium", MYCELIUM);
+    names(home, "harness", HARNESS);
+    let node = node(
+        &home.join("node.sock"),
+        vec![machine(&Value::Null), Value::Null],
+    );
+    let ran = follows(home);
+    let said = lines(&ran);
+    assert_eq!(
+        (ran.status.code(), said.len(), said[0]["ended"].clone()),
+        (Some(0), 1, json!("restarting")),
+        "{said:?} {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert_eq!(node.join().expect("the node ends").len(), 2);
+}
+
+// Neither ask had a bound, so a node that took a client and never
+// answered held the run for good, and a timer starts no second run
+// over one still running: the machine stopped following and said
+// nothing.
+#[test]
+fn a_node_that_never_answers_holds_no_run() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    names(home, "harness", HARNESS);
+    let listener = UnixListener::bind(home.join("node.sock")).expect("the node listens");
+    let mut running = follow(home)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("mycelium runs");
+    let (held, _) = listener.accept().expect("a client comes");
+    let began = Instant::now();
+    let ended = loop {
+        if let Some(status) = running.try_wait().expect("the system says") {
+            break Some(status);
+        }
+        if began.elapsed() > Duration::from_secs(20) {
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    if ended.is_none() {
+        running.kill().expect("it is stopped");
+        let _ = running.wait();
+    }
+    drop(held);
+    assert_eq!(
+        ended.and_then(|status| status.code()),
+        Some(1),
+        "it gives up on a node that says nothing, and says so by how it ends"
+    );
 }
