@@ -6,9 +6,14 @@
 # them; sd-switch leaving a running node be; and the locked mycelium's
 # node reading its pace again, and taking a file it reaches through two
 # links that another user owns. So the second system only lowers the
-# rate. The node dials nothing, since a realm with no machine named
-# still starts one. The tests are switch-paces-a-running-node-vm-test.py,
-# which pytest runs inside the driver (tests/lib/vm_pytest.py).
+# rate. The third sets none, the one switch that takes the settings
+# from under a running node: mycelium's own tests hold that a node
+# keeps the pace last read of a file it can't take, and this that the
+# switch leaves such a node running, where one that ended would be
+# started again and drop its links. The node dials nothing, since a
+# realm with no machine named still starts one. The tests are
+# switch-paces-a-running-node-vm-test.py, which pytest runs inside the
+# driver (tests/lib/vm_pytest.py).
 { self, pkgs }:
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "a-switch-paces-a-running-node";
@@ -30,6 +35,9 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     boot.loader.grub.enable = false;
     specialisation.slower.configuration = {
       home-manager.users.someone.jitsusama.mycelium.paceShares.bytesPerMinute = 7000000;
+    };
+    specialisation.unpaced.configuration = {
+      home-manager.users.someone.jitsusama.mycelium.paceShares.bytesPerMinute = null;
     };
   };
 
