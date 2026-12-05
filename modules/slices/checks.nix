@@ -593,15 +593,34 @@
       machine = {
         inherit (graphical.config) systemd home-manager environment;
       };
-      # The machine's own settings with ceilings put in, in each shape
-      # they can take, so each way the check reads is seen finding one,
-      # each way it passes a unit over seen passing one, and the clause
-      # seen refusing one. Only the ceilings are judged, so a real failure
-      # elsewhere is said as itself. A unit's text is put in whole, since
-      # what the machine wrote from its settings is already its text; that
-      # the reader still finds what the machine is known to write there is
-      # held below, so a reshaped option fails rather than reads as none.
-      planted = lib.foldl' lib.recursiveUpdate machine;
+      # Ceilings put in, in each shape they can take, so each way the
+      # check reads is seen finding one, each way it passes a unit over
+      # seen passing one, and the clause seen refusing one. They're put in
+      # a bare machine with the graphical one's slices and account folders,
+      # not in the graphical machine itself, whose every unit each case
+      # would read again, about a minute of evaluation for all of them.
+      # Only the ceilings are judged, so a real failure elsewhere is said
+      # as itself. A unit's text is put in whole, since what the machine
+      # wrote from its settings is already its text; that the reader still
+      # finds what the machine is known to write is held below, on the
+      # graphical machine, so a reshaped option fails rather than reads as
+      # none.
+      owner = machine.home-manager.users.someone;
+      bare = {
+        systemd = {
+          units = { };
+          user = {
+            units = { };
+            inherit (machine.systemd.user) slices;
+          };
+        };
+        environment.etc = { };
+        home-manager.users.someone = {
+          home.homeDirectory = owner.home.homeDirectory;
+          xdg = { inherit (owner.xdg) configHome dataHome; };
+        };
+      };
+      planted = lib.foldl' lib.recursiveUpdate bare;
       given = puts: ceilingsOf (planted puts);
       userUnit = name: text: lib.setAttrByPath [ "systemd" "user" "units" name "text" ] text;
       wholeUnit =
@@ -1008,9 +1027,8 @@
         }
       ];
       # Each case is ceilings the check must pass over, and what they are:
-      # it finds none the machine doesn't already hold.
-      found = ceilingsOf machine;
-      taken = lib.filter (case: !(lib.all (said: lib.elem said found) (given case.puts))) [
+      # it finds none of them.
+      taken = lib.filter (case: given case.puts != [ ]) [
         {
           puts = [ (userUnit "other.slice" (slice "1G")) ];
           said = "a slice outside agents.slice";
