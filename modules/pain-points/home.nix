@@ -22,10 +22,12 @@
 # before rolling back. The keeper routes.json names is sent no note of a
 # pain an owner was sent, and is asked only to steer one heard too late
 # for its owner; a `told` key there is still taken and read for nothing.
-# It reads the misses ledger, never the asks list beside it, and writes
-# into the misses ledger a line for each pain it sent but those kept
-# apart, with his words, kept until its fix runs, and into the
-# harness's needs folder a need for each pain put to a hub, holding the
+# It reads the misses ledger, never the asks list beside it; a build that
+# still read that list took a pain alike to one of its open lines as
+# carried and sent it to no one, so move asks.jsonl aside before rolling
+# back to one. It writes into the misses ledger a line for each pain it
+# sent but those kept apart, with his words, kept until its fix runs, and
+# into the harness's needs folder a need for each pain put to a hub, holding the
 # subject's words and never his; it never sends to the void, and sends
 # and writes nothing until routes.json, beside its state, names who it
 # sends as. It reads the mesh's messages for who took each pain up, and asks

@@ -510,7 +510,9 @@ pi-sweep starts without room after waiting 10 s: $memory" \
 # the stamp's age at that quarter is at most 7017 s. A rest of two
 # hours, on a stamp 105 minutes old, 800 s before a quarter hour, so
 # lets a quiet machine sweep. A rest's line names the unit that sweeps
-# past it, which gives no rest, and a unit's run rests as one by hand.
+# past it, and a unit's run rests as one by hand. That unit gives no
+# rest, which the run on a quiet machine above, with a stamp a minute
+# old and no rest, already shows sweeping.
 machine 0.00 0.00 40000000 64000000
 resting="pi-sweep rests: the last sweep ended"
 now="to sweep past it: systemctl --user start --no-block pi-sweep-now"
@@ -522,8 +524,6 @@ judge "$said" "$?" "$resting 30 minutes ago, within its rest of 90; $now" \
 said=$(INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
 judge "$said" "$?" "$resting 30 minutes ago, within its rest of 90; $now" \
   "a unit's run within its rest" 1
-said=$(INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 2 1 "$here/stamp")
-judge "$said" "$?" "pi-sweep starts: $quiet" "a sweep past its rest by hand"
 touch -d '91 minutes ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
 judge "$said" "$?" "pi-sweep starts: $quiet" "a sweep past its rest"

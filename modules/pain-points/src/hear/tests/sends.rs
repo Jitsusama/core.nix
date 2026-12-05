@@ -373,6 +373,115 @@ fn an_old_pain_with_its_keeper(untried: Sent) {
     );
 }
 
+/// Seventeen pains kept at `place` as heard three hours and more after
+/// he said each, so none went to its owner and each is the keeper's to
+/// steer. Each was said a minute before the one kept before it and hit
+/// once less, so the fifteen said longest ago are neither the first
+/// fifteen kept nor the fifteen he hit most.
+fn seventeen_heard_late(place: &Place) {
+    let kept: Vec<String> = (0..route::NOTED_AT_MOST + 2)
+        .map(|n| {
+            let said = AT - 3 * HOUR_MS - 60_000 * i64::try_from(n).expect("a small count");
+            json!({"key": format!("s-live/e{n}"), "session": "s-live",
+                "entry": format!("e{n}"), "at": said, "carried": false,
+                "words": format!("page {n} is broken"), "kinds": ["corrected"],
+                "hits": 20 - n})
+            .to_string()
+        })
+        .collect();
+    fs::write(place.root.join("state/heard.jsonl"), kept.join("\n") + "\n").expect("kept");
+}
+
+/// The keeper's notes of a run at `place`, each answered `answer`, and
+/// the hour's troubles.
+fn keeper_noted(place: &Place, answer: Sent) -> (Vec<String>, Vec<String>) {
+    let mut notes = Vec::new();
+    let hour = hear_putting(&place.ears(), CELLS, &mut |to, text| {
+        if to == "ORCH01" {
+            notes.push(text.to_owned());
+            answer
+        } else {
+            Sent::Went
+        }
+    })
+    .expect("a run");
+    (notes, hour.troubles)
+}
+
+/// A note joins the thread of each pain it names and no other's, so a
+/// pain marked as gone in a note that had no room to name it could be
+/// taken up by no answer, and was never sent again.
+#[test]
+fn a_keepers_note_marks_only_the_pains_it_names_and_the_next_takes_the_rest() {
+    let place = Place::new("noted-most");
+    place.routes();
+    seventeen_heard_late(&place);
+    let named = |note: &str, h: &Heard| note.contains(&format!("#{},", h.entry));
+    let (failed, troubles) = keeper_noted(&place, Sent::Failed);
+    assert_eq!(failed.len(), 1, "one note a run: {failed:?}");
+    let heard = place.heard();
+    assert!(
+        heard.iter().filter(|h| named(&failed[0], h)).count() == route::NOTED_AT_MOST
+            && heard
+                .iter()
+                .all(|h| h.routed_at.is_none() && h.tries == SEND_TRIES + 1),
+        "a note that failed marked a pain sent, or didn't spend a try of every pain \
+         waiting, the two it had no room to name too: {heard:?}"
+    );
+    assert!(
+        troubles.iter().any(|t| t == "1 sends failed"),
+        "the keeper's note that failed wasn't one of the hour's troubles: {troubles:?}"
+    );
+    let (first, _) = keeper_noted(&place, Sent::Went);
+    let heard = place.heard();
+    let sent: Vec<&Heard> = heard.iter().filter(|h| h.routed_at.is_some()).collect();
+    assert!(
+        first.len() == 1
+            && sent.len() == route::NOTED_AT_MOST
+            && sent
+                .iter()
+                .all(|h| named(&first[0], h) && h.to.as_deref() == Some("ORCH01")),
+        "the pains marked as gone to the keeper weren't the fifteen its note names: \
+         {first:?} {sent:?}"
+    );
+    let (next, _) = keeper_noted(&place, Sent::Went);
+    let heard = place.heard();
+    assert!(
+        next.len() == 1
+            && next[0].starts_with("2 pains heard from Joel")
+            && heard.iter().all(|h| h.routed_at.is_some())
+            && heard.iter().filter(|h| named(&next[0], h)).count() == 2
+            && ["#e0,", "#e1,"].iter().all(|entry| next[0].contains(entry)),
+        "the two said last, which the first note had no room for, didn't go in the next: \
+         {next:?} {heard:?}"
+    );
+}
+
+/// Were only the named to spend a try, they would head each note until
+/// their tries ran out, and a pain behind them could pass a day old
+/// untried, in no note and counted in no trouble.
+#[test]
+fn a_keeper_no_note_reaches_is_given_up_on_for_every_pain_waiting() {
+    let place = Place::new("noted-never");
+    place.routes();
+    seventeen_heard_late(&place);
+    let mut troubles = Vec::new();
+    for _ in 0..SEND_TRIES {
+        (_, troubles) = keeper_noted(&place, Sent::Failed);
+    }
+    let given_up = format!("gave up on 17 pains the node never took after {SEND_TRIES} sends each");
+    assert!(
+        troubles.contains(&given_up),
+        "the two a failing keeper's notes had no room for weren't given up on with the \
+         fifteen named, so nothing said they went to no one: {troubles:?}"
+    );
+    let (after, _) = keeper_noted(&place, Sent::Went);
+    assert!(
+        after.is_empty(),
+        "a pain given up on was put in a note again: {after:?}"
+    );
+}
+
 /// The time the unit gives a run, as `home.nix` says it: in minutes or
 /// seconds, or nothing for a value said another way.
 fn unit_time(nix: &str) -> Option<Duration> {

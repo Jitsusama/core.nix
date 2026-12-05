@@ -287,13 +287,12 @@ fn thawed(thawed: &[String], context: &Context, out: &mut dyn Write) -> Result<(
 /// service manager. The guard sees it thawed and never freezes it again.
 #[cfg(target_os = "linux")]
 pub(super) fn thaw(context: &Context, out: &mut dyn Write) -> Result<(), Failure> {
-    let failed = |error: zbus::Error| {
-        Failure::new(Exit::Unavailable, "the service manager couldn't be asked")
-            .because(error.to_string())
+    let failed = |why: String| {
+        Failure::new(Exit::Unavailable, "the service manager couldn't be asked").because(why)
     };
-    let builder = zbus::blocking::connection::Builder::session().map_err(failed)?;
-    let freezer = crate::freezer::Freezer::new(crate::desktop::patient(builder).map_err(failed)?);
-    let units = crate::freezer::thaw_all(&freezer).map_err(failed)?;
+    // Dialled a few patiences at most, so a bus that never answers fails
+    // the command rather than holding it.
+    let units = crate::freezer::thaw_by(crate::dial::session_bus).map_err(failed)?;
     thawed(&units, context, out)
 }
 

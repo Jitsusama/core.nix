@@ -13,5 +13,6 @@
   folder's disks capped at 40 MB/s, made to give memory back past 6 GiB with no hard
   limit, its own, its slices' or its account manager's, to kill it at, skipped where the
   harness isn't installed, and never on a Mac; and swept past that rest by hand, by a
-  unit no timer starts that differs from it by its rest and name alone
+  unit no timer runs and the rest's line names, that differs from it by its rest and name
+  alone but for the timer's being ordered after it, so its run waits for a hand's to end
 ''

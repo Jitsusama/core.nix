@@ -165,9 +165,11 @@ building with `update-to-main stop`, one a hold was given for too, whose
 hold is then spent; a switch under way runs on. The
 follower asks for a switch at most every 30 minutes while someone is at the
 machine, since each restarts the desktop's shell, and every 10 once nobody
-has touched it for 10 minutes. It stops one itself once it has fetched for 30 minutes heads main
-has since moved past, so the next ask fetches the new ones; a build it
-lets finish and switch, however far main moves, and follows main after:
+has touched it for 10 minutes. A system built elsewhere is had meanwhile, by
+its command, so the ask that ends the wait finds it in the store. It stops
+one itself once it has fetched for 30 minutes heads main has since moved
+past, so the next ask fetches the new ones; a build it lets finish and
+switch, however far main moves, and follows main after:
 
 ```nix
 jitsusama.update-to-main = {

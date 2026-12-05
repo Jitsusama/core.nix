@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    Class, HELD_BY_A_HOLD, Measure, SAID_FIXED, SAID_NONE, heavy, queues, rounds, ruled, spent,
-    wear, wifi,
+    Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues, rounds,
+    ruled, spent, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -67,14 +67,19 @@ fn line(m: &Measure) -> String {
 /// class on, never judged, since which radio held it is what that measure
 /// is shown for; and the heavy runs started here, since a run left out
 /// as sent elsewhere, or one an hour couldn't judge, is shown for that
-/// to be read.
+/// to be read. So is what is behind his open pains once their count
+/// is judged, each on a line of its own and none counted away, since
+/// each is a thing of its own kind: the cells that left a pain
+/// unanswered are named there, and a pain said in the void isn't in the
+/// count, so a row within its target can hold one.
 /// The claims of his rule are one a message, not one a cell, so only some
 /// senders are named, as [`ruled_named`] picks them, and the rest counted.
 fn behind(m: &Measure) -> Vec<String> {
     if m.key == spent::KEY || m.key == SAID_NONE || m.key == SAID_FIXED {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
-    let named_within = [rounds::KEY, wifi::KEY, heavy::KEY].contains(&m.key.as_str());
+    let pains = m.key == PAINS_OPEN && m.target.is_some();
+    let named_within = pains || [rounds::KEY, wifi::KEY, heavy::KEY].contains(&m.key.as_str());
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -89,6 +94,9 @@ fn behind(m: &Measure) -> Vec<String> {
         // Sorting is stable, so each owner's keep the order they were read in.
         lines.sort_by_key(|line| line.rsplit_once(" · ").map_or("", |(_, owner)| owner));
         return lines.into_iter().map(|line| format!("  {line}")).collect();
+    }
+    if pains {
+        return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let mut named: Vec<String> = m.behind.iter().take(NAMED).cloned().collect();
     let rest = m.behind.len().saturating_sub(NAMED);
