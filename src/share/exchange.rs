@@ -3982,7 +3982,11 @@ impl Exchange {
     /// the same: one this machine asks for is never turned away.
     fn room_for(&mut self, id: &str, key: &str, hash: &str) {
         let failed = |error: io::Error| {
-            said!("making room for the pieces of {key} of {id}: {error}");
+            said!(
+                "making room for the pieces of {} of {}: {error}",
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+            );
         };
         let others = match self.pieces.begin(id, key, hash) {
             Ok(others) if others >= WORKER_CROSSINGS => others,
@@ -3995,7 +3999,12 @@ impl Exchange {
             .chain([&begun])
             .map(|(quest, key)| Pieces::name_of(quest, key))
             .collect();
-        let staged = self.pieces.files().unwrap_or_default();
+        // Unread, none is known to be staged, so none is asked again
+        // here: each waits for its other end's word, as one lapsed does.
+        let staged = self.pieces.files().unwrap_or_else(|error| {
+            failed(error);
+            BTreeSet::new()
+        });
         let lapsed: Vec<(String, String)> = self
             .unanswered
             .iter()
@@ -4643,15 +4652,32 @@ impl Exchange {
     /// of `len` bytes, is one this end may stage: only a file of the
     /// record it asked for ([`Self::written_by_worker`]), and no larger
     /// than [`WORKER_LARGEST`], so a worker can fill none of this
-    /// machine's disk with what it wasn't asked for.
+    /// machine's disk with what it wasn't asked for. One whose ask waits
+    /// its turn, as a lapsed ask put back does, isn't taken either, and
+    /// is said as that rather than as unasked: it is asked from its
+    /// start in its turn, and what comes before then follows nothing.
     fn worker_sends(&self, id: &str, key: &str, len: u64) -> bool {
         let file = (id.to_owned(), key.to_owned());
         let asked = self.wanted.contains_key(&file) || self.unanswered.contains(&file);
-        if asked
-            && len <= WORKER_LARGEST
-            && shared_of(key).is_some_and(|shared| worker_writes(&shared))
-        {
+        let may =
+            len <= WORKER_LARGEST && shared_of(key).is_some_and(|shared| worker_writes(&shared));
+        if asked && may {
             return true;
+        }
+        if may
+            && self
+                .to_want
+                .get(id)
+                .is_some_and(|queued| queued.contains(key))
+        {
+            said!(
+                "{}, a worker, sent {} of {} while its ask waits its turn, so it isn't \
+                 taken, and is asked for from its start in its turn",
+                self.other,
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+            );
+            return false;
         }
         said!(
             "{}, a worker, sent {} of {} unasked or larger than {WORKER_LARGEST} bytes, so \
