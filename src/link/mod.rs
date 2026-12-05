@@ -9063,8 +9063,8 @@ mod tests {
     // something of this end in their turn. Of what is asked a steer
     // passes a run, whoever asks it and whatever it does, since it is
     // written to a session's inbox and reads nothing of the run, and
-    // so do the talks a link says to follow and the carries it tells
-    // of, which it says by itself.
+    // so do the talks a link says to follow, the carries it tells of
+    // and the lend it hands, which it says by itself.
     #[test]
     fn no_ask_passes_a_run_said_before_it_but_a_steer_and_what_a_link_says_itself() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
@@ -9084,11 +9084,15 @@ mod tests {
             assert_eq!(next, steer, "a steer goes ahead of the run before it");
         }
         for ask in reading_no_share() {
-            // A link says the talks it follows and the carries it tells
-            // of by itself, which no asker put in an order.
+            // A link says the talks it follows, the carries it tells of
+            // and the lend it hands by itself, which no asker put in an
+            // order.
             if matches!(
                 ask,
-                Frame::Steer { .. } | Frame::Follow { .. } | Frame::Carries { .. }
+                Frame::Steer { .. }
+                    | Frame::Follow { .. }
+                    | Frame::Carries { .. }
+                    | Frame::Hands(_)
             ) {
                 continue;
             }
@@ -9188,6 +9192,69 @@ mod tests {
                 "{said:?} and the steer behind it go ahead of the run and its share"
             );
         }
+    }
+
+    // Our council on #963 (F41): a lending end hands its lend by
+    // itself, as its link comes up, every ten minutes after and within
+    // a minute of a cut, so on a link whose shares take minutes one
+    // lands behind a kept run as a matter of course, and from then
+    // every steer typed waited for the shares again. No asker gave it
+    // an order, and a run reads nothing of it: hearing it early only
+    // gives this machine's node the newer lend sooner.
+    #[test]
+    fn the_lend_a_link_hands_by_itself_passes_a_run_kept_before_it() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let hands = |key: &str| {
+            Frame::Hands(Hands {
+                lend: json!({}),
+                key: crate::lend::Key(key.to_owned()),
+                feeds: Vec::new(),
+            })
+        };
+        let started = Frame::Started {
+            ask: 9,
+            reply: Err("refused".to_owned()),
+        };
+        for behind in [steer_to(3), started] {
+            let mut queued: VecDeque<io::Result<Frame>> = [
+                share.clone(),
+                run_for(4, None),
+                hands("the first"),
+                hands("the second"),
+                behind.clone(),
+            ]
+            .into_iter()
+            .map(Ok)
+            .collect();
+            let mut heard = Vec::new();
+            while let Some(next) = next_waiting(&mut queued) {
+                heard.push(next.expect("read"));
+            }
+            assert_eq!(
+                heard,
+                [
+                    hands("the first"),
+                    hands("the second"),
+                    behind.clone(),
+                    share.clone(),
+                    run_for(4, None),
+                ],
+                "each lend handed, in the order it was, and {behind:?} behind them go ahead \
+                 of the run and its share"
+            );
+        }
+        // An end yet to say its machine weighs a run by the same rule.
+        let mut queued: VecDeque<io::Result<Frame>> =
+            [share, run_for(4, None), hands("the first"), steer_to(3)]
+                .into_iter()
+                .map(Ok)
+                .collect();
+        let next = next_unheard(&mut queued).expect("a frame").expect("read");
+        assert_eq!(
+            next,
+            hands("the first"),
+            "a lend handed by an end yet to say its machine goes ahead of the run"
+        );
     }
 
     // A steer may be to the session a start said before it begins, a
