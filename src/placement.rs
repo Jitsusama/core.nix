@@ -20,6 +20,18 @@
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
 //!
+//! Where the best and every machine near it cost money, the draw is
+//! among machines that cost money instead, tightest first: the one with
+//! the least headroom that still keeps [`KEEPS_WEIGHT`] of it, and those
+//! near it. Such a machine is paid for by being up, so filling one and
+//! leaving another to empty is what lets that other go. Only a machine
+//! with room of every kind is filled so: one that minds nothing, keeps
+//! [`KEEPS_PART`] of its memory and of its processors, and has taken
+//! fewer than [`PACKS_AT_ONCE`] starts its room doesn't yet show. Where
+//! none is, the one with the most room takes the work, as among the
+//! person's own machines, which is the sign another is needed. A machine
+//! of the person's own near the best keeps its share of the draw.
+//!
 //! Where no machine of the realm takes work, an offer may
 //! ([`to_make`]): each is judged by the facts its provider promises, the
 //! same way, and what isn't promised meets no need.
@@ -520,13 +532,37 @@ pub const RATHER_NOT_WEIGHT: f64 = 1.0;
 /// waited a while is no reason to keep work off.
 pub const FILLING_WEIGHT: f64 = 0.25;
 
+/// How much headroom a machine that costs money still has when it is the
+/// tightest one taken: 1.0 of the 2.5 a whole room weighs, by judgement
+/// until kept placements say better. It moves up where the machines
+/// filled go over a limit or saturate soon after, and down where
+/// machines stand mostly empty.
+pub const KEEPS_WEIGHT: f64 = 1.0;
+
+/// The least share of its memory, and of its processors, a machine that
+/// costs money has free when it is the tightest one taken: a quarter of
+/// each, by judgement. Headroom is one sum, so without this a machine
+/// with idle processors and free disk would be filled until no memory is
+/// left, and its queue says it is past its memory limit only under a
+/// fifth.
+pub const KEEPS_PART: f64 = 0.25;
+
+/// The most starts its room doesn't yet show that a machine that costs
+/// money may carry and still be the tightest one taken, so a burst moves
+/// on to the next tightest after this many: what a start costs a machine's
+/// headroom falls with its cores, and a room says what it took only
+/// [`A_START_SHOWS_AFTER`] on, so on a large machine the sum alone would
+/// let scores land unseen. It bounds one node's starts; each node counts
+/// its own.
+pub const PACKS_AT_ONCE: u32 = 4;
+
 /// What each part of a machine's room is worth to placing, and how near
 /// the best a machine may be and still be drawn: the one set of knobs a
 /// replay of kept placements varies to tune placing. A set read with
 /// [`Weights::read`] takes the starting weight for each it leaves out, so a
 /// candidate names only the knob it turns; one deserialized as a record's
-/// does too, but for `running`, which it leaves none, as a record kept
-/// before it was said was weighed.
+/// does too, but for `running` and `keeps`, which it leaves none, as a
+/// record kept before each was said was weighed.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Weights {
@@ -550,6 +586,11 @@ pub struct Weights {
     pub filling: f64,
     /// How far below the best headroom a machine may be and still be drawn.
     pub near_best: f64,
+    /// The headroom a machine that costs money keeps to be the tightest
+    /// taken; none in weights kept before it was said, which took the
+    /// one with the most.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keeps: Option<f64>,
 }
 
 impl Weights {
@@ -564,6 +605,7 @@ impl Weights {
         rather_not: RATHER_NOT_WEIGHT,
         filling: FILLING_WEIGHT,
         near_best: NEAR_BEST,
+        keeps: Some(KEEPS_WEIGHT),
     };
 
     /// Reads weights `said` as a JSON object, each left out taking its
@@ -607,18 +649,35 @@ impl Weights {
         // weight said twice for serde to refuse by name.
         let mut read: Self = serde_json::from_str(said).map_err(|error| error.to_string())?;
         // A record's weights without `running` were weighed before it was
-        // said, but a candidate's leave it to the starting one.
+        // said, but a candidate's leave it to the starting one, as they
+        // do `keeps`.
         if !fields.contains_key("running") {
             read.running = Self::STARTING.running;
+        }
+        if !fields.contains_key("keeps") {
+            read.keeps = Self::STARTING.keeps;
         }
         Ok(read)
     }
 
     /// What weighed a decision kept before it said its weights: the
-    /// starting ones of then, which weighed a session running as a start.
+    /// starting ones of then, which weighed a session running as a start
+    /// and took the machine with the most room.
     fn before_said() -> Self {
         Self {
             running: None,
+            keeps: None,
+            ..Self::STARTING
+        }
+    }
+
+    /// What weighs a run: the starting weights, keeping to nothing, so
+    /// it goes to the machine with the most room. No start is kept for
+    /// a run, so nothing counts one against its machine until its room
+    /// shows it, and a burst of them would all fill the tightest.
+    pub(crate) const fn for_a_run() -> Self {
+        Self {
+            keeps: None,
             ..Self::STARTING
         }
     }
@@ -657,16 +716,36 @@ pub fn headroom(
     heard: bool,
     weights: &Weights,
 ) -> f64 {
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a share needs no more precision than a double gives bytes"
-    )]
-    fn share(part: Option<u64>, whole: Option<u64>) -> f64 {
-        match (part, whole) {
-            (Some(part), Some(whole)) if whole > 0 => (part as f64 / whole as f64).clamp(0.0, 1.0),
-            _ => 0.0,
-        }
+    let (cpu, memory) = spare(machine, heard);
+    let disk = share(machine.disk_free, machine.disk);
+    let cores = machine
+        .declared
+        .as_ref()
+        .and_then(|declared| declared.cores)
+        .or(machine.cpu.cores)
+        .unwrap_or(1)
+        .max(1);
+    let running = weights.running.unwrap_or(weights.session);
+    let carried = (running * f64::from(load.sessions) + weights.session * f64::from(load.placed))
+        / f64::from(cores);
+    weights.cpu * cpu + weights.memory * memory + weights.disk * disk - carried - rather_not
+}
+
+/// The share `part` is of `whole`; none where either is unsaid.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a share needs no more precision than a double gives bytes"
+)]
+fn share(part: Option<u64>, whole: Option<u64>) -> f64 {
+    match (part, whole) {
+        (Some(part), Some(whole)) if whole > 0 => (part as f64 / whole as f64).clamp(0.0, 1.0),
+        _ => 0.0,
     }
+}
+
+/// The share of `machine`'s processors idle and of its memory available,
+/// as its room says where it was `heard` lately; none of either unheard.
+fn spare(machine: &Machine, heard: bool) -> (f64, f64) {
     let room = machine.room.as_ref().filter(|_| heard);
     let cpu = room.map_or(0.0, |room| {
         let pressed = room.pressure.cpu / 100.0;
@@ -681,18 +760,7 @@ pub fn headroom(
         }
     });
     let memory = share(room.map(|room| room.memory_available), machine.memory);
-    let disk = share(machine.disk_free, machine.disk);
-    let cores = machine
-        .declared
-        .as_ref()
-        .and_then(|declared| declared.cores)
-        .or(machine.cpu.cores)
-        .unwrap_or(1)
-        .max(1);
-    let running = weights.running.unwrap_or(weights.session);
-    let carried = (running * f64::from(load.sessions) + weights.session * f64::from(load.placed))
-        / f64::from(cores);
-    weights.cpu * cpu + weights.memory * memory + weights.disk * disk - carried - rather_not
+    (cpu, memory)
 }
 
 /// Whether `machine`'s room was said within [`ROOM_HEARD_WITHIN`] of `now`,
@@ -774,7 +842,9 @@ impl Starts {
                 .get(machine.as_str())
                 .copied()
                 .flatten()
-                .is_some_and(|said| said.duration_since(*at) >= A_START_SHOWS_AFTER);
+                // By this node's clock at the latest, so a room whose
+                // clock leads shows no start the moment it is placed.
+                .is_some_and(|said| said.min(now).duration_since(*at) >= A_START_SHOWS_AFTER);
             !shown && now.duration_since(*at) < STARTS_COUNT_FOR
         });
         let mut loads: Loads = machines
@@ -835,8 +905,10 @@ pub struct Judgement {
     pub preferred: usize,
     /// The room it had for more work, as [`headroom`] weighs it.
     pub headroom: f64,
-    /// The chance it was the one chosen: one in as many as were near the
-    /// best, and none for the rest.
+    /// The chance it was the one chosen: one in as many as the draw was
+    /// among, those near the best or, where machines that cost money are
+    /// filled tightest first, the tightest and those near it, and none
+    /// for the rest.
     pub chance: f64,
 }
 
@@ -1108,6 +1180,37 @@ pub fn decide_newest(
     refused: &[Miss],
     kits: &Kits,
 ) -> Decision {
+    decide_weighing(work, machines, loads, (refused, kits), &Weights::STARTING)
+}
+
+/// As [`decide_newest`], for a run: it goes to the machine with the most
+/// room and fills none ([`Weights::for_a_run`]), which its decision's
+/// weights say by keeping to nothing.
+#[must_use]
+pub fn decide_run(
+    work: &Work,
+    machines: &[Machine],
+    loads: &Loads,
+    refused: &[Miss],
+    kits: &Kits,
+) -> Decision {
+    decide_weighing(
+        work,
+        machines,
+        loads,
+        (refused, kits),
+        &Weights::for_a_run(),
+    )
+}
+
+/// Decides now, by a draw of its own, weighed by `weights`.
+fn decide_weighing(
+    work: &Work,
+    machines: &[Machine],
+    loads: &Loads,
+    refused: (&[Miss], &Kits),
+    weights: &Weights,
+) -> Decision {
     let mut draw = |many: usize| {
         // Each `RandomState` is seeded afresh, so its hash of nothing is a
         // fresh draw.
@@ -1115,15 +1218,7 @@ pub fn decide_newest(
         usize::try_from(draw % u64::try_from(many.max(1)).unwrap_or(1)).unwrap_or(0)
     };
     let now = jiff::Timestamp::now();
-    decide_at(
-        work,
-        machines,
-        loads,
-        (refused, kits),
-        now,
-        &mut draw,
-        &Weights::STARTING,
-    )
+    decide_at(work, machines, loads, refused, now, &mut draw, weights)
 }
 
 /// Places `work` among `machines` as of `now`, with `pick` choosing which
@@ -1150,8 +1245,9 @@ fn place_at(
 }
 
 /// Decides where `work` would go among `machines` as of `now`, weighed by
-/// `weights`, choosing the best of those near it rather than at random, so
-/// replaying a kept placement says the same each time.
+/// `weights`, choosing the first of those the draw is among rather than
+/// at random, the best or the tightest, so replaying a kept placement
+/// says the same each time.
 #[must_use]
 pub fn decide_as(
     work: &Work,
@@ -1231,7 +1327,8 @@ fn decide_at(
     });
     let near: Vec<usize> = ranked.first().map_or_else(Vec::new, |&first| {
         let best = &judged[first];
-        ranked
+        // Those as good as the best but for headroom, most first.
+        let alike: Vec<usize> = ranked
             .iter()
             .copied()
             .take_while(|&at| {
@@ -1239,9 +1336,22 @@ fn decide_at(
                 rank(one) == rank(best)
                     && one.preferred == best.preferred
                     && newness[at] == newness[first]
-                    && one.headroom >= best.headroom - weights.near_best
             })
-            .collect()
+            .collect();
+        let least = best.headroom - weights.near_best;
+        let near: Vec<usize> = alike
+            .iter()
+            .copied()
+            .take_while(|&at| judged[at].headroom >= least)
+            .collect();
+        // Only where every machine near the best is a room to fill, so
+        // one of the person's own keeps the share of the draw it had.
+        let packed = weights
+            .keeps
+            .filter(|_| near.iter().all(|&at| fills(&machines[at])))
+            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
+            .filter(|fits| !fits.is_empty());
+        packed.unwrap_or(near)
     });
     #[expect(clippy::cast_precision_loss, reason = "a realm's machines are few")]
     let chance = 1.0 / near.len().max(1) as f64;
@@ -1266,6 +1376,50 @@ fn decide_at(
         judged: judgements,
         weights: *weights,
     }
+}
+
+/// Whether `machine` is a room to fill: one held for agents to share
+/// that declares it costs money while it is up. The person's own
+/// machine in the cloud costs money too, and is never emptied and let
+/// go, so filling it would only slow the person.
+fn fills(machine: &Machine) -> bool {
+    machine.held_for == HeldFor::Agents
+        && machine
+            .declared
+            .as_ref()
+            .is_some_and(|declared| declared.costs_money)
+}
+
+/// Of `alike`, the rooms to fill ([`fills`]) that have room of every kind
+/// ([`Judged::packs`]) with `keeps` of headroom or more: the tightest and
+/// those within `band` above it, tightest first, then by name. A machine
+/// that costs money is paid for by being up, so work fills the one with
+/// the least room that still keeps enough, and another is left to empty
+/// and be let go; none where no such machine keeps that much.
+fn tightest(
+    alike: &[usize],
+    machines: &[Machine],
+    judged: &[Judged],
+    keeps: f64,
+    band: f64,
+) -> Vec<usize> {
+    let mut fits: Vec<usize> = alike
+        .iter()
+        .copied()
+        .filter(|&at| {
+            let one = &judged[at];
+            fills(&machines[at]) && one.packs() && one.headroom >= keeps
+        })
+        .collect();
+    fits.sort_by(|&one, &other| {
+        let (one, other) = (&judged[one], &judged[other]);
+        one.headroom
+            .total_cmp(&other.headroom)
+            .then_with(|| one.name.cmp(&other.name))
+    });
+    let most = fits.first().map_or(keeps, |&at| judged[at].headroom) + band;
+    fits.retain(|&at| judged[at].headroom <= most);
+    fits
 }
 
 /// Which tier `one` ranks in, first first: heard and neither over nor
@@ -1487,6 +1641,8 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         unheard: false,
         saturated: false,
         kept: Kept::Not,
+        scarcest: 0.0,
+        unshown: 0,
     }
 }
 
@@ -1610,6 +1766,27 @@ struct Judged {
     saturated: bool,
     /// Whether it is kept lively, so ranked after machines that aren't.
     kept: Kept,
+    /// The lesser of the share of its processors idle and of its memory
+    /// available, as its room said lately; none unheard.
+    scarcest: f64,
+    /// The starts placed on it that its room doesn't yet show.
+    unshown: u32,
+}
+
+impl Judged {
+    /// Whether it may be the tightest machine taken: heard and neither
+    /// over nor saturated, minding nothing, with [`KEEPS_PART`] of its
+    /// memory and of its processors free, and fewer than
+    /// [`PACKS_AT_ONCE`] starts its room doesn't yet show. Its headroom
+    /// is one sum, which idle processors and free disk alone lift past
+    /// what a machine keeps, and which each taint lowers as work would,
+    /// so neither may make a machine the one to fill.
+    fn packs(&self) -> bool {
+        tier(self) == 0
+            && self.rather_not.is_empty()
+            && self.scarcest >= KEEPS_PART
+            && self.unshown < PACKS_AT_ONCE
+    }
 }
 
 /// Why a machine kept lively to `lively` is past its ceiling, as `room`
@@ -1845,6 +2022,11 @@ fn judge(
         unheard: !lately,
         saturated,
         kept,
+        scarcest: {
+            let (cpu, memory) = spare(machine, lately);
+            cpu.min(memory)
+        },
+        unshown: load.placed,
     }
 }
 
@@ -2171,6 +2353,7 @@ pub(crate) mod tests {
             Weights {
                 session: 1.0,
                 running: None,
+                keeps: None,
                 ..Weights::STARTING
             }
         );
@@ -2180,6 +2363,7 @@ pub(crate) mod tests {
             decision.is_ok_and(|decision| decision.weights
                 == Weights {
                     running: None,
+                    keeps: None,
                     ..Weights::STARTING
                 }),
             "a decision kept before weights were said was weighed by the starting ones of then"
@@ -3799,6 +3983,502 @@ pub(crate) mod tests {
         );
     }
 
+    /// A room made for agents that costs money, as [`machine`] says one,
+    /// with `free` GiB of its 64: 1.25 of headroom and a 64th more for
+    /// each GiB free.
+    fn rented(name: &str, free: u64) -> Machine {
+        let mut one = machine(name, "linux", free, &[]);
+        one.declared.as_mut().expect("declared").costs_money = true;
+        one.held_for = HeldFor::Agents;
+        one
+    }
+
+    /// Which of `machines` takes work that needs nothing where the draw
+    /// names the one `chosen` among those it may fall on, tightest or best
+    /// first, and how many those are.
+    fn taken(machines: &[Machine], chosen: usize) -> (String, usize) {
+        let mut near = 0;
+        let placement = place_at(
+            &needing(Vec::new()),
+            machines,
+            &Loads::new(),
+            now(),
+            &mut |many| {
+                near = many;
+                chosen
+            },
+        );
+        (placed(&placement).expect("placed").to_owned(), near)
+    }
+
+    #[test]
+    fn work_goes_to_the_tightest_paid_machine_that_keeps_its_room() {
+        let wren = rented("wren", 48);
+        let tern = rented("tern", 16);
+        let skiff = pressed(rented("skiff", 8), 50.0);
+        let realm = [wren.clone(), tern.clone(), skiff.clone()];
+        assert_eq!(
+            taken(&realm, 0),
+            ("tern".to_owned(), 1),
+            "tern alone: wren has more room than it need keep, and skiff keeps too little"
+        );
+        let realm = [
+            wren.clone(),
+            rented("kestrel", 18),
+            tern.clone(),
+            skiff.clone(),
+        ];
+        assert_eq!(
+            (taken(&realm, 0), taken(&realm, 1)),
+            (("tern".to_owned(), 2), ("kestrel".to_owned(), 2)),
+            "the tightest first, sharing the draw with one within the band above it"
+        );
+        let osprey = pressed(rented("osprey", 2), 50.0);
+        assert_eq!(
+            taken(&[osprey, skiff], 0),
+            ("skiff".to_owned(), 1),
+            "where none keeps its room, the one with the most takes it, as before"
+        );
+        let past = over(tern.clone(), &[Limit::Cpu]);
+        assert_eq!(
+            taken(&[wren.clone(), past.clone()], 0),
+            ("wren".to_owned(), 1),
+            "a machine over a limit ranks after wren, so the draw never reaches it, as before"
+        );
+        let waiting = pressed(rented("kestrel", 60), 85.0);
+        assert_eq!(
+            taken(&[wren.clone(), waiting], 0),
+            ("wren".to_owned(), 1),
+            "nor one saturated, whatever its headroom reads"
+        );
+        let own = machine("kestrel", "linux", 16, &[]);
+        assert_eq!(
+            taken(&[own, wren.clone(), rented("tern", 20)], 0),
+            ("tern".to_owned(), 1),
+            "one of the person's own far under the best is never the tightest taken, \
+             though it is tighter than tern"
+        );
+        assert_eq!(
+            taken(&[over(wren.clone(), &[Limit::Cpu]), past], 0),
+            ("wren".to_owned(), 1),
+            "and where every one is over, the one with the most takes it, as before"
+        );
+        let own = machine("kestrel", "linux", 60, &[]);
+        assert_eq!(
+            taken(&[own, wren, tern], 0),
+            ("kestrel".to_owned(), 1),
+            "where one of the person's own has the most room, it takes it, as before"
+        );
+    }
+
+    #[test]
+    fn a_burst_fills_the_tightest_paid_machine_only_to_what_it_keeps() {
+        // Three starts of a 16th each bring tern from 1.125 to under the
+        // 1.0 it keeps; wren, at 2.0, keeps its room through the rest.
+        let realm = [rented("wren", 48), pressed(rented("tern", 24), 50.0)];
+        let mut starts = Starts::default();
+        let mut landed = Vec::new();
+        let mut at = now();
+        for _ in 0..10 {
+            let loads = starts.loads(&realm, std::iter::empty(), at);
+            let chosen = placed(&place_at(
+                &needing(Vec::new()),
+                &realm,
+                &loads,
+                at,
+                &mut first,
+            ))
+            .expect("placed")
+            .to_owned();
+            starts.placed(&chosen, at);
+            landed.push(chosen);
+            at += jiff::SignedDuration::from_secs(1);
+        }
+        assert_eq!(
+            landed.concat(),
+            "tern".repeat(3) + &"wren".repeat(7),
+            "each start counts before the next is placed, so the tightest fills to within \
+             a start of what it keeps and the rest go where room is still kept"
+        );
+    }
+
+    #[test]
+    fn weights_kept_before_keeps_was_said_take_the_machine_with_the_most_room() {
+        let kept: Weights = serde_json::from_str(r#"{"session": 0.5}"#).expect("weights");
+        assert_eq!(kept.keeps, None, "a record's weights without it say none");
+        let realm = [rented("wren", 48), rented("tern", 16)];
+        let chosen = |weights: &Weights| {
+            let work = needing(Vec::new());
+            let decision = decide_as(&work, &realm, &Loads::new(), &[], now(), weights);
+            placed(&decision.placement).map(str::to_owned)
+        };
+        assert_eq!(
+            chosen(&kept).as_deref(),
+            Some("wren"),
+            "and take the machine with the most room, as placing did then"
+        );
+        assert_eq!(
+            chosen(&Weights::STARTING).as_deref(),
+            Some("tern"),
+            "where the starting weights take the tightest that keeps its room"
+        );
+        let asking = Weights {
+            keeps: Some(1.6),
+            ..Weights::STARTING
+        };
+        assert_eq!(
+            chosen(&asking).as_deref(),
+            Some("wren"),
+            "and weights that ask more kept pass over a machine keeping less"
+        );
+        let unsaid = serde_json::json!({"placement": {"refused": {"misses": []}}, "judged": []});
+        let decision: Decision = serde_json::from_value(unsaid).expect("a decision");
+        assert_eq!(
+            decision.weights.keeps, None,
+            "as does a decision kept before any weights were said"
+        );
+        assert_eq!(
+            Weights::read(r#"{"session": 1.0}"#).map(|read| read.keeps),
+            Ok(Some(KEEPS_WEIGHT)),
+            "weights a replay reads take the starting one for it where left out"
+        );
+        assert_eq!(
+            Weights::read(r#"{"keeps": 0.5}"#).map(|read| read.keeps),
+            Ok(Some(0.5)),
+            "and keep the one they name"
+        );
+        assert_eq!(
+            Weights::read(r#"{"keeps": null}"#),
+            Err("keeps is null, not a number".to_owned()),
+            "a replay can't ask for the placing of before by saying none"
+        );
+    }
+
+    /// Which of `machines` may take `work` as `weights` weigh it, given
+    /// the `kits` heard: each with a chance of it, in the order given.
+    fn drawn(work: &Work, machines: &[Machine], kits: &Kits, weights: &Weights) -> Vec<String> {
+        let decision = decide_at(
+            work,
+            machines,
+            &Loads::new(),
+            (&[][..], kits),
+            now(),
+            &mut first,
+            weights,
+        );
+        decision
+            .judged
+            .into_iter()
+            .filter(|one| one.chance > 0.0)
+            .map(|one| one.machine)
+            .collect()
+    }
+
+    #[test]
+    fn only_a_paid_machine_with_room_of_each_kind_is_the_tightest() {
+        let wren = rented("wren", 48);
+        assert_eq!(
+            taken(&[wren.clone(), rented("kestrel", 20), rented("tern", 0)], 0),
+            ("kestrel".to_owned(), 1),
+            "kestrel, the tightest with memory to spare: tern's idle processors and free \
+             disk read as 1.25 of headroom over no memory at all"
+        );
+        assert_eq!(
+            taken(&[wren.clone(), rented("tern", 0)], 0),
+            ("wren".to_owned(), 1),
+            "and beside only one short of memory, the one with the most room, as before"
+        );
+        assert_eq!(
+            (
+                taken(&[wren.clone(), rented("tern", 16)], 0),
+                taken(&[wren.clone(), rented("tern", 15)], 0)
+            ),
+            (("tern".to_owned(), 1), ("wren".to_owned(), 1)),
+            "a quarter of its memory available is enough, and a GiB under it is not"
+        );
+        let busy = |cpu: f64| pressed(rented("tern", 60), cpu);
+        assert_eq!(
+            (
+                taken(&[wren.clone(), busy(75.0)], 0),
+                taken(&[wren.clone(), busy(76.0)], 0)
+            ),
+            (("tern".to_owned(), 1), ("wren".to_owned(), 1)),
+            "nor is one with under a quarter of its processors idle, saturated or not"
+        );
+        assert_eq!(
+            taken(&[wren.clone(), pressed(rented("tern", 16), 50.0)], 0),
+            ("tern".to_owned(), 1),
+            "one reading exactly the headroom it keeps, 1.0 here, is taken"
+        );
+        assert_eq!(
+            taken(&[pressed(wren, 85.0), pressed(rented("tern", 40), 85.0)], 0),
+            ("wren".to_owned(), 1),
+            "and where every one is saturated, the one with the most room takes it, as before"
+        );
+    }
+
+    #[test]
+    fn a_paid_machine_that_would_rather_not_is_never_the_tightest() {
+        let tern = rented("tern", 60);
+        let mut wren = rented("wren", 60);
+        wren.disk_band = Some(Band::NearlyFull);
+        assert_eq!(
+            taken(&[tern.clone(), wren.clone(), rented("kestrel", 30)], 0),
+            ("kestrel".to_owned(), 1),
+            "kestrel, the tightest that minds nothing: what wren's nearly full disk costs \
+             its headroom is no room filled"
+        );
+        assert_eq!(
+            taken(&[tern, wren.clone()], 0),
+            ("tern".to_owned(), 1),
+            "and beside only one that would rather not, the one with the most room, as before"
+        );
+        let mut skiff = rented("skiff", 30);
+        skiff.disk_band = Some(Band::Filling);
+        assert_eq!(
+            taken(&[wren, skiff], 0),
+            ("skiff".to_owned(), 1),
+            "as where each would rather not"
+        );
+    }
+
+    #[test]
+    fn a_machine_of_the_person_s_own_near_the_best_keeps_its_share() {
+        let among = |free: u64| {
+            [
+                machine("kestrel", "linux", free, &[]),
+                rented("wren", 48),
+                rented("tern", 16),
+            ]
+        };
+        assert_eq!(
+            taken(&among(40), 0),
+            ("tern".to_owned(), 1),
+            "too far under wren, the best, to be drawn before, kestrel is passed still, \
+             and the machines that cost money fill tightest first"
+        );
+        assert_eq!(
+            (taken(&among(47), 0), taken(&among(47), 1)),
+            (("wren".to_owned(), 2), ("kestrel".to_owned(), 2)),
+            "just under the best it shares the draw with it, as before, and none goes to \
+             tern for being tighter"
+        );
+        assert_eq!(
+            (taken(&among(49), 0), taken(&among(49), 1)),
+            (("kestrel".to_owned(), 2), ("wren".to_owned(), 2)),
+            "as it does just over it"
+        );
+    }
+
+    /// Where each of `many` starts a second apart from `from` lands.
+    fn burst(
+        realm: &[Machine],
+        starts: &mut Starts,
+        from: jiff::Timestamp,
+        many: i64,
+    ) -> Vec<String> {
+        (0..many)
+            .map(|second| {
+                let at = from + jiff::SignedDuration::from_secs(second);
+                let loads = starts.loads(realm, std::iter::empty(), at);
+                let placement = place_at(&needing(Vec::new()), realm, &loads, at, &mut first);
+                let chosen = placed(&placement).expect("placed").to_owned();
+                starts.placed(&chosen, at);
+                chosen
+            })
+            .collect()
+    }
+
+    /// A room as [`rented`] says one, of 96 cores: a start costs it under
+    /// a hundredth of headroom, so what it keeps would let a hundred land
+    /// before its room says the first.
+    fn large(name: &str, free: u64) -> Machine {
+        let mut one = rented(name, free);
+        one.cpu.cores = Some(96);
+        one
+    }
+
+    // A room's clock a minute ahead of the placing node's showed every
+    // start the instant it was placed, so nothing moved a burst on.
+    #[test]
+    fn a_room_dated_ahead_still_carries_the_starts_it_has_not_shown() {
+        let ahead = |mut one: Machine| {
+            one.room.as_mut().expect("a room").said_at = "2026-10-29T06:02:30Z".to_owned();
+            one
+        };
+        let realm = [ahead(large("wren", 48)), ahead(large("tern", 24))];
+        assert_eq!(
+            burst(&realm, &mut Starts::default(), now(), 10).concat(),
+            "tern".repeat(4) + &"wren".repeat(6),
+            "a start shows no sooner than half a minute after it was placed, whatever \
+             time its room says it is"
+        );
+    }
+
+    // The person's own machine in the cloud costs money too, and is
+    // never emptied and let go: as the tightest it took every start,
+    // slowing under the person while rooms stood idle.
+    #[test]
+    fn only_a_room_held_for_agents_is_filled() {
+        let own = |name: &str, free: u64| {
+            let mut one = rented(name, free);
+            one.held_for = HeldFor::AsBooked;
+            one
+        };
+        let among = |machines: &[Machine]| {
+            drawn(
+                &needing(vec![Need::Cloud]),
+                machines,
+                &Kits::default(),
+                &Weights::STARTING,
+            )
+        };
+        assert_eq!(
+            among(&[own("kestrel", 16), rented("wren", 48), rented("tern", 20)]),
+            ["tern"],
+            "kestrel, the person's own, is tighter than tern and is no room to fill"
+        );
+        let mut free = machine("kestrel", "linux", 16, &[]);
+        free.held_for = HeldFor::Agents;
+        assert_eq!(
+            drawn(
+                &needing(Vec::new()),
+                &[free, rented("wren", 48), rented("tern", 20)],
+                &Kits::default(),
+                &Weights::STARTING,
+            ),
+            ["tern"],
+            "nor is a room held for agents that costs nothing, which nothing lets go"
+        );
+        assert_eq!(
+            among(&[own("kestrel", 47), rented("wren", 48), rented("tern", 16)]),
+            ["kestrel", "wren"],
+            "near the best, it shares the draw as before, and none goes to tern"
+        );
+        assert_eq!(
+            among(&[own("kestrel", 48), own("tern", 16)]),
+            ["kestrel"],
+            "and where no machine is a room, the one with the most takes it, as before"
+        );
+    }
+
+    // A run is no start kept, so nothing counts it against a machine
+    // until its room shows it: a burst of twenty all went to the room
+    // with the least room.
+    #[test]
+    fn a_run_goes_where_the_most_room_is_and_fills_nothing() {
+        let fresh = |mut one: Machine| {
+            one.room.as_mut().expect("a room").said_at = jiff::Timestamp::now().to_string();
+            one
+        };
+        let realm = [fresh(rented("wren", 48)), fresh(rented("tern", 16))];
+        let work = needing(Vec::new());
+        let start = decide_newest(&work, &realm, &Loads::new(), &[], &Kits::default());
+        assert_eq!(
+            placed(&start.placement),
+            Some("tern"),
+            "a start fills the tightest room"
+        );
+        let run = decide_run(&work, &realm, &Loads::new(), &[], &Kits::default());
+        assert_eq!(
+            (placed(&run.placement), run.weights.keeps),
+            (Some("wren"), None),
+            "a run goes to the room with the most, and its record says it kept to nothing"
+        );
+    }
+
+    #[test]
+    fn a_burst_moves_on_from_a_paid_machine_after_four_starts_it_has_not_shown() {
+        let mut realm = [large("wren", 48), large("tern", 24), large("kestrel", 36)];
+        let mut starts = Starts::default();
+        assert_eq!(
+            burst(&realm, &mut starts, now(), 10).concat(),
+            "tern".repeat(4) + &"kestrel".repeat(4) + &"wren".repeat(2),
+            "four to the tightest, four to the next tightest, which isn't the one with \
+             the most room, and then to the one left"
+        );
+        realm[1].room.as_mut().expect("a room").said_at = "2026-10-29T06:01:15Z".to_owned();
+        let later = "2026-10-29T06:01:20Z".parse().expect("a time");
+        assert_eq!(
+            burst(&realm, &mut starts, later, 1),
+            ["tern"],
+            "its room said since shows them, so it is the tightest again"
+        );
+    }
+
+    #[test]
+    fn packing_stays_among_the_newest_kit_and_the_most_preferences() {
+        let realm = [
+            carrying("kestrel", 40, "/nix/store/bbbb-kit-2"),
+            carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+            carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
+        ]
+        .map(|mut one| {
+            one.held_for = HeldFor::Agents;
+            one
+        });
+        let mut kits = Kits::default();
+        let at = |when: &str| when.parse::<jiff::Timestamp>().expect("a time");
+        let kept = (
+            kits.hear(&realm[2..], at("2026-12-01T00:00:00Z")),
+            kits.hear(&realm, at("2026-12-03T00:00:00Z")),
+        );
+        assert!(
+            kept.0.is_none() && kept.1.is_none(),
+            "kits with no file keep none"
+        );
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["tern"],
+            "the tightest of the newest kit's machines alone, though osprey, on an older \
+             kit, is tighter still"
+        );
+        let mut far = rented("wren", 48);
+        far.arch = "aarch64".to_owned();
+        let near = [far, rented("kestrel", 40), rented("tern", 16)];
+        let mut work = needing(Vec::new());
+        assert_eq!(
+            drawn(&work, &near, &Kits::default(), &Weights::STARTING),
+            ["tern"],
+            "work preferring nothing fills the tightest"
+        );
+        work.prefers = vec![Need::Arch("aarch64".to_owned())];
+        assert_eq!(
+            drawn(&work, &near, &Kits::default(), &Weights::STARTING),
+            ["wren"],
+            "and work preferring what wren alone is goes there, though two are tighter"
+        );
+    }
+
+    #[test]
+    fn the_band_above_the_tightest_is_the_weights_own() {
+        let realm = [
+            rented("wren", 48),
+            rented("kestrel", 20),
+            rented("tern", 16),
+        ];
+        let work = needing(Vec::new());
+        assert_eq!(
+            drawn(&work, &realm, &Kits::default(), &Weights::STARTING),
+            ["tern"],
+            "kestrel, a 16th of headroom above tern, is outside the starting band"
+        );
+        let wider = Weights {
+            near_best: 0.1,
+            ..Weights::STARTING
+        };
+        assert_eq!(
+            drawn(&work, &realm, &Kits::default(), &wider),
+            ["kestrel", "tern"],
+            "and inside a band of a tenth, so weights that widen it share the draw"
+        );
+    }
+
     #[test]
     fn a_start_its_machine_refused_counts_there_no_longer() {
         // Kestrel's room shows the first start, not the second.
@@ -3833,7 +4513,7 @@ pub(crate) mod tests {
         let mut starts = Starts::default();
         starts.placed("kestrel", at);
         let sessions = ["kestrel", "kestrel", "skiff"];
-        let later = at + jiff::SignedDuration::from_secs(10);
+        let later = at + jiff::SignedDuration::from_secs(40);
         assert_eq!(
             starts.loads(std::slice::from_ref(&kestrel), sessions, later)["kestrel"],
             Load {
@@ -4368,7 +5048,7 @@ pub(crate) mod tests {
     }
 
     /// Which of `machines` may take `work`, given the `kits` heard: each
-    /// with a chance of it.
+    /// with a chance of it, as the node places.
     fn among_kits(work: &Work, machines: &[Machine], kits: &Kits) -> Vec<String> {
         let kits = (&[][..], kits);
         let decision = decide_at(

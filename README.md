@@ -134,7 +134,17 @@ The harness mesh's messages and presence, carried between machines:
   each minute, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file
   a day, and the latest whole in `now.json` beside them, written and
-  renamed into place, for a node to serve as a kind.
+  renamed into place, for a node to serve as a kind. `--hours N` reads
+  those kept lines back rather than a node, and says what the machines
+  that cost money carried over the last N hours: the mean of what each
+  reading said, the share of their cores busy over the whole stretch,
+  and the reading with the most cores busy, in a line or with `-o json`
+  as one JSON line. Its sessions are a least where a machine that took
+  work didn't say how many it held. Only readings that say it count,
+  and where none of the stretch does it fails, naming `--follow`, so a
+  unit sending the figure each hour fails aloud rather than say an idle
+  hour. The lines are those of the machine asked: one that runs no
+  `--follow` keeps none, so the figure is asked where it runs.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
   while short of memory, and while another has room, carry one to a
@@ -164,7 +174,9 @@ The harness mesh's messages and presence, carried between machines:
   is flattered, and the count of changes says by how far. Every other
   kept answer, an ask of where or a run, is answered again too, and
   counted with those that would have differed, but only starts are
-  judged. An answer today's rules wouldn't give under the weights that
+  judged. An answer that was no start and was weighed filling no room,
+  as every run is, is answered again filling none, by the other weights
+  given. An answer today's rules wouldn't give under the weights that
   gave it, as work on a worker that didn't name it, is counted as stale
   and left as it was, so a rule's change isn't read as the weights'.
 - `mycelium unanswered` shows what holds the mesh up, oldest first:

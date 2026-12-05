@@ -90,6 +90,7 @@ pub use hub::{
 };
 mod link_end;
 mod network;
+mod nowhere;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
 mod secret_asks;
@@ -2110,10 +2111,15 @@ where
     );
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
     let signalling = tokio::spawn(shared.clone().signal_receptors());
+    let telling = tokio::spawn(shared.clone().tell_nowhere());
     let feeding = tokio::spawn(shared.clone().feed_cells());
     let sensing = tokio::spawn(shared.clone().gather_senses());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
+    // Only where it serves workers, whose sessions reach the mesh's
+    // messages through it: elsewhere the harness's own sweep tidies
+    // them.
+    let tidying = (serving.as_ref()).map(|_| tokio::spawn(store::tidy_hourly(store.clone())));
     let Kept {
         sharing,
         refusals,
@@ -2255,11 +2261,16 @@ where
     taking.shutdown().await;
     seeing_fences.abort();
     signalling.abort();
+    telling.abort();
     feeding.abort();
     sensing.abort();
     indexing.abort();
-    // Neither the easing nor the keeping of receptors outlives the node.
-    for task in [&easing, &keeping_receptors].into_iter().flatten() {
+    // Neither the easing, the keeping of receptors nor the tidying of
+    // messages outlives the node.
+    for task in [&easing, &keeping_receptors, &tidying]
+        .into_iter()
+        .flatten()
+    {
         task.abort();
     }
     links.shutdown().await;
@@ -3982,6 +3993,9 @@ struct Shared<S> {
     /// ask that weighs who may reopen what waits for one begun after it
     /// ([`Shared::judged_since_asked`]).
     judgements: Arc<Judgements>,
+    /// The lines kept whose senders are told if they reach nobody
+    /// ([`nowhere`]).
+    nowhere: Arc<Mutex<nowhere::Watched>>,
 }
 
 /// What changes each time the node's sessions or the realm's machines may
@@ -4169,6 +4183,7 @@ impl<S: Clone> Clone for Shared<S> {
             idling: Arc::clone(&self.idling),
             judged: self.judged.clone(),
             judgements: Arc::clone(&self.judgements),
+            nowhere: Arc::clone(&self.nowhere),
         }
     }
 }
@@ -5981,6 +5996,7 @@ impl<S: Store> Shared<S> {
             idling: Arc::default(),
             judged,
             judgements: Arc::default(),
+            nowhere: Arc::default(),
         };
         let kept = Kept {
             sharing,
@@ -6547,7 +6563,11 @@ impl<S: Store> Shared<S> {
     /// says once that it waits, and why one kept is let go. One that
     /// may have been written is never steered twice, and no more are
     /// kept for a machine at once than [`secret_asks::Asking::keeping`]
-    /// has places for.
+    /// has places for. One whose session left its machine on a carry
+    /// and runs nowhere since ([`Self::gone_on_a_carry`]) is held
+    /// among those kept and not steered, which the log says once,
+    /// until its session runs again or its time is up, and is then
+    /// steered once more where its session stands there to take it.
     async fn answer_kept(
         &self,
         asking: &secret_asks::Asking,
@@ -6560,21 +6580,49 @@ impl<S: Store> Shared<S> {
         let mut judged = asking.judged();
         let kept = tokio::time::sleep(secret_asks::ANSWER_KEPT);
         tokio::pin!(kept);
-        // Its place among those kept for its machine, once it is kept.
+        // Its place among those kept for its machine, once it is kept;
+        // whether a steer of it failed, having written nothing; and
+        // whether it was held for a carry since it was last steered,
+        // and the log has said so.
         let mut keeping = None;
+        let (mut tried, mut held, mut said_held) = (false, false, false);
         loop {
-            let failed = keeping.is_some();
+            // A carry takes no inbox along, so one whose session left
+            // on a carry is held while it has a place, until its
+            // session runs again or its time is up.
+            let gone = !kept.is_elapsed() && self.gone_on_a_carry(ask, held).await;
             // The person was shown who asked, so the answer is for that
-            // session, not another come to go by its address.
+            // session, not another come to go by its address, which
+            // ends one held too.
             let sessions = self.lock().state.sessions();
             if secret_asks::anothers(&sessions, ask) {
                 let address = ask.address.escape_debug();
                 said!("{unsent}: another session goes by {address} there now");
                 return;
             }
+            if gone {
+                keeping = keeping.or_else(|| asking.keeping(&ask.machine).ok());
+            }
+            if gone && keeping.is_some() {
+                if !said_held {
+                    let machine = ask.machine.escape_debug();
+                    said!(
+                        "{unsent} yet: its session left {machine} on a carry and is \
+                         said to run nowhere since"
+                    );
+                }
+                (held, said_held) = (true, true);
+                Self::judged_or_over(&mut judged, kept.as_mut()).await;
+                continue;
+            }
             // One kept is steered again only for a session that still
-            // stands there to take it, and for no longer than it is kept.
-            if failed && let Some(why) = self.kept_no_more(ask, kept.is_elapsed()) {
+            // stands there to take it, and for no longer than it is
+            // kept; one held since it was last steered is steered once
+            // more as that is up.
+            let over = self.kept_no_more(ask, kept.is_elapsed() && !held);
+            if (tried || held)
+                && let Some(why) = over
+            {
                 said!("{unsent}: {why}");
                 return;
             }
@@ -6588,7 +6636,7 @@ impl<S: Store> Shared<S> {
             // Only one known to have written nothing is kept, and its
             // session may have said more while it was steered.
             let over = self.kept_no_more(ask, kept.is_elapsed());
-            if !secret_asks::unwritten(&error) || (over.is_some() && !failed) {
+            if !secret_asks::unwritten(&error) || (over.is_some() && !tried) {
                 said!("{unsent}: {error}");
                 return;
             }
@@ -6596,7 +6644,7 @@ impl<S: Store> Shared<S> {
                 said!("{unsent}: {why}");
                 return;
             }
-            if !failed {
+            if keeping.is_none() {
                 // No more are kept for a machine than it may have asks
                 // before the person, so a room can't pile them up.
                 match asking.keeping(&ask.machine) {
@@ -6606,14 +6654,75 @@ impl<S: Store> Shared<S> {
                         return;
                     }
                 }
+            }
+            if !tried {
                 said!("{unsent} yet: {error}");
             }
-            // The watch is the asking's own, which outlives this.
-            tokio::select! {
-                _ = judged.changed() => {}
-                () = &mut kept => {}
-            }
+            (tried, held) = (true, false);
+            Self::judged_or_over(&mut judged, kept.as_mut()).await;
         }
+    }
+
+    /// Waits for the next word of the sessions `judged` tells of, or
+    /// for `kept`, the time an answer is kept, to be up.
+    async fn judged_or_over(
+        judged: &mut watch::Receiver<u64>,
+        kept: std::pin::Pin<&mut tokio::time::Sleep>,
+    ) {
+        // The watch is its asking's own, which outlives this.
+        tokio::select! {
+            _ = judged.changed() => {}
+            () = kept => {}
+        }
+    }
+
+    /// Whether the session of `ask` left its machine on a carry and
+    /// runs nowhere since ([`secret_asks::gone_on_a_carry`]), as this
+    /// node's told carries and that machine's say. They are files, so
+    /// they are read apart from the node's one thread, and only where
+    /// its session isn't said running. Unread is not none told: the
+    /// log says once which can't be read, and an answer `held` stays
+    /// so while its session runs nowhere, but none is newly held
+    /// unless what the other told, read, says its session left.
+    async fn gone_on_a_carry(&self, ask: &secret_asks::Ask, held: bool) -> bool {
+        if secret_asks::runs_somewhere(&self.lock().state.sessions(), ask) {
+            return false;
+        }
+        let (shared, there) = (self.clone(), ask.machine.clone());
+        let read = tokio::task::spawn_blocking(move || {
+            [shared.machine.clone(), there].map(|teller| {
+                let told = shared.store.told_carries_of(&teller);
+                (teller, told)
+            })
+        });
+        let Ok(read) = read.await else {
+            return held;
+        };
+        let mut unread = false;
+        let told = read.map(|(teller, read)| {
+            let teller = teller.escape_debug();
+            let whose = format!("what {teller} told of its carries can't be read");
+            read.map_or_else(
+                |error| {
+                    let why = format!(
+                        "{whose}, so an answer held stays held and none is held \
+                         by them: {error}"
+                    );
+                    if self.unreadable.first(&why) {
+                        said!("{why}");
+                    }
+                    unread = true;
+                    Vec::new()
+                },
+                |carries| {
+                    self.unreadable.read_again(&whose);
+                    carries
+                },
+            )
+        });
+        let sessions = self.lock().state.sessions();
+        secret_asks::gone_on_a_carry([&told[0], &told[1]], &sessions, ask)
+            || (unread && held && !secret_asks::runs_somewhere(&sessions, ask))
     }
 
     /// Why an answer kept for `ask` is kept no longer, where it isn't,
@@ -6637,17 +6746,12 @@ impl<S: Store> Shared<S> {
                 said!("the secret ask from {who} was taken back, its room let go");
             }
             secret_asks::Stopped::Moved(now) => {
-                // The person sees why one ask went, and whether another
-                // comes from the machine this names.
-                let behind = if now.relayed {
-                    ", behind another node, so it isn't asked for from here"
-                } else {
-                    ""
-                };
+                // The person sees why one ask went, and where its
+                // session is said to be now.
                 said!(
                     "the secret ask from {who} was taken back, \
-                     its session said to be on {} now{behind}",
-                    now.machine.escape_debug()
+                     its session said to be on {} now",
+                    now.escape_debug()
                 );
             }
         }
@@ -7291,7 +7395,10 @@ impl<S: Store> Shared<S> {
 
     /// Reads a message that landed and sends it to those who hear it.
     fn read_message(&self, id: &str) {
-        let Some(message) = self.store.message(id).as_ref().and_then(mesh::message) else {
+        let Some(body) = self.store.message(id) else {
+            return;
+        };
+        let Some(message) = mesh::message(&body) else {
             return;
         };
         if !self.takes(&message) {
@@ -7305,6 +7412,9 @@ impl<S: Store> Shared<S> {
         if let Some(message) = inner.state.add_message(message) {
             inner.send_message(message);
             self.said.messages_moved();
+            drop(inner);
+            // Its sender is told if it reaches nobody in a minute.
+            self.watch_line(id, &body);
         }
     }
 
@@ -8140,7 +8250,13 @@ impl<S: Store> Shared<S> {
                 ));
             }
             let unkept = inner.kits.hear(&machines, now);
-            let decision = placement::decide_newest(work, &machines, &loads, &refused, &inner.kits);
+            // A run is no start kept, so it fills no room.
+            let decide = if counts == Counts::Run {
+                placement::decide_run
+            } else {
+                placement::decide_newest
+            };
+            let decision = decide(work, &machines, &loads, &refused, &inner.kits);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
@@ -16175,6 +16291,8 @@ mod tests {
     // Kept apart, so the tests of machines made from demand don't grow
     // this file further.
     mod from_demand;
+    // Kept apart for the same reason: a line that reached nobody.
+    mod nowhere;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
@@ -24772,7 +24890,7 @@ esac
             worker: Some(Worker {
                 socket: dir.join("worker").join("socket"),
                 uid: rustix::process::getuid().as_raw(),
-                says_wanted: false,
+                senses: false,
             }),
             ..given_beside(&socket, None, Some(sharing))
         };
@@ -26329,13 +26447,14 @@ esac
             &socket,
             Some(places),
         );
-        let asked = |quest: &str, document: &str| {
+        let asking = |quest: &str, document: Option<&str>| {
             let asked = Request::Hypha {
                 quest: quest.to_owned(),
-                document: document.to_owned(),
+                document: document.map(str::to_owned),
             };
             ask(socket.clone(), asked)
         };
+        let asked = |quest: &str, document: &str| asking(quest, Some(document));
         let Ok(Response::Hypha(got)) =
             asked("QEST-20261116-SKIFFS", "plans/PLAN-20261116-ROWING.md").await
         else {
@@ -26343,8 +26462,19 @@ esac
         };
         assert_eq!(
             (&got.record["title"], &got.document),
-            (&json!("Row"), &crate::wire::Document::Said(plan.to_owned())),
+            (
+                &json!("Row"),
+                &Some(crate::wire::Document::Said(plan.to_owned()))
+            ),
             "the plan comes whole with its quest's record"
+        );
+        let Ok(Response::Hypha(alone)) = asking("QEST-20261116-SKIFFS", None).await else {
+            panic!("the node answers with the record alone");
+        };
+        assert_eq!(
+            (&alone.record["title"], &alone.document),
+            (&json!("Row"), &None),
+            "an ask that names no document is answered by the quest's record alone"
         );
         assert_eq!(
             asked("QEST-20261116-SKIFFS", "attachments/chart.md").await,
@@ -26362,7 +26492,7 @@ esac
             (&kept.record["title"], &kept.document),
             (
                 &json!("Fish"),
-                &crate::wire::Document::Kept(crate::wire::Kept::Home)
+                &Some(crate::wire::Document::Kept(crate::wire::Kept::Home))
             ),
             "a quest that keeps its documents home is answered by its record"
         );
@@ -36447,7 +36577,7 @@ esac
             worker: Some(Worker {
                 socket: worker.clone(),
                 uid,
-                says_wanted: false,
+                senses: false,
             }),
             ..bare(dir.path().join("steer"), Some(holds))
         };
@@ -36532,7 +36662,7 @@ esac
             let said = serve_workers(Some(Worker {
                 socket: socket.clone(),
                 uid: own + 1,
-                says_wanted: false,
+                senses: false,
             }))
             .map(|served| served.map(|(worker, _)| worker))
             .expect_err("it isn't served");
@@ -37829,6 +37959,37 @@ exec sleep 30 >/dev/null 2>&1
             placed(Counts::Run).as_deref(),
             Some("wren"),
             "but a run, which starts no session, still reaches it"
+        );
+    }
+
+    // A run was weighed as a start is, so a burst of them, which no
+    // start kept counts, all filled the tightest room.
+    #[tokio::test]
+    async fn a_run_is_weighed_to_fill_no_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let keeps = |counts: Counts| {
+            let (decision, _) = shared.decided(
+                &work(vec![Need::Machine("wren".to_owned())]),
+                counts,
+                None,
+                Screen::Ground,
+                &person,
+            );
+            decision.weights.keeps
+        };
+        let starting = placement::Weights::STARTING.keeps;
+        let (start, would) = (keeps(Counts::Never), keeps(Counts::Always));
+        assert!(
+            start.is_some() && (start, would) == (starting, starting),
+            "a start, and an ask of where one would go, fill the tightest room: \
+             {start:?}, {would:?}"
+        );
+        assert_eq!(
+            keeps(Counts::Run),
+            None,
+            "a run keeps to nothing, so it goes where the most room is"
         );
     }
 

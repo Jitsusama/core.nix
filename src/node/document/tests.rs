@@ -15,6 +15,7 @@ use crate::node::hyphae::Hyphae;
 use crate::wire::{Document, Kept};
 
 mod closed;
+mod record;
 
 pub(super) const KESTRL: &str = "QEST-20261116-KESTRL";
 
@@ -56,14 +57,14 @@ pub(super) fn hovering() -> (tempfile::TempDir, Documents) {
 pub(super) fn asked(documents: &Documents, name: &str) -> Result<Document, String> {
     documents
         .got("tern", KESTRL, name)
-        .map(|hypha| hypha.document)
+        .map(|hypha| hypha.document.expect("what was asked for"))
 }
 
 /// What an ask for kestrel's `name` finds in `store`, where the index
 /// held `record` for it: the document, or the refusal's words.
 pub(super) fn found(store: &Path, record: Option<&Value>, name: &str) -> Result<Document, String> {
-    sent(store, record.cloned(), KESTRL, name)
-        .map(|sent| sent.answer().document)
+    sent(store, record.cloned(), KESTRL, Some(name))
+        .map(|sent| sent.answer().document.expect("what was asked for"))
         .map_err(|missing| missing.said().to_owned())
 }
 
@@ -84,7 +85,7 @@ fn a_document_its_hypha_names_is_sent_whole_with_the_quests_record() {
     let (dir, documents) = hovering();
     write(dir.path(), &format!("{KESTRL}/JOURNEY.md"), "- lifted\n");
     let got = documents.got("tern", KESTRL, PLAN).expect("its plan");
-    assert_eq!(got.document, Document::Said(HOVERS.to_owned()));
+    assert_eq!(got.document, Some(Document::Said(HOVERS.to_owned())));
     assert_eq!(
         (
             &got.record["id"],
@@ -568,7 +569,7 @@ fn a_quest_marked_to_keep_its_documents_home_is_answered_by_its_record_alone() {
             let got = documents.got("tern", KESTRL, name).expect("its record");
             assert_eq!(
                 (&got.record["id"], &got.document),
-                (&Value::from(KESTRL), &Document::Kept(Kept::Home)),
+                (&Value::from(KESTRL), &Some(Document::Kept(Kept::Home))),
                 "{name} of a quest opening {front:?} stays home"
             );
         }
@@ -686,12 +687,40 @@ fn a_reason_to_keep_a_document_that_a_reader_doesnt_know_is_read_as_kept() {
     );
     let sent = crate::wire::Hypha {
         record: serde_json::json!({"id": KESTRL}),
-        document: Document::Said("- lifted\n".to_owned()),
+        document: Some(Document::Said("- lifted\n".to_owned())),
     };
     let answer: crate::wire::Reply = Ok(crate::wire::Response::Hypha(Box::new(sent)));
     assert_eq!(
         serde_json::to_string(&answer).expect("the answer"),
         r#"{"Ok":{"Hypha":{"record":{"id":"QEST-20261116-KESTRL"},"document":{"Said":"- lifted\n"}}}}"#,
+        "and so is its answer"
+    );
+    // And those of a record asked for alone, which name no document.
+    let asked = r#"{"Hypha":{"quest":"QEST-20261116-KESTRL"}}"#;
+    let read = serde_json::from_str::<crate::wire::Request>(asked).expect("the ask");
+    assert_eq!(
+        serde_json::to_string(&read).expect("written again"),
+        asked,
+        "an ask that names no document is written as it is read"
+    );
+    // A document said as null, or under a key the socket doesn't know,
+    // names none either, as every key left out of an ask reads.
+    for said in [
+        r#"{"Hypha":{"quest":"QEST-20261116-KESTRL","document":null}}"#,
+        r#"{"Hypha":{"quest":"QEST-20261116-KESTRL","Document":"README.md"}}"#,
+    ] {
+        let read = serde_json::from_str::<crate::wire::Request>(said).expect("the ask");
+        assert_eq!(
+            serde_json::to_string(&read).expect("written again"),
+            asked,
+            "{said} names no document"
+        );
+    }
+    let answer = r#"{"Ok":{"Hypha":{"record":{"id":"QEST-20261116-KESTRL"}}}}"#;
+    let read = serde_json::from_str::<crate::wire::Reply>(answer).expect("the answer");
+    assert_eq!(
+        serde_json::to_string(&read).expect("written again"),
+        answer,
         "and so is its answer"
     );
 }
@@ -702,10 +731,11 @@ async fn a_document_is_read_in_its_turn_and_an_ask_that_finds_none_is_told_to_as
     documents.patience = Duration::from_millis(50);
     let documents = Arc::new(documents);
     let ask = |asker: &str| {
-        Arc::clone(&documents).asked(asker.to_owned(), KESTRL.to_owned(), PLAN.to_owned())
+        let plan = Some(PLAN.to_owned());
+        Arc::clone(&documents).asked(asker.to_owned(), KESTRL.to_owned(), plan)
     };
     let sent = ask("tern").await.expect("its plan");
-    assert_eq!(sent.document, Document::Said(HOVERS.to_owned()));
+    assert_eq!(sent.document, Some(Document::Said(HOVERS.to_owned())));
     // A store that stopped answering holds every turn it was given.
     let turns = Arc::clone(&documents.reading);
     let held = turns
@@ -719,5 +749,5 @@ async fn a_document_is_read_in_its_turn_and_an_ask_that_finds_none_is_told_to_as
     );
     drop(held);
     let sent = ask("osprey").await.expect("its plan, once a turn is free");
-    assert_eq!(sent.document, Document::Said(HOVERS.to_owned()));
+    assert_eq!(sent.document, Some(Document::Said(HOVERS.to_owned())));
 }

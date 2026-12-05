@@ -718,6 +718,11 @@ const BEGUN_STANDS: Duration = Duration::from_secs(24 * 60 * 60);
 /// either, but one a carry names ([`too_large_for_worker`]).
 pub(super) const WORKER_LARGEST: u64 = 16 << 20;
 
+/// The largest attachment a worker given a quest only to read is
+/// waited on for, in bytes ([`home_from_a_reader`]): a brief, a rows
+/// file or a map is well under it, and a gallery's images are over.
+pub(super) const READER_LARGEST: u64 = 256 << 10;
+
 /// The longest done file of a carry read for what it names, in bytes.
 const DONE_LARGEST: u64 = 1 << 20;
 
@@ -5876,6 +5881,32 @@ pub(super) fn too_large_for_worker(
     // looked at as it stands as well.
     let large = seen.is_some_and(large) || quest.seen_of(&shared).ok().flatten().is_some_and(large);
     large && !carried(quest, ledger, &shared.path, worker)
+}
+
+/// Whether file `key` of `quest` is one a worker given the quest only
+/// to read has no use for, so a wait for it counts none: anything of its
+/// scratch's handover, which holds the carries of the seats that write
+/// it, and an attachment larger than [`READER_LARGEST`], as `ledger`
+/// last saw it or as it stands now. Such a worker reads the quest by its
+/// README, its journey, its documents and what they cite in words; on
+/// 5 December QEST-20261023-Y2YBTS, shared so a seat on a quest under
+/// it could read its README, had a room's start wait on 115 MB of a
+/// gallery's images.
+pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+    let Some(shared) = shared_of(key) else {
+        return false;
+    };
+    let under = |folder: &str| {
+        let rest = shared.path.strip_prefix(folder);
+        rest.is_some_and(|rest| rest.starts_with('/'))
+    };
+    if shared.place == Place::Scratch {
+        return under(HANDOVER);
+    }
+    let large = |seen: super::ledger::Seen| seen.len > READER_LARGEST;
+    let seen = ledger.files.get(key).and_then(|entry| entry.seen);
+    under("attachments")
+        && (seen.is_some_and(large) || quest.seen_of(&shared).ok().flatten().is_some_and(large))
 }
 
 /// Whether `machine` said it holds file `key` as `ledger` holds it, by

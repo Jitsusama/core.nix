@@ -13,7 +13,9 @@
 //! reads its own machine's cells ([`cells`]), or, from a hold the node
 //! started looser than strict on a room, the realm ([`reads`]). A
 //! node started to say so says what its cells want of outside sources
-//! as well ([`wanted`]), as a room's reader asks it.
+//! as well ([`wanted`]), as a room's reader asks it, takes what that
+//! reader found and says a lane what its own cell was told
+//! ([`sensed`]).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -38,6 +40,13 @@ const SENT_WITHIN: i64 = 60_000;
 /// The most of the latest messages within its reach a watch from a
 /// marker is first sent, when it names no count of its own.
 const SINCE_AT_MOST: usize = 1000;
+
+/// The kinds of file in the mesh's folder that this node's own tidy
+/// clears each hour ([`crate::store::tidy_hourly`]), as a harness's
+/// sweep does where no node tidies: the messages, the read markers
+/// and the staged writes. Said to a session that asks, so its harness
+/// leaves each to the node.
+const TIDIES: [&str; 3] = ["messages", "markers", "staged"];
 
 /// What a worker's session asks, a line each.
 #[derive(Debug, Deserialize)]
@@ -64,6 +73,9 @@ enum Asked {
         #[serde(default)]
         leases: Value,
     },
+    /// What of the mesh's folder this node tidies ([`TIDIES`]), on
+    /// the connection that holds its presence. It names nothing.
+    Tidies {},
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
     End {
@@ -91,6 +103,16 @@ enum Asked {
     /// its own, answered only by a node started to say it. It names
     /// nothing, so nothing said narrows or widens what is answered.
     Wanted(serde_json::Map<String, Value>),
+    /// What a room's reader found of a source, on a connection of its
+    /// own that more of the same may follow, taken only by a node
+    /// started to ([`sensed`]).
+    Found(sensed::Found),
+    /// What the cell at an address was told of what it senses, as the
+    /// first and only ask of a connection of its own, for the hold
+    /// that runs that cell.
+    Sensed(sensed::Read),
+    /// As `Sensed`, held open until a record of the cell's own moves.
+    SensedWithin(sensed::Read),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't
@@ -138,6 +160,8 @@ enum Said {
     Sent(Value),
     /// Its leases are kept, as the node wrote its holding.
     Leased,
+    /// The kinds of file this node tidies, so its harness needn't.
+    Tidies { kinds: [&'static str; 3] },
     /// Its watch has begun.
     Watching,
     /// The hold it runs in is ending, as it asked: its program is told
@@ -396,14 +420,16 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
         Ok(Asked::Wanted(named)) => {
-            let reply = wanted::here(&shared, answers.wanted, &named);
-            let _ = write(&mut writing, &reply).await;
+            let _ = write(&mut writing, &wanted::here(&shared, answers.senses, &named)).await;
+        }
+        Ok(asked @ (Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_))) => {
+            sensed::keep(asked, &shared, answers.senses, client, lines, writing).await;
         }
         Ok(Asked::Lend(asked)) => {
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. }) => {
+        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies {}) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
         }
@@ -444,6 +470,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Presence { presence }) => self.be(presence),
                     Ok(Asked::Send { message }) => self.send(&message),
                     Ok(Asked::Leases { leases }) => self.lease(&leases),
+                    Ok(Asked::Tidies {}) => Ok(Said::Tidies { kinds: TIDIES }),
                     Ok(Asked::End { held }) => {
                         let owned = self.own_hold(&held);
                         if owned.is_ok() {
@@ -461,6 +488,9 @@ impl<S: Store> Present<'_, S> {
                     Ok(
                         Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_) | Asked::Wanted(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
+                    Ok(Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_)) => {
+                        Err("what cells sense is asked on a connection of its own".to_owned())
+                    }
                     Ok(Asked::Sprout(_) | Asked::Lend(_) | Asked::AgainOwn(_)) => {
                         Err("a sprout, lend or naming asks a connection of its own".to_owned())
                     }
@@ -708,6 +738,7 @@ mod leases;
 mod lend;
 mod own;
 mod reads;
+mod sensed;
 mod socket;
 mod sprout;
 mod wanted;

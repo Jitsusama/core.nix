@@ -66,6 +66,14 @@ pub struct Stamp {
     changed: i128,
 }
 
+impl Stamp {
+    /// When the file was last written, in milliseconds since the epoch.
+    #[must_use]
+    pub fn modified_millis(&self) -> i64 {
+        i64::try_from(self.modified / 1_000_000).unwrap_or(i64::MAX)
+    }
+}
+
 /// A count or mode a file's stat says, whose type is each platform's own,
 /// taken as whatever widens without loss.
 fn wide(value: impl Into<u64>) -> u64 {
@@ -340,6 +348,40 @@ impl Folder {
     pub fn remove(&self, name: &str) -> io::Result<()> {
         match rustix::fs::unlinkat(&self.0, name, AtFlags::empty()) {
             Ok(()) | Err(rustix::io::Errno::NOENT) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Makes the folder `name` in this one, as this folder's own rules
+    /// and the process's mask leave a new one; a name already there,
+    /// whatever it is, is no error, and is opened as any other.
+    pub fn make_folder(&self, name: &str) -> io::Result<()> {
+        match rustix::fs::mkdirat(&self.0, name, Mode::from_raw_mode(0o777)) {
+            Ok(()) | Err(rustix::io::Errno::EXIST) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Moves `name` out of this folder into `into`, under the same name,
+    /// in one step, and says whether it did: one already gone, as
+    /// another's move leaves it, is no error. The name itself moves,
+    /// never what a link of that name leads to.
+    pub fn move_into(&self, name: &str, into: &Self) -> io::Result<bool> {
+        match rustix::fs::renameat(&self.0, name, &into.0, name) {
+            Ok(()) => Ok(true),
+            Err(rustix::io::Errno::NOENT) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Takes the folder `name` out of this one where it holds nothing,
+    /// and says whether it did: one that still holds something, or is
+    /// gone already, is no error.
+    pub fn remove_empty(&self, name: &str) -> io::Result<bool> {
+        use rustix::io::Errno;
+        match rustix::fs::unlinkat(&self.0, name, AtFlags::REMOVEDIR) {
+            Ok(()) => Ok(true),
+            Err(Errno::NOTEMPTY | Errno::EXIST | Errno::NOENT) => Ok(false),
             Err(error) => Err(error.into()),
         }
     }
