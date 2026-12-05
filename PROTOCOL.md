@@ -1100,8 +1100,9 @@ Three seams shape a link:
   its sessions say their presence again 12 to 14 seconds on. What is
   kept so is this node's record of the session: while no link with
   its machine stands the record reads out of reach, as any does, and
-  a stub of it told to other machines goes with the link and comes
-  back with the session's presence. A session returns by a presence
+  a stub of it told to other machines stands 20 seconds from the
+  link's drop, as said of stubs below, then goes, and comes back
+  with the session's presence. A session returns by a presence
   of it that this node keeps, whole or without a name another session
   holds, said since its end, or, while the link that heard its end
   stands, by a `Have` naming it as living. A
@@ -1353,8 +1354,20 @@ Three seams shape a link:
   BODY}}`, its presence as its machine last wrote it. A harness reads it
   to tell a session gone from one never told, and its shape changes
   only as this protocol does. A stub ends
-  when its session does or its link drops, and what is said to it
-  crosses this node, judged as ever. Stubs come from what the link's
+  when its session does, or once the link that carried its session
+  has been down 20 seconds, as long as a worker's word of an end is
+  held above: a stub told stands through a shorter drop, as a
+  worker's node replaced as it runs makes, so its session neither
+  ends nor begins again at the machines told of it. The 20 seconds
+  count from the drop whatever links come since, so a node back
+  later, whose sessions return inside the hold its `Have` began,
+  still has them end and begin again where their stubs were told. A
+  machine linked while the link is down is told no stub of the
+  session until its presence comes again, and a session that went
+  with its machine reads as living those 20 seconds longer where its
+  stub was told. What is said to a stub
+  crosses this node, judged as ever, and waits here for the link
+  where none carries its session. Stubs come from what the link's
   own store holds, so only sessions of this realm cross, and no flow
   between realms widens. A link's far end that is a worker telling of
   a session as `relayedFrom` anywhere is a word it can't say, dropped,
@@ -2181,12 +2194,16 @@ rate set far too low by mistake holds such a link for the wait it
 was told, and only that link made anew, or the node started again,
 frees it sooner.
 
-Read again, FILE is held to what a links file is, since it names a
-program the node runs. One that isn't a plain file, that a user other
-than the node's own or root owns, or that its group or anyone may
-write is refused, as is one that isn't these settings or names a rate
-of 0. Only the file opened is judged, not the folders on the way to
-it, which must be the person's own. FILE is best written whole, by
+At a start and read again, FILE is held to what a links file is,
+since it names a program the node runs, and to 64 KiB, which is its
+own. One that isn't a plain file,
+that a user other than the node's own or root owns, that its group
+or anyone may write, or that is longer than 64 KiB is refused, as is
+one that isn't these settings or names a rate of 0. Only the file
+opened is judged, not the folders on the way to
+it, nor the `mark`, the `seen` and the `call` it names, which are
+used as named: all of those must be the person's own. FILE is best
+written whole, by
 renaming a new file into its place: one whose mode is put right
 where it lies can still be written by whoever had it open. A file
 refused, and one taken away, leaves the pace last read, which the log
@@ -2195,14 +2212,31 @@ the file or the reason has changed, or a file was taken between, and
 it is refused still: no sooner than ten seconds after the last, then
 twenty, doubling up to an hour. A file taken with anything changed,
 or after a refusal said, is said at that read. So where the log
-names no rates within some seconds of a change, the file was refused.
+names no rates within some seconds of a change, the file was refused
+or the node couldn't read it.
+A file taken that changes a rate alone leaves how the person is
+asked after as it stands; one that changes a `mark`, a `seen`, an
+`afterSeconds` or a `call` has the next send ask anew, a path
+written another way among them. A read the
+node couldn't make for a fault of its own, as being out of open
+files or of memory is, is said apart from a refusal of the file, and
+leaves how long one goes unsaid as it was. It is said once two reads
+running meet one, then as a refusal is, twice as many reads after
+the last each time, for as long as the bout runs and into the next;
+the first read made after one said says the file is read again.
 
-A node starting reads FILE as one did before any read it again. It
-takes a file that is these settings whoever owns it or may write it,
-and waits on a pipe until something is written to it. It ends at
-once, naming the file, where there is none or it isn't these
-settings, a rate of 0 among them. So a file a running node refuses
-for what it says, or finds gone, stops that node's next start.
+A node starting ends at once, naming the file and why, where a
+running node would refuse it: there is none, it is refused as above,
+or it isn't these settings, a rate of 0 among them. It ends too
+where it couldn't read the file for a fault of its own, which a
+running node only says. It opens the
+file without waiting, so it waits on no pipe, though a read from a
+mount that hangs is waited on, at a start and by the task that reads
+again, which then tells the pace nothing more. So a file a running
+node refuses, or finds gone, stops that node's next start. Until the
+change after 5 December 2026's a start took a file that was these
+settings whoever owned it or might write it, and waited on a pipe
+until something was written to it.
 
 A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase
@@ -2841,8 +2875,15 @@ session says of itself:
   asked to make has the arrival declare the agent fence, which that
   node keeps, and the session is judged, and its carry kept, as one
   running in that fence; a node easing itself passes `to` over for
-  it, as `... so with no person working there it starts ...`. Where
-  it doesn't say, as a node too old to or one whose
+  it, as `... so with no person working there it starts ...`.
+  Nobody asked for the carry a node makes to ease itself, so that
+  carry raises no arrival for who works at `to` either: where `to`
+  came to say `false` only after the look that chose it, the carry
+  is refused in the same words, with nothing kept. A room another's
+  make booked, named in `agent-rooms`, still takes it in the agent
+  fence, as it takes any session carried there; one the session's
+  own make booked sets it no such floor. Where `to`
+  doesn't say `attended`, as a node too old to or one whose
   link's end measures alone, it is read as neither and the session
   is refused, as `tern keeps only the fence a carried session's
   arrival declares, and this one's declares no agent fence, and tern
@@ -3158,10 +3199,21 @@ quest itself as it asked: `at` when the answer came, `by` `person`,
 `session` the id it holds that session under, never one the answer
 gives, its `address`, `quest`, `from` that machine, and `to` the
 machine the ask named, whatever the answer names. An address two
-sessions went by there keeps no line, nor does a session whose
-presence doesn't name the id it is held under, nor any past the first
-sixteen an answer names; the log counts those the answer named that
-kept none. A carry that failed or was refused
+sessions went by there keeps no line, nor does a session held under
+no id or whose presence doesn't name the one it is held under, nor
+any past the first sixteen an answer names, nor one it names by no
+address or names again; the log counts those the answer named that
+kept none. Once its lines are added, each in one write, the file lets
+go of those kept over a day ago, of any that is no line with a time,
+and of all but its two hundred newest, since none older is told, nor
+more at once. A node keeps one carry's lines at a time under a lock
+on `carries-asked.jsonl.lock`, which holds too between two nodes
+given one state folder; where any line is to go it writes the file
+aside, syncs it and moves it into place, so a reader sees the old
+lines or the new and a stop part way leaves those it held. Where the
+file can't be written again the lines added stand; where the lock
+can't be had they are added without it and none is let go. The log
+says either. A carry that failed or was refused
 keeps no line, nor does one whose answer never came, as where the
 link dropped while it waited, though its session may have gone all
 the same. These lines are told with the node's own carries, each by
@@ -5690,7 +5742,9 @@ talk reads the same wherever its session runs. Where it can't be opened
 there, a steer for a session on that machine fails, saying so; one for a
 session on another machine goes all the same, the log saying once it
 is told that its talk didn't open: what it answers is kept there only
-where that file stands all the same.
+where that file stands all the same. A talk that opened here onto
+what is no file that stands is said in the log too, wherever its
+session runs.
 An `act` of `wake`, alone, as the launcher's Wake asks, puts nothing in
 the inbox, since the harness has no such act, and only wakes the session
 there, so the launcher wakes one without starting a program to write its
@@ -5777,9 +5831,18 @@ session can build one there. The node then asks nix of the build and
 of each path it needs beyond those, by name (`nix store verify
 --sigs-needed 1 PATH...`); the build itself is asked whatever holds
 it. Where nix can't say what the system needs, says nothing, or says
-a word that is no path of the store, of it or of the build, nothing
-is let by and the first check runs whole. Nix alone judges a
-signature; the node reads none. Where either fails the take is refused
+a word that is no entry of the store spelled as one is, of it or of
+the build, nothing is let by and the first check runs whole. So too
+where a path left to ask by name is a derivation, which nix may read
+as what it builds, or where the system's link names another system
+once nix has answered than it did before. No command names more than
+1,000 paths: more are asked in further commands, the build named in
+each. The node's log says each time how many of the paths the build
+needs were the running system's own, and the store path its link
+named then, or why nothing was let by, so a take refused for want of
+a signature tells whether this was tried. Nix alone judges a
+signature; the node reads none. Where either fails the take is
+refused
 in nix's last words, and nothing is changed. Those words cross to
 whoever asked with no address's account or the values after its `?`
 in them, as do the words of a unit that refuses. Nix asks no signature of
@@ -7051,6 +7114,28 @@ the realm asked. Where the node was started before it answered these,
 `sessions`, `machines`, `balance` and `place` each fail saying to
 restart it.
 
+`mycelium receptors wants`, `receptors found` and `sensed` ask the
+worker socket by the same rule: no socket named, no node's socket
+there, and `MYCELIUM_REALM` naming the realm asked. A room's reader
+runs in no hold, so its node tells it neither variable and what starts
+it names both; one told the socket and not the realm looks for a
+node's socket, which a room's worker account has none of. `found` says
+eight sayings a connection, the most the socket answers, and what is
+left on a fresh one. A reading cut short after the node took some of
+it, or may have, ends 1 and prints no sum. It says how many lines the
+node took and what became of them, its refusals with their reasons;
+whether the last saying may be taken too, as one the node went on or
+answered with no count may be and one it refused isn't; how many more
+were not taken, refused whole or never said; and how many were no
+JSON, which are never said.
+Lines taken are told to cells already, and said again they are found
+as they were. Where the node wasn't started with `--worker-senses`, or
+is from before it took these there, `wants` ends 1, `found` with a
+line to say ends 1 and `sensed` ends 69, each saying which; one from
+before is told to be restarted, its own words after. A node that
+hangs up on the cover, before its answer or part way through it, or
+says nothing within four seconds, is told as that.
+
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender
 and was stamped within a minute of the node's clock, its `at` is its
@@ -8002,7 +8087,10 @@ talk of their own are given one, its id `said-<milliseconds>-<eight
 hex>`, so their session says what became of them. Only a talk's
 delivered line marks them taken up: a session's presence is written for
 more than its turns, and a park, which carries only its act, `at` and
-`from`, opens no talk, so it is never marked taken up. It changes with
+`from`, opens no talk, so it is never marked taken up. A word whose
+talk didn't open here, or opened onto what is no file that stands,
+as it was kept holds no `talk` under its id, so nothing marks it. It
+changes with
 the sessions, so a talk written while no session changes shows with
 the next one that does; a talk is read again only once its file's
 length or time written moves. The node keeps them in `said.jsonl` in
@@ -8639,21 +8727,24 @@ set back, is counted as said now, so the bounds hold across the step
 and nothing waits longer than a minute for it.
 
 A receptor asks the cover of its source with `mycelium receptors wants
-SOURCE`, which asks the node's own socket for the kind and prints the
-cover of that source's units, each on a line, and nothing of which cell
-wants it. They come in the order units sort by, which is by their parts
+SOURCE`, which asks the node's own socket for the kind, or on a room
+the worker socket it is told for the cover, and prints the cover of
+that source's units, each on a line, and nothing of which cell wants
+it. They come in the order units sort by, which is by their parts
 and so not always the order their lines sort in as text.
 
 A receptor takes the units only of a run that ended 0. One that ended
 otherwise says nothing of what is wanted, whatever it printed, so an
 ask that failed is never taken for nothing being wanted. A word that
 can't be a source ends 64 before any node is asked. No node, a node
-that doesn't answer within four seconds, one too old to hold the kind,
-and an answer that holds no list of records or a unit that is none each
-end 1, and print nothing. No line and an end of 0 mean no sense of that
-source is taken on this machine as the node last gathered them: none
-said, none open, or a word no unit opens with, since no list of sources
-is kept and a misspelt one reads as one nothing is wanted of.
+that doesn't answer within four seconds or hangs up unanswered, one
+too old to hold the kind, one not started to say the cover through its
+worker socket, and an answer that holds no list of records or a unit
+that is none each end 1, and print nothing. No line and an end of 0
+mean no sense of that source is taken on this machine as the node last
+gathered them: none said, none open, or a word no unit opens with,
+since no list of sources is kept and a misspelt one reads as one
+nothing is wanted of.
 
 Each unit is read by the grammar again before any is printed, and what
 is printed is the cover of what the node said, so what a receptor is
@@ -8829,7 +8920,8 @@ presence here goes by that address. An address is no secret, so naming
 one proves nothing, and any other session, and any agent's process
 that is none, is told why it holds none and nothing of the cell; the
 command then ends 77. It ends 69 where no node answers, or one of a
-build before this does.
+build before this does, or on a room one not started with
+`--worker-senses`.
 
 The person's own login reads any cell's tray on its machine, as it
 alone says what a receptor found: run from a terminal, `mycelium

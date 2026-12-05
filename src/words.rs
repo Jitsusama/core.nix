@@ -13,8 +13,11 @@
 //! when it answered (`replied`, or `failed`); the node gives those that
 //! come without one a talk of their own. A talk to another machine's
 //! session is carried back here as it goes, so the marks read the same
-//! wherever the session runs. A park carries nothing but its act, its
-//! time and who asks, so it opens no talk and is never marked taken up.
+//! wherever the session runs. A word whose talk didn't open here, or
+//! opened onto what is no file that stands, as it is kept holds no
+//! talk, under the id it went by, since nothing would be read back for
+//! it. A park carries nothing but its act, its time and who asks, so it
+//! opens no talk and is never marked taken up.
 
 use std::collections::{HashMap, VecDeque};
 use std::fs::{self, OpenOptions};
@@ -46,7 +49,7 @@ const MODE: u32 = 0o600;
 /// One thing the person said or did to a session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Word {
-    /// Its id: its talk's, where it has one.
+    /// Its id: that of the talk it went with, where it went with one.
     pub id: String,
     /// When it was said, as an RFC 3339 instant.
     pub at: String,
@@ -60,7 +63,9 @@ pub struct Word {
     /// What was done besides talk, such as `pause`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub act: Option<String>,
-    /// The talk it opened, whose file says what became of it.
+    /// The talk it opened, whose file says what became of it; none
+    /// where that didn't open here, or its file didn't stand, as it
+    /// was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub talk: Option<String>,
 }

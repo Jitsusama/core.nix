@@ -229,6 +229,7 @@ mod tests {
                     preferred: 0,
                     headroom: 2.25,
                     chance: 1.0,
+                    filled: false,
                 }],
                 weights: crate::placement::Weights::STARTING,
             },

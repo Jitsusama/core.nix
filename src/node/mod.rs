@@ -5628,6 +5628,21 @@ fn asks_in(by: By, unfenced: bool) -> Option<crate::declared::Kind> {
     }
 }
 
+/// For whom this node carries a session from here.
+#[derive(Clone, Copy)]
+enum ForWhom {
+    /// An agent whose command asks it, an orchestrator's or the
+    /// session's own, with the fence that agent runs in where its
+    /// start is held to one ([`asks_in`]).
+    AnAgent(Option<crate::declared::Kind>),
+    /// The node itself, to ease this machine: nobody asked it, so its
+    /// arrival is raised to no fence for who works where it goes. A
+    /// room another's make booked still takes it in the agent fence,
+    /// as it takes any session carried there
+    /// ([`Shared::carry_fenced_at_least`]).
+    Itself,
+}
+
 /// The fence an asker `by` runs in: an agent's at least the agent fence,
 /// as its runs are, and none for the person, whose work goes wherever
 /// placement says.
@@ -6945,9 +6960,48 @@ impl<S: Store> Shared<S> {
             .collect()
     }
 
+    /// Says in the log what became here of the talk `steer` went with,
+    /// once its session on `machine` is told, and keeps the person's
+    /// word where it is one (`person`). `unopened` is why its talk
+    /// didn't open here, where it didn't. The word names its talk only
+    /// where that opened and its file stands as the word is kept: what
+    /// its session answers is kept in a file that stands and read from
+    /// nowhere else (`link::steers`, [`Self::word_records`]).
+    fn keep_told(&self, steer: &Steer, machine: &str, unopened: Option<io::Error>, person: bool) {
+        let stands = |talk: &&str| {
+            let file = steer::replies(&self.steers, &steer.address, talk);
+            unopened.is_none() && file.is_some_and(|file| file.is_file())
+        };
+        let standing = steer.talk().filter(stands);
+        let (address, there) = (&steer.address, machine.escape_debug());
+        match (steer.talk(), unopened) {
+            (Some(talk), Some(error)) => said!(
+                "the talk {talk} of what {address} on {there} is told didn't open here: {error}"
+            ),
+            (Some(talk), None) if standing.is_none() => {
+                let word = if person {
+                    ", so the person's word names no talk"
+                } else {
+                    ""
+                };
+                said!(
+                    "the talk {talk} of what {address} on {there} is told opened here but \
+                     doesn't stand as a file{word}"
+                );
+            }
+            _ => {}
+        }
+        if person {
+            self.keep_word(steer, machine, standing);
+        }
+    }
+
     /// Keeps what the person said to `address`, on `machine`, as `steer`
-    /// put it, and tells the watchers of their words.
-    fn keep_word(&self, steer: &Steer, machine: &str) {
+    /// put it, and tells the watchers of their words. It holds `talk`,
+    /// its steer's own where that stands here ([`Self::keep_told`]),
+    /// and is kept under its steer's id all the same, which the log and
+    /// the machine it went to name it by.
+    fn keep_word(&self, steer: &Steer, machine: &str, talk: Option<&str>) {
         let text = |field: &str| {
             steer
                 .body
@@ -6955,15 +7009,14 @@ impl<S: Store> Shared<S> {
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned)
         };
-        let talk = steer.talk().map(str::to_owned);
         let word = words::Word {
-            id: talk.clone().unwrap_or_else(words::talk_id),
+            id: steer.talk().map_or_else(words::talk_id, str::to_owned),
             at: jiff::Timestamp::now().to_string(),
             address: steer.address.clone(),
             machine: machine.to_owned(),
             text: text("text").unwrap_or_default(),
             act: text("act"),
-            talk,
+            talk: talk.map(str::to_owned),
         };
         if let Err(error) = self.words.keep(word) {
             said!(
@@ -8616,7 +8669,8 @@ impl<S: Store> Shared<S> {
         if from != self.machine {
             let carried = self.asks.carry(&from, quest, to, true).await;
             if let Ok(Response::Carried(answer)) = &carried {
-                self.keep_asked_carry(&sessions, answer, (quest, &from, to));
+                let carry = (quest, &from[..], to);
+                self.keep_asked_carry(&sessions, answer, carry).await;
             }
             return carried;
         }
@@ -8668,12 +8722,14 @@ impl<S: Store> Shared<S> {
     /// Keeps a line of each session `answer`, what `from`'s node
     /// answered to the carry of `quest` to `to` this node asked of it,
     /// says went, as [`kept::asked`] takes it from `sessions`, those
-    /// this node saw as it asked; and tells of them with its own
-    /// carries, as left. The node of the machine a session ran on is
+    /// this node saw as it asked, letting go of those kept over a day
+    /// ago ([`kept::keep_asked`]), which waits on a lock and the disk
+    /// and so is made off the node's loop; and tells of them with its
+    /// own carries, as left. The node of the machine a session ran on is
     /// the only one to keep its carry otherwise, and a worker's link
     /// tells none, so without this nothing this node tells of says a
     /// session it had a room carry has moved.
-    fn keep_asked_carry(
+    async fn keep_asked_carry(
         &self,
         sessions: &[Session],
         answer: &serde_json::Value,
@@ -8687,9 +8743,10 @@ impl<S: Store> Shared<S> {
             // Counted, never named: the answer is that machine's word.
             said!(
                 "{} of the {named} sessions {from} answered it carried of {quest} keep no \
-                 line of their own here: one is kept only of a session this node saw \
-                 living there as it asked, alone under its address and held under the id \
-                 its presence names, and of the first {} an answer names",
+                 line of their own here: one is kept, once however often it is named, \
+                 only of a session named by its address that this node saw living there \
+                 in that quest as it asked, alone under that address and held under an \
+                 id, the one its presence names, and of the first {} an answer names",
                 named - lines.len(),
                 kept::ASKED_EACH
             );
@@ -8698,7 +8755,11 @@ impl<S: Store> Shared<S> {
             return;
         }
         let file = self.asked_carries();
-        if let Err(error) = lines.iter().try_for_each(|line| ordered::keep(&file, line)) {
+        let kept = tokio::task::spawn_blocking(move || {
+            kept::keep_asked(&file, &lines, shown_since()).map_err(|error| error.to_string())
+        });
+        let kept = kept.await.map_err(|error| error.to_string());
+        if let Err(error) = kept.and_then(|kept| kept) {
             said!(
                 "the carry of {quest} asked of {from} can't be kept, so its sessions aren't \
                  known to have moved: {error}"
@@ -8799,15 +8860,7 @@ impl<S: Store> Shared<S> {
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
-                if let Some((talk, error)) = steer.talk().zip(unopened) {
-                    said!(
-                        "the talk {talk} of what {address} on {} is told didn't open here: {error}",
-                        machine.escape_debug()
-                    );
-                }
-                if person {
-                    self.keep_word(&steer, &machine);
-                }
+                self.keep_told(&steer, &machine, unopened, person);
             }
             return steered;
         }
@@ -8816,9 +8869,7 @@ impl<S: Store> Shared<S> {
         }
         self.keep_persons_carry(&steer, &sessions)?;
         self.steer_here(&steer, &sessions)?;
-        if person {
-            self.keep_word(&steer, &machine);
-        }
+        self.keep_told(&steer, &machine, None, person);
         Ok(Response::Steered {
             machine,
             by: None,
@@ -10764,8 +10815,8 @@ impl<S: Store> Shared<S> {
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
         let vouched = carrying_on.as_ref().map(|(_, vouched)| vouched);
-        let asks = self.asks_a_carry_in(vouched).await?;
-        self.carry_from_here(target, &address, said, (&order.by, asks), extra)
+        let for_whom = ForWhom::AnAgent(self.asks_a_carry_in(vouched).await?);
+        self.carry_from_here(target, &address, said, (&order.by, for_whom), extra)
             .await?;
         let carries_on = carrying_on.is_some();
         let carries_with = carries_on && together.is_some();
@@ -10873,8 +10924,8 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        let asks = asks_in(by, unfenced.is_some());
-        self.carry_from_here(target, &address, &said, (&address, asks), extra)
+        let for_whom = ForWhom::AnAgent(asks_in(by, unfenced.is_some()));
+        self.carry_from_here(target, &address, &said, (&address, for_whom), extra)
             .await?;
         let why = said
             .get("why")
@@ -11014,14 +11065,14 @@ impl<S: Store> Shared<S> {
     /// Carries `target`, a session standing here by `address` in capitals,
     /// as `said` asks, under the name `by`, to ground as firm as it stands
     /// on: kept first with `extra` in the record of carries, which settles
-    /// it, then told. `asks` is the fence the agent whose command asks
-    /// it runs in ([`asks_in`]), none where the node eases itself.
+    /// it, then told. `for_whom` says whether an agent's command asks
+    /// it or the node eases itself.
     async fn carry_from_here(
         &self,
         target: &Session,
         address: &str,
         said: &serde_json::Value,
-        (by, asks): (&str, Option<crate::declared::Kind>),
+        (by, for_whom): (&str, ForWhom),
         extra: serde_json::Value,
     ) -> Result<(), String> {
         let address = address.to_owned();
@@ -11060,8 +11111,16 @@ impl<S: Store> Shared<S> {
         }
         // An unfenced one bound where its node says no person works
         // arrives declaring the agent fence, so it is judged, and its
-        // carry kept, as one running in that from here on.
-        let kind = ground::arrives_declaring(kind, there.as_ref());
+        // carry kept, as one running in that from here on. Only where
+        // the carry is asked: one the node makes to ease itself is
+        // raised for nobody working there no more than its look raised
+        // it, and is refused below where the strict fence it would
+        // start in holds no agent's session. The floor above, a room
+        // another's make booked sets, is the room's and stands for both.
+        let (kind, asks) = match for_whom {
+            ForWhom::AnAgent(asks) => (ground::arrives_declaring(kind, there.as_ref()), asks),
+            ForWhom::Itself => (kind, None),
+        };
         let here = crate::declared::read(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref())?;
         // The start that brings it back there is an agent's, so it is
@@ -11092,10 +11151,9 @@ impl<S: Store> Shared<S> {
                  be refused: {why}"
             ));
         }
-        // Every carry a node makes is one an agent asked for, easing's, an
-        // orchestrator's or a session's of itself, so a strict session goes
-        // only within this machine's system, judged again here whatever a
-        // look saw.
+        // Every carry a node makes is an agent's or its own to ease, never
+        // the person's, so a strict session goes only within this machine's
+        // system, judged again here whatever a look saw.
         let here = (self.machine.as_str(), Some(facts::SYSTEM));
         if let Some(why) = ground::alike(kind, here, (to, system)) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
@@ -11198,7 +11256,7 @@ impl<S: Store> Shared<S> {
             "source": easing::SOURCE,
             "reading": reading,
         });
-        self.carry_from_here(target, &address, &said, (&by, None), extra)
+        self.carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
             .await
     }
 
@@ -22684,6 +22742,117 @@ esac
         );
     }
 
+    /// A node on skiff easing itself as [`easing_skiff`] has it, but
+    /// its session unfenced, as it claims and its pi shows, and each
+    /// fence declared here; beside it a tern whose strict fence holds
+    /// no session of the agent's, whose node says it keeps the fence an
+    /// arrival declares and that `attended` is who works there.
+    async fn easing_unfenced_to(socket: &Path, attended: facts::Attended) -> Shared<Memory> {
+        let unfenced = json!({"fence": "none"});
+        let shared = easing_skiff_with(socket, &["remote"], &unfenced, &harbour_quests()).await;
+        pi_runs(socket, 7003, UNFENCED);
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
+        let mut tern = fenced_each_way("tern", true);
+        tern.attended = attended;
+        tern.arrival_fence = facts::ArrivalFence::AsDeclared;
+        shared
+            .store
+            .put_machine(&tern)
+            .expect("what it said is kept");
+        shared
+    }
+
+    // Council 000055 (F1, F9, F15, F18): the raise an asked carry makes
+    // of an unfenced session's arrival sat where easing's own carry
+    // runs too. Only easing's earlier look kept it from moving a
+    // session into the agent fence, and a record that changed between
+    // that look and the carry let it through.
+    #[tokio::test]
+    async fn a_node_easing_itself_raises_no_arrival_for_nobody_working_there() {
+        use facts::Attended;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Where no person works, an asked carry's arrival would declare
+        // the agent fence. Nobody asked this one, so it is judged in
+        // the fence its session runs in, as easing's look judged it.
+        let socket = dir.path().join("none").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByNone).await;
+        let refused = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert!(
+            refused.as_ref().is_err_and(|why| why.contains(
+                "this one's declares no agent fence, so with no person working there it \
+                 starts strictly fenced"
+            )),
+            "easing raises no arrival for nobody working there: {refused:?}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing, so it stays as it was"
+        );
+        // Where a person works it goes as it ran, as an asked one does.
+        let socket = dir.path().join("person").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByAPerson).await;
+        let eased = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(eased, Ok(()), "an unfenced one goes where a person works");
+        let line: Value = serde_json::from_str(
+            fs::read_to_string(socket.with_file_name("carries.jsonl"))
+                .expect("the carry is kept")
+                .trim_end(),
+        )
+        .expect("one JSON line");
+        assert_eq!(line["fence"], json!("none"), "kept in the fence it ran in");
+        // A room another's make booked takes any session carried there
+        // in the agent fence at least. That floor is the room's, even
+        // where a person works, and stands for easing as it did
+        // (council 000058). Tern is marked no worker here: the guard on
+        // a lent machine refuses one first until it is narrowed.
+        let socket = dir.path().join("room").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByAPerson).await;
+        let mut made = made_by("/usr/bin/lend", "tern", a_day_out());
+        made.asker = Some("P9R1KI".to_owned());
+        shared.book_for(&made);
+        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        let eased = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(eased, Ok(()), "another's room takes it as it takes any");
+        let kept = fs::read_to_string(socket.with_file_name("carries.jsonl")).expect("kept");
+        let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+        assert_eq!(line["fence"], json!("fence"), "in the agent fence");
+        // A room the session's own make booked sets it no floor, so
+        // where no person works it is refused as the first (round
+        // 000060). Tern is marked no worker here either.
+        let socket = dir.path().join("own").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByNone).await;
+        made.asker = Some("HARBOR".to_owned());
+        shared.book_for(&made);
+        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        let own = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert!(
+            own.as_ref()
+                .is_err_and(|why| why.contains("it starts strictly fenced")),
+            "a room its own make booked raises it no more: {own:?}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "none kept"
+        );
+    }
+
     #[tokio::test]
     async fn a_node_carries_what_it_chose_under_its_own_name() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -25698,6 +25867,54 @@ esac
         );
     }
 
+    // #955's follow-up (259FDF08 ab702082): the file of the carries
+    // asked only grew, though no line of it is told past a day.
+    #[tokio::test]
+    async fn a_carry_asked_lets_go_of_the_lines_kept_over_a_day_ago() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let mut tern = PlayedTern::linked_to(&store, &socket).await;
+        let kept = socket.with_file_name("carries-asked.jsonl");
+        let old = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(25);
+        let old = json!({
+            "at": old.to_string(), "by": "person", "session": "s-gone", "address": "GONE01",
+            "quest": "QEST-20261115-HARBOR", "from": "tern", "to": "wren",
+        });
+        // And one of the last day, which is told still.
+        let day = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(23);
+        let day = json!({
+            "at": day.to_string(), "by": "person", "session": "s-day", "address": "DAY001",
+            "quest": "QEST-20261115-HARBOR", "from": "tern", "to": "wren",
+        });
+        fs::write(&kept, format!("{old}\n{day}\n")).expect("the lines kept before");
+        let ask = tern.asked_to_carry(2).await;
+        let answered = tern.carried(ask, &["HARBOR"]).await;
+        assert!(answered["error"].is_null(), "the carry answers: {answered}");
+        let sessions: Vec<Value> = asked_lines(&kept)
+            .iter()
+            .map(|line| line["session"].clone())
+            .collect();
+        assert_eq!(
+            sessions,
+            [json!("s-day"), json!("s-harbour")],
+            "the old line goes as the new one is kept, by the day that is told"
+        );
+        // A folder where the lines were: the next carry's can't be
+        // kept, and it answers all the same, the log saying so. The
+        // keeping's own word must come back from the task it runs in.
+        fs::remove_file(&kept).expect("the lines go");
+        fs::create_dir(&kept).expect("a folder in their place");
+        let ask = tern.asked_to_carry(3).await;
+        let answered = tern.carried(ask, &["HARBOR"]).await;
+        let said = crate::lines::said();
+        let said_so = said.iter().any(|line| line.contains(" can't be kept, so "));
+        assert!(
+            answered["error"].is_null() && said_so,
+            "a carry whose line can't be kept answers, the log saying so: {answered} {said:?}"
+        );
+    }
+
     // The same row: secret asks read the newest carry of a session
     // first, and the bound on what is told drops the oldest, so the
     // carries asked are told among this node's own by their times.
@@ -25724,7 +25941,9 @@ esac
         let own = carry(30, "skiff", "tern") + &carry(10, "wren", "kestrel");
         fs::write(dir.path().join("carries.jsonl"), own).expect("its own carries");
         let asked = dir.path().join("carries-asked.jsonl");
-        fs::write(&asked, carry(20, "tern", "wren")).expect("the carry it asked");
+        // One asked over a day ago is told no more.
+        let lines = carry(25 * 60, "tern", "osprey") + &carry(20, "tern", "wren");
+        fs::write(&asked, lines).expect("the carries it asked");
         let went = || -> Vec<(String, bool)> {
             shared.tell_carries();
             let told = shared.store.told_carries();
@@ -28489,6 +28708,206 @@ esac
                 .as_ref()
                 .is_err_and(|why| why.starts_with("its talk didn't open here: ")),
             "a steer for a session here fails where its talk can't open: {refused:?}"
+        );
+    }
+
+    /// Has the person's own login tell HARBOR, on the tern `tern`
+    /// plays, a word as its ask `id`, under `talk` where it names
+    /// one, and tern take it: the id the word went to tern under,
+    /// which names its talk.
+    async fn tells_harbour(tern: &mut PlayedTern, id: u64, talk: Option<&str>) -> String {
+        let mut steer = json!({"text": "how goes it?", "from": "joel"});
+        if let Some(talk) = talk {
+            steer["id"] = json!(talk);
+        }
+        let asking = json!({"id": id, "ask": "steer", "address": "HARBOR", "steer": steer});
+        tern.client.ask(asking).await;
+        let link::Frame::Steer { ask, steer, .. } = tern.asked().await else {
+            panic!("skiff asks tern to tell it");
+        };
+        let took = link::Frame::Started {
+            ask,
+            reply: Ok(Response::Steered {
+                machine: "tern".to_owned(),
+                by: None,
+                carries_on: false,
+                carries_with: false,
+            }),
+        };
+        says(&mut tern.writing, &[took]).await;
+        let answered = tern.client.next().await;
+        assert!(answered["error"].is_null(), "it is told: {answered}");
+        let talk = steer["id"].as_str().expect("it goes with a talk");
+        talk.to_owned()
+    }
+
+    /// The word of the person's the node at `socket` keeps under `id`.
+    fn persons_word(socket: &Path, id: &str) -> Value {
+        let kept = fs::read_to_string(socket.with_file_name("said.jsonl"))
+            .expect("the person's words are kept");
+        let mut words = kept
+            .lines()
+            .map(|word| serde_json::from_str::<Value>(word).expect("a JSON line"));
+        words
+            .find(|word| word["id"] == id)
+            .unwrap_or_else(|| panic!("a word is kept under {id}: {kept}"))
+    }
+
+    /// The `said` record the node `client` speaks to serves under
+    /// `id`, listed as its ask `ask`.
+    async fn said_record(client: &mut Speaking, ask: u64, id: &str) -> Value {
+        let listing = json!({"id": ask, "ask": "list", "kind": "said"});
+        client.ask(listing).await;
+        let records = client.next().await["records"].clone();
+        let key = json!(format!("said:{id}"));
+        let served = records.as_array().into_iter().flatten();
+        let mut served = served.filter(|record| record["key"] == key);
+        let record = served.next().cloned();
+        record.unwrap_or_else(|| panic!("a record is served under {id}: {records}"))
+    }
+
+    /// The lines the node said of a talk told to tern that holds `part`.
+    fn said_of_talks(part: &str) -> Vec<String> {
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.contains(" of what HARBOR on tern is told "))
+            .filter(|line| line.contains(part))
+            .collect()
+    }
+
+    // 259FDF08's ruling on #923 (81f5a15c): a word kept naming a talk
+    // that never opened here names one nothing will ever mark.
+    #[tokio::test]
+    async fn a_word_whose_talk_didnt_open_here_is_kept_without_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+        let replies = inboxes(&socket).join("HARBOR").join("replies");
+        // One whose talk opens is kept with it, as it was.
+        let talk = tells_harbour(&mut tern, 2, None).await;
+        let word = persons_word(&socket, &talk);
+        assert_eq!(word["talk"], json!(talk), "kept with its talk: {word}");
+        assert!(
+            replies.join(format!("{talk}.jsonl")).is_file(),
+            "which stands here"
+        );
+        assert_eq!(
+            said_of_talks(""),
+            Vec::<String>::new(),
+            "and of a talk that stands the log says nothing"
+        );
+        // A file stands where its talks were, so the next opens none.
+        fs::remove_dir_all(&replies).expect("its talks go");
+        fs::write(&replies, "").expect("a file in their place");
+        let talk = tells_harbour(&mut tern, 3, None).await;
+        let word = persons_word(&socket, &talk);
+        assert_eq!(
+            (&word["text"], &word["machine"], word.get("talk")),
+            (&json!("how goes it?"), &json!("tern"), None),
+            "kept under the id it went to tern by, and naming no talk: {word}"
+        );
+        let unopened = said_of_talks(" didn't open here: ");
+        let line = format!("the talk {talk} of what HARBOR on tern is told didn't open here: ");
+        assert!(
+            unopened.len() == 1 && unopened[0].starts_with(&line),
+            "and the log names it by that id, once: {unopened:?}"
+        );
+    }
+
+    // The council on that change: the link keeps what the far end
+    // answers by whether the talk's file stands, not by whether it
+    // opened, so the word goes by that too.
+    #[tokio::test]
+    async fn a_word_whose_talk_opened_but_doesnt_stand_here_is_kept_without_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+        let replies = inboxes(&socket).join("HARBOR").join("replies");
+        // What stands under its id opens, but is no file to keep lines.
+        fs::create_dir_all(&replies).expect("its talks' folder");
+        std::os::unix::fs::symlink("/dev/null", replies.join("t2.jsonl")).expect("a link");
+        let talk = tells_harbour(&mut tern, 2, Some("t2")).await;
+        let word = persons_word(&socket, &talk);
+        assert_eq!(
+            (talk.as_str(), word.get("talk")),
+            ("t2", None),
+            "kept under its id, naming no talk: {word}"
+        );
+        assert_eq!(
+            said_of_talks(" didn't open here: "),
+            Vec::<String>::new(),
+            "it opened"
+        );
+        let unkept = said_of_talks("the talk t2 ");
+        let line = " doesn't stand as a file, so the person's word names no talk";
+        assert!(
+            unkept.len() == 1 && unkept[0].ends_with(line),
+            "and the log says its word names none: {unkept:?}"
+        );
+    }
+
+    // The third council on that change: a word for a session here
+    // goes by the same rule, its talk opened onto what is no file.
+    #[tokio::test]
+    async fn a_word_for_a_session_here_whose_talk_is_no_file_is_kept_without_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let folder = dir.path().join("skiff");
+        let mut private = fs::DirBuilder::new();
+        private.recursive(true).mode(0o700);
+        private.create(folder).expect("the node's folder");
+        let store = Memory::default();
+        let here = json!({
+            "session": "1e51", "addresses": ["OAR002"],
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+        });
+        store.start_here("1e51", here, true);
+        let replies = inboxes(&socket).join("OAR002").join("replies");
+        fs::create_dir_all(&replies).expect("its talks' folder");
+        std::os::unix::fs::symlink("/dev/null", replies.join("t2.jsonl")).expect("a link");
+        let _node = alone(&store, "skiff", &socket);
+        listed(socket.clone(), "1e51").await;
+        asks_as_person(&socket);
+        let said = Request::Steer {
+            address: "OAR002".to_owned(),
+            steer: json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
+        };
+        let told = ask(socket.clone(), said).await;
+        assert!(
+            matches!(told, Ok(Response::Steered { .. })),
+            "it is told: {told:?}"
+        );
+        let word = persons_word(&socket, "t2");
+        assert_eq!(word.get("talk"), None, "kept naming no talk: {word}");
+        let said = crate::lines::said().into_iter();
+        let line = "the talk t2 of what OAR002 on skiff is told opened here but doesn't stand";
+        let unkept: Vec<String> = said.filter(|said| said.starts_with(line)).collect();
+        assert_eq!(unkept.len(), 1, "and the log says so, once: {unkept:?}");
+    }
+
+    #[tokio::test]
+    async fn a_word_kept_without_its_talk_is_served_unmarked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+        let replies = inboxes(&socket).join("HARBOR").join("replies");
+        fs::create_dir_all(replies.parent().expect("its inbox")).expect("its inbox");
+        fs::write(&replies, "").expect("a file where its talks would be");
+        let talk = tells_harbour(&mut tern, 2, None).await;
+        // A file under its id comes to stand since, saying it was
+        // taken up.
+        fs::remove_file(&replies).expect("the file goes");
+        fs::create_dir_all(&replies).expect("its talks are there again");
+        let delivered = json!({"stage": "delivered", "at": "2026-11-15T12:00:01Z"});
+        fs::write(
+            replies.join(format!("{talk}.jsonl")),
+            format!("{delivered}\n"),
+        )
+        .expect("a line under its id");
+        let record = said_record(&mut tern.client, 3, &talk).await;
+        assert_eq!(
+            (record.get("talk"), record.get("taken_up")),
+            (None, None),
+            "served with no talk, and unmarked: {record}"
         );
     }
 
