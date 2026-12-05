@@ -700,6 +700,10 @@ async fn a_lane_s_own_record_is_whole_by_its_hold_s_wake() {
     let mut another = presence(ANOTHER, "OTHER1");
     another["cwd"] = json!("/world/trees/other");
     another["prompt"] = json!("what it was told");
+    // Its own hold's wake, so a reader keeping any lane's whole that
+    // says a wake at all is caught.
+    let theirs = crate::hold::wake(&dir.path().join("held"), "b0b0d1ce");
+    another["wake"] = json!(theirs.to_str().expect("a wake"));
     store.start_here(ANOTHER, another, true);
     let worker = dir.path().join("worker").join("socket");
     let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(4242)));
@@ -727,8 +731,8 @@ async fn a_lane_s_own_record_is_whole_by_its_hold_s_wake() {
             .iter()
             .find(|one| one["address"] == "OTHER1")
             .expect("another lane's");
-        let begun = jiff::Timestamp::from_millisecond(0x019a_e6f0_a000).expect("a time");
-        assert_eq!(another["since"], json!(begun.to_string()), "{another}");
+        let started = jiff::Timestamp::from_millisecond(0x019a_e6f0_a000).expect("a time");
+        assert_eq!(another["since"], json!(started.to_string()), "{another}");
         assert_eq!(
             another.pointer("/presence"),
             Some(&json!({"cwd": "/world/trees/other"})),
