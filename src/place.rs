@@ -1,6 +1,10 @@
 //! Where a node keeps things on its machine, by realm: its socket, its own
 //! folder, the harness mesh's folders, the harness's quests and machine
 //! queue, and what the machine is called.
+//!
+//! Long because every place here is read from the same few variables and
+//! system folders, and its tests, about a third of it, stand in for each
+//! machine's mix of them with the one set of stand-ins they share.
 
 use std::env;
 use std::ffi::OsString;
@@ -443,10 +447,16 @@ pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
 /// record names no realm, as a write cut short by a reset left one room's,
 /// so it is settled afresh. The record is written aside, synced and
 /// renamed into place under a lock, so no cut leaves it empty again and
-/// two first settles can't each take a realm of their own.
+/// two first settles can't each take a realm of their own. A realm
+/// settled already is only read, so a command that changes nothing writes
+/// nothing, and one run where the state is closed to writing still reads.
 pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
     use std::io::Write as _;
 
+    let marker = state.join("realm");
+    if !held_realm(&marker)?.is_empty() {
+        return joined_realm(state, realm);
+    }
     fs::create_dir_all(state)?;
     // A file of its own, since the rename replaces the record's.
     let settling = fs::OpenOptions::new()
@@ -455,7 +465,6 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
         .write(true)
         .open(state.join(".realm.lock"))?;
     settling.lock()?;
-    let marker = state.join("realm");
     match held_realm(&marker)?.as_str() {
         "" => {
             let staged = state.join(".realm.staged");
@@ -749,6 +758,24 @@ mod tests {
         assert!(
             settle_realm(dir.path(), "personal").is_err(),
             "a second realm is refused"
+        );
+    }
+
+    // Round 000055 (F4, F18): every command settles its realm, a read
+    // alone included, so one of a realm settled already writes nothing,
+    // as a machine's state a command may only read must allow.
+    #[test]
+    fn a_realm_settled_already_is_joined_with_nothing_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(dir.path().join("realm"), "work\n").expect("a realm is settled");
+        settle_realm(dir.path(), "work").expect("the settled realm is joined");
+        assert!(
+            settle_realm(dir.path(), "personal").is_err(),
+            "and another refused"
+        );
+        assert!(
+            !dir.path().join(".realm.lock").exists(),
+            "with no lock written for either"
         );
     }
 

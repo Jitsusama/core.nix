@@ -12,6 +12,7 @@ use super::super::tests::{alone_with, bare};
 mod groups;
 mod hold;
 mod lend;
+mod own;
 mod reads;
 use super::*;
 use crate::store::memory::Memory;
@@ -620,10 +621,14 @@ fn whole_for_its_own_alone(sessions: &[Value]) {
     fields.sort();
     assert_eq!(
         fields,
-        ["address", "cwd", "machine", "state", "title"],
+        ["address", "machine", "presence", "since", "state", "title"],
         "another lane's is who and where it is alone: {another}"
     );
-    assert_eq!(another["cwd"], "/world/trees/other", "and where it works");
+    assert_eq!(
+        another.pointer("/presence"),
+        Some(&json!({"cwd": "/world/trees/other"})),
+        "and where it works"
+    );
 }
 
 #[tokio::test]
