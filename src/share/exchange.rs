@@ -8861,6 +8861,53 @@ mod tests {
         );
     }
 
+    // 259FDF08's d2b0ef8a: a room given a quest to write could end it,
+    // its README taken whole, and this machine then swept its own
+    // scratch of the quest at the room's word, as it does for an end a
+    // person's machine says. An end that came by a worker's writing
+    // stops the share here and takes no scratch away, the log saying
+    // where it is kept.
+    #[test]
+    fn a_quest_a_worker_ended_keeps_this_machines_scratch() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let readme = shared_readme;
+        skiff.write("README.md", &readme("active"));
+        share(&skiff, QUEST);
+        let given = skiff.places.give_to_write("tern", QUEST);
+        given.expect("the quest given to write");
+        let scratch = skiff.places.scratch.join(QUEST);
+        let notes = scratch.join("notes/plan.md");
+        fs::create_dir_all(notes.parent().expect("a file has a folder")).expect("made");
+        fs::write(&notes, "notes\n").expect("written");
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(tern.read("README.md"), Some(readme("active")));
+        let before = crate::lines::said().len();
+
+        tern.write("README.md", &readme("concluded"));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("README.md"),
+            Some(readme("concluded")),
+            "the worker's end of the quest is taken, as its writing is"
+        );
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "and the quest is shared from here no longer"
+        );
+        assert!(notes.exists(), "but this machine's scratch of it is kept");
+        let kept = scratch.display().to_string();
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            said.iter()
+                .any(|line| line.contains("tern") && line.contains(&kept)),
+            "and the log says whose writing ended it and where the scratch is: {said:?}"
+        );
+    }
+
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
     // machine moved aside beside themselves, its own work, and takes the
     // rest away as concluding does.
