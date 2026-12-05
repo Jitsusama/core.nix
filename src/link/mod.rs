@@ -812,6 +812,33 @@ impl Homed {
             )
     }
 
+    /// Whether the other end has yet to say its machine, so that nothing
+    /// it says goes ahead of that word ([`next_unheard`]).
+    const fn unheard(&self) -> bool {
+        matches!(self.there, There::Unheard)
+    }
+
+    /// Whether what the other end says is weighed as a worker's word,
+    /// whatever its way in: it didn't make this machine and declared
+    /// itself a worker, where this machine declares itself one or its
+    /// node has yet to say what it declares; or it has yet to say its
+    /// machine, where this machine declares itself a worker. An end
+    /// that takes facts says its machine as the link opens, ahead of
+    /// anything it asks, so the machine a worker works for is refused
+    /// nothing for that; one that asks first is some other worker, or a
+    /// build no room links with.
+    ///
+    /// A lasting machine weighs a worker by its way in alone, so one
+    /// that costs money and is the person's own still asks of it.
+    const fn hears_a_worker(&self) -> bool {
+        !self.made
+            && matches!(
+                (self.here, self.there),
+                (Here::Asking | Here::Unsaid | Here::Worker, There::Worker)
+                    | (Here::Worker, There::Unheard)
+            )
+    }
+
     /// Marks that this end keeps its handover back, and says whether the
     /// log has yet to hear so.
     const fn keeps_back(&mut self) -> bool {
@@ -1159,7 +1186,7 @@ async fn run_paced(
     let carrying = async {
         loop {
             let step = tokio::select! {
-                frame = pull(&mut queued, &mut frames) => match frame {
+                frame = pull(&mut queued, &mut frames, end.homed.unheard()) => match frame {
                     Some(Ok(frame)) => end.hear(frame, &mut writing).await,
                     Some(Err(error)) => Err(error),
                     None => break Ok(Ending::Left),
@@ -1275,12 +1302,15 @@ async fn next<T>(asked: &mut Option<mpsc::UnboundedReceiver<T>>) -> Option<T> {
 const FRAMES_LOOKED_THROUGH: usize = 1024;
 
 /// The other end's next frame, from `queued` and what waits in `frames`,
-/// taken as [`next_waiting`] takes it. It is cancel safe, as `select!`
+/// taken as [`next_waiting`] takes it, or as [`next_unheard`] does
+/// while that end is `unheard`: it has yet to say its machine. It is
+/// cancel safe, as `select!`
 /// needs: nothing is taken from `frames` but in the wait for its next,
 /// and what is taken is kept in `queued` until it is pulled.
 async fn pull(
     queued: &mut VecDeque<io::Result<Frame>>,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
+    unheard: bool,
 ) -> Option<io::Result<Frame>> {
     if queued.is_empty() {
         queued.push_back(frames.recv().await?);
@@ -1291,7 +1321,32 @@ async fn pull(
     {
         queued.push_back(frame);
     }
-    next_waiting(queued)
+    if unheard {
+        next_unheard(queued)
+    } else {
+        next_waiting(queued)
+    }
+}
+
+/// The next of the frames `queued` by an end that has yet to say its
+/// machine: as [`next_waiting`] takes it, but that nothing goes ahead
+/// of facts. An end says its machine after its Have and before its
+/// sessions, and what that machine declares decides how all it says
+/// after is weighed ([`Homed::hears_a_worker`]). Its sessions and its
+/// words went ahead of those facts wherever they were read in one
+/// breath with them, so a lasting machine that linked a worker it
+/// never made was heard as a worker until they were taken: a session
+/// it relayed was dropped, and so would a steer be once asks go ahead
+/// of shares.
+fn next_unheard(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<Frame>> {
+    let unshared = queued
+        .iter()
+        .position(|frame| !matches!(frame, Ok(Frame::Share(_))));
+    let at = match unshared {
+        Some(at) if queued[at].as_ref().is_ok_and(jumps_shares) => at,
+        _ => 0,
+    };
+    queued.remove(at)
 }
 
 /// The next of the frames `queued`, in the order they came, but for two
@@ -2822,7 +2877,7 @@ impl<S: Store> End<S> {
             self.worker_wakes.pop_front();
         }
         let room = self
-            .worker
+            .hears_a_worker()
             .then(|| crate::wake::WORKER_WAKES.saturating_sub(self.worker_wakes.len()));
         let (woken, left) = crate::wake::wake_for(
             &park,
@@ -2834,7 +2889,7 @@ impl<S: Store> End<S> {
             room,
         );
         for session in woken {
-            if self.worker {
+            if self.hears_a_worker() {
                 self.worker_wakes.push_back(at);
             }
             said!("woke {session}, parked, for {id} from {}", self.other);
@@ -2919,12 +2974,7 @@ impl<S: Store> End<S> {
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let refused = if self.worker {
-            self.refused_of_worker(&frame).await
-        } else {
-            None
-        };
-        if let Some(refused) = refused {
+        if let Some(refused) = self.refused_as_a_worker(&frame).await {
             return self.take_refused(frame, refused, writing).await;
         }
         match frame {
@@ -2970,7 +3020,9 @@ impl<S: Store> End<S> {
             }
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
-            Frame::Start { ask, start } if self.worker => self.answer_gate(ask, &start),
+            Frame::Start { ask, start } if self.hears_a_worker() => {
+                self.answer_gate(ask, &start);
+            }
             Frame::Start { ask, start } => self.answer(ask, start),
             Frame::Steer {
                 ask,
@@ -3037,10 +3089,20 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Why the other end may not say `frame`, if its words are weighed
+    /// as a worker's ([`Self::hears_a_worker`]) and it may not.
+    async fn refused_as_a_worker(&mut self, frame: &Frame) -> Option<Refused> {
+        if self.hears_a_worker() {
+            self.refused_of_worker(frame).await
+        } else {
+            None
+        }
+    }
+
     /// Why a worker may not say `frame`, if it may not: it is asked and
     /// asks nothing back, and speaks only for its own sessions
-    /// ([`Connection::worker`]). Every frame is named, so one added later
-    /// is weighed here rather than let through.
+    /// ([`Self::hears_a_worker`]). Every frame is named, so one added
+    /// later is weighed here rather than let through.
     async fn refused_of_worker(&mut self, frame: &Frame) -> Option<Refused> {
         // Its own, as a reading is awaited below with this end lent out.
         let other = &self.other.clone();
@@ -4000,6 +4062,21 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
+    /// Whether the other end is asked and asks nothing back, and has
+    /// its words kept as a worker's: it is one by its way in
+    /// ([`Connection::worker`]), or both machines declare themselves
+    /// workers ([`Homed::hears_a_worker`]), as two rooms that link each
+    /// other do. A room let another room in as it lets in a peer, and
+    /// took of it all a peer may ask: a start, a steer, a run, an end,
+    /// a word that holds its sessions, a word said as any session's.
+    ///
+    /// Only what is taken goes by it. What this end tells the other,
+    /// and how it holds that end's sessions through a drop, still go by
+    /// the way in.
+    const fn hears_a_worker(&self) -> bool {
+        self.worker || self.homed.hears_a_worker()
+    }
+
     /// Whether this end holds an end the other says before carrying it
     /// out ([`Self::ending`]): a home node's end of a worker's link. A
     /// worker's own node, and a link between peers, carry each out as it
@@ -4524,8 +4601,8 @@ impl<S: Store> End<S> {
     fn stamped(&self, mut body: Value, held: Option<String>, started_by: Option<String>) -> Value {
         // A starter means something only for a hold, and a worker's node is
         // whoever runs on the machine lent, so its word is no book's.
-        let started_by =
-            started_by.filter(|by| held.is_some() && !self.worker && forage::is_address(by));
+        let started_by = started_by
+            .filter(|by| held.is_some() && !self.hears_a_worker() && forage::is_address(by));
         // The held id and the starter are the link's to say, never the
         // presence's.
         if let Some(fields) = body.as_object_mut() {
@@ -4692,8 +4769,9 @@ impl<S: Store> End<S> {
         // the reading and the judgment it settles. That narrows the time a
         // session can park unseen to the reading's own, which settling
         // makes again where presence moved; it doesn't close it.
-        let told = told_carries(self.worker.then(|| (self.store.clone(), self.here.clone()))).await;
-        let standing = if self.worker {
+        let judged = self.hears_a_worker();
+        let told = told_carries(judged.then(|| (self.store.clone(), self.here.clone()))).await;
+        let standing = if judged {
             let Some(standing) = self.settled_reading().await else {
                 self.reading_gave_up(&told);
                 return;
@@ -5959,7 +6037,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let answered = body.get("re").and_then(Value::as_str).map(str::to_owned);
-        if self.worker {
+        if self.hears_a_worker() {
             self.hear_message(id, &said_on_worker(body, &self.other))
                 .await;
         } else {
@@ -7556,7 +7634,7 @@ mod tests {
         let mut heard = Vec::new();
         for _ in 0..3 {
             heard.push(
-                pull(&mut queued, &mut frames)
+                pull(&mut queued, &mut frames, false)
                     .await
                     .expect("a frame")
                     .expect("read"),
@@ -7571,7 +7649,7 @@ mod tests {
         );
         sender.send(facts(4)).expect("sent");
         assert_eq!(
-            pull(&mut queued, &mut frames)
+            pull(&mut queued, &mut frames, false)
                 .await
                 .expect("a frame")
                 .expect("read"),
@@ -7634,7 +7712,7 @@ mod tests {
         let mut heard = Vec::new();
         for _ in 0..9 {
             heard.push(
-                pull(&mut queued, &mut frames)
+                pull(&mut queued, &mut frames, false)
                     .await
                     .expect("a frame")
                     .expect("read"),
@@ -7670,7 +7748,7 @@ mod tests {
         let mut heard = Vec::new();
         for _ in 0..3 {
             heard.push(
-                pull(&mut queued, &mut frames)
+                pull(&mut queued, &mut frames, false)
                     .await
                     .expect("a frame")
                     .expect("read"),
@@ -8005,7 +8083,7 @@ mod tests {
             .expect("sent");
         let mut queued = VecDeque::new();
         assert_eq!(
-            pull(&mut queued, &mut frames)
+            pull(&mut queued, &mut frames, false)
                 .await
                 .expect("a frame")
                 .expect("read"),
@@ -8018,7 +8096,7 @@ mod tests {
             "nothing said after where it broke is read, so nothing there goes ahead"
         );
         assert!(
-            pull(&mut queued, &mut frames)
+            pull(&mut queued, &mut frames, false)
                 .await
                 .expect("a frame")
                 .is_err(),
@@ -21744,6 +21822,166 @@ mod tests {
             told,
             "{}, told by the link before and with no place in this one, ended at kestrel",
             tides[most - 1]
+        );
+    }
+
+    /// What skiff answers each of `asks`, the asks numbered so that the
+    /// far end made, and what it said a run numbered 4 came to.
+    async fn answers_to(lines: &mut FarLines, asks: &[u64]) -> (BTreeMap<u64, Reply>, Option<Ran>) {
+        let mut answers = BTreeMap::new();
+        let mut ran = None;
+        tokio::time::timeout(PATIENCE, async {
+            while !asks.iter().all(|ask| answers.contains_key(ask)) || ran.is_none() {
+                let line = lines
+                    .next_line()
+                    .await
+                    .expect("the pipe reads")
+                    .expect("skiff answers");
+                match serde_json::from_str::<Frame>(&line).expect("a frame") {
+                    Frame::Started { ask, reply } => {
+                        answers.insert(ask, reply);
+                    }
+                    Frame::Ran { ask: 4, ran: said } => ran = Some(said),
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("skiff answers each ask");
+        (answers, ran)
+    }
+
+    /// What skiff answers the steer numbered 2.
+    async fn steer_answered(lines: &mut FarLines) -> Reply {
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                if let Frame::Started { ask: 2, reply } =
+                    serde_json::from_str::<Frame>(&line).expect("a frame")
+                {
+                    return reply;
+                }
+            }
+        })
+        .await
+        .expect("skiff answers the steer")
+    }
+
+    // Row 30 (259FDF08 1dd9a4c8): two rooms that link each other came in
+    // by no worker's way, so each took of the other all a peer may ask:
+    // a start, a steer, a run, an end, a word steering its sessions, and
+    // a word said as any session's. Each machine declares itself a
+    // worker, and that is weighed whatever the way in.
+    #[tokio::test(start_paused = true)]
+    async fn two_workers_ask_nothing_of_each_other_and_hear_each_other_as_workers() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = "QEST-20261013-4UHC5Q";
+        let said_by = |opening: Vec<Frame>, message: &str| {
+            let mut frames = opening;
+            frames.extend(a_workers_frames(quest, message).into_iter().skip(2));
+            frames
+        };
+        let refused = |does: &str| Err(format!("skiff {does} a worker"));
+
+        // skiff declares a cost, as a room does, and so does tern, which
+        // skiff's node let in as it lets in a peer.
+        let kept = dir.path().join("rooms");
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let message = recent(0, "SAK9FZ", 0);
+        let steers = recent(0, "SAK9FZ", 1);
+        let mut frames = said_by(tern_opening(Some(declares(true))), &message);
+        // Said ahead of its plain word, so it is weighed by the time
+        // that one is kept.
+        let hold = Frame::Message {
+            id: steers.clone(),
+            body: json!({"id": steers, "from": "SAK9FZ", "to": ["@WCJQSG"], "intent": "hold",
+                         "text": "wait"}),
+        };
+        frames.insert(frames.len() - 7, hold);
+        says(&mut far_writing, &frames).await;
+        let (answers, ran) = answers_to(&mut lines, &[1, 2, 3, 5, 6]).await;
+        assert_eq!(
+            answers,
+            BTreeMap::from([
+                (1, refused("starts nothing for")),
+                (2, refused("takes no steers from")),
+                (3, refused("updates nothing for")),
+                (5, refused("carries nothing for")),
+                (6, refused("ends nothing for")),
+            ]),
+            "a worker can't start, steer, update, carry or end anything on another worker, \
+             though it came in as a peer does"
+        );
+        assert_eq!(
+            ran,
+            Some(Ran::Failed("skiff runs nothing for a worker".to_owned())),
+            "nor run anything there"
+        );
+        until(&skiff, |store| {
+            store.message(&message).is_some()
+                && store.presences().iter().any(|p| p.session == "sak9fz")
+        })
+        .await;
+        let heard = skiff.message(&message).expect("its own session's message");
+        assert_eq!(
+            (heard["text"].as_str(), heard["worker"].as_str()),
+            (Some("[said on tern, a worker machine] done"), Some("tern")),
+            "what a worker's session says is kept as a worker's word by another worker"
+        );
+        assert!(
+            !skiff.presences().iter().any(|p| p.session == "walgit"),
+            "nor does it speak for a session of another machine's"
+        );
+        assert!(
+            skiff.message(&steers).is_none(),
+            "nor does its session hold skiff's sessions"
+        );
+
+        // An end that declares itself no worker is asked of as ever: its
+        // steer is answered by what carries steers, not refused.
+        let kept = dir.path().join("homed");
+        let homed = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&homed, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let lasting = said_by(tern_opening(Some(declares(false))), &recent(0, "SAK9FZ", 2));
+        // All it says up to its start, then its steer alone.
+        let start = lasting.len() - 6;
+        says(&mut far_writing, &lasting[..start]).await;
+        says(&mut far_writing, &lasting[start + 1..start + 2]).await;
+        assert_ne!(
+            steer_answered(&mut lines).await,
+            refused("takes no steers from"),
+            "the machine a worker works for steers its sessions"
+        );
+        // Its sessions came in one breath with what it declares, and
+        // none is weighed ahead of that word.
+        assert!(
+            homed.presences().iter().any(|p| p.session == "walgit"),
+            "and speaks for a session of another machine's, as a worker can't"
+        );
+
+        // A machine whose node has yet to say what it declares may be a
+        // worker, so it hears one that declared itself a worker as one.
+        let kept = dir.path().join("unanswered");
+        let unanswered = Starting {
+            sources: None,
+            ..steering(&kept)
+        };
+        let (mut lines, mut far_writing) = skiff_starting(unanswered, places_in(&kept));
+        let worker = said_by(tern_opening(Some(declares(true))), &recent(0, "SAK9FZ", 3));
+        says(&mut far_writing, &worker[..start]).await;
+        says(&mut far_writing, &worker[start + 1..start + 2]).await;
+        assert_eq!(
+            steer_answered(&mut lines).await,
+            refused("takes no steers from"),
+            "a machine yet to hear what it declares takes no steer from a worker"
         );
     }
 
