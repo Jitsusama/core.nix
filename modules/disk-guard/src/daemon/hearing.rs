@@ -409,6 +409,7 @@ impl Guard {
         {
             self.held_ended = true;
             self.collect = true;
+            self.alive_let_go();
         }
         self.holding = Some(now);
     }

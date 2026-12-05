@@ -48,13 +48,16 @@ impl Guard {
         }
     }
 
-    /// Ends every hold on what Nix called alive, as a root leaving is what
-    /// lets such a path die: the temporary and runtime roots a delete
-    /// meets are left out of it beforehand, so what Nix refuses a root
-    /// holds. How often each was refused still lengthens its next hold.
+    /// Sets every hold on what Nix called alive back to the first, from its
+    /// last refusal, as an indirect root whose target went or a process
+    /// that ended may be what kept it alive: only those two are heard, and
+    /// a link a build points elsewhere or a generation removed by hand go
+    /// unheard and wait the hold out. The first hold stays a floor, so
+    /// roots coming and going all day cost each path a look at most every
+    /// [`REVIVED_HOLD`], as before holds grew.
     pub(super) fn alive_let_go(&mut self) {
         for held in self.revived.values_mut() {
-            held.0 = f64::NEG_INFINITY;
+            held.1 = 0;
         }
     }
 

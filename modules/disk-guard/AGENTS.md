@@ -553,9 +553,12 @@ or launchd, and [`home.nix`][2] the account's.
   with each after to four hours, since each costs Nix its look for roots;
   then it's offered again in one batch after all the others, kept while
   any of it would be. A delete meeting four of them there holds those
-  four longer and leaves the listing offered. A root leaving ends every
-  hold, since that's what lets such a path die, so each goes once it
-  does. The
+  four longer and leaves the listing offered. An indirect root whose
+  target went, or a process holding the store ending, sets every hold
+  back to the first 15 minutes from its last refusal, since either may
+  be what kept it alive; the first hold stays a floor, as roots come and
+  go all day. A root re-pointed or removed another way isn't heard, and
+  its paths wait the hold out. The
   rest follows the last delete that took
   something, not a refusal after it, and a pass where Nix ran no delete
   judges nothing. A
