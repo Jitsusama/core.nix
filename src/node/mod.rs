@@ -17690,8 +17690,96 @@ mod tests {
     // said to be kept for a next link that a machine let go never
     // makes, and a machine made under its name within that time took
     // it up as its own. It goes with the machine now, and is said.
+    // The line the link's drop says first, that it is kept, isn't
+    // asked for (our second round, F51): it holds for no longer than
+    // the call that follows it.
     #[tokio::test]
     async fn what_waits_for_a_made_machine_goes_with_it_as_it_is_let_go() {
+        let (near_store, id) = tern_let_go_with_one_waiting(|_| ()).await;
+        assert!(
+            line_names("tern has left the realm, let go by this node", &id),
+            "what waited goes with the machine, and is said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            near_store.take_waited("tern", None).is_empty(),
+            "so none is left for a machine made under its name to take up"
+        );
+    }
+
+    // Our second round on #893 (F46): where a newer make of the name
+    // was booked while the old one's link stood, the old make's end
+    // says no leaving, and let what its dropped link kept stand too,
+    // for the newer machine's link to take up as its own. What the
+    // drop kept goes with the old make; what was kept before, by the
+    // name alone, may be the newer one's and stays.
+    #[tokio::test]
+    async fn what_an_old_makes_link_kept_goes_though_a_newer_make_stands() {
+        let earlier = "1-SAK9G3-1-1";
+        let (near_store, id) = tern_let_go_with_one_waiting(|shared| {
+            let body = json!({"id": earlier, "from": "SAK9G3", "to": ["@WCJQSG"], "text": "done"});
+            let came = tokio::time::Instant::now();
+            (shared.store).keep_waited("tern", vec![(came, earlier.to_owned(), body)]);
+            let mut newer = made_by("/nowhere/lend", "tern", a_day_out());
+            newer.place = "tern-elsewhere".to_owned();
+            shared.book_for(&newer);
+        })
+        .await;
+        let goes = "the tern that said them is let go by this node";
+        assert!(
+            line_names(goes, &id) && !line_names(goes, earlier),
+            "what the old make's link kept goes with it, and is said: {:?}",
+            crate::lines::said()
+        );
+        let kept = near_store.take_waited("tern", None).into_iter();
+        assert_eq!(
+            kept.map(|(_, id, _)| id).collect::<Vec<_>>(),
+            [earlier],
+            "and what was kept before stays, since it may be the newer make's"
+        );
+        assert_eq!(near_store.left_at("tern"), None, "which isn't held left");
+    }
+
+    // And F48: a machine that dies has no link to drop. Its link left
+    // of itself, keeping what waited, and its provider then says it
+    // is gone, so what was kept before its end goes with it too.
+    #[tokio::test]
+    async fn what_a_made_machines_links_left_goes_with_it_once_it_is_gone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let made = made_by("/nowhere/lend", "tern", a_day_out());
+        let (dial, keeping) = (shared.book_for(&made), shared.keeping(&made));
+        let id = "1-SAK9FZ-1-1";
+        let body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        let came = tokio::time::Instant::now();
+        (shared.store).keep_waited("tern", vec![(came, id.to_owned(), body)]);
+        let gone = async { Linked::Gone("mycelium-gone: tern no longer exists".to_owned()) };
+        let keeps = keep_made(dial, made, keeping, Arc::new(Notify::new()), gone);
+        Box::pin(tokio::time::timeout(PATIENCE, keeps))
+            .await
+            .expect("a machine gone is let go");
+        assert!(
+            line_names("tern has left the realm, let go by this node", id),
+            "what its links left goes with the machine, and is said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            shared.store.take_waited("tern", None).is_empty(),
+            "so none is left for a machine made under its name to take up"
+        );
+    }
+
+    /// Whether a line this thread's node said holds `words` and `id`.
+    fn line_names(words: &str, id: &str) -> bool {
+        let lines = crate::lines::said();
+        (lines.iter()).any(|line| line.contains(words) && line.contains(id))
+    }
+
+    /// Lets go a made worker, tern, whose link holds one message
+    /// waiting for its sender's presence, as nothing started on it,
+    /// once `first` has had its way with the node: the node's store
+    /// and the message's id.
+    async fn tern_let_go_with_one_waiting(first: impl FnOnce(&Shared<Memory>)) -> (Memory, String) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let far_socket = dir.path().join("tern").join("work.sock");
         fs::DirBuilder::new()
@@ -17742,10 +17830,6 @@ mod tests {
             .await
             .unwrap_or_else(|_| panic!("{what}"));
         };
-        let said = |words: &str, id: &str| {
-            let lines = crate::lines::said();
-            (lines.iter()).any(|line| line.contains(words) && line.contains(id))
-        };
 
         let at = jiff::Timestamp::now().to_string();
         let hub = json!({"session": "hub001", "addresses": ["WCJQSG"], "groups": [],
@@ -17760,29 +17844,17 @@ mod tests {
         let body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
         far_store.send_here(&id, body);
         comes("the message waits for its sender's presence", &|| {
-            said("as SAK9FZ", &format!("said {id}"))
+            line_names("as SAK9FZ", &format!("said {id}"))
         })
         .await;
 
+        first(&shared);
         unwanted.notify_one();
         tokio::time::timeout(PATIENCE, keeps)
             .await
             .expect("a machine nothing started on is let go")
             .expect("its keeping ends");
-        assert!(
-            said("this node keeps while it runs", &id),
-            "the link's drop kept what waited: {:?}",
-            crate::lines::said()
-        );
-        assert!(
-            said("tern has left the realm, let go by this node", &id),
-            "what waited goes with the machine, and is said: {:?}",
-            crate::lines::said()
-        );
-        assert!(
-            near_store.take_waited("tern", None).is_empty(),
-            "so none is left for a machine made under its name to take up"
-        );
+        (near_store, id)
     }
 
     #[tokio::test]

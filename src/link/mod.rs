@@ -13959,9 +13959,12 @@ mod tests {
         says(&mut far_writing, &said).await;
         until(&skiff, |store| store.message(&settled).is_some()).await;
 
-        // Neither end hangs up: the node drops the link where it is.
+        // Neither end hangs up: the node drops the link where it is,
+        // which the test says it did (our second round, F49), since a
+        // link that left of itself keeps by the same line.
         skiff_end.abort();
-        let _ = skiff_end.await;
+        let dropped = skiff_end.await;
+        assert!(dropped.is_err_and(|ended| ended.is_cancelled()));
         // Our round (F17): a node that stops drops its links the same
         // way, so the line says no more than holds then too.
         let line = said_holding("of its messages waiting for a presence").await;
@@ -13978,7 +13981,8 @@ mod tests {
         says(&mut far_writing, &opening("tern")).await;
         said_holding("takes up 1 of its messages").await;
         skiff_end.abort();
-        let _ = skiff_end.await;
+        let dropped = skiff_end.await;
+        assert!(dropped.is_err_and(|ended| ended.is_cancelled()));
         let kept = crate::lines::said();
         let kept = (kept.iter()).filter(|line| line.contains("this node keeps while it runs"));
         assert_eq!(kept.count(), 2, "kept again as the second link is dropped");
@@ -13992,7 +13996,8 @@ mod tests {
     // Our round on #893 (F20, F21): what the drop keeps is let go by
     // the machine's watch, a task. A link dropped as its runtime ends
     // is dropped within it, so what waits is kept and said and nothing
-    // panics, though the watch ends with the runtime. One dropped off
+    // panics, which its task's end says (our second round, F50),
+    // though the watch ends with the runtime. One dropped off
     // any runtime kept what waited too, and said it was kept for its
     // time, with no watch to let it go: it keeps nothing there now.
     #[test]
@@ -14014,15 +14019,22 @@ mod tests {
         // Dropped with its runtime, as a node that stops drops it.
         let skiff = Memory::default();
         let ending = runtime();
-        let far = ending.block_on(async {
-            let (_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        let (end, far) = ending.block_on(async {
+            let (end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
             says(&mut far_writing, &opening("tern")).await;
             says(&mut far_writing, &[message(&with)]).await;
             said_holding(&format!("said {with} as SAK9FZ")).await;
-            (far_reading, far_writing)
+            (end, (far_reading, far_writing))
         });
         drop(ending);
         drop(far);
+        let ended = runtime().block_on(end);
+        assert!(
+            ended
+                .as_ref()
+                .is_err_and(tokio::task::JoinError::is_cancelled),
+            "the link was dropped with its runtime, and its drop didn't panic: {ended:?}"
+        );
         assert_eq!(
             skiff.take_waited("tern", None).len(),
             1,
@@ -14087,7 +14099,8 @@ mod tests {
         let came = tokio::time::Instant::now();
         tokio::time::sleep(Duration::from_secs(30)).await;
         skiff_end.abort();
-        let _ = skiff_end.await;
+        let dropped = skiff_end.await;
+        assert!(dropped.is_err_and(|ended| ended.is_cancelled()));
 
         let let_go = || {
             let said = crate::lines::said().into_iter();
