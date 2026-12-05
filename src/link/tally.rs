@@ -5,6 +5,9 @@
 //! and as it ends, and `mycelium health` says it for each link up and
 //! summed over them.
 //!
+//! Long because its tests, half of it, each say a link's frames and
+//! read the tally they leave.
+//!
 //! The kind alone left two things unsaid. A machine that sits between
 //! others sends on what they wrote, so a measured hour read 264 MB of
 //! shares from one machine and didn't say how much of it that machine
@@ -27,20 +30,22 @@
 //! only of files no worker sent and this machine never changed.
 //!
 //! Nor did that say what a machine linked with two workers sends one
-//! of them for the other, which crosses that machine's own connection
-//! twice and is what a link between the workers themselves would take
-//! off it. So a link whose far end is a worker also counts what it
-//! sends that another worker wrote: a session living on another
-//! worker and what moves of it, a message said on one, and a file
-//! whose version holds a change of one. The first two are exact. A
-//! file is counted whoever wrote it last, so one a worker changed
-//! once and this machine has rewritten since still counts; and one a
-//! worker left for a gate, which this machine enters under its own
-//! name, never does. A machine counts as a worker while this
-//! machine's node last heard it was one.
+//! for the other, which a link between the two would take off it. So
+//! a link to a worker also counts what it sends that another worker
+//! wrote: a session living on one and what moves of it, a message
+//! said on one, and a file whose version holds a change of one.
 //!
-//! Long because its tests, over half of it, each say a link's frames
-//! and read the tally they leave.
+//! That figure is a rough one, and errs both ways. Sessions and
+//! messages are counted as the records say they went. A file counts
+//! whoever wrote it last, so one a worker changed once counts each
+//! time it goes to another worker, this machine's own rewrites of it
+//! too; and one a worker left for a gate, entered under this
+//! machine's name, never counts. And which machines are workers is
+//! what this node has heard since it started, kept in memory alone:
+//! what goes to one worker before another has linked, as after every
+//! restart, isn't counted, and a worker let go stays one until the
+//! node next starts. Machines made for the person link as peers, so
+//! nothing sent one of them for another is counted here at all.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -154,6 +159,12 @@ pub struct Tally {
     /// any, and a tally kept before this was counted says none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub between: BTreeMap<String, Count>,
+    /// Whether the far end is a worker of this machine's, so `between`
+    /// was counted: where it is, none there means none went. A link
+    /// to a peer leaves it out, as does a tally kept before this was
+    /// counted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub worker: bool,
     /// How much of the shares went on each quest, for the
     /// [`QUESTS_NAMED`] most was shared of: every share's line that
     /// names one quest, a file's bytes and what is said of them alike.
@@ -176,6 +187,7 @@ impl Tally {
             kinds: BTreeMap::new(),
             passed: BTreeMap::new(),
             between: BTreeMap::new(),
+            worker: false,
             quests: BTreeMap::new(),
             others: Count {
                 frames: 0,
@@ -204,6 +216,7 @@ impl Tally {
         for (kind, count) in &other.between {
             add(&mut self.between, kind, *count);
         }
+        self.worker |= other.worker;
         for (quest, shared) in &other.quests {
             let summed = self.quests.entry(quest.clone()).or_default();
             *summed = summed.and(*shared);
@@ -265,6 +278,7 @@ impl<W> Counted<W> {
         machine: &str,
         is_worker: impl Fn(&str) -> bool + Send + Sync + 'static,
     ) {
+        self.tally.worker = true;
         self.worker = Some(Worker {
             name: machine.to_owned(),
             is_worker: Box::new(is_worker),
@@ -408,6 +422,10 @@ impl<W> Counted<W> {
     /// What a worker is sent of its own, a file it changed or a word
     /// it said, counts as none of these, and a link to a peer counts
     /// nothing.
+    ///
+    /// Each is taken at the record's own word, as what is passed on
+    /// is, and by which machines this node has heard are workers: it
+    /// says where bytes went, and proves nothing of who wrote them.
     fn goes_between_workers(&mut self, frame: &Frame) -> bool {
         let Some(far) = &self.worker else {
             return false;

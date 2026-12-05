@@ -7,6 +7,9 @@
 //! this machine only passed on, how much went from one worker to
 //! another and the quests most of it was shared of, and all of them
 //! together, and, while this machine's node refuses its kit, why.
+//!
+//! Long because its tests, two thirds of it, each say a realm's links
+//! and what they kept, and read the line whole.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -73,14 +76,19 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// on is the least that was: a file a worker sent home is said as this
 /// machine's own from then on, whoever writes it after, since this
 /// machine puts a change of its own in the version of each. A link to
-/// a worker says as `betweenWorkers`, where there is any, what of its
-/// `sent` another worker wrote: the sessions living on one, the
+/// a worker says as `betweenWorkers` what of its `sent` another worker
+/// wrote, none where none did: the sessions living on one, the
 /// messages said on one, and each file one ever changed, whoever wrote
-/// it last. That is what a link between the workers themselves would
-/// take off this machine, counted apart from `passedOn`. And a link
-/// still run by a build from before any of these was counted leaves
-/// it out until it is dialled again, so the sums are short by what it
-/// sent.
+/// it last. That is about what a link between the workers themselves
+/// would take off this machine, counted apart from `passedOn`, and it
+/// errs both ways: a file a worker once changed counts each time it
+/// goes to another, this machine's own rewrites of it too, one a
+/// worker left for a gate never does, and nothing counts that went
+/// before this node heard the other machine was a worker, as after
+/// it restarts. A link to a peer leaves it out, machines made for the
+/// person among them. And a link still run by a build from before any
+/// of these was counted leaves it out until it is dialled again, so
+/// the sums are short by what it sent.
 #[must_use]
 pub fn line<Ended, Refused, Linked, Tallied>(
     read: &Read<'_>,
@@ -203,7 +211,7 @@ fn sent(tally: &Tally, since: Option<i64>) -> Value {
         sent["passedOn"] =
             json!({"frames": passed.frames, "bytes": passed.bytes, "kinds": tally.passed});
     }
-    if !tally.between.is_empty() {
+    if tally.worker || !tally.between.is_empty() {
         let between = tally::whole(&tally.between);
         sent["betweenWorkers"] =
             json!({"frames": between.frames, "bytes": between.bytes, "kinds": tally.between});
