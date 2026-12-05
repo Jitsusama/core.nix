@@ -6714,13 +6714,13 @@ earlier look found: never answered as a store that holds none, nor
 with what it held before. Why it can't goes to the node's log alone.
 
 What an asker costs the node is bounded as its answer is. The store
-is looked at off the node's thread, by two looks at once for these
-asks; one that finds both under way is answered with what the look
-before found. The node's log says which hold read the index, or
-which quest's record, never what either held: a line once a minute,
-and of one hold at most sixty-four lines a minute, the next saying
-only that it read more, since whoever asks picks the quest a line
-names.
+is looked at off the node's thread, and two of these asks at once
+wait on a look, neither longer than five seconds; one that finds two
+waiting is answered with what the look before found. The node's log
+says which hold read the index, or which quest's record, never what
+either held: a line once a minute, and of one hold at most sixty-four
+lines a minute, the next saying only that it read more, since whoever
+asks picks the quest a line names.
 
 `{"Wanted": {}}`, a connection's first and only ask, reads what this
 machine's cells want of outside sources, as a room's reader asks it
@@ -8754,42 +8754,76 @@ a token is no quest and no document. The front
 matter and the heading are looked for in the README's first 1 MiB; a
 README is read again only once its length or time changes. A heading
 is a line opening with `#` and a space, after at most three spaces,
-so a comment in a fenced block, which is the README's body, is none.
-A record is heard when the newest of its documents last changed, and
-never later than now.
+so a comment in a fenced block, which is the README's body, is none:
+a fence closes only on a line of its own letter, at least as long,
+with nothing after it. A mark of byte order opening the file is none
+of its words. A line that is no text ends what is read of a README,
+as its end does; a read that fails part way says nothing of it, and
+stops the look as a store that can't be read does. A record is heard
+when the newest of the documents it names last changed. One dated
+ahead of the node's clock, read once the quest's documents were
+measured, isn't counted until the clock reaches it, so a record
+stands still from look to look; a quest whose every document is
+dated ahead is heard at 0 until then.
 
 Whoever writes the store decides how much there is to walk, so what
 a look costs is bounded too. The node holds the first 16,384 quests
-by id, walking no more than 65,536 entries of the store, and says in
-its log, once while it stays so, how many quests a store holds past
-them and whether it holds more entries than it walked. Of one quest's
-documents' folders it walks 4,096 entries: a quest past that names
-its README and journey alone and says `more` as 4,096, since which
-are first by name can't be known without walking them all. The whole
-index names 65,536 documents, the first by their quests' ids, and a
-quest past them names fewer or none and counts the rest in `more`.
-One look reads 64 MiB of READMEs: one changed past that says what
-was last read of it, and one never read is in no list, until the next
-look.
+by id, walking no more than 65,536 entries of the store, in the
+order its file system lists them: a quest the walk didn't reach is
+in no list, and watchers are told one went that was in the list
+before. Of one quest's documents' folders it walks 4,096 entries: a
+quest past that names its README and journey alone and says `more`
+as 4,096, since which are first by name can't be known without
+walking them all.
+Across every quest's folders one look walks 262,144, the first by
+their quests' ids, and a quest past them names its README and
+journey alone and says `more` as the entries the look had left for
+it, one at least. Every entry counts but a folder's own `.` and `..`,
+whatever it is named, and only one that may name a document is
+measured. The whole index names 65,536 documents, the first by their
+quests' ids, and a quest past them names fewer or none and counts
+the rest in `more`. One look reads 64 MiB of READMEs, charging each
+it read and reading none further than it measured: one changed past
+that says what was last read of it, and one never read is in no
+list, until a later look. The node's log
+says, once while it stays so, whether a store holds more entries
+than were walked, how many quests it holds past those held, how many
+a look left unread, and how many it left unwalked.
+
+A documents' folder that opens and can't be listed is passed over as
+one that isn't there, so one quest's folder stops no look at the
+rest. Anything else that fails on one quest says nothing of what the
+store holds and stops the look, the log naming the quest. The
+store's own path is the node's to say and is followed as any path
+the node is given, and a file with two names is the file itself:
+whoever can make a link to one in the store can read what it names.
 
 The store is looked at only as it is asked for: before a get or a
 list of the kind takes its turn, where it wasn't looked at within the
-second before, so a reader is answered from the store as it stood
-within that second; as a watch of the kind begins, or once the look
-before it is a second old; and every five seconds while any watch of
-it stands. A watch's first answer is what
-the node last held, which is nothing on a node not asked before, and
-what the look then finds follows as a change. A node nobody asks
-reads no quest. Each look measures every quest's README and
+second before, so a reader whose look ends within its wait is
+answered from the store as it stood within that second; as a watch
+of the kind begins, or once the look before it is a second old; and
+every five seconds while any watch of it stands. A watch's first
+answer is what the node last held, which is nothing on a node not
+asked before, and what the look then finds follows as a change. A
+node nobody asks reads no quest. Each look measures every quest's README and
 documents and reads only the READMEs that changed, on a thread of its
-own. One look is made at a time, and a reader asking while the store
-is being looked at is answered with what the look before it found,
-so no reader waits on a slow store; only the first look at a store,
-before which there is nothing to answer with, is waited for, and no
-longer than five seconds. A store that is there and can't be read,
-as one whose disk fails, leaves the index as it stood and is said in
-the log once while it stays so: only a store that isn't there holds
-no quest.
+own, so nothing that asks is held to how long the store takes. One
+look is made at a time. The reader whose ask begins one waits on it
+no longer than five seconds from when it began, as does one that
+finds the first look at a store under way, before which there is
+nothing to answer with; any other reader asking while the store is
+being looked at is answered with what the look before it found. A
+look under way past those five seconds goes on, the log saying so
+once while looks stay so slow, and what it finds is held when it
+ends; the reader that waited them out is answered as the others
+are, with what the look before it found, which is nothing where
+there was none. A look under way a minute is a store that stopped
+answering: until it ends, what is held reads as a store that can't
+be read. A look that stops short is one too, and the next is made.
+A store that is there and can't be read, as one whose disk
+fails, leaves the index as it stood and is said in the log once
+while it stays so: only a store that isn't there holds no quest.
 
 The kind is the node's own socket's. The worker socket lists it to
 nobody as a kind, and answers a session that reads the realm by an
