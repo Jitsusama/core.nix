@@ -7327,7 +7327,7 @@ impl<S: Store> End<S> {
         }
         let (lacking, quests) = self
             .exchange
-            .as_ref()
+            .as_mut()
             .map_or((0, Vec::new()), Exchange::waiting_on);
         if self.handover.skipped_shares.load(Ordering::Relaxed) {
             said!(
