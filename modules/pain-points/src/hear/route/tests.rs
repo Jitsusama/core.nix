@@ -524,7 +524,7 @@ fn a_routes_file_still_naming_cells_only_told_of_is_read_and_sends() {
         "never":["VOID01"],"told":["abc123"]}"#;
     let read = serde_json::from_str::<Routes>(named);
     assert!(
-        read.as_ref().is_ok_and(|routes| routes.sends()),
+        read.as_ref().is_ok_and(Routes::sends),
         "a routes file naming `told` was refused, or sends nothing: {read:?}"
     );
     assert_eq!(
