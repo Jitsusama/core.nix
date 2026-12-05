@@ -170,6 +170,9 @@ struct Counted {
     parsed: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
     refusing: std::sync::atomic::AtomicBool,
+    /// Whether the next presence read is refused by permission, as a
+    /// file this account may not open is.
+    refusing_shut: std::sync::atomic::AtomicBool,
     /// Whether the next listing of the presence folder is refused, as for
     /// a while.
     refusing_listing: std::sync::atomic::AtomicBool,
@@ -412,15 +415,21 @@ impl Folders {
                 seen.insert(name, same);
                 continue;
             }
-            // As a test asks, the next read refused for a while.
+            // As a test asks, the next read refused: for a while, or by
+            // permission.
             #[cfg(test)]
-            let refused = self.counted.refusing.swap(false, Ordering::AcqRel);
-            #[cfg(not(test))]
-            let refused = false;
-            let read = if refused {
-                Err(io::Error::from(io::ErrorKind::Interrupted))
+            let refused = if self.counted.refusing.swap(false, Ordering::AcqRel) {
+                Some(io::ErrorKind::Interrupted)
+            } else if self.counted.refusing_shut.swap(false, Ordering::AcqRel) {
+                Some(io::ErrorKind::PermissionDenied)
             } else {
-                folder.read(&name)
+                None
+            };
+            #[cfg(not(test))]
+            let refused: Option<io::ErrorKind> = None;
+            let read = match refused {
+                Some(kind) => Err(io::Error::from(kind)),
+                None => folder.read(&name),
             };
             let Some(mut read) = kept_from(stamp, read) else {
                 // Gone since it was stamped, or refused for a while.
@@ -3091,6 +3100,67 @@ mod tests {
         let read = store.reading();
         assert_eq!(holds(&read).len(), 4, "the next opens it again");
         assert!(read.whole, "and is whole");
+    }
+
+    #[tokio::test]
+    async fn a_presence_this_account_may_not_open_is_read_as_none_until_it_changes() {
+        // Proves a presence refused by permission, which only a change to
+        // its file mends, is kept as no presence until its stamp moves
+        // rather than tried at every reading, and said once by its file:
+        // the readings that leave it out are whole, so one file the node
+        // may not open never has a reader take every session as untold.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let holds = |reading: &Reading| -> Vec<String> {
+            let mut sessions: Vec<String> = reading
+                .presences
+                .iter()
+                .map(|one| one.session.clone())
+                .collect();
+            sessions.sort();
+            sessions
+        };
+        let put = |session: &str| {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        };
+        let said_of = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains("s-shut.json"))
+                .count()
+        };
+        put("s-near");
+        assert_eq!(holds(&store.reading()), ["s-near"], "read while it opens");
+        // The one file new since then is the one refused.
+        put("s-shut");
+        store.counted.refusing_shut.store(true, Ordering::Release);
+        let read = store.reading();
+        assert_eq!(holds(&read), ["s-near"], "the presence refused is left out");
+        assert!(read.whole, "of a reading that is whole");
+        assert_eq!(said_of(), 1, "its file is said: {:?}", crate::lines::said());
+        // Another presence moves the folder's generation, so the next
+        // reading looks at every file again.
+        put("s-third");
+        let read = store.reading();
+        assert_eq!(
+            holds(&read),
+            ["s-near", "s-third"],
+            "its file as it was, it isn't opened again"
+        );
+        assert!(read.whole, "the reading whole still");
+        assert_eq!(said_of(), 1, "and it is said once");
+        let again = json!({"session": "s-shut", "title": "again"});
+        store
+            .put_presence("s-shut", "tern", &again)
+            .expect("written again");
+        let read = store.reading();
+        assert_eq!(
+            holds(&read),
+            ["s-near", "s-shut", "s-third"],
+            "its file changed, it is read again"
+        );
     }
 
     #[tokio::test]
