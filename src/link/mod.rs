@@ -8334,10 +8334,16 @@ fn speaks_for(body: &Value, worker: &str) -> bool {
 /// Its text opens with where it was said, and `worker` names the machine.
 ///
 /// Whatever it says of where it was heard ([`HEARD_FROM`]) is struck:
-/// kept as a worker's word, it is known to have come over a link.
+/// kept as a worker's word, it is known to have come over a link. An
+/// `omni` said as null is struck too, as the worker's own node sends
+/// none where its session said one so ([`mesh::omni`]), so what a
+/// reader finds under the name doesn't hang on which node wrote it.
 fn said_on_worker(body: Value, worker: &str) -> Value {
     let mut body = unmarked(body);
     if let Some(said) = body.as_object_mut() {
+        if said.get("omni").is_some_and(Value::is_null) {
+            said.remove("omni");
+        }
         if let Some(Value::String(text)) = said.get_mut("text") {
             *text = format!("[said on {worker}, a worker machine] {text}");
         }
