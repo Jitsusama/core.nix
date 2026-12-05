@@ -722,7 +722,7 @@ fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
         .iter()
         .position(|frame| !matches!(frame, Ok(Frame::Share(_) | Frame::Machine(_))));
     let at = match unshared {
-        Some(at) if heard_ahead(queued, at) => at,
+        Some(at) if queued[at].as_ref().is_ok_and(heard_ahead) => at,
         _ => 0,
     };
     let next = queued.remove(at)?;
@@ -752,37 +752,37 @@ fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
     Some(next)
 }
 
-/// Whether the frame at `at` of `queued`, the first that is neither a
-/// share nor facts, is heard ahead of the shares and facts before it:
-/// whatever reads nothing a share brings. Every frame is named, so one
-/// added later is weighed here.
+/// Whether `frame`, the first waiting that is neither a share nor
+/// facts, is heard ahead of the shares and facts before it: whatever
+/// reads nothing a share brings. Every frame is named, so one added
+/// later is weighed here.
 ///
 /// What the other end says of its sessions and its answers go ahead
-/// ([`jumps_shares`]), and so does what it asks, but for a start and a
-/// carry. Until 5 December 2026 every ask kept its place, so a steer
-/// the person typed to a session on a machine taking a quest's scratch
-/// waited behind every share said before it. The other end sends its
-/// asks by the same rule ([`outbox`]): a steer, an end, an update or a
-/// take, a lend and what a machine hands another, and what stops a run
-/// or a lend find nothing in a share, nor do the talks it follows and
-/// the carries it tells of.
-///
-/// A run naming a quest reads one thing: this end takes the quest only
-/// for a machine it has heard holds it. So it waits while a word of
-/// what the other end holds of its quest is among the shares before
-/// it, with no file of that quest before that word, as the other end
-/// has it wait there ([`outbox::first_held`]), and goes ahead once
-/// that word is heard.
+/// ([`jumps_shares`]), and so does what it asks, but for a start, a
+/// carry and a run. Until 5 December 2026 every ask kept its place, so
+/// a steer the person typed to a session on a machine taking a quest's
+/// scratch waited behind every share said before it. A steer, an end,
+/// an update or a take, a lend and what a machine hands another, and
+/// what stops a run or a lend find nothing in a share, nor do the
+/// talks the other end follows and the carries it tells of.
 ///
 /// A start keeps its place, since a carried session's start must find
 /// the shares said before it written, and a carry, which hands a quest
-/// on as this end then holds it; so does a handover, said once its
-/// shares are, the word of what the other end has, and a frame that
-/// couldn't be read, so a link ends where it broke.
-fn heard_ahead(queued: &VecDeque<io::Result<Frame>>, at: usize) -> bool {
-    let Some(Ok(frame)) = queued.get(at) else {
-        return false;
-    };
+/// on as this end then holds it. A run does too, whether it names a
+/// quest or not: the node judges it by the ledger of its quest and of
+/// each quest whose sessions hold the tree it runs in, and a share of
+/// any kind may write those, the word of what the other end holds, its
+/// ask for a file, and the first file written of a record kept aside.
+/// The end that sends lets a run pass a file ([`outbox`]), since
+/// holding it there would send the file's bytes ahead of their pace;
+/// waiting for a share already here costs none. So does a handover,
+/// said once its shares are, the word of what the other end has, a
+/// second hello, and a frame that couldn't be read, so a link ends
+/// where it broke.
+///
+/// What keeps its place holds what was said after it, so a steer said
+/// after a run or a start still waits for the shares before that one.
+const fn heard_ahead(frame: &Frame) -> bool {
     match frame {
         Frame::Message { .. }
         | Frame::Presence { .. }
@@ -803,16 +803,13 @@ fn heard_ahead(queued: &VecDeque<io::Result<Frame>>, at: usize) -> bool {
         | Frame::Hands(_)
         | Frame::Follow { .. }
         | Frame::Carries { .. } => true,
-        Frame::Run { run, .. } => run.quest.as_deref().is_none_or(|quest| {
-            let before = queued.range(..at).filter_map(|said| said.as_ref().ok());
-            outbox::first_held(before, quest).is_none()
-        }),
         Frame::Hello(_)
         | Frame::Have { .. }
         | Frame::Share(_)
         | Frame::Machine(_)
         | Frame::Start { .. }
         | Frame::Carry { .. }
+        | Frame::Run { .. }
         | Frame::HandedOver => false,
     }
 }

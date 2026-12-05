@@ -604,9 +604,7 @@ const fn asks(frame: &Frame) -> bool {
 /// asks for a quest's file only once it has heard this end holds the
 /// quest, so a file of it waiting first shows that heard already, and
 /// no file's bytes are ever among what a run sends ahead to reach it.
-/// The end that hears a run asks the same of the shares it has still
-/// to take ([`super::heard_ahead`]).
-pub(super) fn first_held<'a>(said: impl Iterator<Item = &'a Frame>, quest: &str) -> Option<usize> {
+fn first_held<'a>(said: impl Iterator<Item = &'a Frame>, quest: &str) -> Option<usize> {
     use crate::share::exchange::Say;
     for (at, frame) in said.enumerate() {
         let Frame::Share(say) = frame else { continue };
