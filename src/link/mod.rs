@@ -23451,7 +23451,9 @@ mod tests {
     // session would never hold again switched the asking off for its
     // link (the re-read on this change, F8 and F15). Each reading here
     // is whole, so nothing but the replies fills what is kept (the
-    // round after, F17 to F20).
+    // round after, F17 to F20). Sixty-four are kept and the one kept
+    // longest goes for a sixty-fifth, which the case passed without
+    // (the last re-read, F21, F23 and F26).
     #[tokio::test]
     async fn a_dropped_reply_is_asked_for_again_past_a_flood_of_talks() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -23483,9 +23485,11 @@ mod tests {
         said.push(present_as(id, &["KEPT01"]));
         said.extend(flood.iter().map(|address| reply(address)));
         said.push(reply("KEPT01"));
-        // Its session said again, by a name more, marks that all
-        // before it was taken.
-        said.push(present_as(id, &["KEPT01", "KEPT02"]));
+        // Its session said again, by another name, marks that all
+        // before it was taken. It lists the first no more, so that
+        // name isn't its own again by osprey's session ending alone,
+        // ahead of the two it lists with it after.
+        said.push(present_as(id, &["KEPT02"]));
         says(&mut far_writing, &said).await;
         until(&skiff, |store| {
             store.presences().iter().any(|one| {
@@ -23505,11 +23509,15 @@ mod tests {
 
         // Osprey's ends and tern's lists the name again: the talk is
         // tern's own, and is asked for though sixty-four were dropped
-        // in before it.
+        // in before it. Of those it lists the first two as well, by
+        // the one presence, so one reading makes all three its own:
+        // the one kept longest went for the sixty-fifth, the next is
+        // kept.
         skiff
             .remove_presence("kept-osprey", "osprey")
             .expect("osprey's session let go");
-        says(&mut far_writing, &[present_as(id, &["KEPT01"])]).await;
+        let listed = present_as(id, &["KEPT01", "FLOOD00", "FLOOD01"]);
+        says(&mut far_writing, &[listed]).await;
         let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
         let heard = heard_until(&mut lines, again).await;
         let Some(Frame::Follow { talks }) = heard.last() else {
@@ -23519,7 +23527,11 @@ mod tests {
             .iter()
             .map(|talk| (talk.address.as_str(), talk.has))
             .collect();
-        assert_eq!(told, [("KEPT01", 0)], "only the talk that is its own");
+        assert_eq!(
+            told,
+            [("FLOOD01", 0), ("KEPT01", 0)],
+            "its own talks of the sixty-four kept last, the one kept longest let go"
+        );
         says(&mut far_writing, &[reply("KEPT01")]).await;
         until_file(&talk, "{\"a\":1}\n").await;
     }
@@ -23529,22 +23541,31 @@ mod tests {
     // none is told as its link opens, and a reply is dropped. Neither
     // may outlast the reading. The talks were told by the link's own
     // list, empty as it opens, and never again (the re-read on this
-    // change, F14, and the round after, F17 to F20).
+    // change, F14, and the round after, F17 to F20). More of its own
+    // are open here than a link keeps, and each is told (the last
+    // re-read, F24).
     #[tokio::test]
     async fn a_short_reading_keeps_a_workers_talks_from_it_only_until_a_whole_one() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let inboxes = dir.path().join("inboxes");
-        for address in ["SAK9FZ", "BOTH01"] {
+        let many: Vec<String> = (0..64).map(|n| format!("OWN{n:03}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        for address in many.iter().chain(&["SAK9FZ", "BOTH01"]) {
             steer::open_talk(&inboxes, address, "t1").expect("its talk opened");
         }
         let skiff = Memory::default();
-        // Tern's session as an earlier link left it, beside one of
-        // osprey's that answers to a name it lists and can't be read
-        // for a while: by what is read, both talks look tern's own.
-        let id = "0199c0de-7204-733d-811e-00000a1b2c5a";
+        // Tern's sessions as an earlier link left them, beside one of
+        // osprey's that answers to a name one lists and can't be read
+        // for a while: by what is read, every talk looks tern's own.
+        let (id, other) = (
+            "0199c0de-7204-733d-811e-00000a1b2c5a",
+            "0199c0de-7204-733d-811e-00000a1b2c5b",
+        );
         let terns = json!({"session": id, "addresses": ["SAK9FZ", "BOTH01"]});
+        let others = json!({"session": other, "addresses": many});
         let ospreys = json!({"session": "ospr01", "addresses": ["BOTH01"]});
         skiff.put_presence(id, "tern", &terns).expect("kept");
+        skiff.put_presence(other, "tern", &others).expect("kept");
         store::out_of_reach(&skiff, "tern", 1, None);
         skiff
             .put_presence("ospr01", "osprey", &ospreys)
@@ -23569,25 +23590,28 @@ mod tests {
             })
         };
         let mut said = opening("tern").to_vec();
+        said.push(present_as(other, &many));
         said.push(present_as(id, &["SAK9FZ", "BOTH01", "MARK01"]));
         says(&mut far_writing, &said).await;
         taken(3).await;
 
         // Osprey's reads again. The first tern hears of any talk is
-        // of the one no session elsewhere answers to.
+        // of those no session elsewhere answers to, each of them.
         skiff.refuse_presences(&[]);
         let told = |heard: Vec<Frame>| match heard.last() {
-            Some(Frame::Follow { talks }) => talks
-                .iter()
-                .map(|talk| (talk.address.clone(), talk.has))
-                .collect::<Vec<_>>(),
+            Some(Frame::Follow { talks }) => {
+                let told = talks.iter().map(|talk| (talk.address.clone(), talk.has));
+                told.collect::<BTreeSet<_>>()
+            }
             _ => panic!("no talk was told: {heard:?}"),
         };
         let follow = |frame: &Frame| matches!(frame, Frame::Follow { .. });
         assert_eq!(
             told(heard_until(&mut lines, follow).await),
-            [("SAK9FZ".to_owned(), 0)],
-            "its own talk, told once a whole reading judged it, and no other before"
+            (many.iter().chain(&["SAK9FZ"]))
+                .map(|address| ((*address).to_owned(), 0))
+                .collect(),
+            "each talk of its own, told once a whole reading judged it, and no other before"
         );
 
         // By a reading short again a reply in that talk is dropped,
@@ -23611,7 +23635,7 @@ mod tests {
         skiff.refuse_presences(&[]);
         assert_eq!(
             told(heard_until(&mut lines, follow).await),
-            [("SAK9FZ".to_owned(), 0)],
+            [("SAK9FZ".to_owned(), 0)].into(),
             "the talk a reply was dropped in, asked for from where this end's copy ends"
         );
         says(&mut far_writing, &[reply]).await;
