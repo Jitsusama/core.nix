@@ -7967,10 +7967,12 @@ that count, an hour at most, and prints nothing where none did, so a
 cell that wants to know as something moves asks once in place of again
 and again. The node keeps the wait: it proves who asks once, as the
 wait begins, and from then on reads by that session's own records, so
-a cell that takes the address later is told nothing through it.
+a cell that takes the address later is told nothing through it; the
+person's wait follows the address, whichever session keeps it.
 Another cell's record moving tells it nothing. One session waits by
 four asks at once and a fifth is refused, as the person's own login
-does on each cell it looks at, counted apart from the cell's own; an
+does on each cell it looks at, counted apart from the cell's own and
+only for a cell that senses here, so no more than four a cell; an
 asker that hangs up leaves its wait. A wait is an ask of its own to
 the node, so one of a build that can't wait refuses it and the command
 ends 69: were it a word more on a plain read, such a node would answer
@@ -7988,9 +7990,12 @@ build before this does.
 The person's own login reads any cell's tray on its machine, as it
 alone says what a receptor found: run from a terminal, `mycelium
 sensed --cell ADDRESS` prints every record cut for that address,
-of a unit open to some fences only too, and nothing where no cell
-here senses by it. The person is told as any ask of theirs is, by the
-process that asks being in no agent's unit and below no pi, so on a
+of a unit open to some fences only too. Where no cell here senses by
+that address it is told so and ends 77, waiting or not, so a mistyped
+address never reads as a quiet cell. The person is told as the asker
+of a run is: the process that asks is in no agent's unit and below no
+pi, no session claims it or a forebear, and it bears no fence's marks,
+which a fenced command keeps though it leaves its pi's line. So on a
 machine no person works on, where every asker is an agent's, only the
 cell reads its tray.
 
