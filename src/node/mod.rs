@@ -5944,19 +5944,19 @@ impl<S: Store> Shared<S> {
     /// each whose want was lowered (`secret_asks`). What each run answers
     /// goes back to its session as the answer to its want; the log says
     /// only who asked and how it went, never what was answered.
+    ///
+    /// What the sessions say is judged here, from memory, in the order
+    /// they said it. Whether a session said no more ended with a room
+    /// a link reaches is said only by files, so those are read apart
+    /// from the node's one thread ([`Self::read_reached_apart`]).
     fn ask_secrets(&self) {
         let Some(asking) = self.secret_asks.clone() else {
             return;
         };
         let sessions = self.lock().state.sessions();
-        let mut asked = secret_asks::asked(&sessions, &self.machine);
-        asked.linked = self
-            .others()
-            .into_iter()
-            .filter(|one| one.state != Readiness::Unreachable)
-            .map(|one| one.name)
-            .collect();
-        for (ask, stopped) in asking.moved(&asked) {
+        let new = asking.moved(&secret_asks::asked(&sessions, &self.machine));
+        self.read_reached_apart(&asking);
+        for (ask, stopped) in new {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
             tokio::spawn(async move {
                 let words = asking.words(&ask);
@@ -6009,6 +6009,30 @@ impl<S: Store> Shared<S> {
                 }
             });
         }
+    }
+
+    /// Reads the machines a link reaches now, for the asks running whose
+    /// session is said no more ([`secret_asks::Asking::unsettled`]), apart
+    /// from the node's one thread, since they are files. One read runs
+    /// at a time, and any asked for while it does become one more after
+    /// it, so a session said no more is judged by a read begun since.
+    fn read_reached_apart(&self, asking: &Arc<secret_asks::Asking>) {
+        if !asking.unsettled() || !asking.looks.begin() {
+            return;
+        }
+        let (shared, asking) = (self.clone(), Arc::clone(asking));
+        drop(tokio::task::spawn_blocking(move || {
+            let looking = Reading(&asking.looks);
+            loop {
+                let begun = asking.word();
+                let linked = shared.others().into_iter();
+                let linked = linked.filter(|one| one.state != Readiness::Unreachable);
+                asking.reached(linked.map(|one| one.name).collect(), begun);
+                if !looking.0.again() {
+                    break;
+                }
+            }
+        }));
     }
 
     /// The name this node says its own findings under.

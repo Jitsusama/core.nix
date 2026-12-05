@@ -41,10 +41,19 @@
 //! left with one ask for it, not two. While the machine it left is only
 //! out of reach, the node still holds its presence there, so nothing of
 //! this is seen until that goes.
+//!
+//! What the sessions say is judged on the node's one thread, from
+//! memory, in the order they said it. Whether a session said no more
+//! has ended with a machine a link reaches is said by files, so those
+//! are read apart from that thread, and only while an ask runs whose
+//! session is said no more ([`Asking::unsettled`]); what they say is
+//! judged against the newest word of the sessions, and only of a
+//! session already said no more when the read began
+//! ([`Asking::reached`]).
 
 use std::collections::{HashMap, HashSet};
 use std::process::Stdio;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rustix::process::{Pid, Signal};
@@ -103,7 +112,7 @@ impl Ask {
 /// What the sessions say of secret asks: each standing, and the sessions
 /// whose word on their wants is heard now, so an ask of theirs that no
 /// longer stands was lowered.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Asked {
     /// Every secret ask standing from a session in reach.
     pub asks: Vec<Ask>,
@@ -117,20 +126,14 @@ pub(super) struct Asked {
     /// it says one, whatever it says of its state: this machine among
     /// them.
     pub on: HashMap<String, Seen>,
-    /// The machines a link reaches now, which the caller says. A link
-    /// carries no session of another machine once it has ended, so one
-    /// of these no longer saying a session at all says it ended.
+    /// The machines a link reaches now: none in what [`asked`] says,
+    /// until they are read for it ([`Asking::reached`]). A link carries
+    /// no session of another machine once it has ended, so one of these
+    /// no longer saying a session at all says it ended.
     pub linked: HashSet<String>,
 }
 
 impl Asked {
-    /// Whether the session `address` on `machine` says every want it
-    /// holds: heard now, or gone from a machine a link reaches.
-    fn says(&self, address: &str, machine: &str) -> bool {
-        self.heard.contains(address)
-            || (!self.present.contains(address) && self.linked.contains(machine))
-    }
-
     /// Where the session `session` is now, if not on `machine`, as one
     /// carried from there is.
     fn left_for(&self, session: &str, machine: &str) -> Option<&Seen> {
@@ -260,6 +263,9 @@ struct Ran {
     /// Where its session was, where it was stopped for its session
     /// being on another machine.
     moved: Option<Seen>,
+    /// The word of the sessions that first said it no more, while they
+    /// say it no more still.
+    unsaid: Option<u64>,
 }
 
 impl Ran {
@@ -271,6 +277,7 @@ impl Ran {
             machine: ask.machine.clone(),
             stop,
             moved: None,
+            unsaid: None,
         }
     }
 }
@@ -279,11 +286,78 @@ impl Ran {
 pub(super) struct Asking {
     /// Its words, the program first, before what names each ask.
     command: Vec<String>,
-    /// Each ask run, by its key.
-    kept: Mutex<HashMap<String, Ran>>,
-    /// Whether the machines a link reaches are being read for the runs,
-    /// and whether they were asked for again while they were.
+    /// Each ask run, and what the sessions said last.
+    runs: Mutex<Runs>,
+    /// Whether the machines a link reaches are being read for the runs
+    /// ([`Self::unsettled`]), and whether they were asked for again
+    /// while they were.
     pub(super) looks: super::Reads,
+}
+
+/// Each ask run, by its key, and what the sessions said last, kept
+/// together: the machines a link reaches are files, read apart from the
+/// node's one thread, and what they say is judged against the newest
+/// word of the sessions and the runs that word began, never an older
+/// one.
+#[derive(Default)]
+struct Runs {
+    kept: HashMap<String, Ran>,
+    /// What the sessions said last, but for their asks, of which only
+    /// the keys are kept, as `standing`.
+    said: Asked,
+    standing: HashSet<String>,
+    /// How many words of the sessions were judged.
+    word: u64,
+    /// The word after which the machines in `said` were read.
+    read_for: u64,
+}
+
+impl Runs {
+    /// Takes `asked` as what the sessions said last, the machines it
+    /// names as reached read for this word, and marks each run whose
+    /// session it says no more with the word that first did.
+    fn heard(&mut self, asked: &Asked) {
+        self.word += 1;
+        self.read_for = self.word;
+        self.standing = asked.asks.iter().map(Ask::key).collect();
+        self.said = Asked {
+            asks: Vec::new(),
+            heard: asked.heard.clone(),
+            present: asked.present.clone(),
+            on: asked.on.clone(),
+            linked: asked.linked.clone(),
+        };
+        let (word, said) = (self.word, &self.said);
+        for ran in self.kept.values_mut() {
+            let unsaid = !said.present.contains(&ran.address);
+            ran.unsaid = unsaid.then(|| ran.unsaid.unwrap_or(word));
+        }
+    }
+
+    /// Tells each ask still running that no longer stands where it was
+    /// asked from, by what the sessions said last, to stop: one a
+    /// session heard now no longer holds, one whose session is gone
+    /// from a machine a link reaches, and one whose session is on
+    /// another machine now. Only machines read since a session was said
+    /// no more say it is gone: one reached before then may be reached
+    /// no longer.
+    fn stop_lowered(&mut self) {
+        let (said, standing, read_for) = (&self.said, &self.standing, self.read_for);
+        // Only those still running are judged.
+        let running = self.kept.iter_mut().filter(|(_, ran)| ran.stop.is_some());
+        for (_, ran) in running.filter(|(key, _)| !standing.contains(*key)) {
+            ran.moved = said.left_for(&ran.session, &ran.machine).cloned();
+            let read_since = ran.unsaid.is_some_and(|since| since <= read_for);
+            let ended = said.heard.contains(&ran.address)
+                || (read_since && said.linked.contains(&ran.machine));
+            if (ran.moved.is_some() || ended)
+                && let Some(stop) = ran.stop.take()
+            {
+                // A run already ending has let go of what it heard.
+                let _ = stop.send(());
+            }
+        }
+    }
 }
 
 impl Asking {
@@ -291,29 +365,29 @@ impl Asking {
     pub(super) fn new(command: Vec<String>) -> Option<Self> {
         (!command.is_empty()).then(|| Self {
             command,
-            kept: Mutex::default(),
+            runs: Mutex::default(),
             looks: super::Reads::default(),
         })
     }
 
+    /// The asks run and what the sessions said last.
+    fn runs(&self) -> MutexGuard<'_, Runs> {
+        self.runs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// The asks in `asked` not run before, each with what tells it to
     /// stop, and the asks still running that no longer stand where they
-    /// were asked from told to stop: one a session heard now no longer
-    /// holds, and one whose session is on another machine now.
+    /// were asked from told to stop ([`Runs::stop_lowered`]). `asked` is
+    /// kept as what the sessions said last ([`Runs::heard`]), the
+    /// machines it names as reached with it, so those read for what
+    /// was said before are forgotten: the node names none, and a
+    /// session said no more is judged only by a read begun since
+    /// ([`Self::reached`]).
     pub(super) fn moved(&self, asked: &Asked) -> Vec<(Ask, oneshot::Receiver<()>)> {
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let standing: HashSet<String> = asked.asks.iter().map(Ask::key).collect();
-        // Only those still running are judged.
-        let running = kept.iter_mut().filter(|(_, ran)| ran.stop.is_some());
-        for (_, ran) in running.filter(|(key, _)| !standing.contains(*key)) {
-            ran.moved = asked.left_for(&ran.session, &ran.machine).cloned();
-            if (ran.moved.is_some() || asked.says(&ran.address, &ran.machine))
-                && let Some(stop) = ran.stop.take()
-            {
-                // A run already ending has let go of what it heard.
-                let _ = stop.send(());
-            }
-        }
+        let mut runs = self.runs();
+        runs.heard(asked);
+        runs.stop_lowered();
+        let kept = &mut runs.kept;
         let new: Vec<Ask> = asked
             .asks
             .iter()
@@ -332,8 +406,11 @@ impl Asking {
     /// Lets go of what stops `ask`, once it has ended, so it is never run
     /// again nor stopped.
     pub(super) fn ended(&self, ask: &Ask) {
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let ran = kept.entry(ask.key()).or_insert_with(|| Ran::of(ask, None));
+        let mut runs = self.runs();
+        let ran = runs
+            .kept
+            .entry(ask.key())
+            .or_insert_with(|| Ran::of(ask, None));
         ran.stop = None;
     }
 
@@ -341,25 +418,39 @@ impl Asking {
     /// its session being on another machine than it asked from; none
     /// for one stopped as lowered.
     pub(super) fn moved_to(&self, ask: &Ask) -> Option<Seen> {
-        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.get(&ask.key()).and_then(|ran| ran.moved.clone())
+        let runs = self.runs();
+        runs.kept.get(&ask.key()).and_then(|ran| ran.moved.clone())
     }
 
-    /// How many words of the sessions were judged; none is counted yet.
-    pub(super) fn word(&self) -> u64 {
-        0
-    }
-
-    /// Whether an ask runs whose session is said no more; none is told
-    /// of yet.
+    /// Whether an ask runs whose session is said no more in what the
+    /// sessions said last. Only the machines a link reaches say whether
+    /// it ended, so they are worth reading ([`Self::reached`]); while
+    /// every run's session is said, parked or out of reach as it may
+    /// be, no file says more than it does.
     pub(super) fn unsettled(&self) -> bool {
-        false
+        let runs = self.runs();
+        let mut running = runs.kept.values().filter(|ran| ran.stop.is_some());
+        running.any(|ran| ran.unsaid.is_some())
+    }
+
+    /// How many words of the sessions were judged, which a read of the
+    /// machines takes before it begins ([`Self::reached`]).
+    pub(super) fn word(&self) -> u64 {
+        self.runs().word
     }
 
     /// Takes `linked` as the machines a link reaches, read since the
-    /// sessions' word `begun`; nothing judges by them yet.
+    /// sessions' word `begun` ([`Self::word`]), and tells each ask still
+    /// running whose session, by what the sessions said last, is gone
+    /// from one of them to stop. The sessions may have said more since:
+    /// that newer word is the one judged, a session it says is never
+    /// ended by what was read, and one it first said no more after
+    /// `begun` is left to a read begun since.
     pub(super) fn reached(&self, linked: HashSet<String>, begun: u64) {
-        let _ = (&self.looks, linked, begun);
+        let mut runs = self.runs();
+        runs.said.linked = linked;
+        runs.read_for = begun;
+        runs.stop_lowered();
     }
 
     /// The words run for `ask`: the command's own, then the room, the
