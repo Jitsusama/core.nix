@@ -7576,7 +7576,10 @@ UTC days, so a machine out of reach may make up to twice
 `requests_a_day` and spend up to twice `usd_a_day` before it ends. It
 is a day by the clock or of the machine's running, whichever says
 longer, so a machine asleep still counts it and a clock set back
-doesn't stretch it. Where the lender dialled the link it runs from
+doesn't stretch it while its node runs. Across a node's start the
+clock alone says how old it is, so one set back between a hand and
+that start stretches the day by as much, and never by more than the
+hand's age then. Where the lender dialled the link it runs from
 when that link last gave the node what it held, as it does each time
 the node starts again, which may be later than the lender said it.
 
@@ -7599,18 +7602,29 @@ cuts it at once.
 
 A node that starts again holds what the node before it was handed,
 as old as it was, so one started while no link reaches its lender
-goes on lending. Each hand a node takes it writes whole to
+goes on lending: only on a machine no person works on
+(`--unattended`) whose sessions run as another account than its
+node's, as a room's do. Each hand such a node takes it writes whole to
 `handed.json` in the `mycelium` folder of its login's runtime folder,
 beside its sockets: a file of mode 600 in a folder of mode 700, its
-account's alone, read once as a node starts. The file holds the key.
-So it is written only where the system says that folder is kept in
-memory, on a tmpfs or a ramfs, as a room's is, and never by what kind
-of machine this is; where the system can't say, as off Linux, nothing
+account's alone, read once as a node starts. The file holds the key
+and is held again unasked, and only there can nothing but the node
+have written it or read it. Anywhere else a process of the node's own
+account could put its own budget and upstream in place by writing
+one, which a client of its socket is refused, so there nothing is
+written, one found is removed unread, the log saying why, and a node
+that starts again holds nothing until it is handed again.
+It is written only where the system itself says that folder is kept
+in memory, on a tmpfs or a ramfs, as a room's is, though a tmpfs's
+pages may be written to swap where the machine has one; where the
+system can't say, as off Linux, nothing
 is written, the log says so once, and a node that starts again holds
 nothing until it is handed again, which a link its lender dialled
 does as the node takes its asks. The file is removed when what was
-handed is taken back, is replaced by one the node refuses, or has
-ended, so nothing kept outlives what stands. One that fails a check,
+handed is taken back, is replaced by one the node refuses, or is
+found ended as a lend is next asked. One whose node is asked no lend
+after it ended stays until its machine restarts, or until a node
+that starts finds it a day old and removes it. One that fails a check,
 of its owner, its mode, its folder, its age, its shape or the lend it
 names, or that is a link, is removed unread, and the log says which
 check and never what the file held. The tokens fed with a hand are

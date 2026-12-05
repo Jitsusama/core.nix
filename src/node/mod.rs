@@ -6084,6 +6084,7 @@ impl<S: Store> Shared<S> {
         let launches_as = worker
             .map(|worker| worker.uid)
             .filter(|uid| *uid != rustix::process::geteuid().as_raw());
+        let (unattended, apart) = (processes.is_unattended(), launches_as.is_some());
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner {
             kits: placement::Kits::at(runs.journal.with_file_name("kits.tsv")),
@@ -6192,7 +6193,7 @@ impl<S: Store> Shared<S> {
                 crate::lend::lender::feeds::Writing::to,
             )),
             lender,
-            handed: Arc::new(crate::lend::lender::Lender::handed()),
+            handed: Arc::new(crate::lend::lender::Lender::handed(unattended, apart)),
             relays,
             gates,
             builds,

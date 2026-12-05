@@ -6,9 +6,11 @@
 //! wait and be refused though nothing was taken back.
 //!
 //! The file holds the key, so it is written only where its folder is
-//! kept in memory, as the system says of it and never by what kind of
-//! machine this is, and is this account's alone. Where that can't be
-//! told, nothing is written. It is read only as a lender is made, whole
+//! kept in memory, as the system itself says of it, and is this
+//! account's alone. Where that can't be told, nothing is written. Any
+//! process of this account could write one that passes every check
+//! here, so a lender keeps one only where nothing but its node runs as
+//! this account ([`super::Lender::handed`]). It is read only as a lender is made, whole
 //! or not at all: one that fails any check is removed, and the log says
 //! which check, never what it held.
 

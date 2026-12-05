@@ -604,17 +604,42 @@ impl Lender {
     /// its counts and cuts in a folder of their own within this machine's
     /// [`folder`], apart from a lend file's, though cut off by the cuts
     /// kept there, which `mycelium lend cut` writes; and finding an
-    /// upstream within the login's runtime folder, where it keeps what
-    /// it is handed through its node's start too. A test's build keeps
-    /// nothing there and reads nothing kept there: that folder is the
-    /// login's own, where this machine's node may be keeping its lend.
+    /// upstream within the login's runtime folder.
+    ///
+    /// There it keeps what it is handed through its node's start too,
+    /// but only on a machine no person works on (`unattended`) whose
+    /// sessions run as another account than its node's (`apart`): what
+    /// is kept holds the key and is held again unasked, and only there
+    /// can nothing but the node have written it or read it. Anywhere
+    /// else a process of the node's own account could put its own
+    /// budget and upstream in place by writing one, which a client of
+    /// the node's socket is refused, so nothing is kept and what is
+    /// found kept is removed unread, the log saying why.
+    ///
+    /// A test's build keeps nothing there, and neither reads nor removes
+    /// what is kept there: that folder is the login's own, where this
+    /// machine's node may be keeping its lend.
     #[must_use]
-    pub fn handed() -> Self {
+    pub fn handed(unattended: bool, apart: bool) -> Self {
+        let runtime = crate::place::login_runtime();
+        let unkept = match (unattended, apart) {
+            (true, true) => None,
+            (false, _) => Some("a person works on this machine"),
+            (true, false) => Some("its sessions run as its own account"),
+        };
+        if !cfg!(test)
+            && let (Some(why), Some(runtime)) = (unkept, runtime.as_deref())
+        {
+            let before = kept::Keeps::within(runtime);
+            if fs::symlink_metadata(before.file()).is_ok() {
+                before.removed(why);
+            }
+        }
         Self::handed_keeping(
             folder().join("handed"),
             folder(),
-            crate::place::login_runtime(),
-            !cfg!(test),
+            runtime,
+            unkept.is_none() && !cfg!(test),
         )
     }
 
