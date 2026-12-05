@@ -5069,7 +5069,10 @@ impl<S: Store> End<S> {
     /// carried what is said to that peer, and a list of any length
     /// would be read at every message. The cut closes no more than
     /// that: a group no presence names goes over every link, a
-    /// worker's too. Groups that are no list are read as none; the
+    /// worker's too, though a peer's own, which none is kept listing,
+    /// goes to a worker only as its address would
+    /// ([`usable::Lives::use_for`]). Groups that are no list are read
+    /// as none; the
     /// machine's own names and a group listed twice are left out
     /// unsaid, as the worker's own node leaves them.
     ///
