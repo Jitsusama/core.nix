@@ -79,22 +79,78 @@ const LISTED_MOST: usize = 20;
 /// for each job out.
 const NOTE_MOST: u64 = 1 << 20;
 
-/// What the reads of the notes found unread and said.
+/// The most notes one read names unread in the log; past it, the rest
+/// are counted, and named at the reads after.
+const SAID_MOST: usize = 8;
+
+/// The notes, and the notes' folder, that the log was told are unread
+/// and that the last read still found so, each by its path, kept for
+/// the node's life so the log says each as it is first found unread
+/// and not at every read.
 #[derive(Debug, Default)]
 pub struct Unreads {
     said: Mutex<HashSet<PathBuf>>,
 }
 
 impl Unreads {
-    /// The lines to say of `unread`, found in `running`.
-    pub fn newly(&self, _running: &Path, _unread: &[(PathBuf, String)]) -> Vec<String> {
-        Vec::new()
+    /// The lines to say of `unread`, what a read of the folder
+    /// `running` just found unread ([`with_jobs`]): one for each not
+    /// said since it was last read, in the order of their paths,
+    /// [`SAID_MOST`] at most and then how many more, which the reads
+    /// after name. One read since and unread once more is said again.
+    /// A folder that can't be listed tells nothing of its notes, so
+    /// what was said of them stands. Two reads at once are taken in
+    /// the order they end, so the one begun first may forget what the
+    /// other said, which the read after then says once more, or say
+    /// a note mended since.
+    pub fn newly(&self, running: &Path, unread: &[(PathBuf, String)]) -> Vec<String> {
+        let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        let found: HashSet<&PathBuf> = unread.iter().map(|(path, _)| path).collect();
+        let listed = !found.iter().any(|path| *path == running);
+        said.retain(|path| found.contains(&path) || !listed);
+        let mut new: Vec<_> = unread
+            .iter()
+            .filter(|(path, _)| !said.contains(path))
+            .collect();
+        new.sort();
+        let mut lines = Vec::new();
+        for (path, line) in new.iter().take(SAID_MOST) {
+            said.insert(path.clone());
+            lines.push(line.clone());
+        }
+        if new.len() > SAID_MOST {
+            let more = new.len() - SAID_MOST;
+            lines.push(format!(
+                "and {more} more of the job notes in {} can't be read, to be named at the \
+                 reads after",
+                quoted(running)
+            ));
+        }
+        lines
     }
 }
 
-/// Why the note at `path` wasn't read.
-fn unread_why(_path: &Path) -> Option<String> {
-    Some("can't be read".to_owned())
+/// `path` as a line of the log names it: within quotes, each quote,
+/// backslash and control in it escaped, since a note's name is its
+/// harness's to choose and mustn't read as the node's own words.
+fn quoted(path: &Path) -> String {
+    format!("\"{}\"", path.display().to_string().escape_debug())
+}
+
+/// Why the note at `path` wasn't read, as the log says it: looked at
+/// again once the read failed, which gives no reason. None where it
+/// is gone since the folder listed it, as the harness takes a note
+/// away when its session's jobs end, which is no fault to say.
+fn unread_why(path: &Path) -> Option<String> {
+    let why = match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(error) => return Some(format!("can't be looked at ({error})")),
+        Ok(found) if found.file_type().is_symlink() => "is a link",
+        Ok(found) if !found.is_file() => "is no plain file",
+        Ok(found) if found.len() > NOTE_MOST => "holds over a mebibyte",
+        Ok(_) => "can't be opened or read",
+    };
+    Some(why.to_owned())
 }
 
 /// A lane's idle stretch: its session and when its last turn ended.
@@ -202,16 +258,28 @@ pub fn waiting(holdings: &[Value], now: jiff::Timestamp) -> HashSet<String> {
 /// never through a link and never waiting on a pipe's writer, since a
 /// session's harness writes the folder and no one note there may hold
 /// its reader or flood it: any other is unread. The notes are not
-/// counted, so a folder of very many still costs a read of each.
+/// counted, so a folder of very many still costs a read of each. Each
+/// note unread, and a folder that can't be listed, is added to `unread`
+/// by its path with the line the log says of it ([`Unreads`]), its
+/// path within quotes ([`quoted`]); but not a note gone since it was
+/// listed ([`unread_why`]).
 pub fn with_jobs(
     running: &Path,
     runs: impl Fn(i64, Option<i64>) -> bool,
-    _unread: &mut Vec<(PathBuf, String)>,
+    unread: &mut Vec<(PathBuf, String)>,
 ) -> Option<HashSet<String>> {
     let folder = match fs::read_dir(running) {
         Ok(folder) => folder,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(HashSet::new()),
-        Err(_) => return None,
+        Err(error) => {
+            let said = format!(
+                "the job notes' folder {} can't be listed ({error}), so no lane is told idle \
+                 and no orphan still standing is ended",
+                quoted(running)
+            );
+            unread.push((running.to_owned(), said));
+            return None;
+        }
     };
     let mut waiting = HashSet::new();
     // An entry the folder can't list names no session to count.
@@ -223,10 +291,23 @@ pub fn with_jobs(
         let Some(session) = path.file_stem().and_then(|stem| stem.to_str()) else {
             continue;
         };
-        let read = forage::read_at_most(&path, NOTE_MOST);
-        let Some(note) = read.and_then(|text| serde_json::from_slice::<Value>(&text).ok()) else {
-            waiting.insert(session.to_owned());
-            continue;
+        let note = match forage::read_at_most(&path, NOTE_MOST) {
+            Some(text) => {
+                serde_json::from_slice::<Value>(&text).map_err(|_| Some("isn't JSON".to_owned()))
+            }
+            None => Err(unread_why(&path)),
+        };
+        let note = match note {
+            Ok(note) => note,
+            Err(why) => {
+                waiting.insert(session.to_owned());
+                if let Some(why) = why {
+                    let follows = "so its session counts as waiting on a job";
+                    let said = format!("the job note {} {why}, {follows}", quoted(&path));
+                    unread.push((path, said));
+                }
+                continue;
+            }
         };
         let out = note["jobs"].as_array().is_some_and(|jobs| !jobs.is_empty());
         let owner = note["owner"].as_i64().filter(|owner| *owner > 0);

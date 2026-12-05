@@ -4015,6 +4015,9 @@ struct Shared<S> {
     refused: Arc<Mutex<HashSet<String>>>,
     /// The lanes whose owners were told they sat idle (`idle`).
     idle_told: Arc<idle::Told>,
+    /// The harness's job notes the log was told are unread, so it says
+    /// each as it is first found so ([`Shared::waiting_here`]).
+    notes_unread: Arc<idle::Unreads>,
     /// The folder its receptors say how they stand in, where each also
     /// keeps the items it feeds to cells (`feed`); none when it has none.
     receptors_at: Option<PathBuf>,
@@ -4222,6 +4225,7 @@ impl<S: Clone> Clone for Shared<S> {
             spoken: Arc::clone(&self.spoken),
             refused: Arc::clone(&self.refused),
             idle_told: Arc::clone(&self.idle_told),
+            notes_unread: Arc::clone(&self.notes_unread),
             receptors_at: self.receptors_at.clone(),
             feeders: Arc::clone(&self.feeders),
             forages: self.forages.clone(),
@@ -6066,6 +6070,7 @@ impl<S: Store> Shared<S> {
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told: Arc::default(),
+            notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
             forages,
@@ -6521,12 +6526,20 @@ impl<S: Store> Shared<S> {
     /// by id: each holding a background command's lease, or whose pi the
     /// harness notes jobs out for, as a wait, a fleet or a round. None
     /// where the notes' folder is there but can't be read, since then any
-    /// session may be at work.
+    /// session may be at work. The log says each note unread, and such a
+    /// folder, as a read first finds it so ([`idle::Unreads`]), or
+    /// nothing would show why a lane is never told idle nor ended.
     fn waiting_here(&self, now: jiff::Timestamp) -> Option<HashSet<String>> {
         let mut waiting = idle::waiting(&self.store.holdings(), now);
         // The harness notes each session's jobs beside its steer inboxes.
         let running = self.steers.with_file_name("job-workflow").join("running");
-        waiting.extend(idle::with_jobs(&running, idle::pi_runs, &mut Vec::new())?);
+        let mut unread = Vec::new();
+        let noted = idle::with_jobs(&running, idle::pi_runs, &mut unread);
+        // Said before the read answers, since a folder unlisted is none.
+        for line in self.notes_unread.newly(&running, &unread) {
+            said!("{line}");
+        }
+        waiting.extend(noted?);
         Some(waiting)
     }
 
