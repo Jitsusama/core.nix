@@ -101,151 +101,265 @@
   # every page away, which with writeback off leaves the sessions nothing
   # to swap to. A ceiling is looked for in what the graphical role's
   # machine declares, not in each machine built on core, whose own checks
-  # hold them: the text of every unit it writes, a drop-in it puts in
-  # /etc's or an account's unit folders, and the slices and services an
-  # account declares. A unit counts when it's agents.slice or a slice
-  # inside it, names one of those as its slice in any of its files, is a
-  # scope that names no other slice (a scope's slice is given as it
-  # starts), is user.slice, a user's slice or manager, or is a drop-in
-  # for every unit of a type. What no evaluation reads stays outside: a
-  # unit a package ships, a file written outside Nix, and a property set
-  # as a unit runs, as the job sorter sets writeback, never a ceiling. The
-  # message names each clause that failed, and each ceiling with its
-  # value, once.
+  # hold them: the text of every unit it writes, each file it puts where
+  # a manager reads units, in /etc or an account's home, and the units an
+  # account declares. A unit's files are those systemd reads for it: its
+  # own, its template's and each prefix's up to a dash. A unit counts when
+  # it's agents.slice or a slice inside it, any of its files names one as
+  # its slice, it names no slice and is a scope or written whole nowhere
+  # the check reads (its slice is then given as it starts), or it's
+  # user.slice, a user's slice or manager; a drop-in for every unit of a
+  # type counts too. A file there that only a build could read is refused
+  # by name, home-manager's own files for the units it declares aside.
+  # What no evaluation reads stays outside: a unit a package ships, a file
+  # written outside Nix, and a property set as a unit runs, as the job
+  # sorter sets writeback, never a ceiling. The message names each clause
+  # that failed, and each ceiling with its value and the place it's
+  # written, once.
   session-memory-is-protected =
     let
+      # A unit file's settings as systemd reads them: a line ending in a
+      # backslash joined to the next, then a key and a value either side of
+      # the first =, each trimmed, with the section it sits under. A
+      # comment's key starts with its mark, so none is taken for a setting.
+      settingsIn =
+        text:
+        let
+          lines = lib.splitString "\n" (lib.replaceStrings [ "\\\n" ] [ " " ] text);
+          step =
+            read: line:
+            let
+              trimmed = lib.trim line;
+              parts = lib.splitString "=" trimmed;
+              header = lib.hasPrefix "[" trimmed && lib.hasSuffix "]" trimmed;
+              setting = {
+                inherit (read) section;
+                key = lib.trim (lib.head parts);
+                value = lib.trim (lib.concatStringsSep "=" (lib.tail parts));
+              };
+            in
+            if header then
+              read // { section = lib.removeSuffix "]" (lib.removePrefix "[" trimmed); }
+            else if lib.length parts > 1 then
+              read // { settings = read.settings ++ [ setting ]; }
+            else
+              read;
+        in
+        (lib.foldl' step {
+          section = "";
+          settings = [ ];
+        } lines).settings;
       # Each compressed pool ceiling a machine declares on agents.slice, a
-      # unit above it or one in it, said once as the unit and its value.
+      # unit above it or one in it, said once for each place it's written,
+      # and each file there that can't be read.
       ceilingsOf =
         machine:
         let
           inherit (machine) systemd;
-          # A unit file's settings as systemd reads them: a key and a value
-          # either side of the first =, each trimmed. A section header holds
-          # no =, and a comment's key starts with its mark, so neither is
-          # taken for a setting.
-          settingsIn =
-            text:
-            let
-              setting =
-                line:
-                let
-                  parts = lib.splitString "=" line;
-                in
-                lib.optional (lib.length parts > 1) {
-                  key = lib.trim (lib.head parts);
-                  value = lib.trim (lib.concatStringsSep "=" (lib.tail parts));
-                };
-            in
-            lib.concatMap setting (lib.splitString "\n" text);
           # The settings home-manager writes from an account's sections.
           settingsOf =
             sections:
             lib.concatLists (
               lib.mapAttrsToList (
-                _: section:
+                section: settings:
                 lib.concatLists (
                   lib.mapAttrsToList (
                     key: value:
                     map (one: {
-                      inherit key;
+                      inherit section key;
                       value = toString one;
                     }) (lib.filter (one: one != null) (lib.toList value))
-                  ) (if lib.isAttrs section then section else { })
+                  ) (if lib.isAttrs settings then settings else { })
                 )
               ) sections
             );
-          textOf = file: if file.text or null == null then "" else file.text;
-          # The unit a file in a unit folder is for: itself, or the unit
-          # whose .d folder holds it as a drop-in.
+          # A file's text, or its source's where that's a file in the
+          # flake; null where only a build could say it.
+          contentOf =
+            file:
+            let
+              source = file.source or null;
+            in
+            if file.text or null != null then
+              file.text
+            else if builtins.isPath source && lib.pathIsRegularFile source then
+              builtins.readFile source
+            else
+              null;
+          # The unit a file in a unit folder is for, and whether it's the
+          # whole unit or a drop-in, in a .d folder or as one linked whole.
           unitOf =
             rest:
             let
               parts = lib.splitString "/" rest;
               folder = lib.head parts;
+              dropIn = lib.hasSuffix ".d" folder;
             in
             if lib.length parts == 1 then
-              folder
-            else if lib.length parts == 2 && lib.hasSuffix ".d" folder then
-              lib.removeSuffix ".d" folder
+              {
+                unit = lib.removeSuffix ".d" folder;
+                whole = !dropIn;
+              }
+            else if lib.length parts == 2 && dropIn then
+              {
+                unit = lib.removeSuffix ".d" folder;
+                whole = false;
+              }
             else
               null;
-          # Each unit's settings, as from whom: null for the machine, or
-          # the account whose own files and sections set them.
+          # Each unit's settings, with whom they're from (null for the
+          # machine, or an account), where they're written, and whether
+          # that place could be read.
           fromUnits =
-            by: units:
+            from: units:
             lib.mapAttrsToList (unit: file: {
-              inherit unit by;
-              settings = settingsIn (textOf file);
-            }) units;
+              inherit unit from;
+              by = null;
+              whole = file.overrideStrategy or "" != "asDropin";
+              settings = settingsIn (if file.text or null == null then "" else file.text);
+              unread = false;
+            }) (lib.filterAttrs (_: file: file.enable or true) units);
+          # Each file in a unit folder, matched where it's written, which
+          # a file's own units spare from being unreadable.
           fromFiles =
-            by: folder: files:
+            by: where: folders: spared: files:
             lib.concatLists (
               lib.mapAttrsToList (
-                path: file:
+                name: file:
                 let
-                  unit = unitOf (lib.removePrefix folder path);
+                  target = file.target or name;
+                  folder = lib.findFirst (folder: lib.hasPrefix folder target) null folders;
+                  place = unitOf (lib.removePrefix folder target);
+                  content = contentOf file;
                 in
-                lib.optional (unit != null) {
-                  inherit unit by;
-                  settings = settingsIn (textOf file);
+                lib.optional (file.enable or true && folder != null && place != null) {
+                  inherit (place) unit whole;
+                  inherit by;
+                  from = "${where}${target}";
+                  settings = if content == null then [ ] else settingsIn content;
+                  unread = content == null && !(place.whole && spared ? ${place.unit});
                 }
-              ) (lib.filterAttrs (path: _: lib.hasPrefix folder path) files)
+              ) files
             );
+          # An account's own units, of every type home-manager declares.
+          kinds = {
+            automounts = "automount";
+            mounts = "mount";
+            paths = "path";
+            services = "service";
+            slices = "slice";
+            sockets = "socket";
+            targets = "target";
+            timers = "timer";
+          };
           fromSections =
-            by: suffix: units:
-            lib.mapAttrsToList (name: sections: {
-              unit = "${name}${suffix}";
-              inherit by;
-              settings = settingsOf sections;
-            }) units;
+            by: declared:
+            lib.concatLists (
+              lib.mapAttrsToList (
+                set: type:
+                lib.mapAttrsToList (name: sections: {
+                  unit = "${name}.${type}";
+                  inherit by;
+                  from = "home-manager's systemd.user.${set}";
+                  whole = true;
+                  settings = settingsOf sections;
+                  unread = false;
+                }) (declared.${set} or { })
+              ) kinds
+            );
           etc = machine.environment.etc or { };
-          userUnits = fromUnits null systemd.user.units ++ fromFiles null "systemd/user/" etc;
-          systemUnits = fromUnits null systemd.units ++ fromFiles null "systemd/system/" etc;
+          userUnits =
+            fromUnits "systemd.user.units" systemd.user.units
+            ++ fromFiles null "/etc/" [ "systemd/user/" "xdg/systemd/user/" ] { } etc;
+          systemUnits =
+            let
+              files = fromFiles null "/etc/" [ "systemd/system/" ] { } etc;
+            in
+            fromUnits "systemd.units" systemd.units ++ files;
           # An account's units join the machine's, as its manager reads
           # both, so a slice one names reaches a ceiling the other sets.
           accountUnits =
             user: home:
             let
-              declared = home.systemd.user or { };
+              own = fromSections user (home.systemd.user or { });
+              spared = lib.genAttrs (map (entry: entry.unit) own) (_: true);
+              base = lib.removePrefix "${home.home.homeDirectory or ""}/";
+              folders = map (folder: "${base folder}/systemd/user/") [
+                (home.xdg.configHome or ".config")
+                (home.xdg.dataHome or ".local/share")
+              ];
             in
-            userUnits
-            ++ fromSections user ".slice" (declared.slices or { })
-            ++ fromSections user ".service" (declared.services or { })
-            ++ fromFiles user "systemd/user/" (home.xdg.configFile or { });
+            userUnits ++ own ++ fromFiles user "~/" folders spared (home.home.file or { });
+          # The units whose files systemd reads for a unit: its own, its
+          # template's for an instance, and each prefix's up to a dash. Its
+          # type's drop-ins are judged on their own, as every unit's.
+          reach =
+            unit:
+            let
+              type = lib.last (lib.splitString "." unit);
+              halves = lib.splitString "@" (lib.removeSuffix ".${type}" unit);
+              named = lib.head halves;
+              instance = lib.length halves > 1 && lib.last halves != "";
+              template = lib.optional instance "${named}@.${type}";
+              words = lib.splitString "-" named;
+              prefix = count: "${lib.concatStringsSep "-" (lib.take count words)}-.${type}";
+              prefixes = map prefix (lib.range 1 (lib.length words - 1));
+              reached = lib.unique ([ unit ] ++ template ++ prefixes);
+            in
+            if lib.hasInfix "." unit then reached else [ unit ];
           inner = unit: lib.hasPrefix "agents-" unit && lib.hasSuffix ".slice" unit;
           agentsNamed = unit: unit == "agents.slice" || inner unit;
+          # A unit is in agents.slice when it is it or one inside it, or
+          # any of its files names one as its slice, where systemd reads a
+          # slice, which errs toward refusing when another file names
+          # another. One whose files name no slice counts too when it's a
+          # scope, or nothing the check read writes it whole, since its
+          # slice is then given as it starts.
           inAgents =
-            unit: settings:
+            unit: reached:
             let
-              slices = lib.filter (setting: setting.key == "Slice") settings;
-              named = map (setting: setting.value) slices;
+              settings = lib.concatMap (entry: entry.settings) reached;
+              placing =
+                setting:
+                setting.key == "Slice"
+                && lib.elem setting.section [
+                  "Service"
+                  "Scope"
+                  "Socket"
+                  "Mount"
+                  "Swap"
+                ];
+              named = map (setting: setting.value) (lib.filter placing settings);
+              written = lib.any (entry: entry.whole) reached;
             in
             agentsNamed unit
             || lib.any agentsNamed named
-            || lib.hasSuffix ".scope" unit && lib.all agentsNamed named;
+            || named == [ ] && (lib.hasSuffix ".scope" unit || !written);
           above =
             unit: _:
             unit == "user.slice"
             || lib.hasPrefix "user-" unit && lib.hasSuffix ".slice" unit
             || lib.hasPrefix "user@" unit && lib.hasSuffix ".service" unit;
-          # A drop-in for every unit of a type reaches these too.
-          every = {
+          # A drop-in for every unit of a type reaches these too; the
+          # system's scopes sit above none of them.
+          everyUser = {
             slice = "every slice";
             service = "every service";
             scope = "every scope";
           };
+          everySystem = removeAttrs everyUser [ "scope" ];
           judged =
-            counts: entries:
+            counts: every: entries:
             let
-              one =
-                unit: files:
+              groups = lib.groupBy (entry: entry.unit) entries;
+              said =
+                entry:
                 let
-                  name = every.${unit} or unit;
-                  said =
-                    entry: setting:
+                  who = lib.optionalString (entry.by != null) "${entry.by}'s ";
+                  name = "${who}${every.${entry.unit} or entry.unit}";
+                  ceiling =
+                    setting:
                     let
-                      who = lib.optionalString (entry.by != null) "${entry.by}'s ";
                       startup = setting.key == "StartupMemoryZSwapMax";
                       starting = lib.optionalString startup " as it starts";
                     in
@@ -258,20 +372,24 @@
                         ""
                         "infinity"
                       ])
-                    ) "${who}${name} at ${setting.value}${starting}";
-                  settings = lib.concatMap (file: file.settings) files;
+                    ) "${name} at ${setting.value}${starting}, in ${entry.from}";
                 in
-                lib.optionals (every ? ${unit} || counts unit settings) (
-                  lib.concatMap (entry: lib.concatMap (said entry) entry.settings) files
-                );
+                lib.optional entry.unread "${name} in ${entry.from}, which can't be read"
+                ++ lib.concatMap ceiling entry.settings;
+              one =
+                unit:
+                let
+                  reached = lib.concatMap (name: groups.${name} or [ ]) (reach unit);
+                in
+                lib.optionals (every ? ${unit} || counts unit reached) (lib.concatMap said reached);
             in
-            lib.concatLists (lib.mapAttrsToList one (lib.groupBy (entry: entry.unit) entries));
+            lib.concatMap one (lib.attrNames groups);
         in
         lib.unique (
-          judged inAgents userUnits
-          ++ judged above systemUnits
+          judged inAgents everyUser userUnits
+          ++ judged above everySystem systemUnits
           ++ lib.concatLists (
-            lib.mapAttrsToList (user: home: judged inAgents (accountUnits user home)) (
+            lib.mapAttrsToList (user: home: judged inAgents everyUser (accountUnits user home)) (
               machine.home-manager.users or { }
             )
           )
@@ -340,7 +458,9 @@
       # each way it passes a unit over seen passing one, and the clause
       # seen refusing one. Only the ceilings are judged, so a real failure
       # elsewhere is said as itself. A unit's text is put in whole, since
-      # what the machine wrote from its settings is already its text.
+      # what the machine wrote from its settings is already its text; that
+      # the reader still finds what the machine is known to write there is
+      # held below, so a reshaped option fails rather than reads as none.
       planted = lib.foldl' lib.recursiveUpdate machine;
       given = puts: ceilingsOf (planted puts);
       userUnit = name: text: lib.setAttrByPath [ "systemd" "user" "units" name "text" ] text;
@@ -348,86 +468,188 @@
       etcFile = name: text: lib.setAttrByPath [ "environment" "etc" name "text" ] text;
       account = lib.splitString "." "home-manager.users.someone";
       someone = at: lib.setAttrByPath (account ++ at);
-      accountFile = name: text: someone [ "xdg" "configFile" name "text" ] text;
+      homeFile = name: text: someone [ "home" "file" name "text" ] text;
+      section = units: name: someone (lib.splitString "/" "systemd/user/${units}/${name}");
       ceiling = value: "MemoryZSwapMax=${value}\n";
       slice = value: "[Slice]\n${ceiling value}";
+      service = value: "[Service]\n${ceiling value}";
       placed = "[Service]\nSlice=agents.slice\n";
       nested = "[Service]\nSlice = agents-x.slice\n";
+      elsewhere = "[Service]\nSlice=app.slice\n";
+      manager = "user@1000.service.d/ceiling.conf";
+      config = ".config/systemd/user";
+      units = "systemd.user.units";
+      sections = "home-manager's systemd.user";
       # Each case is the ceilings put in and how the one found is said.
       unseen = lib.filter (case: !(lib.elem case.said (given case.puts))) [
         {
           puts = [ (userUnit "agents.slice" (slice "1G")) ];
-          said = "agents.slice at 1G";
+          said = "agents.slice at 1G, in ${units}";
         }
         {
           puts = [ (userUnit "agents-x.slice" "[Slice]\nMemoryZSwapMax = 2G\n") ];
-          said = "agents-x.slice at 2G";
+          said = "agents-x.slice at 2G, in ${units}";
         }
         {
           puts = [ (userUnit "agents.slice" "[Slice]\nStartupMemoryZSwapMax=3G\n") ];
-          said = "agents.slice at 3G as it starts";
+          said = "agents.slice at 3G as it starts, in ${units}";
         }
         {
-          puts = [ (userUnit "probe.service" "${placed}MemoryZSwapMax=4G\n") ];
-          said = "probe.service at 4G";
+          puts = [ (userUnit "probe.service" "${placed}${ceiling "4G"}") ];
+          said = "probe.service at 4G, in ${units}";
         }
         {
           puts = [ (userUnit "probe.service" "${nested}${ceiling "5G"}") ];
-          said = "probe.service at 5G";
+          said = "probe.service at 5G, in ${units}";
         }
         {
-          puts = [ (userUnit "mycelium-pi-.scope" "[Scope]\nMemoryZSwapMax=6G\n") ];
-          said = "mycelium-pi-.scope at 6G";
+          puts = [ (userUnit "mycelium-pi-.scope" "[Scope]\n${ceiling "6G"}") ];
+          said = "mycelium-pi-.scope at 6G, in ${units}";
         }
         {
           puts = [ (systemUnit "user.slice" (slice "7G")) ];
-          said = "user.slice at 7G";
+          said = "user.slice at 7G, in systemd.units";
         }
         {
           puts = [ (systemUnit "user-1000.slice" (slice "8G")) ];
-          said = "user-1000.slice at 8G";
+          said = "user-1000.slice at 8G, in systemd.units";
         }
         {
-          puts = [ (systemUnit "user@.service" "[Service]\nMemoryZSwapMax=0\n") ];
-          said = "user@.service at 0";
+          puts = [ (systemUnit "user@.service" (service "0")) ];
+          said = "user@.service at 0, in systemd.units";
         }
         {
           puts = [ (etcFile "systemd/user/agents.slice.d/ceiling.conf" (slice "9G")) ];
-          said = "agents.slice at 9G";
+          said = "agents.slice at 9G, in /etc/systemd/user/agents.slice.d/ceiling.conf";
         }
         {
-          puts = [ (etcFile "systemd/system/user@1000.service.d/ceiling.conf" (slice "10G")) ];
-          said = "user@1000.service at 10G";
+          puts = [ (etcFile "systemd/system/${manager}" (service "10G")) ];
+          said = "user@1000.service at 10G, in /etc/systemd/system/${manager}";
         }
         {
           puts = [ (etcFile "systemd/user/slice.d/ceiling.conf" (slice "11G")) ];
-          said = "every slice at 11G";
+          said = "every slice at 11G, in /etc/systemd/user/slice.d/ceiling.conf";
+        }
+        {
+          puts = [ (etcFile "xdg/systemd/user/service.d/ceiling.conf" (service "12G")) ];
+          said = "every service at 12G, in /etc/xdg/systemd/user/service.d/ceiling.conf";
+        }
+        {
+          puts = [ (etcFile "systemd/user/scope.d/ceiling.conf" "[Scope]\n${ceiling "13G"}") ];
+          said = "every scope at 13G, in /etc/systemd/user/scope.d/ceiling.conf";
+        }
+        {
+          puts = [ (etcFile "systemd/system/service.d/ceiling.conf" (service "14G")) ];
+          said = "every service at 14G, in /etc/systemd/system/service.d/ceiling.conf";
         }
         {
           puts = [
-            (someone [ "systemd" "user" "slices" "agents" "Slice" "MemoryZSwapMax" ] "12G")
-          ];
-          said = "someone's agents.slice at 12G";
-        }
-        {
-          puts = [
-            (someone [ "systemd" "user" "services" "probe" "Service" ] {
-              Slice = "agents.slice";
-              MemoryZSwapMax = "13G";
+            (lib.setAttrByPath [ "environment" "etc" "ceiling" ] {
+              target = "systemd/user/agents.slice.d/moved.conf";
+              text = slice "15G";
             })
           ];
-          said = "someone's probe.service at 13G";
+          said = "agents.slice at 15G, in /etc/systemd/user/agents.slice.d/moved.conf";
         }
         {
-          puts = [ (accountFile "systemd/user/agents-y.slice.d/ceiling.conf" (slice "14G")) ];
-          said = "someone's agents-y.slice at 14G";
+          puts = [ (section "slices" "agents" { Slice.MemoryZSwapMax = "16G"; }) ];
+          said = "someone's agents.slice at 16G, in ${sections}.slices";
+        }
+        {
+          puts = [
+            (section "services" "probe" {
+              Service = {
+                Slice = "agents.slice";
+                MemoryZSwapMax = 0;
+                ExecStart = [
+                  "a"
+                  "b"
+                ];
+                Environment = null;
+              };
+            })
+          ];
+          said = "someone's probe.service at 0, in ${sections}.services";
+        }
+        {
+          puts = [
+            (section "sockets" "probe" {
+              Socket = {
+                Slice = "agents.slice";
+                MemoryZSwapMax = "17G";
+              };
+            })
+          ];
+          said = "someone's probe.socket at 17G, in ${sections}.sockets";
+        }
+        {
+          puts = [ (homeFile "${config}/agents-y.slice.d/ceiling.conf" (slice "18G")) ];
+          said = "someone's agents-y.slice at 18G, in ~/${config}/agents-y.slice.d/ceiling.conf";
+        }
+        {
+          puts = [ (homeFile ".local/share/systemd/user/agents-z.slice" (slice "19G")) ];
+          said = "someone's agents-z.slice at 19G, in ~/.local/share/systemd/user/agents-z.slice";
         }
         {
           puts = [
             (userUnit "probe.service" placed)
-            (accountFile "systemd/user/probe.service.d/ceiling.conf" "[Service]\n${ceiling "15G"}")
+            (homeFile "${config}/probe.service.d/ceiling.conf" (service "20G"))
           ];
-          said = "someone's probe.service at 15G";
+          said = "someone's probe.service at 20G, in ~/${config}/probe.service.d/ceiling.conf";
+        }
+        {
+          puts = [
+            (userUnit "work@.service" placed)
+            (userUnit "work@big.service" (service "21G"))
+          ];
+          said = "work@big.service at 21G, in ${units}";
+        }
+        {
+          puts = [
+            (userUnit "job@.service" (service "22G"))
+            (homeFile "${config}/job@one.service.d/slice.conf" placed)
+          ];
+          said = "job@.service at 22G, in ${units}";
+        }
+        {
+          puts = [
+            (userUnit "pi-host-home.service" placed)
+            (homeFile "${config}/pi-host-.service.d/pool.conf" (service "23G"))
+          ];
+          said = "someone's pi-host-.service at 23G, in ~/${config}/pi-host-.service.d/pool.conf";
+        }
+        {
+          puts = [
+            (userUnit "pi-host-home.service" placed)
+            (etcFile "systemd/user/pi-host-.service.d/pool.conf" "${elsewhere}${ceiling "26G"}")
+          ];
+          said = "pi-host-.service at 26G, in /etc/systemd/user/pi-host-.service.d/pool.conf";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d" ] {
+              source = "/nix/store/agents.slice.d";
+            })
+          ];
+          said = "agents.slice in /etc/systemd/user/agents.slice.d, which can't be read";
+        }
+        {
+          puts = [ (homeFile "${config}/run-.service.d/pool.conf" (service "24G")) ];
+          said = "someone's run-.service at 24G, in ~/${config}/run-.service.d/pool.conf";
+        }
+        {
+          puts = [
+            (userUnit "probe.service" "[Service]\nSlice=\\\nagents.slice\nMemoryZSwapMax\\\n=25G\n")
+          ];
+          said = "probe.service at 25G, in ${units}";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/built.conf" ] {
+              source = "/nix/store/built.conf";
+            })
+          ];
+          said = "agents.slice in /etc/systemd/user/agents.slice.d/built.conf, which can't be read";
         }
       ];
       # Each case is ceilings the check must pass over, and what they are:
@@ -439,11 +661,15 @@
           said = "a slice outside agents.slice";
         }
         {
-          puts = [ (userUnit "probe.service" "[Service]\nSlice=app.slice\nMemoryZSwapMax=1G\n") ];
+          puts = [ (userUnit "agents-watch.service" (service "1G")) ];
+          said = "a service named for agents but written whole with no slice";
+        }
+        {
+          puts = [ (userUnit "probe.service" "[Service]\nSlice=app.slice\n${ceiling "1G"}") ];
           said = "a service in app.slice";
         }
         {
-          puts = [ (userUnit "probe-.scope" "[Scope]\nSlice=app.slice\nMemoryZSwapMax=1G\n") ];
+          puts = [ (userUnit "probe-.scope" "[Scope]\nSlice=app.slice\n${ceiling "1G"}") ];
           said = "a scope in app.slice";
         }
         {
@@ -451,29 +677,86 @@
           said = "a system slice outside user.slice";
         }
         {
+          puts = [
+            (userUnit "probe.service" (service "1G"))
+            (etcFile "systemd/user/probe.service.d/slice.conf" "[Slice]\nSlice=agents.slice\n")
+          ];
+          said = "a slice named where systemd reads none";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "systemd" "user" "units" "agents-off.slice" ] {
+              enable = false;
+              text = slice "1G";
+            })
+          ];
+          said = "a unit that isn't written";
+        }
+        {
+          puts = [ (etcFile "systemd/system/scope.d/ceiling.conf" "[Scope]\n${ceiling "1G"}") ];
+          said = "a ceiling on every system scope";
+        }
+        {
           puts = [ (userUnit "agents.slice" (slice "infinity")) ];
           said = "a ceiling of infinity on agents.slice";
         }
         {
-          puts = [ (userUnit "agents.slice" "[Slice]\n# MemoryZSwapMax=1G\n") ];
+          puts = [ (userUnit "agents.slice" (slice "")) ];
+          said = "a ceiling on agents.slice put back to its default";
+        }
+        {
+          puts = [ (userUnit "agents.slice" "[Slice]\n# ${ceiling "1G"}") ];
           said = "a ceiling on agents.slice commented out";
         }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/off.conf" ] {
+              enable = false;
+              text = slice "1G";
+            })
+          ];
+          said = "a file that isn't written";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/read.conf" ] {
+              source = ../../check-descriptions/session-memory-is-protected.nix;
+            })
+          ];
+          said = "a drop-in given by a file in the flake, read as it is";
+        }
+        {
+          puts = [
+            (section "services" "own" { Service.Slice = "agents.slice"; })
+            (someone [ "home" "file" "${config}/own.service" ] { source = "/nix/store/own"; })
+          ];
+          said = "home-manager's own file for a unit it declares";
+        }
       ];
+      # A prefix's drop-in reached from two units is said once.
+      pool = "/etc/systemd/user/pi-host-.service.d/pool.conf";
       once = given [
-        (userUnit "agents.slice" (slice "1G"))
-        (etcFile "systemd/user/agents.slice.d/ceiling.conf" (slice "1G"))
+        (userUnit "pi-host-a.service" placed)
+        (userUnit "pi-host-b.service" placed)
+        (etcFile "systemd/user/pi-host-.service.d/pool.conf" (service "1G"))
       ];
       refusing = lib.any (
         said: lib.hasPrefix ceilingClause said && lib.hasInfix "agents.slice at 1G" said
       ) (failing (planted [ (userUnit "agents.slice" (slice "1G")) ]));
+      # What the machine is known to write where the reader reads.
+      written = unit: key: lib.any (setting: setting.key == key) (settingsIn (unit.text or ""));
+      known =
+        written machine.systemd.user.units."agents.slice" or { } "MemoryZSwapWriteback"
+        && written machine.systemd.units."user.slice" or { } "MemoryMin";
       failed =
         failing machine
         ++ map (case: "a ceiling put in to test the check went unseen: ${case.said}") unseen
         ++ map (case: "a ceiling the check should pass over was taken: ${case.said}") taken
         ++ lib.optional (
-          lib.count (said: said == "agents.slice at 1G") once != 1
-        ) "a ceiling set twice the same way was said other than once"
-        ++ lib.optional (!refusing) "a ceiling the check found was not refused";
+          lib.count (said: said == "pi-host-.service at 1G, in ${pool}") once != 1
+        ) "a ceiling two units reach was said other than once"
+        ++ lib.optional (!refusing) "a ceiling the check found was not refused"
+        ++ lib.optional (!known) "the reader no longer finds what the machine writes in its units";
     in
     holds "session-memory-is-protected"
       "Session, app and agents memory isn't protected as declared: ${lib.concatStringsSep "; " failed}."
