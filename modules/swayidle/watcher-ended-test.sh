@@ -3,8 +3,8 @@
 # machine: it stays as it was, up or down, where the watcher ended cleanly,
 # as at a switch; and is put up where the watcher ended any other way, or
 # nothing says how, since a watcher that died saw no key or touch and can't
-# say Joel is away, and then it says how the watcher ended, where the
-# unit's journal keeps it. It asks systemd nothing, which the stand-in for
+# say Joel is away, and then it says how the watcher ended, on standard
+# error for the account's journal to keep. It asks systemd nothing, which the stand-in for
 # systemctl holds it to: a session being stopped still reads as running
 # while its units stop, so the mark goes with the session by a unit of its
 # own (home.nix).

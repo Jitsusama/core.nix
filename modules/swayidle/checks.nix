@@ -68,8 +68,10 @@
 
   # A switch the follower asked for waits while someone is at the machine
   # (../update-to-main/nixos.nix), which this marks from any key or touch
-  # until two minutes pass without one, and never from swayidle-away's start,
-  # which a switch brings while Joel is away.
+  # until two minutes pass without one, and never from swayidle-away's start
+  # or its end, which a switch brings while Joel is away: a swayidle ended
+  # by SIGTERM touches the mark as it goes, so this one is ended by SIGHUP.
+  # The desktop's VM test restarts one that has taken the mark down.
   someone-at-the-machine-is-marked =
     let
       service = (account graphical).systemd.user.services.swayidle-away.Service;
@@ -85,6 +87,7 @@
         && lib.hasInfix "timeout 1 true resume \"touch '$here'\"" script
         && lib.hasInfix "timeout \"$mark\" \"rm -f '$here'\"" script
         && !(service ? ExecStartPre)
+        && service.KillSignal == "SIGHUP"
         && marks service.ExecStopPost
       );
 
@@ -104,7 +107,8 @@
       unit.Service.Restart == "always"
       && (unit.Unit.StartLimitIntervalSec or null) == 0
       # With no limit on its starts, the pause between them is all that
-      # keeps a watcher that dies as it starts from spinning.
+      # keeps a watcher that dies as it starts from spinning, and what
+      # keeps five starts out of systemd's ten seconds today.
       && lib.isInt (unit.Service.RestartSec or null)
       && unit.Service.RestartSec >= 1
     ) "swayidle-away gives up once a few of its watchers have died, or starts them back to back.";

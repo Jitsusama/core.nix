@@ -128,9 +128,12 @@ in
   # sessions waits for it to stay away. Only a key or a touch makes the
   # mark: the start used to touch it as well, so every switch read as Joel
   # at the machine for two minutes, stopping what waited for him to be
-  # away (2026-11-11). A watcher that died leaves the mark up
-  # (watcher-ended.sh), since it can't say Joel went away. One that hangs,
-  # or is stopped by hand, still leaves the mark as it last made it.
+  # away (2026-11-11). So did its end, for a swayidle told to end by
+  # SIGTERM first runs what it holds for the next key, which here touches
+  # the mark (away.sh): it is ended by SIGHUP, which runs nothing. A
+  # watcher that died leaves the mark up (watcher-ended.sh), since it
+  # can't say Joel went away. One that hangs, or is stopped by hand, still
+  # leaves the mark as it last made it.
   systemd.user.services.swayidle-away = {
     Unit = {
       Description = "Locks the screen and turns the screens off as Joel steps away";
@@ -139,17 +142,25 @@ in
       ConditionEnvironment = "WAYLAND_DISPLAY";
       # Nothing else locks the screen as Joel steps away, and while none
       # runs the mark stays up, so another is started however many have
-      # died: systemd's own limit of five starts in ten seconds would
-      # leave the unit failed once the display was gone for a second. The
-      # cost is that one which can never start no longer ends as a failed
-      # unit: it shows as a unit starting over and over, in the journal
-      # and to whatever counts a unit's restarts, with the mark up and no
-      # lock the while.
+      # died. systemd's own limit is five starts in ten seconds, which
+      # left the unit failed once the display was gone for a second while
+      # its starts were back to back. Two seconds apart they no longer
+      # reach it by themselves, so the pause is what keeps it starting
+      # today; no limit keeps it so beside a switch's restarts, or should
+      # the pause shorten. The cost is that one which can never start
+      # doesn't end as a failed unit, so nothing that lists failed units
+      # names it: it shows as a unit starting over and over, in the
+      # journal, in cadence's count of units that loop and in health's of
+      # restarts, with the mark up and no lock the while.
       StartLimitIntervalSec = 0;
     };
     Service = {
       ExecStart = "${lib.getExe away} ${toString unmarked} ${toString locked} ${toString screensOff}";
       ExecStopPost = "${watcherEnded} ${here}";
+      # What a switch's restart and a session's end stop it by. systemd
+      # counts it a clean end, as it does SIGTERM, so the mark stays as it
+      # was (watcher-ended.sh).
+      KillSignal = "SIGHUP";
       Restart = "always";
       # Far enough apart that a display gone for a while costs a start
       # and its few lines in the journal every two seconds and no more.
@@ -161,8 +172,12 @@ in
   # A session ended has nobody, so the mark goes with it. swayidle-away
   # can't take it down as it ends: a session being stopped reads as running
   # until its units have stopped, and a watcher that died as the compositor
-  # went puts the mark up. So this stops once swayidle-away has, which is
-  # what starting before it means, and takes the mark down last. A switch
+  # went puts the mark up. So this stops once swayidle-away has, and takes
+  # the mark down last. A session's end is ordered by its target, which
+  # this starts before and swayidle-away after, so each stops on its side
+  # of the target's own stop. Starting before swayidle-away says it
+  # outright, which holds where the two are stopped without the target,
+  # and should this ever come to start after the target too. A switch
   # that changes it leaves it be, since stopping it would take the mark
   # down under Joel's hands; one that removes it, as a roll back past
   # this would, stops it, and the mark is back at his next key.
