@@ -476,7 +476,10 @@ same code, each line a JSON value:
    before that first one by the same list: what that declares
    decides how all it says after is weighed, and a lasting machine's
    sessions heard ahead of it were weighed as a worker's by a worker
-   it never made.
+   it never made. Nor is anything heard ahead of a later one while a
+   worker refuses what the end that said it asks, having yet to hear
+   what it declares, as below: a steer said with the `Machine` that
+   declares its end would otherwise pass it and be refused.
    An end
    fallen behind what it hears keeps, of the `Machine` frames waiting
    before the next `Share` or `HandedOver`, only the newest, since each
@@ -929,7 +932,46 @@ Three seams shape a link:
   is kept listing only the addresses judged of it (the first 64 spelled
   as addresses, ASCII alone), less each such a session answers to, so
   a second lane of one quest on another room is kept and reached by its
-  id. Nor is a reply to an ask it wasn't
+  id. It is kept listing only the groups a worker's session may
+  list, too, as the worker's own node counts them of what its
+  session says (the worker socket, below): the first 64 of the
+  mesh's shape, each of at most 128 bytes and none a peer's own or
+  one under it, each as the mesh writes it and once; groups that
+  are neither a list nor nothing are kept as none. That node cuts
+  them so already for a session that speaks through its worker
+  socket, and this end cuts them again, since a worker's node may
+  be older than the rule or not what it says it is, and a session
+  may write its presence past that socket. A link
+  judges a message to a group by the presences kept, so a worker is
+  carried one that a session within reach lists only where a
+  session of its own is kept listing it; a group no presence names
+  still goes over every link, a worker's too, so the cut closes no
+  more than that. A presence is cut as it is said from then on: a record an
+  earlier build kept stands as it was until its session is said
+  again, as each is when a link begins, and one never said again
+  stays out of reach and counts nowhere ten minutes on. The log
+  says how many groups it read a presence without, how many of
+  them a peer's own, and the first three, a peer's own first, each
+  cut to 40 characters and with why, and the session cut likewise
+  where its id is none the mesh writes; the machine's own names and
+  a group listed twice are left out unsaid. It says what that means
+  of the worker's node, which let them through: older than the
+  rule, to be updated, or its session writes its presence past the
+  worker socket, or it is not what it says it is. It says so when
+  either count is more than this link ever said of the session and
+  it said nothing of it in the last minute, or said none of that
+  count of it before, so a peer's own first listed after more of
+  other words is said at once. It remembers the counts, not which
+  were listed, so as many of other words later are said no more,
+  and a rise inside the minute is said at the session's next
+  presence past it. It remembers the latest 64 sessions it said so
+  of, each by the first 128 bytes of its id, from when the link
+  began, and says no more than 64 such lines in a minute, counted
+  from the first said in it, as the worker's own node does. So
+  where more than 64 sessions list such groups, the one said of
+  longest ago is forgotten for each new one and said again at its
+  next presence, within those 64 a minute.
+  Nor is a reply to an ask it wasn't
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says
@@ -1159,7 +1201,22 @@ Three seams shape a link:
   holds between two machines that keep to it and binds none that
   says otherwise, as a way in does. An end that says its machine
   with nothing declared yet, as one whose node is slow to answer
-  does, is heard as a peer until it says what it declares. An end
+  does, has its words taken as a peer's until it says what it
+  declares, a hold, a pivot and a word to the whole machine among
+  them: it may be the machine a hold must come from, and a word
+  dropped is lost where an ask refused is asked again. What it asks
+  meanwhile, a start, a steer, an update, a build to take, a carry,
+  an end or a run, is refused by a machine that declares itself a
+  worker and that it didn't make, as a worker's ask is, naming it
+  and saying it has yet to say what it declares, whether or not it
+  has spoken of a quest since: it may be a worker, and a room is
+  asked nothing by its siblings. A start is refused whole, the gates
+  that machine answers its workers among it. The talks it asks to
+  follow, said once as a link opens, wait: they are followed once it
+  declares itself no worker, and let go where it declares itself
+  one. The end that made a worker is refused nothing by this, nor is
+  any end by a machine whose own node has yet to say what it
+  declares, which doesn't know itself a worker. An end
   whose own node has yet to answer hears a declared worker as one, a
   lasting machine's end too, and what it refused or let go by then
   isn't asked for again on that link. Two of the person's own
@@ -2384,7 +2441,31 @@ session says of itself:
   once the session had ended here: the fence it runs in, and for a
   session unfenced, or whose fence can't be told, the agent fence
   too, which a machine whose sessions run as an account of their own
-  raises it to. A node easing itself never chooses such a machine. A
+  raises it to. It is judged so in the session's fence, and besides
+  in the stricter of that and the fence of the agent whose command
+  asks the carry, an orchestrator's or the session's own, for the
+  ground it lands on too, since that agent asks the start that brings
+  it back, which starts no looser than its asker runs; an agent shown
+  unfenced, whose start is let through in no fence of its own, adds
+  none. A session not strictly fenced is refused besides where `to`
+  doesn't say `arrives_as_declared` (The Socket) and its strict fence
+  `holds_no_agent`, since its node may then start the arrival strict,
+  as `tern doesn't say it keeps the fence a carried session ran in,
+  or its node is too old to say, so it may start this one strictly
+  fenced, and it declares that no agent's session starts strictly
+  fenced there`. Where `to` says it, an unfenced session, or one
+  whose fence can't be told, is refused there still, since its
+  arrival declares no agent fence for that node to keep, as `tern
+  keeps only the fence a carried session's arrival declares, and
+  this one's declares no agent fence, so where no person works there
+  it starts ...`. Whether a person works at `to` is its node's alone
+  to know, and nothing a machine says tells it, so each is judged as
+  one where none may: a machine a person works at whose node is too
+  old to say the word is refused so until it is updated, and an
+  unfenced session is refused one whose strict fence holds no agent.
+  A node
+  easing itself never chooses a machine refused for its fence's
+  `runs` or the fence the session would start in. A
   worker is firm ground only where its `declared` says
   `takes_carries`, and never for a strict session, since a worker's
   strict fence is its own word, which no node holds it to.
@@ -6388,7 +6469,11 @@ carries the session a group's words by the list its watch hears by.
 The node's log says how many it lists that don't count, the
 machine's own names apart, with the first three, each cut to 40
 characters and with why, when that is more than it last said of the
-session and it said nothing of it in the last minute. The session
+session and it said nothing of it in the last minute. It remembers
+the latest 64 sessions it said so of and says no more than 64 such
+lines in a minute, so a session it never said so of may go unsaid
+until the minute is over, and one past the 64 remembered is said
+again when it next lists any. The session
 is told at each presence that lists any: its answer is then `{"Ok":
 {"Present": {"uncounted": [{"at"?, "group", "why"}], "more"?}}}`,
 the first 64 that don't count, in the order listed, and how many

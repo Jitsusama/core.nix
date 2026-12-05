@@ -15,7 +15,7 @@
 //! node started to say so says what its cells want of outside sources
 //! as well ([`wanted`]), as a room's reader asks it.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -180,18 +180,9 @@ struct Held {
     next: u64,
     connections: BTreeMap<u64, Connection>,
     /// The sessions whose presence the log last said lists groups
-    /// that don't count, the latest [`UNCOUNTED_KEPT`], each with how
-    /// many it said and when ([`Holdings::uncounted_rose`]).
-    uncounted_said: VecDeque<(String, usize, tokio::time::Instant)>,
+    /// that don't count ([`Holdings::uncounted_rose`]).
+    uncounted_said: crate::listed::Said,
 }
-
-/// How many sessions the log's word of groups that don't count is
-/// remembered for.
-const UNCOUNTED_KEPT: usize = 64;
-
-/// How long the log leaves that word unsaid of a session once it has
-/// said it.
-const UNCOUNTED_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// A connection holding a presence, from the process the kernel names.
 struct Connection {
@@ -224,29 +215,13 @@ impl Holdings {
     /// Whether `uncounted`, the groups a presence of `session` lists
     /// that don't count, is to be said: it is more than was last said
     /// of the session, and nothing was said of it in the last minute.
-    /// It then counts as said. So a session whose count comes and
-    /// goes at each presence fills no log, and nor does one that
-    /// lists one more each time or connects again and again, since
-    /// what was said is remembered by session, not by connection.
+    /// It then counts as said, and is remembered by session, not by
+    /// connection, so one that connects again and again fills no log.
+    /// No more than 64 are said of in a minute, and the one said of
+    /// longest ago is forgotten for one past the 64 remembered
+    /// ([`crate::listed::Said::rose`]).
     fn uncounted_rose(&self, session: &str, uncounted: usize) -> bool {
-        let mut held = self.lock();
-        let now = tokio::time::Instant::now();
-        let said = (held.uncounted_said.iter_mut()).find(|(of, _, _)| of == session);
-        if let Some((_, said, when)) = said {
-            let rose = uncounted > *said && now.duration_since(*when) >= UNCOUNTED_AGAIN;
-            if rose {
-                (*said, *when) = (uncounted, now);
-            }
-            return rose;
-        }
-        if uncounted == 0 {
-            return false;
-        }
-        if held.uncounted_said.len() >= UNCOUNTED_KEPT {
-            held.uncounted_said.pop_front();
-        }
-        (held.uncounted_said).push_back((session.to_owned(), uncounted, now));
-        true
+        self.lock().uncounted_said.rose(session, [uncounted, 0])
     }
 
     /// What connection `id` holds.
