@@ -387,6 +387,36 @@ fn what_github_errs_on_within_a_change_is_left_unsaid_and_the_rest_of_it_said() 
     assert_eq!((reading.answered, reading.refused), (2, 0));
 }
 
+#[test]
+fn a_change_wanted_beside_its_repository_is_asked_by_number_and_said_once() {
+    let mut github = GitHub::answering(vec![Ok(json!({"data": {
+        "u0": {"pullRequests": {"nodes": [node(12, "OPEN")]}},
+        "u1": {"pullRequest": node(12, "OPEN")},
+        "u2": {"pullRequest": node(7, "MERGED")},
+    }}))]);
+    let mut open = Open::default();
+    let wanted = [
+        "changes/github.com/jsama/tern/7",
+        TERN,
+        "changes/github.com/jsama/tern/12",
+        TERN,
+    ];
+
+    let reading = github.read(&wanted, &mut open);
+
+    assert_eq!(
+        reading.lines,
+        [
+            holds("changes/github.com/jsama/tern/12", "open", false),
+            holds("changes/github.com/jsama/tern/7", "merged", true),
+        ],
+        "one that ended before any reading is heard of by its number"
+    );
+    assert_eq!((reading.answered, reading.refused), (3, 0));
+    assert_eq!(github.asked.len(), 1, "each unit once, in one query");
+    assert_eq!(open.of(TERN), [12].into());
+}
+
 /// GitHub's answers to changes asked after by number, ten to a query,
 /// each standing as `state` says of its number.
 fn by_number(numbers: &[u64], state: impl Fn(u64) -> &'static str) -> Vec<Result<Value, String>> {
@@ -565,10 +595,14 @@ fn an_ended_change_that_couldn_t_be_asked_after_is_asked_after_next_time() {
 }
 
 #[test]
-fn a_change_beneath_a_wanted_repository_is_read_with_it_alone() {
-    let mut github = GitHub::answering(vec![Ok(
-        json!({"data": {"u0": {"pullRequests": {"nodes": [node(12, "OPEN")]}}}}),
-    )]);
+fn a_change_its_repository_answered_isn_t_refused_where_its_number_couldn_t_be_read() {
+    let mut github = GitHub::answering(vec![Ok(json!({
+        "data": {
+            "u0": {"pullRequests": {"nodes": [node(12, "OPEN")]}},
+            "u1": {"pullRequest": null},
+        },
+        "errors": [{"type": "FORBIDDEN", "path": ["u1", "pullRequest"]}],
+    }))]);
 
     let reading = github.read(
         &["changes/github.com/jsama/tern/12", TERN],
@@ -579,7 +613,7 @@ fn a_change_beneath_a_wanted_repository_is_read_with_it_alone() {
         reading.lines,
         [holds("changes/github.com/jsama/tern/12", "open", false)]
     );
-    assert!(!github.asked[0].contains("u1:"), "{}", github.asked[0]);
+    assert_eq!((reading.answered, reading.refused), (2, 0));
 }
 
 #[test]

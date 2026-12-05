@@ -6,6 +6,10 @@
 //! isn't asked again in the reading, and each unit still unasked is
 //! refused, so a GitHub that is down costs one wait and not one a query.
 //!
+//! Each wanted unit is asked once, a change wanted beside its repository
+//! by its number too, since a repository is answered with its open
+//! changes alone; a change both answer is said once.
+//!
 //! A repository's changes that are no longer shown open are asked after
 //! by number, and what is kept of each repository between readings says
 //! which (open.rs). Only a repository GitHub says isn't there loses what
@@ -15,7 +19,7 @@
 
 use std::collections::BTreeSet;
 
-use sense_reader::unit::{Unit, cover};
+use sense_reader::unit::Unit;
 use serde_json::{Value, json};
 
 use crate::asked::{Asked, Repository};
@@ -74,6 +78,20 @@ impl Reading {
         }));
     }
 
+    /// Says `change` as [`Reading::holds`] does, unless the reading has
+    /// said `unit` already, as where a change is wanted by its number
+    /// beside the repository that shows it.
+    fn holds_once(&mut self, unit: &Unit, change: &Change) {
+        if !self.said(unit) {
+            self.holds(unit, change);
+        }
+    }
+
+    /// Whether the reading has a line of `unit` already.
+    fn said(&self, unit: &Unit) -> bool {
+        self.lines.iter().any(|line| line["unit"] == unit.as_str())
+    }
+
     fn refuses(&mut self, unit: &Unit, why: &str) {
         self.lines
             .push(json!({"unit": unit.as_str(), "refused": why}));
@@ -117,7 +135,9 @@ pub fn read(
 ) -> Reading {
     let mut reading = Reading::default();
     let mut asking = Vec::new();
-    for unit in cover(wanted) {
+    // Each once, a repository before the changes wanted beside it.
+    let wanted: BTreeSet<Unit> = wanted.into_iter().collect();
+    for unit in wanted {
         match Asked::of(&unit) {
             Ok(asked) => asking.push((unit, asked)),
             Err(why) => reading.refuses(&unit, why),
@@ -128,6 +148,10 @@ pub fn read(
     for ((unit, asked), said) in asking.iter().zip(answers(&asking, ask, &mut reading)) {
         let was = open.kept(unit.as_str());
         match (asked, said) {
+            // A change its repository has answered needs no more said.
+            (Asked::Change(..), Said::Refused { .. } | Said::Unasked) if reading.said(unit) => {
+                reading.answered += 1;
+            }
             (_, Said::Refused { why, gone }) => {
                 reading.refuses(unit, &why);
                 // It is still wanted, so what was kept stays for however
@@ -143,7 +167,7 @@ pub fn read(
             (Asked::Change(..), Said::Changes(changes)) => {
                 reading.answered += 1;
                 for change in changes {
-                    reading.holds(unit, &change);
+                    reading.holds_once(unit, &change);
                 }
             }
             (Asked::Open(repository), Said::Changes(changes)) => {
@@ -242,7 +266,7 @@ fn asked_after(after: &After, said: Said, reading: &mut Reading, seen: &mut Open
     match said {
         Said::Changes(changes) => {
             for change in changes {
-                reading.holds(unit, &change);
+                reading.holds_once(unit, &change);
                 if change.ended {
                     let more = more.unwrap_or(SAID_ENDED).saturating_sub(1);
                     seen.ended(repository.as_str(), *number, more);

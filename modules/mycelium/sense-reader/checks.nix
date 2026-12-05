@@ -9,8 +9,9 @@
 # The reader is started by a systemd timer and builds only on Linux.
 onLinux {
   # The reader's tests run as it builds, against a stand-in mycelium and
-  # stand-in programs: a host is read once for every realm wanting of it
-  # and each node handed only what its own cover holds; a later program
+  # stand-in programs: a host is read once for every realm wanting of it,
+  # its programs handed every unit wanted of it, and each node handed
+  # only what its own cells want; a later program
   # reads what the earlier said and its fields are kept over theirs; a
   # program that ended neither 0 nor 1, or ran past its time, says nothing
   # and is stopped with all it started; a host is read no sooner than its

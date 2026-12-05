@@ -70,7 +70,7 @@ impl Machine {
     /// What `realm`'s node says its cells sense.
     fn wants(&self, realm: &str, units: &[&str]) {
         fs::write(self.at(&format!("wants-{realm}")), a_line_each(units))
-            .expect("the cover is written");
+            .expect("what is wanted is written");
     }
 
     /// A program named `name` that says `says` and ends `ends`.
@@ -169,7 +169,7 @@ fn names(names: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn each_wanted_host_is_read_once_and_each_node_handed_what_its_own_cover_holds() {
+fn each_wanted_host_is_read_once_and_each_node_handed_what_its_own_cells_want() {
     let mut machine = Machine::new();
     machine.wants("home", &[TERN, "changes/forge/a/b/7"]);
     machine.wants("work", &["changes/git.example/jsama/tern/12"]);
@@ -199,8 +199,11 @@ fn each_wanted_host_is_read_once_and_each_node_handed_what_its_own_cover_holds()
     );
     assert_eq!(
         machine.lines("git.asked"),
-        [holds(TERN, &json!({}))],
-        "one read covers the repository both realms want of"
+        [
+            holds(TERN, &json!({})),
+            holds("changes/git.example/jsama/tern/12", &json!({})),
+        ],
+        "one read for both realms, a change wanted beside its repository named too"
     );
     assert_eq!(
         machine.text("git.given"),
@@ -497,7 +500,7 @@ fn a_node_that_doesnt_answer_is_left_out_and_never_read_as_wanting_nothing() {
 }
 
 #[test]
-fn a_cover_naming_what_is_no_unit_of_the_source_is_no_answer() {
+fn a_node_naming_what_is_no_unit_of_the_source_gave_no_answer() {
     let machine = Machine::new();
     machine.wants("home", &[TERN, "mail/inbox"]);
     machine.wants("work", &["changes/-tern"]);
