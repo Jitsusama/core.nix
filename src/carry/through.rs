@@ -71,6 +71,9 @@ pub struct Through {
     /// session: what a start's mark says the start was of, whatever
     /// stands at the done file's name once the start has answered.
     read: BTreeMap<String, String>,
+    /// The done files this carry said start nothing ([`strays`]), each
+    /// said once: no more than [`STRAYS_SAID`].
+    strays: BTreeSet<String>,
 }
 
 impl Through {
@@ -99,6 +102,7 @@ impl Through {
             until: Instant::now() + patience,
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
+            strays: BTreeSet::new(),
         }
     }
 
@@ -229,6 +233,12 @@ impl Hands for Through {
 
     fn done(&mut self) -> Result<Vec<Done>, String> {
         let read = unstarted(&self.handover)?;
+        // Said once a carry, which looks at its handover every while.
+        for stray in strays(&self.handover) {
+            if self.strays.len() < STRAYS_SAID && self.strays.insert(stray.clone()) {
+                said!("mycelium: {stray}");
+            }
+        }
         self.read = read
             .iter()
             .map(|(one, hash)| (one.session.clone(), hash.clone()))
@@ -641,11 +651,14 @@ pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
 /// machine since they were written, by session, each with the hash of
 /// what it held as it was read here.
 ///
-/// One whose start no mark could be named for is refused here, before
-/// anything of it starts: its mark is named for the session it says
-/// and looked for at the name it is filed under, so where the two
-/// differ, or the name holds a control character, none would ever
-/// stand for it and every carry would start its session again.
+/// One whose start no mark could be named for is passed over, so
+/// nothing of it starts ([`strays`] says each): its mark is named for
+/// the session it says and looked for at the name it is filed under,
+/// so where the two differ, or the name holds a control character,
+/// none would ever stand for it and every carry would start its
+/// session again. It is passed over rather than refused, since a carry
+/// reads its handover after its sessions were told, and one failing
+/// then leaves them ended here with none started.
 fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
@@ -659,6 +672,10 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
         let Some(session) = named.strip_suffix(DONE) else {
             continue;
         };
+        // Before it is read: what such a name holds is no carry's.
+        if !names_a_mark(session) {
+            continue;
+        }
         let mark = handover.join(format!("{session}{STARTED}"));
         if marked(&path, &mark) {
             continue;
@@ -667,13 +684,8 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
             fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let mut one: Done = serde_json::from_str(&read)
             .map_err(|error| format!("{} isn't a carry's done file: {error}", path.display()))?;
-        if one.session != session || !names_a_mark(session) {
-            return Err(format!(
-                "{named:?} in {} says its session is {:?}, which no mark of its start \
-                 can be named for, so nothing of it starts: move it out of the handover",
-                handover.display(),
-                one.session
-            ));
+        if one.session != session {
+            continue;
         }
         // When it was last marked started, to the nanosecond: a carry
         // taken again before it starts sees the same, one since another.
@@ -686,6 +698,51 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
     }
     done.sort_by(|(one, _), (other, _)| one.session.cmp(&other.session));
     Ok(done)
+}
+
+/// The done files in `handover` that [`unstarted`] passes over because
+/// no mark of their start could stand for them, each as a line saying
+/// so and why, in the order of their names. What a file says of its
+/// session is another's words, as its name may be, so each is escaped
+/// and cut ([`escaped_and_cut`]). One that can't be read, or holds no
+/// done file, is no stray: `unstarted` fails on it.
+fn strays(handover: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(handover) else {
+        return Vec::new();
+    };
+    let mut strays = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let named = path.file_name().and_then(OsStr::to_str).unwrap_or("");
+        let Some(session) = named.strip_suffix(DONE) else {
+            continue;
+        };
+        let why = if !names_a_mark(session) {
+            "its name is no session's that a mark of its start could be named for".to_owned()
+        } else if marked(&path, &handover.join(format!("{session}{STARTED}"))) {
+            continue;
+        } else {
+            let said = fs::read_to_string(&path)
+                .ok()
+                .and_then(|read| serde_json::from_str::<Done>(&read).ok())
+                .map(|one| one.session);
+            match said {
+                Some(said) if said != session => format!(
+                    "it says its session is {}, not the one it is filed as, so no mark \
+                     of its start would stand for it",
+                    escaped_and_cut(&said, STRAY_NAMED)
+                ),
+                _ => continue,
+            }
+        };
+        strays.push(format!(
+            "{} in {} starts nothing, since {why}: move it out of the handover",
+            escaped_and_cut(named, STRAY_NAMED),
+            handover.display()
+        ));
+    }
+    strays.sort();
+    strays
 }
 
 /// Marks `session`'s done file in `handover` started, with a mark beside
@@ -860,6 +917,15 @@ fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
         None => format!("{how}, saying nothing"),
     }
 }
+
+/// The most done files a carry says start nothing ([`strays`]): the
+/// handover is the sessions' to write too, so one filling it with
+/// strays fills no log.
+const STRAYS_SAID: usize = 16;
+
+/// The most of a stray done file's name, and of the session it says,
+/// that is quoted: a session's id is a few dozen characters.
+const STRAY_NAMED: usize = 120;
 
 /// The most of `pi-carry`'s last line [`failed_why`] quotes: enough for
 /// one of its JSON lines, short of one swamping the node's log.
