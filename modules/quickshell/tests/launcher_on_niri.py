@@ -29,6 +29,7 @@ import os
 import signal
 import subprocess
 import time
+import warnings
 from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -50,6 +51,15 @@ class ShowingError(RuntimeError):
     """
 
 
+class LostKeyWarning(UserWarning):
+    """A close pressed again an Escape the launcher never took, and went on.
+
+    A warning, since pytest lists those under a run that passed, where what a passing case
+    prints is thrown away: a close that only passed by pressing again says so in the check's
+    log, with what niri held, so a run of greens can be told from a run of rescues.
+    """
+
+
 # How long the shell may take to start, and what a wait allows by default.
 STARTING = timedelta(seconds=60)
 WAITING = timedelta(seconds=30)
@@ -59,11 +69,13 @@ POLL = 0.05
 # How long a launcher opened for something Joel didn't ask drops his keys, in seconds, from
 # its opening by the wall clock (Prompt.qml's linkQuiet).
 LINK_QUIET = 0.7
-# How long an Escape has to show in the launcher before it's taken as lost and pressed again.
-# The keys can go a moment after the launcher read them as held: a closing's letting go
-# reaches niri only with the card's next commit, so an opening straight after a close reads
-# them from before (launcher/KeysHeld.js). Far longer than a key's way through a loaded
-# builder, and an Escape that was only slow does nothing more for being pressed twice.
+# How long an Escape has to show in the launcher before it's asked whether it took it, and
+# pressed again if not. The keys can go a moment after the launcher read them as held: a
+# closing's letting go reaches niri only with the card's next commit, so an opening straight
+# after a close reads them from before (launcher/KeysHeld.js). Far longer than a key's way
+# through a builder at its usual load. One only slower than this lands with its second, which
+# at rest in normal does nothing and under an ask steps out of it (Launcher.qml's onRested),
+# a step the close was about to take by :q anyway.
 LOST_AFTER = timedelta(seconds=5)
 KEY_PACE_MS = 50
 # Far enough to take the pointer to the screen's top left corner from anywhere on it.
@@ -537,21 +549,29 @@ class Shell:
 
     def launcher_ready(self) -> None:
         """Wait until the launcher is open and holds the keys."""
-        self.keys_awaited(lambda shown: shown["open"] and shown["keys"])
+        self.until_or_niri_says(lambda shown: shown["open"] and shown["keys"])
 
-    def keys_awaited(self, test: Callable[[Json], object]) -> None:
-        """Wait on what the launcher shows where the keys are what's waited for.
+    def with_niris_side(self, said: object) -> str:
+        """Add to a failure what niri holds of each layer and which window it has focused.
 
-        Once in a loaded run it stood open without them for the whole wait (2026-11-11), so a
-        failure says what niri holds of each layer: whether the launcher's ask for the keys
-        reached niri, or another surface asked after it.
+        Whether the launcher's ask for the keys reached niri, or another surface or a window
+        has them, which the launcher's own word for the keys can't tell: it's the card's, and
+        can stand from the opening before (launcher/KeysHeld.js).
+        """
+        _, layers = self.execute("niri msg layers")
+        _, window = self.execute("niri msg focused-window")
+        return f"{said}\nniri's layers:\n{layers}\nniri's focused window:\n{window}"
+
+    def until_or_niri_says(self, test: Callable[[Json], object]) -> None:
+        """Wait on what the launcher shows where a miss may be the keys', saying niri's side.
+
+        Once in a loaded run it stood open without them for the whole wait (2026-11-11), and a
+        key sent to one that hasn't them moves nothing, so a failure says what niri holds.
         """
         try:
             self.launcher_until(test)
         except (AssertionError, ShowingError) as failed:
-            _, layers = self.execute("niri msg layers")
-            _, window = self.execute("niri msg focused-window")
-            message = f"{failed}\nniri's layers:\n{layers}\nniri's focused window:\n{window}"
+            message = self.with_niris_side(failed)
             raise type(failed)(message) from failed
 
     def launcher_closed(self) -> None:
@@ -602,25 +622,27 @@ class Shell:
         self.send_chars("A")
         self.launcher_until(lambda shown: shown["mode"] in TYPING)
 
-    def settled(self) -> Json:
+    def shut_or_keyed(self) -> Json:
         """Give what the launcher shows once it's shut, or open and holding the keys.
 
         One still opening says it isn't open yet, and isn't shut either, so it's waited out:
-        read as shut, a close would leave it to open over the next case. What's given is the
-        read that passed, since one made after it may already differ, and a launcher already
-        holding the keys costs no read more than it did, which a close inside a link's quiet
-        can't spare (agents-on-niri-test.py's LINK_TRIES). One that never gets the keys fails
-        here saying what niri holds, with no key sent.
+        read as shut, a close would leave it to open over the next case. Only what it's asked
+        now is judged, never what it reported on the way as launcher_until does, since this
+        is how it stands, not something it passes through. What's given is the read that
+        passed, since one made after it may already differ, and a launcher already holding
+        the keys costs no read more than it did, which a close inside a link's quiet can't
+        spare (agents-on-niri-test.py's LINK_TRIES). One that never gets the keys fails here
+        saying what niri holds, with no key sent.
         """
-        passed: list[Json] = []
-
-        def at_rest(shown: Json) -> bool:
+        deadline = time.monotonic() + WAITING.total_seconds()
+        while True:
+            shown = self.showing()
             if shown["keys"] or not (shown["open"] or shown["opening"]):
-                passed.append(shown)
-            return bool(passed)
-
-        self.keys_awaited(at_rest)
-        return passed[-1]
+                return shown
+            if time.monotonic() >= deadline:
+                message = f"the launcher neither shut nor got the keys: {shown}"
+                raise AssertionError(self.with_niris_side(message))
+            time.sleep(POLL)
 
     def close_launcher(self) -> int:
         """Press Escape until normal is at rest, then close the launcher by :q, as Joel does.
@@ -641,14 +663,17 @@ class Shell:
         A launcher says it's open before niri has given it the keys: of 83 closes after a link,
         44 read it open without them (2026-12-05). A key pressed then goes to whatever held
         them, so nothing here moves and the wait after it runs out. So each key waits until
-        the launcher holds them (settled), and is judged by that same read.
+        the launcher holds them (shut_or_keyed), and is judged by that same read.
 
         An Escape can be lost even so, where the keys it read were the last opening's
         (LOST_AFTER): the net's failures of a link's close at ef1e02f5, 9d111d0d and d0285794
-        each ended 30 s on, the card up on the find holding the keys, with no key taken or
-        dropped. So an Escape that moves nothing is pressed again, and the failure of a
-        launcher that never closes counts those. Only Escape is, since :q typed twice would
-        type into whatever the first left open.
+        each ended 30 s on, the card up on the find and reading the keys as held, with nothing
+        moved or dropped. So an Escape the launcher says it never took is pressed again, with
+        a LostKeyWarning saying what niri held then, and the failure of a launcher that never
+        closes counts those. One it took that moved nothing isn't, as in the drawer's keys,
+        where Escape does nothing and another would do no more: that waits as it always did.
+        Nor is :q, which typed twice would type into whatever the first left open. Each
+        failure says what niri holds, since the launcher's own word for the keys can't.
         """
 
         def where(shown: Json) -> tuple[object, ...]:
@@ -668,31 +693,36 @@ class Shell:
         again = 0
         lost = 0
         for _ in range(12):
-            was = where(self.settled())
+            before = self.shut_or_keyed()
+            was = where(before)
             if not was[0]:
                 return again
             _, mode, _, listing, commanding, pending, dropped = was
             if mode == "normal" and not (listing or commanding or pending):
                 self.send_chars(":q")
                 self.send_key("ret")
-                self.launcher_until(functools.partial(moved, was))
+                self.until_or_niri_says(functools.partial(moved, was))
             else:
                 self.send_key("esc")
                 try:
                     self.launcher_until(functools.partial(moved, was), LOST_AFTER)
                 except AssertionError:
-                    # Neither taken nor dropped, so it never reached the launcher.
-                    print("an Escape the launcher never heard is pressed again")
-                    lost += 1
-                    continue
+                    after = self.showing()
+                    if after["taken"] == before["taken"] and not moved(was, after):
+                        lost += 1
+                        message = "an Escape the launcher never took is pressed again"
+                        warnings.warn(self.with_niris_side(message), LostKeyWarning, stacklevel=2)
+                        continue
+                    # Taken, so what it does is the launcher's: the wait every key gets.
+                    self.until_or_niri_says(functools.partial(moved, was))
             # Closing lets the count go to 0, so only a launcher still open says a drop.
             now = self.showing()
             if now["open"] and now["quietDropped"] != dropped:
                 again += 1
                 time.sleep(LINK_QUIET)
         still = self.showing()
-        message = f"the launcher was still open after 12 keys, {lost} it never heard: {still}"
-        raise AssertionError(message)
+        message = f"the launcher was still open after 12 keys, {lost} it never took: {still}"
+        raise AssertionError(self.with_niris_side(message))
 
     def type_in(self, text: str, selecting: str = "") -> None:
         """Type into the launcher, and wait until it holds every letter, Return's row settled.

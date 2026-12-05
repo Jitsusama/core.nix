@@ -187,8 +187,10 @@ in
 
   # When the launcher's checks on niri press the keys that close it: only
   # once it holds them, since one read open a moment before niri gave it the
-  # keys loses a key pressed then, which only a loaded builder shows. Held
-  # apart from any niri, against a launcher stood in
+  # keys loses a key pressed then, which only a loaded builder shows; and
+  # what it does about an Escape lost even so, pressing it again and saying
+  # so, and about the keys it must not press twice. Held apart from any
+  # niri, against a launcher stood in
   # (modules/quickshell/tests/closing-waits-for-keys-test.py). Only the two
   # files are copied, so a change to another case rebuilds none of this.
   a-launcher-is-sent-keys-only-once-it-holds-them =
