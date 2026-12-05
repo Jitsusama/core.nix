@@ -308,13 +308,15 @@ fn sends_with_no_build_known_to_have_left_answer_as_late_as_any_other() {
         );
     }
     // A build here that failed asked for no builder, so it holds nothing.
-    let failed = format!(r#"{{"at":{},"on":null,"status":1}}"#, NOW - 60);
-    let record = [send(NOW - 10 * DAY, "nearby", 0), failed].join("\n");
-    assert_eq!(
-        sends_row(&record, NOW, &mut Sent::default()),
-        (format!("{ROW}{UNSENT}, the last 10 days ago"), true),
-        "a build here that failed kept the ask of sends long gone"
-    );
+    for status in [1, 76, 255] {
+        let failed = format!(r#"{{"at":{},"on":null,"status":{status}}}"#, NOW - 60);
+        let record = [send(NOW - 10 * DAY, "nearby", 0), failed].join("\n");
+        assert_eq!(
+            sends_row(&record, NOW, &mut Sent::default()),
+            (format!("{ROW}{UNSENT}, the last 10 days ago"), true),
+            "a build here that ended {status} kept the ask of sends long gone"
+        );
+    }
 }
 
 /// A build no builder took in the day the waits are judged over waited
