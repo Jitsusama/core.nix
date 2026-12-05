@@ -32,6 +32,11 @@ pub mod hubs;
 pub mod order;
 pub mod seats;
 pub mod shown;
+pub mod standing;
+
+/// The ledger's file in cadence's folder. Named here alone, so each
+/// reader takes its name from the module that keeps it.
+pub const KEPT: &str = "findings.jsonl";
 
 /// One finding as the ledger keeps it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
