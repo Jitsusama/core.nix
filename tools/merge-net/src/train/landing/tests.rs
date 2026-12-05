@@ -16,7 +16,7 @@ use super::*;
 
 /// GitHub as the train asks it, merging and reverting pull requests in a
 /// clone of the test's origin, and noting each ask.
-struct Fake {
+pub(super) struct Fake {
     clone: PathBuf,
     asked: RefCell<Vec<String>>,
     /// The pull request whose merge GitHub refuses.
@@ -58,7 +58,7 @@ struct Fake {
 }
 
 impl Fake {
-    fn of(place: &Path, origin: &Path) -> Self {
+    pub(super) fn of(place: &Path, origin: &Path) -> Self {
         let clone = place.join("github");
         let (from, to) = (origin.display().to_string(), clone.display().to_string());
         git_in(place, &["clone", "--quiet", &from, &to]).unwrap();
@@ -99,10 +99,15 @@ impl Fake {
 
     /// Another change landing on main beside the train.
     fn elsewhere(&self) -> Result<(), String> {
+        self.lands("elsewhere")
+    }
+
+    /// Another change, of `file` alone, landing on main beside the train.
+    pub(super) fn lands(&self, file: &str) -> Result<(), String> {
         self.on_main()?;
-        fs::write(self.clone.join("elsewhere"), "theirs\n").unwrap();
-        git_in(&self.clone, &["add", "elsewhere"])?;
-        git_in(&self.clone, &["commit", "--quiet", "-m", "elsewhere"])?;
+        fs::write(self.clone.join(file), "theirs\n").unwrap();
+        git_in(&self.clone, &["add", file])?;
+        git_in(&self.clone, &["commit", "--quiet", "-m", file])?;
         self.push()
     }
 
@@ -259,19 +264,27 @@ const NOT_MERGEABLE: &str = "gh api: gh: Pull Request is not mergeable (HTTP 405
 /// `name`, both on one commit of main, which it gives last.
 fn hubbed(name: &str) -> (PathBuf, PathBuf, PathBuf, String) {
     let place = root(name);
-    let (origin, checkout) = (place.join("origin.git"), place.join("checkout"));
-    let base = based(&checkout);
-    let url = origin.display().to_string();
-    git_in(&place, &["init", "--quiet", "--bare", "-b", "main", &url]).unwrap();
-    git_in(&checkout, &["remote", "add", "origin", &url]).unwrap();
-    git_in(&checkout, &["push", "--quiet", "origin", "main"]).unwrap();
-    git_in(&checkout, &["fetch", "--quiet", "origin", "main"]).unwrap();
+    let checkout = place.join("checkout");
+    let (origin, base) = hubbed_in(&place, &checkout);
     (place, origin, checkout, base)
+}
+
+/// The bare origin made under `place` for a `checkout` made there too,
+/// both on one commit of main, which it gives last.
+pub(super) fn hubbed_in(place: &Path, checkout: &Path) -> (PathBuf, String) {
+    let origin = place.join("origin.git");
+    let base = based(checkout);
+    let url = origin.display().to_string();
+    git_in(place, &["init", "--quiet", "--bare", "-b", "main", &url]).unwrap();
+    git_in(checkout, &["remote", "add", "origin", &url]).unwrap();
+    git_in(checkout, &["push", "--quiet", "origin", "main"]).unwrap();
+    git_in(checkout, &["fetch", "--quiet", "origin", "main"]).unwrap();
+    (origin, base)
 }
 
 /// A rider's change of `file` on `base`, pushed as pull request
 /// `number`'s branch, as a change on GitHub is.
-fn proposed(checkout: &Path, base: &str, file: &str, number: u64) -> String {
+pub(super) fn proposed(checkout: &Path, base: &str, file: &str, number: u64) -> String {
     let head = change(checkout, base, file, &format!("{file}\n"));
     let branch = format!("{head}:refs/heads/pull-{number}");
     git_in(checkout, &["push", "--quiet", "origin", &branch]).unwrap();
@@ -1024,14 +1037,25 @@ fn gh_s_own_answers_split_refusals_from_doubt() {
 fn a_candidate_landed_cut_again_says_where_main_moved_and_whose_run_spoke() {
     // 5 December: the train landed #8211 on a main that #8216 had moved
     // during its run, and the log named only the first candidate.
-    let said = cut_again_said(
+    let (main, going) = (
         "1b76ffc7eb210c0a464593e4ca72d1d7d1cfa409",
         "26912c0251d5b6c44340f7a65d9491df53e76f1c",
-        "a64145268a902938a7b0ed4daa4819e2061d3522",
     );
+    let spoke = |excused| Speaker {
+        commit: "a64145268a902938a7b0ed4daa4819e2061d3522".to_owned(),
+        excused,
+    };
     assert_eq!(
-        said,
-        "main moved beside the train to 1b76ffc7eb21, but none of what the run at a64145268a90 \
-         checked, so the train lands 26912c0251d5, cut again on it, with no run again"
+        cut_again_said(main, going, &spoke(false)),
+        "main moved beside the train to 1b76ffc7eb21, which ready judges apart from its \
+         riders' changes, so the run at a64145268a90 speaks for 26912c0251d5, cut again on \
+         it, which the train lands with no run again"
+    );
+    // A red the train excused is no run that passed, so it's told as one.
+    assert_eq!(
+        cut_again_said(main, going, &spoke(true)),
+        "main moved beside the train to 1b76ffc7eb21, which ready judges apart from its \
+         riders' changes, so the excused red at a64145268a90 speaks for 26912c0251d5, cut \
+         again on it, which the train lands with no run again"
     );
 }

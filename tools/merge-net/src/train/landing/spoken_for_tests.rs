@@ -1,6 +1,7 @@
 //! Whether the record the train keeps of an excused red lets its
 //! candidate, cut again on a main that moved, land as a passed one's
-//! would (`spoken_for`).
+//! would (`spoken_for`), and what `land` does and says over a main that
+//! moved beside it.
 //!
 //! `spoken_for` moves the whole process into the train's checkout while
 //! it asks git, as the train does nothing else meanwhile. Tests run beside
@@ -8,6 +9,7 @@
 //! judging runs alone, in a run of this test binary of its own, even
 //! where `--include-ignored` runs every test in one.
 
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -15,8 +17,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::super::flaky::{Blame, Red};
 use super::super::tests::{based, change, git_in, merging, root};
-use super::super::{checkout_in, cut, excused};
-use super::spoken_for;
+use super::super::{Merging, RECUTS, checkout_in, cut, excused};
+use super::tests::{Fake, hubbed_in, proposed};
+use super::{Landing, Speaker, kept_moving_said, land, spoken_for};
+use crate::state::short;
 
 /// What `alone` tells the run it starts, naming the test it runs alone.
 const ALONE: &str = "MERGE_NET_TEST_ALONE";
@@ -33,7 +37,7 @@ fn alone(test: &str) -> String {
     // there is read beside the train's; one of each run's own, since under
     // `--include-ignored` a test and its runner both start one of it.
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
-    let state = root(&format!("still-passes-state-{test}-{run}"));
+    let state = root(&format!("spoken-for-state-{test}-{run}"));
     fs::create_dir_all(&state).unwrap();
     let ran = Command::new(std::env::current_exe().unwrap())
         .args([
@@ -92,6 +96,214 @@ fn an_unreadable_record_speaks_for_no_recut() {
     );
 }
 
+/// What a run alone said it wanted said, on the line it began `wanted: `.
+fn wanted(said: &str) -> &str {
+    said.lines()
+        .find_map(|line| line.strip_prefix("wanted: "))
+        .unwrap_or("the run alone named no line it wanted")
+}
+
+/// A candidate whose pass still speaks for it, cut again on a main that
+/// moved beside its run, lands with no run again, and the train says
+/// where main moved and whose run spoke, as on 5 December it didn't.
+#[test]
+fn a_candidate_cut_again_lands_and_says_whose_run_spoke() {
+    let said = alone("a_recut_landed_alone");
+    assert!(
+        said.contains(&format!("merge-net: {}", wanted(&said)))
+            && said.contains("which the train lands with no run again"),
+        "a candidate landed cut again wasn't said so, naming main and its run: {said}"
+    );
+}
+
+/// With no pass speaking for the candidate cut again, the train runs
+/// again and says nothing of landing.
+#[test]
+fn a_candidate_cut_again_that_no_pass_speaks_for_runs_again() {
+    let said = alone("a_recut_unspoken_for_alone");
+    assert!(
+        said.contains(&format!("merge-net: {}", wanted(&said)))
+            && !said.contains("which the train lands"),
+        "a recut no pass spoke for wasn't said to run again, or was said to land: {said}"
+    );
+}
+
+/// A main that moves at each of the train's looks lands nothing, so the
+/// train says it runs again and never that it lands a candidate.
+#[test]
+fn a_main_that_keeps_moving_is_said_to_run_again_and_never_to_land() {
+    let said = alone("a_main_that_keeps_moving_alone");
+    assert!(
+        said.contains(&format!("merge-net: {}", kept_moving_said()))
+            && !said.contains("which the train lands"),
+        "a landing main moved under at every look was said to land, or not to run again: \
+         {said}"
+    );
+}
+
+/// One rider, pull request 1, cut into a candidate on main in the train's
+/// checkout under `place`, with the origin it pushes to.
+struct Riding {
+    checkout: PathBuf,
+    origin: PathBuf,
+    base: String,
+    candidate: String,
+    riders: [Merging; 1],
+    merged: Vec<String>,
+}
+
+fn riding_under(place: &Path) -> Riding {
+    let checkout = checkout_in(place);
+    let (origin, base) = hubbed_in(place, &checkout);
+    let riders = [merging(&proposed(&checkout, &base, "one", 1), 1)];
+    let git = |arguments: &[&str]| git_in(&checkout, arguments);
+    let merged = cut(&git, &base, &riders).unwrap().merged;
+    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
+    Riding {
+        checkout,
+        origin,
+        base,
+        candidate,
+        riders,
+        merged,
+    }
+}
+
+/// Keep, as the train does once it excuses one, the record of `rode`'s
+/// candidate under `place`.
+fn excuse_riding(place: &Path, rode: &Riding) {
+    let log = place.join("gate.log");
+    let red = Red {
+        checkout: &rode.checkout,
+        base: &rode.base,
+        candidate: &rode.candidate,
+        log: &log,
+    };
+    excused::keep(place, &red, &[("vm-pi".to_owned(), Blame::Flaky)]);
+}
+
+/// The landing over a main that moved once, which the test above runs
+/// alone, as `land` judges through `spoken_for`.
+#[test]
+#[ignore = "it moves the process's folder, so it runs alone, from a test above or itself"]
+fn a_recut_landed_alone() {
+    if !in_a_run_of_its_own("a_recut_landed_alone") {
+        alone("a_recut_landed_alone");
+        return;
+    }
+    let place = root("land-recut");
+    let rode = riding_under(&place);
+    excuse_riding(&place, &rode);
+    let hub = Fake::of(&place, &rode.origin);
+    hub.lands("elsewhere").unwrap();
+    let moved = git_in(&rode.origin, &["rev-parse", "main"]).unwrap();
+    let git = |arguments: &[&str]| git_in(&rode.checkout, arguments);
+    let (base, candidate) = (&rode.base, &rode.candidate);
+    let landing = land(
+        &rode.checkout,
+        &git,
+        &hub,
+        base,
+        candidate,
+        &rode.riders,
+        &rode.merged,
+    );
+    assert!(
+        matches!(landing, Landing::Landed(_)),
+        "a candidate its excused red spoke for, cut again, didn't land: {landing:?}"
+    );
+    // Main and the speaker in their places leave the third for the
+    // candidate cut again, which only `land` knows.
+    say!(
+        "wanted: main moved beside the train to {}, which ready judges apart from its \
+         riders' changes, so the excused red at {} speaks for ",
+        short(&moved),
+        short(candidate)
+    );
+    fs::remove_dir_all(&place).unwrap();
+}
+
+/// The same landing with no record kept, which the test above runs alone.
+#[test]
+#[ignore = "it moves the process's folder, so it runs alone, from a test above or itself"]
+fn a_recut_unspoken_for_alone() {
+    if !in_a_run_of_its_own("a_recut_unspoken_for_alone") {
+        alone("a_recut_unspoken_for_alone");
+        return;
+    }
+    let place = root("land-unspoken");
+    let rode = riding_under(&place);
+    let hub = Fake::of(&place, &rode.origin);
+    hub.lands("elsewhere").unwrap();
+    let moved = git_in(&rode.origin, &["rev-parse", "main"]).unwrap();
+    let git = |arguments: &[&str]| git_in(&rode.checkout, arguments);
+    let (base, candidate) = (&rode.base, &rode.candidate);
+    let landing = land(
+        &rode.checkout,
+        &git,
+        &hub,
+        base,
+        candidate,
+        &rode.riders,
+        &rode.merged,
+    );
+    assert_eq!(
+        landing,
+        Landing::Moved,
+        "a recut no pass spoke for didn't go back to run again"
+    );
+    say!(
+        "wanted: main moved beside the train at {}, so it runs again",
+        short(&moved)
+    );
+    fs::remove_dir_all(&place).unwrap();
+}
+
+/// A landing whose main moves before each look, which the test above
+/// runs alone.
+#[test]
+#[ignore = "it moves the process's folder, so it runs alone, from a test above or itself"]
+fn a_main_that_keeps_moving_alone() {
+    if !in_a_run_of_its_own("a_main_that_keeps_moving_alone") {
+        alone("a_main_that_keeps_moving_alone");
+        return;
+    }
+    let place = root("land-keeps-moving");
+    let rode = riding_under(&place);
+    excuse_riding(&place, &rode);
+    let hub = Fake::of(&place, &rode.origin);
+    let looks = Cell::new(0);
+    // Another change lands just before each look at main.
+    let git = |arguments: &[&str]| {
+        if arguments.first() == Some(&"fetch") {
+            looks.set(looks.get() + 1);
+            hub.lands(&format!("elsewhere-{}", looks.get()))?;
+        }
+        git_in(&rode.checkout, arguments)
+    };
+    let (base, candidate) = (&rode.base, &rode.candidate);
+    let landing = land(
+        &rode.checkout,
+        &git,
+        &hub,
+        base,
+        candidate,
+        &rode.riders,
+        &rode.merged,
+    );
+    assert_eq!(
+        landing,
+        Landing::Moved,
+        "a landing main moved under at each look didn't go back to run again"
+    );
+    assert!(
+        looks.get() >= RECUTS,
+        "main was looked at {} times, fewer than the {RECUTS} the train cuts again for",
+        looks.get()
+    );
+    fs::remove_dir_all(&place).unwrap();
+}
+
 /// A candidate and another cut on `base` in the train's checkout under
 /// `place`, and the candidate's riders cut again on a main that moved
 /// none of their files.
@@ -148,7 +360,7 @@ fn an_excused_reds_record_judged_alone() {
         alone("an_excused_reds_record_judged_alone");
         return;
     }
-    let place = root("still-passes");
+    let place = root("spoken-for");
     let cuts = cuts_under(&place);
     assert_eq!(
         spoken_for(&cuts.checkout, &cuts.recut, &cuts.main),
@@ -162,11 +374,16 @@ fn an_excused_reds_record_judged_alone() {
         "the record of another candidate's excused red spoke for this one's recut"
     );
     excuse(&place, &cuts, &cuts.candidate);
-    // The candidate is named, not another whose red was excused too, as
-    // the train's log says whose run spoke for what it landed.
+    // The candidate is named, not another whose red was excused too, and
+    // as a red the train excused, as the train's log says whose run spoke
+    // for what it landed.
+    let excused = Speaker {
+        commit: cuts.candidate.clone(),
+        excused: true,
+    };
     assert_eq!(
         spoken_for(&cuts.checkout, &cuts.recut, &cuts.main),
-        Some(cuts.candidate.clone()),
+        Some(excused),
         "an excused red's record didn't speak for its candidate cut again on a main that \
          moved none of its files"
     );
@@ -182,7 +399,7 @@ fn a_relative_checkout_judged_alone() {
         alone("a_relative_checkout_judged_alone");
         return;
     }
-    let place = root("still-passes-relative");
+    let place = root("spoken-for-relative");
     let cuts = cuts_under(&place);
     excuse(&place, &cuts, &cuts.candidate);
     let here = std::env::current_dir().unwrap();
@@ -212,7 +429,7 @@ fn an_unreadable_record_judged_alone() {
         alone("an_unreadable_record_judged_alone");
         return;
     }
-    let place = root("still-passes-unreadable");
+    let place = root("spoken-for-unreadable");
     let cuts = cuts_under(&place);
     excuse(&place, &cuts, &cuts.candidate);
     assert!(

@@ -2,6 +2,8 @@
 //! main is still its base, the train's last merge held to the candidate's
 //! tree, and the merges reverted when it isn't.
 
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -67,11 +69,17 @@ pub(super) fn land(
         .cloned()
         .collect();
     let (mut going, mut base) = (candidate.to_owned(), base.to_owned());
+    // Whose run speaks for a candidate cut again, said only once main
+    // stands still under it, as main may move again before it lands.
+    let mut spoke: Option<Speaker> = None;
     for _ in 0..RECUTS {
         let Some(main) = main_of(git) else {
             return Landing::Refused("origin's main couldn't be read".to_owned());
         };
         if main == base {
+            if let Some(spoke) = &spoke {
+                say!("merge-net: {}", cut_again_said(&base, &going, spoke));
+            }
             return through(git, hub, &base, &going, &riding);
         }
         let whole = cut(git, &main, &riding).is_ok_and(|again| again.merged.len() == merged.len());
@@ -79,32 +87,56 @@ pub(super) fn land(
             return Landing::Moved;
         };
         (going, base) = (head, main.clone());
-        let spoke = whole.then(|| spoken_for(checkout, &going, &main)).flatten();
-        let Some(spoke) = spoke else {
+        spoke = whole.then(|| spoken_for(checkout, &going, &main)).flatten();
+        if spoke.is_none() {
             say!(
                 "merge-net: main moved beside the train at {}, so it runs again",
                 short(&main)
             );
             return Landing::Moved;
-        };
-        say!("merge-net: {}", cut_again_said(&main, &going, &spoke));
+        }
     }
+    say!("merge-net: {}", kept_moving_said());
     Landing::Moved
 }
 
-/// What the train says when the run at `spoke` still speaks for `going`,
-/// its candidate cut again on a `main` that moved beside that run, so it
-/// lands with no run again. On 5 December #8216 landed while the train
-/// ran #8211, the two changing different checks of one checks.nix: the
-/// train cut again, read them as apart and landed, and its log said
-/// nothing of it, so the landing read as one over a main no run had seen.
-fn cut_again_said(main: &str, going: &str, spoke: &str) -> String {
+/// The earlier candidate whose run speaks for one cut again, and whether
+/// that run was a red the train excused rather than a pass.
+#[derive(Debug, PartialEq, Eq)]
+struct Speaker {
+    commit: String,
+    excused: bool,
+}
+
+/// What the train says as it lands `going`, its candidate cut again on a
+/// `main` that moved beside the run `spoke` names, with no run again. It
+/// names the rule rather than what main moved: on 5 December #8216 landed
+/// while the train ran #8211, the two changing different checks of one
+/// checks.nix, which `ready` judges apart. The train cut again and
+/// landed, and its log said nothing of it, so the landing read as one
+/// over a main no run had seen.
+fn cut_again_said(main: &str, going: &str, spoke: &Speaker) -> String {
+    let run = if spoke.excused {
+        "the excused red"
+    } else {
+        "the run"
+    };
     format!(
-        "main moved beside the train to {}, but none of what the run at {} checked, so the \
-         train lands {}, cut again on it, with no run again",
+        "main moved beside the train to {}, which ready judges apart from its riders' \
+         changes, so {run} at {} speaks for {}, cut again on it, which the train lands with \
+         no run again",
         short(main),
-        short(spoke),
+        short(&spoke.commit),
         short(going)
+    )
+}
+
+/// What the train says when main moved at each of its `RECUTS` looks, a
+/// run speaking for each cut, so nothing landed.
+fn kept_moving_said() -> String {
+    format!(
+        "main moved beside the train at each of its {RECUTS} looks as it went to land, so it \
+         runs again"
     )
 }
 
@@ -460,8 +492,8 @@ fn reverted(hub: &dyn Hub, made: &[(&Merging, String)], mut why: String) -> Land
 /// `candidate` on `main`, as `ready` takes one for a rebased change; none
 /// where no pass does. A red the train excused as main's or a flake's
 /// speaks as a pass would, from the record it kept beside `checkout`
-/// (`excused`).
-fn spoken_for(checkout: &Path, candidate: &str, main: &str) -> Option<String> {
+/// (`excused`), and is told as one.
+fn spoken_for(checkout: &Path, candidate: &str, main: &str) -> Option<Speaker> {
     // The excused records are found beside the checkout, so its path is made
     // whole before the process moves into it: a relative one, as a relative
     // `MERGE_NET_STATE` gives, would then name a folder inside it.
@@ -477,20 +509,24 @@ fn spoken_for(checkout: &Path, candidate: &str, main: &str) -> Option<String> {
     };
     let mut recent = super::excused::recent(checkout);
     recent.extend(crate::ready::recent_records());
+    let from_an_excuse = RefCell::new(BTreeSet::new());
     let record = |commit: &str| {
         let excused = super::excused::record(checkout, commit);
         if excused.is_empty() {
             crate::ready::record(commit)
         } else {
+            from_an_excuse.borrow_mut().insert(commit.to_owned());
             excused
         }
     };
     let judged = crate::earlier::judged_among(candidate, main, &on_main, &recent, &record);
     let _ = std::env::set_current_dir(here);
-    judged.ok()?.before.speaker().map(str::to_owned)
+    let commit = judged.ok()?.before.speaker()?.to_owned();
+    let excused = from_an_excuse.borrow().contains(&commit);
+    Some(Speaker { commit, excused })
 }
 
 #[cfg(test)]
-mod still_passes_tests;
+mod spoken_for_tests;
 #[cfg(test)]
 mod tests;

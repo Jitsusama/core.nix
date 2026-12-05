@@ -2475,13 +2475,25 @@ fn settle(
 }
 
 /// What the net says as it writes the hold on `found` and begins its
-/// revert, failing at `head`. On 5 December a net stopped between a
-/// search's end and its revert's left a hold that no line of its log
-/// accounted for: the log went from the search to the next start.
-fn holds_said(found: &Bad, head: &str) -> String {
+/// revert, failing at `head`: whether the hold lets switches through, as
+/// one on a merge the machine `already_runs` does, and how many nets
+/// before this one were cut short at the same revert (`cuts`). On 5
+/// December a net stopped between a search's end and its revert's left a
+/// hold that no line of its log accounted for: the log went from the
+/// search to the next start.
+fn holds_said(found: &Bad, head: &str, already_runs: bool, cuts: u64) -> String {
+    let holds = if already_runs {
+        "keeps a hold that lets switches through"
+    } else {
+        "holds switches"
+    };
     let pr = found.pr.map_or_else(String::new, |pr| format!(" (#{pr})"));
+    let again = match cuts {
+        0 => String::new(),
+        cuts => format!(" again, with {cuts} cut short before it"),
+    };
     format!(
-        "holds switches for {}: {}{pr} broke it and it fails at {}, so its revert begins",
+        "{holds} for {}: {}{pr} broke it and it fails at {}, so its revert begins{again}",
         found.test,
         short(&found.commit),
         short(head)
@@ -2507,7 +2519,7 @@ fn revert_and_tell(
         "already_runs": already_runs, "reverting": true, "cuts": cuts,
     });
     state.set_hold(&hold)?;
-    state.say(&holds_said(found, head));
+    state.say(&holds_said(found, head, already_runs, cuts));
     if already_runs {
         state.say(&running::lets_through(commit, test));
     }
@@ -4653,15 +4665,75 @@ mod tests {
         round(&world, &state, "s").unwrap();
         assert_eq!(*world.reverted.lock().unwrap(), names("h"));
         let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
-        let held = log.find("holds switches for vm-a: h");
-        let reverted = log.find("reverted h for vm-a");
+        let held = log.find("holds switches for vm-a: h (#1) broke it and it fails at h, so");
         assert!(
-            held.is_some() && log.contains("broke it and it fails at h, so its revert begins"),
+            held.is_some(),
             "the log didn't say the hold was written: {log}"
         );
+        // The revert's first word is of its test run with the revert, so a
+        // net stopped anywhere in the revert has said the hold by then.
+        let reverting = log.find("h+revert");
         assert!(
-            reverted.is_some() && held < reverted,
-            "the hold wasn't said before its revert was: {log}"
+            reverting.is_some() && held < reverting,
+            "the hold wasn't said before anything of its revert was: {log}"
+        );
+    }
+
+    #[test]
+    fn a_hold_said_names_the_merge_its_pull_request_and_where_it_fails() {
+        let found = |pr| Bad {
+            commit: "1b76ffc7eb210c0a464593e4ca72d1d7d1cfa409".to_owned(),
+            subject: String::new(),
+            pr,
+            test: "vm-a".to_owned(),
+            log: String::new(),
+        };
+        let head = "26912c0251d5b6c44340f7a65d9491df53e76f1c";
+        assert_eq!(
+            holds_said(&found(Some(8188)), head, false, 0),
+            "holds switches for vm-a: 1b76ffc7eb21 (#8188) broke it and it fails at \
+             26912c0251d5, so its revert begins",
+            "a hold on a merge with a pull request was said otherwise"
+        );
+        assert_eq!(
+            holds_said(&found(None), head, false, 0),
+            "holds switches for vm-a: 1b76ffc7eb21 broke it and it fails at 26912c0251d5, so \
+             its revert begins",
+            "a hold on a merge with no pull request was said otherwise"
+        );
+        // A hold on a merge the machine runs holds no switch, and the
+        // line after it says why.
+        assert_eq!(
+            holds_said(&found(Some(8188)), head, true, 0),
+            "keeps a hold that lets switches through for vm-a: 1b76ffc7eb21 (#8188) broke it \
+             and it fails at 26912c0251d5, so its revert begins",
+            "a hold that lets switches through was said to hold them"
+        );
+        assert_eq!(
+            holds_said(&found(None), head, false, 2),
+            "holds switches for vm-a: 1b76ffc7eb21 broke it and it fails at 26912c0251d5, so \
+             its revert begins again, with 2 cut short before it",
+            "a revert begun again after nets cut short wasn't said as one"
+        );
+    }
+
+    #[test]
+    fn a_hold_that_lets_switches_through_isnt_said_to_hold_them() {
+        let state = state("hold-said-running");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            running: names("h"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1]);
+        round(&world, &state, "s").unwrap();
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains("keeps a hold that lets switches through for vm-a: h (#1)")
+                && !log.contains("holds switches"),
+            "a hold on a merge the machine runs was said to hold switches: {log}"
         );
     }
 
