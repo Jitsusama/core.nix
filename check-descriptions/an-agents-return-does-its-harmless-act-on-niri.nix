@@ -8,5 +8,6 @@
   steers its answer to the session that left it and, once taken, moves to History saying it;
   and a look link followed before For You has heard its looks walks to the look once they're
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
-  cursor
+  cursor; and sessions come while it was shut are wrapped eight rows a frame once home is
+  drawn, each frame's count said, the word typed after them making no row
 ''
