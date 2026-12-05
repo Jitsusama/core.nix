@@ -242,6 +242,41 @@ fn a_cover_longer_than_a_room_holds_is_given_up_on_by_name() {
     );
 }
 
+// A process told a worker socket and held in another realm than the
+// one it asks of, or told none, looks for a node's socket and finds
+// none: it is told the worker socket wasn't asked and why, before the
+// failure that names no socket it knows of.
+#[test]
+fn a_worker_socket_left_unasked_for_its_realm_is_said_to_be() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let worker = worker_serving(dir.path(), Vec::new());
+    let at = worker.display().to_string();
+    let asks: [&[&str]; 3] = [
+        &["receptors", "wants", "changes"],
+        &FOUND,
+        &["sensed", "--cell", "7WRKR1"],
+    ];
+    for words in asks {
+        let told = roomed(dir.path(), &worker, "play", words, &lines(1));
+        let why = String::from_utf8_lossy(&told.stderr).into_owned();
+        assert!(!told.status.success(), "{words:?} ended well: {why}");
+        assert!(
+            why.contains(&format!("the worker socket at {at} wasn't asked"))
+                && why.contains("MYCELIUM_REALM names play")
+                && why.contains("no node answers at"),
+            "{words:?}: {why}"
+        );
+    }
+    // One that names the node's socket itself asked for no worker
+    // socket, and is told nothing of one.
+    let named = dir.path().join("named.sock");
+    let named = named.to_str().expect("a path");
+    let words = ["--socket", named, "sensed", "--cell", "7WRKR1"];
+    let told = roomed(dir.path(), &worker, "play", &words, "");
+    let why = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(!why.contains("wasn't asked"), "{why}");
+}
+
 /// A node that is stopped when the test is done with it, pass or fail.
 struct Running(Child);
 
