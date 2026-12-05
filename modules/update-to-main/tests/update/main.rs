@@ -4620,7 +4620,12 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
     says(&second);
     refuses_the_built(&world, &first, &path, "and the ask names", &ran);
     says(&first);
-    refuses_the_built(&world, &first, &path, "isn't newer", &ran);
+    // No newer than what runs lifts once main moves, so it isn't told.
+    let current = refused_the_built(&world, &first, &path, "isn't newer", &ran);
+    assert!(
+        !current.starts_with(update::NOT_TAKEN),
+        "a system no newer than what runs opens as one not taken: {current}"
+    );
     // A commit of main's no signer signed, which a pin is refused for.
     let unsigned = world.unsigned("unsigned");
     says(&unsigned);
@@ -4880,8 +4885,8 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         panic!("a system named with no commit of main was let through")
     };
     assert!(
-        why.contains("names main's own commit"),
-        "refused for another reason: {why}"
+        why.contains("names main's own commit") && why.starts_with(update::NOT_TAKEN),
+        "refused for another reason, or not as the system itself: {why}"
     );
     world.config.trusted_builders = Vec::new();
     refuses_the_built(&world, &first, &path, "names no trusted builder", &ran);
@@ -4906,8 +4911,8 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         panic!("an input named beside a system was let through")
     };
     assert!(
-        why.contains("names no other input, as core"),
-        "refused for another reason: {why}"
+        why.contains("names no other input, as core") && why.starts_with(update::NOT_TAKEN),
+        "refused for another reason, or not as the system itself: {why}"
     );
     let missing = world
         .root
