@@ -1844,10 +1844,17 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
         Ok(client) => client,
         Err(error) => return ended(Exit::Unavailable, &error.to_string()),
     };
-    let request = Request::Sensed {
-        cell: asked.cell,
-        after: asked.after,
-        wait: asked.wait,
+    let (cell, after) = (asked.cell, asked.after);
+    // A wait is an ask of its own, so a node that can't wait refuses
+    // it: one that answered at once would read as nothing having
+    // moved, and a caller that waits again would ask on and on.
+    let request = match asked.wait {
+        Some(within) => Request::SensedWithin {
+            cell,
+            after,
+            within,
+        },
+        None => Request::Sensed { cell, after },
     };
     match client.ask(&request)? {
         Ok(Response::Sensed(records)) => {
@@ -1861,7 +1868,11 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
         Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
         Err(why) if why.starts_with("not a request") => ended(
             Exit::Unavailable,
-            "this machine's node is of a build that keeps nothing for a cell's senses",
+            if asked.wait.is_some() {
+                "this machine's node is of a build that can't wait on what a cell senses"
+            } else {
+                "this machine's node is of a build that keeps nothing for a cell's senses"
+            },
         ),
         Err(why) => Err(io::Error::other(why)),
         Ok(other) => Err(io::Error::other(format!(

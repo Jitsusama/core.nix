@@ -7505,6 +7505,7 @@ impl<S: Store> Shared<S> {
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+            Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
 
@@ -13982,16 +13983,16 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             take_turn(&shared, &session, lines, writing).await;
             return;
         }
-        if let Ok(Request::Sensed {
+        if let Ok(Request::SensedWithin {
             cell,
             after,
-            wait: Some(wait),
+            within,
         }) = request
         {
             // A cell that waits says nothing more; anything it does
             // send, or its hanging up, ends its wait.
             tokio::select! {
-                sensed = shared.sensed_within(cell, after, wait) => {
+                sensed = shared.sensed_within(cell, after, within) => {
                     let _ = write(&mut writing, &sensed).await;
                 }
                 _ = lines.next_line() => {}
@@ -14079,7 +14080,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
-        Ok(Request::Sensed { cell, after, .. }) => shared.sensed(cell, after).await.into(),
+        Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
         Ok(Request::Send(draft)) if draft.from.contains('@') => Answer::Err(
