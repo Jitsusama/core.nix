@@ -133,6 +133,7 @@ mod sessions;
 mod strays;
 mod swap_in;
 mod tiers;
+mod whose;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -2730,10 +2731,11 @@ fn split(
             );
             continue;
         }
-        let placed = by_quest.as_deref().and_then(|weights| {
-            let environ = fs::read(format!("/proc/{}/environ", piece.root)).ok()?;
-            weights.place(slice, &environ)
-        });
+        let environ = fs::read(format!("/proc/{}/environ", piece.root)).ok();
+        let placed = by_quest
+            .as_deref()
+            .zip(environ.as_deref())
+            .and_then(|(weights, environ)| weights.place(slice, environ));
         let unlisted = by_quest
             .as_deref()
             .and_then(|weights| weights.unlisted(slice));
@@ -2750,6 +2752,7 @@ fn split(
             .output();
         match result {
             Ok(output) if output.status.success() => {
+                tell_scoped(&piece, &name, into, unit, environ.as_deref(), manager);
                 // Once the scope has brought the slice into being.
                 if let (Some(weights), Some((quest, weight))) = (by_quest.as_deref_mut(), &placed) {
                     weigh(weights, quest, *weight);
@@ -2777,6 +2780,36 @@ fn split(
             _ => {}
         }
     }
+}
+
+/// Says in the journal whose work the scope `name` holds, the session and
+/// quest `environ` names and the parent the tree was started from
+/// (`src/whose.rs`), so the next spike's scopes name their sessions.
+fn tell_scoped(
+    piece: &Piece,
+    name: &str,
+    into: &str,
+    unit: &str,
+    environ: Option<&[u8]>,
+    manager: &str,
+) {
+    let comm = fs::read_to_string(format!("/proc/{}/comm", piece.ppid)).ok();
+    let cgroup = cgroup_of(piece.ppid, manager);
+    let parent = whose::Parent {
+        pid: piece.ppid,
+        comm: comm.as_deref().map(str::trim_end),
+        cgroup: cgroup.as_deref(),
+    };
+    let scope = whose::Scope {
+        comm: &piece.comm,
+        root: piece.root,
+        name,
+        into,
+        unit,
+    };
+    let session = environ.and_then(whose::session_in);
+    let quest = environ.and_then(quests::quest_in);
+    eprintln!("{}", whose::said(&scope, &parent, session, quest));
 }
 
 #[expect(
