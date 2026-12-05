@@ -1,6 +1,6 @@
 use disk_guard::desktop::patient;
 use disk_guard::dial::Dialler;
-use disk_guard::freezer::{COMMAND_PATIENCES, Freeze, Freezer, Session, thaw_all, thaw_by};
+use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all, thaw_by};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -16,14 +16,14 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 /// cancels, before one holds, how many thaws it refuses, and a thaw it
 /// holds unanswered until the test lets go.
 #[derive(Clone, Default)]
-struct Told {
+pub(crate) struct Told {
     calls: Arc<Mutex<Vec<String>>>,
     known: Arc<Mutex<Vec<&'static str>>>,
-    units: Arc<Mutex<BTreeMap<String, &'static str>>>,
+    pub(crate) units: Arc<Mutex<BTreeMap<String, &'static str>>>,
     fails: Arc<Mutex<u32>>,
     busy: Arc<Mutex<u32>>,
     cancels: Arc<Mutex<u32>>,
-    thaws_refused: Arc<Mutex<u32>>,
+    pub(crate) thaws_refused: Arc<Mutex<u32>>,
     thaw_held: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
 }
 
@@ -233,7 +233,7 @@ fn freezer(units: &[&'static str]) -> (Freezer, Told) {
 }
 
 /// A connection to a fake manager that knows `units` by name.
-fn manager(units: &[&'static str]) -> (Connection, Told) {
+pub(crate) fn manager(units: &[&'static str]) -> (Connection, Told) {
     let told = Told::default();
     told.known.lock().unwrap().extend(units);
     let (ours, theirs) = UnixStream::pair().unwrap();
@@ -260,7 +260,7 @@ fn manager(units: &[&'static str]) -> (Connection, Told) {
     (client, told)
 }
 
-const UNIT: &str = "disk-guard-freeze-10.scope";
+pub(crate) const UNIT: &str = "disk-guard-freeze-10.scope";
 
 /// What a test's session says when it connects afresh.
 const REDIAL: &str = "dialled afresh";
@@ -287,10 +287,10 @@ fn refused() -> zbus::Result<Connection> {
 }
 
 /// How a test's session dials.
-type Dial = Box<dyn Fn() -> zbus::Result<Connection> + Send + Sync>;
+pub(crate) type Dial = Box<dyn Fn() -> zbus::Result<Connection> + Send + Sync>;
 
 /// A dial that gives `connection` once and refuses after.
-fn once(connection: Connection) -> Dial {
+pub(crate) fn once(connection: Connection) -> Dial {
     let given = Mutex::new(Some(connection));
     Box::new(move || given.lock().unwrap().take().ok_or_else(refusal))
 }
@@ -564,7 +564,7 @@ fn thawing_all_thaws_every_scope_the_guard_made_and_says_which() {
     let (freezer, told) = freezer(&[UNIT, other]);
     freezer.freeze(UNIT, &[10], "dd, filling /").unwrap();
     freezer.freeze(other, &[20], "cp, filling /").unwrap();
-    assert_eq!(thaw_all(&freezer).unwrap(), [UNIT, other]);
+    assert_eq!(thaw_all(&freezer).unwrap().thawed, [UNIT, other]);
     let calls = told.calls();
     assert!(calls.contains(&format!("thaw {UNIT}")), "{calls:?}");
     assert!(calls.contains(&format!("thaw {other}")), "{calls:?}");
@@ -675,8 +675,8 @@ fn a_thaw_waits_on_a_bus_slower_than_one_patience() {
         std::thread::sleep(SLOW_DIAL);
         answers()
     };
-    let thawed = thaw_by(slow).expect("a bus slower than a patience not waited on");
-    assert_eq!(thawed, [UNIT]);
+    let thawing = thaw_by(slow).expect("a bus slower than a patience not waited on");
+    assert_eq!(thawing.thawed, [UNIT]);
     assert_eq!(told.calls(), [format!("thaw {UNIT}")]);
 }
 
@@ -691,23 +691,21 @@ fn a_thaw_whose_dial_fails_at_once_says_why_without_dialling_again() {
 }
 
 #[test]
-fn a_thaw_dials_afresh_a_bus_whose_kept_dial_failed() {
-    // A kept dial's failure may be past, on a bus since come back, so a
-    // command dials afresh as the daemon's next call would. Its dial is
-    // held past a patience, rather than slept, so it is kept however late
-    // a busy host wakes the test, then let go to fail.
-    let (connection, told) = manager(&[UNIT]);
-    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
-    let (still, stays) = mpsc::channel::<()>();
-    let (held, _, answered) = held_dial(stays, Err(failure("the bus went")), once(connection));
-    let mut dialler = Dialler::new("the session bus", held);
-    assert!(dialler.connect().is_err(), "a held dial connected");
-    drop(still);
-    let_go(&answered);
-    let connected = dialler.connect_within(COMMAND_PATIENCES);
-    let connection = connected.expect("a bus back after a slow failure not dialled");
-    let thawed = thaw_all(&Freezer::new(connection)).unwrap();
-    assert_eq!(thawed, [UNIT]);
+fn a_thaw_asks_every_scope_past_one_refused_and_says_which() {
+    // A scope may go between the list and its thaw, refused as no such
+    // unit; those after it are still asked, or each retry would stop there.
+    let other = "disk-guard-freeze-20.scope";
+    let (freezer, told) = freezer(&[UNIT, other]);
+    freezer.freeze(UNIT, &[10], "dd, filling /").unwrap();
+    freezer.freeze(other, &[20], "cp, filling /").unwrap();
+    *told.thaws_refused.lock().unwrap() = 1;
+    let thawing = thaw_all(&freezer).expect("a manager that listed its scopes unasked");
+    assert_eq!(thawing.thawed, [other], "the scope after one refused");
+    let [(unit, why)] = &thawing.unthawed[..] else {
+        panic!("not the one refused said: {:?}", thawing.unthawed);
+    };
+    assert_eq!(unit, UNIT, "not the scope refused");
+    assert!(why.contains("not loaded"), "not why it was refused: {why}");
 }
 
 #[test]

@@ -5,6 +5,7 @@
 //! source module as this folder's README says, and every command's cases
 //! share the one `Machine` they run on.
 
+use crate::freezer::{UNIT, manager, once};
 use disk_guard::band::Band;
 use disk_guard::cli::{Command, Env, help, parse, run, thaw_over};
 use disk_guard::units::{Size, Span};
@@ -139,14 +140,73 @@ fn a_thaw_says_its_wait_on_stderr_before_its_dial_but_for_json() {
         let why = failure.why.unwrap_or_default();
         assert!(why.contains("the bus went"), "{line}: not why: {why}");
         let before = seen.lock().unwrap().take().expect("never dialled");
-        let early = before.contains(wait) == waits && !before.contains(end);
-        assert!(early, "{line}: not said before its dial: {before:?}");
         let said = err.said();
         if waits {
-            let both = said.contains(wait) && said.contains(end);
-            assert!(both, "{line}: its wait or end unsaid: {said:?}");
+            let early = before.contains(wait);
+            assert!(early, "{line}: no wait before its dial: {before:?}");
+            assert!(!before.contains(end), "{line}: its end out before its dial");
+            let lines = said.lines().count();
+            assert_eq!(lines, 2, "{line}: more than its wait: {said:?}");
+            let ended = said.trim_end().ends_with(end);
+            assert!(ended, "{line}: not ended as failed: {said:?}");
         } else {
             assert!(said.is_empty(), "{line}: stderr not left to JSON: {said:?}");
+        }
+    }
+}
+
+#[test]
+fn a_thaw_says_what_the_manager_thawed_and_what_it_refused() {
+    // The manager answered, so what it thawed is said, and a refusal is
+    // a thaw that failed rather than a manager that couldn't be asked.
+    let other = "disk-guard-freeze-20.scope";
+    for (refused, end) in [
+        (0, "asked the service manager"),
+        (1, "not every scope was thawed"),
+    ] {
+        for line in ["thaw", "--json thaw"] {
+            let (connection, told) = manager(&[UNIT, other]);
+            for unit in [UNIT, other] {
+                told.units.lock().unwrap().insert(unit.to_owned(), "frozen");
+            }
+            *told.thaws_refused.lock().unwrap() = refused;
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let context = Context::new(Environment::of([false; 3], &[]), words(line), &[]).unwrap();
+            let ended = thaw_over(once(connection), &context, &mut out, &mut err);
+            let out = String::from_utf8(out).unwrap();
+            let err = String::from_utf8(err).unwrap();
+            let json = line.starts_with("--json");
+            if json {
+                assert!(err.is_empty(), "{line}: stderr not left to JSON: {err:?}");
+            } else {
+                let lines = err.lines().count();
+                assert_eq!(lines, 2, "{line}: more than its wait: {err:?}");
+                let ends = err.trim_end().ends_with(end);
+                assert!(ends, "{line}, {refused} refused: its end wrong: {err:?}");
+            }
+            if refused == 0 {
+                ended.expect("a thaw the manager carried out failed");
+                let said = if json {
+                    let answer: serde_json::Value = serde_json::from_str(&out).unwrap();
+                    assert_eq!(answer["schema"], "disk-guard.thaw/1", "{line}: {out}");
+                    answer["thawed"].to_string()
+                } else {
+                    out
+                };
+                let both = said.contains(UNIT) && said.contains(other);
+                assert!(both, "{line}: not every scope thawed said: {said}");
+                continue;
+            }
+            let failure = ended.expect_err("a thaw refused for a scope ended well");
+            assert_eq!(failure.exit, Exit::Failed, "{line}: not a failed thaw");
+            let what = "1 of 2 frozen scopes not thawed when asked";
+            assert_eq!(failure.what, what, "{line}: not said as refused");
+            let why = failure.why.unwrap_or_default();
+            let named = why.contains(UNIT) && why.contains(&format!("thawed {other}"));
+            assert!(named, "{line}: the refused and the thawed not named: {why}");
+            let shown = format!("Thawed {other}.\n");
+            let shown = if json { "" } else { &shown };
+            assert_eq!(out, shown, "{line}: not what was thawed");
         }
     }
 }

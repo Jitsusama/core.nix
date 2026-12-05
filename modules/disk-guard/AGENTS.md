@@ -513,7 +513,11 @@ or launchd, and [`home.nix`][2] the account's.
   machine is slowest; it dials afresh only when a kept dial fails, as
   the daemon would, says its wait on stderr but for `--json`, whose
   stderr the launcher reads whole as the error, and names the five when
-  they run out. A system bus connection on which no profile
+  they run out. It asks the manager to thaw every scope of the guard's,
+  whatever came of those before it, so one refused keeps none after it
+  frozen; when any isn't thawed it says how many of how many, each with
+  why, and which were, and exits failed, suggesting the thaw again, as
+  one that outlasted its patience may yet thaw. A system bus connection on which no profile
   read got a reply, a bus's word that no daemon has the name being
   one, is dropped and dialled afresh at the next read once the read
   before it is stale, as one whose bus restarted answers nothing and

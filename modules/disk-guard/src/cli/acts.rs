@@ -303,7 +303,7 @@ pub fn thaw_over(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let failed = |why: String| {
+    let unasked = |why: String| {
         Failure::new(Exit::Unavailable, "the service manager couldn't be asked").because(why)
     };
     // Said on stderr, since a slow bus may take seconds to answer, but
@@ -316,18 +316,51 @@ pub fn thaw_over(
     };
     // Dialled a few patiences at most, so a bus that never answers fails
     // the command rather than holding it.
-    let units = crate::freezer::thaw_by(dial);
+    let thawing = crate::freezer::thaw_by(dial);
     // The wait's end says what came of it, and the failure after it why.
-    // A failure claims nothing of the units: one may fail after those
-    // before it thawed, and one that outlasts its patience may yet thaw.
+    // A failure claims nothing of the units the end doesn't know.
     if let Some(waiting) = waiting {
-        let _ = if units.is_ok() {
-            waiting.done("asked the service manager")
-        } else {
-            waiting.failed("the thaw failed")
+        let _ = match &thawing {
+            Ok(thawing) if thawing.unthawed.is_empty() => waiting.done("asked the service manager"),
+            Ok(_) => waiting.failed("not every scope was thawed"),
+            Err(_) => waiting.failed("the thaw failed"),
         };
     }
-    thawed(&units.map_err(failed)?, context, out)
+    let thawing = thawing.map_err(unasked)?;
+    if thawing.unthawed.is_empty() {
+        return thawed(&thawing.thawed, context, out);
+    }
+    // The manager was asked and answered, so the scopes it thawed are
+    // said, and those it didn't with why. One that outlasted its patience
+    // may yet thaw, so the failure says each wasn't thawed when asked.
+    if !context.format().is_json() {
+        for unit in &thawing.thawed {
+            writeln!(out, "Thawed {unit}.").map_err(failed)?;
+        }
+    }
+    Err(unthawed(&thawing))
+}
+
+/// The failure of a thaw the manager answered but didn't carry out for
+/// every scope: how many of how many, each with why, and those thawed.
+#[cfg(target_os = "linux")]
+fn unthawed(thawing: &crate::freezer::Thawing) -> Failure {
+    let (missed, of) = (
+        thawing.unthawed.len(),
+        thawing.unthawed.len() + thawing.thawed.len(),
+    );
+    let mut why: Vec<String> = thawing
+        .unthawed
+        .iter()
+        .map(|(unit, error)| format!("{unit}: {error}"))
+        .collect();
+    if !thawing.thawed.is_empty() {
+        why.push(format!("thawed {}", thawing.thawed.join(", ")));
+    }
+    let what = format!("{missed} of {of} frozen scopes not thawed when asked");
+    Failure::new(Exit::Failed, what)
+        .because(why.join("; "))
+        .try_this("disk-guard thaw")
 }
 
 /// A Mac's guard freezes nothing, so nothing is frozen.
