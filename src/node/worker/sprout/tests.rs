@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::super::super::LEAVING_EVERY;
 use super::super::super::tests::{
     alone_with, declares_agent_fence, declares_runs, runs_of, stand_in_holder,
 };
@@ -387,14 +388,22 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
         assert!(held.join(format!("{id}.json")).exists(), "{id} stands");
     }
     // One whose parent goes while the node runs ends as what is held
-    // changes, well before the minute's own look would end it.
+    // changes, before the minute's own look would end it: the node
+    // began after `began`, and its next look is a minute on. A change
+    // that comes while a sweep runs is passed over, so what is held
+    // is changed again at each look here, by a record of no hold
+    // written and taken away.
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
-    let went = Instant::now();
+    let nudge = held.join("0a0a0a0a.json");
     while held.join("c3c3c3c3.json").exists() {
         assert!(
-            went.elapsed() < Duration::from_secs(20),
-            "the sprout of a hold that went while the node ran never ended"
+            began.elapsed() < LEAVING_EVERY.saturating_sub(Duration::from_secs(5)),
+            "the sprout of a hold that went while the node ran never ended \
+             before the minute's look; a node whose log says what is held \
+             isn't watched sweeps at no change"
         );
+        fs::write(&nudge, "").expect("what is held changes");
+        fs::remove_file(&nudge).expect("and changes back");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(held.join("b0b0d1ce.json").exists(), "b0b0d1ce stands");

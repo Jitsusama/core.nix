@@ -40863,16 +40863,30 @@ exec sleep 30 >/dev/null 2>&1
         );
         // That home is the one this machine's records give the account
         // its worker socket serves, found once as the node is made: here
-        // the first account of any machine, which the tests never run as.
-        if rustix::process::geteuid().as_raw() == 0 {
+        // the first account they name that isn't this one and whose
+        // home is another folder than this one's, so the node's own
+        // home found in its place would show.
+        let own = rustix::process::geteuid().as_raw();
+        let ours = enters::home_of(own);
+        let accounts = fs::read_to_string("/etc/passwd").unwrap_or_default();
+        let another = accounts.lines().find_map(|line| {
+            let uid = line.split(':').nth(2)?.parse::<u32>().ok()?;
+            let home = enters::home_of(uid)?;
+            (uid != own && Some(&home) != ours.as_ref()).then_some((uid, home))
+        });
+        let Some((uid, home)) = another else {
+            eprintln!(
+                "proved nothing: /etc/passwd here names no account but this \
+                 one with a home of its own"
+            );
             return;
-        }
+        };
         let room = dir.path().join("room");
         fs::create_dir(&room).expect("made");
         let given = Given {
             worker: Some(Worker {
                 socket: room.join("worker").join("socket"),
-                uid: 0,
+                uid,
                 senses: false,
             }),
             runs: run::Given::at(&room),
@@ -40885,11 +40899,10 @@ exec sleep 30 >/dev/null 2>&1
         };
         let at = (membership.hello(), room.join("node.sock"));
         let (made, _) = Shared::of(Memory::default(), at, given, to_dial);
-        assert_eq!(made.launches_as, Some(0), "its launcher runs them as it");
-        let recorded = enters::home_of(0);
-        assert!(recorded.is_some(), "this machine records that account");
+        assert_eq!(made.launches_as, Some(uid), "its launcher runs them as it");
         assert_eq!(
-            made.launches_home, recorded,
+            made.launches_home,
+            Some(home),
             "a node serving another account's sessions finds that account's home"
         );
     }
