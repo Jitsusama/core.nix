@@ -7669,15 +7669,62 @@ fence, by its own word in `<id>.fenced`: a hold it said no fence of
 may be one a terminal started with no launcher, and one it says is
 strict may have been started looser, its session saying strict
 since, so a command named for either could start within less than
-the hold's session runs in. With
-`at_once`, the hold's wake is written
-too, so its program's next exit as parked starts it again at once;
-that wake stands until then, whatever is named after. It is a
-connection's first and only ask, refused after a presence, its
-naming said on the node's log. `mycelium holds self again --
-<program> <argument>...` asks it of the worker socket its shell was
+the hold's session runs in. And it is refused unless the command is
+pi reopening a session and nothing more: `pi`, named bare,
+`--session` and the session's bare id, of letters, digits, `-` and
+`_` and opening with no `-`, then any number of `--model`,
+`--models`, `--provider` and `--thinking`, each with one word: a
+name of letters, digits and `._-/:` that opens with none of `-`,
+`/` and `.` and holds neither `..` nor `//`, or after `--models`
+such names parted by `,`, each of which may hold `*`. What the
+hold starts within was chosen for pi, and the node can't hold the
+asker to the hold's own pi, so a named `sh -c`, an `env` before it,
+pi by a path, a session by its log's path, a prompt, `-e` and `-a`
+are each refused, whatever the hold's record says it runs: a
+sprout's or a harness's spawn opens with `sh` or `env`. Which
+session and which model it names are its asker's choice: the node
+holds neither to the hold's own.
+With `at_once`, the hold's wake is written too, so its program's
+next exit as parked starts it again at once: whole, as
+`{"named":"own"}`, which no other writer leaves, unless a wake
+stands already, which is left as it is, another's. That wake stands
+until then, whatever is named after, or until it is taken back. A
+session that names itself so exits as parked. One that a terminate
+signal ends first, or that exits with a code that neither parks nor
+says it quit unasked, ends its hold with the command never started;
+one its holder starts again by itself, having quit unasked or lost
+its host (see A Held Session), starts as what it named. A naming
+that fails leaves none half made: before its again file is in place
+an earlier naming stands as it was answered, and after, where its
+wake can't be written, the whole is taken back, the earlier one
+being written over by then. It is a connection's first and only
+ask, refused after a presence, its naming said on the node's log,
+as one that failed is. `mycelium holds self again -- <program>
+<argument>...` asks it of the worker socket its shell was
 told, with `--at-once` for `at_once`, and prints the answer; told no
 worker socket it names nothing and says to use `holds <id> again`.
+`{"UnnameOwn": {}}` takes back what `AgainOwn` named for the hold
+its asker runs in, found and judged as `AgainOwn` finds and judges
+its asker: `<id>.again` is taken away, and with it `<id>.wake`
+where it holds what an `AgainOwn` with `at_once` wrote,
+`{"named":"own"}`, so the program's next exit ends or parks as it
+would have had it named nothing. A seat whose quit failed
+after it named itself asks it, since its run goes on, of the worker
+socket itself: no command asks it yet. A wake another wrote, a
+steer's or a naming's from outside, a program's own word that it
+parks and a command named in `<id>.next` are left. It is answered
+`{"Ok": {"Unnamed": {"held": "<id>"}}}` whether or not anything was
+named, or `{"Err": "why"}` where the process runs in no hold here
+or in more than one, can't be told from one that took its number,
+or a file can't be taken away.
+Taking back loosens nothing, so it is asked of a hold this node says
+is strict too, which may have been named while it was looser. A hold
+it said no fence of is named none this way, and its program may
+write `<id>.again` itself, so none is taken back for it; nor where
+the node's sessions run as its own account. It is a connection's
+first and only ask, refused after a presence, and the node's log
+says which of the two went. A node from before this answers it
+`{"Err": "not an ask of the worker socket: ..."}`.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
@@ -7812,7 +7859,11 @@ nothing of the cell. A wait is held as the node's own socket holds
 one, four a session and an hour at most, and ends as its asker hangs
 up; one that names no `within` is refused. The node's log says that
 the worker's account said what was found, and which hold read, at
-most once a minute each, never what either held.
+most once a minute each, never what either held. It says a read
+refused as well, by the hold where the node names one, once a minute
+for each of its reasons: that no cell here senses by the address
+asked, that one does which the hold isn't known to run, or why no one
+hold is named. No such line holds a word of the ask.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with

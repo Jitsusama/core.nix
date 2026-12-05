@@ -33,6 +33,13 @@ fn holding() -> Holding {
     holding_of(&presence("01b2", "7WRKR1")).expect("a presence of a session")
 }
 
+/// The lines the node said on this thread that start with `start`.
+fn said_starting(start: &str) -> Vec<String> {
+    let mut said = crate::lines::said();
+    said.retain(|line| line.starts_with(start));
+    said
+}
+
 pub(super) fn presence(session: &str, address: &str) -> Value {
     json!({
         "session": session,

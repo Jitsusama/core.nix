@@ -395,13 +395,14 @@ fn is_staged(name: &str) -> bool {
 /// The names staged in the folder `opened` longer ago than
 /// [`STAGED_FOR`], removed, whichever file each was staged for
 /// ([`is_staged`]), since a source no longer read is never written
-/// again to take its own. A file or a link is removed, the link itself and never what it points
-/// at. A folder there is left, as is a name that can't be read or
-/// removed, and one written ahead of this clock, which stands until
-/// the clock is ten minutes past it: the write this runs before rests
-/// on none of them. Between a name's age being read and its removal,
-/// a writer given the same process number could stage anew under it;
-/// that writer then fails at its rename, as any whose name is taken.
+/// again to take its own. A file or a link is removed, the link
+/// itself and never what it points at. A folder there is left, as is
+/// a name that can't be read or removed, and one written ahead of
+/// this clock, which stands until the clock is ten minutes past it:
+/// the write this runs before rests on none of them. Between a name's
+/// age being read and its removal, a writer given the same process
+/// number could stage anew under it; that writer then fails at its
+/// rename, as any whose name is taken.
 fn sweep(opened: &OwnedFd) {
     let Ok(files) = rustix::fs::Dir::read_from(opened) else {
         return;

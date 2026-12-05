@@ -23102,17 +23102,20 @@ mod tests {
         assert!(!working.exists(), "the failing key was asked first");
         assert!(started.elapsed() >= every, "it is handed again after every");
         assert_eq!(again.key, first.key, "with the key had again");
+        // Timed from before the cut for the same reason: the first
+        // taking back is made no sooner than the cut and the second a
+        // whole `every` after the first, however late either is read.
+        let cut_at = tokio::time::Instant::now();
         cut(&dir.path().join("lend"), &Cut::Machine("tern".to_owned())).expect("cut");
         assert!(
             handed_next(&mut said).await.is_taken_back(),
             "a cut takes it back"
         );
-        let taken_at = tokio::time::Instant::now();
         assert!(
             handed_next(&mut said).await.is_taken_back(),
             "and it is taken back again"
         );
-        assert!(taken_at.elapsed() >= every, "after every, not at each look");
+        assert!(cut_at.elapsed() >= every, "after every, not at each look");
     }
 
     /// A token whose claims say it runs out late in the century, as a
