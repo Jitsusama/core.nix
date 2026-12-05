@@ -1198,13 +1198,16 @@ hearing the other end is said at the next look:
   that machine's files of it swept at its word. Whose writing ended
   it is kept in the quest's ledger before that README is written, so
   an end started again between the two keeps the scratch still. A
-  README that is no text says nothing of the quest's end, a worker's
-  as this machine's. Whose end it is is forgotten at the first look
-  that finds the README here live, so a quest a person sets live
-  again and ends after such a look is swept as any is, while one set
-  live and ended between two looks is kept as the worker's end; a
-  README a worker writes of a quest already ended here changes
-  nothing of whose end it is. It goes with the ledger as the share
+  README that is no text says nothing of the quest's end, and a
+  worker's that is no text isn't taken, which the log says. Whose
+  end it is is forgotten as a worker's README saying the quest live
+  is taken, and at the first look that reads the README here as
+  text saying it live, never one that finds none or can't read it,
+  so a quest a person sets live again and ends after such a look is
+  swept as any is, while one set live and ended between two looks
+  is kept as the worker's end; a README a worker writes of a quest
+  already ended here that says it ended still changes nothing of
+  whose end it is. It goes with the ledger as the share
   stops, so a quest shared again while its README still says it
   ended is swept as one a person ended: by a person, as a quest above
   one shared or carried, or by a frame of the worker's taken as the

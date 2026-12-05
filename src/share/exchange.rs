@@ -2015,13 +2015,17 @@ impl Exchange {
     /// Forgets whose writing ended quest `id`, whose README here says it
     /// is live: a worker's end stands only while the quest stays ended,
     /// so one a person set live again and ends later is the person's to
-    /// end. Read again holding the ledger, as a worker's take keeps
-    /// whose end it is before it writes the README that says so. Answers
-    /// the ledger as it stands after.
+    /// end. Only a README read as text that says so is live: one that
+    /// isn't there or can't be read, as one a program is replacing is
+    /// for a moment, says nothing, and whose end it is stands. Read
+    /// again holding the ledger, as a worker's take keeps whose end it
+    /// is before it writes the README that says so. Answers the ledger
+    /// as it stands after.
     fn lives_again(&self, ledgers: &Ledgers, id: &str) -> io::Result<Arc<Ledger>> {
         {
             let mut held = ledgers.hold(id)?;
-            let live = ledgers.shares(id) && !self.places.ended(id);
+            let readme = fs::read_to_string(self.places.record(id).join("README.md"));
+            let live = ledgers.shares(id) && readme.is_ok_and(|readme| !has_ended(&readme));
             if live && held.ledger.ended_by.take().is_some() {
                 held.keep()?;
             }
@@ -2038,8 +2042,9 @@ impl Exchange {
     /// ended and this machine's README doesn't, nobody's where `body`
     /// says it is live, and as it stood where both say it ended, since
     /// a person's end a worker writes again is the person's still.
-    /// `body` is read as this machine's README is ([`Places::ended`]):
-    /// one that is no text says nothing. A worker's end is kept before
+    /// `body` is read as this machine's README is ([`Places::ended`]),
+    /// and is text, since a worker's README that isn't is never
+    /// written ([`Self::may_write`]). A worker's end is kept before
     /// its README is written, so a README that ended the quest is never
     /// on disk with no word of whose writing it is.
     fn ends_by_worker(
@@ -4208,12 +4213,26 @@ impl Exchange {
     /// machine that isn't a worker, and from a worker only a plain file of
     /// the record of a quest it was given to write, never its harness
     /// log, which this machine's programs read, and never a deletion.
+    /// Nor a README that is no text: it says nothing of the quest's end
+    /// here ([`Places::ended`]), so whatever made text of it after, a
+    /// merge on another link or a program writing it again, would end
+    /// the quest with no word of whose end it is.
     fn may_write(&self, id: &str, shared: &Shared, body: Option<&[u8]>) -> bool {
-        if !self.worker || (self.writes(id) && worker_writes(shared) && body.is_some()) {
+        if !self.worker {
             return true;
         }
+        let readme = shared.place == Place::Record && shared.path == "README.md";
+        let text = !readme || body.is_none_or(|body| std::str::from_utf8(body).is_ok());
+        if self.writes(id) && worker_writes(shared) && body.is_some() && text {
+            return true;
+        }
+        let why = if text {
+            "which it may not write"
+        } else {
+            "which is no text, as a README is"
+        };
         said!(
-            "{}, a worker, sent {} of {}, which it may not write, so it isn't taken",
+            "{}, a worker, sent {} of {}, {why}, so it isn't taken",
             self.other,
             crate::declared::controls_escaped(&shared.path),
             crate::declared::controls_escaped(id),
