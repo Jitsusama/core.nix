@@ -83,10 +83,10 @@ let
       (linux (links // { stimuli = [ "github" ]; })).systemd.user.services.mycelium.Service.ExecStart;
   # A machine opening a unit to its cells' senses: its home realm's node,
   # and the reader that makes its rounds for it.
-  sensing =
+  sensingUnits =
     (linux (links // { senses.open = [ "changes/git.example/jsama" ]; })).systemd.user.services;
-  sensingNode = toString sensing.mycelium.Service.ExecStart;
-  sensingReader = toString sensing.sense-reader-changes.Service.ExecStart;
+  sensingNode = toString sensingUnits.mycelium.Service.ExecStart;
+  sensingReader = toString sensingUnits.sense-reader-changes.Service.ExecStart;
   # A key program in the store, named with a dot as a versioned package is,
   # and never built, since only its path is read.
   modelsKey = pkgs.writeShellScript "models-key-1.0" "echo 'Bearer stand-in'";
