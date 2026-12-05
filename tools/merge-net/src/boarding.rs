@@ -9,6 +9,7 @@
 //! Only a head that can't board is sent to run again, or to rebase, and
 //! told why, since a rebase alone fixes only some of the reasons.
 
+use crate::rules::why::Unheard;
 use crate::state::short;
 
 /// Why a head can't board the merge train.
@@ -16,8 +17,8 @@ use crate::state::short;
 pub enum Off {
     /// A reader of the terminal kit owed its turn goes first, as it says.
     KitFirst(String),
-    /// No one heard which VM tests run before it merges.
-    Unheard,
+    /// No one heard which VM tests run before it merges, and why.
+    Unheard(Unheard),
     /// It waits for an earlier gate sharing its files, which `turn` said.
     Held,
     /// It can't merge with main as main stands.
@@ -36,8 +37,8 @@ pub enum Off {
 pub struct Asks<'a> {
     /// The kit reader that goes first, if one does.
     pub kit_first: &'a dyn Fn() -> Option<String>,
-    /// Whether `merge-net needs` was heard for it.
-    pub heard: &'a dyn Fn() -> bool,
+    /// Whether `merge-net needs` was heard for it, and why when not.
+    pub heard: &'a dyn Fn() -> Result<(), Unheard>,
     /// Whether an earlier gate on its files holds it.
     pub held: &'a dyn Fn() -> bool,
     /// Whether it conflicts with main.
@@ -57,8 +58,8 @@ pub fn boarding(asks: &Asks) -> Result<String, Off> {
     if let Some(first) = (asks.kit_first)() {
         return Err(Off::KitFirst(first));
     }
-    if !(asks.heard)() {
-        return Err(Off::Unheard);
+    if let Err(why) = (asks.heard)() {
+        return Err(Off::Unheard(why));
     }
     if (asks.held)() {
         return Err(Off::Held);
@@ -84,13 +85,7 @@ pub fn own_step(off: &Off) -> Option<String> {
     match off {
         Off::Draft(said) | Off::KitFirst(said) => Some(said.clone()),
         Off::Held => Some("it waits for that gate, so merge again once it ends".to_owned()),
-        Off::Unheard => Some(
-            "merge-net needs wasn't heard for it, so run merge-net needs there, run the VM \
-             tests it names, and merge again; if needs was already asked there, main's \
-             list has named more for its files since, and asking again answers the same, so \
-             take main in first, push, and gate it again"
-                .to_owned(),
-        ),
+        Off::Unheard(why) => Some(why.said()),
         Off::NoBranch => Some(
             "ready was asked from no branch, so ask it again from the pull request's branch"
                 .to_owned(),
@@ -167,7 +162,7 @@ mod tests {
     fn on(offer: &dyn Fn(&str) -> Option<String>) -> Asks<'_> {
         Asks {
             kit_first: &nothing,
-            heard: &yes,
+            heard: &|| Ok(()),
             held: &no,
             conflicts: &no,
             branch: &branch,
@@ -212,7 +207,7 @@ mod tests {
             },
             heard: &|| {
                 note("heard");
-                true
+                Ok(())
             },
             held: &|| {
                 note("held");
@@ -265,10 +260,10 @@ mod tests {
             ),
             (
                 Asks {
-                    heard: &no,
+                    heard: &|| Err(Unheard::BaseBehind),
                     ..on(&offer)
                 },
-                Off::Unheard,
+                Off::Unheard(Unheard::BaseBehind),
             ),
             (
                 Asks {
@@ -348,10 +343,15 @@ mod tests {
                 Off::KitFirst("merge again once it has merged".to_owned()),
                 "merge again once it has merged",
             ),
-            (Off::Unheard, "run the VM tests it names"),
-            // A needs asked again from a tree behind main's list answers
-            // as it did, so the step that ends it is named too.
-            (Off::Unheard, "take main in first"),
+            (Off::Unheard(Unheard::Unasked), "run what it names"),
+            // #8100's council, F36: one sentence stood for each cause,
+            // and this row held only that the sentence held its own
+            // words. Each cause now says its own step (`rules/why.rs`).
+            (Off::Unheard(Unheard::BaseBehind), "take main in, push"),
+            (
+                Off::Unheard(Unheard::BuildBehind),
+                "a merge-net built from origin's main",
+            ),
             (Off::NoBranch, "from the pull request's branch"),
         ] {
             let words = said(&Err(off));
@@ -368,7 +368,7 @@ mod tests {
             Off::Held,
             Off::Draft(String::new()),
             Off::KitFirst(String::new()),
-            Off::Unheard,
+            Off::Unheard(Unheard::Unasked),
             Off::NoBranch,
         ] {
             assert!(own_step(&off).is_some(), "{off:?} would run again");

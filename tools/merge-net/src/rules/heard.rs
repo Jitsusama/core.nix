@@ -15,45 +15,64 @@
 //! named a list, by whether the head's base held main's newest change to
 //! the rules, the weaker rule, and a build that git gave no name for its
 //! list wrote the same line, so the weaker rule had no end.
+//!
+//! An answer that doesn't speak says why (`rules::why`), since each
+//! cause has its own step and only a base behind main's is ended by
+//! taking main in.
 
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::rules::why::Unheard;
 use crate::rules::{self, agree, lock};
 
 /// The list a `needs` line says it answered from.
 #[derive(Debug, PartialEq, Eq)]
 pub enum List {
     /// Its line names none, as a build from before lines did wrote it
-    /// and as one git gave no name writes it, or names one git doesn't
-    /// hold here, so nothing can be said of what it knew.
-    Unread,
+    /// and as one git gave no name writes it, so nothing can be said of
+    /// what it knew.
+    Unnamed,
+    /// Its line names one git doesn't hold here, so nothing can be said
+    /// of what it knew either.
+    NotHeld,
     /// The list, as git holds it.
     Text(String),
 }
 
 /// Whether a `needs` that answered from `list` speaks for a change
 /// touching `files`, with main's list `mains`, or nothing when it can't
-/// be read. It speaks when main's names nothing more for the files than
-/// it does, nor than `based`, the list at the head's merge base, does,
-/// and, for a change moving the lock, when `lock_same`: the list of
-/// inputs a lock may move alone is at its merge base as main holds it.
+/// be read, and why when it doesn't. It speaks when main's names nothing
+/// more for the files than it does, nor than `based`, the list at the
+/// head's merge base, does, and, for a change moving the lock, when
+/// `lock_same`: the list of inputs a lock may move alone is at its merge
+/// base as main holds it. The line's own list is judged first, since
+/// asking again is a shorter step than taking main in.
 pub fn speaks(
     mains: Option<&str>,
     files: &[String],
     list: &List,
     based: impl FnOnce() -> Option<String>,
     lock_same: impl FnOnce() -> bool,
-) -> bool {
-    match (list, mains) {
-        (List::Text(heard), Some(mains)) => {
-            agree::names_no_more(mains, heard, files)
-                && based().is_some_and(|base| agree::names_no_more(mains, &base, files))
-                && (!files.iter().any(|file| file == lock::LOCK) || lock_same())
-        }
-        (List::Unread, _) | (List::Text(_), None) => false,
+) -> Result<(), Unheard> {
+    let heard = match list {
+        List::Unnamed => return Err(Unheard::NoList),
+        List::NotHeld => return Err(Unheard::ListNotHeld),
+        List::Text(heard) => heard,
+    };
+    let mains = mains.ok_or(Unheard::MainsUnread)?;
+    if !agree::names_no_more(mains, heard, files) {
+        return Err(Unheard::BuildBehind);
     }
+    let base = based().ok_or(Unheard::BaseUnread)?;
+    if !agree::names_no_more(mains, &base, files) {
+        return Err(Unheard::BaseBehind);
+    }
+    if files.iter().any(|file| file == lock::LOCK) && !lock_same() {
+        return Err(Unheard::LockBehind);
+    }
+    Ok(())
 }
 
 /// The name git gives the list this program was built with, which each
@@ -115,12 +134,12 @@ impl<'a> Judge<'a> {
     }
 
     /// Whether the line kept for a `needs` at `head`, naming `list`,
-    /// speaks for the change.
-    pub fn speaks(&self, head: &str, list: Option<&str>) -> bool {
+    /// speaks for the change, and why when it doesn't.
+    pub fn speaks(&self, head: &str, list: Option<&str>) -> Result<(), Unheard> {
         let list = match list {
             Some(name) if is_a_name(name) => crate::git_at(self.repo, &["cat-file", "blob", name])
-                .map_or(List::Unread, List::Text),
-            Some(_) | None => List::Unread,
+                .map_or(List::NotHeld, List::Text),
+            Some(_) | None => List::Unnamed,
         };
         speaks(
             self.mains.as_deref(),
@@ -148,7 +167,11 @@ fn based(repo: &Path, head: &str, main: &str) -> Option<String> {
 /// is the same, and lets nothing through. The inputs are compared, as
 /// must-run.txt's areas are, never the file's text: by its text, a
 /// comment edited on main sent each open lock change to take main in
-/// and gate again for nothing.
+/// and gate again for nothing, and by its lines in their order a list
+/// sorted on main would have (#8111's council, F2, F8, F16 and F22).
+/// The two must name the same inputs, not one no more than the other: a
+/// head judged by a list letting more through than main's now does was
+/// let through by a rule main no longer holds.
 fn lock_same(repo: &Path, head: &str, main: &str) -> bool {
     let Ok(base) = crate::git_at(repo, &["merge-base", head, main]) else {
         return false;
@@ -163,7 +186,12 @@ fn lock_same(repo: &Path, head: &str, main: &str) -> bool {
             ],
         )
         .ok()
-        .map(|text| lock::lock_after(&text))
+        .map(|text| {
+            let mut inputs = lock::lock_after(&text);
+            inputs.sort();
+            inputs.dedup();
+            inputs
+        })
     };
     named(&base) == named(main)
 }
@@ -199,13 +227,15 @@ mod tests {
         // shell's area, and #8098 was made to take main in and gate again.
         let heard = List::Text(HEARD.to_owned());
         let sweep = files(&["modules/pi/timers/sweep-room.sh"]);
-        assert!(
+        assert_eq!(
             speaks(Some(MAINS), &sweep, &heard, base(HEARD), never),
+            Ok(()),
             "a change the new area doesn't name had to be asked again"
         );
         let shell = files(&["modules/quickshell/Launcher.qml"]);
-        assert!(
-            !speaks(Some(MAINS), &shell, &heard, no_base, never),
+        assert_eq!(
+            speaks(Some(MAINS), &shell, &heard, no_base, never),
+            Err(Unheard::BuildBehind),
             "a build without the shell's area spoke for a shell change"
         );
     }
@@ -217,16 +247,19 @@ mod tests {
         // though the build asked holds main's list.
         let heard = List::Text(MAINS.to_owned());
         let shell = files(&["modules/quickshell/Launcher.qml"]);
-        assert!(
-            !speaks(Some(MAINS), &shell, &heard, base(HEARD), never),
+        assert_eq!(
+            speaks(Some(MAINS), &shell, &heard, base(HEARD), never),
+            Err(Unheard::BaseBehind),
             "a head from before the shell's area merged on a needs that couldn't name its test"
         );
-        assert!(
+        assert_eq!(
             speaks(Some(MAINS), &shell, &heard, base(MAINS), never),
+            Ok(()),
             "a head whose base holds the shell's area had to be asked again"
         );
-        assert!(
-            !speaks(Some(MAINS), &shell, &heard, || None, never),
+        assert_eq!(
+            speaks(Some(MAINS), &shell, &heard, || None, never),
+            Err(Unheard::BaseUnread),
             "a base whose list git can't read was taken as holding main's"
         );
     }
@@ -235,12 +268,14 @@ mod tests {
     fn a_lock_change_is_held_to_the_inputs_main_lets_move_alone() {
         let heard = List::Text(MAINS.to_owned());
         let lock = files(&[lock::LOCK]);
-        assert!(
+        assert_eq!(
             speaks(Some(MAINS), &lock, &heard, base(MAINS), || true),
+            Ok(()),
             "a lock judged by the list main holds had to be asked again"
         );
-        assert!(
-            !speaks(Some(MAINS), &lock, &heard, base(MAINS), || false),
+        assert_eq!(
+            speaks(Some(MAINS), &lock, &heard, base(MAINS), || false),
+            Err(Unheard::LockBehind),
             "a lock judged by another list of inputs than main's spoke"
         );
     }
@@ -248,13 +283,18 @@ mod tests {
     #[test]
     fn a_list_that_cant_be_read_speaks_for_nothing() {
         let sweep = files(&["modules/pi/timers/sweep-room.sh"]);
-        assert!(
-            !speaks(Some(MAINS), &sweep, &List::Unread, no_base, never),
-            "a list git doesn't hold was taken as knowing main's"
-        );
-        assert!(
-            !speaks(None, &sweep, &List::Text(MAINS.to_owned()), no_base, never),
-            "an answer spoke though main's list couldn't be read"
+        assert_eq!(
+            [
+                speaks(Some(MAINS), &sweep, &List::Unnamed, no_base, never),
+                speaks(Some(MAINS), &sweep, &List::NotHeld, no_base, never),
+                speaks(None, &sweep, &List::Text(MAINS.to_owned()), no_base, never),
+            ],
+            [
+                Err(Unheard::NoList),
+                Err(Unheard::ListNotHeld),
+                Err(Unheard::MainsUnread),
+            ],
+            "a line naming no list, one naming a list git doesn't hold, main's list unread"
         );
     }
 
@@ -297,32 +337,41 @@ mod tests {
         let shell = files(&["modules/quickshell/Launcher.qml"]);
         let sweep = files(&["modules/pi/timers/sweep-room.sh"]);
         let judge = Judge::in_repo(&repo, "main", &shell);
-        assert!(
+        assert_eq!(
             judge.speaks("new", Some(&mains)),
+            Ok(()),
             "main's list on a base holding it didn't speak for a shell change"
         );
-        assert!(
-            !judge.speaks("new", Some(&heard)),
+        assert_eq!(
+            judge.speaks("new", Some(&heard)),
+            Err(Unheard::BuildBehind),
             "a list from before the shell's area spoke for a shell change"
         );
-        assert!(
-            !judge.speaks("old", Some(&mains)),
+        assert_eq!(
+            judge.speaks("old", Some(&mains)),
+            Err(Unheard::BaseBehind),
             "a base from before the shell's area spoke for a shell change"
         );
-        assert!(
-            !judge.speaks("new", Some(&"0".repeat(40))),
+        assert_eq!(
+            judge.speaks("new", Some(&"0".repeat(40))),
+            Err(Unheard::ListNotHeld),
             "a list git doesn't hold spoke"
         );
         let judge = Judge::in_repo(&repo, "main", &sweep);
-        assert!(
+        assert_eq!(
             judge.speaks("old", Some(&heard)),
+            Ok(()),
             "a change the new area doesn't name had to take main in"
         );
         // Until 5 December a line naming no list was held by the weaker
         // rule lines were held by before they named one, with no end.
-        assert!(
-            !judge.speaks("new", None),
-            "a line naming no list spoke for a change"
+        assert_eq!(
+            [
+                judge.speaks("new", None),
+                judge.speaks("new", Some("--batch"))
+            ],
+            [Err(Unheard::NoList), Err(Unheard::NoList)],
+            "a line naming no list, and one whose word isn't a name git gives a text"
         );
         std::fs::remove_dir_all(&repo).unwrap();
     }
@@ -341,12 +390,14 @@ mod tests {
         let lock = files(&[lock::LOCK]);
         let mains = crate::tests::git_in(&repo, &["rev-parse", &format!("main:{}", rules::LIST)]);
         let judge = Judge::in_repo(&repo, "main", &lock);
-        assert!(
+        assert_eq!(
             judge.speaks("new", Some(&mains)),
+            Ok(()),
             "a lock whose base holds main's lists had to be asked again"
         );
-        assert!(
-            !judge.speaks("old", Some(&mains)),
+        assert_eq!(
+            judge.speaks("old", Some(&mains)),
+            Err(Unheard::LockBehind),
             "a lock judged by another list of inputs than main's spoke"
         );
         std::fs::remove_dir_all(&repo).unwrap();
@@ -375,6 +426,26 @@ mod tests {
         assert!(
             !lock_same(&repo, "new", "main"),
             "a lock judged by fewer inputs than main's list names was taken as judged by it"
+        );
+        // A branch cut here is judged by both inputs.
+        git(&["branch", "two"]);
+        std::fs::write(
+            repo.join(lock::LOCK_AFTER),
+            "nixpkgs\n# the nodes' own input\nmycelium\nnixpkgs\n",
+        )
+        .unwrap();
+        git(&["commit", "-qam", "sort the list, and name one twice"]);
+        assert!(
+            lock_same(&repo, "two", "main"),
+            "a list put in another order, one input named twice, held off a lock"
+        );
+        // F13: the direction that matters is main naming fewer, since
+        // the head was then let through by a rule main no longer holds.
+        std::fs::write(repo.join(lock::LOCK_AFTER), "# none moves alone\n").unwrap();
+        git(&["commit", "-qam", "let no input move alone"]);
+        assert!(
+            !lock_same(&repo, "two", "main"),
+            "a lock judged by more inputs than main's list names was taken as judged by it"
         );
         std::fs::remove_dir_all(&repo).unwrap();
     }

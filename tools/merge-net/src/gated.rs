@@ -34,6 +34,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 
+use crate::rules::why::Unheard;
+
 /// What a run that passed at the commit printed, from nix-offload's
 /// `record` of it: the newest that named what moved for `system` from
 /// `base`, or from a base `before` says came before it.
@@ -160,25 +162,38 @@ pub fn keep(head: &str, began: u64, asked: Asked) {
     }
 }
 
+/// What a line says of whether it speaks for a change: the head it was
+/// asked at and the list it names go in, and why it doesn't comes out.
+pub type Speaks<'a> = dyn Fn(&str, Option<&str>) -> Result<(), Unheard> + 'a;
+
 /// Whether `needs` was asked at any of `commits`, by the lines kept in
 /// `needs.jsonl`'s text `kept`, and its answer still `speaks` for the
 /// change, given the head it was asked at and the list its line names.
-/// On 15 November #4653 merged with its gate passed but `needs` never
-/// asked, though it moved the laptop's initrd, which needs would have
-/// answered with the boot and hibernation tests.
-pub fn asked_at(kept: &str, commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> bool {
-    kept.lines()
+/// When none does, it says why the newest line asked at one of them
+/// doesn't, since that is the answer a session can still mend, or that
+/// none was asked. On 15 November #4653 merged with its gate passed but
+/// `needs` never asked, though it moved the laptop's initrd, which needs
+/// would have answered with the boot and hibernation tests.
+pub fn asked_at(kept: &str, commits: &[&str], speaks: &Speaks) -> Result<(), Unheard> {
+    let mut why = Unheard::Unasked;
+    for line in kept
+        .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .any(|line| {
-            line["head"]
-                .as_str()
-                .is_some_and(|head| commits.contains(&head) && speaks(head, line["list"].as_str()))
-        })
+    {
+        let Some(head) = line["head"].as_str().filter(|head| commits.contains(head)) else {
+            continue;
+        };
+        match speaks(head, line["list"].as_str()) {
+            Ok(()) => return Ok(()),
+            Err(unheard) => why = unheard,
+        }
+    }
+    Err(why)
 }
 
 /// Whether `needs` was asked at any of `commits` on this machine, with
-/// an answer that still `speaks` for the change.
-pub fn asked(commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> bool {
+/// an answer that still `speaks` for the change, and why when not.
+pub fn asked(commits: &[&str], speaks: &Speaks) -> Result<(), Unheard> {
     let root = crate::state::State::from_env().root;
     asked_at(
         &fs::read_to_string(root.join("needs.jsonl")).unwrap_or_default(),
@@ -303,33 +318,64 @@ mod tests {
             line(30, "h2", 0, Asked::Nothing, Some("new")),
         ]
         .concat();
-        let any = |_: &str, _: Option<&str>| true;
-        assert!(
+        let any = |_: &str, _: Option<&str>| Ok(());
+        assert_eq!(
             asked_at(&kept, &["h9", "h2"], &any),
+            Ok(()),
             "a needs asked at the change's earlier commit wasn't seen"
         );
-        assert!(
-            !asked_at(&kept, &["h3"], &any),
-            "a change needs was never asked of was taken as asked"
-        );
-        assert!(
-            !asked_at("", &["h1"], &any),
-            "no needs was kept, yet one was seen"
+        assert_eq!(
+            [asked_at(&kept, &["h3"], &any), asked_at("", &["h1"], &any)],
+            [Err(Unheard::Unasked), Err(Unheard::Unasked)],
+            "a change needs was never asked of, and no needs kept at all"
         );
         // Each line is held by the list it names: asked again with a
         // newer build, the later line speaks where the first doesn't.
-        let named = |list: &'static str| move |_: &str, named: Option<&str>| named == Some(list);
-        assert!(
+        let named = |list: &'static str| {
+            move |_: &str, named: Option<&str>| match named {
+                Some(name) if name == list => Ok(()),
+                Some(_) => Err(Unheard::BuildBehind),
+                None => Err(Unheard::NoList),
+            }
+        };
+        assert_eq!(
             asked_at(&kept, &["h2"], &named("new")),
+            Ok(()),
             "a needs asked again from a newer list wasn't heard"
         );
-        assert!(
-            !asked_at(&kept, &["h2"], &named("newest")),
+        assert_eq!(
+            asked_at(&kept, &["h2"], &named("newest")),
+            Err(Unheard::BuildBehind),
             "a needs was heard though no line of it speaks"
         );
-        assert!(
-            !asked_at(&kept, &["h1"], &|_, named| named.is_some()),
+        assert_eq!(
+            asked_at(&kept, &["h1"], &named("new")),
+            Err(Unheard::NoList),
             "a line naming no list was read as naming one"
+        );
+    }
+
+    #[test]
+    fn a_head_no_line_speaks_for_is_told_what_its_newest_line_lacked() {
+        // #8100's council, F28: a head asked with a build naming no
+        // list, then asked again, was told one cause for both lines.
+        let kept = [
+            line(10, "h1", 0, Asked::Nothing, None),
+            line(20, "h1", 0, Asked::Nothing, Some("old")),
+            line(30, "h2", 0, Asked::Nothing, None),
+        ]
+        .concat();
+        let by_list = |_: &str, named: Option<&str>| match named {
+            Some(_) => Err(Unheard::BaseBehind),
+            None => Err(Unheard::NoList),
+        };
+        assert_eq!(
+            [
+                asked_at(&kept, &["h1"], &by_list),
+                asked_at(&kept, &["h1", "h2"], &by_list),
+            ],
+            [Err(Unheard::BaseBehind), Err(Unheard::NoList)],
+            "the head's newest line, then the newest among two heads' lines"
         );
     }
 

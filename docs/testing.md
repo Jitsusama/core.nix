@@ -229,11 +229,18 @@ files, and an answer from a build older than the list speaks for nothing
 the list added, whatever base the head sits on. The list at the head's
 base is held to main's the same way, file by file, since an area that
 arrives with a VM test of its own names a test a head from before it
-doesn't hold, and no `needs` there can name it. So a head whose files
-main's list has named more for since takes main in and is gated again,
-as does a lock change whose base holds another `lock-after.txt` than
-main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. When no
+doesn't hold, and no `needs` there can name it. The comparison asks for
+no less, not for the same: an answer from a list that runs more for the
+files than main's does speaks, so a change that gives an area it touches
+another VM test is heard on its own build's answer. The refusal says
+which cause kept the answer from speaking, and the step for that one. A
+head whose base's list names less for its files than main's takes main
+in, is gated again, and asks `needs` at its new head, as does a lock
+change whose base names other inputs in `lock-after.txt` than main's,
+whatever order or comments the file holds. An answer whose own build is
+the cause, one that named no list, named a list git doesn't hold here,
+or was built with a list naming less than main's, is asked again with a
+merge-net built from main, with no rebase. When no
 review round read the head, it says so and lets it merge on its green
 gate all the same, the round running beside it. It looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored

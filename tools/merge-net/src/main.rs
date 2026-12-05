@@ -366,9 +366,11 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 }
 
 /// Say `ready` of `commit`, whose checks passed at `passes`, once `needs`
-/// was asked of it, and refuse it until then.
+/// was asked of it, and refuse it until then, saying which cause kept
+/// its answer from speaking and the step that ends that one
+/// (`rules/why.rs`).
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
-    if needs_heard(commit, main, passes, files) {
+    let Err(why) = needs_heard(commit, main, passes, files) else {
         mark_skipped_macs(commit, passes);
         // A change held for an earlier gate sharing its files stays held,
         // rather than board the train and land ahead of it.
@@ -395,16 +397,11 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             return ExitCode::FAILURE;
         }
         return turn::passed(commit, passes, files, said);
-    }
+    };
     eprintln!(
-        "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
-         change, with an answer that speaks for main's list as it is now (must-run.txt, as \
-         the merge-net asked was built with it and as the head's base holds it; for a lock \
-         change, lock-after.txt at its base), so no one has heard which VM tests run before \
-         it merges; run merge-net needs there, run what it names, and merge again; if needs \
-         was already asked there, main's list has named more for its files since, and \
-         asking again answers the same, so take main in first, push, and gate it again",
-        short(commit)
+        "merge-net: no needs speaks for {}: {}",
+        short(commit),
+        why.said()
     );
     ExitCode::FAILURE
 }
@@ -426,24 +423,30 @@ fn mark_skipped_macs(commit: &str, passes: &[&str]) {
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of
 /// `passes` or at an earlier commit of the same change, with an answer
-/// that speaks for main's rules as they are now (`rules/heard.rs`). On 15
-/// November #4653 merged at a rebase onto #4770, which added the rule
-/// that its initrd moved, after needs had been asked only at commits
-/// whose base lacked it.
-fn needs_heard(commit: &str, main: &str, passes: &[&str], files: &[String]) -> bool {
+/// that speaks for main's rules as they are now (`rules/heard.rs`), and
+/// why when not. On 15 November #4653 merged at a rebase onto #4770,
+/// which added the rule that its initrd moved, after needs had been
+/// asked only at commits whose base lacked it.
+fn needs_heard(
+    commit: &str,
+    main: &str,
+    passes: &[&str],
+    files: &[String],
+) -> Result<(), rules::why::Unheard> {
     let judge = rules::heard::Judge::at(main, files);
     let speaks = |head: &str, list: Option<&str>| judge.speaks(head, list);
     let mut asked: Vec<&str> = passes.to_vec();
     asked.push(commit);
-    if gated::asked(&asked, &speaks) {
-        return true;
-    }
+    let Err(own) = gated::asked(&asked, &speaks) else {
+        return Ok(());
+    };
     let records = ready::recent_records();
     let earlier = earlier::same::same_change(commit, main, files, &records, patch_id);
     gated::asked(
         &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
         &speaks,
     )
+    .map_err(|earlier| rules::why::nearer(own, earlier))
 }
 
 /// What to do about `commit`, which must run again: wait for the run
