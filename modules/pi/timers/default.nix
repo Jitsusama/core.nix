@@ -208,14 +208,31 @@ in
         # starts at once. A condition, so its skip leaves
         # the unit unfailed; the wait starts the sweep if it fails itself.
         # A sweep started by hand on a stalled machine waits and may skip
-        # too, ending without a failure; its journal says which. The
+        # too, and one within the rest below skips, each ending without a
+        # failure; its journal says which. The
         # stalls it reads are those of the slices Joel's apps, his desktop
         # and the agents run in, as sweepYieldsTo says, since the machine's
         # count the waits of the background's own capped reads, the
-        # sweep's beside them.
+        # sweep's beside them. It rests after the last sweep ended,
+        # skipping each quarter hour's run, as a run judges for its whole
+        # 80 minutes while trees wait, and on 5 December twelve ran back to
+        # back, a sweep at every minute of the day. The rest lasts while
+        # the next quarter hour's run, even a minute late, past the ten
+        # seconds the timer below may fire late and time to start, would
+        # still find the stamp under 6150 s old, young enough to wait on.
+        # So the timer's runs
+        # rest until it is about 86 minutes old, and the first to read the
+        # machine finds it 86 to 101 minutes old: the wait and the readings
+        # apart set that length, and the 90 minutes given bound only a run
+        # started by hand late in a quarter. That run waits up to its 15
+        # minutes, and a wait it runs out of starts the sweep, or, for a
+        # sweep that ended in one minute of the fifteen, skips as any wait
+        # does while the next run can start before the hosts, which then
+        # starts at once: with a stall that lasts, a cycle reads the
+        # machine for 15 minutes, where back to back each run read it.
         ExecCondition = lib.concatStringsSep " " [
           "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
-          "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
+          "%S/pi/agentic-harness.pi/work/sweep.lock.outside 5400"
         ];
         # At systemd's weight of 100 for the disk, level with a unit
         # started beside it in jobs-work.slice for no quest, rather than
@@ -321,16 +338,23 @@ in
       };
     };
     systemd.user.timers.pi-sweep = {
-      Unit.Description = "Sweeps ended pi sessions' work trees every quarter hour";
+      Unit.Description = "Sweeps ended pi sessions' work trees, each quarter hour past a rest";
       Timer = {
         # A quarter hour rather than an hour: a run judges for up to 80
         # minutes, so an hourly timer found it still going and let every
         # other hour pass, as on 2 December, when the 11:00 run ended at
         # 12:21 and the next began at 13:00, with about 1,430 trees against
-        # a goal of 800. A quarter's run starts within 15 minutes of the
-        # last one's end. The room's wait judges a skip by the next quarter
-        # hour, when the timer next runs it.
+        # a goal of 800. Past the room's rest, which keeps runs about three
+        # hours apart, the first quarter's run starts within 15 minutes of
+        # its end: on 5 December three runs back to back took 227, 224 and
+        # 85 trees, the backlog falling from 736 to 429 unjudged. The room's
+        # wait judges a skip by the next quarter hour, when the timer next
+        # runs it.
         OnCalendar = "*:0/15";
+        # Within ten seconds of the quarter, rather than systemd's minute,
+        # so the room's minute spare after a rest covers its lateness with
+        # time over for the run to start.
+        AccuracySec = "10s";
         # A quarter the machine was off or logged out through runs once
         # it's back, as waking already does for a realtime timer.
         Persistent = true;
