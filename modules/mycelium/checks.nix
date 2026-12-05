@@ -1459,19 +1459,31 @@ onLinux {
       # place can't land ahead of it. It reads the source for what
       # mycelium names, not for what runs: the interval and the function
       # mycelium makes public, and that a line of main.rs's code calls
-      # it, however the call is written: a line comment naming the call
-      # isn't one, though text in a block comment or code compiled out
-      # still counts, since the lines are read as text. A mycelium that
-      # renames or moves one fails here though it still reads again, so
-      # the failure says which it looked for. That the read runs is
+      # it, however the call is written. Each line is read up to its
+      # first `//`, so a comment naming the call isn't one, alone on its
+      # line or after other code; text in a block comment, in a string
+      # or in code compiled out still counts, since the lines are read
+      # as text, and a call after a `//` inside a string on its line is
+      # missed, which fails here. A mycelium that renames or moves one
+      # fails here though it still reads again, so the failure says
+      # which it looked for. That the read runs is
       # vm-a-switch-paces-a-running-node's on Linux, and nothing's here
       # on a Mac.
       callsTheRead = lib.any (
-        line: lib.hasInfix "share_pace::read_again(" line && !lib.hasPrefix "//" (lib.trim line)
+        line: lib.hasInfix "share_pace::read_again(" (lib.head (lib.splitString "//" line))
       );
       # A main.rs whose call went and whose comment stayed, which must
-      # not pass for one that reads again.
-      commentPasses = callsTheRead [ "    // share_pace::read_again(&pace, settings)," ];
+      # not pass for one that reads again, and the call itself, which
+      # must, a comment after it or none.
+      commentPasses = lib.any (line: callsTheRead [ line ]) [
+        "    // share_pace::read_again(&pace, settings),"
+        "    let pace = start(settings); // was share_pace::read_again(&pace, settings)"
+      ];
+      callMissed =
+        !lib.all (line: callsTheRead [ line ]) [
+          "        share_pace::read_again(&pace, settings),"
+          "        share_pace::read_again(&pace, settings), // every two seconds"
+        ];
       readAgain = {
         "the line `pub const READ_AGAIN_EVERY: Duration = Duration::from_secs(2);` in src/link/share_pace.rs" =
           lib.any (line: lib.trim line == "pub const READ_AGAIN_EVERY: Duration = Duration::from_secs(2);") (
@@ -1502,23 +1514,152 @@ onLinux {
           ++ map (word: lib.toUpper (lib.substring 0 1 word) + lib.substring 1 (-1) word) (lib.tail words)
         );
       readKeys = if read == null then [ ] else map (field: camel field.name) read.fields;
+      # Each word of serde attributes' words SAID, one by one, without
+      # the comma rustfmt may leave after the last of a spread one.
+      serdeWords =
+        said:
+        let
+          bare = word: lib.removeSuffix "," (lib.trim word);
+        in
+        map bare (lib.concatMap (lib.splitString ", ") said);
       # The keys are the fields' names in camel case only while the
       # struct says so, and a key it doesn't know is refused only while
-      # it says that too, so both are asked of it rather than assumed.
-      readAs = "#[serde(rename_all = \"camelCase\", deny_unknown_fields)]";
-      # The fields a file must name: those neither optional nor given a
-      # default. Each file kept leaves some keys out, a Mac's the mark
-      # and the minutes, so a field the lock comes to require would have
-      # a node refuse the file that lacks it.
-      mustName =
+      # it says that too, so each is asked of it rather than assumed,
+      # and any other word over it, or a serde word inside a cfg_attr,
+      # is one this hasn't weighed.
+      camelCased = "rename_all = \"camelCase\"";
+      denies = "deny_unknown_fields";
+      overOf =
+        read:
         if read == null then
           [ ]
         else
-          map (field: camel field.name) (
-            lib.filter (
-              field: !lib.hasPrefix "Option<" field.type && !lib.any (lib.hasPrefix "#[serde(default") field.serde
-            ) read.fields
-          );
+          let
+            words = line: lib.removeSuffix ")]" (lib.removePrefix "#[serde(" line);
+          in
+          serdeWords (map words read.serde);
+      unweighedOf =
+        read:
+        lib.filter (word: word != camelCased && word != denies) (overOf read)
+        ++ lib.optional (
+          read != null
+          && lib.any (line: lib.hasInfix "serde(" line && !lib.hasPrefix "#[serde" line) read.over
+        ) "a serde word inside a cfg_attr";
+      over = overOf read;
+      unweighed = unweighedOf read;
+      # Three structs to hold that reading: the two words the other way
+      # round are both found and nothing more, a third word is one not
+      # weighed, and so is a serde word inside a cfg_attr.
+      wordsPlanted =
+        map
+          (
+            attributes:
+            let
+              found = rust.structIn (
+                [
+                  ""
+                  "#[derive(Deserialize)]"
+                ]
+                ++ attributes
+                ++ [
+                  "pub struct Settings {"
+                  "    pub rate: u64,"
+                  "}"
+                ]
+              ) "Settings";
+            in
+            {
+              over = overOf found;
+              unweighed = unweighedOf found;
+            }
+          )
+          [
+            [ "#[serde(deny_unknown_fields, rename_all = \"camelCase\")]" ]
+            [ "#[serde(rename_all = \"camelCase\", deny_unknown_fields, default)]" ]
+            [
+              "#[cfg_attr(test, serde(default))]"
+              "#[serde(rename_all = \"camelCase\", deny_unknown_fields)]"
+            ]
+          ];
+      wordsExpected = [
+        {
+          over = [
+            denies
+            camelCased
+          ];
+          unweighed = [ ];
+        }
+        {
+          over = [
+            camelCased
+            denies
+            "default"
+          ];
+          unweighed = [ "default" ];
+        }
+        {
+          over = [
+            camelCased
+            denies
+          ];
+          unweighed = [ "a serde word inside a cfg_attr" ];
+        }
+      ];
+      # What a change to the keys written costs, said with each failure
+      # that asks for one.
+      keysCost = "A Linux node running an older mycelium refuses a file whose keys it doesn't know and keeps its last pace until it is started again, so say that with the change.";
+      # What to do where the lock is going back to a mycelium from
+      # before the read, which an earlier failure than the last may be
+      # what says so.
+      wayBack = "Where the lock is going back to a mycelium that doesn't read a pace again, revert the change that keeps the pace in one place (modules/mycelium/pace.nix) with it, and restart each Linux node after.";
+      # Whether a file must name FIELD: serde fills in one that says
+      # `default`, bare or naming a function, and an Option it reads as
+      # it reads any, which a reader of its own isn't.
+      mustBeNamed =
+        field:
+        let
+          words = serdeWords field.serde;
+          ownReader = lib.any (
+            word: lib.hasPrefix "deserialize_with" word || lib.hasPrefix "with " word
+          ) words;
+        in
+        !(
+          lib.any (word: builtins.match "default( = .*)?" word != null) words
+          || (lib.hasPrefix "Option<" field.type && !ownReader)
+        );
+      # The fields of READ a file must name. Each file kept leaves some
+      # keys out, a Mac's the mark and the minutes, so a field the lock
+      # comes to require would have a node refuse the file that lacks it.
+      mustNameOf =
+        read:
+        let
+          named = field: camel field.name;
+        in
+        if read == null then [ ] else map named (lib.filter mustBeNamed read.fields);
+      mustName = mustNameOf read;
+      # A struct with one field of each kind, to hold that reading: the
+      # two a file must name are the plain one and the Option with a
+      # reader of its own.
+      planted = mustNameOf (
+        rust.structIn [
+          ""
+          "#[derive(Deserialize)]"
+          "pub struct Settings {"
+          "    pub must_be: u64,"
+          "    #[serde(default)]"
+          "    pub filled_in: u64,"
+          "    #[serde(default = \"after\")]"
+          "    pub filled_by: u64,"
+          "    pub may_be: Option<u64>,"
+          "    #[serde(deserialize_with = \"own\")]"
+          "    pub own_read: Option<u64>,"
+          "}"
+        ] "Settings"
+      );
+      mustNamePlanted = [
+        "mustBe"
+        "ownRead"
+      ];
       # The settings each account keeps beside those its machine set.
       settings = {
         marked = {
@@ -1700,23 +1841,39 @@ onLinux {
         false
     else if unreadKeys != [ ] then
       holds "mycelium-paces-its-shares"
-        "The settings kept name ${lib.concatStringsSep ", " unreadKeys}, which the locked mycelium's Settings (src/link/share_pace.rs) doesn't read, or it isn't found there: a node refuses settings with a key it doesn't know and keeps its last pace. Move the lock to a mycelium that reads it first."
+        "The settings kept name ${lib.concatStringsSep ", " unreadKeys}, which the locked mycelium's Settings (src/link/share_pace.rs) doesn't read, or it isn't found there: a node refuses settings with a key it doesn't know and keeps its last pace. Move the lock to a mycelium that reads it first. ${wayBack}"
         false
-    else if read != null && read.serde != [ readAs ] then
+    else if !lib.elem camelCased over then
       holds "mycelium-paces-its-shares"
-        "The locked mycelium's Settings (src/link/share_pace.rs) is read as ${lib.concatStringsSep " " read.serde}, not ${readAs}: the keys kept are its fields' names in camel case, and a key it doesn't know is held to be refused, only while it says so. Write the keys as it now reads them, in pace.nix and here."
+        "The locked mycelium's Settings (src/link/share_pace.rs) no longer says ${camelCased} in one serde attribute over it, so the keys kept, its fields' names in camel case, may not be the ones it reads. Write the keys as it now reads them, in pace.nix and here. ${keysCost} ${wayBack}"
+        false
+    else if !lib.elem denies over then
+      holds "mycelium-paces-its-shares"
+        "The locked mycelium's Settings (src/link/share_pace.rs) no longer says ${denies} in one serde attribute over it. The keys kept are still read; what moved is what this check and pace.nix's comment hold of a key a node doesn't know, that it refuses the file: say there what it now does with one, and drop the failure above this one if it reads on."
+        false
+    else if unweighed != [ ] then
+      holds "mycelium-paces-its-shares"
+        "The locked mycelium's Settings (src/link/share_pace.rs) carries ${lib.concatStringsSep ", " unweighed} over it, which this check hasn't weighed: a default over the whole struct changes which fields a file must name, and another word may change what is read. Read what it does to the files pace.nix keeps, then name it here."
+        false
+    else if wordsPlanted != wordsExpected then
+      holds "mycelium-paces-its-shares"
+        "Of three structs planted, the serde words over Settings read as ${builtins.toJSON wordsPlanted}, not ${builtins.toJSON wordsExpected}: the two words this asks for would be missed written the other way round, or a third word or one inside a cfg_attr pass unweighed."
+        false
+    else if planted != mustNamePlanted then
+      holds "mycelium-paces-its-shares"
+        "Of a struct with one field of each kind, the fields a file must name read as ${lib.concatStringsSep ", " planted}, not ${lib.concatStringsSep ", " mustNamePlanted}: a field serde fills in would be asked of every file, or one it requires of none."
         false
     else if unnamedKeys != [ ] then
       holds "mycelium-paces-its-shares"
-        "The locked mycelium's Settings (src/link/share_pace.rs) must be given ${lib.concatStringsSep ", " unnamedKeys}, which some settings kept leave out: a node refuses a file lacking a field it requires. Write it in every file pace.nix keeps, a Mac's too."
+        "The locked mycelium's Settings (src/link/share_pace.rs) must be given ${lib.concatStringsSep ", " unnamedKeys}, which some settings kept leave out: a node refuses a file lacking a field it requires. Write it in every file pace.nix keeps, a Mac's too. ${keysCost} ${wayBack}"
         false
-    else if commentPasses then
+    else if commentPasses || callMissed then
       holds "mycelium-paces-its-shares"
-        "A line comment naming share_pace::read_again( passes for a call of it, so a main.rs whose call went and whose comment stayed would read as reading again."
+        "Of the lines planted, a comment naming share_pace::read_again( passes for a call of it, or a call of it doesn't: a main.rs whose call went and whose comment stayed would read as reading again, or one that calls it as not."
         false
     else
       holds "mycelium-paces-its-shares"
-        "The locked mycelium's source lacks ${lib.concatStringsSep "; " unread}, which is how this tells that it reads a node's pace again every two seconds as it runs. Without the read a pace kept in one place wouldn't reach a running node, and a Mac's would never take a new one. Where mycelium only renamed or moved it, name it anew here; otherwise move the lock to a mycelium that reads again first. Where the lock is going back to one that doesn't, revert the change that keeps the pace in one place (modules/mycelium/pace.nix) with it, and restart each Linux node after."
+        "The locked mycelium's source lacks ${lib.concatStringsSep "; " unread}, which is how this tells that it reads a node's pace again every two seconds as it runs. Without the read a pace kept in one place wouldn't reach a running node, and a Mac's would never take a new one. Where mycelium only renamed or moved it, name it anew here; otherwise move the lock to a mycelium that reads again first. ${wayBack}"
         (unread == [ ]);
 
   # Each realm's node serves the harness's files of its realm, as the
