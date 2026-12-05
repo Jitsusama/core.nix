@@ -1173,6 +1173,22 @@ Three seams shape a link:
   and is told none. The name it
   first says hello as is the one it
   is held to: a redial of the same place saying another is refused.
+  A first name the node's store already knows, as a machine that
+  said what it is, as one a session held there runs on or as one a
+  stub says a session lives on, is refused with nothing kept, since
+  a machine new to its way in would else be let in as that one, to
+  speak for its sessions and, as a worker, to take the place of
+  stubs of them. Only a way in that reached that machine before
+  says its name again, by its program's file name and its place,
+  which a way named ahead keeps as well: two of a node's ways by
+  one program and place so reach one machine, and the second gives
+  way as above. A machine whose way in changes either, or a second
+  way to it by another program or place, is refused at each dial,
+  as the node's log says, for as long as the store knows its name;
+  the far end of a second way has by then heard this node's hello,
+  and takes the standing link over each time. A line of
+  `--ssh-file` is held to none of this: its far end is proven by
+  its host key.
   Either way, the far `mycelium link` looks each minute at
   the `mycelium` its search path names, and once that is another build
   than the one it runs, as after its machine's configuration changes,
