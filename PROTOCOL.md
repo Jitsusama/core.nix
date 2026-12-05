@@ -1224,9 +1224,10 @@ version this machine's doesn't hold; a file the worker says again is
 said so again only once that copy is settled, so nothing it wrote and
 hasn't sent is said over. A version naming more than 16 machines, or
 one by a name past 255 bytes, is said over no further. A file of a
-quest the worker is given only to read, held other than as this
-machine holds it, is not said over yet, and stays as it is on the
-worker. A copy this machine's stands over, said
+quest the worker is given only to read, or one it may not write of a
+quest it may, as its harness log and a scratch folder's are, held
+other than as this machine holds it, is not said over yet, and stays
+as it is on the worker. A copy this machine's stands over, said
 again by the worker as it is, is answered with this machine's said
 newer once more, and isn't asked for again on that link until the
 worker has held this machine's copy or this machine's has changed: the
