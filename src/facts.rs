@@ -501,6 +501,13 @@ impl Sources {
         }
     }
 
+    /// Why the queue's record this node is told of can't be read as of
+    /// `now`, where one is told and can't be.
+    #[must_use]
+    pub fn told_fault(&self, _now: jiff::Timestamp) -> Option<String> {
+        None
+    }
+
     /// Nothing beyond the machine itself: no queue, guard, declaration,
     /// reached networks or update, and the root's disk. A machine
     /// measured from them still says its own processors and memory, but
@@ -2405,6 +2412,210 @@ mod tests {
         );
         std::fs::write(&told, "{\"v\": 2}").expect("kept");
         assert_eq!(takes(&sources), (0, 0), "as one of another shape does");
+    }
+
+    /// A record as a harness writes it for a reader of another account,
+    /// kept at `heartbeat`, whose queue would start `builds` builds and
+    /// six VM tests, claiming far more memory free than its kernel has.
+    fn told_record(heartbeat: i64, builds: u32) -> String {
+        serde_json::json!({
+            "v": 1,
+            "at": "2026-11-26T07:30:00.000Z",
+            "heartbeat": heartbeat,
+            "machine": {"cores": 16, "availableGib": 4096.0,
+                "pressure": {"cpu": 0.0, "memory": 0.0, "io": 0.0}, "vms": 0,
+                "over": []},
+            "room": {"vms": 6, "builds": builds}
+        })
+        .to_string()
+    }
+
+    /// The builds and VM tests the room `sources` measure says its queue
+    /// would start; none where they measure no room.
+    fn takes(sources: &Sources) -> Option<(u32, u32)> {
+        measure("tern", sources)
+            .room
+            .map(|room| (room.takes.builds, room.takes.vm_tests))
+    }
+
+    #[test]
+    fn a_told_record_is_read_only_as_a_small_plain_file() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let kept = told_record(now.as_second(), 84);
+        let said = |sources: &Sources| {
+            let fault = sources.told_fault(now);
+            (takes(sources), fault.is_some_and(|why| why.contains("told.json")))
+        };
+        std::fs::write(&told, &kept).expect("kept");
+        assert_eq!(
+            said(&sources),
+            (Some((84, 6)), false),
+            "a record kept says what its queue would start, and nothing is wrong with it"
+        );
+        std::fs::write(&told, format!("{kept}{}", " ".repeat(64 * 1024))).expect("kept");
+        assert_eq!(
+            said(&sources),
+            (Some((0, 0)), true),
+            "one past 64 KiB is never read whole, so it takes none and the node can say why"
+        );
+        std::fs::remove_file(&told).expect("removed");
+        std::os::unix::fs::symlink("/dev/zero", &told).expect("a link");
+        assert_eq!(
+            said(&sources),
+            (Some((0, 0)), true),
+            "a link is never followed to whatever a session points it at"
+        );
+        std::fs::remove_file(&told).expect("removed");
+        let made = std::process::Command::new("mkfifo").arg(&told).status();
+        assert!(made.is_ok_and(|made| made.success()), "a pipe is made");
+        assert_eq!(
+            said(&sources),
+            (Some((0, 0)), true),
+            "a pipe nobody writes is never waited on"
+        );
+        std::fs::remove_file(&told).expect("removed");
+        std::fs::create_dir(&told).expect("a folder");
+        assert_eq!(
+            said(&sources),
+            (Some((0, 0)), true),
+            "nor is a folder a record"
+        );
+        std::fs::remove_dir(&told).expect("removed");
+        assert_eq!(
+            said(&sources),
+            (Some((0, 0)), false),
+            "a record not there is a queue nobody keeps, which is no fault of the node's"
+        );
+    }
+
+    #[test]
+    fn a_told_record_dated_ahead_is_kept_by_nobody() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now().as_second();
+        std::fs::write(&told, told_record(now + 60, 84)).expect("kept");
+        assert_eq!(
+            takes(&sources),
+            Some((84, 6)),
+            "a clock a minute ahead of the node's still keeps its queue"
+        );
+        std::fs::write(&told, told_record(now + 3600, 84)).expect("kept");
+        assert_eq!(
+            takes(&sources),
+            Some((0, 0)),
+            "one written an hour ahead would outlive its keeper, so it lapses as one behind"
+        );
+    }
+
+    #[test]
+    fn a_told_record_s_other_parts_are_never_read() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let record = |v: u64| {
+            serde_json::json!({
+                "v": v,
+                "at": {"not": "a time"},
+                "heartbeat": now.as_second(),
+                "machine": "whatever a session writes",
+                "room": {"vms": 6, "builds": 84}
+            })
+            .to_string()
+        };
+        std::fs::write(&told, record(1)).expect("kept");
+        assert_eq!(
+            (takes(&sources), sources.told_fault(now)),
+            (Some((84, 6)), None),
+            "what it says of the machine is never parsed, so it can't take away what the \
+             queue would start"
+        );
+        std::fs::write(&told, told_record(now.as_second(), 84)).expect("kept");
+        let room = measure("tern", &sources).room.expect("its kernel's room");
+        assert_ne!(
+            room.said_at, "2026-11-26T07:30:00.000Z",
+            "when the room was said is the kernel's reading, not the record's word"
+        );
+        std::fs::write(&told, record(2)).expect("kept");
+        assert_eq!(
+            takes(&sources),
+            Some((0, 0)),
+            "a record of a shape this node doesn't read takes none"
+        );
+        assert!(
+            sources
+                .told_fault(now)
+                .is_some_and(|why| why.contains("shape")),
+            "and the node can say so, since its harness and it have parted"
+        );
+    }
+
+    #[test]
+    fn a_node_told_of_a_queue_reads_its_own_login_s_no_longer() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let felt = a_kernel_feeling_its_room(home.path());
+        let (told, own) = (home.path().join("told.json"), home.path().join("queue.json"));
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            queue: Some(own.clone()),
+            ..felt.clone()
+        };
+        let now = jiff::Timestamp::now().as_second();
+        std::fs::write(&own, told_record(now, 8)).expect("kept");
+        let room = measure("tern", &sources).room.expect("its kernel's room");
+        assert_eq!(
+            (room.takes.builds, room.pressure.cpu.to_bits()),
+            (0, 82.0_f64.to_bits()),
+            "with the told record unwritten, its own login's fresh one is still left unread"
+        );
+        std::fs::write(&own, told_record(now - 3600, 8)).expect("kept");
+        std::fs::write(&told, told_record(now, 84)).expect("kept");
+        assert_eq!(
+            takes(&sources),
+            Some((84, 6)),
+            "nor does its own login's record gone stale say no room any longer"
+        );
+        let unfelt = Sources {
+            procs: home.path().join("no-proc"),
+            ..sources.clone()
+        };
+        assert_eq!(
+            takes(&unfelt),
+            None,
+            "a kernel that can't say its room says none, whatever the told queue would start"
+        );
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": home.path().join("osprey.json")}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let within = Sources {
+            declared: Some(declared),
+            ..sources
+        };
+        assert_eq!(
+            takes(&within),
+            None,
+            "and a machine within another has its host's word or none, told or not"
+        );
     }
 
     #[test]
