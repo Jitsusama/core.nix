@@ -25,6 +25,7 @@ use crate::findings::{gone, hubs};
 use crate::gate;
 use crate::health;
 use crate::holders;
+use crate::hour::measures::cited::agent_folder;
 use crate::judge;
 use crate::machine;
 use crate::mesh::{self, Mesh};
@@ -94,7 +95,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
             Path::new(&format!("/proc/{pid}")).exists()
         })
     };
-    let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, now);
+    // Judged at the time the presences are read, after the day's slow
+    // reads, so one a session rewrote meanwhile isn't read as ahead of
+    // the clock and its owner gone.
+    let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, afresh());
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
     gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
     // A typed run tells nobody, so it marks nobody told or late.
@@ -177,10 +181,16 @@ fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<Str
     ))
 }
 
-/// Puts each late finding in `ledger` to its subject's hub, as the node
-/// names hubs, and gives back the lines for the orchestrator of those no
-/// hub took, and those put. With no node to ask, every late finding is a
-/// line, and the journal says why.
+/// The time now, read afresh rather than when the day began.
+fn afresh() -> i64 {
+    Timestamp::now().as_second()
+}
+
+/// Puts each late finding in `ledger`, its owner not on it, to its
+/// subject's hub, as the node names hubs, and gives back the lines for the
+/// orchestrator of those no hub took, and those put; an owner with no
+/// session to answer, as `gone` reads it, is on nothing. With no node to
+/// ask, every late finding is a line, and the journal says why.
 fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
@@ -200,14 +210,53 @@ fn put_late(
         }),
         None => Vec::new(),
     };
-    // Each address the hubs name, read once, as live or not.
-    let live: std::collections::BTreeSet<&str> = hubs
+    // An owner is on what it holds while its session takes turns, as gone
+    // reads it, a must's quest as much as a finding's owner. With no log
+    // read, a turn reads by its presence alone, so the journal says so.
+    // The time is read afresh, as the presences and logs are read only
+    // after the day's slow reads.
+    let read = afresh();
+    let here = terminal_kit::environment::machine();
+    let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
+    let presences = mesh.all();
+    let logs = agent_folder().map(|agent| agent.join("sessions"));
+    let logged = logs.as_deref().map(mesh::logs_written).unwrap_or_default();
+    if logged.is_empty() {
+        eprintln!(
+            "cadence day: no session's log was read under {}, so a turn is read from its \
+             session's presence alone",
+            logs.as_deref()
+                .map_or_else(|| "no home".to_owned(), |l| l.display().to_string())
+        );
+    }
+    let at_work = |a: &str| gone::at_work(a, &presences, &logged, &runs, read);
+    // With no session at work at all, as on a machine that slept through
+    // the evening or a day nobody worked, being quiet says nothing of
+    // anyone leaving their work, so nothing is said of who is on what.
+    let anyone = presences
         .iter()
-        .flat_map(|h| std::iter::once(&h.cell).chain(&h.fits))
+        .filter_map(|p| p.addresses.first())
         .map(String::as_str)
-        .filter(|a| mesh.presence(a).is_some_and(|p| running(&p)))
+        .any(at_work);
+    if !anyone {
+        eprintln!(
+            "cadence day: no session is at work now, so nothing is said of who is on what \
+             until one is"
+        );
+        return (Vec::new(), Vec::new());
+    }
+    let takes = |a: &str| gone::takes(a, &presences, &logged, &runs, read);
+    // Each hub's cell, read once, as running or not: a hub stands while
+    // its cell runs, since it passes nothing on, and a holder takes a
+    // finding only while at work and not parked, as a parked one reads
+    // none it's sent.
+    let standing: std::collections::BTreeSet<&str> = hubs
+        .iter()
+        .map(|h| h.cell.as_str())
+        .filter(|a| mesh.presence(a).is_some_and(|p| runs(&p)))
         .collect();
-    let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), now);
+    let stands = |a: &str| standing.contains(a);
+    let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);
     (late, put)
 }
 
@@ -605,7 +654,7 @@ mod tests {
             None,
             "a day with nothing for the orchestrator to act on still sent it a note"
         );
-        let late = ["unit:pi-relay, a day past its date · 0FX11G".to_owned()];
+        let late = ["unit:pi-relay, its owner not on it · 0FX11G".to_owned()];
         let text = orchestrators(
             "2026-11-29",
             &late,
@@ -615,7 +664,7 @@ mod tests {
         assert_eq!(
             text,
             "cadence day 2026-11-29, yours to act on (the whole note is in cadence's \
-             day/2026-11-29.txt):\n- unit:pi-relay, a day past its date · 0FX11G\n- set \
+             day/2026-11-29.txt):\n- unit:pi-relay, its owner not on it · 0FX11G\n- set \
              unit:pi-relay to a live cell\n",
             "the orchestrator wasn't sent each late finding and the flags, or was sent more"
         );

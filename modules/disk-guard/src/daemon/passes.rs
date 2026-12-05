@@ -690,12 +690,8 @@ impl Guard {
         );
         // Only these two fields, as what reclaims still holds the journal.
         no_pass_at_work(&mut self.passing, &self.beaten);
-        self.refused.extend(reclaim.inner.take_refused());
-        let (deletes, taken) = (reclaim.inner.deletes(), reclaim.inner.take_taken());
-        self.rest_deletes(tick, (device, measured), deletes, &taken);
-        if super::deletes::ends_waiting(&report.end, why, deletes, &taken) {
-            report.end = End::Waiting;
-        }
+        let collected = reclaim.inner.take_collected();
+        self.after_deletes(tick, (device, measured, why), collected, &mut report.end);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);

@@ -428,6 +428,9 @@ impl World {
         let system = self.root.join("systems").join(commit);
         if !system.exists() {
             fs::create_dir_all(system.join("bin")).unwrap();
+            fs::create_dir_all(system.join("etc")).unwrap();
+            // Every system here is this machine's, by the name it sets.
+            fs::write(system.join("etc/hostname"), "here\n").unwrap();
             fs::write(system.join("nixos-version"), "test\n").unwrap();
             fs::write(system.join("darwin-version"), "test\n").unwrap();
             write_program(
@@ -4370,8 +4373,8 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
     // What runs, asked again, isn't judged newer than itself: unchanged.
     let again = asked_at(&world, &[("self", &claimed), ("system", &path)]);
     assert!(
-        matches!(again, Line::Unchanged { .. }),
-        "the system running, asked again, wasn't unchanged: {again:?}"
+        matches!(&again, Line::Unchanged { commit, .. } if commit == &claimed),
+        "the system running, asked again, wasn't unchanged at its commit: {again:?}"
     );
     assert_eq!(
         world.builds(),
@@ -4415,14 +4418,20 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
     refuses_the_built(&world, &second, &path, "says no commit of main", &ran);
     says(&format!("{second}\n"));
     refuses_the_built(&world, &second, &path, "isn't a whole commit", &ran);
-    // What runs, in capitals, differs from the floor only as a string.
+    // What runs, in capitals, asked in capitals, differs from the floor
+    // only as a string, and git says a commit descends from itself.
     let shouted = first.to_uppercase();
     says(&shouted);
-    refuses_the_built(&world, &first, &path, "in lowercase", &ran);
+    refuses_the_built(&world, &shouted, &path, "in lowercase", &ran);
     says(&second);
     refuses_the_built(&world, &first, &path, "and the ask names", &ran);
     says(&first);
-    refuses_the_built(&world, &first, &path, "isn't newer than", &ran);
+    refuses_the_built(&world, &first, &path, "isn't newer", &ran);
+    // A commit of main's no signer signed, which a pin is refused for.
+    let unsigned = world.unsigned("unsigned");
+    says(&unsigned);
+    refuses_the_built(&world, &unsigned, &path, "isn't signed", &ran);
+    let second = world.signed("second, signed");
     // Newer than what runs, but on a branch: the floor would leave main.
     git(&world.origin, &["checkout", "--quiet", "-b", "aside"]);
     let aside = world.signed("aside");
@@ -4435,22 +4444,33 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
     says(&aside);
     refuses_the_built(&world, &aside, &path, "isn't on main", &ran);
     says(&second);
-    let names = |system: &Path, name: &str| {
-        fs::create_dir_all(system.join("etc")).unwrap();
-        fs::write(system.join("etc/hostname"), format!("{name}\n")).unwrap();
-    };
-    names(&system, "another");
-    let another = "was built for another, and this machine runs";
+    let hostname = |system: &Path| system.join("etc/hostname");
+    fs::write(hostname(&system), "another\n").unwrap();
+    let here = "and this machine runs \"here\"'s system";
+    let another = format!("was built for \"another\", {here}");
+    refuses_the_built(&world, &second, &path, &another, &ran);
+    fs::remove_file(hostname(&system)).unwrap();
+    let none = format!("was built for no machine, {here}");
+    refuses_the_built(&world, &second, &path, &none, &ran);
+    // A machine whose own system names none can't tell its own from
+    // another's, so nothing built elsewhere is taken, however it's named.
+    fs::remove_file(hostname(&ran)).unwrap();
+    let unnamed = "this machine's system names no machine";
+    refuses_the_built(&world, &second, &path, unnamed, &ran);
+    fs::write(hostname(&ran), "here\n").unwrap();
+    fs::write(hostname(&system), "here\n").unwrap();
+    fs::write(system.join("built-with"), r#"{"core":"0"}"#).unwrap();
+    refuses_the_built(&world, &second, &path, "isn't a JSON object", &ran);
+    let core = "a".repeat(40);
+    fs::write(system.join("built-with"), format!(r#"{{"core":"{core}"}}"#)).unwrap();
     refuses_the_built(
         &world,
         &second,
         &path,
-        &format!("{another} no machine's"),
+        "isn't an input this machine follows",
         &ran,
     );
-    names(&ran, "here");
-    refuses_the_built(&world, &second, &path, &format!("{another} here's"), &ran);
-    names(&system, "here");
+    fs::remove_file(system.join("built-with")).unwrap();
     let kept = world.read("kept-offline");
     assert!(kept.is_empty(), "a refused system was rooted: {kept:?}");
     assert_eq!(
@@ -4458,13 +4478,102 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
         done(&second),
         "this machine's system from a newer commit wasn't switched to"
     );
-    // Back a step from what runs now, though no generation names it.
+    // Back past what runs now, though no generation names it.
     let older = world.root.join("systems/older");
     fs::rename(&ran, &older).unwrap();
     fs::write(older.join("built-from"), &first).unwrap();
     let older_path = older.display().to_string();
     let now = world.running();
-    refuses_the_built(&world, &first, &older_path, "isn't newer than", &now);
+    refuses_the_built(&world, &first, &older_path, "doesn't descend from", &now);
+    assert!(
+        !world.config.behind_file().exists(),
+        "a system built elsewhere marked the machine behind"
+    );
+}
+
+/// A switch to a system built elsewhere cut off after the profile moved,
+/// asked again, is judged by what the system says, not by the profile,
+/// and moves the floor to its commit: the next update then finds it
+/// running.
+#[test]
+fn a_built_systems_switch_cut_off_and_asked_again_moves_the_floor() {
+    let mut world = World::new();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let first = world.signed("first");
+    let ran = world.system(&first);
+    assert_eq!(
+        world.update().1,
+        done(&first),
+        "main's first commit didn't switch"
+    );
+    let second = world.signed("second");
+    let system = built_elsewhere(&world, &second);
+    let path = system.display().to_string();
+    // As a switch leaves it when its daemon stops midway: the profile
+    // moved, the switch unended, and the floor where it was.
+    fs::remove_file(&world.config.profile).unwrap();
+    std::os::unix::fs::symlink(&system, &world.config.profile).unwrap();
+    fs::write(
+        world.config.state.join("switching.json"),
+        serde_json::json!({ "system": system, "previous": ran }).to_string(),
+    )
+    .unwrap();
+    let builds = world.builds();
+    assert_eq!(
+        asked_at(&world, &[("self", &second), ("system", &path)]),
+        done(&second),
+        "a cut-off switch asked again wasn't made at the commit the system says"
+    );
+    let (_, next) = world.update();
+    assert!(
+        matches!(&next, Line::Unchanged { commit, .. } if commit == &second),
+        "the next update didn't find the system running at its commit: {next:?}"
+    );
+    assert_eq!(world.builds(), builds, "main was built here after all");
+}
+
+/// A system built elsewhere on a machine that follows an input is taken
+/// only when it says that input's commit, which must descend from what
+/// the machine last followed; it is what the machine follows after, so
+/// the next update is unchanged only where the input is.
+#[test]
+fn a_built_system_says_its_followed_inputs_and_is_held_to_them() {
+    let mut world = following();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let old = world.core_commit("old", true);
+    let followed = world.core_commit("followed", true);
+    let first = world.signed_pinning("first", &old);
+    let ran = world.system(&first);
+    assert_eq!(
+        world.update().1,
+        following_done(&first, &followed),
+        "main's first commit didn't switch following core"
+    );
+    let newer = world.core_commit("newer", true);
+    let second = world.signed("second");
+    let system = built_elsewhere(&world, &second);
+    let path = system.display().to_string();
+    refuses_the_built(&world, &second, &path, "says nothing of core", &ran);
+    let with = |core: &str| {
+        fs::write(system.join("built-with"), format!(r#"{{"core":"{core}"}}"#)).unwrap();
+    };
+    // Built with the core its lock pins, behind what this machine follows.
+    with(&old);
+    refuses_the_built(&world, &second, &path, "doesn't descend from", &ran);
+    with(&newer);
+    assert_eq!(
+        asked_at(&world, &[("self", &second), ("system", &path)]),
+        following_done(&second, &newer),
+        "a system built with a newer core wasn't switched to following it"
+    );
+    let builds = world.builds();
+    let (_, next) = world.update();
+    assert!(
+        matches!(&next, Line::Unchanged { commit, followed, .. }
+            if commit == &second && followed.get("core") == Some(&newer)),
+        "the next update didn't find what the system says running: {next:?}"
+    );
+    assert_eq!(world.builds(), builds, "the next update built main here");
 }
 
 /// A hold asked while a system built elsewhere waits for quiet refuses its

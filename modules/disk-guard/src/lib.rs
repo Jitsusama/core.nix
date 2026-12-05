@@ -26,6 +26,7 @@ pub mod clears;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod cli;
 pub mod clock;
+pub mod collected;
 pub mod commands;
 pub mod config;
 pub mod coredumps;

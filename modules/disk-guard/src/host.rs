@@ -4,6 +4,7 @@
 use crate::activity::{self, Process, Use};
 use crate::anchor::Dir;
 use crate::band::{Band, DELETE_PAYS, Thresholds};
+use crate::collected::{Collected, Deletes};
 use crate::commands::{self, Job, Output, Ran};
 use crate::pace::{Pacer, Stopped};
 use crate::pass::{Outcome, Reclaimer};
@@ -240,6 +241,11 @@ fn stopped() -> Outcome {
     Outcome::Kept(STOPPED.to_owned())
 }
 
+/// Whether a store path is there, itself and not what it may link to.
+fn exists(path: &str) -> bool {
+    Path::new(path).symlink_metadata().is_ok()
+}
+
 /// What a reclaim that waited on work came to: done, failed saying why, or
 /// cut short by the guard's stop.
 fn ended(waited: Result<Result<(), String>, Stopped>) -> Outcome {
@@ -264,8 +270,11 @@ pub struct Reclaim<'a> {
     stale: bool,
     /// The store's paths the system refused to let a delete change.
     refused: Vec<String>,
-    /// The store's paths Nix deleted this pass.
+    /// The store's paths this pass's deletes took: those there as each
+    /// began and gone as it ended.
     taken: Vec<String>,
+    /// The store's paths Nix called alive this pass.
+    revived: Vec<String>,
     spacing: DeleteSpacing,
     deletes: Deletes,
     /// Whether the system daemon this asked kept the store's garbage for
@@ -282,34 +291,6 @@ pub struct Reclaim<'a> {
     /// What the guard heard opened, read again before a live quest's
     /// scratch entry goes, when it hears.
     hearing: Option<Arc<Mutex<Uses>>>,
-}
-
-/// What a pass's deletes of Nix's garbage came to. Nix ends each delete
-/// it runs by reading every entry of its links folder, minutes whatever it
-/// deleted, so short of nearly full a pass makes one and the guard rests
-/// after it, and nearly full too once the last took too little.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Deletes {
-    /// How long the last delete Nix ran this pass took, in seconds: the
-    /// one a rest follows, as a pass nearly full runs them back to back
-    /// and a sum of those would hold the next for hours.
-    pub last: Option<f64>,
-    /// Whether garbage was kept for the rest after the last delete, so an
-    /// account's ask that took none is answered waiting.
-    pub rested: bool,
-    /// Whether garbage was kept for another process writing Nix's
-    /// database, which ends a pass reaching for room whatever spaced it:
-    /// the garbage waits for a lock, not for having taken too little.
-    pub writer_kept: bool,
-}
-
-impl Deletes {
-    /// Whether garbage was kept for the rest or for another process
-    /// writing Nix's database, so it's looked at again once that's over:
-    /// a pass of another kind may meet it, and nothing else would.
-    pub fn again(&self) -> bool {
-        self.rested || self.writer_kept
-    }
 }
 
 /// How a pass spaces its deletes of Nix's garbage.
@@ -368,6 +349,7 @@ impl<'a> Reclaim<'a> {
             stale: false,
             refused: Vec::new(),
             taken: Vec::new(),
+            revived: Vec::new(),
             spacing: DeleteSpacing::default(),
             deletes: Deletes::default(),
             system_waits: false,
@@ -510,6 +492,10 @@ impl<'a> Reclaim<'a> {
         }
         let gentle = self.gentle;
         let tried = free.len();
+        // What's gone once the delete ends is what it took, however it ended:
+        // Nix deletes in turn up to a path the system forbids, and a delete
+        // stopped or failed part way keeps what it deleted.
+        let there: Vec<String> = free.iter().filter(|path| exists(path)).cloned().collect();
         let began = Instant::now();
         let database = database.to_owned();
         let writing = move || spaced && crate::nix_database::database_written(&database);
@@ -520,16 +506,19 @@ impl<'a> Reclaim<'a> {
         ) {
             self.deletes.last = Some(began.elapsed().as_secs_f64());
         }
+        let gone = there.into_iter().filter(|path| !exists(path));
+        self.taken.extend(gone);
         let outcome = match deleting {
             Ok(Ok(deleted)) if deleted.put_off => {
                 self.refused.extend(deleted.refused);
+                self.revived.extend(deleted.alive);
                 self.deletes.writer_kept = true;
                 Outcome::Kept("another process is writing Nix's database".to_owned())
             }
             Ok(Ok(deleted)) => {
                 let all = deleted.refused.len() == tried;
                 self.refused.extend(deleted.refused);
-                self.taken.extend(deleted.taken);
+                self.revived.extend(deleted.alive);
                 if all {
                     return Outcome::Kept("the system refuses to let it go".to_owned());
                 }
@@ -542,16 +531,14 @@ impl<'a> Reclaim<'a> {
         outcome
     }
 
-    /// The store's paths the system refused to let go this pass, which no
-    /// later pass need try.
-    pub fn take_refused(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.refused)
-    }
-
-    /// The store's paths Nix deleted this pass, each as a delete names it,
-    /// which the listing sizes.
-    pub fn take_taken(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.taken)
+    /// What this pass's Nix deletes came to, its paths handed over.
+    pub fn take_collected(&mut self) -> Collected {
+        Collected {
+            deletes: self.deletes,
+            taken: std::mem::take(&mut self.taken),
+            refused: std::mem::take(&mut self.refused),
+            revived: std::mem::take(&mut self.revived),
+        }
     }
 
     /// What this pass's deletes came to.

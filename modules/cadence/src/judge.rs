@@ -166,8 +166,8 @@ fn judge_names(day: &Day, before: &[Day], judged: &mut Judged) {
     }
 }
 
-/// The day's note, in at most ten lines: the findings past their date in
-/// `late`, what got worse, what got better, and how much was read.
+/// The day's note, in at most ten lines: the findings whose owners aren't
+/// on them in `late`, what got worse, what got better, and how much was read.
 #[must_use]
 pub fn note(day: &Day, judged: &Judged, before: usize, late: &[String]) -> String {
     let mut lines = vec![format!(
@@ -485,7 +485,7 @@ mod tests {
             worse,
             ..Judged::default()
         };
-        let note = note(&day(&[], &[]), &judged, 7, &["Late: x".to_owned()]);
+        let note = note(&day(&[], &[]), &judged, 7, &["Not on it: x".to_owned()]);
         assert_eq!(
             note.lines().count(),
             10,
@@ -496,8 +496,8 @@ mod tests {
             "the note didn't say where the rest are: {note}"
         );
         assert!(
-            note.lines().nth(1) == Some("- Late: x."),
-            "a finding past its date didn't come first: {note}"
+            note.lines().nth(1) == Some("- Not on it: x."),
+            "a finding its owner isn't on didn't come first: {note}"
         );
     }
 }

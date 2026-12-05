@@ -99,92 +99,181 @@
   # statistics flush on every folio it stores (nixos.nix). Only a ceiling
   # of infinity is the same as none: one of 0 flushes nothing but turns
   # every page away, which with writeback off leaves the sessions nothing
-  # to swap to. A ceiling is looked for in the settings a machine or an
-  # account gives agents.slice and the slices systemd names inside it, the
-  # units it places in them, user.slice, each user's slice and manager, and
-  # in the text of each scope template and each unit it writes by hand for
-  # them. What no evaluation reads stays outside: a unit a package ships,
-  # a file written outside Nix, a property set as a scope starts, and the
-  # machines built on core, whose own checks hold them. The message names
-  # each clause that failed, and each ceiling with its value, since one
-  # line covers nine.
+  # to swap to. A ceiling is looked for in what the graphical role's
+  # machine declares, not in each machine built on core, whose own checks
+  # hold them: the text of every unit it writes, a drop-in it puts in
+  # /etc's or an account's unit folders, and the slices and services an
+  # account declares. A unit counts when it's agents.slice or a slice
+  # inside it, names one of those as its slice in any of its files, is a
+  # scope that names no other slice (a scope's slice is given as it
+  # starts), is user.slice, a user's slice or manager, or is a drop-in
+  # for every unit of a type. What no evaluation reads stays outside: a
+  # unit a package ships, a file written outside Nix, and a property set
+  # as a unit runs, as the job sorter sets writeback, never a ceiling. The
+  # message names each clause that failed, and each ceiling with its
+  # value, once.
   session-memory-is-protected =
     let
       # Each compressed pool ceiling a machine declares on agents.slice, a
-      # unit above it or one in it, said as the unit and its value.
+      # unit above it or one in it, said once as the unit and its value.
       ceilingsOf =
         machine:
         let
           inherit (machine) systemd;
-          # A slice and those systemd's naming puts in it, like user-1000.
-          under = base: lib.filterAttrs (name: _: name == base || lib.hasPrefix "${base}-" name);
-          inAgents =
-            settings:
+          # A unit file's settings as systemd reads them: a key and a value
+          # either side of the first =, each trimmed. A section header holds
+          # no =, and a comment's key starts with its mark, so neither is
+          # taken for a setting.
+          settingsIn =
+            text:
             let
-              slice = settings.Slice or "";
-              inner = lib.hasPrefix "agents-" slice && lib.hasSuffix ".slice" slice;
+              setting =
+                line:
+                let
+                  parts = lib.splitString "=" line;
+                in
+                lib.optional (lib.length parts > 1) {
+                  key = lib.trim (lib.head parts);
+                  value = lib.trim (lib.concatStringsSep "=" (lib.tail parts));
+                };
             in
-            slice == "agents.slice" || inner;
-          said =
-            unit: settings:
-            let
-              ceiling = settings.MemoryZSwapMax or null;
-              bounded = ceiling != null && ceiling != "infinity";
-            in
-            lib.optional bounded "${unit} at ${toString ceiling}";
-          each =
-            suffix: settingsOf: units:
-            let
-              one = name: unit: said "${name}${suffix}" (settingsOf unit);
-            in
-            lib.concatLists (lib.mapAttrsToList one units);
-          # Each ceiling a unit's own text sets, for a unit written whole.
-          written =
-            units:
-            let
-              textOf = unit: if unit.text or null == null then "" else unit.text;
-              lines = unit: lib.splitString "\n" (textOf unit);
-              set =
-                unit:
-                map (lib.removePrefix "MemoryZSwapMax=") (
-                  lib.filter (lib.hasPrefix "MemoryZSwapMax=") (map lib.trim (lines unit))
-                );
-            in
+            lib.concatMap setting (lib.splitString "\n" text);
+          # The settings home-manager writes from an account's sections.
+          settingsOf =
+            sections:
             lib.concatLists (
               lib.mapAttrsToList (
-                name: unit:
-                map (ceiling: "${name} as written at ${ceiling}") (
-                  lib.filter (ceiling: ceiling != "infinity") (set unit)
+                _: section:
+                lib.concatLists (
+                  lib.mapAttrsToList (
+                    key: value:
+                    map (one: {
+                      inherit key;
+                      value = toString one;
+                    }) (lib.filter (one: one != null) (lib.toList value))
+                  ) (if lib.isAttrs section then section else { })
                 )
-              ) units
+              ) sections
             );
-          account =
-            home:
+          textOf = file: if file.text or null == null then "" else file.text;
+          # The unit a file in a unit folder is for: itself, or the unit
+          # whose .d folder holds it as a drop-in.
+          unitOf =
+            rest:
             let
-              inherit (home.systemd.user) slices services;
+              parts = lib.splitString "/" rest;
+              folder = lib.head parts;
             in
-            each ".slice" (slice: slice.Slice or { }) (under "agents" slices)
-            ++ each ".service" (service: service.Service or { }) (
-              lib.filterAttrs (_: service: inAgents (service.Service or { })) services
+            if lib.length parts == 1 then
+              folder
+            else if lib.length parts == 2 && lib.hasSuffix ".d" folder then
+              lib.removeSuffix ".d" folder
+            else
+              null;
+          # Each unit's settings, as from whom: null for the machine, or
+          # the account whose own files and sections set them.
+          fromUnits =
+            by: units:
+            lib.mapAttrsToList (unit: file: {
+              inherit unit by;
+              settings = settingsIn (textOf file);
+            }) units;
+          fromFiles =
+            by: folder: files:
+            lib.concatLists (
+              lib.mapAttrsToList (
+                path: file:
+                let
+                  unit = unitOf (lib.removePrefix folder path);
+                in
+                lib.optional (unit != null) {
+                  inherit unit by;
+                  settings = settingsIn (textOf file);
+                }
+              ) (lib.filterAttrs (path: _: lib.hasPrefix folder path) files)
             );
+          fromSections =
+            by: suffix: units:
+            lib.mapAttrsToList (name: sections: {
+              unit = "${name}${suffix}";
+              inherit by;
+              settings = settingsOf sections;
+            }) units;
+          etc = machine.environment.etc or { };
+          userUnits = fromUnits null systemd.user.units ++ fromFiles null "systemd/user/" etc;
+          systemUnits = fromUnits null systemd.units ++ fromFiles null "systemd/system/" etc;
+          # An account's units join the machine's, as its manager reads
+          # both, so a slice one names reaches a ceiling the other sets.
+          accountUnits =
+            user: home:
+            let
+              declared = home.systemd.user or { };
+            in
+            userUnits
+            ++ fromSections user ".slice" (declared.slices or { })
+            ++ fromSections user ".service" (declared.services or { })
+            ++ fromFiles user "systemd/user/" (home.xdg.configFile or { });
+          inner = unit: lib.hasPrefix "agents-" unit && lib.hasSuffix ".slice" unit;
+          agentsNamed = unit: unit == "agents.slice" || inner unit;
+          inAgents =
+            unit: settings:
+            let
+              slices = lib.filter (setting: setting.key == "Slice") settings;
+              named = map (setting: setting.value) slices;
+            in
+            agentsNamed unit
+            || lib.any agentsNamed named
+            || lib.hasSuffix ".scope" unit && lib.all agentsNamed named;
+          above =
+            unit: _:
+            unit == "user.slice"
+            || lib.hasPrefix "user-" unit && lib.hasSuffix ".slice" unit
+            || lib.hasPrefix "user@" unit && lib.hasSuffix ".service" unit;
+          # A drop-in for every unit of a type reaches these too.
+          every = {
+            slice = "every slice";
+            service = "every service";
+            scope = "every scope";
+          };
+          judged =
+            counts: entries:
+            let
+              one =
+                unit: files:
+                let
+                  name = every.${unit} or unit;
+                  said =
+                    entry: setting:
+                    let
+                      who = lib.optionalString (entry.by != null) "${entry.by}'s ";
+                      startup = setting.key == "StartupMemoryZSwapMax";
+                      starting = lib.optionalString startup " as it starts";
+                    in
+                    lib.optional (
+                      lib.elem setting.key [
+                        "MemoryZSwapMax"
+                        "StartupMemoryZSwapMax"
+                      ]
+                      && !(lib.elem setting.value [
+                        ""
+                        "infinity"
+                      ])
+                    ) "${who}${name} at ${setting.value}${starting}";
+                  settings = lib.concatMap (file: file.settings) files;
+                in
+                lib.optionals (every ? ${unit} || counts unit settings) (
+                  lib.concatMap (entry: lib.concatMap (said entry) entry.settings) files
+                );
+            in
+            lib.concatLists (lib.mapAttrsToList one (lib.groupBy (entry: entry.unit) entries));
         in
-        each ".slice" (slice: slice.sliceConfig or { }) (under "agents" systemd.user.slices)
-        ++ each ".service" (service: service.serviceConfig or { }) (
-          lib.filterAttrs (_: service: inAgents service.serviceConfig or { }) systemd.user.services
-        )
-        ++ each ".slice" (slice: slice.sliceConfig or { }) (under "user" systemd.slices)
-        ++ each ".service" (service: service.serviceConfig or { }) (
-          lib.filterAttrs (name: _: lib.hasPrefix "user@" name) systemd.services
-        )
-        ++ written (
-          lib.filterAttrs (
-            name: _: lib.hasSuffix ".scope" name || lib.hasPrefix "agents" name
-          ) systemd.user.units
-        )
-        ++ written (lib.filterAttrs (name: _: lib.hasPrefix "user" name) systemd.units)
-        ++ lib.concatLists (
-          lib.mapAttrsToList (user: home: map (one: "${user}'s ${one}") (account home)) (
-            machine.home-manager.users or { }
+        lib.unique (
+          judged inAgents userUnits
+          ++ judged above systemUnits
+          ++ lib.concatLists (
+            lib.mapAttrsToList (user: home: judged inAgents (accountUnits user home)) (
+              machine.home-manager.users or { }
+            )
           )
         );
       # What fails in a machine's settings, each clause said.
@@ -244,114 +333,146 @@
         map (clause: clause.said) (lib.filter (clause: !clause.held) clauses);
       ceilingClause = "the compressed pool has a ceiling on agents.slice, above or in it: ";
       machine = {
-        inherit (graphical.config) systemd home-manager;
+        inherit (graphical.config) systemd home-manager environment;
       };
-      # The machine's own settings with one ceiling put in at a time, in
-      # each shape it can take, so the ceilings read are seen finding
-      # each, the clause seen refusing one, and infinity on agents.slice
-      # seen taken as none. Only the ceilings are judged, so a real failure
-      # elsewhere is said as itself. A place is its option path, dotted, or
-      # a list where a name holds a dot.
-      planted =
-        at: value:
-        lib.recursiveUpdate machine (
-          lib.setAttrByPath (if lib.isList at then at else lib.splitString "." at) value
-        );
-      given = at: value: ceilingsOf (planted at value);
-      # Each case is where a ceiling goes, its value, and how it's said.
-      seen =
-        at: value: said:
-        lib.elem said (given at value);
-      service = ceiling: {
-        Slice = "agents.slice";
-        MemoryZSwapMax = ceiling;
-      };
-      account = "home-manager.users.someone.systemd.user";
-      unseen = lib.filter (case: !(seen case.at case.value case.said)) [
+      # The machine's own settings with ceilings put in, in each shape
+      # they can take, so each way the check reads is seen finding one,
+      # each way it passes a unit over seen passing one, and the clause
+      # seen refusing one. Only the ceilings are judged, so a real failure
+      # elsewhere is said as itself. A unit's text is put in whole, since
+      # what the machine wrote from its settings is already its text.
+      planted = lib.foldl' lib.recursiveUpdate machine;
+      given = puts: ceilingsOf (planted puts);
+      userUnit = name: text: lib.setAttrByPath [ "systemd" "user" "units" name "text" ] text;
+      systemUnit = name: text: lib.setAttrByPath [ "systemd" "units" name "text" ] text;
+      etcFile = name: text: lib.setAttrByPath [ "environment" "etc" name "text" ] text;
+      account = lib.splitString "." "home-manager.users.someone";
+      someone = at: lib.setAttrByPath (account ++ at);
+      accountFile = name: text: someone [ "xdg" "configFile" name "text" ] text;
+      ceiling = value: "MemoryZSwapMax=${value}\n";
+      slice = value: "[Slice]\n${ceiling value}";
+      placed = "[Service]\nSlice=agents.slice\n";
+      nested = "[Service]\nSlice = agents-x.slice\n";
+      # Each case is the ceilings put in and how the one found is said.
+      unseen = lib.filter (case: !(lib.elem case.said (given case.puts))) [
         {
-          at = "systemd.user.slices.agents.sliceConfig.MemoryZSwapMax";
-          value = "1G";
+          puts = [ (userUnit "agents.slice" (slice "1G")) ];
           said = "agents.slice at 1G";
         }
         {
-          at = "systemd.slices.user.sliceConfig.MemoryZSwapMax";
-          value = "2G";
-          said = "user.slice at 2G";
+          puts = [ (userUnit "agents-x.slice" "[Slice]\nMemoryZSwapMax = 2G\n") ];
+          said = "agents-x.slice at 2G";
         }
         {
-          at = "systemd.slices.user-.sliceConfig.MemoryZSwapMax";
-          value = "3G";
-          said = "user-.slice at 3G";
+          puts = [ (userUnit "agents.slice" "[Slice]\nStartupMemoryZSwapMax=3G\n") ];
+          said = "agents.slice at 3G as it starts";
         }
         {
-          at = "systemd.slices.user-1000.sliceConfig.MemoryZSwapMax";
-          value = "4G";
-          said = "user-1000.slice at 4G";
+          puts = [ (userUnit "probe.service" "${placed}MemoryZSwapMax=4G\n") ];
+          said = "probe.service at 4G";
         }
         {
-          at = "systemd.services.user@.serviceConfig.MemoryZSwapMax";
-          value = 0;
+          puts = [ (userUnit "probe.service" "${nested}${ceiling "5G"}") ];
+          said = "probe.service at 5G";
+        }
+        {
+          puts = [ (userUnit "mycelium-pi-.scope" "[Scope]\nMemoryZSwapMax=6G\n") ];
+          said = "mycelium-pi-.scope at 6G";
+        }
+        {
+          puts = [ (systemUnit "user.slice" (slice "7G")) ];
+          said = "user.slice at 7G";
+        }
+        {
+          puts = [ (systemUnit "user-1000.slice" (slice "8G")) ];
+          said = "user-1000.slice at 8G";
+        }
+        {
+          puts = [ (systemUnit "user@.service" "[Service]\nMemoryZSwapMax=0\n") ];
           said = "user@.service at 0";
         }
         {
-          at = "systemd.services.user@1000.serviceConfig.MemoryZSwapMax";
-          value = "5G";
-          said = "user@1000.service at 5G";
+          puts = [ (etcFile "systemd/user/agents.slice.d/ceiling.conf" (slice "9G")) ];
+          said = "agents.slice at 9G";
         }
         {
-          at = "systemd.user.services.probe.serviceConfig";
-          value = service "6G";
-          said = "probe.service at 6G";
+          puts = [ (etcFile "systemd/system/user@1000.service.d/ceiling.conf" (slice "10G")) ];
+          said = "user@1000.service at 10G";
         }
         {
-          at = "${account}.slices.agents.Slice.MemoryZSwapMax";
-          value = "7G";
-          said = "someone's agents.slice at 7G";
+          puts = [ (etcFile "systemd/user/slice.d/ceiling.conf" (slice "11G")) ];
+          said = "every slice at 11G";
         }
         {
-          at = "${account}.services.probe.Service";
-          value = service "8G";
-          said = "someone's probe.service at 8G";
-        }
-        {
-          at = "systemd.user.slices.agents-x.sliceConfig.MemoryZSwapMax";
-          value = "9G";
-          said = "agents-x.slice at 9G";
-        }
-        {
-          at = "${account}.slices.agents-y.Slice.MemoryZSwapMax";
-          value = "10G";
-          said = "someone's agents-y.slice at 10G";
-        }
-        {
-          at = "systemd.user.services.probe.serviceConfig";
-          value = service "11G" // {
-            Slice = "agents-x.slice";
-          };
-          said = "probe.service at 11G";
-        }
-        {
-          at = [
-            "systemd"
-            "user"
-            "units"
-            "mycelium-pi-.scope"
-            "text"
+          puts = [
+            (someone [ "systemd" "user" "slices" "agents" "Slice" "MemoryZSwapMax" ] "12G")
           ];
-          value = "[Scope]\nMemoryZSwapMax=12G\n";
-          said = "mycelium-pi-.scope as written at 12G";
+          said = "someone's agents.slice at 12G";
+        }
+        {
+          puts = [
+            (someone [ "systemd" "user" "services" "probe" "Service" ] {
+              Slice = "agents.slice";
+              MemoryZSwapMax = "13G";
+            })
+          ];
+          said = "someone's probe.service at 13G";
+        }
+        {
+          puts = [ (accountFile "systemd/user/agents-y.slice.d/ceiling.conf" (slice "14G")) ];
+          said = "someone's agents-y.slice at 14G";
+        }
+        {
+          puts = [
+            (userUnit "probe.service" placed)
+            (accountFile "systemd/user/probe.service.d/ceiling.conf" "[Service]\n${ceiling "15G"}")
+          ];
+          said = "someone's probe.service at 15G";
         }
       ];
-      agentsAt = "systemd.user.slices.agents.sliceConfig.MemoryZSwapMax";
-      infinite = given agentsAt "infinity";
-      infinityTaken = "a ceiling of infinity on agents.slice was taken as a ceiling";
+      # Each case is ceilings the check must pass over, and what they are:
+      # it finds none the machine doesn't already hold.
+      found = ceilingsOf machine;
+      taken = lib.filter (case: !(lib.all (said: lib.elem said found) (given case.puts))) [
+        {
+          puts = [ (userUnit "other.slice" (slice "1G")) ];
+          said = "a slice outside agents.slice";
+        }
+        {
+          puts = [ (userUnit "probe.service" "[Service]\nSlice=app.slice\nMemoryZSwapMax=1G\n") ];
+          said = "a service in app.slice";
+        }
+        {
+          puts = [ (userUnit "probe-.scope" "[Scope]\nSlice=app.slice\nMemoryZSwapMax=1G\n") ];
+          said = "a scope in app.slice";
+        }
+        {
+          puts = [ (systemUnit "other.slice" (slice "1G")) ];
+          said = "a system slice outside user.slice";
+        }
+        {
+          puts = [ (userUnit "agents.slice" (slice "infinity")) ];
+          said = "a ceiling of infinity on agents.slice";
+        }
+        {
+          puts = [ (userUnit "agents.slice" "[Slice]\n# MemoryZSwapMax=1G\n") ];
+          said = "a ceiling on agents.slice commented out";
+        }
+      ];
+      once = given [
+        (userUnit "agents.slice" (slice "1G"))
+        (etcFile "systemd/user/agents.slice.d/ceiling.conf" (slice "1G"))
+      ];
       refusing = lib.any (
         said: lib.hasPrefix ceilingClause said && lib.hasInfix "agents.slice at 1G" said
-      ) (failing (planted agentsAt "1G"));
+      ) (failing (planted [ (userUnit "agents.slice" (slice "1G")) ]));
       failed =
         failing machine
         ++ map (case: "a ceiling put in to test the check went unseen: ${case.said}") unseen
-        ++ lib.optional (lib.any (lib.hasPrefix "agents.slice at") infinite) infinityTaken
+        ++ map (case: "a ceiling the check should pass over was taken: ${case.said}") taken
+        ++ lib.optional (
+          lib.count (said: said == "agents.slice at 1G") once != 1
+        ) "a ceiling set twice the same way was said other than once"
         ++ lib.optional (!refusing) "a ceiling the check found was not refused";
     in
     holds "session-memory-is-protected"

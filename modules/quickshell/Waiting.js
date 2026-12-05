@@ -30,6 +30,12 @@ const WAITING = "waiting:";
 const VERDICT = "verdict:";
 const QUEST_KEY = "quest:";
 
+// The kind of want a secret ask is, as the harness says it and mycelium's node
+// reads it. A miss falls to the kinds that are Joel's, so a check holds this
+// line, the agents daemon's and the locked node's to one spelling
+// (modules/agents/checks.nix).
+const SECRET_ASK = "secret-ask";
+
 // A quest's short address, its id's last part, as the harness names its
 // file and its sessions by it: `from`, who keeps an item.
 function addressOf(quest) {
@@ -336,9 +342,10 @@ function standing(now) {
 // another orchestrates is put to its orchestrator, who brings Joel what's
 // his, so it isn't his to answer. Nor is a secret a session asks for, as a
 // want: the ask itself is put to him where his yes releases it, here among
-// For You's things to do (modules/secret-asks' Asks.qml) or by the node at
-// home, so its want beside that would ask him twice (the agents daemon's
-// session.rs, its twin, says the rest).
+// For You's things to do (modules/secret-asks' Asks.qml) or, once a node is
+// given the command for it, by the node at home, so its want beside that
+// would ask him twice (the agents daemon's joels.rs, its twin, says the
+// rest).
 function asksJoel(presence, by) {
     const wants = presence?.wants;
     if (!wants) {
@@ -353,7 +360,7 @@ function asksJoel(presence, by) {
         return typeof orchestrator !== "string" || orchestrator === ""
             || (presence.addresses ?? []).includes(orchestrator);
     }
-    return wants.kind !== "secret-ask";
+    return wants.kind !== SECRET_ASK;
 }
 
 // Whether Joel can act on a session's want from here, as Sessions.qml's `running` and
