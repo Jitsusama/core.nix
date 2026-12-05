@@ -6426,9 +6426,9 @@ A unit of more than 256 bytes is no unit. A part holds no `:`, so a
 host kept at a port goes by a name its receptor's machine gives it.
 
 The term `on` names the fields whose change is wanted, each written as
-a key is, and a sense naming none wants any change. Every other term names a field and the
-values it may hold now, a field that is a list holding by any one of
-its values, and every term must hold. So
+a key is, and a sense naming none wants any change. Every other term
+names a field and the values it may hold now, a field that is a list
+holding by any one of its values, and every term must hold. So
 `changes/git.example/jsama/tern/12 on=checks checks=passing,failing`
 wants word once that change's checks have settled. A sense is a subset
 of a coarser unit, cut from what was read of that unit, so a finer one
