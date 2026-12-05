@@ -1,0 +1,305 @@
+//! Two rooms linked to each other with no home between them: each
+//! tells the other every session it holds, those past the first
+//! sixty-four as who they are alone, and keeps as many of the other's,
+//! so a seat past a room's first sixty-four is one a sibling's
+//! sessions can write to.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use process::{made, mycelium};
+use serde_json::{Value, json};
+
+mod process;
+
+/// How long the node has to start, and a link to say or keep what is
+/// waited for.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How many sessions a room holds here: more than the sixty-four one
+/// worker told another before.
+const SEATS: usize = 70;
+
+/// How many of them are told whole.
+const WHOLE: usize = 64;
+
+/// A node, or a link's end, stopped once the test is done with it,
+/// however it ends.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// The id of the `nth` session `machine` holds, in the order of ids.
+fn session(machine: &str, nth: usize) -> String {
+    format!("{machine}-{nth:03}")
+}
+
+/// The presence of the `nth` session `machine` holds, as its harness
+/// writes one: who it is, and `model`, which is no part of that.
+fn presence(machine: &str, nth: usize) -> Value {
+    json!({
+        "session": session(machine, nth),
+        "addresses": [format!("{}{nth:03}", &machine[..3].to_uppercase())],
+        "groups": [],
+        "title": format!("the seat {nth} of {machine}"),
+        "model": "a model no other machine reads",
+    })
+}
+
+/// The folder `home`'s mesh keeps presences in, made.
+fn presences(home: &Path) -> PathBuf {
+    let kept = home.join("s/pi/agentic-harness.pi/mesh-workflow/presence");
+    fs::create_dir_all(&kept).expect("the folder of presences is made");
+    kept
+}
+
+/// Declares `home`'s machine a worker, as a room is: one paid for.
+fn a_worker(home: &Path) {
+    let config = home.join("c").join("mycelium");
+    fs::create_dir_all(&config).expect("its configuration's folder is made");
+    let fence = json!({"builders": [], "forges": [], "secrets": []});
+    let declared = json!({
+        "reach": [], "outlives": [], "costs_money": true, "taints": [],
+        "fence": {"none": fence, "fence": fence, "strict": fence},
+    });
+    fs::write(config.join("declared.json"), declared.to_string())
+        .expect("what it declares is written");
+}
+
+/// A node serving in `home` as kestrel, a worker.
+fn kestrel(home: &Path) -> Running {
+    a_worker(home);
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r").join("mycelium"))
+        .expect("its runtime folder is made");
+    Running(
+        mycelium(home, &["node", "--machine", "kestrel"])
+            .current_dir(home)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    )
+}
+
+/// The far end of a link dialled beside a node, which the test plays.
+struct Far {
+    _end: Running,
+    says: mpsc::Receiver<String>,
+    hears: ChildStdin,
+}
+
+impl Far {
+    /// The next frame the end says, within what is left until `by`.
+    fn next(&self, by: Instant, waited: &str) -> Value {
+        let left = by.saturating_duration_since(Instant::now());
+        let line = (self.says.recv_timeout(left))
+            .unwrap_or_else(|_| panic!("the link said no more while {waited}"));
+        serde_json::from_str(&line).unwrap_or_else(|error| panic!("no JSON line ({error}): {line}"))
+    }
+
+    /// Says `frame` to the end.
+    fn say(&mut self, frame: &Value) {
+        writeln!(self.hears, "{frame}").expect("the far end says it");
+    }
+
+    /// Says what the end said its machine declares back to it as
+    /// osprey's, so both declare the same, a worker: what its node
+    /// answered, never what an end says while its node is slow to.
+    fn declares_as_it_does(&mut self) {
+        let by = Instant::now() + PATIENCE;
+        let mut theirs = loop {
+            let frame = self.next(by, "its machine was waited for");
+            if frame["Machine"]["declared"].is_object() {
+                break frame;
+            }
+        };
+        theirs["Machine"]["name"] = json!("osprey");
+        self.say(&theirs);
+    }
+}
+
+/// A link's end beside `home`'s node, come in by a key pinned to
+/// osprey, once the far end said hello as that machine, a worker as
+/// the node's is, in a hello otherwise the end's own that says it
+/// tells and keeps every session, each said whole rather than as what
+/// moved.
+fn linked(home: &Path) -> Far {
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+    let mut end = Running(
+        mycelium(home, &["ssh", "--from", "osprey"])
+            .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the link starts"),
+    );
+    let mut said = BufReader::new(end.0.stdout.take().expect("what it says is kept"));
+    let mut hello = String::new();
+    said.read_line(&mut hello).expect("its hello is read");
+    let mut ours: Value = serde_json::from_str(&hello)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {hello}"));
+    ours["Hello"]["machine"] = json!("osprey");
+    ours["Hello"]["releases"] = json!(false);
+    ours["Hello"]["patches"] = json!(false);
+    ours["Hello"]["many"] = json!(true);
+    let mut hears = end.0.stdin.take().expect("what it hears is kept");
+    writeln!(hears, "{ours}").expect("the far end says hello");
+    let (telling, says) = mpsc::channel();
+    std::thread::spawn(move || {
+        loop {
+            let mut line = String::new();
+            let read = said.read_line(&mut line);
+            let over = !matches!(read, Ok(read) if read > 0);
+            if telling.send(line).is_err() || over {
+                break;
+            }
+        }
+    });
+    let mut far = Far {
+        _end: end,
+        says,
+        hears,
+    };
+    far.declares_as_it_does();
+    far
+}
+
+/// Writes into `kept` the presence of each of the [`SEATS`] sessions
+/// kestrel holds, each its harness's while this test runs.
+fn seated(kept: &Path) {
+    let owner = json!({"pid": std::process::id()});
+    for nth in 1..=SEATS {
+        let mut body = presence("kestrel", nth);
+        body["owner"] = owner.clone();
+        let file = format!("{}.json", session("kestrel", nth));
+        fs::write(kept.join(file), body.to_string()).expect("a presence is written");
+    }
+}
+
+/// Hears the end until what it said last of each session, kept in
+/// `told`, is of `seats` of them as they stay: the first [`WHOLE`] in
+/// the order of their ids whole, the rest as who they are.
+fn settles(far: &Far, told: &mut BTreeMap<String, Value>, seats: usize) {
+    let settled = |told: &BTreeMap<String, Value>| {
+        told.len() == seats
+            && told
+                .values()
+                .enumerate()
+                .all(|(nth, body)| body.get("model").is_some() == (nth < WHOLE))
+    };
+    let by = Instant::now() + PATIENCE;
+    while !settled(told) {
+        let waited = format!(
+            "{} of its {seats} sessions were told, {} of them whole",
+            told.len(),
+            told.values()
+                .filter(|body| body.get("model").is_some())
+                .count()
+        );
+        let frame = far.next(by, &waited);
+        if let Some(said) = frame.get("Presence") {
+            let session = said["session"].as_str().expect("a session's id");
+            told.insert(session.to_owned(), said["body"].clone());
+        } else if let Some(ended) = frame["Ended"]["session"].as_str() {
+            told.remove(ended);
+        }
+    }
+}
+
+// A room's sessions past its first sixty-four were told to no sibling,
+// so with home out of reach nothing on another room could write to
+// one: the harness refuses an address its store holds no presence of.
+// Told as who it is, each can be written to (the owner's go for the
+// slice with no hub, 5 December 2026).
+#[test]
+fn a_room_tells_a_sibling_each_session_past_the_first_as_who_it_is() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    seated(&presences(home));
+    let _node = kestrel(home);
+    let far = linked(home);
+
+    let mut told = BTreeMap::new();
+    settles(&far, &mut told, SEATS);
+
+    let last = &told[&session("kestrel", SEATS)];
+    assert_eq!(
+        (&last["addresses"], &last["title"]),
+        (&json!(["KES070"]), &json!("the seat 70 of kestrel")),
+        "one told as who it is says what it is reached by"
+    );
+}
+
+// Which sessions go whole holds as the count moves: one told whole
+// stays so, and the first told as who it is goes whole only once one
+// told whole ends, so no session a sibling holds whole is cut under
+// it (our council, 5 December 2026).
+#[test]
+fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let kept = presences(home);
+    seated(&kept);
+    let _node = kestrel(home);
+    let far = linked(home);
+    let mut told = BTreeMap::new();
+    settles(&far, &mut told, SEATS);
+
+    let first = format!("{}.json", session("kestrel", 1));
+    fs::remove_file(kept.join(first)).expect("its first session ends");
+    settles(&far, &mut told, SEATS - 1);
+
+    assert!(
+        !told.contains_key(&session("kestrel", 1)),
+        "the session that ended is still told"
+    );
+    let next = &told[&session("kestrel", WHOLE + 1)];
+    assert!(
+        next.get("model").is_some(),
+        "the first told as who it is didn't go whole: {next}"
+    );
+}
+
+// The end that hears held to sixty-four too, whatever it was told, so
+// a sibling that told more had the rest left out.
+#[test]
+fn a_room_keeps_each_session_a_sibling_tells_past_the_first() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let kept = presences(home);
+    let _node = kestrel(home);
+    let mut far = linked(home);
+
+    for nth in 1..=SEATS {
+        let frame = json!({"Presence": {
+            "session": session("osprey", nth),
+            "body": presence("osprey", nth),
+            "leases": [],
+        }});
+        far.say(&frame);
+    }
+
+    let last = kept.join(format!("{}.json", session("osprey", SEATS)));
+    made(home, &last, PATIENCE);
+    let held = fs::read_dir(&kept)
+        .expect("the presences are read")
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with("osprey-"))
+        .count();
+    assert_eq!(held, SEATS, "each session the sibling told is kept");
+}
