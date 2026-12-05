@@ -1,6 +1,7 @@
 //! Proves what a link's log says of a quest this machine can't say an
 //! end reaches, since a ledger or a README of its own on the way
-//! couldn't be read: the end is refused as for any quest it doesn't
+//! couldn't be read, or a worker's mark of a quest it began couldn't
+//! be looked at: the end is refused as for any quest it doesn't
 //! reach, the node is asked nothing, and the log says which of them
 //! and why, cut short, once a minute a mark and on a count of its own.
 
@@ -192,5 +193,71 @@ async fn a_mark_unread_is_said_once_a_minute_whoever_asks_on_a_count_of_its_own(
         told().last().map(String::as_str),
         Some("mycelium: 4 asks for quests over a link went unsaid as it ended"),
         "and those unsaid are counted with the refused asks unsaid"
+    );
+}
+
+// KP0L6A fc9e046d, on what our council's round 000036 left: a quest a
+// worker began is here by that worker's word alone and anchors
+// nothing under it, and the mark that says so was looked at only for
+// whether it is there. One this machine couldn't look at read as no
+// mark, so the quest under it was answered: the one reach that failed
+// open on a fault of this machine's own disk.
+#[tokio::test]
+async fn a_begun_mark_this_machine_cant_look_at_reaches_nothing_and_the_log_says_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let mut asks = answering_node(&socket, "what the plan says");
+    let answering = Answering::new();
+    let asking = (&answering, socket.as_path(), &places);
+    let by = "5e551011";
+    let begun = places.state.join("begun");
+
+    // Workers' marks that name other quests, and a file among their
+    // folders that is none, are all read: no mark of these quests.
+    fs::create_dir_all(begun.join("osprey")).expect("a worker's marks");
+    fs::write(begun.join("osprey").join(STRANGER), "").expect("a mark of another quest");
+    fs::write(begun.join("stray"), "").expect("a file that is no worker's folder");
+    assert!(reaches(&places, "tern", DEEPER), "reached as before");
+    // A mark of the quest between that no account opens, root's
+    // neither: one that links to itself.
+    let mark = begun.join("osprey").join(UNDER);
+    symlink(UNDER, &mark).expect("a mark linked to itself");
+    assert!(!places.begun(UNDER), "the share reads it as it did: none");
+    refused(asking, DEEPER, by).await;
+    fs::remove_file(&mark).expect("the link taken away");
+    assert!(
+        reaches(&places, "tern", DEEPER),
+        "and reached once it reads"
+    );
+    // The marks of every worker can't be listed: a file where their
+    // folders are kept.
+    fs::remove_dir_all(&begun).expect("the marks taken away");
+    fs::write(&begun, "").expect("a file in their place");
+    refused(asking, DEEPER, by).await;
+    // The quest tern was given is its own by the gift, whatever a
+    // worker began.
+    assert!(reaches(&places, "tern", GIVEN), "the quest given stands");
+    assert!(
+        asks.try_recv().is_err(),
+        "the node is asked for neither refused"
+    );
+
+    let lines = told();
+    let between = format!(
+        "{}whether a worker began {UNDER} can't be read: ",
+        cant_say(DEEPER, by)
+    );
+    let asked = format!(
+        "{}whether a worker began {DEEPER} can't be read: ",
+        cant_say(DEEPER, by)
+    );
+    assert_eq!(lines.len(), 2, "a line a mark: {lines:?}");
+    assert!(
+        lines[0].starts_with(&between) && lines[0].ends_with(REFUSED),
+        "the log says which mark couldn't be looked at: {lines:?}"
+    );
+    assert!(
+        lines[1].starts_with(&asked) && lines[1].ends_with(REFUSED),
+        "and where none of them could be listed, the first asked for: {lines:?}"
     );
 }
