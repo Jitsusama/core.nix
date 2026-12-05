@@ -17,8 +17,9 @@ const ACCOUNTS: &str = "/etc/passwd";
 const GROUPS: &str = "/etc/group";
 
 /// What a machine, named before it, answers a start or a run it won't
-/// begin in a folder its launcher's account can't enter, the folder
-/// after it ([`Account::refusal`]).
+/// begin in a folder its launcher's account can't enter, or a start in
+/// one its own can't, the folder after it ([`Account::refusal`],
+/// [`held_refusal`]).
 pub(super) const CANT_BEGIN_IN: &str = " can't begin this in ";
 
 /// The home the machine's records give account `uid`: none where they
@@ -35,6 +36,41 @@ fn home_in(uid: u32, accounts: &str) -> Option<PathBuf> {
         let home = fields.get(5).filter(|home| !home.is_empty())?;
         (said == uid).then(|| PathBuf::from(*home))
     })
+}
+
+/// The first folder from `/` down to `folder`, as it is named, that the
+/// node's own account can't enter: none where it enters each, or where
+/// one isn't there, which is another refusal's to say. A start's holder
+/// runs as this account and stands in the start's folder before any
+/// launcher runs, so one it can't enter fails as it begins. The kernel
+/// is asked, for this process, so a list of who may enter a folder
+/// counts as its bits do: a worker machine opens its worker's home to
+/// the node by such a list.
+pub(super) fn bars_the_node(folder: &Path) -> Option<PathBuf> {
+    let mut way: Vec<&Path> = folder.ancestors().collect();
+    way.reverse();
+    way.into_iter()
+        .find(|each| {
+            rustix::fs::access(*each, rustix::fs::Access::EXEC_OK) == Err(rustix::io::Errno::ACCESS)
+        })
+        .map(Path::to_owned)
+}
+
+/// What `machine` answers a start it won't hold in `folder`, since
+/// `barred` stops the node's own account, which its holder runs as, on
+/// its way there.
+pub(super) fn held_refusal(machine: &str, folder: &Path, barred: &Path) -> String {
+    let uid = rustix::process::geteuid().as_raw();
+    let account = match Account::of(uid).and_then(|own| own.name) {
+        Some(name) => format!("{uid} ({name})"),
+        None => uid.to_string(),
+    };
+    format!(
+        "{machine}{CANT_BEGIN_IN}{}, since its node holds it as account {account}, which can't \
+         enter {}; ask for `--folder /` or a folder that account can enter too",
+        folder.display(),
+        barred.display()
+    )
 }
 
 /// An account, as the kernel judges it entering a folder.

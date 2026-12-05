@@ -1303,7 +1303,7 @@ fn past_quoted(quoted: &str) -> Option<&str> {
 /// taken now ([`Shared::here`]), or unable to begin it, lacking a
 /// launcher for its fence, a starter, a home, its folder or leave to
 /// begin at home ([`start::begins_strictly`]) or in a folder its
-/// launcher's account can't enter ([`Shared::enterable`]), or a
+/// launcher's account or its own can't enter ([`Shared::holdable`]), or a
 /// reopening of a session that never ended there
 /// ([`Shared::reopened_here`]), so has no log there. Each is matched
 /// whole from its start, so words a refusal only quotes never match.
@@ -13613,9 +13613,7 @@ impl<S: Store> Shared<S> {
             needs => needs,
         };
         let folder = start::begins_strictly(asked.folder.as_deref(), needs, &home, &machine)?;
-        if launched {
-            self.enterable(&machine, &folder)?;
-        }
+        self.holdable(&machine, &folder, launched)?;
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
         // (WCJQSG 3f5ed791).
@@ -13723,6 +13721,23 @@ impl<S: Store> Shared<S> {
         };
         match account.first_barred(folder) {
             Some(barred) => Err(account.refusal(machine, folder, &barred)),
+            None => Ok(()),
+        }
+    }
+
+    /// Refuses a start that would be held in `folder` on `machine`, this
+    /// one: through a launcher (`launched`), where the account it runs
+    /// the start as can't enter the folder ([`Self::enterable`]); and
+    /// either way where the node's own account can't, naming the first
+    /// folder that stops it. A start's holder runs as the node's account
+    /// and stands in the folder before any launcher runs, so held there
+    /// it failed saying only that permission was denied.
+    fn holdable(&self, machine: &str, folder: &Path, launched: bool) -> Result<(), String> {
+        if launched {
+            self.enterable(machine, folder)?;
+        }
+        match enters::bars_the_node(folder) {
+            Some(barred) => Err(enters::held_refusal(machine, folder, &barred)),
             None => Ok(()),
         }
     }
