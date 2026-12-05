@@ -191,7 +191,7 @@
   # few a frame once home is drawn, each frame asked of what's owed then
   # while Agents is shown, so a placing between frames wraps no row twice
   # and begins nothing again, and at home only of what the run owed as it
-  # began, so a change makes no row nobody sees under a held arrow, a
+  # began, each twice at most, so a change makes no row nobody sees under a held arrow, a
   # run the launcher shut or left home on wraps nothing more, and one a row
   # threw in or whose frame ran at once leaves the next ask a run, one whose
   # rows stay owed stops past its bound, and a turn is run once by the frame

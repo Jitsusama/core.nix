@@ -649,9 +649,11 @@ Provider {
     // an opening asking while it runs starts no second: while Agents' rows
     // are shown each frame takes what is owed then, which a row told again
     // since is and one wrapped isn't; at home, where nobody sees them, a
-    // run wraps only what it owed as it began, so a change that comes
-    // while home stands makes no row under Joel's keys (WrapAhead.js's
-    // unseen). The run is kept plain, notifying nothing.
+    // run wraps only what it owed as it began, each once more at most
+    // where it's told again, as the opening's catch-up tells the
+    // freshest, so a change that comes while home stands makes no row
+    // under Joel's keys (WrapAhead.js's unseen). The run is kept plain,
+    // notifying nothing.
     readonly property var wrapping: WrapAhead.none()
     function wrapSoon(way, opening) {
         if (typeof provider.launcher?.afterFrame === "function")

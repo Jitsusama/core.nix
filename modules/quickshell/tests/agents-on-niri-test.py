@@ -4901,24 +4901,38 @@ GROVES = (
 )
 
 
+# How many openings may wrap what the one before left before one owes nothing.
+OPENINGS_TRIED = 4
+
+
 def test_an_opening_at_home_says_its_wrapping_ended_though_it_owed_no_row(shell: Shell) -> None:
     """An opening at home tells a case its run of wrapping ended, whatever it wrapped.
 
     A case that holds an arrow at home counts the rows made for nobody only once the opening's
     own share of Agents' rows is over (vm-desktop-launcher-keeps-up), and waits for that on
-    this report rather than on a time. So it comes for every opening at home: opened twice
-    with nothing moved between, the second owes no row and still says its run ended.
+    this report rather than on a time. So it comes for every opening at home: opened again
+    with nothing moved since, one owes no row and still says its run ended, as none of none.
+    An opening before it may wrap what the one before left, so a few are tried.
     """
+    ended: list[str] = []
+
+    def said(rest: str) -> bool:
+        ended.append(rest)
+        return True
+
     shell.launcher_closed()
     launcher_on_niri.warmed(shell)
-    for _ in range(2):
+    for _ in range(OPENINGS_TRIED):
         since = shell.mark()
         shell.as_account(shell.ipc("toggle"))
         try:
             shell.launcher_ready()
-            shell.reported("agents wrapped ahead: ", lambda _: True, since)
+            shell.reported("agents wrapped ahead: ", said, since)
         finally:
             shell.close_launcher()
+        if ended[-1].startswith("none of 0 "):
+            break
+    assert ended[-1].startswith("none of 0 "), f"every opening owed rows: {ended}"
 
 
 def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(

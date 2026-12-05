@@ -206,9 +206,9 @@ QtObject {
 
     function unseenRuns() {
         // At home nobody sees Agents' rows, so a run wraps only what it
-        // owed as it began: a row a placing lets go once wrapped isn't
-        // wrapped again, and one it brings isn't taken, each left to the
-        // key that reads it.
+        // owed as it began: a row a placing lets go once wrapped is
+        // wrapped once more, as an opening's catch-up tells the freshest,
+        // and one it brings isn't taken, left to the key that reads it.
         const home = stood(["a", "b", "c", "d", "e"], [], 2);
         WrapAhead.ask(home.run, "typing", home.ways, "undrawn");
         home.step();
@@ -216,14 +216,15 @@ QtObject {
         home.keys.push("f");
         WrapAhead.ask(home.run, "shown", home.ways, "");
         home.stepAll();
-        Expect.same("a placing between turns at home is left to the key",
-            [home.wrapped, home.run.counts], [["b", "c", "d", "e"], [2, 2, 1]]);
+        Expect.same("a placing between turns at home has its row let go wrapped once more,"
+            + " the one it brought left to the key",
+            [home.wrapped, home.run.counts], [["b", "a", "c", "d", "e"], [2, 2, 2]]);
 
         // Every row told again after every turn, and one more come, as
         // 300 sessions changing every beat tell them: the run takes each
-        // row it first owed once, the tree's and then the top level's, and
-        // ends whole in the turns those need, where it turned to its bound
-        // making rows under a held arrow (vm-desktop-launcher-keeps-up).
+        // row it first owed twice at most, the tree's and then the top
+        // level's, and ends whole, where each turn took whatever was
+        // owed then, a row told again as often as it was.
         const chased = stood(["a", "b", "c", "d", "e"], ["top:a"], 2);
         const handed = [];
         WrapAhead.ask(chased.run, "typing", chased.ways, "undrawn");
@@ -233,20 +234,46 @@ QtObject {
             chased.wrapped = [];
             chased.keys.push(`came:${turn}`);
         }
-        Expect.same("a run at home takes each row it first owed once, however they change",
+        Expect.same("a run at home takes each row it first owed twice at most, however they"
+            + " change, and none come since",
             [handed, chased.ends.map(end => end.left)],
-            [[["a", "b"], ["c", "d"], ["e", "top:a"]], [false]]);
+            [[["a", "b"], ["a", "b"], ["c", "d"], ["c", "d"], ["e", "top:a"]], [false]]);
         Expect.same("and says the rows it owed as it began", chased.ends[0].reported,
-            "2@101 2@102 2@103 of 6 at most 2 undrawn");
+            "2@101 2@102 2@103 2@104 2@105 of 6 at most 2 undrawn");
 
-        // A row a turn takes and leaves owed is taken no more at home, so
-        // the run ends without its bound.
+        // A row a turn takes and leaves owed is taken once more at home
+        // and then no more, so the run ends without its bound.
         const sticky = stood(["a", "b", "c"], [], 2);
         sticky.sticks = ["a", "b"];
         WrapAhead.ask(sticky.run, "typing", sticky.ways, "undrawn");
         sticky.stepAll();
-        Expect.same("a row left owed at home is handed out once",
-            [sticky.wrapped, sticky.run.counts, sticky.ends[0].left], [["c"], [2, 1], false]);
+        Expect.same("a row left owed at home is handed out twice and no more",
+            [sticky.wrapped, sticky.run.counts, sticky.ends[0].left],
+            [["c"], [2, 2, 1], false]);
+
+        // A run whose first turn ran in Agents read two lists; home's
+        // third, the top level's, is what it owes there from the turn
+        // that first reads it.
+        const back = stood(["a", "b", "c"], ["top:a"], 2);
+        WrapAhead.ask(back.run, "typing", back.ways, "undrawn");
+        WrapAhead.ask(back.run, "shown", back.ways, "undrawn");
+        back.home = false;
+        back.shown = true;
+        back.step();
+        back.home = true;
+        back.shown = false;
+        back.stepAll();
+        Expect.same("a run begun in Agents and stepped home wraps the top level's rows too",
+            back.wrapped, ["a", "b", "c", "top:a"]);
+
+        // An opening left before its run's first turn counted anything
+        // says so to a case, owing none.
+        const gone = stood(["a"], [], 2);
+        WrapAhead.ask(gone.run, "typing", gone.ways, "undrawn");
+        gone.home = false;
+        gone.stepAll();
+        Expect.same("a run left before its first turn tells a case it wrapped none of none",
+            gone.ends.map(end => end.reported), ["none of 0 at most 2 undrawn and left"]);
 
         // Stepped into Agents mid-run, its rows are seen, and the run an
         // opening that wanted them asked goes on with what is owed then.
