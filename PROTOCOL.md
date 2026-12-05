@@ -6642,10 +6642,17 @@ its watch again with `since` for what came meanwhile. A group
 first listed brings what was sent to it within
 the hour and held back from this machine, each as a `Message`, an
 old hold or pivot among them, which a client judges by its time.
-The ask's `groups` narrows them. `recent` counts the latest of all
-messages before they are narrowed, a thousand when `since` is given
-and none otherwise; `since` keeps those after it, by time then id, so
-one the node doesn't hold starts from its time. The watch ends at
+The ask's `groups` narrows them. `recent` counts the latest of
+those the watch may hear, after `since` and `groups` have narrowed
+them, a thousand when `since` is given and none otherwise, so a
+word sent the session while it kept no watch is among them however
+many went to others since. What ends a hold is sent beside them
+where the session hears it, and is not counted among them; `since`
+keeps those after it, by time
+then id, so one the node doesn't hold starts from its time. A
+marker newer than a word the session never heard still leaves that
+word out, so a client keeps as its marker the newest it heard
+itself, never the newest the machine holds. The watch ends at
 its next event once the session's presence has, or when the client
 says anything more.
 

@@ -35,8 +35,8 @@ use crate::wire::Started;
 /// milliseconds: its sender stamps it as it writes it, a moment before.
 const SENT_WITHIN: i64 = 60_000;
 
-/// The most of the latest messages a watch from a marker looks through,
-/// when it names no count of its own.
+/// The most of the latest messages within its reach a watch from a
+/// marker is first sent, when it names no count of its own.
 const SINCE_AT_MOST: usize = 1000;
 
 /// What a worker's session asks, a line each.

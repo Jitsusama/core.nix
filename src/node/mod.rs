@@ -15117,6 +15117,21 @@ impl<S: Store> Shared<S> {
     /// Starts a watch: its first events are the whole state, taken under
     /// the same lock as every later change, so none is missed or doubled.
     fn watch(&self, groups: Option<&Pattern>, recent: usize) -> (u64, mpsc::Receiver<Event>) {
+        self.watch_from(groups, |state| {
+            groups.map_or_else(Vec::new, |groups| state.recent(groups, recent))
+        })
+    }
+
+    /// Starts a watch of `groups` whose first messages are those
+    /// `first` takes of the state, as a worker's session is first sent
+    /// the latest within its own reach, read under the lock as
+    /// [`Self::watch`]'s are. `first` holds that lock, so it reads no
+    /// file.
+    fn watch_from(
+        &self,
+        groups: Option<&Pattern>,
+        first: impl FnOnce(&State) -> Vec<Message>,
+    ) -> (u64, mpsc::Receiver<Event>) {
         let mut inner = self.lock();
         let (sender, receiver) = mpsc::channel(WATCH_BACKLOG);
         let first = [
@@ -15124,7 +15139,7 @@ impl<S: Store> Shared<S> {
                 sessions: inner.state.sessions(),
             },
             Event::MessagesChanged {
-                messages: groups.map_or_else(Vec::new, |groups| inner.state.recent(groups, recent)),
+                messages: first(&inner.state),
             },
         ];
         for event in first {
