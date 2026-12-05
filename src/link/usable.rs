@@ -59,7 +59,8 @@ impl Members {
 
 /// A group `said` in a presence or as a message's target, as it is
 /// matched: lower case, with `/` between its parts. The mesh reads
-/// `.` and `/` alike there and folds case as Unicode does
+/// `.` and `/` alike there and writes a group in lower case as
+/// Unicode lower-cases it, which is no case folding
 /// ([`crate::mesh::group_for`]), and a worker's socket keeps the
 /// groups a session lists as the mesh writes them, so one spelled
 /// either way is the same group here as it is there. Unlike an
@@ -74,6 +75,12 @@ impl Members {
 /// matched, still do: alike, one under the other, or a quest down
 /// another's chain ([`within`]). The quest groups a worker's stub is
 /// cut by are read so too ([`super::interest`]).
+///
+/// Each `.` is made a `/` before the case is lowered, and the order
+/// holds the two spellings alike: Unicode lower-cases a capital
+/// sigma by what follows it, and reads past a `.` to the next
+/// letter but not past a `/`, so lowered first the one word spelled
+/// both ways would come out as two.
 pub(super) fn group_written(said: &str) -> String {
     said.replace('.', "/").to_lowercase()
 }
