@@ -295,7 +295,8 @@ impl Places {
     /// quest's record comes home, each file only where built on this
     /// machine's copy and otherwise put beside it, never its harness log
     /// and never a deletion. Giving it again with
-    /// [`Self::give`] takes the writing back.
+    /// [`Self::give`] takes the writing back; sharing it again with
+    /// [`Self::offer_to`] doesn't.
     ///
     /// # Errors
     ///
@@ -538,13 +539,20 @@ impl Places {
 
     /// Shares `quest` as [`Self::offer`] does, asked for machine `to`,
     /// and gives it to `to`, so a worker there is served it; nothing
-    /// above it is given, so a worker is served the quest alone.
+    /// above it is given, so a worker is served the quest alone. One
+    /// given it to write already ([`Self::give_to_write`]) stays given
+    /// so: a share that says nothing of writing takes none back, as a
+    /// room's start shares the quests above its lanes' with no word of
+    /// it, to a room where a seat may write one.
     ///
     /// # Errors
     ///
     /// As [`Self::offer`], or when the gift can't be marked.
     pub fn offer_to(&self, to: &str, quest: &str, scratch: &[String]) -> io::Result<String> {
         let said = self.offer(quest, scratch)?;
+        if may_be_machine(to) && self.given_to_write(to, quest) {
+            return Ok(said);
+        }
         self.give(to, quest).map_err(|error| {
             io::Error::new(
                 error.kind(),
@@ -13385,6 +13393,41 @@ mod tests {
             skiff.read(PLANNED).as_deref(),
             Some("# A plan begun on kestrel\n"),
             "giving the quest again to read takes the writing back"
+        );
+    }
+
+    // 5 December: a room's start shared a quest above its lanes' to the
+    // room to read, as `mycelium share --to` does without `--write`, and
+    // a seat on that room already wrote the quest. The share emptied the
+    // write mark, so what the seat wrote of it after stayed on the room
+    // with nobody told.
+    #[test]
+    fn a_share_without_write_leaves_a_write_mark_as_it_stands() {
+        let (skiff, tern, mut near, mut far) = lent("tern", "# Given\n", &journey_of(&[]));
+
+        skiff
+            .places
+            .offer_to("tern", QUEST, &[])
+            .expect("shared again to tern, with no word of writing");
+        assert!(
+            skiff.places.given_to_write("tern", QUEST),
+            "a share that doesn't speak of writing leaves the quest given to write"
+        );
+        tern.write("README.md", "# Given, then written on tern\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            readme(&skiff, QUEST).as_deref(),
+            Some("# Given, then written on tern\n"),
+            "so what the worker writes of it after still comes home"
+        );
+
+        skiff
+            .places
+            .offer_to("heron", QUEST, &[])
+            .expect("shared with a worker given nothing yet");
+        assert!(
+            skiff.places.given("heron", QUEST) && !skiff.places.given_to_write("heron", QUEST),
+            "and one never given it to write is still given it only to read"
         );
     }
 
