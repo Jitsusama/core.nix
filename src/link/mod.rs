@@ -5647,9 +5647,223 @@ mod tests {
         );
     }
 
+    /// A run for `quest`, as a node says an agent's across a link.
+    fn run_for(ask: u64, quest: Option<&str>) -> Frame {
+        let mut run: Run = serde_json::from_value(json!({
+            "work": {"needs": [], "prefers": [], "tolerates": [], "may_wait": false},
+            "command": ["true"],
+        }))
+        .expect("a run");
+        run.quest = quest.map(str::to_owned);
+        Frame::Run { ask, run }
+    }
+
+    /// What the other end holds of `quest`, which names no file.
+    fn holds_of(quest: &str) -> Frame {
+        Frame::Share(Say::Holds {
+            quest: quest.to_owned(),
+            files: BTreeMap::new(),
+        })
+    }
+
+    /// The other end's ask for `file` of `quest`.
+    fn want_of(quest: &str, file: &str) -> Frame {
+        Frame::Share(Say::Want {
+            quest: quest.to_owned(),
+            file: file.to_owned(),
+            at: None,
+        })
+    }
+
+    /// A steer to a session here.
+    fn steer_to(ask: u64) -> Frame {
+        Frame::Steer {
+            ask,
+            address: "heron".to_owned(),
+            steer: json!({}),
+            checked: true,
+        }
+    }
+
+    /// A start of a session carried here.
+    fn start_of(ask: u64) -> Frame {
+        let start = serde_json::from_value(json!({
+            "work": {},
+            "command": ["pi-carry", "arrive", "QEST-20261126-SKIFF1"],
+        }))
+        .expect("a start");
+        Frame::Start { ask, start }
+    }
+
+    /// What the other end says that reads nothing a share brings and is
+    /// no answer: one of every such ask, the run naming no quest, with
+    /// the talks it follows and the carries it tells of.
+    fn reading_no_share() -> Vec<Frame> {
+        let lend = Lend {
+            budget: None,
+            method: "POST".to_owned(),
+            path: "/v1/messages".to_owned(),
+            headers: Vec::new(),
+            body: String::new(),
+        };
+        let hands = Hands {
+            lend: json!({}),
+            key: crate::lend::Key("a key".to_owned()),
+            feeds: Vec::new(),
+        };
+        vec![
+            steer_to(1),
+            Frame::Update { ask: 2 },
+            Frame::Take {
+                ask: 3,
+                from: "dory".to_owned(),
+                kind: crate::take::Kind::Harness,
+                path: PathBuf::from("/nix/store/harness"),
+            },
+            Frame::End {
+                ask: 4,
+                held: "heron".to_owned(),
+                by: hold::end::Asker::Person,
+            },
+            run_for(5, None),
+            Frame::Unrun { ask: 5 },
+            Frame::Lend { ask: 6, lend },
+            Frame::Unlend { ask: 6 },
+            Frame::Hands(hands),
+            Frame::Follow {
+                talks: vec![steer::Talk {
+                    address: "heron".to_owned(),
+                    id: "t1".to_owned(),
+                    has: 0,
+                }],
+            },
+            Frame::Carries {
+                carries: Vec::new(),
+            },
+        ]
+    }
+
+    // A machine taking a quest's scratch hears hundreds of shares, each
+    // an act on the disk, and until 5 December 2026 a steer the person
+    // typed to a session there waited behind every one said before it.
+    #[test]
+    fn what_reads_nothing_a_share_brings_goes_ahead_of_the_shares_and_facts_before_it() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let facts = Frame::Machine(Box::new(facts::measure("tern", &facts::Sources::nowhere())));
+        for ask in reading_no_share() {
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), facts.clone(), share.clone(), ask.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(next, ask, "{ask:?} goes ahead of the shares and facts");
+        }
+    }
+
+    #[test]
+    fn what_goes_ahead_of_shares_still_follows_what_was_said_before_it() {
+        let share = |file: &str| want_of("QEST-20261126-SKIFF1", file);
+        let mut queued: VecDeque<io::Result<Frame>> = [
+            share("one"),
+            start_of(1),
+            share("two"),
+            steer_to(2),
+            Frame::Update { ask: 3 },
+            share("three"),
+        ]
+        .into_iter()
+        .map(Ok)
+        .collect();
+        let mut heard = Vec::new();
+        while let Some(next) = next_waiting(&mut queued) {
+            heard.push(next.expect("read"));
+        }
+        assert_eq!(
+            heard,
+            [
+                share("one"),
+                start_of(1),
+                steer_to(2),
+                Frame::Update { ask: 3 },
+                share("two"),
+                share("three"),
+            ],
+            "a steer follows the start said before it, which waited for its share, and \
+             then goes ahead of the shares after that start"
+        );
+    }
+
+    // The other end is taken to hold a quest only once it is heard to,
+    // so a run for that quest taken ahead of that word runs without
+    // the quest's scratch.
+    #[test]
+    fn a_run_waits_for_what_the_other_end_holds_of_its_quest_and_no_longer() {
+        let quest = "QEST-20261126-SKIFF1";
+        let other = |file: &str| want_of("QEST-20261204-LAGOON", file);
+        let mut queued: VecDeque<io::Result<Frame>> = [
+            other("one"),
+            holds_of(quest),
+            other("two"),
+            run_for(1, Some(quest)),
+            other("three"),
+        ]
+        .into_iter()
+        .map(Ok)
+        .collect();
+        let mut heard = Vec::new();
+        while let Some(next) = next_waiting(&mut queued) {
+            heard.push(next.expect("read"));
+        }
+        assert_eq!(
+            heard,
+            [
+                other("one"),
+                holds_of(quest),
+                run_for(1, Some(quest)),
+                other("two"),
+                other("three"),
+            ],
+            "the run waits until its quest is heard held, then goes ahead of the rest"
+        );
+    }
+
+    #[test]
+    fn a_run_waits_on_no_word_of_another_quest_nor_one_its_quests_file_came_before() {
+        let quest = "QEST-20261126-SKIFF1";
+        let run = run_for(1, Some(quest));
+        let piece = Frame::Share(Say::Piece {
+            quest: quest.to_owned(),
+            file: "one".to_owned(),
+            state: crate::share::settle::State::default(),
+            at: 0,
+            len: 9,
+            body: "aGFyYm91cg==".to_owned(),
+            mode: None,
+        });
+        for before in [
+            vec![holds_of("QEST-20261204-LAGOON")],
+            vec![piece, holds_of(quest)],
+        ] {
+            let mut queued: VecDeque<io::Result<Frame>> = before
+                .iter()
+                .cloned()
+                .chain([run.clone()])
+                .map(Ok)
+                .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(
+                next, run,
+                "the run goes ahead of {before:?}: a file of its quest was asked for by an \
+                 end that had heard the quest held"
+            );
+        }
+    }
+
     // Our council on #482: a carried session's start, or the handover
     // that lets its machine go, said behind shares and taken ahead of
-    // them, finds the quest's files not yet written.
+    // them, finds the quest's files not yet written. A carry hands a
+    // quest's sessions on with the quest as it is then held here.
     #[test]
     fn what_shares_are_waited_on_by_keeps_its_place_behind_them() {
         let share = Frame::Share(Say::Want {
@@ -5666,7 +5880,12 @@ mod tests {
         for waits in [
             Frame::Start { ask: 1, start },
             Frame::HandedOver,
-            Frame::Unrun { ask: 2 },
+            Frame::Carry {
+                ask: 2,
+                quest: "QEST-20261126-SKIFF1".to_owned(),
+                to: "dory".to_owned(),
+                checked: true,
+            },
             Frame::Machine(Box::new(tern)),
         ] {
             let mut queued = VecDeque::from([Ok(share.clone()), Ok(waits.clone())]);
