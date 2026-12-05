@@ -62,8 +62,14 @@ struct Held {
     /// Whether reading the carries told fails, as a file of them the
     /// folders can't read does: they then read as none told.
     told_unread: bool,
+    /// The machines whose carries told fail to read by themselves, as
+    /// one file of them the folders can't read does.
+    told_unread_of: BTreeSet<String>,
     /// How many reads of one machine's carries told have failed.
     told_failed: usize,
+    /// How many reads of one machine's carries told were made, failed
+    /// or not.
+    told_read: usize,
     /// How removing a machine's presence fails, while it does, as a
     /// folder the account can't write does.
     removes_fail: Option<io::ErrorKind>,
@@ -367,6 +373,21 @@ impl Memory {
         }
     }
 
+    /// Has every read of the carries `machine` told fail, or read
+    /// again, as `failing` says, telling of them as their file's change
+    /// would; what the other machines told reads as it did. It is a
+    /// switch of its own: neither [`Self::fail_told_reads`] nor a put
+    /// of that machine's carries has them read again.
+    pub fn fail_told_reads_of(&self, machine: &str, failing: bool) {
+        let mut held = self.held();
+        if failing {
+            held.told_unread_of.insert(machine.to_owned());
+        } else {
+            held.told_unread_of.remove(machine);
+        }
+        held.tell(&Change::Carries(machine.to_owned()));
+    }
+
     /// Has every removal of a machine's presence fail, or work again,
     /// as `failing` says.
     pub fn fail_removes(&self, failing: bool) {
@@ -400,6 +421,12 @@ impl Memory {
     /// How many reads of one machine's carries told have failed.
     pub fn told_reads_failed(&self) -> usize {
         self.held().told_failed
+    }
+
+    /// How many reads of one machine's carries told were made, failed
+    /// or not.
+    pub fn told_reads_made(&self) -> usize {
+        self.held().told_read
     }
 
     /// How many readings have been made away from the node's thread, as
@@ -1162,12 +1189,15 @@ impl Store for Memory {
         if held.told_unread {
             return BTreeMap::new();
         }
-        held.carries.clone()
+        let mut told = held.carries.clone();
+        told.retain(|machine, _| !held.told_unread_of.contains(machine));
+        told
     }
 
     fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
         let mut held = self.held();
-        if held.told_unread {
+        held.told_read += 1;
+        if held.told_unread || held.told_unread_of.contains(machine) {
             held.told_failed += 1;
             return Err(io::Error::other(format!(
                 "the carries {machine} told can't be read"
