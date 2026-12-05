@@ -48,10 +48,12 @@ pub const BLIND: [&str; 2] = ["wasn't read this hour", "can't judge it yet"];
 /// drift of its measure for another cause doesn't reopen it; nor is one
 /// held, where it wasn't open last hour, that its owner said was none or
 /// the listener closed on its fix. With nothing the last hour
-/// kept to read, none says which were judged gone, so only what this hour
-/// lists is open. A hold counts only while its measure still finds the
-/// fault; one `BLIND` stays on the card uncounted, so the hour's own
-/// outage can't become the drag.
+/// kept to read, its record unread or not there, none says which were
+/// judged gone, so only what this hour lists is open, and the hour keeps
+/// each such miss caught so the next holds none either (see
+/// [`caught`](super::asked::caught)). A hold counts only while its
+/// measure still finds the fault; one `BLIND` stays on the card
+/// uncounted, so the hour's own outage can't become the drag.
 pub fn held(text: &str, measures: &mut [Measure], last: Option<Seen<'_>>) {
     let Some(last) = last else {
         return;
@@ -67,6 +69,11 @@ pub fn held(text: &str, measures: &mut [Measure], last: Option<Seen<'_>>) {
             continue;
         };
         let what = named_as(&miss);
+        // One named by nothing is no line of the card's: it couldn't be
+        // told from another, nor told fixed (#8256's round, F23).
+        if what.is_empty() {
+            continue;
+        }
         let judged_gone = !was_open.iter().any(|w| w == what)
             && (left_unfixed(&miss) || closed(&miss) || last.gone(&miss));
         let already = open.behind.iter().any(|line| words(line) == what) || judged_gone;
@@ -371,6 +378,26 @@ mod tests {
                 hour[0].behind
             );
         }
+    }
+
+    /// A miss that says neither what went wrong nor his words goes by
+    /// nothing, so it is no line of the card's (#8256's round, F23).
+    #[test]
+    fn a_miss_named_by_nothing_is_held_by_no_measure() {
+        let text = serde_json::json!({"at": "2026-11-14T17:34:00-05:00", "owner": "XY9H5C",
+            "check": "core #5252 map-cells"})
+        .to_string();
+        let merged = BTreeSet::from([change("core", 5252)]);
+        let mut hour = vec![
+            misses(&text, &repos(), &merged, &BTreeSet::new()),
+            judged("map-cells", 2.0, Some(0.0)),
+        ];
+        held(&text, &mut hour, Some(last(&[])));
+        assert!(
+            hour[0].behind.is_empty(),
+            "a miss named by nothing was held as a line of the card's: {:?}",
+            hour[0].behind
+        );
     }
 
     /// A check naming a measure the hour couldn't read and one that still

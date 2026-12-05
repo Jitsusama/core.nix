@@ -109,8 +109,13 @@ impl Seen<'_> {
 ///
 /// A miss whose check names one of `measures` that holds it (see
 /// [`held`](super::held)) is caught only where the `last` hour judged it
-/// gone: an hour with nothing kept to read lists no miss as held, and
-/// would else keep every such miss caught for good (#8246's round, F19).
+/// gone, so the hour after holds one it didn't. With nothing the last
+/// hour kept to read, none says which were judged gone, and each is
+/// kept caught, as every hour kept them until #8256: kept out, the hour
+/// after would read this one's record, find each neither listed, told
+/// nor caught, and hold every miss judged gone long ago whose measure
+/// has drifted since (#8256's round, F1, F9, F16, F24, F25). A miss no
+/// hour judged whose measure is off is so closed by a lost record.
 #[must_use]
 pub fn caught(
     text: &str,
@@ -132,7 +137,7 @@ pub fn caught(
         .filter_map(|miss| {
             let check = said(&miss["check"])?;
             let held = holding(&check, &judging).is_some();
-            (!held || last.is_some_and(|last| last.gone(&miss)))
+            last.is_none_or(|last| !held || last.gone(&miss))
                 .then(|| format!("{}{BY}{check}", named_as(&miss)))
         })
         .collect();
@@ -485,7 +490,9 @@ mod tests {
         );
         let none: &[String] = &[];
         for (what, last, held) in [
-            ("the last hour kept nothing", None, none),
+            // Nothing says which were judged gone, so each is kept, as
+            // every hour kept them before one judged a miss by its measure.
+            ("the last hour kept nothing", None, kept.as_slice()),
             (
                 "the last hour neither told nor caught it",
                 Some(seen(&[], &[])),

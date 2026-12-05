@@ -111,6 +111,11 @@ pub struct Kept {
     /// parsing, so this hour, kept from nothing, mustn't write over it.
     #[serde(skip)]
     pub left: bool,
+    /// Whether the last hour kept nothing at all, its record not there:
+    /// as with one unread, nothing says which misses it judged gone.
+    /// Never kept.
+    #[serde(skip)]
+    pub absent: bool,
 }
 
 impl Kept {
@@ -123,7 +128,12 @@ impl Kept {
     /// round, F42).
     pub fn last(path: &Path) -> Self {
         let (read, left) = match fs::read_to_string(path) {
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return Self::default(),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                return Self {
+                    absent: true,
+                    ..Self::default()
+                };
+            }
             Err(err) => (
                 Err(err.to_string()),
                 err.kind() != io::ErrorKind::InvalidData,
@@ -154,11 +164,14 @@ impl Kept {
     }
 
     /// What this hour kept of his misses, for the hour after and Asked
-    /// For to judge by; none where it couldn't be read, as then nothing
-    /// says which were open, told fixed or held caught.
+    /// For to judge by; none where it couldn't be read or wasn't there,
+    /// as then nothing says which were open, told fixed or held caught.
+    /// At #8256's first head a record not there read as one that judged
+    /// nothing gone, so the first hour held every miss ever closed whose
+    /// measure was off (its round, F16, F24).
     #[must_use]
     pub fn seen(&self) -> Option<Seen<'_>> {
-        self.unread.is_none().then_some(Seen {
+        (self.unread.is_none() && !self.absent).then_some(Seen {
             open: &self.open,
             told: &self.told,
             caught: &self.caught,
@@ -366,6 +379,7 @@ pub fn compose(
         heavy_through: kept.heavy_through,
         unread: None,
         left: false,
+        absent: false,
     };
     (card, next)
 }
@@ -826,9 +840,11 @@ mod tests {
             unread: Some("torn".to_owned()),
             ..kept.clone()
         };
+        let absent = Kept::last(Path::new("/no/such/folder/hour.json"));
         assert!(
-            kept.seen().is_some() && unread.seen().is_none(),
-            "an hour that read was taken as unread, or one unread as saying what it kept"
+            kept.seen().is_some() && unread.seen().is_none() && absent.seen().is_none(),
+            "an hour that read was taken as unread, or one unread or not there as saying \
+             what it kept"
         );
         let unjudged = Measure {
             target: None,
@@ -840,6 +856,54 @@ mod tests {
             carried.caught, kept.caught,
             "an hour that couldn't judge the misses forgot those caught, or held more"
         );
+    }
+
+    /// An hour with no record of the last to read can't say which misses
+    /// were judged gone, so it holds none and keeps each caught, and the
+    /// hour after reopens none. At #8256's first head it kept none a
+    /// measure held, so the next hour, reading that record, held every
+    /// miss judged gone long ago whose measure had drifted since, and
+    /// told each fixed a second time (its round, F1, F9, F16, F24, F25).
+    #[test]
+    fn a_lost_record_reopens_no_miss_a_measure_holds_in_that_hour_or_the_next() {
+        use super::super::measures::held as hold;
+        let text = serde_json::json!({"what": "drawn wrongly", "owner": "ABC123",
+            "check": "core #3 map-cells"})
+        .to_string();
+        let hour = [
+            measure("misses", Class::Miss, 0.0, Some(0.0)),
+            measure("map-cells", Class::Cells, 2.0, Some(0.0)),
+        ];
+        let unread = Kept {
+            unread: Some("torn".to_owned()),
+            ..Kept::default()
+        };
+        let absent = Kept {
+            absent: true,
+            ..Kept::default()
+        };
+        for (lost, how) in [(unread, "unread"), (absent, "not there")] {
+            let mut first = hour.to_vec();
+            hold(&text, &mut first, lost.seen());
+            let (_, mut next) = compose("19:10", &first, &lost, &none());
+            next.catch(&text, &first, &lost);
+            let mut second = hour.to_vec();
+            hold(&text, &mut second, next.seen());
+            assert_eq!(
+                (
+                    first[0].behind.len(),
+                    next.caught.as_slice(),
+                    second[0].behind.len()
+                ),
+                (
+                    0,
+                    ["drawn wrongly\tcore #3 map-cells".to_owned()].as_slice(),
+                    0
+                ),
+                "with the last hour's record {how}, a miss its measure holds was held \
+                 that hour, wasn't kept caught, or was held the hour after"
+            );
+        }
     }
 
     /// The hour forgets a miss its owner said was none before the card
