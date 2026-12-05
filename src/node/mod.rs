@@ -13806,7 +13806,10 @@ impl<S: Store> Shared<S> {
     /// not shown unfenced asks, as `by` and `unfenced` say, it is judged
     /// in the stricter of its fence and the arrival's besides, as that
     /// look judges it, since the start asked next starts no looser than
-    /// its asker. The fence `one` declares is the one its start will:
+    /// its asker. One declaring none, bound for a machine whose node
+    /// says no person works there, is asked what that node weighs the
+    /// strict start it makes of it by too ([`weighed_strict_alone`]).
+    /// The fence `one` declares is the one its start will:
     /// the carry told next keeps or remembers the fence a session still
     /// running here runs in ([`Self::arrives_in`]), which its arrival
     /// declares in place of one a carry before it kept. A machine
@@ -13851,7 +13854,9 @@ impl<S: Store> Shared<S> {
                 }
                 Kind::None => ground::holds_none(to, declared, Some(kind)),
             };
-            lands.or_else(|| ground::turns_strict(to, Some(there), Some(kind)))
+            lands
+                .or_else(|| ground::turns_strict(to, Some(there), Some(kind)))
+                .or_else(|| weighed_strict_alone(kind, there, &self.machine))
         };
         let raised = asks_in(by, unfenced).map(|asks| kind.max(asks));
         look(kind)
@@ -16231,6 +16236,51 @@ enum Screen {
     /// An agent's held start: where its fence runs a command, and on no
     /// Mac, whose holder would start it outside any fence.
     Held,
+}
+
+/// Why the arrival of a session that ran in `kind` would be refused on
+/// `there`, a machine other than `this`, as its node weighs the strict
+/// start it makes of it, if it would. A node that says no person works
+/// there ([`facts::Attended::ByNone`]) takes the person's carry of an
+/// unfenced session as an agent's start, strictly fenced, and weighs
+/// it as it does any in that fence: by whether its launcher runs a
+/// command ([`ground::runs_nothing`]), which none does where it
+/// declares no strict fence (round 000099), and, on a Mac, whether its
+/// node fences a held start ([`ground::lifts_fence`]). That node may
+/// start it in the agent fence instead where it saw the session run
+/// in one, which nothing here can know. One that doesn't say who
+/// works there is asked neither, as it was before any node said: a
+/// person may work there, whose link's end starts it unfenced.
+fn weighed_strict_alone(
+    kind: crate::declared::Kind,
+    there: &facts::Machine,
+    this: &str,
+) -> Option<String> {
+    use crate::declared::Kind;
+    if kind != Kind::None || there.attended != facts::Attended::ByNone {
+        return None;
+    }
+    let one = std::slice::from_ref(there);
+    let mut misses = ground::lifts_fence(Kind::Strict, one);
+    misses.extend(ground::runs_nothing(Kind::Strict, this, Ok(()), one));
+    let why = [placement::LIFTS_FENCE, placement::RUNS_NOTHING]
+        .into_iter()
+        .find_map(|key| refused_on(&misses, &there.name, key))
+        .or_else(|| {
+            let fences = there.declared.as_ref().and_then(|said| said.fence.as_ref());
+            let strict = fences.is_some_and(|fences| fences.contains_key(&Kind::Strict));
+            (!strict).then(|| {
+                format!(
+                    "{} declares no way to run a command as its strictly fenced sessions run",
+                    there.name
+                )
+            })
+        })?;
+    Some(format!(
+        "{}'s node says no person works there, so it starts this one strictly fenced, \
+         and {why}",
+        there.name
+    ))
 }
 
 /// Why `machine` refused the work with the refusal `key`, where it did.

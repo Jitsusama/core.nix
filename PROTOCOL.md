@@ -3047,7 +3047,18 @@ in order and says each step:
    `holds_no_agent`, it is read by who works there as its node says
    `attended`: it goes where a person does, and is refused where
    none does or the node doesn't say, since the person's carry
-   declares the fence its session ran in and no node raises it. An
+   declares the fence its session ran in and no node raises it.
+   Where the node says no person works there, whatever its strict
+   fence holds, that node starts the arrival strictly fenced as an
+   agent's, so it is asked what that start is weighed by besides:
+   refused where the strict fence `runs` nothing or none is
+   declared, or on a Mac whose node doesn't say `fences_held`, as
+   `... teal's node says no person works there, so it starts this
+   one strictly fenced, and teal declares no way to run a command
+   ...`. Where the node doesn't say who works there it is asked
+   neither, as one too old to say and one just back in reach that
+   hasn't said its machine again, so such an arrival may still be
+   refused once there. An
    ordered carry's ask, and a session's of itself, are left to the
    look the node makes as it is told each, which raises such a one
    to the agent fence. Where an agent
@@ -4618,7 +4629,7 @@ however long that node stays silent: what was said before the link
 dropped may be another run's. The node logs the drop, as `tern is
 back in reach: who works there, and whether it keeps the fence an
 arrival declares, go unsaid until its node says its machine again`,
-and a carry there is refused meanwhile as to a node too old to say
+and a carry there is judged meanwhile as to a node too old to say
 either. What `attended` says tells a node carrying a session there
 whose the arrival is judged to be: the person's where one works, and an
 agent's where none does. It says how the node was started, not what
