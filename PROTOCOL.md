@@ -115,9 +115,12 @@ or more and no zero before them: a name that merely opens with a
 number, as one for a date, a count or a time in seconds does, is no
 message's and is left. The shape is read one way wherever the node
 reads it, as it keeps a worker's message and as it tidies: digits
-alone for the stamp and for the process, whose number is one a
-machine gives, a sender that may hold `-`, `@` or `_`, and letters
-or digits after. A file at the top whose name opens with such a
+alone for the stamp, with no zero before them, and for the process,
+whose number is one a machine gives, a sender that is all between
+the two and isn't empty, so may hold `-`, `@` or `_`, and letters or
+digits after. No harness or node mints a signed stamp or process,
+or a zero before a stamp, so a worker's message whose id holds one
+is refused. A file at the top whose name opens with such a
 stamp yet is of another shape is never moved or let go, and the log
 says how many there are and the first by name, once and again where
 either changes. A hold a week old goes with the rest, ended or not.
@@ -132,7 +135,8 @@ count that grows from day to day is the clock's. The newest is of
 those at the top, or where that one is as old or none is there, of
 the latest day's folder that holds any. A day's folder the node
 can't list on the way leaves the newest unknown, so nothing goes
-and the log says that refusal in its place.
+and the log says that refusal in its place, as often, and that
+nothing is tidied.
 The bound holds only until a message stamped by that clock is kept:
 a clock that stays ahead while sessions go on sending reads as a
 week gone by, and what was kept before it goes. What a tidy is

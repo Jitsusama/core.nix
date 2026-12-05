@@ -2432,10 +2432,13 @@ pub(crate) fn sent_at(id: &str) -> Option<i64> {
 
 /// The mesh's id `id` in its parts, where it is of the mesh's whole
 /// shape, `<millis>-<from>-<pid>-<tail>`: when it was sent, in digits
-/// alone, who by, which may hold a `-`, the number of its process,
-/// one a machine gives, and letters or digits after it. The one
-/// reading of that shape: the node keeps a worker's message only
-/// where its id is of it, and a tidy moves or lets go of no other.
+/// alone with no zero before them, who by, which is all between that
+/// and the process and isn't empty, the number of its process, one a
+/// machine gives, and letters or digits after it. No harness or node
+/// mints a signed number or a zero before a stamp, so one that holds
+/// either is no id. The one reading of that shape: the node keeps a
+/// worker's message only where its id is of it, and a tidy moves or
+/// lets go of no other.
 pub(crate) fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
     let (rest, tail) = id.rsplit_once('-')?;
     let (rest, pid) = rest.rsplit_once('-')?;
@@ -2443,6 +2446,9 @@ pub(crate) fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
     let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
     let lettered = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
     if !digits(millis) || !digits(pid) || from.is_empty() || !lettered {
+        return None;
+    }
+    if millis.len() > 1 && millis.starts_with('0') {
         return None;
     }
     Some((millis.parse().ok()?, from, pid.parse().ok()?))

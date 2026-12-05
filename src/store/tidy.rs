@@ -93,6 +93,11 @@ const EVERY: Duration = Duration::from_secs(60 * 60);
 /// so a clock that stays ahead is said each day and not each hour.
 const LATE_EVERY: usize = 24;
 
+/// What the node's line of a refusal ends with where it stopped the
+/// whole tidy: a day's folder it couldn't list, so the newest message
+/// went unfound.
+const STOPPED: &str = "; nothing is tidied while the newest message can't be found";
+
 /// How a read marker's name begins, its session's address after it.
 const MARKER: &str = ".read-";
 
@@ -539,7 +544,7 @@ pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
 /// a tidy did nothing as the newest message is over a week old, as
 /// it first does and each [`LATE_EVERY`] tidies it goes on so. One
 /// that did nothing as it couldn't find the newest says what it was
-/// refused in its place.
+/// refused in its place, as often, and that nothing was tidied.
 pub async fn hourly<S: Store>(store: S) {
     let mut named = BTreeSet::new();
     let mut late_for = 0_usize;
@@ -558,18 +563,19 @@ pub async fn hourly<S: Store>(store: S) {
                 continue;
             }
         };
-        let late = (tidied.newest).filter(|_| tidied.late && tidied.refusal.is_none());
-        if let Some(newest) = late
-            && late_for.is_multiple_of(LATE_EVERY)
-        {
-            said!(
+        let due = tidied.late && late_for.is_multiple_of(LATE_EVERY);
+        late_for = if tidied.late { late_for + 1 } else { 0 };
+        match (tidied.newest).filter(|_| due && tidied.refusal.is_none()) {
+            Some(newest) => said!(
                 "mycelium: nothing of the mesh's messages is tidied: the newest, stamped \
                  {newest}, was sent over a week before this node's clock, so none was \
                  sent since or the clock is ahead; the top holds {} of them",
                 tidied.held
-            );
+            ),
+            // The newest wasn't found: what refused it is said again.
+            None if due => refused_said = None,
+            None => {}
         }
-        late_for = late.map_or(0, |_| late_for + 1);
         let room = (NAMED_MOST.saturating_sub(named.len())).min(UNREAD_MOST);
         let unnamed = (tidied.unread.into_iter()).filter(|marker| !named.contains(marker));
         for marker in unnamed.take(room).collect::<Vec<_>>() {
@@ -587,13 +593,15 @@ pub async fn hourly<S: Store>(store: S) {
             refusal,
             misnamed,
             misname,
+            late,
             ..
         } = tidied;
-        let refusal = refusal.map(|first| (refused, first));
-        if let Some((refused, first)) = changed(&mut refused_said, refusal) {
+        let refusal = refusal.map(|first| (refused, first, late));
+        if let Some((refused, first, late)) = changed(&mut refused_said, refusal) {
+            let whole = if *late { STOPPED } else { "" };
             said!(
                 "mycelium: the tidy of the mesh's messages couldn't read, move or let go of \
-                 {refused} of its files, the first: {first}"
+                 {refused} of its files, the first: {first}{whole}"
             );
         }
         let misname = misname.map(|first| (misnamed, first));
