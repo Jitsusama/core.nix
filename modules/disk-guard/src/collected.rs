@@ -48,9 +48,4 @@ pub struct Collected {
     /// The store's paths Nix called alive, which batches hold out a while
     /// and then offer last, paying nothing, until a listing says they died.
     pub revived: Vec<String>,
-    /// The store's paths of a batch a delete gave up as stale that Nix
-    /// didn't call alive: it names one live path a call, so it said
-    /// nothing of whether these live. One it deleted on the way is gone,
-    /// and no batch offers it again however it's held.
-    pub unreached: Vec<String>,
 }

@@ -2225,9 +2225,8 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     // Back in their own batches, at the head of the order, four of them
     // gave a batch up as stale, and a stale batch withdrew the listing.
     // The delete gives up at the fourth Nix names, and the fifth, never
-    // reached, is held again from the delete's end rather than offered
-    // each pass, but no longer than before, as Nix never refused it: dead
-    // since, it goes at its first hold, not the four's second.
+    // tried, isn't held with them as though Nix had refused it: dead
+    // since, it goes on the next pass without the four, not after a hold.
     let store = Store::new();
     let alive = ["aaa", "bbb", "ccc", "ddd", "fff"].map(|name| {
         let path = store.dead(&format!("{name}-alive"), 10.0 * DAY, 3 << 30);
@@ -2255,12 +2254,13 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let (_ours, theirs) = UnixStream::pair().unwrap();
     ask_after(&store, &mut guard, (theirs, 1000.0), five);
     let after_hold = offered(&store, before);
+    assert_eq!(after_hold.len(), 5, "not offered past the first hold");
     let first = after_hold.first();
     assert_eq!(first, Some(&lingers), "not offered first: {after_hold:?}");
     let [.., fifth] = &alive;
     fs::remove_file(fifth.with_extension("alive")).unwrap();
     // Refused again, the four are held twice as long: past the first hold
-    // of 15 minutes, within the second of 30. The fifth is past its first.
+    // of 15 minutes, within the second of 30. The fifth was never held.
     let before = store.log().len();
     let (_ours, theirs) = UnixStream::pair().unwrap();
     ask_after(&store, &mut guard, (theirs, 1000.0), || !fifth.exists());

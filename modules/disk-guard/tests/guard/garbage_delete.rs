@@ -78,7 +78,7 @@ fn a_batch_is_deleted_without_what_came_alive_or_is_already_gone() {
 }
 
 #[test]
-fn a_batch_that_keeps_coming_alive_is_given_up_after_three_refusals() {
+fn a_batch_that_keeps_coming_alive_is_given_up_at_the_fourth_refusal() {
     // Each refusal cost Nix a whole look for roots and deleted nothing, so
     // a batch that meets many is left for a pass that makes them afresh.
     // Those it met are named still, as given up they went unheld and were

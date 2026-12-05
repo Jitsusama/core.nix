@@ -526,6 +526,7 @@ mod tests {
     use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
     use super::passes::{pressed, survey_spacing};
+    use super::revived::revived_hold;
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
     use crate::collected::Deletes;
@@ -641,6 +642,16 @@ mod tests {
             waits,
             [300.0, 600.0, 1200.0, 2400.0, 3600.0, 3600.0, 3600.0],
             "failures in a row waited other than 5, 10, 20 and 40 minutes, then hourly"
+        );
+    }
+
+    #[test]
+    fn a_path_nix_keeps_calling_alive_is_held_twice_as_long_each_time_up_to_four_hours() {
+        let holds = [0, 1, 2, 3, 4, 5, u32::MAX].map(revived_hold);
+        assert_eq!(
+            holds,
+            [900.0, 1800.0, 3600.0, 7200.0, 14400.0, 14400.0, 14400.0],
+            "refusals after the first held other than 15, 30 and 60 minutes, two hours, then four"
         );
     }
 

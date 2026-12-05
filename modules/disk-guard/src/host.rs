@@ -275,7 +275,6 @@ pub struct Reclaim<'a> {
     taken: Vec<String>,
     /// The store's paths Nix called alive this pass.
     revived: Vec<String>,
-    unreached: Vec<String>,
     spacing: DeleteSpacing,
     deletes: Deletes,
     /// How long the last delete that took something ran, which the rest
@@ -354,7 +353,6 @@ impl<'a> Reclaim<'a> {
             refused: Vec::new(),
             taken: Vec::new(),
             revived: Vec::new(),
-            unreached: Vec::new(),
             spacing: DeleteSpacing::default(),
             deletes: Deletes::default(),
             took_last: None,
@@ -501,7 +499,7 @@ impl<'a> Reclaim<'a> {
         // What's gone once the delete ends is what it took, however it ended:
         // Nix deletes in turn up to a path the system forbids, and a delete
         // stopped or failed part way keeps what it deleted.
-        let mut there: Vec<String> = free.iter().filter(|path| exists(path)).cloned().collect();
+        let there: Vec<String> = free.iter().filter(|path| exists(path)).cloned().collect();
         let began = Instant::now();
         let database = database.to_owned();
         let writing = move || spaced && crate::nix_database::database_written(&database);
@@ -511,8 +509,8 @@ impl<'a> Reclaim<'a> {
             Ok(Ok(garbage::Deleted { ran: false, .. })) | Err(Stopped)
         );
         let before = self.taken.len();
-        let gone = there.iter().filter(|path| !exists(path));
-        self.taken.extend(gone.cloned());
+        let gone = there.into_iter().filter(|path| !exists(path));
+        self.taken.extend(gone);
         if ran {
             self.deletes.last = Some(began.elapsed().as_secs_f64());
             if self.taken.len() > before {
@@ -521,8 +519,6 @@ impl<'a> Reclaim<'a> {
         }
         let outcome = match deleting {
             Ok(Ok(deleted)) if deleted.stale => {
-                there.retain(|path| !deleted.alive.contains(path));
-                self.unreached.extend(there);
                 self.refused.extend(deleted.refused);
                 self.revived.extend(deleted.alive);
                 Outcome::Failed(garbage::gave_up())
@@ -561,7 +557,6 @@ impl<'a> Reclaim<'a> {
             taken: std::mem::take(&mut self.taken),
             refused: std::mem::take(&mut self.refused),
             revived: std::mem::take(&mut self.revived),
-            unreached: std::mem::take(&mut self.unreached),
         }
     }
 

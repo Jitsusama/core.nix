@@ -22,7 +22,7 @@ const ALIVE_BATCH: &str = "garbage-alive";
 /// held is held out: doubling from [`REVIVED_HOLD`] to four hours, since a
 /// path a root keeps alive stays so until a listing drops it, six hours
 /// apart on a healthy disk, and each look at it costs Nix its roots.
-fn revived_hold(again: u32) -> f64 {
+pub(super) fn revived_hold(again: u32) -> f64 {
     REVIVED_HOLD * f64::from(1_u32 << again.min(4))
 }
 
@@ -44,21 +44,6 @@ impl Guard {
             let held = self.revived.entry(path).or_insert((at, 0));
             if held.0 < at {
                 *held = (at, held.1 + 1);
-            }
-        }
-    }
-
-    /// Holds each of `paths` Nix called alive before out again from `at`,
-    /// as long as its last hold: a delete that gave the batch of them up
-    /// at the fourth Nix named never reached these, and offered again each
-    /// pass beside the four, they would cost four looks for roots a pass.
-    /// Nix refused none of them, so none is held longer for it, and one
-    /// dead since goes a hold on rather than two. Any other path is left
-    /// as it is, since only a hold that ran out is held again.
-    pub(super) fn held_again(&mut self, paths: impl IntoIterator<Item = String>, at: f64) {
-        for path in paths {
-            if let Some(held) = self.revived.get_mut(&path) {
-                held.0 = held.0.max(at);
             }
         }
     }
@@ -92,9 +77,11 @@ impl Guard {
     /// Moves what Nix called alive, past its hold, and the dead paths that
     /// refers to, which Nix refuses while it lives, into one batch after
     /// all others that pays nothing for them: a GiB come alive let small
-    /// garbage through a rest beside it, and a delete meeting a fourth gives
-    /// its batch up as stale, the guard's own limit. Each still goes once it dies, rather than
-    /// waiting on a listing that may be an hour off or failing. Says
+    /// garbage through a rest beside it. A delete meeting a fourth there
+    /// gives up, the guard's own limit, holding only the four, so the next
+    /// pass offers the rest without them: each try names live ones not yet
+    /// held, and a dead one is reached once fewer than four are left, rather
+    /// than waiting on a listing that may be an hour off or failing. Says
     /// whether there was any.
     pub(super) fn alive_goes_last(&self, listing: &Listing, batches: &mut Vec<Batch>) -> bool {
         if self.revived.is_empty() {
