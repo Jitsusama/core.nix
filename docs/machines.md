@@ -654,11 +654,13 @@ A machine whose account imports `lock-follows` opens core.nix's lock pull
 requests by itself: every 15 minutes it compares the mycelium rev main locks
 with the commit mycelium's green branch names, the newest whose checks all
 passed, and once main is behind it opens a pull request locking mycelium
-alone there, ready for the merge train, closing the one it replaces once that
-one has been open 40 minutes. It never merges, so each lock still lands
-through review and the checks. Its inputs are `jitsusama.lock-follows.inputs`,
-the branch `jitsusama.lock-follows.green` (null follows the newest), drafts
-`jitsusama.lock-follows.ready = false`, and each run adds a line to
+alone there, ready for the merge train, which lands it once its checks pass
+with no person reading it. While one of its own is open ready it opens no
+other, and closing one by hand declines only that rev. Setting
+`jitsusama.lock-follows.ready = false` puts a person back before each lands.
+Its inputs are `jitsusama.lock-follows.inputs`,
+the branch `jitsusama.lock-follows.green` (null follows the newest), and
+each run adds a line to
 `runs.jsonl` in its state folder.
 
 [1]: ../examples/

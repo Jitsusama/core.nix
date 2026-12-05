@@ -10,8 +10,10 @@
   next run, a fork's closed draft of that name declining nothing; leaves the older open when its
   close fails, and closed with its branch kept when its delete is refused, saying so; and ends
   with 75 when listing changes or fetching fails, writing a line for each run; given a green ref,
-  does nothing while it's missing, off the followed branch or no newer than main's lock, opens a
-  ready change locking the green commit rather than upstream's newest, saying the move in full on
-  a line of its own, waits 40 minutes on one of its own open, and then replaces its own, ready or
-  draft
+  does nothing while it's missing, off the followed branch's first-parent line, at or behind main's
+  lock, or while main's lock is off upstream's main; waits on one of its own open ready, its own
+  green commit among them; with none, opens a ready change locking the green commit rather than
+  upstream's newest, saying the move in full on a line of its own and keeping the lock's original,
+  replacing its own older draft; and stops before pushing, naming the step, when nix moves more
+  than the rev
 ''

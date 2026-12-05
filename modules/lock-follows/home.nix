@@ -2,10 +2,11 @@
 # itself: every 15 minutes, lock-follows (lock-follows.sh) opens a pull
 # request moving each to the commit its upstream's green branch names,
 # the newest whose checks all passed, once main's lock is behind, and
-# closes the one it replaces. It opens it ready, for the merge train that
-# boards each by itself, and leaves an open one 40 minutes before a newer
-# replaces it. It never merges, so each still lands through review and
-# the checks a lock change runs. Cadence's
+# closes a draft it replaces. It opens it ready, for the merge train that
+# boards each by itself and lands it once its checks pass, with no person
+# reading it, and opens no other while one of its own is open ready. It
+# never merges itself; `ready = false` puts a person back before each
+# lands, and closing one by hand declines only its rev. Cadence's
 # mycelium-to-lock measure bars the wait at an hour, and a bump by hand
 # waits on someone noticing.
 #
@@ -71,16 +72,19 @@ in
         The ref of each followed input's upstream naming its newest
         commit whose checks all passed, moved forward only by its owner:
         that commit is locked, rather than the upstream's newest, while
-        it's on the branch flake.lock follows. Null follows the newest.
+        it's on the first-parent line of the branch flake.lock follows and
+        after main's lock. An input whose upstream has no such branch isn't
+        followed at all. Null follows the newest.
       '';
-      type = lib.types.nullOr (lib.types.strMatching "refs/.+");
+      type = lib.types.nullOr (lib.types.strMatching "refs/heads/.+");
       default = "refs/heads/green";
     };
     ready = lib.mkOption {
       description = ''
-        Whether each pull request opens ready for review, for a merge train
-        that boards each new one by itself, rather than as a draft. One of
-        its own open is then left 40 minutes before a newer replaces it.
+        Whether each pull request opens ready, for a merge train that boards
+        each new one by itself and lands it with no person reading it,
+        rather than as a draft. While one of its own is open ready, no
+        other opens; it is the train's until it merges or is closed.
       '';
       type = lib.types.bool;
       default = true;
@@ -108,7 +112,7 @@ in
     home.packages = [ program ];
 
     systemd.user.services.lock-follows = {
-      Unit.Description = "Opens a pull request moving core's lock to each followed input's newest";
+      Unit.Description = "Opens a pull request moving core's lock on each followed input forward";
       Service = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs (

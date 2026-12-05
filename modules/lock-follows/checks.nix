@@ -30,9 +30,12 @@ onLinux {
   # leaves the olders closed, their branches kept, and says so; a
   # failed listing or fetch ends it with 75, its line written; and given
   # a green ref it does nothing while the ref is missing, off the branch
-  # followed or no newer than main's lock, opens ready locking the green
-  # commit with the move in full on a line of its own, waits 40 minutes
-  # on one of its own open, then replaces its own, ready or draft.
+  # followed, merged into it from the side, at or behind main's lock, or
+  # while main's lock is off upstream's main; waits on one of its own open
+  # ready, its own green commit among them; with none, opens ready locking
+  # the green commit with the move in full on a line of its own, its lock's
+  # original kept, replacing its own older draft; and stops before pushing,
+  # naming the step, when nix moves more than the rev.
   lock-follows-opens-one-change-per-rev =
     pkgs.runCommandLocal "lock-follows-opens-one-change-per-rev"
       {

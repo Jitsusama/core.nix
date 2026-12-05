@@ -5,8 +5,9 @@
 # are stand-ins. gh keeps its pull requests in a JSON file, opens one only
 # for a branch origin has, and closes one whose branch is deleted, as
 # GitHub does; nix's `flake update INPUT` locks INPUT at what upstream's
-# HEAD is, and `flake lock --override-input INPUT REF` at REF's rev,
-# touching nothing else. Twenty cases: up to date does
+# HEAD is, and `flake lock --override-input mycelium REF` at REF's rev,
+# touching nothing else, for REF github:Jitsusama/mycelium/ and a rev in
+# full alone. Twenty-six cases: up to date does
 # nothing; behind opens one, each upstream subject in a code span, so a
 # "Fixes #12" closes nothing; behind with one open does nothing; newer,
 # after main moved on, opens the newer and replaces the older draft,
@@ -25,12 +26,16 @@
 # kept; a refused delete leaves the olders closed, their branches kept,
 # and says so; a failed listing of pull requests exits 75; a failed
 # fetch exits 75 and writes its line. Then, given a green ref and
-# --ready: the ref missing, off the branch followed, or at main's lock,
-# does nothing; a newer one, with one of its own opened a minute ago,
-# waits on it; that one open 41 minutes, it opens ready, locking the
-# green commit, not upstream's newest, saying the move in full on a
-# line of its own, and replaces its own olders, ready or draft; and with
-# that one open does nothing.
+# --ready: the ref missing, off the branch followed, merged into it from
+# the side, at main's lock or behind it, does nothing, as does a newer
+# one while main's lock is off upstream's main; a newer one, with one of
+# its own marked ready open, waits on it; that one closed, it opens
+# ready, locking the green commit, not upstream's newest, saying the
+# move in full on a line of its own, keeping the lock's original, and
+# replaces its own older draft; with that one open it does nothing, and
+# with green moved on it waits on that one, its own green commit; and
+# when nix moves more than the rev, it stops before pushing, naming the
+# step, then opens once nix moves the rev alone.
 #
 #   lock-follows-test.sh LOCK-FOLLOWS
 set -euo pipefail
@@ -68,10 +73,10 @@ list)
     echo "gh stand-in: couldn't list the pull requests" >&2
     exit 1
   fi
-  if [ "\$*" = "pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository,isDraft,createdAt" ]; then
+  if [ "\$*" = "pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository,isDraft" ]; then
     jq -c 'map(select(.state == "open")
       | {number, headRefName, url, isCrossRepository: (.isCrossRepository // false),
-        isDraft: .draft, createdAt: (.createdAt // "2000-01-01T00:00:00Z")})' "\$prs"
+        isDraft: .draft})' "\$prs"
   elif [ "\$#" = 8 ] && [ "\$3 \$4 \$5 \$7 \$8" = "--state closed --head --json number,isCrossRepository" ]; then
     jq -c --arg head "\$6" 'map(select(.state == "closed" and .headRefName == \$head)
       | {number, isCrossRepository: (.isCrossRepository // false)})' "\$prs"
@@ -102,10 +107,8 @@ create)
   number=\$((\$(jq length "\$prs") + 1))
   jq --argjson number "\$number" --arg head "\$7" --arg title "\$9" \
     --rawfile body "\${11}" --argjson draft "\$draft" \
-    --arg created "\$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     '. + [{number: \$number, headRefName: \$head, title: \$title, body: \$body,
-      draft: \$draft, createdAt: \$created, state: "open",
-      url: "https://example.com/pull/\(\$number)"}]' \
+      draft: \$draft, state: "open", url: "https://example.com/pull/\(\$number)"}]' \
     "\$prs" >"\$prs.new"
   mv "\$prs.new" "\$prs"
   echo "Creating draft pull request for \$7 into main"
@@ -145,10 +148,19 @@ EOF
 cat >"$bin/nix" <<EOF
 #!$BASH
 set -euo pipefail
-# \`flake lock --override-input INPUT github:OWNER/REPO/REV\` locks INPUT
-# at REV, touching nothing else.
+# \`flake lock --override-input mycelium github:Jitsusama/mycelium/REV\`,
+# REV in full, locks mycelium at REV, touching nothing else; any other
+# reference is refused. While its flag stands, it writes the override
+# into the input's original as well, as a nix might.
 if [ "\$#" = 5 ] && [ "\$1 \$2 \$3" = "flake lock --override-input" ]; then
+  [ "\$4" = mycelium ] && [[ \$5 =~ ^github:Jitsusama/mycelium/[0-9a-f]{40}\$ ]] ||
+    { echo "nix stand-in: overridden by \$*" >&2; exit 1; }
   node=\$(jq -r --arg input "\$4" '.nodes.root.inputs[\$input]' flake.lock)
+  if [ -e $here/original-moves ]; then
+    jq --arg node "\$node" --arg rev "\${5##*/}" '.nodes[\$node].original.rev = \$rev' \\
+      flake.lock >flake.lock.new
+    mv flake.lock.new flake.lock
+  fi
   jq --arg node "\$node" --arg rev "\${5##*/}" '.nodes[\$node].locked.rev = \$rev' \\
     flake.lock >flake.lock.new
   mv flake.lock.new flake.lock
@@ -667,6 +679,26 @@ if [ "$count" != "11 6" ]; then
   fail "green off the branch: it opened or closed one: $count"
 fi
 
+# Green names a commit merged into main from the side, never a main.
+git -C "$upstream" branch --quiet --force green change
+
+run "green merged from the side" 0 off-the-branch
+counted
+if [ "$count" != "11 6" ]; then
+  fail "green merged from the side: it opened or closed one: $count"
+fi
+
+# Moves origin's main to lock mycelium at REV.
+main_locks() {
+  local work=$here/main-work
+  rm -rf "$work"
+  git clone --quiet "$here/origin.git" "$work"
+  jq --arg rev "$1" '.nodes.mycelium.locked.rev = $rev' "$work/flake.lock" >"$work/flake.lock.new"
+  mv "$work/flake.lock.new" "$work/flake.lock"
+  git -C "$work" commit --quiet --message "lock mycelium at ${1:0:8}" -- flake.lock
+  git -C "$work" push --quiet origin HEAD:main
+}
+
 # Green names what main locks.
 git -C "$upstream" branch --quiet --force green "$first"
 
@@ -676,30 +708,50 @@ if [ "$count" != "11 6" ]; then
   fail "green at main's lock: it opened or closed one: $count"
 fi
 
-# Green moves to a newer main than the lock's, with main past it, while
-# one of its own opened a minute ago is open.
+# Main's lock moves past green: green is behind it.
+main_locks "$second"
+git -C "$upstream" branch --quiet --force green "$fixes"
+
+run "green behind main's lock" 0 up-to-date
+counted
+pushed
+if [ "$count" != "11 6" ] || [[ $branches == *"${fixes:0:8}"* ]]; then
+  fail "green behind main's lock: it opened or pushed one: $count $branches"
+fi
+
+# Green moves to a newer main, with main past it, while main's lock is
+# a commit off upstream's main, which no move from it reaches.
 git -C "$upstream" commit --quiet --allow-empty --message "a green change"
 greened=$(git -C "$upstream" rev-parse HEAD)
 git -C "$upstream" commit --quiet --allow-empty --message "a change past green"
+past=$(git -C "$upstream" rev-parse HEAD)
 git -C "$upstream" branch --quiet --force green "$greened"
-at=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)
-jq --arg at "$at" \
-  'map(if .number == 11 then .createdAt = $at else . end)' "$prs" >"$prs.new"
-mv "$prs.new" "$prs"
+aside=$(git -C "$upstream" rev-parse side)
+main_locks "$aside"
+green_branch="lock-follows/mycelium-${greened:0:8}"
 
-run "green, one of its own open a minute" 0 waiting
+run "green, main's lock off the branch" 0 not-after-the-lock
 counted
-said=$(jq -r .pr <<<"$line")
-if [ "$count" != "11 6" ] || [ "$said" != https://example.com/pull/11 ]; then
-  fail "green, one of its own open a minute: it didn't wait on #11 alone: $count $line"
+head_of "$green_branch"
+if [ "$count" != "11 6" ] || [ -n "$at" ]; then
+  fail "green, main's lock off the branch: it opened or pushed one: $count $at"
 fi
 
-# That one has been open 41 minutes.
-at=$(date -u -d '-41 minutes' +%Y-%m-%dT%H:%M:%SZ)
-jq --arg at "$at" \
-  'map(if .number == 11 then .createdAt = $at else . end)' "$prs" >"$prs.new"
+# Main's lock is back on upstream's main, behind green, and #6, one of
+# its own marked ready, is open.
+main_locks "$second"
+
+run "green, one of its own ready" 0 waiting
+counted
+said=$(jq -r .pr <<<"$line")
+if [ "$count" != "11 6" ] || [ "$said" != https://example.com/pull/6 ]; then
+  fail "green, one of its own ready: it didn't wait on #6 alone: $count $line"
+fi
+
+# That one is closed by hand.
+jq 'map(if .number == 6 then .state = "closed" | .closedBy = "hand" else . end)' \
+  "$prs" >"$prs.new"
 mv "$prs.new" "$prs"
-green_branch="lock-follows/mycelium-${greened:0:8}"
 
 run "green" 0 opened
 pr=$(jq -c '.[11] // {}' "$prs")
@@ -713,23 +765,65 @@ if [ "$rev" != "$greened" ]; then
   fail "green: it locked $rev, not green's $greened"
 fi
 body=$(jq -r .body <<<"$pr")
-if [[ $body != *$'\n'"mycelium: $first..$greened"$'\n'* ]] || [[ $body != *"its upstream's newest green."* ]]; then
+if [[ $body != *$'\n'"mycelium: $second..$greened"$'\n'* ]] || [[ $body != *"its upstream's newest green."* ]]; then
   fail "green: its body doesn't say the move in full on a line of its own, as green: $body"
+fi
+if [[ $body != *"Opened ready by lock-follows for the merge train"* ]]; then
+  fail "green: its body doesn't say it's opened ready for the merge train: $body"
+fi
+mains=$(git -C "$here/origin.git" show main:flake.lock)
+kept=$(jq -n --argjson was "$mains" --argjson now "$locked" \
+  '$was.nodes.mycelium.original == $now.nodes.mycelium.original')
+if [ "$kept" != true ]; then
+  fail "green: its lock's original isn't main's: $locked"
 fi
 words=$(git -C "$here/origin.git" log --format=%B -1 "$green_branch")
 if [[ $words != *"to ${greened:0:8}, its upstream's newest green."* ]]; then
   fail "green: its commit doesn't say it locks the newest green: $words"
 fi
-states=$(jq -r '[.[] | select(.number == 6 or .number == 11) | .state] | join(" ")' "$prs")
 outcome
-if [ "$states" != "closed closed" ] || [ "$done_with" != '"[6,11] [] []"' ]; then
-  fail "green: it didn't replace its own older ones, ready or draft: $states $line"
+counted
+if [ "$count" != "12 5" ] || [ "$done_with" != '"[11] [] []"' ]; then
+  fail "green: it didn't replace its own older draft alone: $count $line"
 fi
 
 run "green, its one open" 0 open-already
 counted
 if [ "$count" != "12 5" ]; then
   fail "green, its one open: it opened or closed one: $count"
+fi
+
+# Green moves on while its own ready one, #12, is open.
+git -C "$upstream" branch --quiet --force green "$past"
+past_branch="lock-follows/mycelium-${past:0:8}"
+
+run "green moved, its own ready open" 0 waiting
+counted
+said=$(jq -r .pr <<<"$line")
+if [ "$count" != "12 5" ] || [ "$said" != https://example.com/pull/12 ]; then
+  fail "green moved, its own ready open: it didn't wait on #12 alone: $count $line"
+fi
+
+# #12 is closed by hand, and nix writes more than the rev.
+jq 'map(if .number == 12 then .state = "closed" | .closedBy = "hand" else . end)' \
+  "$prs" >"$prs.new"
+mv "$prs.new" "$prs"
+touch "$here/original-moves"
+
+run "nix moved more than the rev" 1 failed
+step=$(jq -r .step <<<"$line")
+counted
+head_of "$past_branch"
+if [ "$step" != "checking the lock" ] || [ "$count" != "12 4" ] || [ -n "$at" ]; then
+  fail "nix moved more than the rev: it didn't stop before pushing, naming the step: $count $at $line"
+fi
+rm "$here/original-moves"
+
+run "green, after nix moved more" 0 opened
+counted
+head_of "$past_branch"
+if [ "$count" != "13 5" ] || [ -z "$at" ]; then
+  fail "green, after nix moved more: it didn't open one from $past_branch: $count $line"
 fi
 flags=()
 

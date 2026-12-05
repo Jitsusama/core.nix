@@ -1,13 +1,14 @@
 # shellcheck shell=bash
 # Follows each flake input named to its upstream's newest commit, through
-# a draft pull request on the repository whose lock holds it, so a change
+# a pull request on the repository whose lock holds it, so a change
 # merged upstream reaches the lock without waiting on a hand bump. It reads
 # the rev origin's main locks the input at, and upstream's newest with git
 # ls-remote, from the source flake.lock says the input came from. When they
 # differ and no pull request has the branch for that rev, it cuts
 # PREFIX/INPUT-REV8 from origin's main, runs `nix flake update INPUT`, and
 # commits the lock alone, as the account's git config signs. It pushes that
-# branch, never main, and opens a draft whose body lists upstream's merges
+# branch, never main, and opens a draft (or, given --ready, one ready, as
+# below) whose body lists upstream's merges
 # between the two revs, each subject in a code span, so no closing word in
 # one closes anything. A newer rev opens a new pull request and replaces
 # each older draft whose branch still holds the tool's own commit, exactly
@@ -21,17 +22,22 @@
 # opening it, and is left as taken when it holds anything else. It never
 # pushes over a branch, and never merges.
 #
-# Given --green REF, it follows the commit upstream's REF names rather
-# than its newest: a branch its owner moves forward to each main whose
-# checks all passed. That commit is locked only while it's on the branch
-# flake.lock follows and newer than what main locks, and is locked by
-# `nix flake lock --override-input`, so flake.lock's original stays as it
-# was. Given --ready, its pull request opens ready for review rather than
-# as a draft, for a merge train that boards each new one by itself; one
-# open at a time, an open one of its own for the input, of any rev, is
-# left to its train for 40 minutes before a newer replaces it, as each
-# replacing restarts the train's checks. Each body says the move on a line
-# of its own, INPUT: FROM..TO, both in full.
+# Given --green REF, a branch's full ref, it follows the commit upstream's
+# REF names rather than its newest: a branch its owner moves forward to
+# each main whose checks all passed. That commit is locked only while it's
+# on the first-parent line of the branch flake.lock follows, and after
+# what main locks; one main's lock can't be found behind is never locked,
+# so the lock moves neither back nor sideways. It is locked by `nix flake
+# lock --override-input`, and the new lock must differ from main's only in
+# that input's rev and what nix reads from it, as the tool's own commit
+# must, or the run ends before it pushes. Given --ready, its pull request
+# opens ready rather than as a draft, for a merge train that boards each
+# new one by itself and lands it once its checks pass, with no person
+# reading it. While one of its own for the input is open ready, of any
+# rev, it opens no other and says it waits: that one is the train's until
+# it merges or is closed, as replacing it would throw away the train's
+# work on it. Its own drafts are replaced as before. Each body says the
+# move on a line of its own, INPUT: FROM..TO, both in full.
 #
 # Each input's run adds one JSON line to the record, and prints it: when,
 # the input, the rev locked, upstream's, and what it did. A failure writes
@@ -65,19 +71,22 @@ FLAGS
   --pr COMMAND       the command PRs are listed, opened,
                      commented on and closed with, taking
                      gh's words (gh)
-  --green REF        follow the commit upstream's REF
-                     names, while it's on the followed
-                     branch and newer than main's lock
+  --green REF        follow the commit the branch REF
+                     names upstream, while it's on the
+                     followed branch's first-parent line
+                     and after main's lock
   --ready            open each PR ready, not a draft, and
-                     leave an open one 40 minutes before
-                     replacing it
+                     none while one of its own is open
+                     ready
 
 EXIT
   0   each input locked at upstream's newest, a PR open,
       its rev declined, or its branch taken by others;
       with --green, also REF missing, off the followed
-      branch, or no newer than main's lock
-  1   a step failed, named in its line
+      branch's line, or not after main's lock; with
+      --ready, also one of its own open ready
+  1   a step failed, named in its line, or the lock
+      nix wrote moved more than the input's rev
   64  asked wrongly
   75  origin, its PRs or upstream couldn't be read, or
       upstream moved; tried next run
@@ -137,8 +146,8 @@ done
 [ -n "$record" ] || asked_wrongly "needs --record"
 [ "$#" -gt 0 ] || asked_wrongly "needs an input to follow"
 case $green in
-'' | refs/*) ;;
-*) asked_wrongly "takes a full ref after --green, as refs/heads/green" ;;
+'' | refs/heads/?*) ;;
+*) asked_wrongly "takes a branch's full ref after --green, as refs/heads/green" ;;
 esac
 # What the lock commit says the rev is: upstream's newest, or the newest
 # its green ref names.
@@ -190,6 +199,19 @@ message() {
     "$1" "$1" "${3:0:8}" "$1" "${2:0:8}" "${3:0:8}" "$4"
 }
 
+# Says true when the lock NOW is the lock WAS with only NODE's moved, to
+# a rev starting REV: nix moves the rev and what it reads from it, and
+# nothing else, its original among them. Anything else, false.
+moved_only() {
+  printf '%s\n%s\n' "$1" "$2" | jq -s --arg node "$3" --arg rev "$4" '
+    .[0] as $was | .[1] as $now
+    | ($now.nodes[$node].locked // {}) as $locked
+    | ($locked.rev // "" | strings) as $moved
+    | ($moved | test("^[0-9a-f]{40}$")) and ($moved | startswith($rev))
+      and ($was | .nodes[$node].locked += ($locked | with_entries(select(.key
+        | IN("rev", "narHash", "lastModified", "revCount"))))) == $now'
+}
+
 # Whether origin's BRANCH holds the tool's own lock commit for INPUT at
 # the rev starting REV, printing its head when it does and nothing when
 # it holds anything else, and failing when origin can't be read. What
@@ -202,7 +224,7 @@ message() {
 # someone's work, an amend of the lock, the tree or the message too, and
 # is never closed, deleted or pushed over.
 ours() {
-  local branch=$1 input=$2 rev=$3 theirs parents changed was now node from words plain as_green
+  local branch=$1 input=$2 rev=$3 theirs parents changed was now node from words plain as_green moved
   git fetch --quiet origin "refs/heads/$branch" || return 75
   theirs=$(git rev-parse FETCH_HEAD) || return 75
   parents=$(git show --no-patch --format=%P "$theirs") || return 0
@@ -218,15 +240,9 @@ ours() {
     return 0
   [ -n "$node" ] || return 0
   from=$(jq -r --arg node "$node" '.nodes[$node].locked.rev // empty' <<<"$was") || return 0
-  # nix moves the rev and what it reads from it, and nothing else.
-  printf '%s\n%s\n' "$was" "$now" | jq -se --arg node "$node" --arg rev "$rev" '
-    .[0] as $was | .[1] as $now
-    | ($now.nodes[$node].locked // {}) as $locked
-    | ($locked.rev // "" | strings) as $moved
-    | ($moved | test("^[0-9a-f]{40}$")) and ($moved | startswith($rev))
-      and ($was | .nodes[$node].locked += ($locked | with_entries(select(.key
-        | IN("rev", "narHash", "lastModified", "revCount"))))) == $now' \
-    >/dev/null || return 0
+  # A lock jq can't read leaves moved empty, which isn't true either.
+  moved=$(moved_only "$was" "$now" "$node" "$rev")
+  [ "$moved" = true ] || return 0
   words=$(git show --no-patch --format=%B "$theirs") || return 0
   plain=$(message "$input" "$from" "$rev" newest)
   as_green=$(message "$input" "$from" "$rev" 'newest green')
@@ -306,16 +322,28 @@ for input in "$@"; do
     step='fetching upstream'
     git fetch --quiet -- "$source" "+$ref:refs/lock-follows/$input" \
       "+$green:refs/lock-follows/$input-green" || exit 75
-    # Its owner's word that it passed is about a commit on the branch
-    # followed; anything else isn't followed, nor one main's lock holds.
-    if ! git merge-base --is-ancestor "$greened" "refs/lock-follows/$input"; then
+    # Its owner's word that it passed is about a main: a commit on the
+    # first-parent line of the branch followed. A commit merged in from
+    # the side was never one, and isn't followed.
+    step='reading the branch followed'
+    mains=$(git rev-list --first-parent "refs/lock-follows/$input") || exit 75
+    if ! grep -qxF -- "$greened" <<<"$mains"; then
       off=$(jq -cn --arg green "$green" --arg rev "$greened" '{green: $green, rev: $rev}')
       said off-the-branch "$off"
       continue
     fi
     upstream=$greened
-    if [ -n "$locked" ] && git merge-base --is-ancestor "$upstream" "$locked" 2>/dev/null; then
-      said up-to-date '{}'
+    # Only a move forward from main's lock is opened: green at or behind
+    # it is up to date, and a lock git can't find behind green, being off
+    # that line or unknown here, is left as it is, saying so, rather than
+    # moved sideways.
+    if [ -n "$locked" ] && ! git merge-base --is-ancestor "$locked" "$upstream"; then
+      if git merge-base --is-ancestor "$upstream" "$locked"; then
+        said up-to-date '{}'
+      else
+        apart=$(jq -cn --arg green "$green" --arg rev "$upstream" '{green: $green, rev: $rev}')
+        said not-after-the-lock "$apart"
+      fi
       continue
     fi
   fi
@@ -329,7 +357,7 @@ for input in "$@"; do
   branch=$prefix/$input-$short
   step='listing pull requests'
   listed=$("$pr" pr list --state open --limit 100 \
-    --json number,headRefName,url,isCrossRepository,isDraft,createdAt) || exit 75
+    --json number,headRefName,url,isCrossRepository,isDraft) || exit 75
   # Only branches on this repository are the tool's: a fork's pull
   # request may carry the same branch name.
   open=$(jq -c 'map(select(.isCrossRepository | not))' <<<"$listed")
@@ -369,40 +397,40 @@ for input in "$@"; do
       continue
     fi
   fi
-  # Any other open draft for this input locks an older rev, since
-  # upstream's newest is this one. Its branch is the stem and eight hex
-  # digits, so an input whose name extends this one with a dash isn't
+  # Any other open draft for this input locks another rev, upstream's
+  # newest or green's being this one. Its branch is the stem and eight
+  # hex digits, so an input whose name extends this one with a dash isn't
   # caught. One marked ready is someone's word that it's to land, and is
   # left open: merge-net's train boards no draft, and marks what it
-  # boards with no label. Given --ready, its own open ready, so each of
-  # those is an older too. Each is replaced only while its branch holds
-  # the tool's own commit, read here, before the body names it.
+  # boards with no label. Given --ready, one of its own open ready is its
+  # train's, and while one is, no other opens. Each is replaced, or
+  # waited on, only while its branch holds the tool's own commit, read
+  # here, before the body names it.
   step='reading the older branches'
-  drafts=$(jq -r --arg stem "$prefix/$input-" --arg branch "$branch" --argjson ready "$ready" \
+  olders=$(jq -r --arg stem "$prefix/$input-" --arg branch "$branch" --argjson ready "$ready" \
     '.[] | select((.isDraft or $ready)
         and (.headRefName | startswith($stem))
         and (.headRefName | ltrimstr($stem) | test("^[0-9a-f]{8}$"))
         and .headRefName != $branch)
-      | "\(.number) \(.headRefName) \((.createdAt // "1970-01-01T00:00:00Z") | fromdateiso8601) \(.url)"' <<<"$open")
+      | "\(.number) \(.headRefName) \(.isDraft) \(.url)"' <<<"$open")
   replaced=''
-  young=''
-  now=$(date +%s)
-  while read -r number older_branch created url; do
+  riding=''
+  while read -r number older_branch draft url; do
     if [ -n "$number" ]; then
       theirs=$(ours "$older_branch" "$input" "${older_branch#"$prefix/$input-"}")
-      if [ -n "$theirs" ]; then
+      if [ -z "$theirs" ]; then
+        continue
+      fi
+      if [ "$draft" = true ]; then
         replaced+="$number $older_branch $theirs"$'\n'
-        # Opened ready, one of its own is its train's for 40 minutes, as
-        # replacing it sooner would restart the train's checks.
-        if [ "$ready" = true ] && [ -z "$young" ] && ((created > now - 2400)); then
-          young=$url
-        fi
+      elif [ -z "$riding" ]; then
+        riding=$url
       fi
     fi
-  done <<<"$drafts"
-  if [ -n "$young" ]; then
-    young=$(jq -cn --arg pr "$young" '{pr: $pr}')
-    said waiting "$young"
+  done <<<"$olders"
+  if [ -n "$riding" ]; then
+    riding=$(jq -cn --arg pr "$riding" '{pr: $pr}')
+    said waiting "$riding"
     continue
   fi
 
@@ -419,8 +447,21 @@ for input in "$@"; do
     fi
     now=$(jq -r --arg node "$node" '.nodes[$node].locked.rev // empty' flake.lock)
     if [ "$now" != "$upstream" ]; then
-      echo "✕ lock-follows locked $input at ${now:-nothing}, not $upstream: upstream moved" >&2
+      if [ -n "$green" ]; then
+        echo "✕ lock-follows locked $input at ${now:-nothing}, not $upstream: nix didn't take the rev" >&2
+      else
+        echo "✕ lock-follows locked $input at ${now:-nothing}, not $upstream: upstream moved" >&2
+      fi
       exit 75
+    fi
+    # Its commit must be one it knows for its own on later runs, so the
+    # lock nix wrote moves the input's rev and nothing else.
+    step='checking the lock'
+    wrote=$(<flake.lock)
+    moved=$(moved_only "$lock" "$wrote" "$node" "$upstream")
+    if [ "$moved" != true ]; then
+      echo "✕ lock-follows: nix moved more of flake.lock than $input's rev" >&2
+      exit 1
     fi
 
     step='committing'
@@ -466,7 +507,11 @@ for input in "$@"; do
       fi
     done <<<"$replaced"
     echo
-    echo "Opened by lock-follows, which never merges."
+    if [ "$ready" = true ]; then
+      echo "Opened ready by lock-follows for the merge train, which lands it once its checks pass; lock-follows itself never merges."
+    else
+      echo "Opened by lock-follows, which never merges."
+    fi
   } >"$body"
 
   step='opening the pull request'
