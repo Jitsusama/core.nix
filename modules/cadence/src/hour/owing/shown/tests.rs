@@ -70,7 +70,7 @@ fn start_of(date: &str) -> i64 {
 /// Whether the hour, at `now`, would put `entry` to anyone as late, its
 /// owner answering nothing, so only what holds the line itself keeps it.
 fn goes_late(ledger: &mut [Entry], now: i64) -> bool {
-    put_late(ledger, &[], |_| true, |_| false, now);
+    put_late(ledger, &[], |_| true, |_| true, |_| false, now);
     ledger.iter().any(|e| e.late)
 }
 
