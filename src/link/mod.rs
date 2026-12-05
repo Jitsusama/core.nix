@@ -6935,10 +6935,20 @@ impl<S: Store> End<S> {
                 Passing::NoneOn => {
                     // Never this end's to send, so it is held back no
                     // more and judged no more. It is the far end's by
-                    // another way, its home's link or its maker's, so
-                    // it is noted as one held there: the node, which
-                    // can't see that link, tells its sender nothing.
-                    self.store.note_far_has(&self.other, &id, false);
+                    // another way, its home's link, its maker's or
+                    // the sibling's that said it, so it is noted as
+                    // one held there: the node, which can't see that
+                    // link, tells its sender nothing. Not so one kept
+                    // as the word of a machine this node reached as a
+                    // worker, and heard from no other: it stops here,
+                    // the far end having no other way to it, so it is
+                    // noted at none and its sender is told.
+                    let said_on = body.get("worker").and_then(Value::as_str);
+                    let stops = body.get(HEARD_FROM).is_none()
+                        && said_on.is_some_and(|machine| self.store.is_worker(machine));
+                    if !stops {
+                        self.store.note_far_has(&self.other, &id, false);
+                    }
                     self.held_back.let_go(&id);
                     self.has.insert(id);
                     continue;
