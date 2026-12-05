@@ -1312,6 +1312,15 @@ pub struct Exchange {
     /// ([`Self::refuses_long`]). A quest stays named once any was, so
     /// its sessions are told once a link.
     long: BTreeMap<String, BTreeSet<String>>,
+    /// The quests among [`Self::full`] and [`Self::long`] whose worker
+    /// this link found able to write them, so waited on for what of
+    /// them is refused still: named as a file is refused, and kept
+    /// ([`Self::keep_waited`]) at each look, as the wait is read and as
+    /// this link stops the quest; left as it was where the ledger can't
+    /// be told to be there or not. One named here and shared no longer
+    /// is a worker let go, said then, once, where something refused
+    /// still stands ([`Self::says_let_go`]).
+    waited: BTreeSet<String>,
     /// The version the other end, a worker, last said of each file whose
     /// copy this end then held alike or settled against its own, by
     /// quest and file: whatever this end says of the file to that worker
@@ -1684,6 +1693,7 @@ impl Exchange {
             stands_over: BTreeMap::new(),
             full: BTreeMap::new(),
             long: BTreeMap::new(),
+            waited: BTreeSet::new(),
             settled: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
@@ -1867,6 +1877,7 @@ impl Exchange {
             return false;
         }
         let first = !self.long.contains_key(id);
+        self.waited.insert(id.to_owned());
         let kept = self.long.entry(id.to_owned()).or_default();
         if kept.len() < usize::try_from(MOST_FILES).unwrap_or(usize::MAX) {
             kept.insert(key.to_owned());
@@ -2813,8 +2824,13 @@ impl Exchange {
     /// here, for a handover held back to say what holds it: a refused one
     /// waits on this machine's fault and its retry, not on the link. One
     /// pass over the ledgers serves both, so the two agree.
+    ///
+    /// A worker this lets go, its quest shared here no longer, is said
+    /// of first ([`Self::says_let_go`]): a hand-over is judged by this
+    /// with no look before it, and ends the link.
     #[must_use]
-    pub fn waiting_on(&self) -> (usize, Vec<String>) {
+    pub fn waiting_on(&mut self) -> (usize, Vec<String>) {
+        self.says_let_go();
         let files = self.waited_on();
         // Each quest's count, and how many of those came twice off their
         // hash, so a handover held by an old sender says so.
@@ -3272,6 +3288,7 @@ impl Exchange {
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
         turns.extend(self.hear_stopped_holds());
+        self.says_let_go();
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
@@ -3288,6 +3305,78 @@ impl Exchange {
                 Ok(self.over_theirs(turns))
             }
         }
+    }
+
+    /// Tells the log of each quest whose worker, the other end, is let
+    /// go holding files refused of it ([`Self::waited_on`]: the one
+    /// refused as the quest filled, and those at paths too long to
+    /// write) because the quest is shared here no longer, as another
+    /// link's look stops it, of which this link hears nothing: the
+    /// worker may then leave holding files no other machine has. Said
+    /// of a quest this link found its worker waited on for
+    /// ([`Self::waited`]), which this keeps of each still shared. So
+    /// one whose writing the stop itself took back, as an ended
+    /// quest's is, is said of; one this found with its writing taken
+    /// back while it was shared, the worker let go then, is not; and
+    /// it is said once, until the wait stands again. A ledger that
+    /// can't be told to be there or not changes nothing and says
+    /// nothing, the wait holding it as there. A quest this link stops
+    /// is said of as it stops ([`Self::stopped`]). Run at each look
+    /// and before the wait is read ([`Self::waiting_on`]). No ledger
+    /// is opened where nothing was refused.
+    fn says_let_go(&mut self) {
+        if !self.worker || (self.full.is_empty() && self.long.is_empty()) {
+            return;
+        }
+        let ledgers = self.places.ledgers();
+        let kept: BTreeSet<String> = self.full.keys().chain(self.long.keys()).cloned().collect();
+        for quest in kept {
+            if ledgers.shares(&quest) {
+                self.keep_waited(&quest);
+            } else if ledgers.look(&quest).is_ok() {
+                self.say_let_go(&quest);
+            }
+        }
+    }
+
+    /// Keeps whether the other end, a worker, may write quest `id`,
+    /// shared here, and so is waited on for what was refused of it
+    /// ([`Self::waited`]): as it stands now, since a stop may take the
+    /// writing back, after which nothing tells whether it was waited
+    /// on until then.
+    fn keep_waited(&mut self, id: &str) {
+        if self.writes(id) {
+            self.waited.insert(id.to_owned());
+        } else {
+            self.waited.remove(id);
+        }
+    }
+
+    /// Tells the log that the other end, a worker, is waited on no
+    /// longer for the files refused of quest `id`, shared here no
+    /// longer, where this link found it waited on for them
+    /// ([`Self::waited`]), which it then is no longer. The count is
+    /// this link's own, one for a quest that filled however many files
+    /// the worker wrote past it, so the line says it as that; where it
+    /// is none, nothing is said.
+    fn say_let_go(&mut self, id: &str) {
+        if !self.waited.remove(id) {
+            return;
+        }
+        let long = self.long.get(id).map_or(0, BTreeSet::len);
+        let files = usize::from(self.full.contains_key(id)) + long;
+        // A worker that removed or renamed every file refused of the
+        // quest, as its sessions are told to, holds nothing refused.
+        if files == 0 {
+            return;
+        }
+        said!(
+            "{id} is shared here no longer, so {}, a worker, is waited on no longer for \
+             the files this machine refused of it, {files} as this link counts them: \
+             what it holds of the quest that this machine didn't take stays on that \
+             worker alone",
+            self.other
+        );
     }
 
     /// Holds quest `id`'s ledger to enter what a look found: each file of
@@ -4215,13 +4304,19 @@ impl Exchange {
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.stands_over.retain(|(quest, _), _| quest != id);
-        self.full.remove(id);
-        self.long.remove(id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
+        // After the stop's own line, and before what was refused of
+        // the quest is forgotten, which the line counts. Judged as the
+        // quest stops, not as the last look found it: an ended
+        // quest's writing is taken back only after this.
+        self.keep_waited(id);
+        self.say_let_go(id);
+        self.full.remove(id);
+        self.long.remove(id);
     }
 
     /// What a worker says of a gate's files, answered here, or `None`
@@ -6365,6 +6460,7 @@ impl Exchange {
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
         self.full.insert(id.to_owned(), key.to_owned());
+        self.waited.insert(id.to_owned());
         let other = self.other.clone();
         said!(
             "{other}, a worker, would have written more than {WORKER_IN_ALL} bytes of \
