@@ -941,12 +941,13 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
           # random, on main and on every change alike. Over seventeen lab runs of sixteen
           # shell starts on 4 December, 34 of 136 first openings under load took over 100 ms,
           # in fifteen of the runs, where the rest took about 30, with no wait for a
-          # processor and nothing the guest counted stolen. In two of those runs the builder
-          # counted 350 and 450 thousand NUMA hinting faults on the VM's own threads, 2 and
+          # processor and nothing the guest counted stolen. As two of those runs ended the
+          # kernel's figure of NUMA hinting faults for the VM's own threads, no running
+          # count (keeps_pace.py's Hinted), stood at 350 and 450 thousand, with 2 and
           # 290 thousand pages moved, and the memory ending on node 1 or split between the
           # two; every opening over 50 ms fell among 38 thousand or more of their minor
           # faults. With the memory under a policy of its own and nothing else changed, the
-          # same counts read 3 and 4 thousand, 474 and 7 pages, all of it on node 0, at most
+          # same figures read 3 and 4 thousand, 474 and 7 pages, all of it on node 0, at most
           # 1,127 minor faults around an opening, and none of 32 such openings in four runs
           # took over 39 ms, beside the same load. So it's given one: node 0
           # preferred rather than bound, so a full node 0 slows a run rather than failing it.

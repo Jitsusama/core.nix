@@ -3,9 +3,11 @@
 //! that needs it, journalling what it did and keeping what it learned.
 
 mod asked;
+mod deletes;
 mod hearing;
 mod nix_garbage;
 mod passes;
+mod revived;
 mod runaways;
 mod status;
 mod steps;
@@ -257,13 +259,27 @@ pub struct Guard {
     /// reaching into one batch of 2,000 two minutes after it was made, so
     /// its other batches meet the same, each refusal a whole look for roots, while the listing
     /// that would cure it waits on the lock those deletes take: none is
-    /// offered until the next listing is heard.
+    /// offered until the next listing is heard. The batch of what came
+    /// alive before, after the others, refused so says nothing of the
+    /// listing, and what it met is held longer instead.
     stale_listing: bool,
     /// The store's dead paths the system refused a delete, left out of every
     /// batch after: from 04:11 on 12 November a Mac's guard met one app
     /// under App Management in 33 passes of 87 and freed nothing beside it.
     /// Kept until the guard restarts, as a switch restarts it.
     refused: BTreeSet<String>,
+    /// The store's dead paths Nix called alive since the listing, by the
+    /// wall clock when it last did and how many times more it did, which a
+    /// batch holding them pays nothing for while they live: a revived path
+    /// of a GiB let small garbage through a rest beside it each time it was
+    /// offered. Each is held out a while after it's refused, longer each
+    /// time, and then offered again, so a dead one still goes; kept until
+    /// the next listing, which says whether it died.
+    revived: BTreeMap<String, (f64, u32)>,
+    /// The batch of what Nix called alive giving up at the fourth it met,
+    /// until a try of it judges its paths or a listing comes: the next try
+    /// waits a first hold, then leaves out what the give-ups met.
+    alive_gave_up: Option<revived::GaveUp>,
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
     holding: Option<Holding>,
@@ -302,9 +318,10 @@ pub struct Guard {
     collect_rest: Option<(f64, f64)>,
     /// The paths such a pass left, which bring no pass while it rests.
     left_by_collect: BTreeSet<String>,
-    /// Until when, in wall seconds, Nix's deletes rest after the last,
-    /// short of nearly full.
-    deletes_rest: Option<f64>,
+    /// How Nix's deletes rest after the last, short of nearly full, or
+    /// nearly full while they take too little, as passes on the store's
+    /// disk judge it.
+    delete_rest: crate::band::DeleteRest,
     /// A run linking the store's identical files: when it began, what
     /// stops it, and where it tells how it ended.
     dedupe_out: Option<DedupeOut>,
@@ -339,6 +356,9 @@ pub struct Guard {
     /// walks; without one given, nothing stops a survey.
     stop: Box<dyn Fn() -> bool>,
     writers: Writers,
+    /// When the writers a freeze left behind were last looked at for one
+    /// their unit says is frozen, a minute apart, as each look asks systemd.
+    unfrozen_looked: Option<f64>,
     /// What the last survey couldn't read, and why it went unvouched.
     unread: (usize, Option<String>),
     /// Whether the memory read was damaged, and is still to be set aside.
@@ -510,10 +530,53 @@ fn ending(end: &End) -> String {
 // so this test doesn't cover it.
 #[cfg(test)]
 mod tests {
+    use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
     use super::passes::{pressed, survey_spacing};
+    use super::revived::{GaveUp, held_at, judged, revived_hold};
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
+    use crate::collected::Deletes;
+    use crate::pass::End;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
+        // An account reads any answer but waiting as its garbage taken, and
+        // the guard's own passes go on past garbage the rest keeps; past a
+        // rest only for little, an account's goes on too.
+        let rested = Deletes {
+            rested: true,
+            ..Deletes::default()
+        };
+        let little = Deletes {
+            little: true,
+            ..rested
+        };
+        let short = [
+            End::Exhausted,
+            End::Stalled,
+            End::Stopped,
+            End::Unfinished,
+            End::Waiting,
+            End::Failed("nix failed".to_owned()),
+        ];
+        let none: [String; 0] = [];
+        let some = ["/nix/store/a".to_owned()];
+        let unrested = Deletes::default();
+        let ask = Why::Collect;
+        for end in &short {
+            assert!(ends_waiting(end, ask, rested, &none), "{end:?}");
+            assert!(!ends_waiting(end, ask, rested, &some), "took: {end:?}");
+            assert!(!ends_waiting(end, ask, unrested, &none), "kept: {end:?}");
+            assert!(!ends_waiting(end, ask, little, &none), "little: {end:?}");
+            for why in [Why::Reach, Why::Garbage] {
+                assert!(!ends_waiting(end, why, rested, &none), "{why:?}: {end:?}");
+            }
+        }
+        let reached = ends_waiting(&End::Reached, ask, rested, &none);
+        assert!(!reached, "an ask that reached its room waits");
+    }
 
     #[test]
     fn a_survey_shorter_than_five_seconds_spaces_nothing() {
@@ -588,6 +651,79 @@ mod tests {
             [300.0, 600.0, 1200.0, 2400.0, 3600.0, 3600.0, 3600.0],
             "failures in a row waited other than 5, 10, 20 and 40 minutes, then hourly"
         );
+    }
+
+    #[test]
+    fn a_path_nix_keeps_calling_alive_is_held_twice_as_long_each_time_up_to_four_hours() {
+        let holds = [0, 1, 2, 3, 4, 5, u32::MAX].map(revived_hold);
+        assert_eq!(
+            holds,
+            [900.0, 1800.0, 3600.0, 7200.0, 14400.0, 14400.0, 14400.0],
+            "refusals after the first held other than 15, 30 and 60 minutes, two hours, then four"
+        );
+    }
+
+    #[test]
+    fn a_given_up_alive_batch_waits_a_first_hold_then_leaves_out_what_it_met_by_name() {
+        let met = ["a", "b", "c", "d"].map(str::to_owned);
+        let mark = GaveUp::again(None, (100.0, 110.0), &met);
+        let held = |revived: &BTreeMap<String, (f64, u32)>, now: f64, met_out: bool| {
+            let held = held_at(revived, Some(&mark), now, met_out).into_iter();
+            held.cloned().collect::<Vec<_>>()
+        };
+        // Four met in a give-up's step from 100 s to 110 s, their holds set
+        // back to the first by a root leaving, beside one it never tried,
+        // due since before the step, one refused at 600 s, and one an
+        // ordinary batch of that step met, which the give-up didn't.
+        let four = met.clone().map(|path| (path, (109.0, 0)));
+        let others = [("e", -1000.0), ("f", 600.0), ("g", 105.0)];
+        let others = others.map(|(path, at)| (path.to_owned(), (at, 0)));
+        let revived: BTreeMap<_, _> = four.into_iter().chain(others).collect();
+        let every = ["a", "b", "c", "d", "e", "f", "g"];
+        let in_step = held(&revived, 100.0, true);
+        assert_eq!(in_step, every, "tried in the give-up's own step");
+        assert_eq!(held(&revived, 1009.0, true), every, "tried in a first hold");
+        let own = ["a", "b", "c", "d", "f"];
+        let named = held(&revived, 1450.0, true);
+        assert_eq!(named, own, "the four met, or one in its own hold, tried");
+        let later = held(&revived, 9000.0, true);
+        assert_eq!(later, met, "the four met offered before a try judged them");
+        let alone = held(&revived, 1450.0, false);
+        assert_eq!(alone, ["f"], "held past own holds with no rest to offer");
+        let set_back = held(&revived, 50.0, true);
+        let ahead = ["a", "b", "c", "d", "f", "g"];
+        assert_eq!(set_back, ahead, "held past their own holds before the step");
+        // A give-up after keeps those before, so eight live paths can't swap
+        // in fours ahead of a dead one.
+        let after = GaveUp::again(Some(mark.clone()), (2000.0, 2010.0), &["h".to_owned()]);
+        let kept: Vec<&String> = after.met.iter().collect();
+        assert_eq!(kept, ["a", "b", "c", "d", "h"], "forgot an earlier give-up");
+        let timed = (after.began, after.ended);
+        assert_eq!(timed, (2000.0, 2010.0), "timed by an earlier give-up");
+    }
+
+    #[test]
+    fn a_give_ups_names_end_only_with_a_try_that_judged_the_batch() {
+        use crate::pass::{HELD_BY_RUNNING, Outcome, REFUSED_BY_SYSTEM};
+        let kept = |why: &str| judged(&Outcome::Kept(why.to_owned()));
+        assert!(judged(&Outcome::Reclaimed), "a take kept the names");
+        assert!(kept(HELD_BY_RUNNING), "one running programs hold kept them");
+        assert!(kept(REFUSED_BY_SYSTEM), "one the system refuses kept them");
+        let failed = Outcome::Failed("nix store delete timed out".to_owned());
+        assert!(judged(&failed), "a delete that failed kept them");
+        let gave_up = Outcome::Failed(crate::garbage::gave_up());
+        assert!(!judged(&gave_up), "a give-up ended them");
+        // Each of these is kept before a delete runs, so the rest of the
+        // batch wasn't reached and the names must stay.
+        let put_off = [
+            "Nix's deletes rest, each reading all its links",
+            "another process is writing Nix's database",
+            "its listing was found stale this pass",
+            crate::host::STOPPED,
+        ];
+        for why in put_off {
+            assert!(!kept(why), "a try put off by {why:?} ended them");
+        }
     }
 
     fn walked(seconds: f64) -> Walked {

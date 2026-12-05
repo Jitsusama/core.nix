@@ -28,27 +28,97 @@ onLinux {
   agents-makes-the-launchers-rows = pkgs.callPackage ./package.nix { };
   # The kind of want the daemon and the shell leave to where a secret is
   # released is the kind the node core locks reads such asks by, each read
-  # from its own line of code, so a lock moving to a mycelium that renamed
-  # it, or either rule's spelling drifting, fails here rather than the want
-  # quietly being listed in Needs You again.
+  # from the line of code that declares it (secret-ask-kind.nix), so a lock
+  # moving to a mycelium that renamed it, or either rule's spelling
+  # drifting, fails here, naming the file that fell short and how, rather
+  # than the want quietly being listed in Needs You again, its item and
+  # command drawn there whole. The same reading is shown on stand-ins for
+  # all three places (tests/secret-ask-kinds), which spell a kind of their
+  # own and are read only against each other, so a real rename moves none
+  # of them: each case below names the place it must and no other, so its
+  # patterns can be made neither too loose nor too strict unseen, and a
+  # case that reads wrongly is said by name with what it gave. It holds
+  # core's own lock: a harness that renamed the kind, or a machine running
+  # a mycelium ahead of this lock, reaches a daemon with every check here
+  # green.
   a-secret-ask-is-spelt-as-its-node-spells-it =
     let
-      kind = "secret-ask";
-      nodes = "${self.inputs.mycelium}/src/node/secret_asks.rs";
-      says =
-        file: pattern:
-        builtins.pathExists file
-        && lib.any (line: builtins.match pattern line != null) (
-          lib.splitString "\n" (builtins.readFile file)
+      inherit (import ./secret-ask-kind.nix { inherit lib; }) declares shorts;
+      against =
+        node:
+        shorts {
+          inherit node;
+          daemon = ./src/joels.rs;
+          shell = ../quickshell/Waiting.js;
+        };
+      standIn = name: ./tests/secret-ask-kinds + "/${name}";
+      locked = against "${self.inputs.mycelium}/src/node/secret_asks.rs";
+      # The stand-ins that agree, with one of them changed for each case.
+      stood =
+        changed:
+        shorts (
+          {
+            node = standIn "reshaped.rs";
+            daemon = standIn "daemon.rs";
+            shell = standIn "shell.txt";
+          }
+          // lib.mapAttrs (_: standIn) changed
         );
+      node = "mycelium's src/node/secret_asks.rs";
+      daemon = "modules/agents/src/joels.rs";
+      shell = "modules/quickshell/Waiting.js";
+      # Each case: the stand-in changed, and every line the reading must give.
+      cases = {
+        "all three agreeing" = {
+          gave = stood { };
+          must = [ ];
+        };
+        "a node that renamed the kind" = {
+          gave = stood { node = "renamed.rs"; };
+          must = [
+            "${daemon} spells it \"stood-in\" where the node spells it \"renamed\""
+            "${shell} spells it \"stood-in\" where the node spells it \"renamed\""
+          ];
+        };
+        "a node naming it only in comments" = {
+          gave = stood { node = "commented.rs"; };
+          must = [ "${node} has no line of code matching ${declares.node}" ];
+        };
+        "a node declaring it twice" = {
+          gave = stood { node = "twice.rs"; };
+          must = [ "${node} declares it as more than one of stood-in, other" ];
+        };
+        "a node with no such file" = {
+          gave = stood { node = "none.rs"; };
+          must = [ "${node} is missing" ];
+        };
+        "a daemon that alone parted" = {
+          gave = stood { daemon = "daemon-renamed.rs"; };
+          must = [ "${daemon} spells it \"other\" where the node spells it \"stood-in\"" ];
+        };
+        "a shell naming it only in a comment" = {
+          gave = stood { shell = "shell-commented.txt"; };
+          must = [ "${shell} has no line of code matching ${declares.shell}" ];
+        };
+        "a shell declaring it again in its function" = {
+          gave = stood { shell = "shell-shadowed.txt"; };
+          must = [ "${shell} declares it as more than one of stood-in, other" ];
+        };
+      };
+      misread = lib.filterAttrs (_: case: case.gave != case.must) cases;
     in
-    holds "a-secret-ask-is-spelt-as-its-node-spells-it"
-      "The mycelium core locks (src/node/secret_asks.rs's KIND), the agents daemon (src/session.rs's SECRET_ASK) and the shell (Waiting.js's asksJoel) no longer all spell a secret ask's kind \"${kind}\", so a session asking for a secret would be listed in Needs You beside the ask itself: bring the three back to one spelling."
-      (
-        says nodes "[[:space:]]*(pub(\\([a-z:]+\\))? )?const KIND: &str = \"${kind}\";.*"
-        && says ./src/session.rs "const SECRET_ASK: &str = \"${kind}\";"
-        && says ../quickshell/Waiting.js "[[:space:]]*return wants\\.kind !== \"${kind}\";"
-      );
+    holds "a-secret-ask-is-spelt-as-its-node-spells-it" (
+      if locked != [ ] then
+        "The mycelium core locks, the agents daemon and the shell no longer spell a secret ask's kind as one, so a session asking for a secret would be listed in Needs You beside the ask itself: ${lib.concatStringsSep "; " locked}. Where a spelling parted, bring the daemon's and the shell's to the node's, and the cases' with them; where a file moved or its line was reshaped with the kind unchanged, change what secret-ask-kind.nix reads."
+      else
+        "secret-ask-kind.nix no longer reads the stand-ins in tests/secret-ask-kinds as it must, the tree's own three agreeing: ${
+          lib.concatStringsSep "; " (
+            lib.mapAttrsToList (
+              name: case: "${name} gave ${builtins.toJSON case.gave}, not ${builtins.toJSON case.must}"
+            ) misread
+          )
+        }. The stand-ins spell a kind of their own, so the reading changed, not the kind."
+    ) (locked == [ ] && misread == { });
   # clippy finds nothing in the agents daemon, its tests included.
   agents-passes-clippy = passesClippy "agents-passes-clippy" (pkgs.callPackage ./package.nix { });
   # The daemon runs in each account of a machine in a realm, following

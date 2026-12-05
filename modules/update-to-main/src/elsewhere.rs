@@ -4,9 +4,14 @@
 //! `trusted_builders` names. The signature stands for its key holder's
 //! word that the system is what this machine's main builds, so a key goes
 //! in the list only when it signs nothing else: never a builder daemon's
-//! key, which signs every path it builds for anyone who asks.
+//! key, which signs every path it builds for anyone who asks. A signature
+//! doesn't age, so the system must say in its own files which machine it
+//! is for, which commit of main it was built from and which commits of
+//! the inputs the machine follows it was built with (`says`).
 
 use crate::config::{Config, Kind};
+use crate::follows::Followed;
+use crate::git;
 use crate::held;
 use crate::run::{self, Failure};
 use crate::system;
@@ -28,6 +33,12 @@ pub fn built_by_a_trusted_builder(config: &Config, system: &Path) -> Result<(), 
     {
         return Err(Failure::new(format!(
             "{key} isn't a public key, named as name:base64, so no signature is checked against it"
+        )));
+    }
+    if !system.exists() {
+        return Err(Failure::new(format!(
+            "{} isn't in this machine's store yet; ask again once it's copied here",
+            system.display()
         )));
     }
     let needs: &[&str] = match config.kind {
@@ -111,54 +122,115 @@ fn what_nix_said(failure: Failure) -> Failure {
     }
 }
 
-/// Why `system` is refused as one this machine ran before, if it is: a
-/// generation of `profile` other than the one it names now. A signature
-/// doesn't age, so a key that signs this machine's systems has signed
-/// every older one too, which the profile keeps in the store; switching
-/// to one would step back past the floor while every answer named it.
-pub fn ran_before(profile: &Path, system: &Path) -> Result<Option<String>, Failure> {
-    let (Some(folder), Some(name)) = (profile.parent(), profile.file_name()) else {
-        return Err(Failure::new(format!(
-            "{} names no profile in a folder",
-            profile.display()
-        )));
+/// The file at a system's top naming main's commit it was built from, as
+/// 40 lowercase hex with no newline, which a machine's configuration
+/// writes where its builder gives one: read as text, so judging a system
+/// runs nothing it holds.
+pub const BUILT_FROM: &str = "built-from";
+
+/// The file at a system's top naming the commit each input the machine
+/// follows was built at, as a JSON object of 40 lowercase hex by the
+/// input's name, `{}` or no file where it follows none. Main's commit
+/// alone would let a system built with an older input than the machine
+/// last followed step that input back, and the next update find it
+/// unchanged.
+pub const BUILT_WITH: &str = "built-with";
+
+/// What a system built elsewhere says of itself in its own files.
+pub struct Says {
+    /// Main's commit it was built from.
+    pub commit: String,
+    /// Each followed input's commit it was built with.
+    pub followed: Followed,
+}
+
+/// What `system` says it was built from, when it says it's this
+/// machine's and was built from `own`, the commit the ask names;
+/// otherwise why it's refused. A key that signs every commit's system has
+/// signed each older one and each other machine's too, so the signature
+/// alone lets an asker step a machine back or across; what the system
+/// says closes both, once `update` judges it against main. Only files are
+/// read, so nothing here reaches the network and nothing the system holds
+/// runs.
+pub fn says(config: &Config, system: &Path, own: &str) -> Result<Says, String> {
+    let shown = system.display();
+    // A machine whose own system names none can't tell another's from its
+    // own, so the door is shut there rather than matching none to none.
+    let Some(here) = machine(&config.profile) else {
+        return Err(format!(
+            "this machine's system names no machine in its etc/hostname, so a {SYSTEM} built \
+             elsewhere can't be shown to be its; ask without one"
+        ));
     };
-    let generation = format!("{}-", name.to_string_lossy());
-    let asked = std::fs::canonicalize(system)
-        .map_err(|e| Failure::new(format!("reading {} failed: {e}", system.display())))?;
-    // A profile not made yet names no system, so none is its own now.
-    let now = std::fs::canonicalize(profile).ok();
-    let entries = std::fs::read_dir(folder).map_err(|e| {
-        Failure::new(format!(
-            "reading the profile's generations in {} failed: {e}",
-            folder.display()
-        ))
-    })?;
-    for entry in entries {
-        let entry = entry.map_err(|e| {
-            Failure::new(format!(
-                "reading the profile's generations in {} failed: {e}",
-                folder.display()
-            ))
-        })?;
-        let file = entry.file_name();
-        let file = file.to_string_lossy();
-        if !(file.starts_with(&generation) && file.ends_with("-link")) {
-            continue;
-        }
-        // A generation whose system was collected names none to step to.
-        let Ok(named) = std::fs::canonicalize(entry.path()) else {
-            continue;
-        };
-        if named == asked && now.as_ref() != Some(&named) {
-            return Ok(Some(format!(
-                "{} is the profile's {file}, a system this machine ran before, which a \
-                 signature can't say is newer; ask without a {SYSTEM}",
-                system.display()
-            )));
-        }
+    let asked = machine(system);
+    if asked.as_deref() != Some(here.as_str()) {
+        let asked = asked.map_or_else(|| "no machine".to_owned(), |name| format!("{name:?}"));
+        return Err(format!(
+            "{shown} was built for {asked}, and this machine runs {here:?}'s system; ask \
+             without a {SYSTEM}"
+        ));
     }
-    Ok(None)
+    // A system without the file says nothing of its commit, which is the
+    // refusal, so its failure to read is that, not a failure here.
+    let Ok(said) = std::fs::read_to_string(system.join(BUILT_FROM)) else {
+        return Err(format!(
+            "{shown} says no commit of main it was built from in its {BUILT_FROM}, so it \
+             can't be judged newer than what runs; ask without a {SYSTEM}"
+        ));
+    };
+    // Lowercase alone, as git writes it, or the commit that runs, said in
+    // capitals, would differ from the floor as a string and still descend.
+    if !is_lowercase_commit(&said) {
+        return Err(format!(
+            "{shown}'s {BUILT_FROM} says {said:?}, which isn't a whole commit in lowercase; \
+             ask without a {SYSTEM}"
+        ));
+    }
+    if said != own {
+        return Err(format!(
+            "{shown} says it was built from {}, and the ask names {}; ask naming the one it says",
+            git::short(&said),
+            git::short(own)
+        ));
+    }
+    // A built-with that isn't there truly holds nothing: the system says it
+    // followed no input, which only a machine that follows nothing takes.
+    let followed = match std::fs::read_to_string(system.join(BUILT_WITH)) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Followed::new(),
+        Err(error) => {
+            return Err(format!(
+                "{shown}'s {BUILT_WITH} couldn't be read: {error}; ask without a {SYSTEM}"
+            ));
+        }
+        Ok(text) => match serde_json::from_str::<Followed>(&text) {
+            Ok(followed) if followed.values().all(|commit| is_lowercase_commit(commit)) => followed,
+            _ => {
+                return Err(format!(
+                    "{shown}'s {BUILT_WITH} isn't a JSON object of each input's whole commit \
+                     in lowercase; ask without a {SYSTEM}"
+                ));
+            }
+        },
+    };
+    Ok(Says {
+        commit: said,
+        followed,
+    })
+}
+
+/// Whether `word` is a whole commit as git writes it: 40 hex, lowercase.
+fn is_lowercase_commit(word: &str) -> bool {
+    held::is_commit(word) && !word.bytes().any(|b| b.is_ascii_uppercase())
+}
+
+/// The machine whose system `system` is, by the host name it sets, if it
+/// sets one: a system that sets none, or an empty one, reads as none.
+fn machine(system: &Path) -> Option<String> {
+    // An unreadable name is no name, which the door refuses.
+    std::fs::read_to_string(system.join("etc/hostname"))
+        .ok()
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
 }
 
 /// Keeps `system` from being collected while its switch waits, linked as

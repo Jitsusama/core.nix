@@ -126,6 +126,98 @@ fn a_run_that_built_what_it_named_is_ready() {
 }
 
 #[test]
+fn a_gate_run_on_another_machine_counts_once_brought() {
+    let root = std::env::temp_dir().join(format!("merge-net-gate-brought-{}", std::process::id()));
+    let own = root.join("own");
+    let run = "{\"dir\":null,\"printed\":\"changed  b\\n\",\
+               \"run\":[\"--system\",\"x86_64-linux\"]}\n";
+    assert!(
+        !built_there(&record_in(Some(&own), &root, "abc"), &on_main),
+        "a commit no machine's run was kept for read as built"
+    );
+    let brought = passes::brought(&root, "abc");
+    fs::create_dir_all(brought.parent().expect("the file has a folder"))
+        .expect("the folder wasn't made");
+    fs::write(&brought, run).expect("the brought record wasn't written");
+    assert!(
+        built_there(&record_in(Some(&own), &root, "abc"), &on_main),
+        "a gate another machine ran, its record brought here, wasn't counted"
+    );
+    assert!(
+        built_there(&record_in(None, &root, "abc"), &on_main),
+        "a brought gate wasn't counted where this machine keeps no record"
+    );
+    assert!(
+        !built_there(&record_in(Some(&own), &root, "abd"), &on_main),
+        "another commit read the gate brought for this one"
+    );
+    // This machine's own lines stay, each on a line of its own, also
+    // when its file doesn't end one.
+    fs::write(&own, "{\"check\":\"checks.x86_64-linux.b\",\"dir\":null}")
+        .expect("this machine's record wasn't written");
+    let both = record_in(Some(&own), &root, "abc");
+    assert_eq!(
+        both.lines().count(),
+        2,
+        "this machine's line and the brought one ran together: {both}"
+    );
+    assert!(
+        built_there(&both, &on_main),
+        "a brought gate wasn't counted beside this machine's own lines"
+    );
+    fs::remove_dir_all(&root).expect("the folder wasn't cleared");
+}
+
+#[test]
+fn a_run_for_another_system_isnt_this_gate() {
+    // Round 1 of #8139: a Mac's comparison keeps a run line too, and a
+    // record brought from one read as the gate with no Linux check built.
+    let mac = "{\"dir\":null,\"printed\":\"changed  b\\n\",\
+               \"run\":[\"--system\",\"aarch64-darwin\"]}\n";
+    assert!(
+        !built_there(mac, &on_main),
+        "a run that built another system's checks read as this machine's gate"
+    );
+    let unnamed = "{\"dir\":null,\"printed\":\"changed  b\\n\",\"run\":[]}\n";
+    assert!(
+        built_there(unnamed, &on_main),
+        "a run naming no system, as older records keep one, no longer reads as the gate"
+    );
+}
+
+#[test]
+fn a_commit_only_another_machine_gated_is_listed_among_the_recent() {
+    let root = std::env::temp_dir().join(format!("merge-net-recent-{}", std::process::id()));
+    // A folder left by an earlier run is cleared; none is the usual case.
+    let _ = fs::remove_dir_all(&root);
+    let own = root.join("own");
+    let brought = root.join("passed-elsewhere");
+    for folder in [&own, &brought] {
+        fs::create_dir_all(folder).expect("the folder wasn't made");
+    }
+    let here = "a".repeat(40);
+    let there = "b".repeat(40);
+    fs::write(own.join(&here), "").expect("this machine's record wasn't written");
+    fs::write(brought.join(&there), "").expect("the brought record wasn't written");
+    fs::write(brought.join(&here), "").expect("the brought record wasn't written");
+    fs::write(brought.join("notes"), "").expect("the other file wasn't written");
+    let mut listed = recent_in(&[own.as_path(), brought.as_path()]);
+    listed.sort();
+    assert_eq!(
+        listed,
+        vec![here, there],
+        "a commit whose only record was brought wasn't listed, one kept in both was listed \
+         twice, or a file that names no commit was"
+    );
+    assert_eq!(
+        recent_in(&[root.join("none").as_path()]),
+        Vec::<String>::new(),
+        "a folder that isn't there listed a commit"
+    );
+    fs::remove_dir_all(&root).expect("the folder wasn't cleared");
+}
+
+#[test]
 fn a_run_that_only_named_or_kept_a_base_is_not() {
     let named = "{\"dir\":null,\"printed\":\"\",\
                  \"run\":[\"--name-only\",\"--system\",\"x86_64-linux\"]}\n\

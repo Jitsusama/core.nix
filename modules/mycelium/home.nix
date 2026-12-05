@@ -202,6 +202,20 @@ let
     "--stimuli"
     "${pkgs.writeText "mycelium-stimuli.json" (builtins.toJSON { say = cfg.stimuli; })}"
   ];
+  # Which units of outside sources the machine's cells may sense
+  # (senses.nix).
+  senses = import ./senses.nix { inherit config lib pkgs; };
+  # What reads the outside sources those cells sense, and the unit that
+  # makes its rounds (readers.nix).
+  readers = import ./readers.nix {
+    inherit
+      config
+      lib
+      pkgs
+      package
+      realms
+      ;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./reaches.nix { inherit lib; };
@@ -275,6 +289,7 @@ let
     ++ apart
     ++ declaredArgs
     ++ stimuliArgs
+    ++ senses.args
     ++ flowsOf realm
     ++ lib.optionals (isDarwin && signer != null) (
       lib.concatMap (option: [
@@ -640,6 +655,8 @@ in
       '';
     };
   }
+  // senses.options
+  // readers.options
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -650,6 +667,16 @@ in
     { inherit (pace) warnings; }
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
+    { inherit (senses) assertions; }
+    { inherit (readers) assertions warnings; }
+    # The reader runs as a systemd unit, so it reads on Linux alone, where
+    # the machine has a node to ask and opens a change to a cell's senses.
+    (lib.mkIf isLinux {
+      jitsusama.mycelium.readers.changes.hosts = readers.builtIn;
+    })
+    (lib.mkIf (isLinux && serving && readers.sensed) {
+      systemd.user = readers.units;
+    })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
     # model lend 403, so nothing is spent uncapped either way.

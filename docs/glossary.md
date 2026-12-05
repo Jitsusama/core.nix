@@ -209,6 +209,9 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | feeds | what a machine does for a network it runs cells in: a network is fed by every machine its cells run on and belongs to none of them; a cell is never fed this way, only by a receptor (see fed) | hosts, owns | |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
 | fed | what a receptor did when it passed a cell something from outside, such as a review asked of Joel or a call's summary; the map draws it as a dot-and-dash arc for ten minutes; a network is fed in the other sense (see feeds) | handed | the node's `fed` |
+| sense | what a cell asks to be told of something outside the mycelium, such as a change under review: it names units, and its node tells it what moved of them, so the cell holds no credential and reads nothing itself | | `mycelium sensed`, `jitsusama.mycelium.senses` |
+| unit | one thing a cell can sense, written `source/part/part`, such as a repository's changes as `changes/HOST/OWNER/NAME` and one of them as that with its number; naming a unit names everything beneath it | | a sense's `unit` |
+| reader | the program on a machine that reads an outside source for the cells that sense it: each round it asks every node what is wanted, runs the programs the machine names for each place the units are kept, and hands the nodes what they found | | `sense-reader`, `jitsusama.mycelium.readers` |
 | delegate | what a cell does when its purpose outgrows it but stays one aim: it keeps its identity and purpose, hands needs to other cells and judges the whole itself | | |
 | split | what a cell does when its purpose has become two aims: it ends as an ancestor, and each part goes to a new cell born of it, with its own purpose and networks | | |
 | necromass | what a cell leaves when it ends, one line of what its log, its record and its presence said of it, written by a sweep every quarter of an hour, saying how the cell ended: landed, septum (handed on to a cell that carries its session on), ended by tending, lost or dieback (its log 30 days unwritten with no end), or nothing with the reason none shows; the plural is the same | | `omni necromass`, the necromass module |
@@ -723,6 +726,9 @@ entry can be copied from, opened at its site and filled in.
 | audit | every entry's password checked for reuse and breaches, only when Joel asks, as Check Every Password does | | the daemon's `audit` |
 | greeter | what asks Joel to sign in when the machine starts | | greetd, tuigreet |
 | lock screen | what hides the desktop while Joel is away, until he signs in again | | swayidle |
+| at the machine | of Joel, having touched a key or the pointer in the last two minutes, or taken as there because the watcher died; what waits for him to be away, as a followed switch does, waits on it | | `someone-at-the-machine` |
+| mark | the file that says someone is at the machine, which everything that asks reads: the watcher keeps it, its unit puts it up for a watcher that died, and it goes with the session | | `$XDG_RUNTIME_DIR/someone-at-the-machine` |
+| watcher | the one program that hears Joel's keys and touches, to keep the mark and to lock the screen as he steps away | | `swayidle-away` |
 | stick | the USB stick the guide writes for one machine, to install or reinstall it | reinstall stick | |
 | repair stick | a stick written for no machine, to repair any | | |
 | writer | the machine writing a stick for another, which the guide shows beside the machine it's for | | `guide host` |

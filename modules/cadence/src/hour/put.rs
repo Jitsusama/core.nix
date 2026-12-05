@@ -87,7 +87,7 @@ const THERE: [&str; 3] = ["busy", "listening", "parked"];
 /// How far ahead of the hour a mirrored presence may say it was written
 /// and still be believed: a machine's clock a little fast, not one whose
 /// word stamped far ahead would keep a session gone reached for good.
-const AHEAD_AT_MOST: i64 = 5 * 60;
+pub(crate) const AHEAD_AT_MOST: i64 = 5 * 60;
 
 /// When `presence` says it was written, if it says so readably, to the
 /// fraction of a second it says.
@@ -138,9 +138,14 @@ pub fn carrier(presence: &Presence, now: i64) -> Option<&str> {
 /// boot are its own machine's and a machine gone quiet leaves its last
 /// word behind.
 pub fn there(presence: &Presence, now: i64) -> bool {
+    there_within(presence, now, QUIET_AT_MOST)
+}
+
+/// The same of a word written `within` seconds of `now`, for a reader
+/// that can't wait out half a day on a machine gone quiet.
+pub fn there_within(presence: &Presence, now: i64, within: i64) -> bool {
     THERE.contains(&presence.state.as_str())
-        && said_at(presence)
-            .is_some_and(|at| now - at <= QUIET_AT_MOST && at - now <= AHEAD_AT_MOST)
+        && said_at(presence).is_some_and(|at| now - at <= within && at - now <= AHEAD_AT_MOST)
 }
 
 /// The newest presence of the session going by `address`, in any case,

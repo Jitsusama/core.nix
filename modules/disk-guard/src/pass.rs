@@ -82,6 +82,13 @@ pub enum Outcome {
     Failed(String),
 }
 
+/// Why a delete kept a batch whose every path a running program holds by
+/// Nix's link, which judges the paths themselves.
+pub const HELD_BY_RUNNING: &str = "running programs hold all of it";
+
+/// Why a delete kept a batch the system refused every path of.
+pub const REFUSED_BY_SYSTEM: &str = "the system refuses to let it go";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Goal {
     /// A healthy disk's upkeep: everything due, whatever free space says.
@@ -183,6 +190,23 @@ pub fn told(report: &Report, seconds: f64, when: &str) -> Option<String> {
     })
 }
 
+/// The line a pass on a nearly full disk leaves, said at `when`, when its
+/// deletes took only garbage the listing sized at `listed`, the last in
+/// `took` seconds, so the next delete waits at least `rest` seconds, and
+/// then for no other process to be writing Nix's database. It says only
+/// what is known, that Nix's garbage frees too little to delete back to
+/// back: the pass may have taken much else, caches beside it, so what
+/// fills the disk is no part of it.
+pub fn unpaid_line(listed: u64, took: f64, rest: f64, when: &str) -> String {
+    format!(
+        "disk-guard: at {when} a pass's deletes while nearly full took only {} of garbage \
+         as listed, the last in {took:.1} s, under the {} that pays for one, so the next \
+         waits at least {rest:.0} s: Nix's garbage frees too little to delete back to back",
+        crate::units::shown(listed),
+        crate::units::shown(crate::band::DELETE_PAYS)
+    )
+}
+
 /// The line a pass leaves when the system daemon couldn't be asked about
 /// the processes this account can't read, for `why`, said at `when`: what
 /// they might use was kept, and until 14 November nothing said so.
@@ -217,7 +241,8 @@ pub fn timed_out(why: &str) -> bool {
 /// How `report` went wrong, if it's a pass that ought to be told. A
 /// batch given up on as stale isn't a failure: a switch roots new paths
 /// between the listing and the delete, and the guard mends it by listing
-/// again. On 14 November each of two switches left an error line so.
+/// again, or, for the batch of what came alive before, by holding what it
+/// met longer. On 14 November each of two switches left an error line so.
 pub fn failing(report: &Report) -> Option<Failing> {
     let failures: Vec<&str> = report
         .actions

@@ -99,6 +99,8 @@ impl Guard {
             tried: BTreeSet::new(),
             stale_listing: false,
             refused: BTreeSet::new(),
+            revived: BTreeMap::new(),
+            alive_gave_up: None,
             holding: None,
             owners_at: None,
             produced: Vec::new(),
@@ -110,7 +112,7 @@ impl Guard {
             held_ended: false,
             collect: false,
             collect_rest: None,
-            deletes_rest: None,
+            delete_rest: crate::band::DeleteRest::default(),
             left_by_collect: BTreeSet::new(),
             dedupe_out: None,
             dedupe_failed: None,
@@ -126,6 +128,7 @@ impl Guard {
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
+            unfrozen_looked: None,
             unread: (0, None),
             damaged,
             kept: Vec::new(),
@@ -237,8 +240,8 @@ impl Guard {
         let mut due = Vec::new();
         let mut forgot = false;
         let heard = self.system_heard;
-        let writers_held = self.writers_held;
         let spaced = self.surveys_spaced(tick.wall);
+        let store = self.store().map(|(_, store)| store);
         for (&device, watched) in &mut self.watched {
             let Ok(space) = crate::sys::space(&watched.path) else {
                 watched.space = None;
@@ -246,6 +249,7 @@ impl Guard {
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
             watched.band = thresholds.band(&space, watched.band);
+            self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
             watched.space = Some(space);
             forgot |= healthy_ends_rest(watched, &mut self.memory);
@@ -271,7 +275,7 @@ impl Guard {
             // turn; the system's own upkeep goes on.
             let driven =
                 matches!(decision, Decision::Reach(_)) && spoken_for(self.hearing.as_ref(), device);
-            let waits = held_off(writers_held, watched.band);
+            let waits = held_off(self.writers_held, watched.band);
             if decision != Decision::Rest && !resting && !driven && !waits {
                 due.push((device, decision, thresholds));
             }
@@ -311,16 +315,14 @@ impl Guard {
             }
             self.passes(tick, &due)?;
         }
-        let frozen = self.memory.frozen.len();
+        let was = (self.memory.frozen.len(), self.memory.unfrozen.clone());
         self.runaways(tick)?;
-        let passed = passed || frozen != self.memory.frozen.len();
+        // A failed freeze is saved at once too: a guard restarted before
+        // the next save would never try its writer again.
+        let passed = passed || was != (self.memory.frozen.len(), self.memory.unfrozen.clone());
         if passed || forgot || self.saved_at.is_none_or(|at| tick.wall - at >= SAVE_EVERY) {
-            if self.damaged {
-                let aside = self.memory_path.with_file_name("memory.json.damaged");
-                fs::rename(&self.memory_path, aside)?;
-                self.damaged = false;
-            }
-            state::save(&self.memory_path, &self.memory)?;
+            let save = state::save::<Memory>;
+            save_memory(&self.memory_path, &self.memory, &mut self.damaged, save)?;
             let uses = self
                 .uses
                 .lock()
@@ -443,6 +445,21 @@ fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, wo
             && !(rest.emptied && woken)
             && matches!(decision, Decision::Reach(band) if band <= rest.band)
     })
+}
+
+/// Saves `memory` at `path` by `save`, first setting aside a damaged one
+/// read there, which `damaged` says is still to be done.
+pub(super) fn save_memory(
+    path: &Path,
+    memory: &Memory,
+    damaged: &mut bool,
+    save: fn(&Path, &Memory) -> io::Result<()>,
+) -> io::Result<()> {
+    if *damaged {
+        fs::rename(path, path.with_file_name("memory.json.damaged"))?;
+        *damaged = false;
+    }
+    save(path, memory)
 }
 
 /// What the last guard remembered at `path`, whether it was damaged, and

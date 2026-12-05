@@ -16,17 +16,30 @@ pub fn ask(socket: &Path, hear: &mut dyn FnMut(&Line)) -> io::Result<Line> {
 /// Asks as `ask` does, with each followed input `at` names at its commit
 /// rather than its main's head.
 pub fn ask_at(socket: &Path, at: &[(&str, &str)], hear: &mut dyn FnMut(&Line)) -> io::Result<Line> {
-    let pairs: String = at
-        .iter()
-        .flat_map(|(input, commit)| [" ", input, " ", commit])
-        .collect();
-    asking(socket, &format!("{ASK} {AT}{pairs}"), hear)
+    asking(socket, &format!("{ASK} {AT}{}", pairs(at)), hear)
 }
 
 /// Asks as `ask` does, for the follower, whose switch waits once built
 /// while someone is at the machine.
 pub fn follow(socket: &Path, hear: &mut dyn FnMut(&Line)) -> io::Result<Line> {
     asking(socket, FOLLOW, hear)
+}
+
+/// Asks as `follow` does, at the heads and the system built elsewhere
+/// that `at` names.
+pub fn follow_at(
+    socket: &Path,
+    at: &[(&str, &str)],
+    hear: &mut dyn FnMut(&Line),
+) -> io::Result<Line> {
+    asking(socket, &format!("{FOLLOW} {AT}{}", pairs(at)), hear)
+}
+
+/// Each name and value, a space before each, as an ask says them.
+fn pairs(at: &[(&str, &str)]) -> String {
+    at.iter()
+        .flat_map(|(input, commit)| [" ", input, " ", commit])
+        .collect()
 }
 
 fn asking(socket: &Path, word: &str, hear: &mut dyn FnMut(&Line)) -> io::Result<Line> {

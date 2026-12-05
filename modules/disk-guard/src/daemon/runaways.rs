@@ -1,6 +1,7 @@
 //! Writers that run away with a disk: measuring who holds it, freezing
 //! a runaway and thawing it once there is room.
 
+use super::steps::save_memory;
 use super::surveying::{pinned_trees, spent_trees};
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::band::Band;
@@ -22,6 +23,11 @@ use std::{fs, io};
 /// The least a writer must write, in bytes a second, to be what fills a
 /// disk once critically full: anything slower isn't worth stopping.
 pub(super) const RUNAWAY: f64 = 1024.0 * 1024.0;
+
+/// How long after a failed freeze the writer it left in its scope is tried
+/// again, in seconds: a freeze that keeps failing costs a journal line and
+/// a call to systemd a minute, rather than one at every five-second look.
+const REFREEZE_AFTER: f64 = 60.0;
 
 /// Whether process `pid` has a file open on the filesystem `device`.
 pub(super) fn writes_on(processes: &Path, pid: u32, device: u64) -> bool {
@@ -78,6 +84,115 @@ pub(super) fn thaw(
     }
     memory.frozen = still;
     Ok(())
+}
+
+/// Takes as frozen each writer a freeze left behind whose unit systemd
+/// calls frozen, a minute after the try: a guard stopped at a switch in
+/// the middle of a freeze, or a give-up whose thaw failed, leaves one
+/// stopped, writing nothing, so no look for a runaway would ever see it
+/// and nothing would ever thaw it. Taken as frozen, it's thawed once its
+/// disk has room, as any other. One gone is forgotten. Says whether any
+/// was due a look.
+fn adopt_the_frozen(
+    freeze: &mut dyn crate::freeze::Freeze,
+    memory: &mut Memory,
+    processes: &Path,
+    watched: &BTreeMap<u64, Watched>,
+    wall: f64,
+) -> bool {
+    let due = |at: f64| wall - at >= REFREEZE_AFTER;
+    if !memory.unfrozen.iter().any(|&(_, _, at)| due(at)) {
+        return false;
+    }
+    let samples = writers::sample(processes);
+    let mut still = Vec::new();
+    for (pid, start, at) in std::mem::take(&mut memory.unfrozen) {
+        let this = |seen: &&writers::Sample| (seen.pid, seen.start) == (pid, start);
+        let Some(sample) = samples.iter().find(this) else {
+            continue;
+        };
+        let unit = crate::freeze::unit_for(pid);
+        if !due(at) || freeze.frozen(&unit) != Ok(true) {
+            still.push((pid, start, at));
+            continue;
+        }
+        say!("disk-guard: {unit} is frozen with no record of it, so it's taken as frozen");
+        // Its disk the fullest it has a file open on, which says when it's
+        // thawed; on none, it's thawed at once.
+        let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, pid, **disk);
+        let disks = watched.iter().filter(open);
+        let fullest = disks.max_by_key(|(_, disk)| disk.band);
+        let path = fullest.map(|(_, disk)| disk.path.clone());
+        memory.frozen.push(Frozen {
+            unit,
+            pid,
+            start,
+            name: sample.name.clone(),
+            path: path.unwrap_or_default(),
+            at: wall,
+        });
+    }
+    memory.unfrozen = still;
+    true
+}
+
+/// Records writer `this` as one a freeze may leave behind, and saves it,
+/// before systemd is asked, as a switch's stop can end the guard while it
+/// waits on a freeze: the next guard then freezes the writer where it
+/// stands, or takes it as frozen, rather than leaving it running in its
+/// scope, or stopped with no record. It's saved unflushed, as it need only
+/// outlive the guard, and a flush on the disk a runaway fills waits behind
+/// the runaway's own writes, which would put off the freeze; the step's
+/// save flushes it after. On a disk too full to save on, the freeze goes
+/// ahead regardless.
+fn recorded_before_asking(
+    memory: &mut Memory,
+    (path, damaged): (&Path, &mut bool),
+    this: (u32, u64),
+    wall: f64,
+) {
+    let unfrozen = &mut memory.unfrozen;
+    unfrozen.retain(|&(pid, start, _)| (pid, start) != this);
+    unfrozen.push((this.0, this.1, wall));
+    let save = crate::state::save_unflushed::<Memory>;
+    if let Err(error) = save_memory(path, memory, damaged, save) {
+        say!("disk-guard: saving before freezing pid {}: {error}", this.0);
+    }
+}
+
+/// Forgets each writer spared, or left by a failed freeze, that's gone: one
+/// is remembered while it lives, and a pid reused is another.
+fn forget_the_gone(memory: &mut Memory, samples: &[writers::Sample]) {
+    let alive = |pid: u32, start: u64| {
+        samples
+            .iter()
+            .any(|sample| sample.pid == pid && sample.start == start)
+    };
+    memory.spared.retain(|&(pid, start)| alive(pid, start));
+    memory.unfrozen.retain(|&(pid, start, _)| alive(pid, start));
+}
+
+/// Whether `writer` may be frozen, and if so whether where it stands: a
+/// writer a failed freeze left in its own scope is, by its pid and start,
+/// while any other in a scope of the guard's was frozen and thawed, so is
+/// left alone, as is anything of a session's, another account's or the
+/// guard's own.
+fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> Option<bool> {
+    let this = (writer.pid, writer.start);
+    let cgroup = writer.cgroup.as_deref()?;
+    let in_place = cgroup.ends_with(&format!("/{}", crate::freeze::unit_for(writer.pid)))
+        && memory
+            .unfrozen
+            .iter()
+            .any(|&(pid, start, at)| (pid, start) == this && wall - at >= REFREEZE_AFTER);
+    let freezable = writer.rate >= RUNAWAY
+        && writer.pid != std::process::id()
+        && !memory.spared.contains(&this)
+        && !memory.frozen.iter().any(|frozen| frozen.pid == writer.pid)
+        && cgroup.starts_with(&format!("/user.slice/user-{me}.slice/user@{me}.service/"))
+        && !cgroup.contains("/session.slice/")
+        && (!cgroup.contains("disk-guard") || in_place);
+    freezable.then_some(in_place)
 }
 
 /// How often the guard looks for an owner that has ended: a tree's last
@@ -215,6 +330,12 @@ impl Guard {
         let Some(freeze) = self.freeze.as_mut() else {
             return Ok(());
         };
+        let looked = (self.unfrozen_looked).is_some_and(|at| tick.wall - at < REFREEZE_AFTER);
+        let (memory, watched) = (&mut self.memory, &self.watched);
+        if !looked && adopt_the_frozen(freeze.as_mut(), memory, &self.processes, watched, tick.wall)
+        {
+            self.unfrozen_looked = Some(tick.wall);
+        }
         // First what's frozen: thawed with room, let go when thawed already.
         thaw(
             freeze.as_mut(),
@@ -228,31 +349,14 @@ impl Guard {
         };
         // SAFETY: geteuid only reads the process's own credentials.
         let me = unsafe { libc::geteuid() };
-        // A process spared is spared while it lives; a pid reused is another.
-        self.memory.spared.retain(|&(pid, start)| {
-            samples
-                .iter()
-                .any(|sample| sample.pid == pid && sample.start == start)
-        });
+        forget_the_gone(&mut self.memory, &samples);
         let Some(writer) = self.writers.dominant(WRITING_WINDOW, tick.wall) else {
             return Ok(());
         };
-        let freezable = writer.rate >= RUNAWAY
-            && writer.pid != std::process::id()
-            && !self.memory.spared.contains(&(writer.pid, writer.start))
-            && !self
-                .memory
-                .frozen
-                .iter()
-                .any(|frozen| frozen.pid == writer.pid)
-            && writer.cgroup.as_deref().is_some_and(|cgroup| {
-                cgroup.starts_with(&format!("/user.slice/user-{me}.slice/user@{me}.service/"))
-                    && !cgroup.contains("/session.slice/")
-                    && !cgroup.contains("disk-guard")
-            });
-        if !freezable {
+        let Some(in_place) = freezable(&writer, &self.memory, me, tick.wall) else {
             return Ok(());
-        }
+        };
+        let unit = crate::freeze::unit_for(writer.pid);
         // A critically full disk whose last pass found nothing left, and that
         // the writer has a file open on.
         let Some((path, band)) = self
@@ -269,7 +373,6 @@ impl Guard {
         else {
             return Ok(());
         };
-        let unit = crate::freeze::unit_for(writer.pid);
         let pids = writers::descendants(&samples, writer.pid);
         let description = format!(
             "{} (pid {}), frozen by disk-guard for filling {}",
@@ -277,8 +380,18 @@ impl Guard {
             writer.pid,
             path.display()
         );
-        let outcome = match freeze.freeze(&unit, &pids, &description) {
+        let this = (writer.pid, writer.start);
+        let saving = (self.memory_path.as_path(), &mut self.damaged);
+        recorded_before_asking(&mut self.memory, saving, this, tick.wall);
+        let asked = if in_place {
+            freeze.freeze_in_place(&unit)
+        } else {
+            freeze.freeze(&unit, &pids, &description)
+        };
+        let outcome = match asked {
             Ok(()) => {
+                let unfrozen = &mut self.memory.unfrozen;
+                unfrozen.retain(|&(pid, start, _)| (pid, start) != this);
                 self.memory.frozen.push(Frozen {
                     unit,
                     pid: writer.pid,

@@ -3961,11 +3961,31 @@ struct Manager {
     calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// Whether what it froze stays frozen, until somebody thaws it.
     thawed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Whether its next freeze fails, the writer left in its scope.
+    fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The units it froze and hasn't thawed.
+    held: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
+    /// The guard's memory file, and what it read there as it was asked to
+    /// freeze, as the guard had saved it by then.
+    memory: std::sync::Arc<std::sync::Mutex<(Option<PathBuf>, Option<String>)>>,
 }
 
 impl Manager {
     fn calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
+    }
+
+    /// Freezes `unit` unless it's to fail, reading the guard's memory first.
+    fn frozen_now(&self, unit: &str) -> Result<(), String> {
+        let mut memory = self.memory.lock().unwrap();
+        if let Some(path) = memory.0.clone() {
+            memory.1 = fs::read_to_string(path).ok();
+        }
+        if self.fails.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            return Err("Freeze cancelled".to_owned());
+        }
+        self.held.lock().unwrap().insert(unit.to_owned());
+        Ok(())
     }
 }
 
@@ -3975,16 +3995,23 @@ impl disk_guard::freezer::Freeze for Manager {
             .lock()
             .unwrap()
             .push(format!("freeze {unit} {pids:?}"));
-        Ok(())
+        self.frozen_now(unit)
+    }
+
+    fn freeze_in_place(&mut self, unit: &str) -> Result<(), String> {
+        self.calls.lock().unwrap().push(format!("in place {unit}"));
+        self.frozen_now(unit)
     }
 
     fn thaw(&mut self, unit: &str) -> Result<(), String> {
         self.calls.lock().unwrap().push(format!("thaw {unit}"));
+        self.held.lock().unwrap().remove(unit);
         Ok(())
     }
 
-    fn frozen(&mut self, _: &str) -> Result<bool, String> {
-        Ok(!self.thawed.load(std::sync::atomic::Ordering::Relaxed))
+    fn frozen(&mut self, unit: &str) -> Result<bool, String> {
+        let thawed = self.thawed.load(std::sync::atomic::Ordering::Relaxed);
+        Ok(!thawed && self.held.lock().unwrap().contains(unit))
     }
 }
 
@@ -4174,6 +4201,151 @@ fn a_frozen_writer_is_thawed_once_the_disk_has_room() {
     assert_eq!(home.memory()["frozen"], serde_json::json!([]));
 }
 
+/// The cgroup of the scope a freeze of pid 700 moves it into.
+fn its_scope() -> String {
+    format!(
+        "/user.slice/user-{0}.slice/user@{0}.service/app.slice/disk-guard-freeze-700.scope",
+        uid()
+    )
+}
+
+#[test]
+fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_there_a_minute_on() {
+    let home = Home::new();
+    let manager = Manager::default();
+    manager
+        .fails
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &app(uid()));
+    assert_eq!(home.status()["frozen"], serde_json::json!([]));
+    drop(guard);
+    // A guard restarted at once, as at a switch, still knows the writer.
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    let freeze = "freeze disk-guard-freeze-700.scope [700, 701]";
+    for (i, written) in [(1.0, 4 * GIB), (2.0, 6 * GIB)] {
+        home.writer(700, &its_scope(), written);
+        let later = Tick {
+            wall: wall() + 30.0 + 30.0 * i,
+            monotonic: 3630.0 + 30.0 * i,
+            ..tick()
+        };
+        guard.step(&later, &CALM).unwrap();
+        if i < 2.0 {
+            assert_eq!(manager.calls(), [freeze], "tried again within the minute");
+        }
+    }
+    let in_place = "in place disk-guard-freeze-700.scope";
+    assert_eq!(manager.calls(), [freeze, in_place]);
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
+    assert_eq!(home.memory()["unfrozen"], serde_json::json!([]));
+}
+
+#[test]
+fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
+    // A switch's stop can end the guard while it waits on systemd, after
+    // the kernel froze the writer, so it's recorded before systemd is asked.
+    let home = Home::new();
+    let manager = Manager::default();
+    let path = home.root.join("state/memory.json");
+    manager.memory.lock().unwrap().0 = Some(path.clone());
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &app(uid()));
+    drop(guard);
+    let read = manager.memory.lock().unwrap().1.clone();
+    let saved: serde_json::Value = serde_json::from_str(&read.expect("no memory")).unwrap();
+    let pid = &saved["unfrozen"][0][0];
+    assert_eq!(pid, 700, "not saved before it was asked: {saved}");
+    // The guard stopped there, so that's all the next one knows.
+    fs::write(&path, saved.to_string()).unwrap();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    for i in [1.0, 2.0] {
+        // Frozen, it writes nothing more.
+        home.writer(700, &its_scope(), 2 * GIB);
+        let later = Tick {
+            wall: wall() + 30.0 + 30.0 * i,
+            monotonic: 3630.0 + 30.0 * i,
+            ..tick()
+        };
+        guard.step(&later, &CALM).unwrap();
+        if i < 2.0 {
+            let none = &home.status()["frozen"];
+            assert_eq!(none, &serde_json::json!([]), "looked within the minute");
+        }
+    }
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
+    assert_eq!(frozen[0]["name"], "dd", "{frozen}");
+    assert_eq!(home.memory()["unfrozen"], serde_json::json!([]));
+    let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
+    assert_eq!(manager.calls(), asked, "asked again, or thawed");
+    drop(guard);
+    // Taken as frozen, it's thawed once the disk has room.
+    let mut roomy = home.guard(home.critically_full(false));
+    roomy.freeze_with(Box::new(manager.clone()));
+    roomy.step(&tick(), &CALM).unwrap();
+    let thawed = manager.calls().last().cloned();
+    let thaw = "thaw disk-guard-freeze-700.scope";
+    assert_eq!(thawed.as_deref(), Some(thaw), "{:?}", manager.calls());
+}
+
+#[test]
+fn a_writer_is_frozen_though_the_disk_refuses_the_record_saved_before() {
+    // Freezing comes only on a critically full disk, where the record
+    // saved before systemd is asked may well not save: the freeze matters
+    // more, so it's asked for regardless.
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    guard.step(&tick(), &CALM).unwrap();
+    // Nothing more is saved once its folder for writing is a file.
+    let writing = home.root.join("state/.writing");
+    fs::remove_dir_all(&writing).unwrap();
+    fs::write(&writing, "").unwrap();
+    home.writer(700, &app(uid()), 2 * GIB);
+    let later = Tick {
+        wall: wall() + 30.0,
+        monotonic: 3630.0,
+        ..tick()
+    };
+    let stepped = guard.step(&later, &CALM);
+    assert!(stepped.is_err(), "the disk took the step's save");
+    let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
+    assert_eq!(manager.calls(), asked, "not asked to freeze");
+}
+
+#[test]
+fn a_writer_the_guard_thawed_for_room_is_never_frozen_again() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &app(uid()));
+    drop(guard);
+    let mut roomy = home.guard(home.critically_full(false));
+    roomy.freeze_with(Box::new(manager.clone()));
+    roomy.step(&tick(), &CALM).unwrap();
+    drop(roomy);
+    // The disk fills again, the writer still in the scope it was thawed in.
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &its_scope());
+    assert_eq!(
+        manager.calls(),
+        [
+            "freeze disk-guard-freeze-700.scope [700, 701]",
+            "thaw disk-guard-freeze-700.scope"
+        ]
+    );
+}
+
 #[test]
 fn a_writer_thawed_by_hand_is_never_frozen_again() {
     let home = Home::new();
@@ -4185,7 +4357,8 @@ fn a_writer_thawed_by_hand_is_never_frozen_again() {
         .thawed
         .store(true, std::sync::atomic::Ordering::Relaxed);
     for (i, written) in [(1.0, 4 * GIB), (2.0, 6 * GIB), (3.0, 8 * GIB)] {
-        home.writer(700, &app(uid()), written);
+        // Where a writer frozen and thawed sits.
+        home.writer(700, &its_scope(), written);
         let later = Tick {
             wall: wall() + 30.0 + 30.0 * i,
             monotonic: 3630.0 + 30.0 * i,

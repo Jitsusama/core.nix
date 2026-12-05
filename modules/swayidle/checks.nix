@@ -68,12 +68,13 @@
 
   # A switch the follower asked for waits while someone is at the machine
   # (../update-to-main/nixos.nix), which this marks from any key or touch
-  # until two minutes pass without one, and never from swayidle-away's start,
-  # which a switch brings while Joel is away.
+  # until two minutes pass without one, and never from swayidle-away's start
+  # or its end, which a switch brings while Joel is away: a swayidle ended
+  # by SIGTERM touches the mark as it goes, so this one is ended by SIGHUP.
+  # The desktop's VM test restarts one that has taken the mark down.
   someone-at-the-machine-is-marked =
     let
       service = (account graphical).systemd.user.services.swayidle-away.Service;
-      marks = line: lib.hasInfix "someone-at-the-machine" (toString line);
       away = lib.splitString " " (toString service.ExecStart);
       script = builtins.readFile ./away.sh;
     in
@@ -85,7 +86,73 @@
         && lib.hasInfix "timeout 1 true resume \"touch '$here'\"" script
         && lib.hasInfix "timeout \"$mark\" \"rm -f '$here'\"" script
         && !(service ? ExecStartPre)
-        && marks service.ExecStopPost
+        && service.KillSignal == "SIGHUP"
+      );
+
+  # Everything that asks whether Joel is away reads the mark, and only
+  # swayidle-away hears the keys that keep it. One that died while the mark was down saw no
+  # key or touch from then on, so until the next one heard a key Joel read
+  # as away at the machine, and for good where none started. So once it
+  # has ended the mark is put up unless it ended cleanly, as a switch's
+  # restart ends it (watcher-ended-test.sh), and another is started
+  # however many have died: after systemd's five starts in ten seconds the
+  # unit would stay failed, the mark up and the screen never locking. The
+  # script is tried by itself below; this holds too that the unit runs it
+  # on the mark once the watcher has ended, and that a watcher which
+  # outlasts its stop is ended within ten seconds, which the script then
+  # takes as one that died.
+  a-watcher-that-died-leaves-someone-marked =
+    let
+      unit = (account graphical).systemd.user.services.swayidle-away;
+    in
+    assert lib.assertMsg (
+      unit.Service.Restart == "always"
+      && (unit.Unit.StartLimitIntervalSec or null) == 0
+      # With no limit on its starts, the pause between them is all that
+      # keeps a watcher that dies as it starts from spinning, and from two
+      # seconds up it keeps a sixth start out of systemd's ten seconds.
+      && lib.isInt (unit.Service.RestartSec or null)
+      && unit.Service.RestartSec >= 2
+    ) "swayidle-away gives up once a few of its watchers have died, or starts them back to back.";
+    assert lib.assertMsg (
+      lib.hasSuffix "-swayidle-away-ended %t/someone-at-the-machine" (
+        toString (unit.Service.ExecStopPost or "")
+      )
+      && lib.isInt (unit.Service.TimeoutStopSec or null)
+      && unit.Service.TimeoutStopSec <= 10
+    ) "swayidle-away doesn't settle the mark once a watcher has ended, or lets one hold its stop.";
+    pkgs.runCommandLocal "a-watcher-that-died-leaves-someone-marked" { } ''
+      ${lib.getExe pkgs.bash} ${./watcher-ended-test.sh} ${./watcher-ended.sh} $PWD/stand-ins
+      touch $out
+    '';
+
+  # A session ended has nobody, so the mark goes with it. swayidle-away
+  # can't take it down as it ends, since a session being stopped still
+  # reads as running while its units stop, and the mark is up for a
+  # session that is over: from Joel's last key, or put up by a watcher
+  # that died in the stop or couldn't reach a compositor gone. So a
+  # unit of the session's own takes the mark down as the session stops,
+  # once swayidle-away has, and a switch leaves that unit be: stopping it
+  # would take the mark from under Joel's hands. The desktop's VM test
+  # ends a session whose watcher is killed as it stops; this holds the
+  # shape that makes the order, on both units: each stops with the
+  # session, and the mark's after the watcher.
+  the-mark-goes-with-the-session =
+    let
+      units = (account graphical).systemd.user.services;
+      unit = units.mark-goes-with-the-session;
+    in
+    holds "the-mark-goes-with-the-session"
+      "the mark that someone is at the machine outlives its session, or a switch takes it down."
+      (
+        lib.elem "graphical-session.target" unit.Unit.PartOf
+        && lib.elem "graphical-session.target" units.swayidle-away.Unit.PartOf
+        && lib.elem "graphical-session.target" unit.Install.WantedBy
+        && lib.elem "swayidle-away.service" unit.Unit.Before
+        && unit.Unit.X-SwitchMethod == "keep-old"
+        && unit.Service.Type == "oneshot"
+        && unit.Service.RemainAfterExit
+        && lib.hasSuffix "/bin/rm -f %t/someone-at-the-machine" (toString unit.Service.ExecStop)
       );
 
   # What happens as Joel steps away asks logind nothing, so no hold of

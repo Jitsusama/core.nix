@@ -19,14 +19,22 @@
 # which only systemd's start condition and the link's queues show
 # together, and by 29 more that day for mycelium's watch telling a change
 # once a second, which the reopen, burst and keeps-up tests wait out, as
-# only a VM's node and shell show it, and repeated lines lowered on 2
+# only a VM's node and shell show it, and by 183 on 5 December for the
+# at-the-machine mark kept right as its watcher is killed, restarted,
+# stopped beside the mark's unit and gone with its session: what systemd
+# does at each, and what swayidle does at the signal that ends it, which
+# only a VM's user manager, compositor and swayidle show together, and
+# repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
 # orphans probe, whose forEarsOnly repeats floor.js's, since a probe can
 # import nothing, then raised by 8 on 4 December for the spawn decider's
 # case taking the node stand-in's tell from Watch.js: its imports and root
 # then open it as they open the hosted reopen's case, and QML shares no
-# import block.
+# import block, then by 18 on 5 December for sense-reader's and
+# changes-github's package.nix: each cuts its source from the modules
+# folder with its tests, in the eight lines every crate cut so opens with,
+# and core has no builder the crates share to say them once.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and the flake gives both
@@ -35,13 +43,13 @@
 # raise here leaves behind.
 {
   held = {
-    duplicated-lines = 10770;
+    duplicated-lines = 10778;
     suppressions = 564;
-    vm-test-lines = 45699;
+    vm-test-lines = 45882;
   };
   setOn = {
-    duplicated-lines = "2026-12-04";
+    duplicated-lines = "2026-12-05";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-04";
+    vm-test-lines = "2026-12-05";
   };
 }

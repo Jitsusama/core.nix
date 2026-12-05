@@ -123,13 +123,11 @@ Provider {
     readonly property var piecesNow: ({})
     function pieceSays(fact) {
         const piece = fact.piece;
-        const acts = list => (list ?? []).map(action => [action.name, action.side ?? "",
-            action.glyph ?? "", action.chord ?? [], action.stays ?? false, action.verb ?? "",
-            action.into ?? ""]);
         return JSON.stringify([provider.same[fact.entry.mark] ?? "", piece.title, piece.value,
             piece.valueItems ?? [], piece.counts ?? null, parted(piece), piece.heldNames ?? null,
             piece.widest ?? null, piece.context ?? "", piece.markGlyph ?? "", Marks.tone(piece),
-            acts(piece.actions), acts(piece.every), typeof piece.rows, typeof piece.drawer,
+            Groups.actsRead(piece.actions), Groups.actsRead(piece.every), typeof piece.rows,
+            typeof piece.drawer,
             piece.drawnBy ?? null]);
     }
 
@@ -229,7 +227,7 @@ Provider {
     }
     // Its opening work run now, while it waits for Now to wake in an open
     // launcher, as the notices' history is given again, which every change
-    // the daemon sends does. A notice come or read before then would be
+    // to what it holds of a notice does. A notice come or read before then would be
     // held still from no opening (latelyNotices), so a row read under the
     // cursor would drop and come back as Now woke.
     function opensIfWaiting() {

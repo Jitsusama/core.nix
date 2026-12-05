@@ -16,6 +16,10 @@
 //! restarted it before it heard. While one runs, its latest line is kept
 //! in another, so a program can tell an update is running, which an ask
 //! over the socket doesn't show in the process list.
+//!
+//! Long because a quarter of it is the tests of how an ask's words are read
+//! and which running update an ask joins, each pinning a private reader
+//! here: split, an ask's words and the tests that read them would sit apart.
 
 use crate::config::Config;
 use crate::follows::Followed;
@@ -45,7 +49,11 @@ pub const AT: &str = "at";
 
 /// The follower's ask: an update like any other, except that once built
 /// its switch waits while someone is at the machine. A person asking
-/// meanwhile joins it and ends the wait.
+/// meanwhile at the same commits joins it and ends the wait. As `follow at
+/// INPUT COMMIT ... system PATH`, it names a system built elsewhere at
+/// those heads, as a person's `update at` does, so only an ask naming the
+/// same system joins it; a plain `update` is refused until it ends, as any
+/// ask at other commits is.
 pub const FOLLOW: &str = "follow";
 
 /// What a person sends to stop an update still fetching or building, one
@@ -235,11 +243,12 @@ fn answer(
         };
         return writeln!(out, "{}", stopped.json());
     }
-    let following = ask.trim() == FOLLOW;
-    let at = if following {
-        Some(Ok(Followed::new()))
-    } else if cut_off(&ask) {
+    let followed = followed_at(ask.trim());
+    let following = followed.is_some();
+    let at = if cut_off(&ask) {
         Some(Err(format!("an ask is at most {ASK_AT_MOST} bytes")))
+    } else if following {
+        followed
     } else {
         asked_at(ask.trim())
     };
@@ -258,7 +267,8 @@ fn answer(
             let refused = Line::Refused {
                 commit: update::last(config),
                 why: format!(
-                    "the only asks are `{ASK}`, `{ASK} {AT} INPUT COMMIT`, `{FOLLOW}`, `{STOP}`, \
+                    "the only asks are `{ASK}`, `{ASK} {AT} INPUT COMMIT`, `{FOLLOW}`, \
+                     `{FOLLOW} {AT} self COMMIT system PATH`, `{STOP}`, \
                      `{STOP_FOR_NEWER}`, `{}`, `{}`, `{} COMMIT` and `{} COMMIT`",
                     held::PAUSE,
                     held::RESUME,
@@ -381,6 +391,26 @@ fn asked_at(ask: &str) -> Option<Result<Followed, String>> {
     match ask.split_whitespace().collect::<Vec<_>>().as_slice() {
         [ASK] => Some(Ok(Followed::new())),
         [ASK, AT, pairs @ ..] => Some(at_pairs(pairs)),
+        _ => None,
+    }
+}
+
+/// The heads the follower's ask names: none for `follow`, each pair's for
+/// `follow at INPUT COMMIT ... system PATH`, as `asked_at` reads them,
+/// which must name a system, since the follower names commits only for
+/// one built elsewhere; nothing when the ask is another.
+fn followed_at(ask: &str) -> Option<Result<Followed, String>> {
+    match ask.split_whitespace().collect::<Vec<_>>().as_slice() {
+        [FOLLOW] => Some(Ok(Followed::new())),
+        [FOLLOW, AT, pairs @ ..] => Some(at_pairs(pairs).and_then(|at| {
+            if at.contains_key(SYSTEM) {
+                Ok(at)
+            } else {
+                Err(format!(
+                    "`{FOLLOW} {AT}` names commits only beside {SYSTEM}, a system built elsewhere"
+                ))
+            }
+        })),
         _ => None,
     }
 }
@@ -673,6 +703,45 @@ mod tests {
     }
 
     #[test]
+    fn the_followers_ask_may_name_a_system_built_elsewhere() {
+        let commit = "a".repeat(40);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        assert_eq!(
+            followed_at("follow"),
+            Some(Ok(Followed::new())),
+            "the follower's plain ask named a commit"
+        );
+        assert_eq!(
+            followed_at(&format!(
+                "follow at self {commit} core {commit} system {system}"
+            )),
+            Some(Ok(Followed::from([
+                ("self".to_owned(), commit.clone()),
+                ("core".to_owned(), commit.clone()),
+                (SYSTEM.to_owned(), system.clone()),
+            ]))),
+            "the follower's ask at heads with a built system wasn't read as it was said"
+        );
+        for ask in [
+            "follow at",
+            &format!("follow at system {system}/bin"),
+            &format!("follow at self {commit}"),
+        ] {
+            assert!(
+                followed_at(ask).is_some_and(|at| at.is_err()),
+                "{ask:?} wasn't refused"
+            );
+        }
+        for ask in ["update", &format!("update at core {commit}"), "followed"] {
+            assert_eq!(
+                followed_at(ask),
+                None,
+                "{ask:?} was taken as the follower's"
+            );
+        }
+    }
+
+    #[test]
     fn an_ask_cut_off_at_the_most_it_may_send_is_told_from_a_whole_one() {
         let commit = "a".repeat(40);
         let four = ["core", "core/mycelium", "core/mycelium/kit", "core/nixpkgs"]
@@ -731,6 +800,21 @@ mod tests {
         assert!(
             joins(&running(at("a")), &Followed::new()).is_err(),
             "a plain ask joined an update at a named commit"
+        );
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let built = Followed::from([
+            ("self".to_owned(), "a".repeat(40)),
+            ("system".to_owned(), system.clone()),
+        ]);
+        assert!(
+            joins(&running(built.clone()), &built).is_ok(),
+            "an ask for a system built elsewhere didn't join one for the same"
+        );
+        let plain = joins(&running(built), &Followed::new())
+            .expect_err("a plain ask joined the follower's ask for a system built elsewhere");
+        assert!(
+            plain.contains(&format!("with system at {system}")),
+            "the refusal didn't name the system running: {plain}"
         );
     }
 

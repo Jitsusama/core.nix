@@ -446,7 +446,22 @@ or launchd, and [`home.nix`][2] the account's.
 - **Freezing.** Once critically full with nothing left to take, the account's guard
   freezes the process that wrote more than half of the last minute's writes,
   at a mebibyte a second or more, with a file open on that disk: it and its
-  descendants move into a scope of their own, which is frozen. Never the guard,
+  descendants move into a scope of their own, which is frozen. A freeze
+  systemd cancels is asked for again, as systemd may cancel one while a
+  writer just moved in settles. A freeze given up on counts as frozen
+  while systemd says the scope is freezing, as one slower than the guard
+  waits for a reply still lands. Otherwise it's thawed, so the writer
+  isn't left stopped with nothing saying so, and a minute on, the writer
+  it left in its scope is frozen there, by its pid and start, a guard
+  restarted meanwhile included. The writer is saved as one a freeze may
+  leave before systemd is asked, unflushed, so a flush behind the
+  runaway's writes doesn't put off the freeze, and a save the full disk
+  refuses doesn't stop it. A guard a switch stops mid-freeze thus
+  leaves the next one a record: a minute on, one its scope calls frozen
+  is taken as frozen, and thawed with room as any other, rather than
+  left stopped with nothing ever thawing it. Any
+  other writer in a scope of the guard's was frozen and thawed, and is left
+  alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk
   is no longer nearly full, or by `disk-guard thaw`, after which it's never frozen
   again.
@@ -531,7 +546,61 @@ or launchd, and [`home.nix`][2] the account's.
   its place, and so does an account's guard whose ask the system's
   guard answers `waiting`. Where the guard can't tell whether anything writes, it says
   so once on its standard error and waits for none. Nearly full and
-  past, room comes first: batches go back to back, writer or none. A
+  past, room comes first: batches go back to back, writer or none, until
+  a pass made nearly full on the store's disk has Nix delete paths the
+  listing sizes under a GiB in all. The listing judges it, by the paths
+  each delete left gone however it ended, failed or refused part way
+  included, not the room the pass measured, which is net of every writer
+  and of all else the pass took. The next delete then rests as one short
+  of nearly full does, at most half an hour, and waits for writers, until
+  a delete takes a GiB; and the guard warns once, as the rest begins,
+  that Nix's garbage frees too little to delete back to back. Only a
+  delete made nearly full starts the rest, since one short of it takes
+  kilobytes as a matter of course; one that took nothing, its batch held
+  or come alive whole, leaves it as it was and only ever lengthens it, as
+  Nix refuses a live path in moments; a pass on another disk says nothing
+  of the store's garbage. The store's disk measured in any other band
+  ends it, between passes too. A path Nix calls alive, and what it refers
+  to, pays nothing in its batch's size until the next listing, as Nix
+  refuses it while it lives, and a GiB of it would otherwise carry small
+  garbage through the rest each time. It's held out of every batch, with
+  what it refers to, for 15 minutes after its first refusal, doubling
+  with each after to four hours, since each costs Nix its look for roots;
+  then it's offered again in one batch after all the others, kept while
+  any of it would be. A delete meeting four of them there gives up, a
+  limit of the guard's own, holds those four longer, and leaves the
+  listing offered. The batch waits from the start of that step to a
+  first hold after its end, so it costs at most four looks for roots
+  each 15 minutes, as when its every path was held. After that, the
+  four are kept out by name, with those of any give-up before, until a
+  try of the batch judges its paths or a listing comes, so the rest,
+  never tried, is reached rather than held behind live ones it was
+  never judged beside, however long the deletes' rest puts the try off.
+  A try judges them when it takes, fails short of a give-up, or is kept
+  because running programs or the system hold all of it, so what is left
+  of the batch that can't go doesn't hold the four out until a listing;
+  one kept for the deletes' rest, a writer of Nix's database, a stale
+  listing or a stop never reached it, and the names stay. With nothing
+  else to offer, they go as their own holds allow. An indirect root
+  whose target went, or a process holding the store ending, sets every
+  hold back to the first 15 minutes from its last refusal, since either
+  may be what kept it alive; the first hold stays a floor, as roots come and
+  go all day. A root re-pointed or removed another way isn't heard, and
+  its paths wait the hold out. The
+  rest follows the last delete that took
+  something, not a refusal after it, and a pass where Nix ran no delete
+  judges nothing. A
+  batch sized at a GiB or more goes whatever the rest, in any pass and
+  for the garbage's own pass to start, whoever asked. Garbage kept for
+  the rest doesn't end a pass reaching for room, which goes on to what
+  else it may take, a GiB batch behind it included; garbage kept for a
+  writer still does. An account's ask whose pass took none of its
+  garbage, keeping some for the rest, is answered `waiting` however the
+  pass ended short of reaching, since the account reads any other answer
+  as its garbage taken; the journal and status keep how it really ended.
+  A rest only for deletes that took too little makes no ask wait: the
+  account goes on to its own files, as this guard's reach does.
+  Critically full, or forecast to be, no delete rests. A
   batch runs at most half an hour over all its Nix runs, and keeps the
   paths it deleted when stopped, as Nix deletes each in turn. It expires
   generations, never the current, running or booted one, the
@@ -734,10 +803,12 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
 | `src/activity.rs`, `locks.rs` | whether something is in use                          |
 | `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |
+| `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
 | `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
+| `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |

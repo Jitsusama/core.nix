@@ -16,6 +16,7 @@
 //! - `served`: every record served by key, and only what moved sent.
 //! - `spacing`: each row's `order`, so a row moving changes few others.
 //! - `session`: a session as the node tells of it, and their order.
+//! - `joels`: what of a session's is truly Joel's, by its want's kind.
 //! - `file`: files another program writes whole, heard as each lands.
 //! - `inputs`: what every source last said, and every record made of it.
 //! - `sources`: each source followed on its own thread, heard in one loop.
@@ -62,6 +63,7 @@ pub mod figures;
 pub mod file;
 pub mod inboxes;
 pub mod inputs;
+pub mod joels;
 pub mod kept_places;
 pub mod landed;
 pub mod network_drawer;

@@ -1,7 +1,9 @@
 //! Nix's garbage, generations and store deduplication as the guard runs
-//! them: when a listing is due, how deletes rest, and the store's floor.
+//! them: when a listing is due, when the garbage's own pass goes, and the
+//! store's floor.
 
 use super::hearing::spoken_for;
+use super::revived::batch_name;
 use super::{GARBAGE, Guard, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -9,7 +11,6 @@ use crate::decide::Decision;
 use crate::dedupe::Deduped;
 use crate::garbage::{BATCH_BYTES, Batch, GC_TIMEOUT, Listing};
 use crate::generations::Boot;
-use crate::host::Deletes;
 use crate::journal::Line;
 use crate::pass::Outcome;
 use crate::plan::{Candidate, Class};
@@ -93,15 +94,6 @@ pub(super) const COLLECT_FIRST_REST: f64 = 120.0;
 
 pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
 
-/// How many times its own length the guard rests after a pass's delete
-/// before another short of nearly full, so deleting takes at most a fifth
-/// of the store's time. Nix ends every delete reading each entry of its
-/// links folder, whatever it deleted: on 21 November a machine's guard
-/// made 97 deletes, one pass's three finishing five to eight minutes
-/// apart, and one freeing 408 bytes nine minutes after the one before.
-/// Past nearly full the batches go back to back, room coming first.
-pub(super) const DELETE_REST: f64 = 4.0;
-
 /// How many times its own length a listing rests after it ends before a
 /// relist brings another on a healthy disk, so listing takes at most a
 /// tenth of the guard's time, kept with the listing so a restart rests
@@ -176,6 +168,8 @@ impl Guard {
                 }
                 self.collect = true;
                 self.stale_listing = false;
+                self.revived.clear();
+                self.alive_gave_up = None;
                 if self.batches(&listing, now).iter().any(|batch| !batch.kept) {
                     self.upkeep_due();
                 }
@@ -204,9 +198,11 @@ impl Guard {
         let Some(watched) = self.watched.get(&device) else {
             return;
         };
-        if (watched.band < Band::NearlyFull && self.deletes_resting(now))
-            || held_off(self.writers_held, watched.band)
-        {
+        let unpaid = self.delete_rest.unpaid();
+        let rested = crate::band::spaces_deletes(watched.band, None, unpaid)
+            && self.delete_rest.resting(now)
+            && !self.pays_through_rest(watched.band, now);
+        if rested || held_off(self.writers_held, watched.band) {
             // Looked at again once the rest is over.
             self.collect = true;
             return;
@@ -250,23 +246,6 @@ impl Guard {
                 .flat_map(|batch| batch.paths)
                 .collect()
         })
-    }
-
-    /// Whether Nix's deletes still rest after the last at `now`.
-    pub(super) fn deletes_resting(&self, now: f64) -> bool {
-        self.deletes_rest.is_some_and(|until| now < until)
-    }
-
-    /// Rests Nix's deletes [`DELETE_REST`] times as long as a pass's last
-    /// took, from when the pass ended, and has the garbage looked at again
-    /// once a pass kept some for that rest or for another writer, as the
-    /// garbage's own rest allows, whatever kind of pass it was.
-    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes) {
-        if let Some(took) = deletes.last {
-            let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
-            self.deletes_rest = Some(ended + DELETE_REST * took);
-        }
-        self.collect |= deletes.again;
     }
 
     /// Rests the garbage's own passes once one left every path it was
@@ -489,12 +468,13 @@ impl Guard {
 
     /// The listing's batches, with the files running programs hold known
     /// only by Nix's hard link to them, which only a walk of a batch's
-    /// paths can place, so it's left for the delete of each.
+    /// paths can place, so it's left for the delete of each; and whether
+    /// the last is the batch of what Nix called alive.
     pub(super) fn batches_and_links(
         &self,
         listing: &Listing,
         now: f64,
-    ) -> (Vec<Batch>, BTreeSet<crate::held::File>) {
+    ) -> (Vec<Batch>, BTreeSet<crate::held::File>, bool) {
         let Some((garbage, _)) = self.store() else {
             return Default::default();
         };
@@ -505,21 +485,35 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        let held = listing.held_back(&roots);
-        let batches = listing.batches(
-            |dead| {
-                !held.contains(dead.path.as_str())
-                    && !self.refused.contains(&dead.path)
-                    && Path::new(&dead.path)
-                        .symlink_metadata()
-                        .is_ok_and(|meta| !written_since(&meta, listing.listed_at))
-            },
-            now,
-            keep,
-            garbage.budget.of(space.total),
-            MOST_PER_BATCH,
-        );
-        (batches, running.links)
+        let offered_with = |met_out: bool| {
+            let mut roots = roots.clone();
+            roots.extend(self.alive_held(now, met_out).into_iter().cloned());
+            let held = listing.held_back(&roots);
+            let mut batches = listing.batches(
+                |dead| {
+                    !held.contains(dead.path.as_str())
+                        && !self.refused.contains(&dead.path)
+                        && Path::new(&dead.path)
+                            .symlink_metadata()
+                            .is_ok_and(|meta| !written_since(&meta, listing.listed_at))
+                },
+                now,
+                keep,
+                garbage.budget.of(space.total),
+                MOST_PER_BATCH,
+            );
+            let alive = self.alive_goes_last(listing, &mut batches);
+            (batches, alive)
+        };
+        let (mut batches, mut alive) = offered_with(true);
+        // What a give-up met stays out only while there's a rest of the
+        // batch to offer without it: with none, as when a root holds what
+        // it never tried, they go as their own holds allow rather than
+        // waiting on a path that can't be offered, for a listing.
+        if !alive && self.alive_met_out(now) {
+            (batches, alive) = offered_with(false);
+        }
+        (batches, running.links, alive)
     }
 
     /// What Nix's garbage offers: the listing's batches in the policy's
@@ -553,13 +547,14 @@ impl Guard {
         if self.stale_listing {
             return vec![self.gc_offer(tick, device)];
         }
-        let (batches, links) = self.batches_and_links(listing, tick.wall);
+        let (batches, links, alive) = self.batches_and_links(listing, tick.wall);
+        let last = batches.len().checked_sub(1).filter(|_| alive);
         batches
             .into_iter()
             .enumerate()
             .map(|(order, batch)| Offer {
                 candidate: candidate(
-                    named(store, &format!("{GARBAGE}-{order}")),
+                    named(store, &batch_name(order, last)),
                     Class::Garbage {
                         kept: batch.kept,
                         order: u16::try_from(order).unwrap_or(u16::MAX),

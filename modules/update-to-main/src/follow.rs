@@ -31,8 +31,12 @@ use crate::tell::Telling;
 use crate::update::NEEDS_HOLD;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{self, Read};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 /// How often the branches are read.
@@ -132,7 +136,7 @@ pub fn stale(asked: &Followed, now: &Followed, latest: Option<&Line>, since: Dur
 
 /// The key main's own head is kept under among the inputs', which no
 /// flake input can be named.
-const MAIN: &str = "";
+pub const MAIN: &str = "";
 
 /// What the machine runs, as the follower last learnt it: the heads, as
 /// its own looks name them, and the system the machine ran then. It holds
@@ -262,8 +266,10 @@ impl Follower {
     /// `heads`. One that changed since the last read was written by an
     /// update someone else asked for, and when it ended done or unchanged
     /// the machine runs what it names, so a refusal there isn't asked
-    /// again each minute. The first read may be from before a rollback,
-    /// which writes no ending, so it's only kept to compare with.
+    /// again each minute, and it went through as the follower's own would,
+    /// so a run of systems not taken starts its hour again. The first read
+    /// may be from before a rollback, which writes no ending, so it's only
+    /// kept to compare with.
     pub fn saw_ended(&mut self, heads: &Followed, ended: &str) {
         if self.ended.as_deref() == Some(ended) {
             return;
@@ -279,6 +285,7 @@ impl Follower {
             ) = serde_json::from_str(ended.trim())
         {
             self.current = self.ran(heads, &commit, &followed);
+            self.telling.went_through();
         }
         self.ended = Some(ended.to_owned());
     }
@@ -602,6 +609,340 @@ fn remote_head(config: &Config, repository: &str, branch: &str) -> Result<String
     }
 }
 
+/// The system built elsewhere at `heads`, as the config's command says
+/// once it has brought it into the store: its last line names its store
+/// path, or nothing while none is built at those heads yet. A command that
+/// fails, or names something other than a store path, says why, so the
+/// follower asks nothing at those heads rather than having them built
+/// here. Each head is given as NAME=COMMIT after the command's own
+/// arguments, as an ask names it (`named`). The follower waits on it, so
+/// a command still running `within` is ended, and whatever it started is
+/// ended once it ends, as `ended` ends them, so nothing it left behind
+/// holds the follower by its streams; each stream is read for at most
+/// `END_GRACE` after that, and only its last `SAID_AT_MOST` bytes or so
+/// are kept.
+pub fn built_elsewhere(
+    said: &[String],
+    heads: &Followed,
+    within: Duration,
+) -> Result<Option<String>, String> {
+    let (program, args) = said
+        .split_first()
+        .ok_or("the command for a system built elsewhere is empty")?;
+    let mut command = Command::new(program);
+    let mut child = asking_nobody(&mut command)
+        .args(args)
+        .args(
+            named(heads)
+                .into_iter()
+                .map(|(name, commit)| format!("{name}={commit}")),
+        )
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .map_err(|e| format!("{program}: {e}"))?;
+    let stdout = kept(child.stdout.take());
+    let stderr = kept(child.stderr.take());
+    let ended = ended_within(&mut child, within).map_err(|e| {
+        format!("{program}: the wait on it failed, so what it started was ended: {e}")
+    })?;
+    let until = Instant::now() + END_GRACE;
+    let (stdout, stderr) = (said_by(stdout, until), said_by(stderr, until));
+    let Some(status) = ended else {
+        return Err(format!(
+            "{program} still ran after {} seconds, so it was ended: {}",
+            within.as_secs(),
+            last_said(&stderr)
+        ));
+    };
+    if !status.success() {
+        return Err(format!("{program} ended {status}: {}", last_said(&stderr)));
+    }
+    match stdout.lines().map(str::trim).rfind(|line| !line.is_empty()) {
+        None => Ok(None),
+        Some(path) if crate::elsewhere::is_store_path(path) => Ok(Some(path.to_owned())),
+        Some(other) => Err(format!("{program} named {other:?}, not a store path")),
+    }
+}
+
+/// The most of each stream a command for a system built elsewhere says
+/// that's kept: its end, where the path and the why are; the rest is read
+/// and dropped, so the command never waits on a full pipe.
+const SAID_AT_MOST: usize = 64 * 1024;
+
+/// The most of a failing command's last line of its error stream the
+/// follower says, as busy's checks keep their last word short: enough
+/// for a why, not a log.
+const WHY_AT_MOST: usize = 200;
+
+/// How long a command for a system built elsewhere, and what it started,
+/// has to end once asked to, and its streams to be read once it has:
+/// long enough to let go of a lock or a connection, short beside a look.
+pub const END_GRACE: Duration = Duration::from_secs(5);
+
+/// How often the follower looks whether a command it waits on has ended.
+const ENDED_EVERY: Duration = Duration::from_millis(100);
+
+/// A stream read on a thread of its own: what it has kept so far, and
+/// word once it has ended, so the follower can stop waiting on a stream
+/// something it never started still holds open.
+struct Kept {
+    said: Arc<Mutex<Vec<u8>>>,
+    ended: mpsc::Receiver<()>,
+}
+
+/// Reads `stream` on a thread of its own, keeping its last
+/// `SAID_AT_MOST` bytes or so.
+fn kept(stream: Option<impl Read + Send + 'static>) -> Option<Kept> {
+    let mut stream = stream?;
+    let said = Arc::new(Mutex::new(Vec::new()));
+    let (ends, ended) = mpsc::channel();
+    let keeping = Arc::clone(&said);
+    thread::spawn(move || {
+        let mut piece = [0; 8192];
+        while let Ok(read) = stream.read(&mut piece) {
+            if read == 0 {
+                break;
+            }
+            let mut kept = keeping.lock().unwrap_or_else(PoisonError::into_inner);
+            kept.extend_from_slice(&piece[..read]);
+            if kept.len() > 2 * SAID_AT_MOST {
+                let over = kept.len() - SAID_AT_MOST;
+                kept.drain(..over);
+            }
+        }
+        let _ = ends.send(());
+    });
+    Some(Kept { said, ended })
+}
+
+/// What a stream `kept` read said, as text: all of it once it ended, or
+/// what it had kept by `until` where something still holds it open.
+fn said_by(reading: Option<Kept>, until: Instant) -> String {
+    let Some(reading) = reading else {
+        return String::new();
+    };
+    let _ = reading
+        .ended
+        .recv_timeout(until.saturating_duration_since(Instant::now()));
+    let said = reading.said.lock().unwrap_or_else(PoisonError::into_inner);
+    String::from_utf8_lossy(&said).into_owned()
+}
+
+/// The last line of `said` that isn't blank, as the follower's journal
+/// carries it: quoted, so nothing in it reads as a line of the
+/// follower's own or moves a terminal reading the log, and cut to its
+/// first `WHY_AT_MOST` bytes.
+fn last_said(said: &str) -> String {
+    let Some(last) = said.lines().map(str::trim).rfind(|line| !line.is_empty()) else {
+        return "it said nothing".to_owned();
+    };
+    let end = (0..=last.len().min(WHY_AT_MOST))
+        .rev()
+        .find(|&at| last.is_char_boundary(at))
+        .unwrap_or(0);
+    format!("{:?}", &last[..end])
+}
+
+/// How `child` ended, or none once it ran `within`; either way what is
+/// left of its group is ended after (`ended`), so nothing it started
+/// runs on or keeps its streams open.
+fn ended_within(child: &mut Child, within: Duration) -> io::Result<Option<ExitStatus>> {
+    let group = libc::pid_t::try_from(child.id()).unwrap_or(libc::pid_t::MAX);
+    let until = Instant::now() + within;
+    // A wait that fails still ends the group, so nothing the command
+    // started outlives the error.
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Ok(Some(status)),
+            Ok(None) if Instant::now() >= until => break Ok(None),
+            Ok(None) => thread::sleep(ENDED_EVERY),
+            Err(error) => break Err(error),
+        }
+    };
+    ended(group, child);
+    status
+}
+
+/// Ends what is left of `group`, the command's own (`process_group(0)`),
+/// whose leader is `child`: asked with SIGTERM first, so a command can let
+/// go of what it holds and a copy stop between paths, then made to with
+/// SIGKILL once `END_GRACE` has passed. A leader that can't be ended even
+/// so is left unreaped rather than waited on for good. A leader already
+/// reaped leaves its number on the group while anything in it lives, so
+/// the number names no other process; with nothing left the first signal
+/// finds no group, and nothing is waited on.
+fn ended(group: libc::pid_t, child: &mut Child) {
+    let signal = |signal| {
+        // SAFETY: kill only sends a signal, to the command's own group.
+        unsafe { libc::kill(-group, signal) == 0 }
+    };
+    if !signal(libc::SIGTERM) {
+        return;
+    }
+    let until = Instant::now() + END_GRACE;
+    while Instant::now() < until {
+        let leader_ended = !matches!(child.try_wait(), Ok(None));
+        if leader_ended && !signal(0) {
+            return;
+        }
+        thread::sleep(ENDED_EVERY);
+    }
+    signal(libc::SIGKILL);
+    let until = Instant::now() + END_GRACE;
+    while matches!(child.try_wait(), Ok(None)) && Instant::now() < until {
+        thread::sleep(ENDED_EVERY);
+    }
+}
+
+/// The line the follower says as it asks, before its stamp: the heads,
+/// each `name@` and its first twelve, as cadence and to-do read the line
+/// by them (main's name is empty), and after them the system built
+/// elsewhere it asks for, if any.
+pub fn asking_at(heads: &Followed, system: Option<&str>) -> String {
+    let mut at: Vec<String> = heads
+        .iter()
+        .map(|(name, commit)| format!("{name}@{}", crate::git::short(commit)))
+        .collect();
+    if let Some(system) = system {
+        at.push(format!("{}@{system}", crate::update::SYSTEM));
+    }
+    format!("asking at {}", at.join(" "))
+}
+
+/// Each head as an ask names it: main as `self`, each followed input by
+/// its own name.
+pub fn named(heads: &Followed) -> Vec<(String, String)> {
+    heads
+        .iter()
+        .map(|(name, commit)| {
+            let name = if name == MAIN {
+                crate::update::OWN
+            } else {
+                name
+            };
+            (name.to_owned(), commit.clone())
+        })
+        .collect()
+}
+
+/// The follower's ask for `system`, built elsewhere at `heads`: main's
+/// commit as `self` and the system, since an ask naming a system names no
+/// other input (its own `built-with` says those); none when main's head
+/// isn't known.
+pub fn with_system(heads: &Followed, system: &str) -> Option<Vec<(String, String)>> {
+    let main = heads.get(MAIN)?;
+    Some(vec![
+        (crate::update::OWN.to_owned(), main.clone()),
+        (crate::update::SYSTEM.to_owned(), system.to_owned()),
+    ])
+}
+
+/// Why a system built elsewhere isn't asked for when main's head isn't
+/// known.
+pub fn no_main() -> String {
+    "main's head isn't known, and a system built elsewhere is asked for at it".to_owned()
+}
+
+/// How long the command for a system built elsewhere may run, as the
+/// follower waits on it: long enough to copy a system in. It is asked to
+/// end first (`END_GRACE`), so a copy cut short is taken up again at the
+/// next look where the command's copy resumes path by path.
+pub const BUILT_ELSEWHERE_WITHIN: Duration = Duration::from_mins(15);
+
+/// How long a system built elsewhere that the daemon refused is held back
+/// at the heads it was refused at, with its command not run again
+/// meanwhile: long enough that a refusal of the system itself (its key,
+/// its machine, its commits) isn't judged again at each look, and shorter
+/// than a busy check's stretch (`crate::busy::A_STRETCH_ENDS_AFTER`) by
+/// the door command's own allowance and a look, so a check that may refuse
+/// only so long still lets the ask through at the stretch's end. The wait
+/// doesn't grow with each refusal, since most refusals (a call, a pause, a
+/// load) lift by themselves and the next ask should follow soon after.
+pub const REFUSED_AGAIN: Duration = Duration::from_mins(5);
+const _: () = assert!(
+    REFUSED_AGAIN.as_secs()
+        + BUILT_ELSEWHERE_WITHIN.as_secs()
+        + END_GRACE.as_secs()
+        + LOOK_EVERY.as_secs()
+        < crate::busy::A_STRETCH_ENDS_AFTER,
+    "a refused system held back past a busy check's stretch would start a new stretch each ask"
+);
+
+/// The system built elsewhere the daemon last refused, held back at the
+/// heads it was asked at until `REFUSED_AGAIN` has passed, and how many
+/// asks running it was refused for the same words, so a refusal that
+/// never lifts is said as one.
+#[derive(Debug, Default)]
+pub struct Refused {
+    held: Option<Held>,
+}
+
+#[derive(Debug)]
+struct Held {
+    heads: Followed,
+    system: String,
+    why: String,
+    when: Instant,
+    times: u32,
+}
+
+impl Refused {
+    /// Why nothing is asked at `heads` at `now`, while the system refused
+    /// at them is held back; the same words for the whole wait, since the
+    /// follower says why it asks nothing once until it changes.
+    pub fn holding(&self, heads: &Followed, now: Instant) -> Option<String> {
+        let held = self.held.as_ref()?;
+        (held.heads == *heads && now.duration_since(held.when) < REFUSED_AGAIN).then(|| {
+            let times = match held.times {
+                1 => String::new(),
+                times => format!(" {times} times running"),
+            };
+            format!(
+                "{} was refused{times} at these heads, so it's asked for again {} minutes \
+                 after: {}",
+                held.system,
+                REFUSED_AGAIN.as_secs() / 60,
+                held.why
+            )
+        })
+    }
+
+    /// Keeps how an ask for `system` at `heads` ended at `now`: a refusal,
+    /// other than for a held change a person may grant, holds it back; an
+    /// ask that never reached the daemon (no `ending`) changes nothing,
+    /// since nothing was judged; any other ending lets it go.
+    pub fn answered(
+        &mut self,
+        heads: &Followed,
+        system: &str,
+        ending: Option<&Line>,
+        now: Instant,
+    ) {
+        match ending {
+            None => {}
+            Some(Line::Refused { why, .. }) if !why.starts_with(NEEDS_HOLD) => {
+                let times = self
+                    .held
+                    .as_ref()
+                    .filter(|held| {
+                        held.heads == *heads && held.system == system && held.why == *why
+                    })
+                    .map_or(1, |held| held.times.saturating_add(1));
+                self.held = Some(Held {
+                    heads: heads.clone(),
+                    system: system.to_owned(),
+                    why: why.clone(),
+                    when: now,
+                    times,
+                });
+            }
+            Some(_) => self.held = None,
+        }
+    }
+}
+
 /// Keeps a command the follower runs from asking anyone for a login. It
 /// runs in the account's session from the moment the account signs in,
 /// before the credential broker that hands out its host's tokens is up,
@@ -739,6 +1080,385 @@ pub(crate) mod tests {
     fn a_hosted_main_is_where_its_folder_last_changed() {
         let hosted = hosted_saying(&format!("echo a warning first; echo {COMMIT}"));
         assert_eq!(folder_head(&hosted, None).as_deref(), Some(COMMIT));
+    }
+
+    /// A command for a system built elsewhere that runs `script`, which
+    /// reads the heads as its arguments.
+    fn built_by(script: &str) -> Vec<String> {
+        ["sh", "-c", script, "built"].map(str::to_owned).to_vec()
+    }
+
+    /// Long enough for any stand-in command but the one that runs too long.
+    const WITHIN: Duration = Duration::from_secs(30);
+
+    #[test]
+    fn a_system_built_elsewhere_is_the_one_its_command_names_at_the_heads() {
+        let other = "b".repeat(40);
+        let heads = Followed::from([
+            (MAIN.to_owned(), COMMIT.to_owned()),
+            ("core".to_owned(), other.clone()),
+        ]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let script = format!(
+            "[ \"$1\" = self={COMMIT} ] && [ \"$2\" = core={other} ] && [ $# = 2 ] || exit 9; \
+             echo copying it in first; echo {system}; echo"
+        );
+        assert_eq!(
+            built_elsewhere(&built_by(&script), &heads, WITHIN),
+            Ok(Some(system)),
+            "the command wasn't given main as self and core by name, or its path wasn't taken"
+        );
+        assert_eq!(
+            built_elsewhere(&built_by("true"), &heads, WITHIN),
+            Ok(None),
+            "a command naming nothing was taken for a system"
+        );
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        assert_eq!(
+            with_system(&heads, &system),
+            Some(vec![
+                ("self".to_owned(), COMMIT.to_owned()),
+                ("system".to_owned(), system.clone()),
+            ]),
+            "the ask for a built system didn't name main as self and the system alone"
+        );
+        let no_main = Followed::from([("core".to_owned(), other)]);
+        assert_eq!(
+            with_system(&no_main, &system),
+            None,
+            "a system was asked for with no main head"
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_that_fails_says_why() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let failed = built_elsewhere(
+            &built_by("echo the door is away >&2; echo >&2; exit 3"),
+            &heads,
+            WITHIN,
+        );
+        assert!(
+            failed
+                .as_ref()
+                .is_err_and(|why| why.ends_with(": \"the door is away\"")),
+            "a failed command didn't say its last words, quoted: {failed:?}"
+        );
+        let forged = built_elsewhere(
+            &built_by(&format!(
+                "printf 'asking at @x core@{COMMIT}\\033[2J%0300d\\n' 0 >&2; exit 1"
+            )),
+            &heads,
+            WITHIN,
+        );
+        assert!(
+            forged.as_ref().is_err_and(|why| why.contains("\\u{1b}")
+                && !why.contains('\u{1b}')
+                && why.len() < WHY_AT_MOST + 100),
+            "a failed command's last words weren't quoted and cut short: {forged:?}"
+        );
+        let wrong = built_elsewhere(&built_by("echo /nix/store/short"), &heads, WITHIN);
+        assert!(
+            wrong
+                .as_ref()
+                .is_err_and(|why| why.contains("not a store path")),
+            "a command naming no store path wasn't refused: {wrong:?}"
+        );
+        assert!(
+            built_elsewhere(&[], &heads, WITHIN).is_err(),
+            "an empty command wasn't refused"
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_is_ended_when_it_runs_too_long() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("still-ran");
+        let began = Instant::now();
+        let ended = built_elsewhere(
+            &built_by(&format!(
+                "sleep 30 & (sleep 1; touch {}) & echo copying >&2; wait",
+                marker.display()
+            )),
+            &heads,
+            Duration::from_millis(500),
+        );
+        assert!(
+            ended
+                .as_ref()
+                .is_err_and(|why| why.contains("still ran") && why.ends_with(": \"copying\"")),
+            "a command running too long wasn't ended, with its last words: {ended:?}"
+        );
+        assert!(
+            began.elapsed() < Duration::from_secs(10),
+            "the follower waited on what the command started, {:?}",
+            began.elapsed()
+        );
+        thread::sleep(Duration::from_secs(2));
+        assert!(
+            !marker.exists(),
+            "what the command started ran on after it was ended"
+        );
+    }
+
+    #[test]
+    fn an_ask_says_its_heads_then_its_system() {
+        let heads = Followed::from([
+            (MAIN.to_owned(), "a".repeat(40)),
+            ("core".to_owned(), "c".repeat(40)),
+        ]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        assert_eq!(
+            (asking_at(&heads, None), asking_at(&heads, Some(&system))),
+            (
+                format!("asking at @{} core@{}", "a".repeat(12), "c".repeat(12)),
+                format!(
+                    "asking at @{} core@{} system@{system}",
+                    "a".repeat(12),
+                    "c".repeat(12)
+                )
+            ),
+            "an ask's line didn't name its heads first and its system after them"
+        );
+    }
+
+    #[test]
+    fn a_command_that_wont_end_by_its_term_is_killed() {
+        // A shell and what it started, both letting SIGTERM go by, as a
+        // copy stuck on a stalled disk may: only SIGKILL ends them, an
+        // END_GRACE after the SIGTERM.
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("still-ran");
+        let within = Duration::from_secs(2);
+        let began = Instant::now();
+        // It says it is ready only once its trap is set, so a SIGTERM that
+        // came before reads as a fixture's fault, not the follower's.
+        let ended = built_elsewhere(
+            &built_by(&format!(
+                "trap '' TERM; (sleep 10; touch {}) & echo ready >&2; sleep 30",
+                marker.display()
+            )),
+            &heads,
+            within,
+        );
+        let took = began.elapsed();
+        assert!(
+            ended
+                .as_ref()
+                .is_err_and(|why| why.contains("still ran") && why.ends_with(": \"ready\"")),
+            "a command that let its SIGTERM go by wasn't ended once ready: {ended:?}"
+        );
+        assert!(
+            took >= within + END_GRACE && took < within + 2 * END_GRACE,
+            "a command that let its SIGTERM go by was ended {took:?} on, not by SIGKILL \
+             {END_GRACE:?} after it"
+        );
+        thread::sleep(Duration::from_secs(11).saturating_sub(began.elapsed()));
+        assert!(
+            !marker.exists(),
+            "what the command started outlived its SIGKILL"
+        );
+    }
+
+    #[test]
+    fn a_failed_wait_still_ends_what_the_command_started() {
+        // The leader reaped behind the Child's back, as a SIGCHLD set to
+        // be ignored would: its wait then fails, and what it started must
+        // be ended all the same.
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("still-ran");
+        let mut child = Command::new("sh")
+            .arg("-c")
+            .arg(format!("(sleep 2; touch {}) & exit 0", marker.display()))
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let leader = libc::pid_t::try_from(child.id()).unwrap();
+        let mut status = 0;
+        // SAFETY: waitpid only reaps this test's own child.
+        assert_eq!(unsafe { libc::waitpid(leader, &raw mut status, 0) }, leader);
+        let began = Instant::now();
+        let ended = ended_within(&mut child, Duration::from_secs(1));
+        assert!(
+            ended.is_err(),
+            "a wait on a reaped leader didn't fail: {ended:?}"
+        );
+        thread::sleep(Duration::from_secs(3).saturating_sub(began.elapsed()));
+        assert!(
+            !marker.exists(),
+            "what the command started outlived a failed wait"
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_is_not_waited_on_through_what_it_left() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let began = Instant::now();
+        assert_eq!(
+            built_elsewhere(
+                &built_by(&format!("sleep 30 & echo {system}")),
+                &heads,
+                WITHIN
+            ),
+            Ok(Some(system)),
+            "a command that left something holding its streams lost its path"
+        );
+        assert!(
+            began.elapsed() < END_GRACE + Duration::from_secs(5),
+            "the follower waited on what the command left behind, {:?}",
+            began.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_stream_says_its_end_and_keeps_only_so_much() {
+        let said = io::repeat(b'x')
+            .take(1 << 20)
+            .chain(&b"\n/nix/store/the-end\n"[..]);
+        let kept = said_by(kept(Some(said)), Instant::now() + WITHIN);
+        assert!(
+            kept.len() <= 2 * SAID_AT_MOST && kept.ends_with("/nix/store/the-end\n"),
+            "a stream kept {} bytes, or lost its end",
+            kept.len()
+        );
+    }
+
+    #[test]
+    fn a_system_refused_at_its_heads_is_held_back_there_a_while() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let other = Followed::from([(MAIN.to_owned(), "b".repeat(40))]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let refused = |why: &str| Line::Refused {
+            commit: None,
+            why: why.to_owned(),
+        };
+        let now = Instant::now();
+        let mut held = Refused::default();
+        held.answered(
+            &heads,
+            &system,
+            Some(&refused("not signed by a trusted key")),
+            now,
+        );
+        assert!(
+            held.holding(&heads, now + Duration::from_secs(60))
+                .is_some_and(
+                    |why| why.contains(&system) && why.ends_with("not signed by a trusted key")
+                ),
+            "a refused system wasn't held back at its heads: {held:?}"
+        );
+        assert_eq!(
+            held.holding(&other, now),
+            None,
+            "a refusal held other heads back"
+        );
+        assert_eq!(
+            held.holding(&heads, now + REFUSED_AGAIN),
+            None,
+            "a refusal held its heads back past its time"
+        );
+        held.answered(&heads, &system, None, now);
+        assert!(
+            held.holding(&heads, now).is_some(),
+            "an ask the daemon never heard let a refusal go"
+        );
+        held.answered(&heads, &system, Some(&Line::Fetching), now);
+        assert_eq!(
+            held.holding(&heads, now),
+            None,
+            "an ending other than a refusal kept it"
+        );
+        let mut never = Refused::default();
+        never.answered(&heads, &system, None, now);
+        assert_eq!(
+            never.holding(&heads, now),
+            None,
+            "an ask the daemon never heard held a system back"
+        );
+        never.answered(
+            &heads,
+            &system,
+            Some(&refused(&format!("{NEEDS_HOLD}: a change"))),
+            now,
+        );
+        assert_eq!(
+            never.holding(&heads, now),
+            None,
+            "a held change a person may grant held the system back"
+        );
+    }
+
+    #[test]
+    fn a_system_refused_for_the_same_words_says_how_often_and_waits_no_longer() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let other = Followed::from([(MAIN.to_owned(), "b".repeat(40))]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let rebuilt = format!("/nix/store/{}-nixos-system-here", "r".repeat(32));
+        let refused = |why: &str| Line::Refused {
+            commit: None,
+            why: why.to_owned(),
+        };
+        let unsigned = refused("not signed by a trusted key");
+        let now = Instant::now();
+        let mut held = Refused::default();
+        for _ in 0..40 {
+            held.answered(&heads, &system, Some(&unsigned), now);
+            held.answered(&heads, &system, None, now);
+        }
+        assert_eq!(
+            held.holding(&heads, now),
+            Some(format!(
+                "{system} was refused 40 times running at these heads, so it's asked for again \
+                 5 minutes after: not signed by a trusted key"
+            )),
+            "a refusal that never lifts didn't say how often it was refused"
+        );
+        assert_eq!(
+            held.holding(&heads, now + REFUSED_AGAIN),
+            None,
+            "a system refused again and again was held back past {REFUSED_AGAIN:?}"
+        );
+        let says_once = |held: &Refused, heads: &Followed| {
+            held.holding(heads, now)
+                .is_some_and(|why| !why.contains("times running"))
+        };
+        held.answered(&heads, &system, Some(&unsigned), now);
+        held.answered(&heads, &rebuilt, Some(&unsigned), now);
+        assert!(
+            says_once(&held, &heads),
+            "another system at the same heads kept the old one's count: {held:?}"
+        );
+        held.answered(&heads, &rebuilt, Some(&refused("a call is on")), now);
+        assert!(
+            says_once(&held, &heads),
+            "other words kept the count of the last: {held:?}"
+        );
+        held.answered(&other, &rebuilt, Some(&refused("a call is on")), now);
+        assert!(
+            says_once(&held, &other),
+            "a refusal at new heads kept the count of the old ones: {held:?}"
+        );
+        held.answered(&other, &rebuilt, Some(&Line::Fetching), now);
+        held.answered(&other, &rebuilt, Some(&refused("a call is on")), now);
+        assert!(
+            says_once(&held, &other),
+            "an ending other than a refusal kept the count: {held:?}"
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_may_say_much_before_its_path() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let script = format!("head -c 1000000 /dev/zero | tr '\\0' 'x'; echo; echo {system}");
+        assert_eq!(
+            built_elsewhere(&built_by(&script), &heads, WITHIN),
+            Ok(Some(system)),
+            "a path said after much else wasn't kept"
+        );
     }
 
     #[test]

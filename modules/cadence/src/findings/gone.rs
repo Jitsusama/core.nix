@@ -19,7 +19,7 @@ pub const QUIET_AT_MOST: i64 = DAY / 2;
 /// How far ahead of now a turn's end may read and still count: five
 /// minutes of clock drift, so a time stamped ahead can't keep a seat at
 /// work until it comes round.
-const AHEAD_AT_MOST: i64 = 5 * 60;
+pub(super) const AHEAD_AT_MOST: i64 = 5 * 60;
 
 /// The owners with no session to answer them, of those `owners` names and
 /// those holding an open finding of the ledger's, found by a unit's name:
@@ -85,10 +85,32 @@ pub fn takes(
     working(address, presences, logged, running, now).is_some_and(|p| p.state != "parked")
 }
 
+/// Whether any session is at work at `now`, which the day asks before
+/// it reads who is on what: an address whose newest presence is at
+/// work, as [`at_work`] reads it, on this machine or mirrored from
+/// another. One a newer presence replaced says nothing, as it says
+/// nothing of its address. A mirrored seat counts, since a machine whose
+/// own sessions rest while the work goes on elsewhere would otherwise
+/// never judge; one whose machine went quiet half a day ago isn't
+/// there, as [`seated`] reads it. So a machine that slept past half a
+/// day is judged once another is at work: its sessions have then been
+/// off what they hold that long, whatever kept them.
+pub fn anyone(
+    presences: &[Presence],
+    logged: &BTreeMap<String, i64>,
+    running: &impl Fn(&Presence) -> bool,
+    now: i64,
+) -> bool {
+    presences
+        .iter()
+        .flat_map(|p| &p.addresses)
+        .any(|address| at_work(address, presences, logged, running, now))
+}
+
 /// Whether the session `p` is the presence of is at work at `now`, as
 /// [`at_work`] reads a newest presence, for a presence already chosen.
 /// One that says it ended isn't, whatever runs under its pid.
-pub fn works(
+fn works(
     p: &Presence,
     logged: &BTreeMap<String, i64>,
     running: &impl Fn(&Presence) -> bool,
@@ -438,7 +460,7 @@ mod tests {
             });
             serde_json::from_value::<Presence>(serde_json::json!({
                 "session": session, "addresses": [address], "state": state,
-                "at": stamp(at), "owner": {"pid": 1, "startedAt": (now - 3600) * 1000},
+                "at": stamp(at), "owner": {"pid": 1},
                 "usage": usage,
             }))
             .expect("a presence is read from its record")
@@ -528,6 +550,68 @@ mod tests {
             "a turn or a log's work passed over, an older or far-ahead presence decided, \
              the half day's edge or a seat's machine was misread, or a parked one took \
              work"
+        );
+    }
+
+    /// Someone is at work by the newest presence of an address, here or
+    /// mirrored from another machine: not by one a newer session
+    /// replaced, nor by a mirrored seat whose machine went quiet.
+    #[test]
+    fn someone_is_at_work_only_by_an_address_s_newest_presence() {
+        let now = 10 * DAY;
+        let stamp = |at: i64| {
+            jiff::Timestamp::from_second(at)
+                .expect("a time in range")
+                .to_string()
+        };
+        // Parked or listening, written at `at`, with a turn ten minutes
+        // ago unless `idle`; on the machine `on`, or this one by none.
+        let seat = |address: &str, state: &str, at: i64, idle: bool, on: Option<&str>| {
+            let usage = if idle {
+                serde_json::Value::Null
+            } else {
+                serde_json::json!({"turns": {"last": {
+                    "at": stamp(now - 600), "duration_ms": 0}}})
+            };
+            let mut made: Presence = serde_json::from_value(serde_json::json!({
+                "session": format!("s-{address}-{at}"), "addresses": [address],
+                "state": state, "at": stamp(at), "owner": {"pid": 1}, "usage": usage,
+            }))
+            .expect("a presence is read from its record");
+            made.machine = on.map(str::to_owned);
+            made
+        };
+        let replaced = [
+            seat("MOVED1", "parked", now - 7200, false, None),
+            seat("MOVED1", "listening", now, true, None),
+        ];
+        let elsewhere = |address: &str, at: i64, idle: bool| {
+            seat(address, "listening", at, idle, Some("elsewhere"))
+        };
+        let moved_away = [
+            seat("AWAY01", "parked", now - 7200, false, Some("here")),
+            elsewhere("AWAY01", now - 60, true),
+        ];
+        let mirrored = [elsewhere("REMOTE", now - 60, false)];
+        let gone_quiet = [elsewhere("REMOTE", now - DAY, false)];
+        let mut own = replaced.to_vec();
+        own.push(seat("WORKS1", "listening", now, false, None));
+        let local = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
+        let running = |p: &Presence| seated(p, "here", now, &local);
+        let logged = BTreeMap::new();
+        let busy = |all: &[Presence]| anyone(all, &logged, &running, now);
+        assert_eq!(
+            [
+                busy(&replaced[..]),
+                busy(&moved_away[..]),
+                busy(&mirrored[..]),
+                busy(&gone_quiet[..]),
+                busy(&own[..]),
+                busy(&own[..0]),
+            ],
+            [false, false, true, false, true, false],
+            "a replaced presence or a seat on a machine gone quiet read as someone at \
+             work, or a newest working one, here or mirrored, didn't"
         );
     }
 

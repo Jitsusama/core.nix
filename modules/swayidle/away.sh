@@ -4,7 +4,9 @@
 # someone at the machine, locks the screen and turns the screens off. A key
 # or touch after a second without one marks someone there again, so the
 # mark comes back at once even when this swayidle has only just started and
-# hasn't yet reached MARK.
+# hasn't yet reached MARK. A swayidle told to end by SIGTERM or SIGINT
+# marks as a key would, once a second has passed without one, so its unit
+# ends it by SIGHUP (home.nix).
 #
 # It runs a swayidle of its own that asks logind nothing, so logind's lock
 # against going idle stops none of these. A swayidle that hears logind

@@ -90,7 +90,12 @@ takes whole runs and each lender `NIX_OFFLOAD_KEEP_ALSO` names, and again
 on each builder lent afresh, which starts with nothing kept: on
 2026-11-05, before it ran, 42 of the lent builder's 105 runs evaluated
 their base first, a median of 444 s, and a replay of that day's heads had it sparing 29 of
-them. A gate whose base no builder keeps yet, `nix-offload there
+them. With `--here` it keeps each head on its own machine instead, for
+one that builds for itself with no builder lent, in one of the four
+turns nix-offload gives its gates there, and keeps nothing on a machine
+that doesn't: on 2026-12-05 the first gate to meet a new main on such a
+machine spent 965 of its 2,142 s evaluating it. A gate whose base no
+builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on
 its own base when that fails. So a change meant to fail, a test's red run,
@@ -154,6 +159,21 @@ them, while they're still there. A failure, any other build whose output is
 wanted back (`--apply`, `--out`, `--print-out-paths`) and anything but a
 check are never kept. `nix-offload passed forget <commit>` has it all built
 again.
+
+A build with `--apply` that runs here, as `run-subtests --there` does where
+no builder is lent, reads a git tree's folder as git tracks it, as `nix build
+FOLDER#x` does. So a flake's folder or a file git doesn't track isn't read:
+`git add` it, or ask for the folder as `path:FOLDER`, whose copy holds all of
+it and whose pass is never kept. A folder asked for with a query of its own
+(`FOLDER?rev=...`) is read as written and keeps no pass either, since it may
+name another commit than the tree's. A run of checks or subtests that keeps no
+pass for either reason is built again each time, so it says why when it passes.
+
+A build here reads the tree's files as they stand when Nix starts, while its
+pass is kept at the commit the run began at. So a tree whose tracked files
+move while it builds here keeps no pass, and the run says so. A pass is kept
+for a tree at its commit: commit what changed or put it back, then run it
+again. A lent builder is sent the commit, whatever the tree does meanwhile.
 
 `--keep-going` lets every check finish when one fails, so the run names all
 the failures rather than the first. Determinate Nix needs it besides: when a
@@ -237,9 +257,57 @@ doesn't hold, and no `needs` there can name it. So a head whose files
 main's list has named more for since takes main in and is gated again,
 as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. When no
+running what it names is enough. `ready` refuses before any of this when
+the merge-net asked isn't the one main builds: the program knows each
+source file it was built from, as git names it, and says which main
+holds otherwise, so a lane landing its own change can't be answered by
+rules main has left; the refusal gives the `nix build` that builds
+main's. And it refuses a head until each VM test `needs` named for it
+has a pass kept at the commit being merged: one kept at an earlier
+commit of the same change ran another tree, and doesn't count. A test
+named to run whole is passed by
+its whole check alone, built at a clean tree with `nix-offload there --here`;
+one named for the subtests that reach the change is passed by that too,
+or by subtests of it sent with `run-subtests --there` and at least one
+word, since a run with none only lists them. Only a `needs` this same
+merge-net answered, at a clean tree against origin's main, keeps names a
+pass is held against: after any other, `ready` says to ask again. A
+pass made on another machine counts once that machine's lines for the
+commit, from nix-offload's record of what passed, are copied into
+`passed-elsewhere/COMMIT` under the net's state folder, since a timing
+test runs alone on a quiet machine. The gate's own run counts the same
+way: a machine that merges reads another's changed-checks run from the
+lines brought there, and `needs`, asked on the machine that merges,
+reads what that run named, so a gate needn't wait its turn on the one
+machine that merges. A brought run counts only when it built this
+system's checks, or names no system. One made at an earlier commit of
+the change is brought under that commit's name, never the head's, and
+speaks for a rebased head as one made here does, where this clone
+holds that commit. A test main's quarantine list names
+whole is said and not held; one it names subtests of is held as any
+other. Built alone it keeps no whole pass while those fail;
+`changed-checks --build` at the clean tree builds it whole, excuses a
+failure in those alone as the net does, and keeps its pass. That run
+builds every VM test the change moved and keeps a pass only when all of
+it passes; one nix-offload replayed onto a main a lent builder keeps is
+kept under the replay's commit, which `ready` doesn't read.
+Neither record is signed: they keep a lane from forgetting a test, not
+from lying about one. When no
 review round read the head, it says so and lets it merge on its green
-gate all the same, the round running beside it. It looks in the rounds
+gate all the same, the round running beside it. A finding marked
+critical holds the head all the same: each critical finding the machine
+that merges keeps for the head's pull request, through every push of it,
+or for a change a round was asked of the head for, stands until
+`review_draft decide` settles it there, mended or answered. The pull
+request is the one the head heads, before the one the tree's branch is.
+The head is held too while which pull request it is can't be learnt, or
+while the findings of a change that counts for it, or what was decided of
+them, can't be read, since each may hide one nobody decided, and the
+refusal names the file to mend; a rounds file that can't be read tells of
+no change, so `ready` says so and it holds nothing. That is
+asked when `ready` is, so a finding filed after a head boarded the train
+doesn't take it off.
+For the round's reading of the head, it looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
 from other machines into `review/runs-from` beside them, where a range
 counts only when its base was given as a commit. Only when no round read

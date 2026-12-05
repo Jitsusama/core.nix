@@ -391,3 +391,68 @@ fn a_tail_of_only_waiting_pieces_keeps_the_last_lines() {
         Some("/nix/store/piece7")
     );
 }
+
+/// A shell that says one line and then waits, saying nothing more, as a
+/// git wrapper waits on the git it runs.
+fn saying_then_waiting() -> Command {
+    let mut sh = Command::new(std::env::var_os("BASH").unwrap_or_else(|| "sh".into()));
+    sh.args(["-c", "echo first; sleep 30"]);
+    sh
+}
+
+#[test]
+fn a_read_that_has_heard_enough_ends_its_command_at_once() {
+    let started = Instant::now();
+    let (first, status) = reading(saying_then_waiting(), "reading", |said| {
+        let mut first = String::new();
+        BufReader::new(said).read_line(&mut first).unwrap();
+        (first, Hearing::Enough)
+    })
+    .unwrap();
+    ended();
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "it waited for the command to end"
+    );
+    assert_eq!(first, "first\n", "the read wasn't given the command's line");
+    assert!(!status.success(), "the command wasn't ended: {status}");
+}
+
+#[test]
+fn a_stop_ends_a_command_read_to_its_end() {
+    let (begun, has_begun) = std::sync::mpsc::channel();
+    let reader = thread::spawn(move || {
+        let started = Instant::now();
+        let outcome = reading(saying_then_waiting(), "walking", move |said| {
+            let mut said = BufReader::new(said);
+            let mut line = String::new();
+            said.read_line(&mut line).unwrap();
+            begun.send(()).unwrap();
+            said.read_to_string(&mut line).unwrap();
+            ((), Hearing::All)
+        });
+        ended();
+        (
+            outcome
+                .map(|((), status)| status)
+                .map_err(|failed| failed.why),
+            started.elapsed(),
+        )
+    });
+    has_begun.recv().unwrap();
+    assert_eq!(
+        stop(reader.thread().id(), Granted::Ends),
+        Some(1),
+        "the stop found no command of the update's to end"
+    );
+    let (outcome, took) = reader.join().unwrap();
+    assert_eq!(
+        outcome,
+        Err("walking: the update was stopped".to_owned()),
+        "a stopped command didn't end the read as stopped"
+    );
+    assert!(
+        took < Duration::from_secs(10),
+        "the stop didn't end the command"
+    );
+}

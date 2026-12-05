@@ -193,7 +193,8 @@ impl Store {
                      done\n\
                    fi\n\
                    echo \"delete $*\" >> {log}\n\
-                   for p in \"$@\"; do [ -e \"$p/alive\" ] || [ -e \"$p/held\" ] || continue\n\
+                   for p in \"$@\"; do\n\
+                     [ -e \"$p/alive\" ] || [ -e \"$p.alive\" ] || [ -e \"$p/held\" ] || continue\n\
                      echo \"error: Cannot delete path '$p' since it is still alive.\" >&2; exit 1\n\
                    done\n\
                    for p in \"$@\"; do\n\
@@ -2032,6 +2033,438 @@ fn short_of_nearly_full_a_pass_deletes_once_then_rests_four_times_as_long() {
     step_later_until(&store, &mut guard, 4.0 * pass + 3.0, &CALM, |_, _| {
         !newer.exists()
     });
+}
+
+// On 4 December a laptop's system guard, 95% full, ran 31 passes in two
+// hours, each deleting what a process had just let go and reading Nix's
+// whole links folder for it, 90 to 500 s apiece: 17 freed nothing and one
+// a GiB, as the disk filled about as fast as they freed.
+#[test]
+fn nearly_full_a_delete_that_takes_too_little_rests_the_next_four_times_as_long() {
+    let store = Store::new();
+    let held = store.dead("aaa-held.drv", 10.0 * DAY, 4096);
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", held.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(held.exists(), "a temporary root holds it");
+    // The process ends, which would bring a delete of what it held at once
+    // nearly full; but the delete before took 4 KiB by the listing in its
+    // two seconds and more, so the next waits eight from its end, and six
+    // on is within that. The listing judges it, not the room measured on
+    // the builder's own disk, which other work moves.
+    fs::remove_file(&root).unwrap();
+    step_later(&mut guard, 6.0, &CALM);
+    assert!(
+        held.exists(),
+        "deleted again within its rest nearly full: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), 1, "{:?}", store.log());
+    let pass = store
+        .passes()
+        .iter()
+        .filter_map(|pass| pass["seconds"].as_f64())
+        .fold(0.0, f64::max);
+    step_later_until(&store, &mut guard, 4.0 * pass + 3.0, &CALM, |_, _| {
+        !held.exists()
+    });
+}
+
+#[test]
+fn nearly_full_an_ask_goes_on_past_garbage_a_rest_for_little_keeps() {
+    // Answered waiting, the account's guard took none of its own files for
+    // as long as the rest ran, up to half an hour, on the disk that needed
+    // them: its garbage frees so little that what else it holds is what
+    // the disk needs, as the system guard's own reach goes on to.
+    let store = Store::new();
+    let held = store.dead("aaa-held.drv", 10.0 * DAY, 4096);
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", held.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    fs::remove_file(&root).unwrap();
+    let asking = store.spoken_for(&mut guard, Duration::ZERO);
+    let (mut ours, theirs) = UnixStream::pair().unwrap();
+    asking
+        .send((
+            store.root.join("store"),
+            Band::NearlyFull,
+            Responder::new(theirs),
+        ))
+        .unwrap();
+    guard.step(&in_rest(&store), &CALM).unwrap();
+    assert!(
+        held.exists(),
+        "deleted within its rest for an ask: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), 1, "{:?}", store.log());
+    let mut reply = String::new();
+    ours.read_to_string(&mut reply).unwrap();
+    // Answered as a pass's end, not refused, and an end neither waiting
+    // nor failed.
+    let ended = reply.contains("\"collected\"") && !reply.contains("failed");
+    assert!(ended, "the ask didn't go on: {reply}");
+    assert!(
+        !reply.contains(disk_guard::pass::WAITING),
+        "an ask was held at a rest for little: {reply}"
+    );
+    let passes = store.passes();
+    let ended = passes.last().map(|pass| pass["end"].clone());
+    assert_ne!(ended, Some(serde_json::json!("waiting")), "{passes:?}");
+}
+
+/// A moment a second after the last pass ended, by the journal, inside
+/// the rest of at least eight seconds its two-second delete began, however
+/// long the builder took to come back to the case.
+fn in_rest(store: &Store) -> Tick {
+    let passes = store.passes();
+    let last = passes.last().expect("no pass ran");
+    let ended = last["at"].as_f64().unwrap() + last["seconds"].as_f64().unwrap();
+    Tick {
+        wall: ended + 1.0,
+        ..tick()
+    }
+}
+
+/// Steps `guard` at [`in_rest`] long enough for any pass it starts to end.
+fn step_in_rest(store: &Store, guard: &mut Guard) {
+    let at = in_rest(store);
+    for _ in 0..10 {
+        guard.step(&at, &CALM).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
+fn nearly_full_a_path_come_alive_pays_nothing_beside_small_garbage() {
+    // A path of a GiB that came alive since the listing sized its batch
+    // past every rest for little, so small garbage went back to back beside
+    // it as on 4 December.
+    let store = Store::new();
+    let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
+    fs::write(alive.join("alive"), "").unwrap();
+    fs::write(store.root.join("listing-stale"), "").unwrap();
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let held = store.dead("ccc-held.drv", 10.0 * DAY, 4096);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", held.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(alive.exists(), "Nix deleted a live path");
+    let before = deletes(&store);
+    // The delete took 4 KiB by the listing, not the GiB that came alive,
+    // so the next rests; and the live path's batch, sized by it, would
+    // take the small garbage with it whatever the rest.
+    fs::remove_file(&root).unwrap();
+    step_in_rest(&store, &mut guard);
+    assert!(
+        held.exists(),
+        "deleted within a rest beside a path come alive: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), before, "{:?}", store.log());
+}
+
+#[test]
+fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
+    // Held out of every batch until a listing, it and all it refers to
+    // waited on one an hour off, or failing, on a disk that needed them;
+    // offered every pass, each refusal cost Nix its look for roots. It's
+    // marked alive beside it, since a store path that dies isn't written.
+    let store = Store::new();
+    let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
+    let mark = alive.with_extension("alive");
+    fs::write(&mark, "").unwrap();
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(alive.exists(), "Nix deleted a live path");
+    let refused = deletes(&store);
+    fs::remove_file(store.root.join("delete-slow")).unwrap();
+    // An account's ask offers the store's garbage at once, as any pass
+    // does: past the rest after the last delete, four times its longest,
+    // but within the hold, which a loaded builder's slow delete can pass.
+    let passes = store.passes();
+    let took = passes.last().unwrap()["seconds"].as_f64().unwrap();
+    // Past the rest, four times the delete, by the pass's length again,
+    // as the step's lead-in before it may push the rest past the journal's.
+    let rested = 5.0 * took + 2.0;
+    if 1.0 + rested < 900.0 {
+        let kept_before = rests(&store);
+        let (_ours, theirs) = UnixStream::pair().unwrap();
+        ask_after(&store, &mut guard, (theirs, rested), || false);
+        assert_eq!(deletes(&store), refused, "offered again: {:?}", store.log());
+        let held = rests(&store) == kept_before;
+        let kept = kept_for(&store);
+        assert!(held, "kept for the rest, not the hold: {kept:?}");
+    } else {
+        eprintln!("the first pass ran {took} s, past the hold: it went unchecked");
+    }
+    fs::remove_file(&mark).unwrap();
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    let past = disk_guard::band::UNPAID_LONGEST_REST;
+    ask_after(&store, &mut guard, (theirs, past), || !alive.exists());
+    assert!(
+        !alive.exists(),
+        "a path come alive and dead again stayed: {:?}",
+        store.log()
+    );
+    assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
+}
+
+/// The deletes the store's log names from its line `from` on.
+fn offered(store: &Store, from: usize) -> Vec<String> {
+    let log = store.log().into_iter().skip(from);
+    log.filter(|line| line.starts_with("delete")).collect()
+}
+
+/// What a guard nearly full did once its batch of five live paths, past
+/// their first hold, gave up at the fourth Nix named.
+struct GaveUpAtTheFourth {
+    guard: Guard,
+    /// The delete of a path Nix says it took that stays, offered each pass.
+    lingers: String,
+    /// The fourth path Nix named, and the one it never tried.
+    fourth: String,
+    untried: PathBuf,
+}
+
+/// Back in their own batches, at the head of the order, four of them
+/// gave a batch up as stale, and a stale batch withdrew the listing. The
+/// delete gives up at the fourth Nix names, so the fifth is never tried.
+fn gave_up_at_the_fourth(store: &Store) -> GaveUpAtTheFourth {
+    let alive = ["aaa", "bbb", "ccc", "ddd", "fff"].map(|name| {
+        let path = store.dead(&format!("{name}-alive"), 10.0 * DAY, 3 << 30);
+        fs::write(path.with_extension("alive"), "").unwrap();
+        path
+    });
+    let lingering = store.dead("eee-lingers", 10.0 * DAY, 4096);
+    fs::write(lingering.join("lingers"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    let lingers = format!("delete {}", lingering.display());
+    // Batches of fewer than four, each meeting fewer than a delete gives
+    // up at.
+    store.step_until(&mut guard, |store| {
+        offered(store, 0).contains(&lingers) && !store.passes().is_empty()
+    });
+    let lived = alive.iter().all(|path| path.exists());
+    assert!(lived, "Nix deleted a live path");
+    // Past the first hold, all within the hour a pressed disk lists in.
+    let before = store.log().len();
+    let five = || offered(store, before).len() >= 5;
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(store, &mut guard, (theirs, 1000.0), five);
+    let after_hold = offered(store, before);
+    assert_eq!(after_hold.len(), 5, "not offered past the first hold");
+    let first = after_hold.first();
+    assert_eq!(first, Some(&lingers), "not offered first: {after_hold:?}");
+    // Nix names the first path of each call, so the last call's first is
+    // the fourth named and its last the one never tried, in whatever order
+    // the batch holds them.
+    let gave_up_at = after_hold.last().expect("no delete").split(' ').skip(1);
+    let gave_up_at: Vec<&str> = gave_up_at.collect();
+    let [fourth, untried] = gave_up_at[..] else {
+        panic!("not given up at the fourth: {after_hold:?}");
+    };
+    GaveUpAtTheFourth {
+        guard,
+        lingers,
+        fourth: fourth.to_owned(),
+        untried: PathBuf::from(untried),
+    }
+}
+
+#[test]
+fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
+    // The fifth, never tried, isn't held with the four as though Nix had
+    // refused it: dead since, it goes a first hold on without them, not
+    // twice that, and however long a rest puts the try off, the four stay
+    // out by name once their own holds end, rather than rejoining it.
+    let store = Store::new();
+    let GaveUpAtTheFourth {
+        mut guard,
+        lingers,
+        fourth,
+        untried,
+    } = gave_up_at_the_fourth(&store);
+    fs::remove_file(untried.with_extension("alive")).unwrap();
+    let untried_goes = format!("delete {}", untried.display());
+    // Within a first hold of the give-up none of them is offered, so the
+    // batch costs four looks for roots a hold at most.
+    let before = store.log().len();
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 5.0), || false);
+    let within = offered(&store, before);
+    let rested = !within.contains(&untried_goes);
+    assert!(rested, "offered within: {within:?}");
+    // Past their own holds too, twice the first from the give-up, only
+    // their names keep the four out, and the fifth, never tried, goes
+    // without them; with them, the delete would give up again.
+    let before = store.log().len();
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 1900.0), || !untried.exists());
+    let goes = [lingers, untried_goes];
+    assert_eq!(offered(&store, before), goes, "{:?}", store.log());
+    assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
+    let before = store.log().len();
+    let five = || offered(&store, before).len() >= 5;
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 60.0), five);
+    let again = offered(&store, before);
+    let all = again.len() == 5;
+    assert!(all, "not offered once a try ended: {again:?}");
+    // The batch of them met all four again, the last call naming the fourth.
+    let last = format!("delete {fourth}");
+    assert_eq!(again.last(), Some(&last), "{again:?}");
+    assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
+}
+
+#[test]
+fn nearly_full_the_four_a_give_up_met_go_by_their_holds_with_nothing_else_to_offer() {
+    // A root holds the path the give-up never tried, so the batch has no
+    // rest to offer without the four: they go when their own holds end,
+    // twice the first, rather than waiting on it, or on a listing.
+    let store = Store::new();
+    let GaveUpAtTheFourth {
+        mut guard,
+        lingers,
+        fourth,
+        untried,
+    } = gave_up_at_the_fourth(&store);
+    let root = store.root.join("temproots/4243");
+    fs::write(&root, format!("{}\0", untried.display())).unwrap();
+    let before = store.log().len();
+    let five = || offered(&store, before).len() >= 5;
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 1900.0), five);
+    let again = offered(&store, before);
+    assert_eq!(again.len(), 5, "the four not offered: {:?}", store.log());
+    let first = again.first();
+    assert_eq!(first, Some(&lingers), "not offered first: {again:?}");
+    let last = format!("delete {fourth}");
+    let gave_up = again.last();
+    assert_eq!(gave_up, Some(&last), "not given up at four: {again:?}");
+    let rooted = untried.display().to_string();
+    let held = !again.iter().any(|line| line.contains(&rooted));
+    assert!(held, "offered what a root holds: {again:?}");
+    assert!(untried.exists(), "a root's path went");
+    assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
+}
+
+/// How many times the journal says garbage was kept for the deletes' rest.
+fn rests(store: &Store) -> usize {
+    let resting = |why: &String| why.starts_with("Nix's deletes rest");
+    kept_for(store).iter().filter(|why| resting(why)).count()
+}
+
+#[test]
+fn nearly_full_a_root_leaving_sets_a_live_paths_hold_back_to_the_first() {
+    // A root leaving may be what lets a path Nix called alive die, and
+    // while the listing fails nothing else offers it before a hold grown
+    // to hours runs out; roots come and go all day, so the first hold
+    // stays a floor, and the path stays in the batch that pays nothing.
+    let store = Store::new();
+    let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
+    let mark = alive.with_extension("alive");
+    fs::write(&mark, "").unwrap();
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let result = store.root.join("result");
+    fs::write(&result, "").unwrap();
+    fs::create_dir_all(store.root.join("gcroots/auto")).unwrap();
+    std::os::unix::fs::symlink(&result, store.root.join("gcroots/auto/1")).unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    let path = alive.to_str().unwrap();
+    let refusals = |store: &Store| {
+        let named = |line: &&String| line.starts_with("delete") && line.contains(path);
+        store.log().iter().filter(named).count()
+    };
+    assert_eq!(refusals(&store), 1, "not refused: {:?}", store.log());
+    let mut ask = |after: f64, done: &dyn Fn() -> bool| {
+        let (_ours, theirs) = UnixStream::pair().unwrap();
+        ask_after(&store, &mut guard, (theirs, after), done);
+    };
+    // Refused again past its first hold, it's held twice as long.
+    ask(1000.0, &|| refusals(&store) == 2);
+    let log = store.log();
+    assert_eq!(refusals(&store), 2, "not offered past the hold: {log:?}");
+    // The listing a root's leaving brings waits, as a failing one would.
+    fs::write(store.root.join("listing-slow"), "").unwrap();
+    fs::remove_file(&result).unwrap();
+    ask(1000.0, &|| refusals(&store) == 3);
+    let log = store.log();
+    assert_eq!(refusals(&store), 3, "held past the first hold: {log:?}");
+    // Refused again, its hold grows again: it was held, not forgotten.
+    fs::remove_file(&mark).unwrap();
+    ask(1000.0, &|| false);
+    let log = store.log();
+    assert!(alive.exists(), "offered within its second hold: {log:?}");
+    ask(900.0, &|| !alive.exists());
+    let log = store.log();
+    fs::remove_file(store.root.join("listing-slow")).unwrap();
+    let gone = !alive.exists();
+    assert!(gone, "a path come alive and dead again stayed: {log:?}");
+}
+
+/// Asks `guard` for the store's garbage nearly full, answering `theirs`,
+/// and steps it `after` seconds past the last pass's end until `done`, or
+/// for three seconds, long enough for any pass it starts to end.
+fn ask_after(
+    store: &Store,
+    guard: &mut Guard,
+    (theirs, after): (UnixStream, f64),
+    done: impl Fn() -> bool,
+) {
+    let asking = store.spoken_for(guard, Duration::ZERO);
+    let responder = Responder::new(theirs);
+    let ask = (store.root.join("store"), Band::NearlyFull, responder);
+    asking.send(ask).unwrap();
+    let at = Tick {
+        wall: in_rest(store).wall + after,
+        ..tick()
+    };
+    for _ in 0..100 {
+        guard.step(&at, &CALM).unwrap();
+        if done() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
+fn nearly_full_garbage_of_a_gib_starts_the_garbages_own_pass_through_a_rest_for_little() {
+    // A switch can let tens of GiB go while a rest after a delete of
+    // kilobytes runs, and that isn't the little the rest is for.
+    let store = Store::new();
+    let free = store.dead("aaa-free", 10.0 * DAY, 4096);
+    let large = store.dead("bbb-large", 10.0 * DAY, 1 << 30);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", large.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(large.exists(), "a temporary root holds it");
+    let before = deletes(&store);
+    fs::remove_file(&root).unwrap();
+    step_in_rest(&store, &mut guard);
+    assert!(
+        !large.exists(),
+        "a GiB waited out a rest for little: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), before + 1, "{:?}", store.log());
+    let passes = store.passes();
+    let why = passes.last().map(|pass| pass["why"].clone());
+    assert_eq!(why, Some(serde_json::json!("garbage")), "{passes:?}");
 }
 
 #[test]

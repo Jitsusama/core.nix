@@ -9,8 +9,9 @@
 //! from what it ran. No sudoers rule is needed, and the one
 //! ask that takes a path to switch to takes only a system Nix verifies is
 //! signed by a public key the module names in `trustedBuilders`, none
-//! unless it names one, so a machine whose person would feel its own
-//! build can switch to one its builder made.
+//! unless it names one, and that says it is this machine's and built from
+//! a commit of main descended from what it ran, so a machine whose person
+//! would feel its own build can switch to one its builder made.
 //!
 //! - `config`: what the module tells it.
 //! - `serve`: the socket, and asks joining the update that's running.

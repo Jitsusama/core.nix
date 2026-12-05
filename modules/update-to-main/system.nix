@@ -545,7 +545,10 @@ in
         only a person's ask gets past, never for being busy, and for a
         pause once it's a day old, or at once when the file keeping what's
         held can't be read, then again each week it stands and afresh
-        after an update goes through. Why is given after its own
+        after an update goes through; and once, when for an hour every
+        system built elsewhere was refused for itself and none was taken,
+        a notice opening "this machine has taken no system built elsewhere
+        for". Why is given after its own
         arguments. NixOS sends a desktop notice, a Mac its own; none to
         only log it.
       '';
@@ -560,15 +563,44 @@ in
         Public keys, as Nix writes them (name:base64), a verified
         signature by one of which on a system built elsewhere lets
         `update-to-main ask --at self=COMMIT --at system=PATH` switch to
-        it without fetching, evaluating or building anything here. That
+        it without evaluating or building anything here. That
         the system is this machine's main is the key holder's word, so
         name only a key made for this door and this one machine, that
         signs nothing but systems its holder built from this machine's
         main: never a builder daemon's key, which signs every path it
         builds for anyone who asks, nor one the machine takes paths by.
         Only the system's own path is verified against these keys; what
-        it refers to is trusted as the store trusts it. None to build
-        every system here.
+        it refers to is trusted as the store trusts it. The system must
+        also name this machine in its etc/hostname and, in files
+        built-from and built-with at its top, the commits of main and of
+        the followed inputs it was built from, newer than what the
+        machine runs (docs/machines.md). None to build every system here.
+      '';
+    };
+    builtElsewhere = mkOption {
+      type = types.nullOr (types.nonEmptyListOf types.str);
+      default = null;
+      example = [
+        "/run/current-system/sw/bin/door-build"
+        "--door"
+        "door-room"
+      ];
+      description = ''
+        The command the follower runs, as its account, at heads it would
+        ask at, each given as NAME=COMMIT after its own arguments (main as
+        `self`). It brings into the store a system built elsewhere at those
+        heads and signed by one of `trustedBuilders`, and prints its store
+        path, or prints nothing while none is built there yet. Set, the
+        follower asks only for a system the command names and never has one
+        built here; a command that fails asks nothing at those heads, and
+        says why. The follower waits on it, so after fifteen minutes it is
+        sent SIGTERM, then SIGKILL five seconds on, with all it started;
+        what it leaves running once it ends is ended the same way. So the
+        command must be safe to end at any moment, and a copy cut short is
+        taken up at the next look only where it resumes path by path. A
+        system the daemon refuses is held back at those heads for five
+        minutes, with the command not run meanwhile. None to have the
+        follower's asks built as any other.
       '';
     };
     health = mkOption {
@@ -656,6 +688,10 @@ in
       {
         assertion = cfg.follower == null || lib.elem cfg.follower cfg.askers;
         message = "jitsusama.update-to-main.follower has to be one of its askers.";
+      }
+      {
+        assertion = cfg.builtElsewhere == null || (cfg.follower != null && cfg.trustedBuilders != [ ]);
+        message = "jitsusama.update-to-main.builtElsewhere is the follower's, and its systems need a trustedBuilders key.";
       }
       {
         assertion = cfg.hosted == null || (cfg.signers.ssh == [ ] && cfg.signers.openpgp == [ ]);
@@ -797,6 +833,9 @@ in
           # Only when named, so a binary from before it never meets it.
           // lib.optionalAttrs (cfg.trustedBuilders != [ ]) {
             trusted_builders = cfg.trustedBuilders;
+          }
+          // lib.optionalAttrs (cfg.builtElsewhere != null) {
+            built_elsewhere = cfg.builtElsewhere;
           }
           // removeAttrs cfg.system [
             "tools"

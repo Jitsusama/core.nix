@@ -34,6 +34,13 @@ use std::fs;
 /// stop until a person acts.
 pub const NEEDS_HOLD: &str = "switching would change";
 
+/// How a refusal of a system built elsewhere for the system or the ask
+/// itself opens (its key, its machine, its commits, what the ask names),
+/// rather than for being busy, a pause, a hold or a held change: no call
+/// or pause ending lifts it, so the follower tells it once the machine has
+/// taken none for an hour (`crate::tell::NOT_TAKEN_TOLD_AFTER`).
+pub const NOT_TAKEN: &str = "the system built elsewhere isn't taken: ";
+
 /// Why the machine boots what it booted before while a boot check runs,
 /// kept first so a daemon cut off before the check ends still says it.
 const UNCHECKED: &str = "the boot check didn't end, so the machine boots what it booted before";
@@ -263,7 +270,7 @@ fn run(
         return refused;
     }
     if let Some(why) = held::stops(config, &head, &followed, &mut copies) {
-        return Line::Refused { commit: last, why };
+        return refused_unless_stopped(last, why);
     }
 
     tell(&Line::Building {
@@ -307,7 +314,7 @@ fn run(
         .or_else(|| paused(config, following))
         .or_else(|| held::stops(config, &head, &followed, &mut copies))
     {
-        return Line::Refused { commit: last, why };
+        return refused_unless_stopped(last, why);
     }
 
     tell(&Line::Switching {
@@ -350,18 +357,24 @@ pub const SYSTEM: &str = "system";
 /// signed by a public key `trusted_builders` names, as Nix verifies; that
 /// it is main's build is the key holder's word (`crate::elsewhere`).
 ///
-/// Nothing the ask names is trusted beyond that. Main isn't fetched, so a
-/// hold on a commit can't be judged and refuses the ask while it stands;
-/// a system whose boot is checked is refused too, since its check reads
-/// main's flake; a generation of the profile the machine ran before is
-/// refused, since a signature doesn't age; no input is taken beside
-/// `self`; and what the machine last switched to and follows, the floor
-/// every later update is judged against, stays as it was, so the next
-/// update from main judges main from there. The pause and the busy
-/// checks apply as to a build. A system whose switch holds a change is
-/// refused rather than kept waiting, since a wait would be switched to by
-/// a later grant with nothing judged again; asking again with the grant
-/// costs nothing, as nothing was built.
+/// A signature doesn't age, and a key that signs each commit's system has
+/// signed every older one, so the system must also say, in its own files,
+/// that it is this machine's, which commit of main it was built from and
+/// which commits of the followed inputs it was built with
+/// (`elsewhere::says`). Those are judged as an ask pinning them is, on
+/// main, signed where main is trusted by signature and descending from
+/// what the machine last ran, and newer in one at least; once it
+/// switches they're what it runs, so the next update judges main from
+/// there and finds it running. Everything that reads only this machine's
+/// files refuses first, so a refused ask reaches no network.
+///
+/// Main isn't built, so a hold on a commit refuses the ask while it
+/// stands; a system whose boot is checked is refused too, since its
+/// check reads main's flake; and no input is taken beside `self`. The
+/// pause and the busy checks apply as to a build. A system whose switch
+/// holds a change is refused rather than kept waiting, since a wait would
+/// be switched to by a later grant with nothing judged again; asking
+/// again with the grant costs nothing, as nothing was built.
 fn switch_built(
     config: &Config,
     granted: bool,
@@ -377,68 +390,64 @@ fn switch_built(
     {
         return Line::Refused { commit: last, why };
     }
+    // Every refusal below but a hold's, a held change's and one of a system
+    // no newer than what runs is of the system or the ask itself, and opens
+    // so (`NOT_TAKEN`); `judge_built` marks its own.
+    let not_taken = |why: String| Line::Refused {
+        commit: last.clone(),
+        why: format!("{NOT_TAKEN}{why}"),
+    };
     let (Some(system), Some(own)) = (at.get(SYSTEM), at.get(OWN)) else {
-        let why = format!(
+        return not_taken(format!(
             "an ask naming a {SYSTEM} names main's own commit it was built at too, as {OWN}"
-        );
-        return Line::Refused { commit: last, why };
+        ));
     };
     if let Some(name) = at.keys().find(|name| *name != SYSTEM && *name != OWN) {
-        let why = format!(
+        return not_taken(format!(
             "an ask naming a {SYSTEM} names no other input, as {name}: what a system built \
              elsewhere was built with isn't judged, so nothing else is taken from the ask"
-        );
-        return Line::Refused { commit: last, why };
+        ));
     }
     let system = std::path::Path::new(system);
     let Some(floor) = last.clone() else {
-        let why = format!(
+        return not_taken(format!(
             "this machine hasn't switched to main here yet, so a {SYSTEM} built elsewhere \
              has no commit to be judged from; ask without one"
-        );
-        return Line::Refused { commit: last, why };
+        ));
     };
     if let Err(failure) = elsewhere::built_by_a_trusted_builder(config, system) {
-        return Line::Refused {
-            commit: last,
-            why: failure.why,
-        };
+        return not_taken(failure.why);
     }
-    match elsewhere::ran_before(&config.profile, system) {
-        Ok(None) => {}
-        Ok(Some(why)) => return Line::Refused { commit: last, why },
-        Err(failure) => return failed(last, failure),
-    }
-    if let Err(failure) = elsewhere::keep(config, system, &config.building_link()) {
-        return failed(last, failure);
-    }
-    eprintln!(
-        "{} is signed by a key this machine trusts, and kept; {OWN} at {own} is the asker's word",
-        system.display()
-    );
     if let Some(why) = a_hold_stands(config) {
         return Line::Refused { commit: last, why };
     }
     if system::waits_on_its_boot_check(config, system) {
-        let why = format!(
+        return not_taken(format!(
             "{} changes what boots, whose check reads main's flake, so it's built here; \
              ask without a {SYSTEM}",
             system.display()
-        );
-        return Line::Refused { commit: last, why };
+        ));
     }
-    let followed = follows::last(config);
-    tell(&Line::Building {
-        commit: own.clone(),
-    });
-    mark_behind(config);
     if let Some(why) = held(config, system, granted) {
         let why = format!("{why}; ask again with the grant, naming the {SYSTEM} again");
         return Line::Refused { commit: last, why };
     }
-    if runs_wholly(config, system) {
-        return unchanged(floor, followed);
+    let said = match judge_built(config, system, own, &floor, tell) {
+        Ok(said) => said,
+        Err(ending) => return ending,
+    };
+    // Rooted only once nothing refuses it, so a refused ask leaves the
+    // link on a build that waits for a grant, its one root.
+    if let Err(failure) = elsewhere::keep(config, system, &config.building_link()) {
+        return failed(last, failure);
     }
+    // main's commit it says it was built from is the floor from here, and
+    // its inputs' what the machine follows: the next update judges main
+    // from there, as after a switch built here, and finds it running.
+    let (floor, followed) = (said.commit, said.followed);
+    tell(&Line::Building {
+        commit: floor.clone(),
+    });
     // A hold asked while it waited for quiet, up to an hour, is seen here.
     if let Some(why) = busy::quiet(config, following)
         .or_else(|| busy::now(config))
@@ -462,13 +471,114 @@ fn switch_built(
     switch(config, &built, last, floor, followed, None)
 }
 
+/// What the system built elsewhere at `system` says it was built from,
+/// once it's judged newer than what runs, as `switch_built` says; or the
+/// line the ask ends with: refused, failed, or unchanged where it's what
+/// runs already. Its own files are read first, and main and the followed
+/// inputs only after, since that read reaches the network. Every refusal
+/// opens with `NOT_TAKEN` but one of a system no newer than what runs,
+/// which lifts by itself once main moves, so it tells nobody the machine
+/// has fallen behind.
+fn judge_built(
+    config: &Config,
+    system: &std::path::Path,
+    own: &str,
+    floor: &str,
+    tell: &mut dyn FnMut(&Line),
+) -> Result<elsewhere::Says, Line> {
+    let last = || Some(floor.to_owned());
+    let refused = |why: String| Line::Refused {
+        commit: last(),
+        why: format!("{NOT_TAKEN}{why}"),
+    };
+    let said = elsewhere::says(config, system, own).map_err(refused)?;
+    let ran = follows::last(config);
+    let shown = system.display();
+    // What runs, asked again, is unchanged; anything else at the same
+    // commits is no newer than what runs. Only the commits say so, not the
+    // profile, which a switch cut off midway has moved already.
+    if said.commit == floor && said.followed == ran {
+        if runs_wholly(config, system) {
+            return Err(unchanged(said.commit, said.followed));
+        }
+        return Err(Line::Refused {
+            commit: last(),
+            why: format!(
+                "{shown} was built from {} and its inputs at what this machine runs, so it \
+                 isn't newer; ask without a {SYSTEM}",
+                git::short(&said.commit)
+            ),
+        });
+    }
+    tell(&Line::Fetching);
+    // On main as an ask pinned to it must be, or a system built from a
+    // branch would move the floor off main and every update from main
+    // after it would be refused.
+    let main = Repo::main(config);
+    match main_head(config, &main, Some(&said.commit), Some(floor)) {
+        Ok(Ok(_)) => {}
+        Ok(Err(why)) => return Err(refused(format!("{shown}: {why}; ask without a {SYSTEM}"))),
+        Err(failure) => return Err(failed(last(), failure)),
+    }
+    // Descending from what runs, and signed where main is trusted by its
+    // signature, as a head is before it's built.
+    match untrusted(config, &main, Some(floor), &said.commit) {
+        Some(Line::Refused { why, .. }) => return Err(refused(why)),
+        Some(ending) => return Err(ending),
+        None => {}
+    }
+    // Each followed input as an ask naming it is judged: on its main,
+    // signed, descending from its pin and from what the machine followed.
+    match follows::heads(
+        config,
+        &said.commit,
+        &ran,
+        &follows::Followed::new(),
+        &said.followed,
+    ) {
+        Ok(Ok(heads)) if heads == said.followed => {}
+        Ok(Ok(heads)) => {
+            let unsaid = heads.keys().find(|name| !said.followed.contains_key(*name));
+            return Err(refused(format!(
+                "{shown}'s {} says nothing of {}, which this machine follows; ask without a \
+                 {SYSTEM}",
+                elsewhere::BUILT_WITH,
+                unsaid.map_or("an input", String::as_str)
+            )));
+        }
+        Ok(Err(why)) => return Err(refused(why)),
+        Err(failure) => return Err(failed(last(), failure)),
+    }
+    eprintln!(
+        "{shown} is signed by a key this machine trusts, built for it from {}",
+        said.commit
+    );
+    // Running wholly already, as a switch cut off after it ended leaves it:
+    // what it says is remembered as what runs, switching nothing.
+    if runs_wholly(config, system) {
+        if let Err(failure) = ran_wholly(config, &said.commit, &said.followed) {
+            return Err(failed(last(), failure));
+        }
+        return Err(unchanged(said.commit, said.followed));
+    }
+    Ok(said)
+}
+
 /// Why a system built elsewhere is refused for a hold, if one stands: any
-/// hold on a commit, since main isn't fetched to judge it against.
+/// hold on a commit, since main isn't built to judge what it would hold,
+/// or a holds file that didn't read, which was written to hold something.
 fn a_hold_stands(config: &Config) -> Option<String> {
-    held::read(config).commits.first().map(|hold| {
+    let held = held::read(config);
+    if held.paused == Some(held::UNPARSED) {
+        return Some(format!(
+            "the holds file doesn't read, so the holds it keeps can't be judged; ask without \
+             a {SYSTEM}"
+        ));
+    }
+    held.commits.first().map(|hold| {
         format!(
-            "a hold on {} stands, which a {SYSTEM} built elsewhere can't be judged against \
-             without fetching main; ask without one",
+            "a hold on {} stands, and a {SYSTEM} built elsewhere is refused while any does, \
+             since nothing here builds main to judge what it holds; ask without one",
             git::short(&hold.commit)
         )
     })
@@ -1138,4 +1248,14 @@ fn failed(commit: Option<String>, failure: Failure) -> Line {
         why: failure.why,
         lines: failure.lines,
     }
+}
+
+/// A refusal for `why`, or the stop that came while it was judged: a stop
+/// that ends a hold's history walk leaves the hold untold, and an update
+/// stopped must say it was, not that a hold wants lifting.
+fn refused_unless_stopped(commit: Option<String>, why: String) -> Line {
+    if run::stopping() {
+        return failed(commit, Failure::new("the update was stopped"));
+    }
+    Line::Refused { commit, why }
 }

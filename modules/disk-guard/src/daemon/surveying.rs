@@ -1,6 +1,7 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
+use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
 use crate::band::Thresholds;
 use crate::clock::Tick;
@@ -553,7 +554,7 @@ impl Guard {
         &mut self,
         here: &[Offer],
         actions: &[(PathBuf, Outcome)],
-        wall: f64,
+        (wall, given_up): (f64, &[String]),
     ) {
         for (taken, outcome) in actions {
             self.tried.insert(taken.clone());
@@ -580,12 +581,26 @@ impl Guard {
                 }
                 // The listing's other batches would meet the same, so the
                 // store is listed again, a listing under way being new
-                // enough, and none of them is offered meanwhile.
+                // enough, and none of them is offered meanwhile. The batch
+                // of what came alive before, after the others, meeting more
+                // of it says nothing of the listing: the whole batch waits a
+                // first hold, and the rest, never tried, is offered again
+                // without the four the delete met, kept by name with those
+                // met before until a try of it judges the paths, and their
+                // own holds, doubled at each refusal, pace them after.
+                Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
+                    if stale(outcome) {
+                        let ended = wall + self.stepped.elapsed().as_secs_f64();
+                        let before = self.alive_gave_up.take();
+                        let mark = GaveUp::again(before, (wall, ended), given_up);
+                        self.alive_gave_up = Some(mark);
+                    } else if judged(outcome) {
+                        self.alive_gave_up = None;
+                    }
+                }
                 Some(Action::Collect { .. }) if stale(outcome) => {
                     self.stale_listing = true;
-                    if self.listing_out.is_none() {
-                        self.relist = true;
-                    }
+                    self.relist |= self.listing_out.is_none();
                 }
                 _ => {}
             }

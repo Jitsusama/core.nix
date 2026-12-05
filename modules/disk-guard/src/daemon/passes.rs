@@ -1,6 +1,7 @@
 //! Passes on a disk: which are due, how each is run and told, and how a
 //! disk rests after one that fell short.
 
+use super::deletes::Spacing;
 use super::status::{LastPass, Passing, Status};
 use super::{Aim, Guard, Rest, Watched, Why, aim, ending, wall_now};
 use crate::band::{Band, Thresholds};
@@ -631,11 +632,14 @@ impl Guard {
         thresholds: Thresholds,
         scan: &mut Scan,
     ) -> End {
-        let Some((path, spaced)) = self.watched.get(&device).map(|watched| {
-            let forecast = matches!(why, Why::Reach).then_some(band);
-            let spaced = crate::band::spaces_deletes(watched.band, forecast);
-            (watched.path.clone(), spaced)
-        }) else {
+        let Some(Spacing {
+            path,
+            band: measured,
+            spaced,
+            resting,
+            little,
+        }) = self.deletes_on(tick, device, band, why)
+        else {
             return End::Exhausted;
         };
         // Told before it starts, since each beat as it works writes the
@@ -650,10 +654,7 @@ impl Guard {
         let images = self.images(device, here);
         let reclaimer = Reclaim::new(here, scan)
             .during(band)
-            .spacing_deletes(
-                spaced,
-                self.deletes_resting(tick.wall + since.elapsed().as_secs_f64()),
-            )
+            .spacing_deletes(spaced, resting, little)
             .paced(Rc::clone(&pacer))
             .giving_way(self.elsewhere(device))
             .hearing(Arc::clone(&self.uses));
@@ -689,14 +690,14 @@ impl Guard {
         );
         // Only these two fields, as what reclaims still holds the journal.
         no_pass_at_work(&mut self.passing, &self.beaten);
-        self.refused.extend(reclaim.inner.take_refused());
-        let deletes = reclaim.inner.deletes();
-        self.rest_deletes(tick, deletes);
+        let collected = reclaim.inner.take_collected();
+        let given_up = collected.given_up.clone();
+        let answer = self.after_deletes(tick, (device, measured, why), collected, &report.end);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
         self.learn_from_pass(tick, device, (goal, why, whole), &report, scan, started);
-        self.note_actions(here, &report.actions, tick.wall);
+        self.note_actions(here, &report.actions, (tick.wall, &given_up));
         let end = ending(&report.end);
         let seconds = started.elapsed().as_secs_f64();
         let failing = say_pass(&report, scan, seconds, &crate::clock::stamp(tick.wall));
@@ -739,7 +740,7 @@ impl Guard {
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
         self.journal_replaced(here, &report, tick.wall);
-        report.end
+        answer.unwrap_or(report.end)
     }
 
     /// The pacer for a pass in `band` on the filesystem at `path`. Until

@@ -4,7 +4,9 @@
 //! neither file passes 800 lines.
 
 use disk_guard::band::Band;
-use disk_guard::pass::{End, Failing, Outcome, Report, failed_line, failing, told, unheard_line};
+use disk_guard::pass::{
+    End, Failing, Outcome, Report, failed_line, failing, told, unheard_line, unpaid_line,
+};
 use std::path::PathBuf;
 
 const GIB: u64 = 1 << 30;
@@ -139,6 +141,17 @@ fn a_system_daemon_that_couldnt_be_asked_is_said_with_why() {
 }
 
 #[test]
+fn a_rest_for_too_little_says_what_was_taken_how_long_the_next_waits_and_why() {
+    assert_eq!(
+        unpaid_line(140 << 20, 230.5, 922.0, "2026-12-04 19:43:24"),
+        "disk-guard: at 2026-12-04 19:43:24 a pass's deletes while nearly full took only \
+         140.0 MiB of garbage as listed, the last in 230.5 s, under the 1.0 GiB that pays for \
+         one, so the next waits at least 922 s: Nix's garbage frees too little to delete back \
+         to back"
+    );
+}
+
+#[test]
 fn what_freed_something_failed_at_nothing_or_ran_while_healthy_isnt_an_error() {
     let partly = report(
         GIB,
@@ -156,7 +169,7 @@ fn what_freed_something_failed_at_nothing_or_ran_while_healthy_isnt_an_error() {
 // garbage, and each left an error line though the guard lists again.
 #[test]
 fn a_batch_gone_stale_since_the_listing_isnt_an_error() {
-    let stale = || Outcome::Failed("3 paths came alive since the listing".to_string());
+    let stale = || Outcome::Failed(disk_guard::garbage::gave_up());
     let switched = report(0, vec![Outcome::Kept("in use".to_string()), stale()]);
     assert_eq!(
         failing(&switched),
