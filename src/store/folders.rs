@@ -877,8 +877,8 @@ impl Store for Folders {
         self.waited.keep(machine, waited);
     }
 
-    fn take_waited(&self, machine: &str, since: Option<Duration>) -> Vec<super::Waited> {
-        self.waited.take(machine, since)
+    fn take_waited(&self, machine: &str, at_least: Option<Duration>) -> Vec<super::Waited> {
+        self.waited.take(machine, at_least)
     }
 
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()> {

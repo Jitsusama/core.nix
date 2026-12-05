@@ -250,13 +250,18 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Keeps `waited`, a worker's messages that waited for their
     /// sender's presence as its link ended, for `machine`'s next link,
     /// in place of any kept for it before. They are kept in memory
-    /// alone, so a node that stops keeps none ([`waited`]).
+    /// alone, so a node that stops keeps none ([`waited`]), and by
+    /// this store as it was opened and each copy of it: a store
+    /// opened again over the same folders finds none of them, so the
+    /// next link must run over a copy of the one that kept them, as
+    /// every link of a node does.
     fn keep_waited(&self, machine: &str, waited: Vec<Waited>);
 
     /// Takes what is kept for `machine` ([`Self::keep_waited`]) that
-    /// came at least `since` ago, or all of it where none is given.
-    /// What is taken is kept no more, so each is judged by one taker.
-    fn take_waited(&self, machine: &str, since: Option<std::time::Duration>) -> Vec<Waited>;
+    /// has waited `at_least` so long since it came, or all of it
+    /// where none is given. What is taken is kept no more, so each is
+    /// judged by one taker.
+    fn take_waited(&self, machine: &str, at_least: Option<std::time::Duration>) -> Vec<Waited>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
     /// since the epoch, for counting how often it drops.

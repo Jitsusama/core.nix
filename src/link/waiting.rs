@@ -28,8 +28,8 @@
 //! one that waited longer as its link dropped was lost with most of
 //! its time left. As a link ends, what waits is kept for the worker's
 //! next link ([`crate::store::Store::keep_waited`]), which takes it
-//! up and judges it by the time it first came; where no link comes
-//! in that time it is let go and said ([`lapse`]). It is kept in this
+//! up and judges it by the time it first came; one no link comes
+//! for in its own time is let go and said ([`lapse`]). It is kept in this
 //! node's memory alone, so a node that stops loses it, as before.
 
 use std::collections::VecDeque;
@@ -181,16 +181,27 @@ impl Waiting {
     }
 }
 
-/// Lets go what waited for `machine` as a link with it ended, at
-/// `when`, the time of the last of them, where no link came to take
-/// it up: a worker that never links again would otherwise leave it
-/// kept for good. Only what has waited its whole time by then is let
-/// go, so one a later link left again with time still to wait is that
-/// link's to let go; and what a standing link took up is none of
-/// this, since taking it left none kept.
-pub(super) async fn lapse(store: impl Store, machine: String, when: Instant) {
-    tokio::time::sleep_until(when).await;
-    let lapsed = store.take_waited(&machine, Some(WAITS_FOR));
+/// Lets go what waited for `machine` as a link with it ended, each
+/// as its own time comes, [`WAITS_FOR`] from when it `came`, where no
+/// link came to take it up: a worker that never links again would
+/// otherwise leave it kept for good. It looks once for each time one
+/// came, oldest first, and lets go only what has waited its whole
+/// time by then, so one a later link left again is let go at the
+/// same time whichever link's look finds it; and what a standing
+/// link took up is none of this, since taking it left none kept.
+pub(super) async fn lapse(store: impl Store, machine: String, mut came: Vec<Instant>) {
+    came.sort_unstable();
+    came.dedup();
+    for came in came {
+        tokio::time::sleep_until(came + WAITS_FOR).await;
+        let_go_lapsed(&store, &machine);
+    }
+}
+
+/// Lets go, and says, what is kept for `machine` that has waited its
+/// whole time.
+fn let_go_lapsed(store: &impl Store, machine: &str) {
+    let lapsed = store.take_waited(machine, Some(WAITS_FOR));
     if lapsed.is_empty() {
         return;
     }

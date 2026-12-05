@@ -831,10 +831,12 @@ Three seams shape a link:
   or names another id than the one it came under, doesn't wait: it
   is let go, and this node's log says so, which only that log does.
   One that waits is in no list of what this end has. As the link
-  ends, what waits is kept in this node's memory for the worker's
-  next link, which takes it up unsaid and judges it by the time it
-  first came; where no link comes in that time it is let go, and
-  this node's log names it. A home node that stops keeps none of
+  ends, by dropping or by a newer link taking over, what waits is
+  kept in this node's memory for the worker's next link, which takes
+  it up unsaid and judges it by the time it first came; one no link
+  of the worker's comes for in its own time is let go then, and this
+  node's log names it. A home node that stops, or that ends the link
+  itself as when its line leaves the links file, keeps none of
   it, so the worker says again over the next link only what it sent
   in the minute before it was last heard, and one that had waited
   longer is lost. One whose name a session elsewhere has taken since it came

@@ -38,20 +38,21 @@ impl Kept {
         }
     }
 
-    /// Takes what is kept for `machine` that came at least `since` ago,
-    /// or all of it where none is given. What is taken is kept no more.
-    pub(super) fn take(&self, machine: &str, since: Option<Duration>) -> Vec<Waited> {
+    /// Takes what is kept for `machine` that has waited `at_least` so
+    /// long since it came, or all of it where none is given. What is
+    /// taken is kept no more.
+    pub(super) fn take(&self, machine: &str, at_least: Option<Duration>) -> Vec<Waited> {
         let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(waited) = kept.remove(machine) else {
             return Vec::new();
         };
-        let Some(since) = since else {
+        let Some(at_least) = at_least else {
             return waited;
         };
         let now = Instant::now();
         let (taken, left): (Vec<Waited>, Vec<Waited>) = waited
             .into_iter()
-            .partition(|(came, _, _)| now.saturating_duration_since(*came) >= since);
+            .partition(|(came, _, _)| now.saturating_duration_since(*came) >= at_least);
         if !left.is_empty() {
             kept.insert(machine.to_owned(), left);
         }

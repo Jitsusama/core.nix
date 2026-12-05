@@ -499,7 +499,14 @@ async fn run_paced(
     let (starters, mut learned) = started::Starters::new();
     let inboxes = starting.as_ref().map(|starting| starting.steers.clone());
     let gates = gates_of(starting.as_ref());
-    let taken_up = waited_before(&store, &other.machine);
+    // A worker's alone: only its link lets a message wait, and what is
+    // taken is labelled by the link that takes it, so a link of the
+    // same name that is no worker's leaves what waited to lapse.
+    let taken_up = if worker {
+        waited_before(&store, &other.machine)
+    } else {
+        waiting::Waiting::default()
+    };
     let mut end = End {
         store,
         here: membership.hello().machine,
@@ -580,9 +587,12 @@ async fn run_paced(
         _claim: claim,
     };
 
-    // A link that fails as it opens leaves as one failing later does.
+    // A link that fails as it opens leaves as one failing later does,
+    // keeping again what it took up of what waited, which it hasn't
+    // judged and the store no longer keeps.
     if let Err(error) = end.open(&mut writing).await {
         end.keep_tally(&writing.tally);
+        end.leave_waiting();
         return end.leave(Err(error));
     }
     let _handing = handing_through(&end.lender, &end.said).map(|lender| {
@@ -2424,13 +2434,14 @@ impl<S: Store> End<S> {
     /// worker's next link says again only what is within its reach, a
     /// minute before this one was last heard ([`reach_start`]), so one
     /// that waited longer would be lost with time still to wait. Each
-    /// keeps the time it came, and where no link comes within the last
-    /// one's time they are let go and said ([`waiting::lapse`]).
+    /// keeps the time it came, and one no link comes for within its
+    /// own time is let go and said ([`waiting::lapse`]).
     fn leave_waiting(&mut self) {
         let waited = self.waiting.take();
-        let Some(last) = waited.iter().map(|(came, _, _)| *came).max() else {
+        if waited.is_empty() {
             return;
-        };
+        }
+        let came: Vec<tokio::time::Instant> = waited.iter().map(|(came, _, _)| *came).collect();
         let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
         said!(
             "the link with {} ended with {} of its messages waiting for a presence, which \
@@ -2441,11 +2452,7 @@ impl<S: Store> End<S> {
             ids.join(", ")
         );
         self.store.keep_waited(&self.other, waited);
-        tokio::spawn(waiting::lapse(
-            self.store.clone(),
-            self.other.clone(),
-            last + waiting::WAITS_FOR,
-        ));
+        tokio::spawn(waiting::lapse(self.store.clone(), self.other.clone(), came));
     }
 
     /// Holds again a worker's message `id`, which came at `came` and

@@ -589,8 +589,12 @@ impl Store for Memory {
         self.held().waited.keep(machine, waited);
     }
 
-    fn take_waited(&self, machine: &str, since: Option<std::time::Duration>) -> Vec<super::Waited> {
-        self.held().waited.take(machine, since)
+    fn take_waited(
+        &self,
+        machine: &str,
+        at_least: Option<std::time::Duration>,
+    ) -> Vec<super::Waited> {
+        self.held().waited.take(machine, at_least)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
