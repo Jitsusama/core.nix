@@ -5,10 +5,10 @@
 //! before then.
 //!
 //! A harness is held to the same floor by the file it says its own
-//! revision in, against the harness its profile names, before its unit
-//! is asked anything. Rooms ran harnesses that said none when this
-//! began, so one that says none is refused only where the harness the
-//! profile names says one.
+//! revision in, against the harness its profile names, once nix found
+//! it signed and before its unit is asked anything. Rooms ran harnesses
+//! that said none when this began, so one that says none is refused
+//! only where the harness the profile names says one.
 
 use std::time::Duration;
 
@@ -160,13 +160,24 @@ fn harness_at(tern: &Stood, name: &str, revision: Option<&str>) -> PathBuf {
 }
 
 /// A machine whose harness's profile names a harness that says
-/// `revision`, or says none.
+/// `revision`, or says none, as nix keeps a profile: a link to the
+/// generation beside it, which links to the harness.
 fn linked_at(revision: Option<&str>) -> Stood {
     let tern = stood();
     let linked = harness_at(&tern, "aaa-linked", revision);
-    std::os::unix::fs::symlink(&linked, tern.given.harness.profiles.join(harness::NAME))
+    let profiles = &tern.given.harness.profiles;
+    std::os::unix::fs::symlink(&linked, profiles.join("node-harness-1-link"))
+        .expect("its generation");
+    std::os::unix::fs::symlink("node-harness-1-link", profiles.join(harness::NAME))
         .expect("its profile");
     tern
+}
+
+/// Whether `tern`'s nix was asked to fetch a build.
+fn fetched(tern: &Stood) -> bool {
+    tern.asked_of_nix()
+        .iter()
+        .any(|asked| asked.starts_with("nix-store --realise"))
 }
 
 /// A take of the harness at `path`.
@@ -210,10 +221,9 @@ async fn a_harness_older_than_the_one_its_profile_names_isnt_taken() {
         )))
     );
     unasked(&tern, "an older harness");
-    assert_eq!(
-        tern.asked_of_nix(),
-        Vec::<String>::new(),
-        "a harness the store holds already is refused before nix is asked to fetch it"
+    assert!(
+        fetched(&tern),
+        "nothing of it is read before nix found it signed, though the store holds it"
     );
 
     for revision in ["2000\n", "2001\n", "2000"] {
@@ -300,9 +310,42 @@ async fn a_harness_the_store_lacks_is_held_to_the_floor_once_nix_fetched_it() {
     );
     unasked(&tern, "an older harness fetched");
     assert!(
-        tern.asked_of_nix()
-            .iter()
-            .any(|asked| asked.starts_with("nix-store --realise")),
+        fetched(&tern),
         "it was fetched first, since only then does it say its revision"
+    );
+}
+
+#[tokio::test]
+async fn a_harness_isnt_taken_where_what_its_profile_names_cant_be_found() {
+    // A profile that leads round to itself, and one whose harness is gone.
+    for names in [harness::NAME, "node-harness-1-link"] {
+        let tern = stood();
+        let profile = tern.given.harness.profiles.join(harness::NAME);
+        std::os::unix::fs::symlink(names, &profile).expect("its profile");
+        let path = harness_at(&tern, "hhh-unheld", Some("2000\n"));
+        let refused = ended(&tern, &path)
+            .await
+            .expect("it ends")
+            .expect_err("it is refused");
+        assert!(
+            refused.starts_with(&format!(
+                "{} names a harness that can't be found (",
+                profile.display()
+            )) && refused.ends_with(&format!(
+                "), so {} can't be held against it and isn't taken",
+                path.display()
+            )),
+            "{names}: {refused}"
+        );
+        unasked(&tern, "a harness with nothing found to hold it against");
+    }
+
+    // A machine that never took a harness has no profile, and takes its
+    // first, held to its clock alone.
+    let tern = stood();
+    let path = harness_at(&tern, "iii-first", Some("2000\n"));
+    assert_eq!(
+        asking::asked_of_its_unit(&tern, &harness_take(&path)).await,
+        format!("{} sha256-AAAA\n", path.display())
     );
 }
