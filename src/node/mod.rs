@@ -1845,6 +1845,9 @@ pub struct Given {
     /// Where it keeps what it would do to ease its machine, and how
     /// often it looks, if it looks (`carry::easing`).
     pub eases: Option<Eases>,
+    /// The file of the machines its looks may carry onto, a name a
+    /// line, if it is held to one ([`EasesOnto`]).
+    pub eases_onto: Option<PathBuf>,
     /// How it lets go of the trees a carry it ordered left here, once the
     /// carry has arrived, if it does (`carry::settle`).
     pub settles: Option<Settles>,
@@ -2062,6 +2065,7 @@ where
     let (to_dial, mut made) = mpsc::unbounded_channel();
     redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
+    let eases_onto = given.eases_onto.clone();
     // Asked before any task is spawned, so a store that can't tell its
     // changes leaves nothing running.
     let mut changes = store.changes()?;
@@ -2075,7 +2079,7 @@ where
     let signalling = tokio::spawn(shared.clone().signal_receptors());
     let feeding = tokio::spawn(shared.clone().feed_cells());
     let sensing = tokio::spawn(shared.clone().gather_senses());
-    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases)));
+    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let Kept {
         sharing,
         refusals,
@@ -3412,6 +3416,84 @@ fn name_room_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> 
         });
     }
     Ok(named)
+}
+
+/// Where a node's looks may carry to ease its machine: the workers it
+/// was told by name, and, where it is held to a file, only the machines
+/// the file names, read anew at each look, so a machine lent to work,
+/// which sheds onto others lent as it is, is told which as they come
+/// and go, and never carries onto the person's own. The file is a
+/// machine's name a line, past blank lines and those opening `#`, and
+/// is trusted as the links file is ([`link::discovery::read`]). While
+/// it can't be read, or names none, the node carries nowhere.
+struct EasesOnto {
+    /// The workers it was told by name.
+    workers: std::collections::BTreeSet<String>,
+    /// The file it is held to, if any.
+    file: Option<PathBuf>,
+    /// What the file last said, or why it couldn't be read, as the log
+    /// was last told.
+    said: Option<Result<std::collections::BTreeSet<String>, String>>,
+}
+
+impl EasesOnto {
+    /// The workers a look may carry to now, and, where the node is held
+    /// to a file, the only machines it may: those the file names now,
+    /// each a worker it may carry to as one told by name is. The log is
+    /// told what the file says whenever that changes.
+    async fn looked(
+        &mut self,
+    ) -> (
+        std::collections::BTreeSet<String>,
+        Option<std::collections::BTreeSet<String>>,
+    ) {
+        let Some(file) = self.file.clone() else {
+            return (self.workers.clone(), None);
+        };
+        let reading = file.clone();
+        let named = tokio::task::spawn_blocking(move || link::discovery::read(&reading))
+            .await
+            .unwrap_or_else(|error| Err(error.to_string()))
+            .map(|said| {
+                said.lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty() && !line.starts_with('#'))
+                    .map(str::to_owned)
+                    .collect::<std::collections::BTreeSet<String>>()
+            });
+        if self.said.as_ref() != Some(&named) {
+            said!("{}", eases_onto_said(&file, &named));
+            self.said = Some(named.clone());
+        }
+        let only = named.unwrap_or_default();
+        (self.workers.union(&only).cloned().collect(), Some(only))
+    }
+}
+
+/// What a node held to `file` for where it eases onto says in its log:
+/// the machines `named` in it, the only ones it carries onto, or that it
+/// carries nowhere, and why.
+fn eases_onto_said(
+    file: &Path,
+    named: &Result<std::collections::BTreeSet<String>, String>,
+) -> String {
+    let file = file.display();
+    match named {
+        Ok(named) if named.is_empty() => {
+            format!("to ease its machine this node carries nowhere: {file} names no machine")
+        }
+        Ok(named) => format!(
+            "to ease its machine this node carries only onto the machines {file} names: {}",
+            named
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Err(why) => {
+            format!("to ease its machine this node carries nowhere: {file} can't be read ({why})")
+        }
+    }
 }
 
 /// What a node says in its log once it eases: how many sessions its
@@ -5680,6 +5762,7 @@ impl<S: Store> Shared<S> {
             health,
             scratch,
             eases: _,
+            eases_onto: _,
             settles,
             lends_from,
             feeds_to,
@@ -9388,8 +9471,15 @@ impl<S: Store> Shared<S> {
     /// of it. It begins once the carries kept here, which say what moved
     /// lately, and its own lines of the last two days can be read, saying
     /// why while they can't, and says then how many sessions it carries
-    /// away in a day at most ([`eases_said`]).
-    async fn ease(self, eases: Eases) {
+    /// away in a day at most ([`eases_said`]). Held to the file
+    /// `onto_file`, it carries only onto the machines that names
+    /// ([`EasesOnto`]).
+    async fn ease(self, eases: Eases, onto_file: Option<PathBuf>) {
+        let mut onto = EasesOnto {
+            workers: eases.onto.clone(),
+            file: onto_file,
+            said: None,
+        };
         let mut easing = None;
         let mut sampler = easing::Sampler::default();
         let mut unread = None;
@@ -9421,6 +9511,7 @@ impl<S: Store> Shared<S> {
         loop {
             every.tick().await;
             let now = jiff::Timestamp::now();
+            let (workers, only) = onto.looked().await;
             if easing.is_none() {
                 let (folder, machine) = (eases.folder.clone(), self.machine.clone());
                 let own_lines = tokio::task::spawn_blocking(move || {
@@ -9458,7 +9549,12 @@ impl<S: Store> Shared<S> {
                 continue;
             };
             let (line, back) = self
-                .look_to_ease(easing, &eases.onto, std::mem::take(&mut sampler), now)
+                .look_to_ease(
+                    easing,
+                    (&workers, only.as_ref()),
+                    std::mem::take(&mut sampler),
+                    now,
+                )
                 .await;
             sampler = back;
             if !easing.still_short()
@@ -9639,7 +9735,10 @@ impl<S: Store> Shared<S> {
     async fn look_to_ease(
         &self,
         easing: &mut Easing,
-        onto: &std::collections::BTreeSet<String>,
+        (onto, only): (
+            &std::collections::BTreeSet<String>,
+            Option<&std::collections::BTreeSet<String>>,
+        ),
         mut sampler: easing::Sampler,
         now: jiff::Timestamp,
     ) -> (Option<serde_json::Value>, easing::Sampler) {
@@ -9649,7 +9748,7 @@ impl<S: Store> Shared<S> {
             Processes::Folder(procs) => room::felt(procs, &now.to_string()),
             Processes::Listed | Processes::Unattended(_) => None,
         };
-        let machines = easing::felt_here(self.as_carried(self.machines()), &self.machine, felt);
+        let mut machines = easing::felt_here(self.as_carried(self.machines()), &self.machine, felt);
         let (sessions, loads) = {
             let mut inner = self.lock();
             let inner = &mut *inner;
@@ -9733,8 +9832,13 @@ impl<S: Store> Shared<S> {
             now,
         };
         let cells = easing::cells(&self.machine, &looked);
-        let here = ease::Here::of(&self.machine, &machines, &loads, onto);
         let reading = crate::balance::read(&machines, &sessions, now);
+        // Read whole, so what is kept of the look says the realm as it
+        // is; only where a carry may go is narrowed.
+        if let Some(only) = only {
+            machines.retain(|one| one.name == self.machine || only.contains(&one.name));
+        }
+        let here = ease::Here::of(&self.machine, &machines, &loads, onto);
         easing.doubt(orchestrators.err());
         easing.on_way(on_way, now);
         let line = easing.look(&here, reading, cells, &holds, kept_eases, now);
@@ -15692,6 +15796,7 @@ mod tests {
             settles: None,
             scratch: None,
             eases: None,
+            eases_onto: None,
             lends_from: None,
             feeds_to: None,
             lend: None,
@@ -16120,6 +16225,7 @@ mod tests {
             health: None,
             scratch,
             eases: None,
+            eases_onto: None,
             settles,
             lends_from: None,
             feeds_to: None,
@@ -21735,7 +21841,7 @@ esac
                 .put_machine(&tern_with_room(at))
                 .expect("what it said is kept");
             let (line, _) = shared
-                .look_to_ease(&mut easing, &onto, easing::Sampler::default(), at)
+                .look_to_ease(&mut easing, (&onto, None), easing::Sampler::default(), at)
                 .await;
             lines.extend(line);
         }
