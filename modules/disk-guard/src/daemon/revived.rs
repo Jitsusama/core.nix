@@ -5,7 +5,7 @@
 use super::Guard;
 use crate::garbage::{Batch, Listing};
 use crate::survey::named;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 /// How long a path Nix called alive is held out of every batch, with what
@@ -36,30 +36,57 @@ pub(super) fn batch_name(order: usize, last: Option<usize>) -> String {
     }
 }
 
-/// The paths of `revived` still held out at `now`, `gave_up` being when the
-/// step whose batch of them gave up began and ended: each within its own
-/// hold, and from that step's start to a first hold after its end every
-/// one, so neither the step's own later tries nor any after cost more than
-/// four looks for roots a hold, as when its every path was held. For a
-/// second, those the step met stay out, so the try between reaches what
-/// it never did, however a root leaving set their holds back; then they
-/// go as their holds allow, waiting on no other path. A clock set back
-/// before the step leaves each path its own hold until it passes the step
-/// again, as the mark stays until a listing.
-pub(super) fn held_at(
-    revived: &BTreeMap<String, (f64, u32)>,
-    gave_up: Option<(f64, f64)>,
-    now: f64,
-) -> Vec<&String> {
-    let holding = move |&(at, again): &(f64, u32)| now - at < revived_hold(again);
-    let out = |alive: &(f64, u32)| match gave_up {
-        Some((began, ended)) if (began..ended + REVIVED_HOLD).contains(&now) => true,
-        Some((began, ended)) if (began..ended + 2.0 * REVIVED_HOLD).contains(&now) => {
-            (began..=ended).contains(&alive.0) || holding(alive)
+/// What the guard keeps of the batch of what Nix called alive giving up at
+/// the fourth it met, until a try of it takes something or a listing comes.
+#[derive(Clone, Debug)]
+pub(super) struct GaveUp {
+    /// When the step of the last give-up began and ended.
+    pub(super) began: f64,
+    pub(super) ended: f64,
+    /// Every path those give-ups met, by name: Nix names the first alive it
+    /// meets, so the next try, without them, reaches what none of them did.
+    pub(super) met: BTreeSet<String>,
+}
+
+impl GaveUp {
+    /// The mark after a give-up met `met` in the step from `began` to
+    /// `ended`, keeping those that gave up before since the batch last took
+    /// something: dropping them let eight live paths swap in fours ahead
+    /// of a dead one, which was then never tried.
+    pub(super) fn again(before: Option<Self>, (began, ended): (f64, f64), met: &[String]) -> Self {
+        let mut kept = before.map(|before| before.met).unwrap_or_default();
+        kept.extend(met.iter().cloned());
+        GaveUp {
+            began,
+            ended,
+            met: kept,
         }
+    }
+}
+
+/// The paths of `revived` still held out at `now`: each within its own
+/// hold, and from the start of the step `gave_up` last gave up in to a
+/// first hold after its end every one, so neither the step's own later
+/// tries nor any after cost more than four looks for roots a hold, as when
+/// its every path was held. After that, while `met_out`, those the give-ups
+/// met stay out too, so the next try reaches what none of them did however
+/// a root leaving set their holds back, rather than in a slot of time a
+/// rest of the deletes or the garbage's own can cover. A clock set back
+/// before the step leaves each path its own hold until it passes it again.
+pub(super) fn held_at<'a>(
+    revived: &'a BTreeMap<String, (f64, u32)>,
+    gave_up: Option<&GaveUp>,
+    now: f64,
+    met_out: bool,
+) -> Vec<&'a String> {
+    let holding = move |&(at, again): &(f64, u32)| now - at < revived_hold(again);
+    let out = |path: &String, alive: &(f64, u32)| match gave_up {
+        Some(mark) if now < mark.began => holding(alive),
+        Some(mark) if now < mark.ended + REVIVED_HOLD => true,
+        Some(mark) if met_out => mark.met.contains(path) || holding(alive),
         _ => holding(alive),
     };
-    let held = revived.iter().filter(|(_, alive)| out(alive));
+    let held = revived.iter().filter(|(path, alive)| out(path, alive));
     held.map(|(path, _)| path).collect()
 }
 
@@ -88,9 +115,17 @@ impl Guard {
         }
     }
 
-    /// The paths Nix called alive that are still held out at `now`.
-    pub(super) fn alive_held(&self, now: f64) -> Vec<&String> {
-        held_at(&self.revived, self.alive_gave_up, now)
+    /// The paths Nix called alive that are still held out at `now`, those
+    /// the batch of them gave up meeting among them while `met_out`.
+    pub(super) fn alive_held(&self, now: f64, met_out: bool) -> Vec<&String> {
+        held_at(&self.revived, self.alive_gave_up.as_ref(), now, met_out)
+    }
+
+    /// Whether, at `now`, what the batch of what Nix called alive gave up
+    /// meeting stays out by name, past the first hold after its give-up.
+    pub(super) fn alive_met_out(&self, now: f64) -> bool {
+        let past = |mark: &GaveUp| now >= mark.ended + REVIVED_HOLD && !mark.met.is_empty();
+        self.alive_gave_up.as_ref().is_some_and(past)
     }
 
     /// Whether `taken` names the batch of what Nix called alive, after the

@@ -275,6 +275,8 @@ pub struct Reclaim<'a> {
     taken: Vec<String>,
     /// The store's paths Nix called alive this pass.
     revived: Vec<String>,
+    /// Those of them the delete that gave up met, a pass's last.
+    given_up: Vec<String>,
     spacing: DeleteSpacing,
     deletes: Deletes,
     /// How long the last delete that took something ran, which the rest
@@ -353,6 +355,7 @@ impl<'a> Reclaim<'a> {
             refused: Vec::new(),
             taken: Vec::new(),
             revived: Vec::new(),
+            given_up: Vec::new(),
             spacing: DeleteSpacing::default(),
             deletes: Deletes::default(),
             took_last: None,
@@ -520,7 +523,7 @@ impl<'a> Reclaim<'a> {
         let outcome = match deleting {
             Ok(Ok(deleted)) if deleted.stale => {
                 self.refused.extend(deleted.refused);
-                self.revived.extend(deleted.alive);
+                self.given_up = deleted.alive;
                 Outcome::Failed(garbage::gave_up())
             }
             Ok(Ok(deleted)) if deleted.put_off => {
@@ -557,6 +560,7 @@ impl<'a> Reclaim<'a> {
             taken: std::mem::take(&mut self.taken),
             refused: std::mem::take(&mut self.refused),
             revived: std::mem::take(&mut self.revived),
+            given_up: std::mem::take(&mut self.given_up),
         }
     }
 

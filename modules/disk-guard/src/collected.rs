@@ -46,6 +46,11 @@ pub struct Collected {
     /// pass need try.
     pub refused: Vec<String>,
     /// The store's paths Nix called alive, which batches hold out a while
-    /// and then offer last, paying nothing, until a listing says they died.
+    /// and then offer last, paying nothing, until a listing says they died,
+    /// apart from those of the delete that gave up.
     pub revived: Vec<String>,
+    /// The store's paths Nix called alive in the delete that gave up at the
+    /// fourth, held as the others are, and by name when it was the batch of
+    /// what came alive before, which only a pass's offers can say.
+    pub given_up: Vec<String>,
 }

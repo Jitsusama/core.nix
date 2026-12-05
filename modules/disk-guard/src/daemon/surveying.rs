@@ -1,6 +1,7 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
+use super::revived::GaveUp;
 use super::{Guard, Why};
 use crate::band::Thresholds;
 use crate::clock::Tick;
@@ -553,7 +554,7 @@ impl Guard {
         &mut self,
         here: &[Offer],
         actions: &[(PathBuf, Outcome)],
-        wall: f64,
+        (wall, given_up): (f64, &[String]),
     ) {
         for (taken, outcome) in actions {
             self.tried.insert(taken.clone());
@@ -582,13 +583,18 @@ impl Guard {
                 // store is listed again, a listing under way being new
                 // enough, and none of them is offered meanwhile. The batch
                 // of what came alive before, after the others, meeting more
-                // of it says nothing of the listing: the four the delete met
-                // are held longer by the deletes' own outcome, and the rest,
-                // never tried, is offered again without them a first hold on.
+                // of it says nothing of the listing: the whole batch waits a
+                // first hold, and the rest, never tried, is offered again
+                // without the four the delete met, kept by name with those
+                // met before until a try of it takes something.
                 Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
                     if stale(outcome) {
                         let ended = wall + self.stepped.elapsed().as_secs_f64();
-                        self.alive_gave_up = Some((wall, ended));
+                        let before = self.alive_gave_up.take();
+                        let mark = GaveUp::again(before, (wall, ended), given_up);
+                        self.alive_gave_up = Some(mark);
+                    } else if *outcome == Outcome::Reclaimed {
+                        self.alive_gave_up = None;
                     }
                 }
                 Some(Action::Collect { .. }) if stale(outcome) => {
