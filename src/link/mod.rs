@@ -3140,7 +3140,8 @@ struct End<S: Store> {
     /// Whether the other machine's record was put back as ready with a
     /// word of its node's dropped ([`store::reached`]), until the first
     /// keep, which logs it where that node has said neither since, as
-    /// does the link's end where it comes first ([`Self::leave`]).
+    /// does the link's end where it comes first, left or dropped
+    /// ([`Drop`]), whether or not its node had the time to answer.
     unsaid: store::Revived,
     /// Whether this end carries quests with the other now.
     homed: Homed,
@@ -3566,8 +3567,17 @@ impl Handover {
 /// be kept for its time, with nothing to let it go. A node drops its
 /// links on its own runtime, as it stops too, where the watch is
 /// started and ends with the runtime.
+///
+/// It says a node's silence too where the link ended, left or dropped,
+/// before its first keep ([`store::unsaid_still`]): the record keeps
+/// no word by then, so no later link finds one dropped, and it is said
+/// here or never. A link that leaves is dropped as it returns, so this
+/// is every end but a node killed outright, whose line is lost.
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
+        if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
+            store::unsaid_still(&self.store, &self.other);
+        }
         if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
             return;
         }
@@ -3596,11 +3606,6 @@ impl<S: Store> End<S> {
         // to the node: its next start, or its easing, which times a mark
         // it hasn't seen from the drop.
         let seen = (self.housed == Housed::InItsNode).then_some(left);
-        // Ended before its first keep, it says a node's silence now:
-        // the record keeps no word, so no later link finds one dropped.
-        if self.unsaid == store::Revived::Unsaid {
-            store::unsaid_still(&self.store, &self.other);
-        }
         store::out_of_reach(&self.store, &self.other, left, seen);
         result
     }
