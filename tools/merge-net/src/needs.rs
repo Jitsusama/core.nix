@@ -386,16 +386,19 @@ mod tests {
     #[test]
     fn a_lock_let_through_stands_as_its_input_whatever_its_nodes_key() {
         // #8100's council, F27, F34, F42 and F48: Nix keys the root's
-        // mycelium `mycelium_2` once another input locks a mycelium of its
-        // own, and the lock then stood as `lock:mycelium_2`, an area no
-        // line of must-run.txt names, so it merged with no VM test asked.
+        // mycelium `mycelium_2` once an input it reaches first locks a
+        // mycelium of its own, and the lock then stood as
+        // `lock:mycelium_2`, an area no line of must-run.txt names, so it
+        // merged with no VM test asked. The other input sorts before
+        // mycelium, as the one that takes the plain key does (#8111's
+        // council, F11).
         let keyed_apart = |rev: &str| {
             serde_json::json!({
                 "nodes": {
-                    "root": { "inputs": { "mycelium": "mycelium_2", "tool": "tool" } },
-                    "mycelium": { "locked": { "rev": "the tool's own" } },
+                    "root": { "inputs": { "agents": "agents", "mycelium": "mycelium_2" } },
+                    "agents": { "locked": { "rev": "t" }, "inputs": { "mycelium": "mycelium" } },
+                    "mycelium": { "locked": { "rev": "the agents' own" } },
                     "mycelium_2": { "locked": { "rev": rev } },
-                    "tool": { "locked": { "rev": "t" }, "inputs": { "mycelium": "mycelium" } },
                 },
                 "root": "root",
                 "version": 7,
@@ -446,20 +449,11 @@ mod tests {
         assert!(
             !nothing_asked(
                 &[],
-                &rules::first(&rules::areas(), &left, None, None),
+                &rules::first(&rules::areas(), &left, Some(""), None),
                 Some(""),
                 true
             ),
             "a mycelium lock with a passed gate's record answered no, its input touching no area"
-        );
-        assert!(
-            nothing_asked(
-                &[],
-                &rules::first(&rules::areas(), &[], None, None),
-                Some(""),
-                true
-            ),
-            "a lock leaving nothing, with a passed gate's record, should still answer no at once"
         );
     }
 

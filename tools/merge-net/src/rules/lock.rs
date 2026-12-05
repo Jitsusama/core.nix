@@ -105,17 +105,21 @@ fn let_through(text: &str, after: &[String]) -> Result<Vec<(String, String)>, St
 }
 
 /// Whether a lock moving from `base` to `head` may run its VM tests after
-/// the merge: the inputs whose nodes it moves, by the names the root
-/// gives them, when it moves at least one, only those
-/// of inputs `after` names on both sides, and keeps its version, which
-/// says how Nix reads every node. An input is named as `lock-after.txt`
-/// and must-run.txt's `lock:` areas name it, never by its node's key,
-/// which Nix numbers apart (`mycelium_2`) once another node reads a
-/// mycelium of its own: named by that key, a let-through lock touched no
-/// area, and merged with no VM test named for it. Otherwise why not: a lock that doesn't
-/// read, moves any other node (the root's own list of inputs among them),
-/// or has anything else reading one of those, on either side, runs them
-/// first.
+/// the merge. It may when it moves at least one node, every node it
+/// moves is that of an input `after` names on both sides, and it keeps
+/// its version, which says how Nix reads every node. Otherwise it says
+/// why not: a lock that doesn't read, moves any other node (the root's
+/// own list of inputs among them), or has anything else reading one of
+/// those, on either side, runs them first.
+///
+/// `Ok` holds the inputs whose nodes it moves, each by the name the root
+/// gives it, sorted, as `lock-after.txt` and must-run.txt's `lock:`
+/// areas name an input, never by its node's key. Nix numbers a key apart
+/// (`mycelium_2`) once the plain one is taken by another node's own
+/// mycelium: named by that key, a let-through lock touched no area, and
+/// merged with no VM test named for it. The refusal names the nodes by
+/// their keys, and says so, since the list a person then opens names
+/// inputs.
 pub fn lock_judged(base: &str, head: &str, after: &[String]) -> Result<Vec<String>, String> {
     let moved = lock_moved(base, head).ok_or("it doesn't read as a lock")?;
     if moved.is_empty() {
@@ -143,10 +147,22 @@ pub fn lock_judged(base: &str, head: &str, after: &[String]) -> Result<Vec<Strin
         inputs.sort();
         Ok(inputs)
     } else {
+        // #8111's council, F21: a key that reads as a listed input's
+        // name sent a person to a list that names it.
+        let apart: Vec<String> = now
+            .iter()
+            .filter(|(name, key)| name != key)
+            .map(|(name, key)| format!("its input {name} is the node keyed {key}"))
+            .collect();
+        let apart = if apart.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", apart.join(", "))
+        };
         Err(format!(
-            "it moves {}, which isn't the node of a root input lock-after.txt names; only \
-             the root's own inputs can be named there",
-            others.join(" ")
+            "it moves the node keyed {}, which isn't the node of a root input \
+             lock-after.txt names{apart}; only the root's own inputs can be named there",
+            others.join(", the node keyed ")
         ))
     }
 }
@@ -382,6 +398,47 @@ mod tests {
         assert!(
             lock_runs_after(&base, &head, &after),
             "a listed input reading another listed one should still be let through"
+        );
+        // #8111's council, F1 and F7: every case that read what was let
+        // through listed one input, so naming each listed input, moved
+        // or not, passed them all.
+        assert_eq!(
+            lock_judged(&base, &head, &words("tool mycelium")),
+            Ok(words("mycelium")),
+            "a listed input whose node didn't move was named as moved"
+        );
+        let moved = serde_json::json!({ "locked": { "rev": "u" }, "inputs": { "m": "mycelium" } });
+        let both = shaped(&inputs, &[("mycelium", at("b")), ("tool", moved)]);
+        assert_eq!(
+            lock_judged(&base, &both, &words("tool mycelium")),
+            Ok(words("mycelium tool")),
+            "the inputs a lock moves weren't named in their order"
+        );
+    }
+
+    #[test]
+    fn a_refusal_names_a_node_by_its_key_and_says_which_input_is_keyed_apart() {
+        // The root's mycelium is the node `mycelium_2`, and its agents'
+        // own is keyed `mycelium`, the word lock-after.txt holds.
+        let after = words("mycelium");
+        let inputs = serde_json::json!({ "agents": "agents", "mycelium": "mycelium_2" });
+        let agents = serde_json::json!({ "locked": { "rev": "t" }, "inputs": { "m": "mycelium" } });
+        let nodes = |ours: &str, theirs: &str| {
+            shaped(
+                &inputs,
+                &[
+                    ("mycelium_2", at(ours)),
+                    ("mycelium", at(theirs)),
+                    ("agents", agents.clone()),
+                ],
+            )
+        };
+        let judged = lock_judged(&nodes("a", "x"), &nodes("b", "y"), &after);
+        let why = judged.expect_err("a lock moving another input's own mycelium was let through");
+        assert!(
+            why.contains("the node keyed mycelium,")
+                && why.contains("its input mycelium is the node keyed mycelium_2"),
+            "the refusal reads as though the listed input were unlisted: {why}"
         );
     }
 
