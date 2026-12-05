@@ -26,6 +26,19 @@
 //! quests that tell whose files crossed, and what was passed on tells
 //! only of files no worker sent and this machine never changed.
 //!
+//! Nor did that say what a machine linked with two workers sends one
+//! of them for the other, which crosses that machine's own connection
+//! twice and is what a link between the workers themselves would take
+//! off it. So a link whose far end is a worker also counts what it
+//! sends that another worker wrote: a session living on another
+//! worker and what moves of it, a message said on one, and a file
+//! whose version holds a change of one. The first two are exact. A
+//! file is counted whoever wrote it last, so one a worker changed
+//! once and this machine has rewritten since still counts; and one a
+//! worker left for a gate, which this machine enters under its own
+//! name, never does. A machine counts as a worker while this
+//! machine's node last heard it was one.
+//!
 //! Long because its tests, over half of it, each say a link's frames
 //! and read the tally they leave.
 
@@ -134,6 +147,13 @@ pub struct Tally {
     /// kept before this was told apart says none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub passed: BTreeMap<String, Count>,
+    /// How much of `kinds` went to a worker and was written on another
+    /// worker, by kind: what a link between the two would take off
+    /// this machine. Counted apart from `passed`, since a file taken
+    /// from a worker is never passed on. Only a link to a worker says
+    /// any, and a tally kept before this was counted says none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub between: BTreeMap<String, Count>,
     /// How much of the shares went on each quest, for the
     /// [`QUESTS_NAMED`] most was shared of: every share's line that
     /// names one quest, a file's bytes and what is said of them alike.
@@ -155,6 +175,7 @@ impl Tally {
             since,
             kinds: BTreeMap::new(),
             passed: BTreeMap::new(),
+            between: BTreeMap::new(),
             quests: BTreeMap::new(),
             others: Count {
                 frames: 0,
@@ -179,6 +200,9 @@ impl Tally {
         }
         for (kind, count) in &other.passed {
             add(&mut self.passed, kind, *count);
+        }
+        for (kind, count) in &other.between {
+            add(&mut self.between, kind, *count);
         }
         for (quest, shared) in &other.quests {
             let summed = self.quests.entry(quest.clone()).or_default();
@@ -206,6 +230,12 @@ pub struct Counted<W> {
     /// The sessions this link last said as living on another machine,
     /// by id.
     relayed: BTreeSet<String>,
+    /// The far end, where it is a worker of this machine's: on every
+    /// other link nothing goes between workers.
+    worker: Option<Worker>,
+    /// The sessions this link last said as living on another worker,
+    /// by id.
+    between: BTreeSet<String>,
     /// What was shared of every quest this link named, of which the
     /// tally names the [`QUESTS_NAMED`] most was shared of. A link
     /// names only the quests its end shares, so this holds as many.
@@ -220,8 +250,25 @@ impl<W> Counted<W> {
             tally: Tally::since(since),
             here: None,
             relayed: BTreeSet::new(),
+            worker: None,
+            between: BTreeSet::new(),
             shared: BTreeMap::new(),
         }
+    }
+
+    /// Tells the tally its far end is `machine`, a worker of this
+    /// machine's, and what says whether a machine named is one too:
+    /// from here on what goes that another worker wrote is counted as
+    /// sent between workers.
+    pub fn reaches_worker(
+        &mut self,
+        machine: &str,
+        is_worker: impl Fn(&str) -> bool + Send + Sync + 'static,
+    ) {
+        self.worker = Some(Worker {
+            name: machine.to_owned(),
+            is_worker: Box::new(is_worker),
+        });
     }
 
     /// Counts the line of `bytes` that said `frame`: by its kind, as
@@ -234,6 +281,9 @@ impl<W> Counted<W> {
         let passed = self.passes_on(frame);
         if passed {
             add(&mut self.tally.passed, kind, line);
+        }
+        if self.goes_between_workers(frame) {
+            add(&mut self.tally.between, kind, line);
         }
         if let Frame::Share(say) = frame
             && let Some(quest) = say.quest()
@@ -341,6 +391,82 @@ impl<W> Counted<W> {
             Frame::Message { body, .. } => body.get("worker").is_some(),
             _ => false,
         }
+    }
+
+    /// Whether `frame` goes to a worker and was written on another,
+    /// told from the frame and what the link said before it, as
+    /// [`Self::passes_on`] tells what is passed on:
+    ///
+    /// - a file's bytes, whole or a piece, whose version holds a change
+    ///   of another worker's, whoever changed it since;
+    /// - a session living on another worker, by the machine its stub
+    ///   names, and what moves of it and its ending, by the id the
+    ///   stub went under;
+    /// - a message said on another worker, by the name this machine
+    ///   keeps it labelled with.
+    ///
+    /// What a worker is sent of its own, a file it changed or a word
+    /// it said, counts as none of these, and a link to a peer counts
+    /// nothing.
+    fn goes_between_workers(&mut self, frame: &Frame) -> bool {
+        let Some(far) = &self.worker else {
+            return false;
+        };
+        let lives_on = |machine: Option<&serde_json::Value>| {
+            machine
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|machine| far.is_another(machine))
+        };
+        match frame {
+            Frame::Share(Say::Piece { state, .. } | Say::File { state, .. }) => state
+                .version
+                .machines()
+                .any(|machine| far.is_another(machine)),
+            Frame::Presence { session, body, .. } => {
+                let between = lives_on(body.get(stubs::RELAYED_FROM));
+                if between {
+                    self.between.insert(session.clone());
+                } else {
+                    self.between.remove(session);
+                }
+                between
+            }
+            Frame::Patch {
+                session,
+                set,
+                unset,
+                ..
+            } => {
+                if let Some(machine) = set.get(stubs::RELAYED_FROM) {
+                    if lives_on(Some(machine)) {
+                        self.between.insert(session.clone());
+                    } else {
+                        self.between.remove(session);
+                    }
+                } else if unset.iter().any(|gone| gone == stubs::RELAYED_FROM) {
+                    self.between.remove(session);
+                }
+                self.between.contains(session)
+            }
+            Frame::Ended { session } => self.between.remove(session),
+            Frame::Message { body, .. } => lives_on(body.get("worker")),
+            _ => false,
+        }
+    }
+}
+
+/// The worker at a link's far end, and what tells its fellows.
+struct Worker {
+    /// Its name.
+    name: String,
+    /// Whether a machine named is a worker of this machine's.
+    is_worker: Box<dyn Fn(&str) -> bool + Send + Sync>,
+}
+
+impl Worker {
+    /// Whether `machine` is a worker other than this one.
+    fn is_another(&self, machine: &str) -> bool {
+        machine != self.name && (self.is_worker)(machine)
     }
 }
 

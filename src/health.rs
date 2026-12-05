@@ -4,9 +4,9 @@
 //! each machine, the presences written in the last day that still say
 //! they run with their process gone, how long the node took to answer,
 //! what each link up has sent by the kind of frame, how much of that
-//! this machine only passed on and the quests most of it was shared of,
-//! and all of them together, and, while this machine's node refuses its
-//! kit, why.
+//! this machine only passed on, how much went from one worker to
+//! another and the quests most of it was shared of, and all of them
+//! together, and, while this machine's node refuses its kit, why.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -72,10 +72,15 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// which the line counts in its `otherQuests`. What is said as passed
 /// on is the least that was: a file a worker sent home is said as this
 /// machine's own from then on, whoever writes it after, since this
-/// machine puts a change of its own in the version of each. And a link
-/// still run by a build from before these were counted says neither
-/// `passedOn` nor `quests` until it is dialled again, so the sums are
-/// short by what it sent.
+/// machine puts a change of its own in the version of each. A link to
+/// a worker says as `betweenWorkers`, where there is any, what of its
+/// `sent` another worker wrote: the sessions living on one, the
+/// messages said on one, and each file one ever changed, whoever wrote
+/// it last. That is what a link between the workers themselves would
+/// take off this machine, counted apart from `passedOn`. And a link
+/// still run by a build from before any of these was counted leaves
+/// it out until it is dialled again, so the sums are short by what it
+/// sent.
 #[must_use]
 pub fn line<Ended, Refused, Linked, Tallied>(
     read: &Read<'_>,
@@ -187,9 +192,9 @@ where
 const QUESTS_SAID: usize = 10;
 
 /// What `tally` says went: each kind's frames and bytes and all of them
-/// together, what of them was only passed on, the quests most was shared
-/// of, and since when, in milliseconds since the epoch, where that is
-/// one link's.
+/// together, what of them was only passed on, what of them went from
+/// one worker to another, the quests most was shared of, and since
+/// when, in milliseconds since the epoch, where that is one link's.
 fn sent(tally: &Tally, since: Option<i64>) -> Value {
     let whole = tally.whole();
     let mut sent = json!({"frames": whole.frames, "bytes": whole.bytes, "kinds": tally.kinds});
@@ -197,6 +202,11 @@ fn sent(tally: &Tally, since: Option<i64>) -> Value {
         let passed = tally::whole(&tally.passed);
         sent["passedOn"] =
             json!({"frames": passed.frames, "bytes": passed.bytes, "kinds": tally.passed});
+    }
+    if !tally.between.is_empty() {
+        let between = tally::whole(&tally.between);
+        sent["betweenWorkers"] =
+            json!({"frames": between.frames, "bytes": between.bytes, "kinds": tally.between});
     }
     // The most first, and of those that tie the first by name, so two
     // reads of the same tallies say the same quests.

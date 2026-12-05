@@ -521,6 +521,10 @@ async fn run_paced(
     .await
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
+    if worker {
+        let workers = store.clone();
+        writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));
+    }
     know_how_it_runs(starting.as_ref(), &other.machine);
     let (claim, asked_before) = takeover::claimed(&store, &other.machine)
         .await

@@ -98,7 +98,8 @@ The harness mesh's messages and presence, carried between machines:
   gone, how long the node took to answer, what each link up has sent
   by the kind of frame, how much of that this machine only passed on
   for another at the least (a file a worker sent home counts as this
-  machine's own), the ten quests most of it was shared of and what of
+  machine's own), how much of what a link sent a worker another
+  worker wrote, the ten quests most of it was shared of and what of
   each was passed on, and, while this machine's node refuses its kit
   until it starts again, why.
 - `mycelium balance` says how evenly the realm's machines carry its
