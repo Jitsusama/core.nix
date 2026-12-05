@@ -77,7 +77,7 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// machine's own from then on, whoever writes it after, since this
 /// machine puts a change of its own in the version of each. A link to
 /// a worker says as `betweenWorkers` what of its `sent` another worker
-/// wrote, none where none did: the sessions living on one, the
+/// wrote, none where it counted none: the sessions living on one, the
 /// messages said on one, and each file one ever changed, whoever wrote
 /// it last. That is about what a link between the workers themselves
 /// would take off this machine, counted apart from `passedOn`, and it
@@ -85,10 +85,11 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// goes to another, this machine's own rewrites of it too, one a
 /// worker left for a gate never does, and nothing counts that went
 /// before this node heard the other machine was a worker, as after
-/// it restarts. A link to a peer leaves it out, machines made for the
-/// person among them. And a link still run by a build from before any
-/// of these was counted leaves it out until it is dialled again, so
-/// the sums are short by what it sent.
+/// it restarts, so a figure compares with another only within one
+/// run of the node. A link to a peer leaves it out, machines made for
+/// the person among them. And a link still run by a build from before
+/// any of these was counted leaves it out until it is dialled again,
+/// so the sums are short by what it sent.
 #[must_use]
 pub fn line<Ended, Refused, Linked, Tallied>(
     read: &Read<'_>,

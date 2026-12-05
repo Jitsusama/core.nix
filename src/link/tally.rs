@@ -44,7 +44,10 @@
 //! what this node has heard since it started, kept in memory alone:
 //! what goes to one worker before another has linked, as after every
 //! restart, isn't counted, and a worker let go stays one until the
-//! node next starts. Machines made for the person link as peers, so
+//! node next starts. So two figures compare only within one run of
+//! the node. Whose a session, a message or a file's change is, is
+//! as its record says it: a machine that names another in one is
+//! believed. Machines made for the person link as peers, so
 //! nothing sent one of them for another is counted here at all.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -160,9 +163,10 @@ pub struct Tally {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub between: BTreeMap<String, Count>,
     /// Whether the far end is a worker of this machine's, so `between`
-    /// was counted: where it is, none there means none went. A link
-    /// to a peer leaves it out, as does a tally kept before this was
-    /// counted.
+    /// was counted, against the workers this node knew of as each
+    /// frame went: none there means none it knew for a worker's went.
+    /// A link to a peer leaves it out, as does a tally kept before
+    /// this was counted.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub worker: bool,
     /// How much of the shares went on each quest, for the
