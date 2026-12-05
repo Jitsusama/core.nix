@@ -7444,7 +7444,7 @@ none.
 | Field | What it is |
 | --- | --- |
 | `id` | the quest's id, the name of its folder |
-| `title` | its README's first heading, a line opening `# ` outside any fenced block, drawn on one line as a share's `for` is and cut to its first 120 characters, or null |
+| `title` | its README's first heading, a line opening with `#` and a space outside any fenced block, drawn on one line as a share's `for` is and cut to its first 120 characters, or null |
 | `status`, `priority` | as its README's front matter says each, such as `active` and `driving`, or null |
 | `parent` | the quest it sits under, by id, or null |
 | `documents` | each of its documents, by name: its `name`, the path from the quest's folder, and its `size` in bytes |
@@ -7468,8 +7468,9 @@ bounded. A `status`, a `priority` or a `parent` that isn't one plain
 word, as a quest's id is, says nothing, as does one left as YAML's
 null. The front matter and the heading are looked for in the README's
 first 1 MiB; a README is read again only once its length or time
-changes. A heading is a line opening `# ` after at most three spaces,
-so a comment in a fenced block, which is the README's body, is none.
+changes. A heading is a line opening with `#` and a space, after at
+most three spaces, so a comment in a fenced block, which is the
+README's body, is none.
 A record is heard when the newest of its documents last changed, and
 never later than now.
 
