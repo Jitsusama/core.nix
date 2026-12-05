@@ -398,19 +398,17 @@ impl Guard {
         }
         let nix = &self.config.nix;
         let now = Holding::read(&nix.temp_roots, &nix.roots);
-        if let Some(before) = &self.holding {
-            if before.roots.iter().any(|root| !now.roots.contains(root)) {
-                self.root_left = true;
-                self.alive_let_go();
-            }
-            if before
-                .processes
-                .iter()
-                .any(|process| !now.processes.contains(process))
-            {
-                self.held_ended = true;
-                self.collect = true;
-            }
+        let left = (self.holding.as_ref())
+            .is_some_and(|before| before.roots.iter().any(|root| !now.roots.contains(root)));
+        if left {
+            self.root_left = true;
+            self.alive_let_go();
+        }
+        if let Some(before) = &self.holding
+            && (before.processes.iter()).any(|process| !now.processes.contains(process))
+        {
+            self.held_ended = true;
+            self.collect = true;
         }
         self.holding = Some(now);
     }
