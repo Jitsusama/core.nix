@@ -10018,9 +10018,138 @@ mod tests {
         );
         let said = crate::lines::said()[before..]
             .iter()
-            .filter(|line| line.contains(QUEST) && line.contains("a person stopped"))
+            .filter(|line| line.contains(QUEST) && line.contains("a ledger of it was left"))
             .count();
         assert!(said >= 1, "said in the log");
+    }
+
+    // Our council on the third cut, 5 December: a person's stop took the
+    // ledger away and each file's version with it, so a file changed
+    // here while the quest was unshared began again at nothing as the
+    // stop lifted, stood no newer than the copy another machine held of
+    // what it was, and was written over by that older copy.
+    #[test]
+    fn a_file_changed_here_while_a_person_stopped_its_share_stands_as_the_stop_lifts() {
+        const PLAN: &str = "attachments/plan.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write(PLAN, "first\n");
+        share(&kestrel, QUEST);
+        talk(&mut kestrel.exchange(&skiff), &mut skiff.exchange(&kestrel));
+        assert_eq!(skiff.read(PLAN).as_deref(), Some("first\n"), "it crosses");
+
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("its share stopped");
+        kestrel.write(PLAN, "second\n");
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read(PLAN).as_deref(),
+            Some("second\n"),
+            "what changed here while it was unshared stands"
+        );
+        assert_eq!(
+            skiff.read(PLAN).as_deref(),
+            Some("second\n"),
+            "and crosses, as a change made while it was shared does"
+        );
+    }
+
+    // The same council: a link that stood through the stop heard the
+    // other end's whole Holds before it, into the ledger the stop took
+    // away, so the lift took the scratch folders up as new, moved this
+    // machine's aside, and asked back only what changed there since.
+    #[test]
+    fn a_stop_lifted_on_a_link_that_stood_through_it_moves_no_scratch_aside() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let notes = |machine: &Machine, name: &str| {
+            let path = machine.places.scratch.join(QUEST).join("notes").join(name);
+            fs::read_to_string(path).ok()
+        };
+        skiff.write("README.md", "# Shared\n");
+        put(&skiff.places.scratch, &format!("{QUEST}/notes/a.md"), "a\n");
+        put(&skiff.places.scratch, &format!("{QUEST}/notes/b.md"), "b\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            notes(&kestrel, "b.md").as_deref(),
+            Some("b\n"),
+            "they cross"
+        );
+
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("its share stopped");
+        put(
+            &skiff.places.scratch,
+            &format!("{QUEST}/notes/a.md"),
+            "a, changed\n",
+        );
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            notes(&kestrel, "a.md").as_deref(),
+            Some("a\n"),
+            "stopped, nothing of it comes"
+        );
+
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            notes(&kestrel, "a.md").as_deref(),
+            Some("a, changed\n"),
+            "the stop lifted, what changed there comes"
+        );
+        assert_eq!(
+            notes(&kestrel, "b.md").as_deref(),
+            Some("b\n"),
+            "and what didn't stays where it was, never moved aside"
+        );
+    }
+
+    // The same council: a person's stop was held only against a quest
+    // another machine shares in its own right, so one that named it as
+    // the quest above another had it taken up here on its word, and
+    // this machine's record of it moved aside for that machine's README.
+    #[test]
+    fn a_quest_a_person_stopped_keeps_its_record_from_a_peer_naming_it_above() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
+        under_top(&skiff, top, child);
+        let quests = &kestrel.places.quests;
+        put(quests, &format!("{top}/README.md"), "# Kestrel's own\n");
+        put(
+            quests,
+            &format!("{top}/attachments/notes.md"),
+            "kestrel's notes\n",
+        );
+        let stopped = kestrel.places.ledgers().stop(top);
+        stopped.expect("a person stops the top's share");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert!(
+            there(&kestrel, child, "README.md").is_some(),
+            "the quest under it is taken up"
+        );
+        assert_eq!(
+            there(&kestrel, top, "README.md").as_deref(),
+            Some("# Kestrel's own\n"),
+            "while this machine's README of the one a person stopped stands"
+        );
+        assert_eq!(
+            there(&kestrel, top, "attachments/notes.md").as_deref(),
+            Some("kestrel's notes\n"),
+            "and its record stays where it is"
+        );
     }
 
     #[test]
