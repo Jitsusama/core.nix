@@ -12968,49 +12968,184 @@ mod tests {
             None,
         );
         let (waited, kept) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
-        let message = |id: &str, text: &str| Frame::Message {
+        let (reworded, turned) = (recent(0, "SAK9FZ", 3), recent(0, "SAK9FZ", 4));
+        let (ours, last) = (recent(0, "WCJQSG", 5), recent(0, "SAK9FZ", 6));
+        let body = |id: &str, to: &str, text: &str| json!({"id": id, "from": "SAK9FZ", "to": [to], "text": text});
+        let message = |id: &str, body: &Value| Frame::Message {
             id: id.to_owned(),
-            body: json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text}),
+            body: body.clone(),
         };
+        // What a session of skiff's own said, which no worker's label is on.
+        let own = json!({"id": ours, "from": "WCJQSG", "to": ["@SAK9FZ"], "text": "ours"});
+        skiff.send_here(&ours, own.clone());
         says(&mut far_writing, &opening("tern")).await;
         // One waits for its sender's presence and is taken as it comes;
-        // the other is taken as it is said.
-        let said = [
-            message(&waited, "done"),
-            present("sak9fz"),
-            message(&kept, "and more"),
+        // the rest are taken as they are said.
+        let first = [
+            (&waited, body(&waited, "@WCJQSG", "done")),
+            (&kept, body(&kept, "@WCJQSG", "and more")),
+            (&reworded, body(&reworded, "@WCJQSG", "go")),
+            (&turned, body(&turned, "@WCJQSG", "go")),
         ];
-        says(&mut far_writing, &said).await;
+        let waits = [message(&waited, &first[0].1), present("sak9fz")];
+        says(&mut far_writing, &waits).await;
+        for (id, body) in &first[1..] {
+            says(&mut far_writing, &[message(id, body)]).await;
+        }
         until(&skiff, |store| {
-            store.message(&waited).is_some() && store.message(&kept).is_some()
+            first.iter().all(|(id, _)| store.message(id).is_some())
         })
         .await;
 
+        // Said again: two in the words held, then words that differ in
+        // their text, in where they go and in whose they are, since the
+        // words of skiff's own session are no worker's to say again. The
+        // last is new, so all before it are judged once it is held.
         let again = [
-            message(&waited, "done"),
-            message(&kept, "and more"),
-            message(&kept, "or other words"),
+            message(&waited, &first[0].1),
+            message(&kept, &first[1].1),
+            message(&reworded, &body(&reworded, "@WCJQSG", "or other words")),
+            message(&turned, &body(&turned, "@HBZALA", "go")),
+            message(&ours, &own),
+            message(&last, &body(&last, "@WCJQSG", "last")),
         ];
         says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
         let refused = "which a worker can't write over";
-        let line = said_holding(refused).await;
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        let named = |id: &String| said.iter().filter(|line| line.contains(id)).count();
+        assert!(
+            said.len() == 3
+                && [&reworded, &turned, &ours]
+                    .into_iter()
+                    .all(|id| named(id) == 1),
+            "only other words under an id held are said, each once: {said:?}"
+        );
+        // The store keeps the first under an id by itself, so this pins
+        // what the link leans on; what the link says pins the link.
+        let held: Vec<Option<Value>> = first.iter().map(|(id, _)| skiff.message(id)).collect();
+        let labelled = first
+            .iter()
+            .map(|(_, body)| said_on_worker(body.clone(), "tern"));
+        let labelled: Vec<Option<Value>> = labelled.map(Some).collect();
+        assert_eq!(
+            (held, skiff.message(&ours)),
+            (labelled, Some(own)),
+            "and each stands whole as it was first kept"
+        );
+    }
+
+    // Our round on this change (F18): one that waits leaves a line
+    // however its wait ends, and the one found held in the words said
+    // left none, with no test reaching it.
+    #[tokio::test]
+    async fn one_that_waited_and_is_held_since_in_its_words_is_said_to_wait_no_more() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (waits, after) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let body =
+            |id: &str| json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id),
+        };
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[message(&waits)]).await;
+        said_holding(&format!("said {waits} as SAK9FZ")).await;
+        // As it waits, skiff comes to hold its words as the worker's.
+        skiff.send_here(&waits, said_on_worker(body(&waits), "tern"));
+        says(&mut far_writing, &[present("sak9fz"), message(&after)]).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        let said = crate::lines::said();
+        let of = |words: &str| {
+            let lines = said.iter().filter(|line| line.contains(&waits));
+            lines.filter(|line| line.contains(words)).count()
+        };
+        let ends = [
+            of("is held already in these words, so it waits no more"),
+            of("can't write over"),
+            of("which stands now"),
+        ];
+        let left = "of its messages waiting for a presence";
+        assert!(
+            ends == [1, 0, 0] && !said.iter().any(|line| line.contains(left)),
+            "how the wait of one held since in its words ended: {said:?}"
+        );
+    }
+
+    // Our round on this change (F20): the words are the same where what
+    // the store reads back equals the message as labelled, and the fake
+    // hands back the very value it was given. The folders a node opens
+    // write one out and read it back, its numbers and nesting with it.
+    #[tokio::test]
+    async fn a_workers_own_words_again_go_unsaid_over_the_folders_a_node_opens() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let store = skiff.clone();
+        let _skiff_end = tokio::spawn(async move {
+            let worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(store, &realm("skiff"), worker, None, None).await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let (kept, reworded) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let last = recent(0, "SAK9FZ", 3);
+        let message = |id: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({
+                "id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text,
+                "detail": {"share": 0.1, "parts": [1, 2.5, -3, null, "l\u{e0}"], "most": u64::MAX},
+            }),
+        };
+        let held = |id: String| {
+            let skiff = skiff.clone();
+            async move {
+                let taken = tokio::time::timeout(PATIENCE, async {
+                    while skiff.message(&id).is_none() {
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                });
+                assert!(taken.await.is_ok(), "{id} was never taken over the folders");
+            }
+        };
+        says(&mut far_writing, &opening("tern")).await;
+        let first = [
+            present("sak9fz"),
+            message(&kept, "done"),
+            message(&reworded, "go"),
+        ];
+        says(&mut far_writing, &first).await;
+        held(reworded.clone()).await;
+        let again = [
+            message(&kept, "done"),
+            message(&reworded, "or other words"),
+            message(&last, "last"),
+        ];
+        says(&mut far_writing, &again).await;
+        held(last.clone()).await;
+        let refused = "which a worker can't write over";
         let said = crate::lines::said().into_iter();
         let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
         assert!(
-            said.len() == 1 && line.contains(&kept),
-            "only other words under an id held are said: {said:?}"
-        );
-        let text = |id: &str| {
-            let held = skiff.message(id).expect("held");
-            held["text"].as_str().map(str::to_owned)
-        };
-        assert_eq!(
-            (text(&waited), text(&kept)),
-            (
-                Some("[said on tern, a worker machine] done".to_owned()),
-                Some("[said on tern, a worker machine] and more".to_owned())
-            ),
-            "and each stands as it was first kept"
+            said.len() == 1 && said[0].contains(&reworded),
+            "over the folders too, only other words under an id held are said: {said:?}"
         );
     }
 
