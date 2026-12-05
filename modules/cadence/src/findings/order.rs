@@ -155,8 +155,9 @@ mod tests {
         let lines = ranked(
             vec![
                 late(&["pain:x"], &["H", "RECEPT"], "Not on it: moved"),
+                // Both places cover it, the lower first among its keys.
                 late(
-                    &["units", "switch.minutes"],
+                    &["pain:units", "switch.minutes"],
                     &["U"],
                     "Not on it: 2 of the hour's red lines",
                 ),
