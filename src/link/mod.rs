@@ -6940,9 +6940,12 @@ impl<S: Store> End<S> {
                     // one held there: the node, which can't see that
                     // link, tells its sender nothing. Not so one kept
                     // as the word of a machine this node reached as a
-                    // worker, and heard from no other: it stops here,
-                    // the far end having no other way to it, so it is
-                    // noted at none and its sender is told.
+                    // worker, and heard from no other: it is taken to
+                    // stop here, so it is noted at none and its sender
+                    // is told. That the far end has no other way to
+                    // it isn't seen: a machine reached as a worker
+                    // that links the far end itself sends it there,
+                    // and its sender is told all the same.
                     let said_on = body.get("worker").and_then(Value::as_str);
                     let stops = body.get(HEARD_FROM).is_none()
                         && said_on.is_some_and(|machine| self.store.is_worker(machine));

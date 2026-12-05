@@ -532,11 +532,15 @@ same code, each line a JSON value:
    have no other way to it, and its sender is told nothing all the
    same. Not so one the worker keeps as the word of a machine its
    node has reached as a worker since it began, heard from no
-   other: it stops there and counts as held at no far end, so its
-   sender is told, though no link sends such a one on as the
-   telling says one may. The sender of one that waits past the
-   minute on what an end declares is told too, though it may yet
-   go.
+   other: it is taken to stop there and counts as held at no far
+   end, so its sender is told, though no link sends such a one on
+   as the telling says one may. Whether it stops there the node
+   can't see: where that machine links the far end itself, as one
+   given a sibling's line does, the word went and its sender is
+   told all the same, and the mark of a worker stays until the
+   node starts again, however that machine links after. The sender
+   of one that waits past the minute on what an end declares is
+   told too, though it may yet go.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
