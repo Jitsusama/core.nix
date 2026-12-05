@@ -7232,7 +7232,22 @@ and steered again each time the sessions are judged, for an hour at
 most, while its session still stands there to take it: out of reach
 or parked, or running and wanting it still. Four are kept for a
 machine at once, as many as it may have asks before the person; one
-more is steered once. One that went to a link and had no answer may
+more is steered once. One whose session left that machine on a carry
+and is said to run nowhere since is held among them and not steered,
+since a carry takes no inbox along: by the newest carry of it this
+node or that machine's told of, left on from there, not refused, and
+ordered no earlier than the want was raised. A carry only ordered
+holds none, its session running there still and waiting. One held is
+judged again as the sessions are next judged: once its session runs
+it goes as any kept does, steered where it runs there again and wants
+it still, let go where it landed elsewhere; and when the hour is up
+it is steered once more where its session stands there to take it.
+Another session come to go by its address there ends one held as it
+ends one kept. Where what either told can't be read, one held stays
+held and none is newly held by it, the log saying so once. That
+machine's node tells that a carry it ordered was left on as its next
+minute ends, so an answer given sooner goes as it did before. One
+that went to a link and had no answer may
 be in its inbox already, so it is not steered again. The log says
 once that it can't be answered yet, and then how it ended: answered,
 or let go because its session no longer stands there to take it,
