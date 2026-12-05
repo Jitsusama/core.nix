@@ -174,8 +174,8 @@ fn sends_with_no_build_known_to_have_left_answer_as_late_as_any_other() {
 /// from one that can't leave (#8262's round, F22).
 #[test]
 fn a_build_that_failed_here_is_no_use_of_the_sends_and_one_none_can_take_is() {
-    let stays = [turned_away(NOW - 60, 64), send(NOW - 60, "vm-12", 5)].join("\n");
-    let (says, answers) = sends_row(&stays, NOW, &mut Sent::default());
+    let lost = [turned_away(NOW - 60, 64), send(NOW - 60, "vm-12", 5)].join("\n");
+    let (says, answers) = sends_row(&lost, NOW, &mut Sent::default());
     assert!(
         says.contains("one no builder took 1 min ago") && !answers,
         "a build no builder can take held no ask of sends within their target: {says}"
