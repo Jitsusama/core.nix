@@ -11,9 +11,10 @@
 # beneath took: on a host running dozens of other machines, it can hold a
 # processor of this one for longer than a tenth of a second, and nothing
 # this machine does can wake on time through that. So each wake's lateness
-# is less the most the host took from any one processor while it waited, as
-# the kernel counts it in /proc/stat's steal, in ticks of a hundredth of a
-# second (Linux's USER_HZ on every machine that runs these tests).
+# is less what the host took, while it waited, from the processor it woke
+# on, as the kernel counts it in /proc/stat's steal, in ticks of a
+# hundredth of a second (Linux's USER_HZ on every machine that runs these
+# tests), and never by more than it was late.
 set -u
 # The sleep only holds the pipe open; it never ends, so its status is moot.
 exec 3< <("$1" infinity || true)
@@ -37,13 +38,12 @@ for ((i = 0; i < $2; i++)); do
   read -r -t 0.1 -u 3 || true
   late=$((${EPOCHREALTIME/./} - before - 100000))
   stolen now
-  took=0
-  for cpu in "${!now[@]}"; do
-    if ((now[cpu] - was[cpu] > took)); then
-      took=$((now[cpu] - was[cpu]))
-    fi
-  done
-  late=$((late - took * 10000))
+  # The processor it woke on is its stat's thirty-ninth figure; bash's
+  # name, its second, holds no space.
+  read -r -a own < /proc/$$/stat
+  took=$(((now[own[38]] - was[own[38]]) * 10000))
+  ((took > late)) && took=${late}
+  ((took > 0)) && late=$((late - took))
   if ((late > worst)); then
     worst=${late}
   fi
