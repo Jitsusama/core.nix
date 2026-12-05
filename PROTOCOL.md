@@ -1046,21 +1046,34 @@ unshared on that machine, which keeps a mark of it,
 share it there again, which the node's log says once a link, until
 `mycelium share` or a carry names it there, which lifts the mark, as
 `mycelium share` does even where the quest's record isn't on that
-machine and it shares nothing. What a link was hearing of the quest as
-the person stopped it isn't kept in its ledger after, and a ledger
-the stop left behind that is no quest above's, as one cut short
-between its mark and the ledger's going leaves, is ended at a link's
-next look, which the log says, with nothing of the quest taken
-meanwhile. What the other end said it holds of the quest while the
-mark stands is kept by the link, whether the quest is untaken or
-shared as one above, up to 10,000 files and while the other end names
-the quest. It is heard at the first look after the mark is lifted,
-where the quest is taken up as that end shares it if it isn't shared
-here yet, so what that end holds comes without the link being made
-again or a file changing there. Two things don't lift the mark. A
+machine and it shares nothing. The mark holds the quest's ledger as
+it stood, and a share by name starts from it again: each file there
+at the hash and version it had, so one changed there while the quest
+was unshared is newer than what any machine holds of it and crosses,
+and the scratch folders and clones it shared, so none is moved aside
+as new. A file taken away there meanwhile is left out, so it is no
+deletion to the machines sharing the quest and comes back from one
+that holds it; what the other machines held is said by each again.
+A ledger the stop left behind that is no quest above's, as one cut
+short between its mark and the ledger's going leaves, is ended at a
+link's next look, which the log says, the mark holding it from then.
+A file of the quest asked for before the person stopped it may still
+be written before that look, and nothing else of it is taken. What
+the other end said it holds of the quest while the mark stands is
+kept by the link, whether the quest is untaken or shared as one
+above, up to 10,000 files and while the other end names the quest,
+and heard at the first look after the mark is lifted, where a quest
+not shared here yet is taken up as that end shares it. So a link
+made while the mark stood brings all that end holds as the mark
+lifts, and one that stood through the stop brings what that end
+said since, the rest as it is said again: as a file changes there
+or the link is made again. Two things don't lift the mark. A
 quest under it shared there shares its README alone, as any quest
 above one, and leaves it marked, and marked it carries its README
-alone even where the other end shares it by name; and a share one
+alone even where the other end shares it by name; a machine naming
+it as the quest above one it shares has it taken up so only where
+the marked machine holds no record of it, since one there would be
+moved aside for that machine's README. And a share one
 machine stops by itself, as of a quest ended or one above with none
 under it left, leaves no mark, so that one is shared there again as
 another machine shares it anew. `unshare --from` leaves no mark either.

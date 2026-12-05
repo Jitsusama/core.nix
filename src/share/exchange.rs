@@ -258,7 +258,8 @@ impl Places {
             // no other command lifts one.
             let lifted = if ledgers.unshared(quest) {
                 ledgers.share_anew(quest)?;
-                "; a person's stop of it here is lifted, so a machine sharing it brings it"
+                "; a person's stop of it here is lifted, so a machine sharing it brings what \
+                 it says it holds of it"
             } else {
                 ""
             };
@@ -279,7 +280,16 @@ impl Places {
             // Shared by name, a person's stop of it is lifted, under the
             // hold a share heard from another machine judges it under;
             // never one above it, shared below for its README alone.
-            ledgers.share_anew(quest)?;
+            // It starts again from the ledger the stop kept, less what
+            // was taken away here since.
+            if let Some(kept) = ledgers.share_anew(quest)? {
+                let was = self.quest(quest, &kept);
+                let here = |key: &str| {
+                    let seen = shared_of(key).map(|shared| was.seen_of(&shared));
+                    matches!(seen, Some(Ok(Some(_))))
+                };
+                held.ledger.resume(kept, here);
+            }
             held.ledger.above = false;
             // One shared again after it stopped here starts its README
             // from what it stood at then, so a change made since is newer
@@ -2321,11 +2331,17 @@ impl Exchange {
     /// where the other end shares it and this end doesn't yet, and the
     /// scratch and clones the other end's last Shares named: neither is
     /// said again until it changes. A quest that can't be taken up is
-    /// judged again as its Holds is heard.
+    /// judged again as its Holds is heard. One shared here already, as
+    /// one shared by name is, takes up no scratch so: its ledger names
+    /// what it shared as the person stopped it, and a folder taken up
+    /// as new would move this machine's aside for the few files the
+    /// other end said since.
     fn lifted(&mut self, id: &str) -> BTreeMap<String, State> {
         let files = self.stopped_holds.remove(id).unwrap_or_default();
         self.stopped_said.remove(id);
+        let shared = self.places.ledgers().shares(id);
         if matches!(self.take_up(id, &files), Ok(true))
+            && !shared
             && let Err(error) = self.take_up_scratch(id)
         {
             self.refuse_holding(id, &error, BTreeMap::new());
@@ -2856,8 +2872,9 @@ impl Exchange {
     /// scratch is shared until a folder of it is named. One that has ended
     /// here is taken up only as [`Self::brings_back`] says, and one a
     /// person stopped sharing here ([`Ledgers::unshared`]) only as a
-    /// quest above others, for its README, until it is shared here by
-    /// name: judged before its ledger is held and again under the hold,
+    /// quest above others, for its README, and only where this machine
+    /// holds no record of it, until it is shared here by name: judged
+    /// before its ledger is held and again under the hold,
     /// where the stop is marked, so one made meanwhile is seen.
     fn take_up(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<bool> {
         let ledgers = self.places.ledgers();
@@ -2888,12 +2905,15 @@ impl Exchange {
         if self.spent_above(id, above)? || (above && self.above_withheld()) {
             return Ok(false);
         }
-        if !above && ledgers.unshared(id) {
+        // One whose record is here isn't taken up as a quest above
+        // either: the other end's README would move that record aside.
+        let whole = !above || self.places.record(id).exists();
+        if whole && ledgers.unshared(id) {
             self.say_stopped(id);
             return Ok(false);
         }
         let mut held = ledgers.hold(id)?;
-        if !above && ledgers.unshared(id) {
+        if whole && ledgers.unshared(id) {
             drop(held);
             self.say_stopped(id);
             return Ok(false);
