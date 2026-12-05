@@ -18,6 +18,7 @@ use crate::wire::Hypha;
 
 mod reach;
 mod unread;
+mod unsaid;
 
 /// How long a test waits on what must come.
 const PATIENCE: Duration = Duration::from_secs(30);
