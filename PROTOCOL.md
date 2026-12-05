@@ -842,14 +842,19 @@ same code, each line a JSON value:
     only where it was itself given to this end and is shared still:
     its record names its documents, and the share already sends that
     end the record. Reached only as under another, it is a quest this
-    end doesn't reach, its record and a document alike. The
+    end doesn't reach, its record and a document alike, and nor is
+    anything reached through it: a quest answered under it would say,
+    by the parent it names, that the quest between is kept home. The
     answering end reads the mark itself, in the README its own
     machine holds and as its node reads it, before its node is
     asked, so the rule holds whatever its node was built to say, and
     a README it can't read keeps its quest's documents home. The
     mark is read as the ask is answered: a README marked after that
-    read and before the node's answer is not caught for that one
-    ask, whose record crosses.
+    read and before the node's answer, which may be 25 seconds on,
+    is not caught for that one ask, whose record crosses. And the
+    mark is a README's word as a parent is: where a worker's README
+    is read as the person's, as above, one that worker wrote without
+    the mark has its quest answered.
     Any other quest, held there or not, is refused in one line that
     names no quest, the same for one held and one not, and says to
     ask for a share of it, and the answering machine's node never

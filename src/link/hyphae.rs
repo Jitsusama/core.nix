@@ -14,8 +14,9 @@
 //! word, and the store keeps no lasting record of whose word a README
 //! is, so a worker that once wrote one could name any quest above it.
 //! A quest that keeps its documents home is reached only where it was
-//! itself given, since its record names them. Any quest of the realm is a wider reach still, a rule to loosen by its own
-//! ruling and not where this one ends.
+//! itself given, since its record names them, and nothing is reached
+//! through it. Any quest of the realm is a wider reach still, a rule
+//! to loosen by its own ruling and not where this one ends.
 //!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
@@ -411,19 +412,28 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 ///   its quest's ledger says a worker wrote ([`Ledger::written`]), and
 ///   none of a quest a person stopped sharing here. Nor is a quest
 ///   reached this way that keeps its documents home, or whose README
-///   can't be read to say it doesn't ([`kept_home`]): its record names
-///   them, and the share sends that record only where it was given. The
-///   mark is read once the walk is seen to read that README, so it is
-///   never a worker's word, and it is this machine's own reading, made
-///   before its node is asked: a node of any build is asked only for a
-///   quest this end may be answered.
+///   can't be read to say it doesn't ([`kept_home`]), and nor is one
+///   that hangs from the quest given through such a quest: its record
+///   names its documents, the share sends that record only where it
+///   was given, and a quest answered under it would say by its parent
+///   that the one between is kept home. The mark is read only of a
+///   README the walk read, once the walk has found the quest given,
+///   so an ask that reaches nothing reads no mark. It is this
+///   machine's own reading, made before its node is asked: a node of
+///   any build is asked only for a quest this end may be answered. A
+///   store that can't be read for the mark reads as a mark, as a
+///   ledger that can't be read reaches nothing, and neither is said
+///   in the log.
 ///
 /// Nothing above a quest is reached: its parent is its README's word,
 /// and nothing here says for good whose word a README is. What a
 /// ledger says of a worker's writing ends with the ledger, and a quest
 /// a worker began through another machine has no mark here, so a
 /// README of either kind is walked as the person's: that is what
-/// keeps the quests above unanswered. A ledger that can't be read
+/// keeps the quests above unanswered. Its mark stands as its parent
+/// does: a worker that wrote such a README without the mark has its
+/// quest answered to an end that reaches it as under, though a
+/// person marked it; that worker was given the quest whole. A ledger that can't be read
 /// reaches nothing. An id that is no quest's reaches nothing, and is
 /// never looked for.
 pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
@@ -443,16 +453,18 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
     let walked = |id: &str| {
         !places.given(other, id) && !places.begun(id) && stands(id, |ledger| !wrote_readme(ledger))
     };
-    if !walked(quest) || kept_home(&places.quests, quest) {
+    if !walked(quest) {
         return false;
     }
+    let mut under = vec![quest.to_owned()];
     for above in places.above(quest) {
         if given(&above) && !places.begun(&above) {
-            return true;
+            return !under.iter().any(|id| kept_home(&places.quests, id));
         }
         if !walked(&above) {
             return false;
         }
+        under.push(above);
     }
     false
 }
@@ -461,13 +473,16 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
 /// then that worker's word, the parent it names with it.
 ///
 /// The share writes a README it takes from a worker and then keeps the
-/// ledger that says so, both under the ledger's hold, so for a moment
-/// between the two the README is walked as the person's. It gives an
-/// asker nothing its writer couldn't hand it: a worker's write is
-/// taken only of a quest it is given to write, so the README's quest
-/// is one its writer reaches at that moment, with all under it, and
-/// the quest the README names above it is answered to nobody by the
-/// name.
+/// ledger that says so, both under the ledger's hold, so between the
+/// two the README is walked as the person's: for a moment, or, where
+/// the node stops or the ledger can't be kept just then, until that
+/// worker next writes it. It gives an asker nothing its writer
+/// couldn't hand it: a worker's write is taken only of a quest it is
+/// given to write, so the README's quest is one its writer holds
+/// whole at that moment and reaches with all under it, and the quest
+/// the README names above it is answered to nobody by the name. It
+/// closes when the store keeps its word of a worker's README before
+/// the README lands.
 fn wrote_readme(ledger: &Ledger) -> bool {
     (ledger.written.values()).any(|written| written.contains_key("README.md"))
 }
