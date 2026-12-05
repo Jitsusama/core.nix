@@ -6727,6 +6727,17 @@ on from that.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
 
+`--wait SECONDS` waits for a record of the cell's own to move after
+that count, an hour at most, and prints nothing where none did, so a
+cell that wants to know as something moves asks once in place of again
+and again. The node keeps the wait: it proves who asks once, as the
+wait begins, and from then on reads by that session's own records, so
+a cell that takes the address later is told nothing through it.
+Another cell's record moving tells it nothing. One session waits by
+four asks at once and a fifth is refused; an asker that hangs up
+leaves its wait. A node of a build before this answers at once, as it
+does a plain read.
+
 The node answers only the session that is that cell: the one proved
 to ask, as the session a run's work trees stand in is proved, whose
 presence here goes by that address. An address is no secret, so naming
