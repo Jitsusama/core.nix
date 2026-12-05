@@ -27454,6 +27454,78 @@ esac
         );
     }
 
+    /// A node of skiff's that reaches no machine and keeps its carries
+    /// under `dir`.
+    fn skiff_alone_keeping(dir: &Path) -> Shared<Memory> {
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.carries = dir.join("carries.jsonl");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let hello = (membership.hello(), "/nowhere/node".into());
+        Shared::of(Memory::default(), hello, given, to_dial).0
+    }
+
+    /// The quests of the carries `shared` tells of at a telling now.
+    fn quests_told(shared: &Shared<Memory>) -> Vec<String> {
+        shared.tell_carries();
+        let mut told = shared.store.told_carries();
+        let told = told.remove("skiff").unwrap_or_default();
+        told.iter()
+            .map(|carry| carry["quest"].as_str().unwrap_or_default().to_owned())
+            .collect()
+    }
+
+    // Council 20261205T213149211-000009, 5 December 2026: no test held
+    // two asks at once, so one dropped taking another's line out with
+    // its own would have passed.
+    #[tokio::test]
+    async fn a_carry_asked_and_dropped_takes_out_its_own_line_and_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_alone_keeping(dir.path());
+        let first = shared.tell_asking(("QEST-20261115-HARBOR", "tern", "wren"));
+        let second = shared.tell_asking(("QEST-20261115-JETTY1", "tern", "wren"));
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1", "QEST-20261115-HARBOR"],
+            "both are told as they are asked, the newest first"
+        );
+        drop(first);
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1"],
+            "the first dropped, the second is told on"
+        );
+        drop(second);
+        assert_eq!(quests_told(&shared), Vec::<String>::new());
+    }
+
+    // The same council: the day's bound was never seen red apart from
+    // the drop, and nothing said a line under a day old stays told.
+    #[tokio::test]
+    async fn a_carry_asked_is_told_for_a_day_and_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_alone_keeping(dir.path());
+        let _first = shared.tell_asking(("QEST-20261115-HARBOR", "tern", "wren"));
+        let _second = shared.tell_asking(("QEST-20261115-JETTY1", "tern", "wren"));
+        let ago = |hours: i64| {
+            let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
+            json!(at.to_string())
+        };
+        {
+            let mut asking = shared.carries_asking.lock().expect("the carries asking");
+            asking[0]["at"] = ago(25);
+            asking[1]["at"] = ago(23);
+        }
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1"],
+            "one asked 23 hours ago is told, and one asked 25 hours ago no more"
+        );
+    }
+
     // The same row: secret asks read the newest carry of a session
     // first, and the bound on what is told drops the oldest, so the
     // carries asked are told among this node's own by their times.
