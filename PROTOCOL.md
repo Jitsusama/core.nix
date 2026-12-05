@@ -476,7 +476,10 @@ same code, each line a JSON value:
    before that first one by the same list: what that declares
    decides how all it says after is weighed, and a lasting machine's
    sessions heard ahead of it were weighed as a worker's by a worker
-   it never made.
+   it never made. Nor is anything heard ahead of a later one while a
+   worker refuses what the end that said it asks, having yet to hear
+   what it declares, as below: a steer said with the `Machine` that
+   declares its end would otherwise pass it and be refused.
    An end
    fallen behind what it hears keeps, of the `Machine` frames waiting
    before the next `Share` or `HandedOver`, only the newest, since each
@@ -1198,7 +1201,22 @@ Three seams shape a link:
   holds between two machines that keep to it and binds none that
   says otherwise, as a way in does. An end that says its machine
   with nothing declared yet, as one whose node is slow to answer
-  does, is heard as a peer until it says what it declares. An end
+  does, has its words taken as a peer's until it says what it
+  declares, a hold, a pivot and a word to the whole machine among
+  them: it may be the machine a hold must come from, and a word
+  dropped is lost where an ask refused is asked again. What it asks
+  meanwhile, a start, a steer, an update, a build to take, a carry,
+  an end or a run, is refused by a machine that declares itself a
+  worker and that it didn't make, as a worker's ask is, naming it
+  and saying it has yet to say what it declares, whether or not it
+  has spoken of a quest since: it may be a worker, and a room is
+  asked nothing by its siblings. A start is refused whole, the gates
+  that machine answers its workers among it. The talks it asks to
+  follow, said once as a link opens, wait: they are followed once it
+  declares itself no worker, and let go where it declares itself
+  one. The end that made a worker is refused nothing by this, nor is
+  any end by a machine whose own node has yet to say what it
+  declares, which doesn't know itself a worker. An end
   whose own node has yet to answer hears a declared worker as one, a
   lasting machine's end too, and what it refused or let go by then
   isn't asked for again on that link. Two of the person's own

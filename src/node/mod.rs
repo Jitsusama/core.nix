@@ -40887,16 +40887,21 @@ exec sleep 30 >/dev/null 2>&1
         let name = facts.name.clone();
         let far_node = dir.join(format!("{name}.sock"));
         stand_in_node(&far_node, facts, answers);
-        // Neither end reads a file of what it declares, so the far end asks
-        // its node what its machine is, as a dialled link's end does.
+        // The far end reads no file of what it declares, so it asks its
+        // node what its machine is, as a dialled link's end does. Skiff's
+        // end is one its node keeps, which says what the node reads, so
+        // it reads a file that isn't there and truly declares nothing:
+        // left to ask a node that never answers it would stay one yet
+        // to say what it declares, of which a worker takes no start.
         let starting = |node: PathBuf, asking: Option<Asking>| Starting {
             node,
             held: dir.join("held"),
+            sources: (asking.is_some())
+                .then(|| facts::Sources::declaring(dir.join("declared.json"))),
             asking,
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            sources: None,
             measure: None,
             lender: None,
             gates: None,
