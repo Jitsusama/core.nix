@@ -8547,10 +8547,12 @@ impl<S: Store> Shared<S> {
         running.sort();
         running.dedup();
         let machine = steered_to(&address, &running, only, &sessions)?;
-        if let Some(talk) = steer.talk() {
-            steer::open_talk(&self.steers, &address, talk)
-                .map_err(|error| format!("its talk didn't open here: {error}"))?;
-        }
+        // Only what a session elsewhere answers lands in its talk here,
+        // so its words still go to it; one here is told nothing, since
+        // the person would never see it take them up.
+        let unopened = steer
+            .talk()
+            .and_then(|talk| steer::open_talk(&self.steers, &address, talk).err());
         if machine != self.machine {
             // The far end of a link puts a steer in the inbox there but
             // wakes nothing, so a wake carried would only be left unread.
@@ -8560,10 +8562,23 @@ impl<S: Store> Shared<S> {
                 ));
             }
             let steered = self.asks.steer(&machine, steer.clone()).await;
-            if person && matches!(steered, Ok(Response::Steered { .. })) {
-                self.keep_word(&steer, &machine);
+            if matches!(steered, Ok(Response::Steered { .. })) {
+                // Said only once it is told, so the log never speaks of
+                // an answer to words that didn't arrive.
+                if let Some((talk, error)) = steer.talk().zip(unopened) {
+                    said!(
+                        "the talk {talk} of what {address} on {} is told didn't open here: {error}",
+                        machine.escape_debug()
+                    );
+                }
+                if person {
+                    self.keep_word(&steer, &machine);
+                }
             }
             return steered;
+        }
+        if let Some(error) = unopened {
+            return Err(format!("its talk didn't open here: {error}"));
         }
         self.keep_persons_carry(&steer, &sessions)?;
         self.steer_here(&steer, &sessions)?;
@@ -27089,6 +27104,106 @@ esac
             let stopped = node.await.expect("the node runs to its end");
             assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
         }
+    }
+
+    // The council on #721 (round -000058 F1): a talk that couldn't
+    // open here failed a steer for a session on another machine,
+    // though only what it answers lands here.
+    #[tokio::test]
+    async fn a_steer_for_a_session_elsewhere_goes_without_a_talk_that_cant_open_here() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        for machine in ["kestrel", "skiff"] {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir.path().join(machine))
+                .expect("the node's folder");
+        }
+        let far_store = Memory::default();
+        let held = hold_a_session(dir.path(), &far_store);
+        std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
+        let far_steers = inboxes(&far_socket);
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store.clone(),
+            socket: far_socket,
+            held,
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        // One runs here too, and a file stands where the inbox of each,
+        // its talks in it, would be made here.
+        let near_store = Memory::default();
+        let here = json!({
+            "session": "1e51", "addresses": ["OAR002"],
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+        });
+        near_store.start_here("1e51", here, true);
+        let near_steers = inboxes(&near_socket);
+        fs::create_dir_all(&near_steers).expect("the inboxes are made");
+        for address in ["SAK9FZ", "OAR002"] {
+            fs::write(near_steers.join(address), "").expect("a file in its place");
+        }
+        let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        listed(near_socket.clone(), "0e50").await;
+        let said = |address: &str| Request::Steer {
+            address: address.to_owned(),
+            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+        };
+        let unopened = || -> Vec<String> {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("didn't open here"))
+                .collect()
+        };
+        // Nothing tells the near node who asks, so kestrel refuses the
+        // steer, and of words that never arrived the log says nothing.
+        let unseen = ask(near_socket.clone(), said("sak9fz")).await;
+        assert!(
+            unseen
+                .as_ref()
+                .is_err_and(|why| why.starts_with("the machine it was asked on didn't say")),
+            "a steer as Joel nobody saw is refused across the link: {unseen:?}"
+        );
+        assert!(
+            unopened().is_empty(),
+            "it was told nothing: {:?}",
+            unopened()
+        );
+        asks_as_person(&near_socket);
+        assert_eq!(
+            ask(near_socket.clone(), said("sak9fz")).await,
+            Ok(Response::Steered {
+                machine: "kestrel".to_owned(),
+                by: None,
+                carries_on: false,
+                carries_with: false,
+            }),
+            "its words go to it there all the same"
+        );
+        let inbox = fs::read_dir(far_steers.join("SAK9FZ"))
+            .expect("kestrel's inbox for it is made")
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+            .count();
+        assert_eq!(inbox, 1, "the steer is in its inbox there, once");
+        let unopened = unopened();
+        let line = "the talk t1 of what SAK9FZ on kestrel is told didn't open here: ";
+        assert!(
+            unopened.len() == 1 && unopened[0].starts_with(line),
+            "the log says once that it couldn't: {unopened:?}"
+        );
+        // One running here is told nothing without its talk, as before.
+        let refused = ask(near_socket, said("oar002")).await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.starts_with("its talk didn't open here: ")),
+            "a steer for a session here fails where its talk can't open: {refused:?}"
+        );
     }
 
     #[tokio::test]

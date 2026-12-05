@@ -347,7 +347,23 @@ same code, each line a JSON value:
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
    message from there answers it, since an answer proves that end saw
-   it, not that the peer it names is there. A Have gets every message
+   it, not that the peer it names is there. Two workers that link each
+   other send as to a worker too, whatever the way in: where an end's
+   machine declares itself a worker and the other end declared the
+   same, or has yet to say its machine, and didn't make it (the count
+   of sessions told, below, holds between the same two), a group is
+   judged by its members there and one for a peer no presence names
+   waits for a session there to say that address. Until this rule a
+   room that linked its siblings sent each of them every such line it
+   held. An end told few sessions names the rest by no presence, so a
+   line for one of those, or for a group only they hear, is held from
+   it as well, and reaches it through a machine told every session,
+   as the one that made both is. What was held from an end so, and
+   what a minute set aside of it past the hour, is judged again at
+   once when it says a machine that declares itself no worker, or one
+   that declares nothing, which is sent as any other machine is until
+   it declares. A Have gets every
+   message
    within reach it didn't list that the other end can use, judged the
    same way. What is held
    back is kept for the next link to that machine, written each minute
@@ -456,7 +472,8 @@ same code, each line a JSON value:
    it names the sending machine, as ready while the link stands and as
    unreachable, with what it last said, once the link drops. Nothing
    an end says is heard ahead of the first `Machine` it says, though
-   much goes ahead of the later ones, as below: what that declares
+   much goes ahead of the later ones, as below, and of the shares
+   before that first one by the same list: what that declares
    decides how all it says after is weighed, and a lasting machine's
    sessions heard ahead of it were weighed as a worker's by a worker
    it never made.
@@ -1326,9 +1343,36 @@ this end held it. A done file over 1 MiB, or one that isn't JSON, names
 nothing. One withheld so is said once in the node's log for as long as
 it is, with each done file beside it that names nothing and why, and
 once more when it is withheld no longer; it is never said to the
-worker nor sent it if asked, and is said to it once a carry names it,
-which is judged as a done file beside it changes or the link starts
-again. Sharing a quest
+worker nor sent it for a `Want`, and is said to it once a carry names
+it, which is judged as a done file beside it changes or the link
+starts again, or once the worker asks for it by name. A worker's
+`Name` of a path in the scratch that the link carries, a file there
+or not, has that file said to it and sent whatever its size while the
+link stands, which the node's log says with the worker and the file.
+A worker's `Want` naming no `at` of any file over 16 MiB, named or
+not, is answered from its first piece, so none but the record's own
+`.md` and `.log` text, which is read whole for each piece as its
+places are made portable, is read whole to be sent. A file crossing
+in pieces is still read whole to be hashed: as it starts to cross,
+at most twice a minute while its size and time stand, and at each
+`Want` of it while they change. A worker older than `at`, if one is
+linked, is so sent a `Piece` of such a file where it was sent the
+file whole.
+At most 16 paths a link are named so, and one named again is said
+again at the next look. One the link doesn't carry, a file of a quest
+shared only for those under it among them, one of a gate's
+that no worker is sent, one of a quest the worker wasn't given, and
+one past the 16 are refused in the log, 16 lines a link at most, and
+nothing is said back to the worker. The ask is the link's alone: a
+link made again withholds the file until it is named again, unless
+the worker has said it holds the file as this end does, which it can
+say once it was named, having the file or not. A wait for the worker
+still names it `withheld` while it crosses. A file within a git clone
+under a shared folder or among the record's attachments, or in a
+shared folder that is one, is sent no end for a `Want`, and a `Name`
+of one is refused as one the link doesn't carry: a clone crosses as
+its remote and branch, so no look walks into one. No build sends a
+`Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1355,6 +1399,24 @@ than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
+A worker names the hash each piece is staged under, so what it has
+staged here is held to a bound: a first piece under another hash takes
+the place of what was staged of its file, and with 16 of its files
+staged in pieces, a gate's among them, each that no ask awaits now is
+dropped as the next begins, which the node's log says: what a quest
+stopped, a writing taken back, a gate's file refused or an ask lapsed
+left. An ask lapsed whose pieces go so is made again from its start
+in its turn, and what the worker sends of a file whose ask waits its
+turn isn't taken, which the log says as that and not as sent unasked.
+So a worker's pieces fill no more of this disk than 16
+files, or as many as this machine asks of it at once, none of which is
+ever turned away: 8 files of each quest given it to write, each gate's
+file it says of a quest given it while this machine's gates name it,
+and each outbox's file it says of one while the node's outbox list
+names it. How many gates' files are asked at once has no bound yet,
+an outbox's are held to the most its folder takes, and an ask of
+either never lapses, so a worker the gates name can still have this
+machine stage as many as it names.
 One it says again while pieces of it are staged under another hash
 changed there since, so it is asked again from its start, as a node's
 is; with none staged, the ask already out brings it as it is, and
@@ -1640,9 +1702,22 @@ hearing the other end is said at the next look:
   already ended here that says it ended still changes nothing of
   whose end it is. It goes with the ledger as the share
   stops, so a quest shared again while its README still says it
-  ended is swept as one a person ended: by a person, as a quest above
-  one shared or carried, or by a frame of the worker's taken as the
-  share stops. Each link looks on its own, so the ended README
+  ended is swept as one a person ended: by a person, or as a quest
+  above one shared or carried. A file, a file's last piece or a Want
+  shares no quest again that a link stopped the moment before: each
+  is judged holding the quest's ledger, and one that finds it gone
+  is let be, nothing of it written into the quest, kept or answered,
+  since a ledger kept anew would share the quest again with nothing
+  of what the stop took, whose end it was among it. All the link
+  asked of that quest is forgotten then, so none of it is asked in
+  its turn or waited on. An earlier piece is judged with nothing
+  held, so one may be staged as the share stops, where it stays
+  until the link's staged pieces are dropped. Only the taking up of
+  a quest starts a ledger, as a Shares or a Holds from a machine of
+  the person's does, and a worker's word does only where a file it
+  was given to write was refused here and is heard again. Each link
+  looks on its own, so the
+  ended README
   crosses on to another machine sharing the quest wherever its link
   looks before the worker's stops the share, which a worker that
   never says what it shares puts off as long as it likes; that
@@ -1684,7 +1759,8 @@ hearing the other end is said at the next look:
 - `{"Holds": {"quest", "files"}}`: each changed file's state.
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
-  sent the file whole. An end pacing what it shares reads the file once
+  sent the file whole, but a worker one over 16 MiB from its first
+  piece. An end pacing what it shares reads the file once
   all it was asked for before has gone, so what it sends is the file as
   it stands then, and nothing if it no longer shares it. A `Start` or
   a `Carry` such an end asks of the other keeps its place behind a
@@ -1721,6 +1797,14 @@ hearing the other end is said at the next look:
   answers slowly keeps its turns and one that says nothing back holds
   none. One given up is still waited on, taken if it comes late, and
   asked again as the other end next says it holds it.
+- `{"Name": {"quest", "file"}}`: a worker's ask, by name, for a
+  scratch file withheld from it for its size. The end serving the
+  worker says the file to it at its next look and sends it for a
+  `Want` from then, while the link stands. From an end that is no
+  worker it is let go with nothing said. No hello says yet that an
+  end hears it, and no build sends it: an end on a build before it
+  skips the frame as a share it can't read, and so lets no machine
+  go on its `HandedOver` on that link after.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end
@@ -5047,7 +5131,11 @@ park marker of this boot names a running holder, whatever its record
 says. One live in a pi of its own is never woken through a marker.
 A talk's file, `<ADDRESS>/replies/<id>.jsonl`, is opened on the asking machine
 first, and the lines its session writes are carried back to it, so a
-talk reads the same wherever its session runs.
+talk reads the same wherever its session runs. Where it can't be opened
+there, a steer for a session on that machine fails, saying so; one for a
+session on another machine goes all the same, the log saying once it
+is told that its talk didn't open: what it answers is kept there only
+where that file stands all the same.
 An `act` of `wake`, alone, as the launcher's Wake asks, puts nothing in
 the inbox, since the harness has no such act, and only wakes the session
 there, so the launcher wakes one without starting a program to write its
