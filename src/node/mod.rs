@@ -3758,6 +3758,15 @@ fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
     }
 }
 
+/// The queue's record a node is told of, which another account than its
+/// own keeps, and the fault with it the node last said.
+struct ToldQueue {
+    file: PathBuf,
+    /// Why it couldn't be read when the node last looked, as said on
+    /// its log; none while it reads or nobody keeps it.
+    fault: Mutex<Option<String>>,
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -3879,6 +3888,9 @@ struct Shared<S> {
     fences_held: bool,
     /// Whether it counts how busy its machine's processors are.
     counts_busy: bool,
+    /// The queue's record it was told of, which another account than
+    /// its own keeps ([`Given::queue_record`]).
+    queue_record: Option<Arc<ToldQueue>>,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -4146,6 +4158,7 @@ impl<S: Clone> Clone for Shared<S> {
             starter: self.starter.clone(),
             fences_held: self.fences_held,
             counts_busy: self.counts_busy,
+            queue_record: self.queue_record.clone(),
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -5836,7 +5849,7 @@ impl<S: Store> Shared<S> {
             starter,
             fences_held,
             counts_busy,
-            queue_record: _,
+            queue_record,
             refusals,
             steers,
             waiting,
@@ -5965,6 +5978,12 @@ impl<S: Store> Shared<S> {
             starter: starter.map(Arc::new),
             fences_held,
             counts_busy,
+            queue_record: queue_record.map(|file| {
+                Arc::new(ToldQueue {
+                    file,
+                    fault: Mutex::default(),
+                })
+            }),
             starts_apart,
             asks: Asks::default(),
             said,
@@ -7476,12 +7495,43 @@ impl<S: Store> Shared<S> {
         Some(there(&session.machine, &words))
     }
 
+    /// Says why the queue's record this node is told of can't be read
+    /// ([`facts::Sources::told_fault`]) where that has changed since it
+    /// last said, and that it reads again once it does. Its room takes
+    /// none through any fault, as it does where nobody keeps the queue,
+    /// so the node's log is the one place a file told wrong shows.
+    fn say_told_fault(&self) {
+        let Some(told) = &self.queue_record else {
+            return;
+        };
+        let fault = self.sources().told_fault(jiff::Timestamp::now());
+        let mut said = told
+            .fault
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *said == fault {
+            return;
+        }
+        match &fault {
+            Some(why) => said!(
+                "the queue's record this node is told of can't be read, so its room takes \
+                 none: {why}"
+            ),
+            None => said!(
+                "the queue's record this node is told of reads again: {}",
+                told.file.display()
+            ),
+        }
+        *said = fault;
+    }
+
     /// Where this machine's facts are measured from.
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
             taken: self.builds.kept.clone(),
             busy: self.counts_busy,
+            told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -7590,13 +7640,15 @@ impl<S: Store> Shared<S> {
     /// What the node does each minute: it measures this machine, hands its
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
-    /// wants it, tells its links of its carries, judges which tree and
+    /// wants it, says where the queue's record it is told of stops or
+    /// starts reading, tells its links of its carries, judges which tree and
     /// files networks stand, lets go of machines made whose time is up
     /// and that no link reaches, and takes away the tokens it was fed that
     /// ran out, answering what it runs on.
     fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
+        self.say_told_fault();
         tell_hosted(&here);
         self.hand_over(&here);
         drop(self.judge_sessions_apart());
