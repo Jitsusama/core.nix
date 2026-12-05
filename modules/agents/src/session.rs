@@ -342,9 +342,8 @@ impl JoelCan {
 }
 
 /// The kind of want a secret ask is, as the harness says it and mycelium's
-/// node reads it. A miss here falls to the kinds that are Joel's, so a check
-/// holds this line, the shell's and the node core locks to one spelling
-/// (checks.nix).
+/// node reads it. A miss falls to the kinds that are Joel's, so a check holds
+/// this line, the shell's and the locked node's to one spelling (checks.nix).
 const SECRET_ASK: &str = "secret-ask";
 
 /// Whether a session's want is truly on Joel (Waiting.asksJoel). A yes it
@@ -357,13 +356,11 @@ const SECRET_ASK: &str = "secret-ask";
 /// yes releases it, a session here's as one of For You's things to do
 /// (modules/secret-asks' Asks.qml) and one on another machine's by a node
 /// given a command for it (mycelium's `--secret-asks-with`, which this
-/// tree passes to no node yet), so its want beside that would ask him
-/// twice, with no answer here that releases anything. Where neither is
-/// set up the ask is shown nowhere on this machine, and the session's
-/// drawer alone says what it waits for. The harness keeps that
-/// kind out of the one want a presence leads with, so a session asking for
-/// a secret still leads with what else it asks him; were one to lead with
-/// it, the rest would wait unseen behind it until the secret is settled.
+/// tree passes to no node yet). Its want beside that would ask him twice,
+/// with no answer here that releases anything; where neither is set up,
+/// the session's drawer alone says what it waits for. The harness keeps
+/// the kind out of the one want a presence leads with; were one to lead
+/// with it, what else the session asks would wait unseen behind it.
 pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     let Some(presence) = presence else {
         return false;
