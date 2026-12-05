@@ -6672,22 +6672,65 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 /// Joins what `asked` names from this terminal: the session held in
 /// `held` by that id, as ever, one that ended there saying how; or,
 /// where no hold there has or had that id, the one session `asked`
-/// names as `cells` finds a cell, by becoming the words the node at
-/// `socket` says join it, on whichever machine holds it.
+/// names as `cells` finds a cell, by becoming the words that join it
+/// ([`cell_joined_by`]), on whichever machine holds it, once it has
+/// said which session that is: a title is a peer's text, and what a
+/// name picked is seen before the terminal is its.
+///
+/// A word shaped as a hold's id names a hold alone, as ever, and is
+/// looked for in no cell's title: the words a node says join a hold
+/// here are this command asked again with that id, which a window
+/// keeps, so a session whose title held one would otherwise be joined
+/// in a gone hold's place, or its own without end. Only one word that
+/// is no path is looked for among the holds at all.
 fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Result<()> {
-    let its_own =
-        hold::socket(held, asked).exists() || !matches!(hold::outcome::read(held, asked), Ok(None));
-    if its_own {
+    if asked.trim().is_empty() {
+        return Err(not_found(
+            "attach takes a hold's id or a cell's name, and was given neither".to_owned(),
+        ));
+    }
+    let a_word = !asked.contains(|letter: char| letter == '/' || letter.is_whitespace());
+    let its_own = a_word
+        && (hold::socket(held, asked).exists()
+            || !matches!(hold::outcome::read(held, asked), Ok(None)));
+    if its_own || shaped_as_a_holds_id(asked) {
         return attach(held, asked, Joining::Here);
     }
-    join_started(&cell_joined_by(socket, realm, asked)?)
+    let joined = cell_joined_by(socket, realm, asked)?;
+    tell!("mycelium: joining {}", joined.said);
+    join_started(&joined.words).map_err(|error| {
+        not_found(format!(
+            "{} is joined by `{}`, which didn't run: {error}",
+            joined.name,
+            joined.words.join(" ")
+        ))
+    })
 }
 
-/// The words that join the one session `asked` names among the cells of
-/// the node at `socket`, as its `Sessions` says them; or why nothing
-/// joins it: no cell or several go by it, it is no session, it isn't
-/// held, or no link reaches the machine that holds it.
-fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Vec<String>> {
+/// Whether `asked` is shaped as the id a holder is given
+/// ([`hold::new_id`]): eight digits of lower-case hex.
+fn shaped_as_a_holds_id(asked: &str) -> bool {
+    asked.len() == 8
+        && asked
+            .bytes()
+            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A session a name picked, and how it is joined.
+struct Joined {
+    /// Its cell's name.
+    name: String,
+    /// Its name, title and machine, as said before it is joined.
+    said: String,
+    /// The words that join it.
+    words: Vec<String>,
+}
+
+/// The one session `asked` names among the cells of the node at
+/// `socket`, and the words that join it ([`joining_words`]); or why
+/// nothing joins it: no cell or several go by it, it is no session, it
+/// isn't held, or no link reaches the machine that holds it.
+fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined> {
     use mycelium::networks::{self, Is};
     let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
     let mycelium = networks::read(socket, realm, SWARM_WITHIN).map_err(|error| {
@@ -6697,24 +6740,33 @@ fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Vec<Str
     })?;
     let cell = match mycelium.named_cell(asked) {
         Ok(cell) => cell,
-        Err(why) if why.starts_with("no cell") => {
+        // By the whole of what none says, since what several say
+        // begins with what was asked.
+        Err(why) if why == format!("no cell is named {asked}") => {
             return Err(not_found(format!("{unheld}, and {why}")));
         }
         Err(several) => return Err(not_found(several)),
     };
     let name = &cell.name;
-    let (Is::Session, Some(id)) = (cell.is, &cell.id) else {
-        let is = match cell.is {
-            Is::Machine => "a machine",
-            Is::Receptor => "a receptor",
-            Is::Builder => "a builder",
-            Is::Session => "a session with no id",
-        };
-        return Err(not_found(format!(
-            "{name} is {is}, and only a session is joined"
-        )));
+    let id = match (cell.is, &cell.id) {
+        (Is::Session, Some(id)) => id,
+        (Is::Session, None) => {
+            return Err(not_found(format!(
+                "{name}'s node says no id to find the words that join it by"
+            )));
+        }
+        (is, _) => {
+            let is = match is {
+                Is::Machine => "a machine",
+                Is::Receptor => "a receptor",
+                Is::Builder | Is::Session => "a builder",
+            };
+            return Err(not_found(format!(
+                "{name} is {is}, and only a session is joined"
+            )));
+        }
     };
-    let sessions = Client::connect(socket)?.ask(&Request::Sessions)?;
+    let sessions = Client::connect_within(socket, SWARM_WITHIN)?.ask(&Request::Sessions)?;
     let Response::Sessions(sessions) = sessions.map_err(io::Error::other)? else {
         return Err(io::Error::other(
             "the node answered sessions with something else",
@@ -6725,14 +6777,49 @@ fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Vec<Str
             "{name} went as it was read: `mycelium cells` lists what stands"
         )));
     };
-    let machine = &session.machine;
-    session.attach.ok_or_else(|| {
-        not_found(if session.held.is_none() && session.host.is_none() {
-            format!("{name} isn't held, so only its own window on {machine} joins it")
-        } else {
-            format!("{name} is held on {machine}, which no link of this node's reaches now")
-        })
+    let title = cell.title.as_deref().unwrap_or("untitled").escape_debug();
+    Ok(Joined {
+        name: name.clone(),
+        said: format!("{name} ({title}) on {}", session.machine),
+        words: joining_words(realm, name, session)?,
     })
+}
+
+/// The words that join `session`, the cell `name`, from a terminal
+/// here: the ones its node says in `attach`, which it builds for a
+/// hold and for a pi host's conversation on another machine; or why
+/// none do. A session in a pi host on the node's own machine is given
+/// there the words its presence says view it, which are that session's
+/// own text and may be any at all, so those are never become: it is
+/// joined through its host in `realm`, by this program's own words.
+fn joining_words(
+    realm: &str,
+    name: &str,
+    session: mycelium::record::Session,
+) -> io::Result<Vec<String>> {
+    let machine = &session.machine;
+    let hosted = session.held.is_none();
+    let why = match (session.attach, &session.host, &session.conversation) {
+        (Some(words), Some(host), Some(conversation))
+            if hosted && mycelium::mesh::viewed_by(&session.presence).as_ref() == Some(&words) =>
+        {
+            return Ok(hosted_attach::attach_here(realm, host, conversation));
+        }
+        (Some(words), _, _) => return Ok(words),
+        (None, None, _) if hosted => {
+            format!("{name} isn't held, so only its own window on {machine} joins it")
+        }
+        (None, Some(_), None) if hosted => {
+            format!("{name} is in a pi host on {machine} that says no conversation to join it by")
+        }
+        (None, Some(_), Some(_)) if hosted => {
+            format!("{name} is in a pi host on {machine}, which no link of this node's reaches now")
+        }
+        (None, _, _) => {
+            format!("{name} is held on {machine}, which no link of this node's reaches now")
+        }
+    };
+    Err(not_found(why))
 }
 
 /// Joins the session held as `id` from this terminal until it ends.

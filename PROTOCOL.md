@@ -10855,17 +10855,30 @@ node's cells, finds the one `<name>` names as `mycelium cells <name>`
 does, by its address in either case or by words of its title, which
 are one argument, reads that session's `attach` in the node's
 `Sessions` (The Socket), and becomes those words, so the session is
-joined on whichever machine holds it, as its node says to. A hold's
+joined on whichever machine holds it, as its node says to. It first
+says which session the name picked, as `mycelium: joining FAR001
+(Far Harbour) on tern`, since a title is a peer's text. One kind of
+`attach` is never become: a session in a pi host on the node's own
+machine is given the words its presence says view it, which are that
+session's own text, so it is joined through its host, as `mycelium
+attach --host <key> --session <conversation>`, and a window so made
+closes when its host releases the conversation. A hold's
 id comes first: one held here is joined as before, and one that
-ended here says how, whatever cell goes by the same name. A name
+ended here says how, whatever cell goes by the same name. A word
+shaped as a hold's id, eight digits of lower-case hex, names a hold
+alone and is looked for in no cell: the words a node says join a
+hold here are this command with that id, which a window keeps past
+its hold, and a cell's address is said in capitals. A name
 that joins nothing runs nothing and exits 1, saying why: that
 nothing is held as it and no cell is named it, or why no cell could
 be read; `<name> could be A or B` where several go by it, as every
 session of one quest does by its title; that the cell is a machine,
 a receptor or a builder, and only a session is joined; that the
-session isn't held, so only its own window joins it; that it is held
-on a machine no link of this node's reaches now; or that it went as
-it was read. `holds <name> attach` reads the same. An attach asked
+session isn't held, so only its own window joins it; that it is
+held, or in a pi host, on a machine no link of this node's reaches
+now; that its host says no conversation to join it by; that it went
+as it was read; or that the words that join it didn't run, naming
+them. `holds <name> attach` reads the same. An attach asked
 through a machine's link key takes a hold's id alone.
 
 A holder whose program has ended for good keeps how, beside where its
