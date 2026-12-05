@@ -438,8 +438,16 @@ impl Places {
     ///
     /// When no mark was found and the workers' marks couldn't be
     /// listed, or one of them couldn't be looked at: the first such
-    /// fault.
+    /// fault, saying what couldn't be looked at as it lies under this
+    /// machine's state. That is the marks' folder or one worker's
+    /// where the fault is its own, so it reads the same whichever
+    /// quest was asked of, and a mark's own path only where its
+    /// worker's folder can be looked into.
     pub fn begun_read(&self, id: &str) -> io::Result<bool> {
+        let at = |path: &Path, error: &io::Error| {
+            let path = path.strip_prefix(&self.state).unwrap_or(path);
+            io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+        };
         let absent = |error: &io::Error| {
             matches!(
                 error.kind(),
@@ -449,18 +457,30 @@ impl Places {
         if !is_quest(id) {
             return Ok(false);
         }
-        let workers = match fs::read_dir(self.state.join("begun")) {
+        let begun = self.state.join("begun");
+        let workers = match fs::read_dir(&begun) {
             Ok(workers) => workers,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error),
+            Err(error) => return Err(at(&begun, &error)),
         };
         let mut unread = None;
         for worker in workers {
-            let looked = worker.and_then(|worker| fs::metadata(worker.path().join(id)));
-            match looked {
+            let folder = match worker {
+                Ok(worker) => worker.path(),
+                Err(error) => {
+                    unread = unread.or_else(|| Some(at(&begun, &error)));
+                    continue;
+                }
+            };
+            let mark = folder.join(id);
+            match fs::metadata(&mark) {
                 Ok(_) => return Ok(true),
                 Err(error) if absent(&error) => {}
-                Err(error) => unread = unread.or(Some(error)),
+                Err(error) => {
+                    let looked_into = fs::metadata(folder.join(".")).is_ok();
+                    let unlooked = if looked_into { &mark } else { &folder };
+                    unread = unread.or_else(|| Some(at(unlooked, &error)));
+                }
             }
         }
         unread.map_or(Ok(false), Err)

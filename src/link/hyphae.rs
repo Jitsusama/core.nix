@@ -312,7 +312,8 @@ enum Went {
     Unreached,
     /// This machine can't say whether the other end reaches the
     /// quest, and why, as the log says it: a ledger or a README of
-    /// its own it couldn't read.
+    /// its own it couldn't read, or a worker's mark of a quest it
+    /// began that it couldn't look at.
     Unread(String),
     /// This machine's node answered it.
     Answered,
@@ -439,8 +440,10 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 pub(super) enum Unreached {
     /// By this machine's marks, each read, it doesn't reach the quest.
     ByMarks,
-    /// A ledger or a README on the way couldn't be read, so this
-    /// machine can't say that it reaches the quest: which, and why.
+    /// A ledger or a README on the way couldn't be read, or a
+    /// worker's mark of a quest it began couldn't be looked at, so
+    /// this machine can't say that it reaches the quest: which, and
+    /// why.
     Unread(String),
 }
 
@@ -518,11 +521,14 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
     };
     // A mark that can't be looked at is read as a mark: a quest a
     // worker began anchors nothing, so reading it as none would
-    // answer what the mark is there to keep (KP0L6A fc9e046d).
+    // answer what the mark is there to keep (KP0L6A fc9e046d). The
+    // why names what couldn't be looked at and never the quest asked
+    // of, which is the asker's word: a folder of marks unread is one
+    // mark to the log, whichever quests are asked for.
     let begun = |id: &str| {
         places.begun_read(id).unwrap_or_else(|error| {
             unread.replace(Some(format!(
-                "whether a worker began {id} can't be read: {error}"
+                "a worker's mark of a quest it began can't be looked at: {error}"
             )));
             true
         })
