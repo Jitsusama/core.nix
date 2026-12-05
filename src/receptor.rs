@@ -21,7 +21,7 @@ use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jiff::Timestamp;
 use notify::Watcher as _;
@@ -298,25 +298,134 @@ pub fn write(
     {
         record.since = was.since;
     }
-    let staged = format!(".{}.{}", record.source.name(), std::process::id());
+    let body = serde_json::to_vec(&record).map_err(io::Error::other)?;
+    placed(&opened, &format!(".{}", record.source.name()), &name, &body)?;
+    Ok(file(folder, record.source))
+}
+
+/// How long a staged name stands before a write takes it for one a
+/// writer that is gone left: a write is over in moments, and what runs
+/// one stops it within seconds where it isn't.
+const STAGED_FOR: Duration = Duration::from_secs(10 * 60);
+
+/// `body` written whole as the file `name` of the folder `opened`:
+/// staged under the dot-name `stem` and this process's number, and
+/// renamed into place. A write that fails takes its staged name with
+/// it. One stopped part way can't, so each write first removes the
+/// names staged in the folder longer ago than [`STAGED_FOR`], which no
+/// writer still at work holds; one whose name went so fails at its
+/// rename, saying so, and what stood before it stands.
+///
+/// # Errors
+///
+/// When the file can't be staged, written or renamed into place.
+pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> io::Result<()> {
+    sweep(opened);
+    let staged = format!("{stem}.{}", std::process::id());
     // Whatever stands at the staged name, a link among them, is removed
     // rather than written through, and the file is made new or not at
     // all, so nothing a link points at is ever truncated.
-    match rustix::fs::unlinkat(&opened, &staged, AtFlags::empty()) {
+    match rustix::fs::unlinkat(opened, &staged, AtFlags::empty()) {
         Err(rustix::io::Errno::NOENT) | Ok(()) => {}
         Err(error) => return Err(error.into()),
     }
-    let mut out = fs::File::from(rustix::fs::openat(
-        &opened,
+    let out = fs::File::from(rustix::fs::openat(
+        opened,
         &staged,
         OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::from_raw_mode(FILE_MODE),
     )?);
-    out.write_all(&serde_json::to_vec(&record).map_err(io::Error::other)?)?;
-    out.sync_all()?;
-    drop(out);
-    rustix::fs::renameat(&opened, &staged, &opened, &name)?;
-    Ok(file(folder, record.source))
+    // Only from here is the staged name this call's own to remove: one
+    // it couldn't make, as where another thread of this process made it
+    // first, is that writer's.
+    let written = kept(out, body).and_then(|()| into_place(opened, &staged, name));
+    if written.is_err() {
+        // A name that won't go is left to a later write's sweep; the
+        // write's own failure is the one worth saying.
+        let _ = rustix::fs::unlinkat(opened, &staged, AtFlags::empty());
+    }
+    written
+}
+
+/// `body` written to the new file `out`, and kept.
+fn kept(mut out: fs::File, body: &[u8]) -> io::Result<()> {
+    out.write_all(body)?;
+    out.sync_all()
+}
+
+/// The file `staged` of the folder `opened` renamed to `name`. One
+/// gone by then was taken by another write to the folder, its sweep
+/// or its own staging under the same process's number, which is said
+/// in place of a bare "no such file"; which of the two it was isn't
+/// known here.
+fn into_place(opened: &OwnedFd, staged: &str, name: &str) -> io::Result<()> {
+    rustix::fs::renameat(opened, staged, opened, name).map_err(|error| match error {
+        rustix::io::Errno::NOENT => io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "{staged} was gone before it could be renamed to {name}: another write \
+                 to the folder took it, as one does a name staged over {} minutes ago \
+                 or under its own process's number",
+                STAGED_FOR.as_secs() / 60
+            ),
+        ),
+        error => error.into(),
+    })
+}
+
+/// Whether `name` is one a writer of the receptors folder stages: a
+/// dot, a source's name of lowercase letters, [`crate::feed::ITEMS`]
+/// where it is staged for its items, a dot and a process's number.
+/// Whether any build reads the source isn't asked, so what a source no
+/// longer read left is a staged name too.
+fn is_staged(name: &str) -> bool {
+    let Some((stem, pid)) = name
+        .strip_prefix('.')
+        .and_then(|rest| rest.rsplit_once('.'))
+    else {
+        return false;
+    };
+    let source = stem.strip_suffix(crate::feed::ITEMS).unwrap_or(stem);
+    !source.is_empty()
+        && source.bytes().all(|byte| byte.is_ascii_lowercase())
+        && !pid.is_empty()
+        && pid.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// The names staged in the folder `opened` longer ago than
+/// [`STAGED_FOR`], removed, whichever file each was staged for
+/// ([`is_staged`]), since a source no longer read is never written
+/// again to take its own. A file or a link is removed, the link itself and never what it points
+/// at. A folder there is left, as is a name that can't be read or
+/// removed, and one written ahead of this clock, which stands until
+/// the clock is ten minutes past it: the write this runs before rests
+/// on none of them. Between a name's age being read and its removal,
+/// a writer given the same process number could stage anew under it;
+/// that writer then fails at its rename, as any whose name is taken.
+fn sweep(opened: &OwnedFd) {
+    let Ok(files) = rustix::fs::Dir::read_from(opened) else {
+        return;
+    };
+    let now = SystemTime::now();
+    for entry in files.flatten() {
+        let Ok(name) = entry.file_name().to_str() else {
+            continue;
+        };
+        if !is_staged(name) {
+            continue;
+        }
+        let Ok(stat) = rustix::fs::statat(opened, name, AtFlags::SYMLINK_NOFOLLOW) else {
+            continue;
+        };
+        let written = UNIX_EPOCH + Duration::from_secs(u64::try_from(stat.st_mtime).unwrap_or(0));
+        if now
+            .duration_since(written)
+            .is_ok_and(|stood| stood > STAGED_FOR)
+        {
+            // Left where it can't be removed, as said above.
+            let _ = rustix::fs::unlinkat(opened, name, AtFlags::empty());
+        }
+    }
 }
 
 /// The record the file `name` in the folder `opened` holds, or none where
@@ -934,5 +1043,216 @@ mod tests {
             same_start(None, Some(700)) && same_start(None, None),
             "no start said leaves living all that is known"
         );
+    }
+
+    /// A file `name` planted in `folder`, last written `ago` before now.
+    fn planted(folder: &Path, name: &str, ago: Duration) -> PathBuf {
+        let path = folder.join(name);
+        fs::write(&path, "half").expect("planted");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::now() - ago))
+            .expect("aged");
+        path
+    }
+
+    /// `path` itself, a link or a folder too, made to read as last
+    /// written in 1970.
+    fn long_ago(path: &Path) {
+        let then = rustix::fs::Timespec {
+            tv_sec: 1,
+            tv_nsec: 0,
+        };
+        let times = rustix::fs::Timestamps {
+            last_access: then,
+            last_modification: then,
+        };
+        rustix::fs::utimensat(rustix::fs::CWD, path, &times, AtFlags::SYMLINK_NOFOLLOW)
+            .expect("aged");
+    }
+
+    #[test]
+    fn a_write_takes_the_names_writers_stopped_long_ago_staged_and_no_other() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        fs::create_dir_all(&folder).expect("made");
+        let minute = Duration::from_secs(60);
+        let me = std::process::id();
+        // Either side of the ten minutes a staged name stands for.
+        let stopped = planted(&folder, &format!(".slack.{}", me + 1), 11 * minute);
+        let at_work = planted(&folder, &format!(".slack.{}", me + 2), 9 * minute);
+        // Staged for a file this write isn't of: a source no longer
+        // read is never written again to take its own.
+        let anothers = planted(&folder, &format!(".mail.{}", me + 1), 60 * minute);
+        let its_items = planted(
+            &folder,
+            &format!(".slack.items.json.{}", me + 1),
+            60 * minute,
+        );
+        // No staged name: a kept file, and a dot-name ending in no
+        // process's number.
+        let kept = planted(&folder, "mail.json", 60 * minute);
+        let unstaged = planted(&folder, ".slack.kept", 60 * minute);
+        // A link at a staged name, itself staged long ago, to a file
+        // outside the folder written just now; and one made just now
+        // to a file written long ago: a link's own age decides.
+        let elsewhere = planted(state.path(), "elsewhere", Duration::ZERO);
+        let linked = folder.join(format!(".slack.{}", me + 3));
+        std::os::unix::fs::symlink(&elsewhere, &linked).expect("linked");
+        long_ago(&linked);
+        let long_written = planted(state.path(), "long-written", 60 * minute);
+        let new_link = folder.join(format!(".slack.{}", me + 6));
+        std::os::unix::fs::symlink(&long_written, &new_link).expect("linked");
+        // A folder at one, which no writer makes.
+        let a_folder = folder.join(format!(".slack.{}", me + 4));
+        fs::create_dir(&a_folder).expect("made");
+        long_ago(&a_folder);
+        // One written an hour ahead of this clock, as after a clock set
+        // back.
+        let ahead = planted(&folder, &format!(".slack.{}", me + 5), Duration::ZERO);
+        let now = fs::metadata(&ahead)
+            .and_then(|file| file.modified())
+            .expect("read");
+        fs::File::options()
+            .write(true)
+            .open(&ahead)
+            .and_then(|file| file.set_modified(now + 60 * minute))
+            .expect("set ahead");
+
+        write(&folder, "work", slack()).expect("written");
+        assert!(
+            !stopped.exists(),
+            "a name staged eleven minutes ago was left"
+        );
+        assert!(at_work.exists(), "a name staged nine minutes ago was taken");
+        assert!(
+            !anothers.exists(),
+            "a name staged long ago for another file was left"
+        );
+        assert!(
+            !its_items.exists(),
+            "a name staged long ago for its items was left"
+        );
+        assert!(kept.exists(), "a kept file was taken");
+        assert!(unstaged.exists(), "a name no writer stages was taken");
+        assert!(
+            fs::symlink_metadata(&linked).is_err(),
+            "a link staged long ago was left"
+        );
+        assert_eq!(
+            fs::read_to_string(&elsewhere).expect("there"),
+            "half",
+            "what a staged link named was touched"
+        );
+        assert!(
+            fs::symlink_metadata(&new_link).is_ok(),
+            "a link staged just now was taken for the age of what it names"
+        );
+        assert!(a_folder.is_dir(), "a folder at a staged name was taken");
+        assert!(
+            ahead.exists(),
+            "a name written ahead of the clock was taken"
+        );
+        let read = judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true));
+        assert_eq!(read.get(&Source::Slack), Some(&slack()));
+    }
+
+    #[test]
+    fn a_write_takes_only_the_shapes_a_writer_stages() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        fs::create_dir_all(&folder).expect("made");
+        let hour = Duration::from_secs(3600);
+        // Both shapes, of a source no build reads any longer.
+        let staged =
+            [".retired.71", ".retired.items.json.71"].map(|name| planted(&folder, name, hour));
+        // As old, and no shape a writer stages: no dot before, no
+        // source, no number or not a number, a word between, and a
+        // source that isn't lowercase letters alone.
+        let others = [
+            "slack.71",
+            "..71",
+            "..items.json.71",
+            ".slack.",
+            ".slack.7a",
+            ".slack.old.71",
+            ".slack.items.71",
+            ".items.json.71",
+            ".Slack.71",
+            ".slack-old.71",
+            ".slack2.71",
+        ]
+        .map(|name| planted(&folder, name, hour));
+
+        write(&folder, "work", slack()).expect("written");
+        for path in &staged {
+            assert!(!path.exists(), "{} was left", path.display());
+        }
+        for path in &others {
+            assert!(path.exists(), "{} was taken", path.display());
+        }
+    }
+
+    #[test]
+    fn a_write_whose_staged_name_was_taken_says_so_and_leaves_what_stood() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        let kept = write(&folder, "work", slack()).expect("written");
+        // Another write's taking of this process's staged name, again
+        // and again, until one falls between a write's staging and its
+        // rename.
+        let staged = folder.join(format!(".slack.{}", std::process::id()));
+        let taking = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let taker = {
+            let taking = Arc::clone(&taking);
+            std::thread::spawn(move || {
+                while taking.load(std::sync::atomic::Ordering::Relaxed) {
+                    // Gone already, most times.
+                    let _ = fs::remove_file(&staged);
+                }
+            })
+        };
+        let lost = (0..1_000_000).find_map(|_| {
+            let stood = fs::read(&kept).expect("read");
+            write(&folder, "work", slack())
+                .err()
+                .map(|error| (error, stood))
+        });
+        taking.store(false, std::sync::atomic::Ordering::Relaxed);
+        taker.join().expect("the taker ended");
+        let (error, stood) = lost.expect("no write lost its staged name");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound, "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("was gone before it could be renamed to slack.json: another write"),
+            "a write whose staged name was taken said only: {error}"
+        );
+        assert_eq!(
+            fs::read(&kept).expect("read"),
+            stood,
+            "what stood before the write that failed was touched"
+        );
+    }
+
+    #[test]
+    fn a_write_that_fails_leaves_no_staged_name() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        // A folder that isn't empty stands where the record goes, so no
+        // file can be renamed over it.
+        let held = folder.join("slack.json");
+        fs::create_dir_all(&held).expect("made");
+        fs::write(held.join("kept"), "").expect("written");
+        let refused = write(&folder, "work", slack()).expect_err("written over a folder");
+        // The rename's own refusal, so the write got as far as staging.
+        assert_eq!(refused.kind(), io::ErrorKind::IsADirectory, "{refused}");
+        let left: Vec<_> = fs::read_dir(&folder)
+            .expect("listed")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .collect();
+        assert_eq!(left, ["slack.json"], "a staged name was left");
     }
 }
