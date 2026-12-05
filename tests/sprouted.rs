@@ -39,6 +39,13 @@ fn sprout_asking(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> (bool
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
+        // Told no worker socket, though the tests' own shell may be, as
+        // on a room: a socket named is the one asked whatever is told,
+        // and these tests say nothing of that. Nor the agents' runtime
+        // folder a session at home is told, which is read ahead of the
+        // one set here.
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("AGENTS_RUNTIME_DIR")
         .output()
         .expect("mycelium runs");
     (
@@ -295,4 +302,65 @@ fn a_cell_it_came_from_that_isnt_one_is_refused() {
     );
     assert!(!ran, "it refused: {said}");
     assert!(said.contains("isn't a cell"), "it says why: {said}");
+}
+
+/// A socket named is the node a sprout asks, whatever worker socket its
+/// shell was told: only a sprout that names none, where no node's own
+/// socket is there, goes below the hold it is asked from.
+#[test]
+fn a_sprout_asks_the_socket_it_names_not_the_worker_socket_it_was_told() {
+    // Proves a sprout naming no socket, where no node's own is there,
+    // asks the worker socket its shell was told, once, and one naming a
+    // socket where no node listens fails there and asks the worker
+    // socket nothing more. These tests, run from a room's lane on
+    // 4 December 2026, named such a socket and asked the room's live
+    // node to start sessions (LHUSRO 2003e452).
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let asked = node_answering(&worker, vec![refusing(), refusing()]);
+    let sprout = |named: Option<&Path>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+        command.args(["--realm", "work"]);
+        if let Some(socket) = named {
+            command.arg("--socket").arg(socket);
+        }
+        let ran = command
+            .args(["sprout", "make", "tea"])
+            .current_dir(&rows)
+            .env("HOME", home.path())
+            .env("XDG_RUNTIME_DIR", home.path().join("r"))
+            .env("XDG_STATE_HOME", home.path().join("s"))
+            .env("MYCELIUM_WORKER_SOCKET", &worker)
+            .env("MYCELIUM_REALM", "work")
+            .env_remove("AGENTS_RUNTIME_DIR")
+            .output()
+            .expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        (ran.status.success(), said)
+    };
+    let asks = || asked.lock().expect("the asks kept").clone();
+
+    let (ran, said) = sprout(None);
+    assert!(!ran, "the worker socket refused it: {said}");
+    assert!(
+        said.contains("asked of the worker socket"),
+        "naming no socket, it asked the worker socket: {said}"
+    );
+    let below = asks();
+    assert_eq!(below.len(), 1, "asked once: {below:?}");
+    assert!(below[0].contains("\"Sprout\""), "a sprout: {below:?}");
+
+    let nowhere = home.path().join("no-node.sock");
+    let (ran, said) = sprout(Some(&nowhere));
+    assert!(!ran, "no node listens where it named: {said}");
+    assert!(
+        said.contains("no-node.sock"),
+        "it asked the socket it named: {said}"
+    );
+    assert_eq!(
+        asks(),
+        below,
+        "the worker socket was asked nothing more: {said}"
+    );
 }

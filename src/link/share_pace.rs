@@ -41,9 +41,10 @@
 //! link's loop once the pace lets it go, so the link's other words, its
 //! messages, its answers and its machine each keep, go meanwhile. A
 //! share that carries no file goes at once, but for one said after a
-//! file still waiting, which keeps its place behind it, as does what
-//! this end asks of the other: a carried session's start must find the
-//! shares said before it written.
+//! file still waiting, which keeps its place behind it, as does a start
+//! or a carry this end asks of the other: a carried session's start
+//! must find the shares said before it written. Any other ask goes
+//! ahead of the shares that wait.
 //!
 //! A paced link reads one file's bytes at a time. Until 4 December 2026
 //! it read each file as it was asked for and kept the body until its

@@ -33,6 +33,7 @@ pub mod woven;
 
 pub use shape::Shape;
 
+pub(crate) use made::begun;
 pub use made::{
     FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_roomed, subject_key, subjects,
 };
