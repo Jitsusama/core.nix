@@ -61,7 +61,9 @@ pub use card::{
     hold_file_unread, hold_unread, merge_to_on,
 };
 pub use carried::{carried, world_here};
-pub use cells::{Quest, cells, handed_on, mapped, mid_resume, quest, resuming};
+#[cfg(test)]
+pub use cells::cells;
+pub use cells::{Quest, cells_since, handed_on, mapped, mid_resume, quest, resuming};
 pub(super) use cells::{UNTAKEN, parent_of_childless};
 pub use locked::read as unlocked;
 pub use misses::{

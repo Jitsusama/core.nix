@@ -263,14 +263,21 @@ fn judged(
 /// machine's cells. A step's date is read in `zone`. A router is known by
 /// its README in this machine's store, which holds those of quests whose
 /// cells run elsewhere too.
+///
+/// `cell_less` holds the quests meant to move that no cell ran at the
+/// last read, by id, and is left holding those none runs at this one,
+/// for the one read a move spares a quest (see `unrun`). It is left as
+/// it was where a realm or the READMEs couldn't be read, which says
+/// nothing of them.
 #[must_use]
-pub fn cells(
+pub fn cells_since(
     answers: &[(String, String)],
     quests: Option<&[Quest]>,
     here: &str,
     zone: &TimeZone,
     now: i64,
     fallback: &str,
+    cell_less: &mut Vec<String>,
 ) -> Vec<Measure> {
     // A realm counts as read only where its node named its sessions; an
     // error from it says nothing of them.
@@ -306,11 +313,13 @@ pub fn cells(
         &owners,
     );
     let parked_done = parked_done(&all, &readme, &owners);
+    let mut less = cell_less.clone();
     let [never, ended, past_start] = unrun(
         quests.unwrap_or_default(),
         &all,
         &realms,
         (now, zone),
+        &mut less,
         &|q, stuck| owners.of_quest(q, stuck),
     );
     // A realm that didn't answer would read as one whose cells all went,
@@ -322,6 +331,7 @@ pub fn cells(
     } else if quests.is_none() {
         Some("the quests' READMEs couldn't be read")
     } else {
+        *cell_less = less;
         None
     };
     [
@@ -355,6 +365,20 @@ pub fn cells(
     .into_iter()
     .map(|(key, says, behind)| judged(key, says, behind, unread, fallback))
     .collect()
+}
+
+/// The cells' measures as `cells_since` reads them, no read before it.
+#[cfg(test)]
+#[must_use]
+pub fn cells(
+    answers: &[(String, String)],
+    quests: Option<&[Quest]>,
+    here: &str,
+    zone: &TimeZone,
+    now: i64,
+    fallback: &str,
+) -> Vec<Measure> {
+    cells_since(answers, quests, here, zone, now, fallback, &mut Vec::new())
 }
 
 /// How many names one climb tries, the one it starts from and the quests
@@ -631,9 +655,17 @@ fn parked_done(all: &[Cell], readme: &BTreeMap<&str, &Quest>, owners: &Owners) -
 ///
 /// A quest is taken up, too, where a running cell keeps its name (see
 /// `kept`), and none is said while it is in a move (see `in_a_move`),
-/// save one whose cells all parked. The quests under one parent that no
-/// cell took up are one line, to whom the first of them is laid, which
-/// is the parent's cell where it is there: at 04:10 on 5 December 90
+/// save one whose cells all parked, and only at the first read no cell
+/// runs it: `cell_less` holds the quests none ran at the last read and
+/// is left holding those none runs at this one. A README is written by
+/// whatever attaches, detaches or notes something, so without that a
+/// quest written before each read was never said, and one said already
+/// lost its line for an hour to a write, its ask closing as back in and
+/// the line that came back held unasked for a day.
+///
+/// The quests under one parent that no cell took up are one line, to
+/// whom the first of them is laid, which is the parent's cell where it
+/// is there: at 04:10 on 5 December 90
 /// quests read as taken up by no cell against a target of none, about
 /// 55 of them children of seven parents whose own cells ran, and the
 /// orchestrator ruled each parent asked once of all of its own. A
@@ -645,6 +677,7 @@ fn unrun(
     all: &[Cell],
     realms: &BTreeSet<&str>,
     (now, zone): (i64, &TimeZone),
+    cell_less: &mut Vec<String>,
     owner: &dyn Fn(&Quest, Option<&Cell>) -> String,
 ) -> [Vec<String>; 3] {
     // A step waiting on Joel is no cell's to start, parked or not.
@@ -658,6 +691,7 @@ fn unrun(
     let runs = |q: &Quest| running(q, all, now);
     let (mut never, mut ended, mut parked) = (Vec::new(), Vec::new(), Vec::new());
     let mut children: BTreeMap<String, Vec<&Quest>> = BTreeMap::new();
+    let before = std::mem::take(cell_less);
     for q in quests.iter().filter(|q| {
         q.status == "active"
             && MOVING.contains(&q.priority.as_str())
@@ -669,8 +703,11 @@ fn unrun(
         if of_quest.iter().any(|c| c.runs(now))
             || carried(q, quests, &runs, CARRIED_DEPTH)
             || kept(q, all, now)
-            || (in_a_move(q, now) && !asleep)
         {
+            continue;
+        }
+        cell_less.push(q.id.clone());
+        if in_a_move(q, now) && !asleep && !before.contains(&q.id) {
             continue;
         }
         let named = short_id(&q.id);
@@ -1787,6 +1824,64 @@ pub(super) mod tests {
             measure(&all, "quests-parked-past-start").behind,
             ["PPPPPP driving, parked past its start: Judge it at Fri 15 02:30 · FALLBK"],
             "a quest parked past its start went unsaid for a README written lately"
+        );
+    }
+
+    /// A README is written by whatever attaches, detaches or notes
+    /// something, so a write spares a quest one read: of 1005 READMEs in
+    /// a store on 5 December, 38 were written within half an hour.
+    #[test]
+    fn a_move_spares_a_quest_the_first_read_no_cell_runs_it_and_no_read_after() {
+        let written = |short: &str| {
+            let mut q = quest_of(short, "active", "driving", None);
+            q.written = Some(NOW - 60);
+            q
+        };
+        let quests = [written("AAAAAA"), written("BBBBBB"), written("CCCCCC")];
+        let answers = [answer(&[
+            cell("AAAAA1", "ended", "AAAAAA"),
+            cell("CCCCCC", "busy", "CCCCCC"),
+        ])];
+        let read = |cell_less: &mut Vec<String>| {
+            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", cell_less);
+            [UNTAKEN, "quests-cells-ended"].map(|key| measure(&all, key).behind.clone())
+        };
+        let ended = vec!["AAAAAA driving, every cell ended · F".to_owned()];
+        let mut cell_less = vec!["QEST-20261116-AAAAAA".to_owned()];
+        assert_eq!(
+            read(&mut cell_less),
+            [Vec::new(), ended.clone()],
+            "a quest no cell ran at the last read was spared for a README written \
+             since, or one first read with no cell wasn't"
+        );
+        assert_eq!(
+            cell_less,
+            ["QEST-20261116-AAAAAA", "QEST-20261116-BBBBBB"],
+            "the quests no cell runs weren't left for the next read, one spared \
+             among them, or one a cell runs was"
+        );
+        assert_eq!(
+            read(&mut cell_less),
+            [
+                vec!["BBBBBB driving, no cell the node knows · F".to_owned()],
+                ended
+            ],
+            "a quest spared at the last read was spared again"
+        );
+        let err = ("work".to_owned(), json!({"Err": "no node"}).to_string());
+        let unread = cells_since(
+            &[err],
+            Some(&quests),
+            HERE,
+            &zone(),
+            NOW,
+            "F",
+            &mut cell_less,
+        );
+        assert_eq!(
+            (measure(&unread, UNTAKEN).target, cell_less.len()),
+            (None, 2),
+            "a read whose node didn't answer forgot the quests no cell ran"
         );
     }
 
