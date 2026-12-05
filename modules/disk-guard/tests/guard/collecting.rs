@@ -2194,12 +2194,15 @@ fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
     // but within the hold, which a loaded builder's slow delete can pass.
     let passes = store.passes();
     let took = passes.last().unwrap()["seconds"].as_f64().unwrap();
-    let rested = 4.0 * took + 1.0;
-    // The refusal came within the pass, so at most its length before.
-    if took + rested + 1.0 < 900.0 {
+    // Past the rest, four times the delete, by the pass's length again,
+    // as the step's lead-in before it may push the rest past the journal's.
+    let rested = 5.0 * took + 2.0;
+    if rested < 900.0 {
         let (_ours, theirs) = UnixStream::pair().unwrap();
         ask_after(&store, &mut guard, (theirs, rested), || false);
         assert_eq!(deletes(&store), refused, "offered again: {:?}", store.log());
+    } else {
+        eprintln!("the first pass ran {took} s, past the hold: it went unchecked");
     }
     fs::remove_file(&mark).unwrap();
     let (_ours, theirs) = UnixStream::pair().unwrap();
@@ -2246,12 +2249,54 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let after_hold = offered(&store, before);
     let first = after_hold.first();
     assert_eq!(first, Some(&lingers), "not offered first: {after_hold:?}");
+    // Refused again, they're held twice as long: past the first hold of
+    // 15 minutes, within the second of 30.
     let before = store.log().len();
     let any = || !offered(&store, before).is_empty();
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 60.0), any);
+    ask_after(&store, &mut guard, (theirs, 1000.0), any);
     assert_eq!(offered(&store, before), [lingers], "{:?}", store.log());
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
+    let before = store.log().len();
+    let five = || offered(&store, before).len() >= 5;
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 900.0), five);
+    let again = offered(&store, before);
+    let all = again.len() == 5;
+    assert!(all, "not offered past the second hold: {again:?}");
+}
+
+#[test]
+fn nearly_full_a_root_leaving_ends_the_hold_on_what_came_alive() {
+    // A root leaving is what lets a path Nix called alive die, and while
+    // the listing fails nothing else offers it before its hold runs out.
+    let store = Store::new();
+    let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
+    let mark = alive.with_extension("alive");
+    fs::write(&mark, "").unwrap();
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let result = store.root.join("result");
+    fs::write(&result, "").unwrap();
+    fs::create_dir_all(store.root.join("gcroots/auto")).unwrap();
+    std::os::unix::fs::symlink(&result, store.root.join("gcroots/auto/1")).unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(alive.exists(), "Nix deleted a live path");
+    // The listing the root's leaving brings waits, as a failing one would.
+    fs::write(store.root.join("listing-slow"), "").unwrap();
+    fs::remove_file(&result).unwrap();
+    fs::remove_file(&mark).unwrap();
+    let passes = store.passes();
+    let took = passes.last().unwrap()["seconds"].as_f64().unwrap();
+    let rested = 5.0 * took + 2.0;
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, rested), || !alive.exists());
+    let log = store.log();
+    fs::remove_file(store.root.join("listing-slow")).unwrap();
+    assert!(!alive.exists(), "held though its root left: {log:?}");
+    if took + rested >= 900.0 {
+        eprintln!("the first pass ran {took} s, so the hold ran out by itself");
+    }
 }
 
 /// Asks `guard` for the store's garbage nearly full, answering `theirs`,

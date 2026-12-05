@@ -401,6 +401,7 @@ impl Guard {
         if let Some(before) = &self.holding {
             if before.roots.iter().any(|root| !now.roots.contains(root)) {
                 self.root_left = true;
+                self.alive_let_go();
             }
             if before
                 .processes

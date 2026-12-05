@@ -48,6 +48,16 @@ impl Guard {
         }
     }
 
+    /// Ends every hold on what Nix called alive, as a root leaving is what
+    /// lets such a path die: the temporary and runtime roots a delete
+    /// meets are left out of it beforehand, so what Nix refuses a root
+    /// holds. How often each was refused still lengthens its next hold.
+    pub(super) fn alive_let_go(&mut self) {
+        for held in self.revived.values_mut() {
+            held.0 = f64::NEG_INFINITY;
+        }
+    }
+
     /// The paths Nix called alive that are still held out at `now`.
     pub(super) fn alive_held(&self, now: f64) -> impl Iterator<Item = &String> {
         let holding = move |&(at, again): &(f64, u32)| now - at < revived_hold(again);
