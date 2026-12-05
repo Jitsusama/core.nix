@@ -5750,6 +5750,24 @@ presence, it is refused. `mycelium cells` refuses a read whose realm
 isn't the one it asked of, and, where it reads no more than these, says
 a machine named there as its cell, since no socket answers more.
 
+`{"Wanted": {}}`, a connection's first and only ask, reads what this
+machine's cells want of outside sources, as a room's reader asks it
+where it has no node socket: `{"Ok": {"Wanted": {"units": [...]}}}`,
+each unit of the cover as it is written, and nothing of which cell
+wants one, what it waits for, or anything else a presence holds. Only a
+node started with `--worker-says-wanted` answers it. That is the word
+of whoever wrote the node's start line and of nothing said on the
+socket: a node started without it refuses the ask whatever it names, so
+a home node, whose worker socket an agent in a fence reaches, never
+says what the person's cells want. Where it is answered, it is answered
+to any process of the worker's account, in a hold or in none, since a
+reader runs in none. So the flag is given only where every session of
+that account may know what is read for the others, as on a room, whose
+lanes are all the one account. It names nothing, and one naming
+anything is refused, as is one asked after a presence. The node's log
+says that the cover was read, at most once a minute, never what it
+held.
+
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
 `"Sessions"`, `"Machines"`, `"Builders"` or `{"Place": {...}}`, each
@@ -7246,7 +7264,9 @@ unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
 `heard` being when the unit first stood in the cover. A record names
 no cell, and goes once no taken sense needs its unit read. The kind is
 the node's own socket's alone: the worker socket doesn't list it, so no
-agent in a fence and no room lane reads what the machine's cells want.
+agent in a fence reads what the machine's cells want, and a room's lane
+reads only the units, where its node was started to say them (The
+Worker Socket).
 Each sense taken, lowered or refused is said once in the node's log
 with its cell's address and its id. The address is the cell's own
 word, so it is said escaped and cut to 16 bytes.
