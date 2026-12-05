@@ -57,6 +57,9 @@ struct Held {
     admitted: BTreeMap<String, i64>,
     /// The messages held back from each machine, kept for its next link.
     kept_back: BTreeMap<String, BTreeSet<String>>,
+    /// Each worker's messages that waited as its link ended, kept for
+    /// its next.
+    waited: super::waited::Kept,
     /// When each machine's links ended, every one kept.
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
@@ -613,6 +616,18 @@ impl Store for Memory {
             .kept_back
             .insert(machine.to_owned(), kept.collect());
         Ok(())
+    }
+
+    fn keep_waited(&self, machine: &str, waited: Vec<super::Waited>) {
+        self.held().waited.keep(machine, waited);
+    }
+
+    fn take_waited(
+        &self,
+        machine: &str,
+        at_least: Option<std::time::Duration>,
+    ) -> Vec<super::Waited> {
+        self.held().waited.take(machine, at_least)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {

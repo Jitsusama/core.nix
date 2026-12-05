@@ -918,12 +918,16 @@ Three seams shape a link:
   whose body is more than 65536 bytes as this node would write it,
   or names another id than the one it came under, doesn't wait: it
   is let go, and this node's log says so, which only that log does.
-  One that waits is held with the
-  link alone and in no list of what this end has, so a worker whose
-  link drops, or whose home node stops, says it again over the next
-  where it sent it in the minute before it was last heard; one that
-  waited longer is lost, and named in this node's log as the link
-  ends. One whose name a session elsewhere has taken since it came
+  One that waits is in no list of what this end has. As the link
+  ends, by dropping or by a newer link taking over, what waits is
+  kept in this node's memory for the worker's next link, which takes
+  it up unsaid and judges it by the time it first came; one no link
+  of the worker's comes for in its own time is let go then, and this
+  node's log names it. A home node that stops, or that ends the link
+  itself as when its line leaves the links file, keeps none of
+  it, so the worker says again over the next link only what it sent
+  in the minute before it was last heard, and one that had waited
+  longer is lost. One whose name a session elsewhere has taken since it came
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that
   presence, its refusal is told. When one is
@@ -6823,10 +6827,38 @@ id with why, and never taken in part, so as many as 32 may be refused;
 a second of one id, and one whose id isn't of the kind, is dropped,
 having no id of its own to be refused by. A sense is taken by its shape
 alone: whether its source has the fields it names is judged where
-senses are answered. A sense grants no reading: whether a cell may be
-told of a unit is its machine's word, never its own. No node answers a
-sense yet; its shape
-is fixed here so that a harness and a node can each be built to it.
+senses are answered.
+
+A receptor is asked to read the cover of what its machine's cells want
+of its source: each wanted unit that no other wanted unit holds, once.
+So a unit two cells want is read once, a repository wanted whole is
+read once for every change wanted beneath it, and two changes are
+never widened to their repository. A receptor is told the cover alone,
+never which cell wants what. The cover is taken only over senses
+already judged open to their cells, as below: a sense of a shut unit
+is refused before it, so it neither adds a unit to what is read nor
+stands in for an open one beneath it.
+
+A sense grants no reading: whether a cell may be told of a unit is its
+person's word, never its own, kept as the stimuli table is in a file
+only root or the Nix store holds, shaped
+`{"open": ["changes/git.example/jsama"]}`. A unit it names is open,
+with everything beneath it, to every cell of the machine alike, so it
+names only what each of them could read for itself. Cells differ in
+what they can read, so the table may open more to the less fenced: a
+list `fenced` to a cell not strictly fenced, and a list `unfenced` to
+a cell in no fence. A cell is judged by the strictest of the fence its
+process shows and any it was seen in before, and as strictly fenced
+where its process hasn't been looked at or can't be told: a cell never
+seen fenced is not thereby one seen unfenced. Every other unit is
+shut, a unit above an open one among them, and so is every unit where
+the file isn't sealed so, can't be read, or is anything but one object
+holding units under those three names, each once: the table only
+opens, and has no way to say what is shut. It is read once, as the
+node starts, so a change to it holds from the node's next start.
+
+No node answers a sense yet; its shape is fixed here so that a harness
+and a node can each be built to it.
 
 ### Forages
 
