@@ -22662,6 +22662,117 @@ esac
         );
     }
 
+    /// A node on skiff easing itself as [`easing_skiff`] has it, but
+    /// its session unfenced, as it claims and its pi shows, and each
+    /// fence declared here; beside it a tern whose strict fence holds
+    /// no session of the agent's, whose node says it keeps the fence an
+    /// arrival declares and that `attended` is who works there.
+    async fn easing_unfenced_to(socket: &Path, attended: facts::Attended) -> Shared<Memory> {
+        let unfenced = json!({"fence": "none"});
+        let shared = easing_skiff_with(socket, &["remote"], &unfenced, &harbour_quests()).await;
+        pi_runs(socket, 7003, UNFENCED);
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
+        let mut tern = fenced_each_way("tern", true);
+        tern.attended = attended;
+        tern.arrival_fence = facts::ArrivalFence::AsDeclared;
+        shared
+            .store
+            .put_machine(&tern)
+            .expect("what it said is kept");
+        shared
+    }
+
+    // Council 000055 (F1, F9, F15, F18): the raise an asked carry makes
+    // of an unfenced session's arrival sat where easing's own carry
+    // runs too. Only easing's earlier look kept it from moving a
+    // session into the agent fence, and a record that changed between
+    // that look and the carry let it through.
+    #[tokio::test]
+    async fn a_node_easing_itself_raises_no_arrival_for_nobody_working_there() {
+        use facts::Attended;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Where no person works, an asked carry's arrival would declare
+        // the agent fence. Nobody asked this one, so it is judged in
+        // the fence its session runs in, as easing's look judged it.
+        let socket = dir.path().join("none").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByNone).await;
+        let refused = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert!(
+            refused.as_ref().is_err_and(|why| why.contains(
+                "this one's declares no agent fence, so with no person working there it \
+                 starts strictly fenced"
+            )),
+            "easing raises no arrival for nobody working there: {refused:?}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing, so it stays as it was"
+        );
+        // Where a person works it goes as it ran, as an asked one does.
+        let socket = dir.path().join("person").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByAPerson).await;
+        let eased = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(eased, Ok(()), "an unfenced one goes where a person works");
+        let line: Value = serde_json::from_str(
+            fs::read_to_string(socket.with_file_name("carries.jsonl"))
+                .expect("the carry is kept")
+                .trim_end(),
+        )
+        .expect("one JSON line");
+        assert_eq!(line["fence"], json!("none"), "kept in the fence it ran in");
+        // A room another's make booked takes any session carried there
+        // in the agent fence at least. That floor is the room's, even
+        // where a person works, and stands for easing as it did
+        // (council 000058). Tern is marked no worker here: the guard on
+        // a lent machine refuses one first until it is narrowed.
+        let socket = dir.path().join("room").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByAPerson).await;
+        let mut made = made_by("/usr/bin/lend", "tern", a_day_out());
+        made.asker = Some("P9R1KI".to_owned());
+        shared.book_for(&made);
+        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        let eased = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(eased, Ok(()), "another's room takes it as it takes any");
+        let kept = fs::read_to_string(socket.with_file_name("carries.jsonl")).expect("kept");
+        let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+        assert_eq!(line["fence"], json!("fence"), "in the agent fence");
+        // A room the session's own make booked sets it no floor, so
+        // where no person works it is refused as the first (round
+        // 000060). Tern is marked no worker here either.
+        let socket = dir.path().join("own").join("work.sock");
+        let shared = easing_unfenced_to(&socket, Attended::ByNone).await;
+        made.asker = Some("HARBOR".to_owned());
+        shared.book_for(&made);
+        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        let own = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert!(
+            own.as_ref()
+                .is_err_and(|why| why.contains("it starts strictly fenced")),
+            "a room its own make booked raises it no more: {own:?}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "none kept"
+        );
+    }
+
     #[tokio::test]
     async fn a_node_carries_what_it_chose_under_its_own_name() {
         let dir = tempfile::tempdir().expect("a temporary folder");
