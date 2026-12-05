@@ -111,6 +111,16 @@ when it was sent, and a day's folder once it is empty; it follows no
 link, and leaves a file that reads as no message at the top until its
 week is over.
 
+With the messages go what was left beside them. A read marker,
+`.read-<ADDRESS>`, holds the id of the last message its session read,
+and goes once that message is a week old, so older than any message
+kept; one that holds no id is left, and a node says so once. A write
+staged and never renamed into place goes once it was last touched a
+week ago: a plain file in `messages/.writing/`, or one at the top of
+`messages/` whose name ends `.tmp`, as older code and a node stage
+theirs. A folder is never taken, nor anything through a link, nor
+anything else in the folder however old.
+
 A message a link carries in wakes each session parked on this machine
 that it gives a turn, as its sender would on its own machine: a pivot
 reaching it, a question or hold to its own address, a question to a
