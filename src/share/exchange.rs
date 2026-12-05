@@ -990,6 +990,10 @@ enum Above {
 struct Theirs {
     /// Every one.
     quests: BTreeSet<String>,
+    /// Those it names whose files this end asks it for: every one, or
+    /// of a worker's, none of which is kept as one it shares, each it
+    /// was given to write.
+    written: BTreeSet<String>,
     /// Those that have ended there.
     ended: BTreeSet<String>,
     /// Those it shares only as quests above others.
@@ -2718,14 +2722,16 @@ impl Exchange {
         mut ended: BTreeSet<String>,
         mut above: BTreeSet<String>,
     ) -> Theirs {
+        let written: BTreeSet<String> =
+            quests.iter().filter(|id| self.takes(id)).cloned().collect();
         // A worker shares nothing in its own right, not even a quest it
         // was given to write, so none of its scratch, clones or runs
         // reaches this machine's.
-        let taken: BTreeSet<String> = quests
-            .iter()
-            .filter(|id| self.takes(id) && !self.worker)
-            .cloned()
-            .collect();
+        let taken = if self.worker {
+            BTreeSet::new()
+        } else {
+            written.clone()
+        };
         quests.retain(|id| taken.contains(id));
         scratch.retain(|id, _| taken.contains(id));
         clones.retain(|id, _| taken.contains(id));
@@ -2733,6 +2739,7 @@ impl Exchange {
         above.retain(|id| taken.contains(id));
         Theirs {
             quests: quests.into_iter().collect(),
+            written,
             ended,
             above,
             scratch,
@@ -3037,12 +3044,17 @@ impl Exchange {
         let named = self.theirs.as_ref().map(|theirs| &theirs.quests);
         self.held_back
             .retain(|quest, _| named.is_some_and(|named| named.contains(quest)));
-        // Nor is anything asked of one any longer: the other end answers
-        // no ask of a quest it doesn't share, so each would lapse and the
-        // next be asked, for as long as the link stands.
         if let Some(named) = named {
             self.refused.retain(|quest| named.contains(quest));
             self.refused_holds.retain(|quest, _| named.contains(quest));
+        }
+        // Nor is anything asked of one any longer: the other end answers
+        // no ask of a quest it doesn't share, so each would lapse and the
+        // next be asked, for as long as the link stands. What is asked of
+        // a quest it names still stands, a worker's given it to write
+        // among them, or its saying what it shares again, as it does
+        // each time that changes, would let go all still to come of each.
+        if let Some(named) = self.theirs.as_ref().map(|theirs| &theirs.written) {
             self.owed
                 .retain(|say| say.quest().is_none_or(|quest| named.contains(quest)));
             self.to_want.retain(|quest, _| named.contains(quest));

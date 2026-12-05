@@ -1086,9 +1086,11 @@ changed there since, so it is asked again from its start, as a node's
 is; with none staged, the ask already out brings it as it is, and
 should that ask go unanswered, its answer lost or refused, the file is
 asked again in its turn. Once the writing is taken back, none is asked
-or waited on any longer. Whether one was built on this machine's copy
-is judged by this machine's own record of the copy the worker last
-said it held, never by the version it sends, and
+or waited on any longer, nor of a quest the worker names no more; its
+saying what it shares again, as it does each time that changes, lets
+go nothing asked of a quest it still names. Whether one was built on
+this machine's copy is judged by this machine's own record of the
+copy the worker last said it held, never by the version it sends, and
 of that version only the worker's own changes are kept. One built on
 the copy as it stands is taken, landing as a file nobody may run,
 whatever mode the worker says and whatever file it lands on: read and
