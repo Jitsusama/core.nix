@@ -13,8 +13,8 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
 /// What the fake manager was asked, the units it has, each unit's freezer
 /// state, how many freezes it fails, then refuses as under way, then
-/// cancels, before one holds, how many thaws it refuses, and a thaw it
-/// holds unanswered until the test lets go.
+/// cancels, before one holds, how many thaws it refuses, and a thaw and
+/// a unit's lookup it holds unanswered until the test lets go.
 #[derive(Clone, Default)]
 pub(crate) struct Told {
     calls: Arc<Mutex<Vec<String>>>,
@@ -25,6 +25,19 @@ pub(crate) struct Told {
     cancels: Arc<Mutex<u32>>,
     pub(crate) thaws_refused: Arc<Mutex<u32>>,
     pub(crate) thaw_held: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
+    pub(crate) lookup_held: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
+}
+
+/// Holds the call that takes `held`, if one is set, until the test drops
+/// its end: so the guard's patience runs out first however loaded the
+/// machine, rather than racing a sleep against it; and at most half a
+/// minute whatever the test does, so a guard that lost its patience fails
+/// the test rather than hanging it.
+fn hold(held: &Mutex<Option<mpsc::Receiver<()>>>) {
+    let held = held.lock().unwrap().take();
+    if let Some(held) = held {
+        let _ = held.recv_timeout(HELD_AT_MOST);
+    }
 }
 
 /// A freeze refused, named as systemd names it.
@@ -129,15 +142,7 @@ impl Manager {
         if took(&self.0.thaws_refused) {
             return Err(Refused::NoSuchUnit(format!("Unit {name} not loaded.")));
         }
-        let held = self.0.thaw_held.lock().unwrap().take();
-        if let Some(held) = held {
-            // Unanswered until the test drops its end, so its patience runs
-            // out first however loaded the machine, rather than racing a
-            // sleep against it; and answered after half a minute whatever
-            // the test does, so a guard that lost its patience fails the
-            // test rather than hanging it.
-            let _ = held.recv_timeout(HELD_AT_MOST);
-        }
+        hold(&self.0.thaw_held);
         self.0.units.lock().unwrap().insert(name, "running");
         Ok(())
     }
@@ -145,6 +150,7 @@ impl Manager {
     /// A unit's path, or for one it doesn't have the refusal systemd gives,
     /// or for `BUSY` another.
     fn get_unit(&self, name: &str) -> Result<OwnedObjectPath, Refused> {
+        hold(&self.0.lookup_held);
         if name == BUSY {
             return Err(Refused::UnitBusy(format!("Unit {name} is busy.")));
         }
@@ -345,7 +351,7 @@ fn held_call(session: &mut Session) -> Result<bool, String> {
 
 /// A unit the fake manager refuses to look up for a reason but its being
 /// gone.
-const BUSY: &str = "disk-guard-freeze-98.scope";
+pub(crate) const BUSY: &str = "disk-guard-freeze-98.scope";
 
 #[test]
 fn a_unit_systemd_no_longer_has_is_not_frozen_and_any_other_refusal_says_nothing() {
