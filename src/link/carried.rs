@@ -998,13 +998,13 @@ mod tests {
         let (handed, answer) = quest_handed();
         let (quest, document) = ("QEST-20261124-SKIFF1", Some("README.md"));
         let mut asking = std::pin::pin!(asks.hypha("tern", quest, document, "5e551011"));
-        let line = tokio::select! {
+        let crossed = tokio::select! {
             biased;
-            line = link.heard() => line,
+            crossed = link.heard() => crossed,
             reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
         };
         assert_eq!(
-            serde_json::from_str::<Value>(&line).ok(),
+            serde_json::from_str::<Value>(&crossed).ok(),
             Some(handed),
             "the quest, the document and who it is for cross as they were asked"
         );
