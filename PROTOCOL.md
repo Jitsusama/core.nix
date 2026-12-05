@@ -1462,14 +1462,16 @@ worker is also
 sent one it holds as this end does: one it said it holds, or a gate's
 bundle it sent here, which the node enters as held by it once a look
 finds the file, since the worker's own word of it came before this end
-held it. A gate's request or bundle taken on a link that ended
-before a look found it is entered so on the next, once the worker
-says again that it holds it, and said held at the look after. A
-done file over 1 MiB, or one that isn't JSON, names nothing, nor does
-one that isn't a plain file of 1 MiB or less as it is read for what
-it names, which is as a mark is read, so a pipe under a done file's
-name holds no ask for a file beside it. An ask for the pipe itself,
-under the done file's own name, is read by that name still. One
+held it. A gate's request or bundle, or a lend's request, taken on a
+link that ended before a look found it is entered so on the next,
+once the worker says again that it holds it, and said held at the
+look after, unless this end's ledger holds the file under another
+hash than the worker says. A done file over 1 MiB, or one that isn't
+JSON, names nothing, nor does one that isn't a plain file of 1 MiB
+or less as it is read for what it names, which is as a mark is
+read, so a pipe under a done file's name holds no ask for a file
+beside it. An ask for the pipe itself, under the done file's own
+name, is read by that name still. One
 withheld so is said once in the node's log for as long as it is,
 with each done file beside it that names nothing and why, and once
 more when it is withheld no longer; it is never said to the worker
@@ -1552,14 +1554,15 @@ it, given the quest to write. Given the quest to write, as a carry
 and a lane's start give a seat its own quest, the worker is said
 each of them at the next look that stands, as any worker given it
 to write is, so one of over 16 MiB that no carry names is withheld
-still; and with them each it asked for while it only read, which it
-was said when it wrote the quest before. Such an ask is answered
-nothing, and the node's log says the first of a quest on a link,
-naming the file and the worker. What it held of them before is kept
-up no longer, so an attachment that grows past the bound once it has
-crossed is a stale copy there, and it is taken away only by a
-deletion here, which is said to a reader as any other, sending
-nothing. An attachment that shrinks to the bound is sent again. Of a
+still; and with them each it asked for while it only read. Such an
+ask is answered nothing, and the node's log says the first, naming
+the file and the worker, and no other of the quest on that link
+until what stays home has been said to it so. What it held of them
+before is kept up no longer, so an attachment that grows past the
+bound once it has crossed is a stale copy there, unsaid and sent
+for no ask as the rest are, and it is taken away only by a deletion
+here, which is said to a reader as any other, sending nothing. An
+attachment that shrinks to the bound is sent again. Of a
 quest given to write, the files of its record the worker holds other
 than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or

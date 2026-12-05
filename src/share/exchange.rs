@@ -730,7 +730,8 @@ const STARTED: &str = ".started";
 /// The most gates' files a worker sent on one link that are kept until a
 /// look enters that it holds them ([`Exchange::sent_held`]): each look
 /// of a quest empties what it found of it, so this bounds what a worker
-/// keeps here by sending files a look can't find.
+/// keeps here by sending files a look can't find, or by saying it holds
+/// one that no look finds ([`Exchange::sent_before`]).
 const SENT_KEPT: usize = 64;
 
 /// The most a worker given a quest to write may write of its record in
@@ -2342,6 +2343,10 @@ impl Exchange {
     /// `files`, it holds, which is one a worker sends ([`gate::sent`]),
     /// is a file here, and is not yet held by the worker so in
     /// `ledger`, with those it sent on this link ([`Self::keep_sent`]).
+    /// A word under what is no hash is kept for none, nor one `ledger`
+    /// holds the file under another hash than: a gate's file here is
+    /// never written over, so no look would come to enter it, and it
+    /// would keep its place of the [`SENT_KEPT`] for the link's life.
     /// One taken on a link that ended before a look found it is known
     /// held by the worker only by this word: the ledger keeps none of it
     /// while it holds no such file, and no look says the file once it
@@ -2360,10 +2365,14 @@ impl Exchange {
         let owed: Vec<(&String, &String)> = files
             .iter()
             .filter_map(|(key, state)| Some((key, state.hash.as_ref()?)))
+            .filter(|(_, hash)| is_hash(hash))
             .filter(|(key, _)| gate::kind(key) != "outbox" && gate::sent(key).is_ok())
             .filter(|(key, hash)| {
                 let held = entered.and_then(|read| read.get(*key));
-                held.and_then(|held| held.hash.as_ref()) != Some(*hash) && here(key)
+                let ours = ledger.files.get(*key).and_then(|ours| ours.hash.as_ref());
+                held.and_then(|held| held.hash.as_ref()) != Some(*hash)
+                    && ours.is_none_or(|ours| ours == *hash)
+                    && here(key)
             })
             .collect();
         for (key, hash) in owed {
@@ -3515,13 +3524,15 @@ impl Exchange {
 
     /// Keeps file `key` of quest `id`, asked for and sent nothing, with
     /// what stays home from a worker given the quest only to read
-    /// ([`Self::stays_home`]), where it is one of those and stands. It
-    /// was said the worker while it wrote the quest, and no look since
-    /// found it changed, so none left it home, and the worker asks
-    /// again only for what it is said again: given the quest to write
-    /// once more, it is said this one with the rest. The log says the
-    /// first such ask of a quest on this link, so whoever wonders why
-    /// the worker's asks go unanswered can see.
+    /// ([`Self::stays_home`]), where it is one of those and stands. No
+    /// look need have left it home: one said the worker while it wrote
+    /// the quest, or before it grew past the bound, no look since
+    /// found changed. The worker asks again only for what it is said
+    /// again: given the quest to write, it is said this one with the
+    /// rest. The log says the first such ask of a quest on this link,
+    /// and none after it until what stays home was said so and is kept
+    /// no longer ([`Self::look_quests`]), so whoever wonders why the
+    /// worker's asks go unanswered can see.
     fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
         let stands = |entry: &Entry| entry.hash.is_some();
         if self.worker
@@ -3533,10 +3544,10 @@ impl Exchange {
             kept.keys.insert(key.to_owned());
             if !std::mem::replace(&mut kept.asked, true) {
                 said!(
-                    "{} of {}, asked for by {}, a worker given the quest only to read \
-                     since it was said the file, is sent it no longer, nor is any other \
-                     it asks for that stays home from a reader, of which no more is \
-                     said: given the quest to write again, it is said each",
+                    "{} of {}, asked for by {}, a worker given the quest only to read, \
+                     is not sent it, nor is any other it asks for that stays home from \
+                     a reader, of which no more is said: given the quest to write, it \
+                     is said each",
                     crate::declared::controls_escaped(key),
                     crate::declared::controls_escaped(id),
                     self.other,
