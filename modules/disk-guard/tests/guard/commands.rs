@@ -176,22 +176,30 @@ fn gone(pid: u32, began: &str) -> Option<bool> {
         Err(error) if error.raw_os_error() == Some(libc::ESRCH) => return Some(true),
         Err(_) => return None,
     };
-    // The name in brackets may hold spaces, so fields count from after it,
-    // the state being the third.
-    let fields: Vec<&str> = stat.rsplit(')').next()?.split_whitespace().collect();
-    let dead = matches!(fields.first(), Some(&("Z" | "X" | "x")));
-    Some(dead || fields.get(19).is_some_and(|started| *started != began))
+    let state = stat.rsplit(')').next()?.split_whitespace().next();
+    let dead = matches!(state, Some("Z" | "X" | "x"));
+    Some(dead || start_time(&stat).is_some_and(|start| start != began))
+}
+
+/// When a process started, from its stat line: the 22nd field, counted
+/// from after the name in brackets, which may hold spaces, the state
+/// being the third.
+fn start_time(stat: &str) -> Option<&str> {
+    stat.rsplit(')').next()?.split_whitespace().nth(19)
 }
 
 #[test]
 fn a_command_past_its_time_is_killed_with_everything_it_started() {
     let dir = tempfile::tempdir().unwrap();
     let pid_file = dir.path().join("pid");
-    // The shell says when its child started as well as its pid, which a
-    // process at that pid later can't share.
+    // The shell says its child's stat line as well as its pid, for when
+    // the child started, which a process at that pid later can't share.
+    // Its read and echo are builtins, so it starts nothing more inside the
+    // timeout. The child outsleeps the wait below, so it can't pass by
+    // ending on its own.
     let to = pid_file.display();
-    let said = format!("echo $! $(cut -d' ' -f22 /proc/$!/stat) > {to}");
-    let script = format!("sleep 30 & {said}; sleep 30");
+    let said = format!("read -r stat < /proc/$!/stat; echo $! \"$stat\" > {to}");
+    let script = format!("sleep 120 & {said}; sleep 120");
     let mut job = job(&["sh", "-c", &script]);
     job.timeout = Duration::from_millis(500);
     let started = test_pace::Timed::start();
@@ -204,8 +212,12 @@ fn a_command_past_its_time_is_killed_with_everything_it_started() {
     );
     let said = std::fs::read_to_string(&pid_file).unwrap();
     // A system with no /proc says the pid alone, and has nothing to look in.
-    let (pid, began) = said.trim().split_once(' ').unwrap_or((said.trim(), ""));
+    let (pid, stat) = said.trim().split_once(' ').unwrap_or((said.trim(), ""));
     let pid: u32 = pid.parse().unwrap();
+    let began = start_time(stat).unwrap_or_default();
+    if cfg!(target_os = "linux") {
+        assert!(!began.is_empty(), "no start time said: {said}");
+    }
     // Killed is gone at once, but its exit has to be run: a sandbox build
     // at low weight on a machine at load 27 waited past 2 s for it on 28
     // October, so the bound is wide and the wait ends as soon as it's gone.
