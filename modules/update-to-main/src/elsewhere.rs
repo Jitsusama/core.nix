@@ -193,10 +193,15 @@ pub fn says(config: &Config, system: &Path, own: &str) -> Result<Says, String> {
             git::short(own)
         ));
     }
+    // A built-with that isn't there truly holds nothing: the system says it
+    // followed no input, which only a machine that follows nothing takes.
     let followed = match std::fs::read_to_string(system.join(BUILT_WITH)) {
-        // No file says it followed nothing, which only a machine that
-        // follows nothing takes.
-        Err(_) => Followed::new(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Followed::new(),
+        Err(error) => {
+            return Err(format!(
+                "{shown}'s {BUILT_WITH} couldn't be read: {error}; ask without a {SYSTEM}"
+            ));
+        }
         Ok(text) => match serde_json::from_str::<Followed>(&text) {
             Ok(followed) if followed.values().all(|commit| is_lowercase_commit(commit)) => followed,
             _ => {

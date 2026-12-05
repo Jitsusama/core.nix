@@ -266,8 +266,9 @@ made ahead of it was made from. `--at system=PATH` beside `--at
 self=COMMIT` switches to a system built elsewhere, evaluating and
 building nothing here, for a machine whose person would feel its own
 build; it reads main as an ask pinned to COMMIT does, which on a hosted
-main with no API may fetch it into the checkout. PATH must be in the store, a system the machine's kind switches
-to, not content-addressed, and signed by one of the public keys the
+main with no API may fetch it into the checkout. PATH must be in the
+store, a system the machine's kind switches to, not content-addressed,
+and signed by one of the public keys the
 module's `trustedBuilders` names, as Nix verifies; none are named by
 default. Only PATH itself is verified against those keys; what it
 refers to is trusted as the store trusts it. That PATH is main's build
