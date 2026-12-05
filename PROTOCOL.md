@@ -2058,6 +2058,29 @@ session says of itself:
   that out where the record names another session, since a sibling's
   `bwrap` can outlive its session, but weighs it where the record
   names this session alone.
+- A pi that itself runs inside a fence shows it by its line, whatever
+  its environment names, since the harness fences each command of a
+  pi and never the pi: one a fenced session's command started, or a
+  room's lane, may name no fence. So the node reads the owner's
+  forebears up, 64 at most, as it reads an asker's. A `bwrap` among
+  them with a session proved on a forebear shows the owner in a
+  session's fence, the agent fence at least; a `bwrap` with no
+  session above shows the strictest. An owner barred from gaining
+  privileges where the node isn't (`NoNewPrivs`), or seeing other
+  mounts than the node (`ns/mnt`), with no `bwrap` above it, was
+  fenced by something no session's fence speaks for, and shows the
+  strictest whatever stands above. With none of those marks it is
+  held to the fence of the session proved on its forebear. Where
+  that forebear is a pi host holding several sessions, a carry holds
+  it to the strictest of them; the look kept in `fences.json` holds
+  it to the loosest that could have started it, the loosest fenced
+  one where a `bwrap` stands between them, since a sibling must
+  never raise what is kept for good. A mark or a forebear that can't
+  be read, or a session above whose fence can't be told, leaves the
+  fence untold and a carry refused. So does a line deeper than 64,
+  unless the owner shows a mark of its own, which reads the
+  strictest. An owner whose own process names `strict` is strict
+  whatever of its line can be read.
 - A fence missing from what a process shows proves nothing: a
   `bwrap` lives only while a command it fences runs, and a session
   may switch its fence on after its pi began. So the node looks at
@@ -7244,11 +7267,16 @@ itself fenced, as one a fenced session's command started or a room's
 lane is, may name no fence in its environment. A bubblewrap among its
 forebears, being barred from gaining privileges where the node isn't,
 and seeing other mounts than the node each show a fence on it, and it
-is held to the strictest fence of the sessions proved on its
-forebears. A fence so shown is at least the agent fence, and the
-strictest where no session above says which it is: so a room's lane
-is told as strictly fenced whatever level the lane names. Where a
-forebear can't be read, the fence can't be told. A cell is judged by
+is held to the fence of the session proved on its forebear. A
+bubblewrap below such a session is at least the agent fence; any
+other mark, or a bubblewrap no session stands above, is the
+strictest: so a room's lane is told as strictly fenced whatever level
+the lane names. Below a pi host that holds several sessions, this
+look holds a cell to the loosest that could have started it, since a
+sibling must never raise what is kept for good, and a carry's to the
+strictest (Carrying a Session). Where a forebear or a mark can't be
+read, the fence can't be told, and nothing of it is kept. A cell is
+judged by
 the strictest of what the look shows of it, what the node kept of
 fences seen, and the fence its presence names, which can so only
 raise it. Where one of the three can't be
