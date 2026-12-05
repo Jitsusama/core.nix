@@ -1949,9 +1949,9 @@ struct Asked {
     /// `arch`, `reach`, `accelerator`, `tool` (one the realm's kit
     /// holds) or `cores` (that many free of the heavy runs its room says
     /// it has in hand; a run's need alone, which a start is refused for
-    /// naming), such as `system=linux`, `tool=gcloud` or `cores=12`, or
-    /// `cloud` alone for a machine that costs money; given again for
-    /// each.
+    /// naming) or `other` (any machine but the one named), such as
+    /// `system=linux`, `tool=gcloud` or `cores=12`, or `cloud` alone for
+    /// a machine that costs money; given again for each.
     #[arg(long = "need", value_parser = need)]
     needs: Vec<Need>,
     /// What a machine had rather be, in the same words, most wanted first.
@@ -6172,36 +6172,84 @@ enum Went {
 /// nowhere: turned away where a machine turned it away before that,
 /// and as one that couldn't run where none did.
 fn run_where_taken(
-    work: Work,
-    ask: impl FnMut(&Work) -> io::Result<Went>,
-    say: impl FnMut(String),
+    mut work: Work,
+    mut ask: impl FnMut(&Work) -> io::Result<Went>,
+    mut say: impl FnMut(String),
 ) -> io::Result<u8> {
-    let _ = (work, ask, say, TURNED_AWAY);
-    Err(io::Error::other("a run turned away isn't asked again yet"))
+    let named = |one: &Need| matches!(one, Need::Machine(_));
+    let again = work
+        .needs
+        .iter()
+        .chain(&work.prefers)
+        .any(|one| matches!(one, Need::Cores(_)))
+        && !work.needs.iter().any(named);
+    let mut turned: Vec<String> = Vec::new();
+    loop {
+        match ask(&work)? {
+            // A machine that turned it away once is never asked twice.
+            Went::Ended { machine, code }
+                if again && code == TURNED_AWAY && !turned.contains(&machine) =>
+            {
+                say(format!(
+                    "{machine} turned the run away; asking for another machine"
+                ));
+                work.needs.push(Need::Other(machine.clone()));
+                turned.push(machine);
+            }
+            Went::Ended { code, .. } => return Ok(code),
+            Went::Refused(why) if turned.is_empty() => {
+                say(why);
+                return Ok(DIDNT_RUN);
+            }
+            Went::Refused(why) => {
+                say(format!(
+                    "turned away by {}, and no other machine takes it: {why}",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
+        }
+    }
 }
 
 /// Asks the node to run `command` where placement says `work` should go,
-/// writing what it writes as it comes, and ends as it ended.
+/// writing what it writes as it comes, and ends as it ended, or as
+/// [`run_where_taken`] says where a machine turned it away.
 fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
-    let run = Run {
-        work: asked.work.into(),
-        folder: said_within_home(asked.folder)?,
-        command: asked.command,
-        // The node judges who asks, where from, and for which quest.
-        by: None,
-        from: None,
-        asked_by: None,
-        quest: None,
+    let folder = said_within_home(asked.folder)?;
+    let command = asked.command;
+    let ask = |work: &Work| {
+        let run = Run {
+            work: work.clone(),
+            folder: folder.clone(),
+            command: command.clone(),
+            // The node judges who asks, where from, and for which quest.
+            by: None,
+            from: None,
+            asked_by: None,
+            quest: None,
+        };
+        run_once(socket, &run)
     };
+    let code = run_where_taken(asked.work.into(), ask, |said| tell!("mycelium: {said}"))?;
+    Ok(ExitCode::from(code))
+}
+
+/// Asks the node at `socket` for `run` once, writing what it writes as
+/// it comes, and answers how it went.
+fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
     let mut client = Client::connect(socket)?;
-    match client.ask(&Request::Run(run))? {
-        Ok(Response::Running { .. }) => {}
+    let machine = match client.ask(&Request::Run(run.clone()))? {
+        Ok(Response::Running { machine }) => machine,
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Err(why) => {
-            tell!("mycelium: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-    }
+        Err(why) => return Ok(Went::Refused(why)),
+    };
+    let ended = |code| {
+        Ok(Went::Ended {
+            machine: machine.clone(),
+            code,
+        })
+    };
     let piece = |said: &str| {
         mycelium::run::bytes(said)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
@@ -6220,15 +6268,15 @@ fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
                 let _ = io::stderr().lock().write_all(&piece(&said)?);
             }
             Some(Ran::Exited(code)) => {
-                return Ok(ExitCode::from(u8::try_from(code).unwrap_or(DIDNT_RUN)));
+                return ended(u8::try_from(code).unwrap_or(DIDNT_RUN));
             }
             Some(Ran::Failed(why)) => {
                 tell!("mycelium: {why}");
-                return Ok(ExitCode::from(DIDNT_RUN));
+                return ended(DIDNT_RUN);
             }
             None => {
                 tell!("mycelium: the node hung up before the run ended");
-                return Ok(ExitCode::from(DIDNT_RUN));
+                return ended(DIDNT_RUN);
             }
         }
     }
@@ -6817,8 +6865,9 @@ fn need(said: &str) -> Result<Need, String> {
     let not_one = || {
         format!(
             "{said:?} is not a need: cloud, machine, system, arch, reach, accelerator (gpu, \
-             npu), tool or cores, each but cloud as kind=value, such as system=linux, and \
-             cores as a count of one or more, such as cores=12"
+             npu), tool, cores or other, each but cloud as kind=value, such as system=linux, \
+             cores as a count of one or more, such as cores=12, and other as a machine to \
+             pass over"
         )
     };
     let (kind, value) = said.split_once('=').ok_or_else(not_one)?;

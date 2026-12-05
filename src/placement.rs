@@ -1644,9 +1644,10 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         // are cores free: one just made says no runs in hand, so the work
         // placed again on it would find them unknown, and none is made
         // for a need it couldn't then be shown to meet.
-        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) | Need::Other(_) => None,
-        // Whatever a provider makes is in the cloud.
-        Need::Cloud => Some(true),
+        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) => None,
+        // Whatever a provider makes is in the cloud, under a name of its
+        // own.
+        Need::Cloud | Need::Other(_) => Some(true),
         Need::Trees => shape
             .declared
             .as_ref()
@@ -2100,7 +2101,7 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
             .as_ref()
             .map(|declared| declared.trees.is_some()),
         Need::Cores(asked) => cores_free(machine, asked.get(), now),
-        Need::Other(_) => None,
+        Need::Other(name) => Some(&machine.name != name),
     }
 }
 
