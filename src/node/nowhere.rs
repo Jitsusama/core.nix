@@ -161,7 +161,9 @@ fn named(name: &str) -> bool {
 /// within [`STAMPED_WITHIN`] of `now`, by a session's name, to
 /// addresses alone.
 fn addressed(id: &str, body: &Value, now: i64) -> Option<(String, Vec<String>)> {
-    if id.len() > ID_MOST || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+    // An id carries its sender's name, so it holds what a name may.
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+    if id.len() > ID_MOST || !id.bytes().all(plain) {
         return None;
     }
     if !store::folders::sent_since(id, now - STAMPED_WITHIN) {
@@ -198,12 +200,27 @@ fn in_reach<'a>(presences: impl IntoIterator<Item = &'a Presence>) -> BTreeSet<&
         .collect()
 }
 
-/// Whether `presence` answers to `address`, as it lists its own.
+/// Whether `presence` answers to `address`, as a link reads it: one
+/// of the addresses it lists, or its session's own id.
 fn answers(presence: &Presence, address: &str) -> bool {
     let listed = presence.body.get("addresses").and_then(Value::as_array);
     (listed.into_iter().flatten())
         .filter_map(Value::as_str)
+        .chain([presence.session.as_str()])
         .any(|one| one.eq_ignore_ascii_case(address))
+}
+
+/// How a telling names `machine`, the one a session is on: by its
+/// name where that is a plain one, a `.` allowed, and no longer than
+/// a telling quotes, and otherwise as its session's machine alone,
+/// since the name is as a presence file wrote it.
+fn on_machine(machine: &str) -> String {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.');
+    if !machine.is_empty() && machine.len() <= NAME_MOST && machine.bytes().all(plain) {
+        format!("its session's machine, {machine},")
+    } else {
+        "its session's machine".to_owned()
+    }
 }
 
 /// Whether a session standing here answers to `address`, as a link
@@ -258,7 +275,8 @@ fn why(
     let there = in_reach(known.iter().copied());
     if let Some(machine) = there.first() {
         return ours(&there).then(|| {
-            format!("its session's machine, {machine}, is in reach and no link has sent it there")
+            let machine = on_machine(machine);
+            format!("{machine} is in reach and no link has sent it there")
         });
     }
     let was_here = known.iter().any(|one| one.elsewhere.is_none());
@@ -269,7 +287,7 @@ fn why(
         .filter_map(|one| one.elsewhere.as_deref())
         .min();
     Some(match away {
-        Some(machine) => format!("its session's machine, {machine}, is out of reach"),
+        Some(machine) => format!("{} is out of reach", on_machine(machine)),
         None if known.is_empty() => "no session is known by that address".to_owned(),
         None => "the session known by that address here has ended".to_owned(),
     })
