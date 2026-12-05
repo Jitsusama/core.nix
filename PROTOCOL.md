@@ -11157,7 +11157,12 @@ whose quit hangs, as one on a Mac did on a name lookup, is ended by a
 signal, which says no code, and its holder would otherwise end its
 window. The file is taken away after each run, so a later run's end is
 judged on its own word. A run ended by a signal with no such file
-written ends its holder, as before 21 November 2026.
+written ends its holder, as before 21 November 2026. A room's session
+may not write in the folder of holds, so it runs
+`mycelium holds self park`, which asks its node to write the file,
+`{"ParkOwn": {}}` of the worker socket (The Worker Socket), prints
+its answer and fails where it is refused or answered neither; told
+no worker socket it marks nothing and says so.
 
 A joined terminal sends frames of a tag byte, a two-byte big-endian
 length and what it carries: tag 0 is bytes typed, and tag 1 is its size,

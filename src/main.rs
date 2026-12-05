@@ -1585,8 +1585,9 @@ struct Holds {
     /// names the program after `--` as its next start, and `end` ends it
     /// for good, on whichever machine holds it. `self end` ends the hold
     /// this command runs in, through the worker socket, as a fenced
-    /// session that isn't told its hold's id may, and `self again`
-    /// names that hold's next program the same way.
+    /// session that isn't told its hold's id may, `self again` names
+    /// that hold's next program the same way, and `self park` has its
+    /// node mark it parked just before its program quits to park.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     /// For `self again`: starts it at once when the program running
@@ -1621,6 +1622,9 @@ enum HoldAct {
     /// or, once the cell that started it has ended, that cell's
     /// orchestrator, saying how its tree stands with `--tree`.
     End,
+    /// Marks the hold this command runs in as parked, so its holder
+    /// keeps it however its program's run ends: `self park` alone.
+    Park,
 }
 
 /// How the tree a held session worked in stands, as its ender says.
@@ -1681,6 +1685,9 @@ enum Tree {
     /// through that worker socket, and whether it starts at once when
     /// the one running now next parks.
     AgainOwn { command: Vec<String>, at_once: bool },
+    /// The hold this command runs in, marked parked through that
+    /// worker socket by the node, which alone may write there.
+    ParkOwn,
 }
 
 /// What `action` asks of the machines or the holds, its old spellings
@@ -1765,6 +1772,11 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
         (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
         (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone(), tree.map(Into::into))),
+        (Some(_), Some(HoldAct::Park)) if own => Ok(Tree::ParkOwn),
+        (Some(id), Some(HoldAct::Park)) => Err(format!(
+            "a hold is marked parked from within it, by holds self park: {id}'s program \
+             says it itself, in the file MYCELIUM_PARKED names"
+        )),
         (Some(id), None) => Ok(Tree::Held(id.clone())),
         (None, _) => Ok(Tree::Holds),
     }
@@ -3647,6 +3659,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::Attach(id) => attach(&held, &id, Joining::Here),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
+        Tree::ParkOwn => park_own(),
         Tree::AgainOwn { command, at_once } => again_own(&command, at_once),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
             .and_then(|woke| print_line(&serde_json::json!({"id": id, "woke": woke}))),
@@ -6912,6 +6925,18 @@ fn again_own(command: &[String], at_once: bool) -> io::Result<()> {
     asked_of_own(
         &ask,
         "no hold names its own next program; use holds ID again",
+    )
+}
+
+/// Has the node mark the hold this command runs in as parked, by
+/// asking the worker socket it named: a program writes that mark just
+/// before it quits to park, in a folder that on a room is the node's
+/// alone, so a session there can't.
+fn park_own() -> io::Result<()> {
+    let ask = serde_json::json!({"ParkOwn": {}});
+    asked_of_own(
+        &ask,
+        "no hold is marked parked; its program writes the file MYCELIUM_PARKED names",
     )
 }
 
