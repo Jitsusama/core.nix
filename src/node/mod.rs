@@ -3952,6 +3952,10 @@ struct Shared<S> {
     /// The refusals in that handover that couldn't be read, each said on
     /// the node's stderr once.
     unreadable: Arc<through::Unreadable>,
+    /// The carries this node is asking other machines' nodes to make
+    /// and has no answer to yet, each as it is told
+    /// ([`Self::tell_asking`]).
+    carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
     /// Where it says what each sprout's seed left out: its stderr, where
@@ -4270,6 +4274,7 @@ impl<S: Clone> Clone for Shared<S> {
             scratch: self.scratch.clone(),
             hostname: Arc::clone(&self.hostname),
             unreadable: Arc::clone(&self.unreadable),
+            carries_asking: Arc::clone(&self.carries_asking),
             reads: Arc::clone(&self.reads),
             log: Arc::clone(&self.log),
             runs: self.runs.clone(),
@@ -6112,6 +6117,7 @@ impl<S: Store> Shared<S> {
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
+            carries_asking: Arc::default(),
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
             starts,
@@ -7101,8 +7107,9 @@ impl<S: Store> Shared<S> {
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
     /// as left, since it is kept only once that node said its session
-    /// went; and lets go of those another machine told of once no link
-    /// has carried it for a day.
+    /// went, and those it is asking them to make now
+    /// ([`Self::tell_asking`]), none of them left; and lets go of those
+    /// another machine told of once no link has carried it for a day.
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -7120,8 +7127,16 @@ impl<S: Store> Shared<S> {
         let asked = asked
             .iter()
             .map(|carry| (carry.at, kept::told(carry, None, true)));
+        let asking = self.carries_asking.lock();
+        let asking = asking
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let asking = asking.into_iter().filter_map(|line| {
+            let at = line.get("at")?.as_str()?.parse().ok()?;
+            Some((at, line))
+        });
         // The newest first, as each is read, whichever file kept it.
-        let mut told: Vec<_> = here.chain(asked).collect();
+        let mut told: Vec<_> = here.chain(asked).chain(asking).collect();
         told.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
         let told = kept::bounded(told.into_iter().map(|(_, told)| told).collect());
         let heard = self.store.told_carries();
@@ -9019,11 +9034,13 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
+            let asking = self.tell_asking((quest, &from, to));
             let carried = self.asks.carry(&from, quest, to, true).await;
             if let Ok(Response::Carried(answer)) = &carried {
                 let carry = (quest, &from[..], to);
                 self.keep_asked_carry(&sessions, answer, carry).await;
             }
+            self.asking_over(&asking);
             return carried;
         }
         let shares = self
@@ -9038,6 +9055,43 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its carry stopped: {error}"))?
         .map(Response::Carried)
+    }
+
+    /// Tells, with this node's carries, of the carry of `quest` from
+    /// the machine `from` to `to` that it is about to ask `from`'s node
+    /// to make, until that ask is over ([`Self::asking_over`]): timed
+    /// now, as the person's, naming no session, since which go is that
+    /// node's to answer, and not left. What is given back is the line.
+    /// It is in the store before the ask is sent, so each link that
+    /// tells this node's carries has it to say while that node
+    /// carries, which is before that node answers; nothing orders the
+    /// two on a wire. It is kept in neither file of this node's
+    /// carries: a node stopped as it waits has no answer to keep
+    /// either, and what it last told stands in the store only until
+    /// its first telling once it starts again.
+    fn tell_asking(&self, (quest, from, to): (&str, &str, &str)) -> serde_json::Value {
+        let line = serde_json::json!({
+            "at": jiff::Timestamp::now().to_string(), "by": "person",
+            "quest": quest, "from": from, "to": to, "left": false,
+        });
+        let asking = self.carries_asking.lock();
+        (asking.unwrap_or_else(std::sync::PoisonError::into_inner)).push(line.clone());
+        self.tell_carries();
+        line
+    }
+
+    /// Tells no more of the carry `line` says this node was asking
+    /// ([`Self::tell_asking`]), as the node it asked has answered or
+    /// the link to it has ended, whatever the answer kept: the lines
+    /// of what left, where it kept any, are told from before this.
+    fn asking_over(&self, line: &serde_json::Value) {
+        let asking = self.carries_asking.lock();
+        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(this) = asking.iter().position(|one| one == line) {
+            asking.remove(this);
+        }
+        drop(asking);
+        self.tell_carries();
     }
 
     /// Where this node keeps the carries it asked other machines' nodes
