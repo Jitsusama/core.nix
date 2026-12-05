@@ -1180,34 +1180,19 @@ fn retired(key: &str) -> bool {
     })
 }
 
-/// Files the hour's drag in the loop's ledger as a must of kind `drag`,
-/// due a day on, unless it's open there already, and closes each drag
-/// filed before that is back in, with its fix shown where it's held to
-/// one. Says what to tell the owner of each one newly filed, and how a
-/// line held to a fix shown closes. The drag leads, then every measure past its target is
-/// filed with its owner, as Joel asked of the loops (26 November): a red
-/// line only the card shows steers nothing. That takes in the ones the
-/// drag passes over, as a merge whose rounds past five caught nothing,
-/// which WCJQSG asked be filed to whoever landed it. A queue is asked
-/// instead once a day, its worst alone, and a pain by its hearer. Each is
-/// owed once while open, and asked at most once in the day it was given,
-/// though one whose measure names a new owner moves to it and is asked of
-/// it at once, at most once a day (`moving`). An hour newly wakes at most
-/// [`WOKEN_HOURLY`] owners of the cells' lines (`waiting`).
-/// Unless `asking` says so, no one is asked of a miss or of a cite for a
-/// time told Joel, and an ask about one still open closes; the card
-/// counts them all. An ask of a measure cadence retired closes too.
-pub fn file_asking(
-    ledger: &mut Vec<Entry>,
+/// Closes each ask of the hour's in `ledger` that is answered at `now`. A
+/// line asked of no one closes whatever holds it, and an ask of a measure
+/// cadence retired closes too. A line whose subject is gone closes with
+/// nothing to show, but one held to a fix shown whose fix was named
+/// closes fixed; one held to a fix shown closes once back in with its fix
+/// shown, and any other once back in.
+fn close_the_answered(
+    ledger: &mut [Entry],
     measures: &[Measure],
     date: &str,
     now: i64,
     asking: spared::Asking,
-) -> Vec<(String, String)> {
-    // A line asked of no one closes whatever holds it. A line whose
-    // subject is gone closes with nothing to show, but one held to a fix
-    // shown whose fix was named closes fixed; one held to a fix shown
-    // closes once back in with its fix shown, and any other once back in.
+) {
     for e in ledger.iter_mut().filter(|e| e.open && is_asked(e)) {
         let back = |e: &Entry| back_in(&e.key, measures);
         match e.key.strip_prefix("hour:") {
@@ -1235,6 +1220,34 @@ pub fn file_asking(
             _ => e.open = !back(e),
         }
     }
+}
+
+/// Files the hour's drag in the loop's ledger as a must of kind `drag`,
+/// due a day on, unless it's open there already, and closes each drag
+/// filed before that is back in, with its fix shown where it's held to
+/// one (`close_the_answered`). Says what to tell the
+/// owner of each one newly filed, and how a line held to a fix shown
+/// closes. The drag leads, then every measure past its target is
+/// filed with its owner, as Joel asked of the loops (26 November): a red
+/// line only the card shows steers nothing. That takes in the ones the
+/// drag passes over, as a merge whose rounds past five caught nothing,
+/// which WCJQSG asked be filed to whoever landed it. A queue is asked
+/// instead once a day, its worst alone, and a pain by its hearer. Each is
+/// owed once while open, and asked at most once in the day it was given,
+/// though one whose measure names a new owner moves to it and is asked of
+/// it at once, at most once a day (`moving`). An hour newly wakes at most
+/// [`WOKEN_HOURLY`] owners of the cells' lines (`waiting`).
+/// Unless `asking` says so, no one is asked of a miss or of a cite for a
+/// time told Joel, and an ask about one still open closes; the card
+/// counts them all. An ask of a measure cadence retired closes too.
+pub fn file_asking(
+    ledger: &mut Vec<Entry>,
+    measures: &[Measure],
+    date: &str,
+    now: i64,
+    asking: spared::Asking,
+) -> Vec<(String, String)> {
+    close_the_answered(ledger, measures, date, now, asking);
     let first: Vec<String> = worst(measures, FIRST_WORK)
         .into_iter()
         .map(|m| m.key.clone())
