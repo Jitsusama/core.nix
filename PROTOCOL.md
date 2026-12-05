@@ -2745,8 +2745,15 @@ session says of itself:
   asked to make has the arrival declare the agent fence, which that
   node keeps, and the session is judged, and its carry kept, as one
   running in that fence; a node easing itself passes `to` over for
-  it, as `... so with no person working there it starts ...`. Where
-  it doesn't say, as a node too old to or one whose
+  it, as `... so with no person working there it starts ...`.
+  Nobody asked for the carry a node makes to ease itself, so that
+  carry raises no arrival for who works at `to` either: where `to`
+  came to say `false` only after the look that chose it, the carry
+  is refused in the same words, with nothing kept. A room another's
+  make booked, named in `agent-rooms`, still takes it in the agent
+  fence, as it takes any session carried there; one the session's
+  own make booked sets it no such floor. Where `to`
+  doesn't say `attended`, as a node too old to or one whose
   link's end measures alone, it is read as neither and the session
   is refused, as `tern keeps only the fence a carried session's
   arrival declares, and this one's declares no agent fence, and tern

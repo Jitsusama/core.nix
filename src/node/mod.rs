@@ -5621,6 +5621,21 @@ fn asks_in(by: By, unfenced: bool) -> Option<crate::declared::Kind> {
     }
 }
 
+/// For whom this node carries a session from here.
+#[derive(Clone, Copy)]
+enum ForWhom {
+    /// An agent whose command asks it, an orchestrator's or the
+    /// session's own, with the fence that agent runs in where its
+    /// start is held to one ([`asks_in`]).
+    AnAgent(Option<crate::declared::Kind>),
+    /// The node itself, to ease this machine: nobody asked it, so its
+    /// arrival is raised to no fence for who works where it goes. A
+    /// room another's make booked still takes it in the agent fence,
+    /// as it takes any session carried there
+    /// ([`Shared::carry_fenced_at_least`]).
+    Itself,
+}
+
 /// The fence an asker `by` runs in: an agent's at least the agent fence,
 /// as its runs are, and none for the person, whose work goes wherever
 /// placement says.
@@ -10744,8 +10759,8 @@ impl<S: Store> Shared<S> {
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
         let vouched = carrying_on.as_ref().map(|(_, vouched)| vouched);
-        let asks = self.asks_a_carry_in(vouched).await?;
-        self.carry_from_here(target, &address, said, (&order.by, asks), extra)
+        let for_whom = ForWhom::AnAgent(self.asks_a_carry_in(vouched).await?);
+        self.carry_from_here(target, &address, said, (&order.by, for_whom), extra)
             .await?;
         let carries_on = carrying_on.is_some();
         let carries_with = carries_on && together.is_some();
@@ -10853,8 +10868,8 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        let asks = asks_in(by, unfenced.is_some());
-        self.carry_from_here(target, &address, &said, (&address, asks), extra)
+        let for_whom = ForWhom::AnAgent(asks_in(by, unfenced.is_some()));
+        self.carry_from_here(target, &address, &said, (&address, for_whom), extra)
             .await?;
         let why = said
             .get("why")
@@ -10994,14 +11009,14 @@ impl<S: Store> Shared<S> {
     /// Carries `target`, a session standing here by `address` in capitals,
     /// as `said` asks, under the name `by`, to ground as firm as it stands
     /// on: kept first with `extra` in the record of carries, which settles
-    /// it, then told. `asks` is the fence the agent whose command asks
-    /// it runs in ([`asks_in`]), none where the node eases itself.
+    /// it, then told. `for_whom` says whether an agent's command asks
+    /// it or the node eases itself.
     async fn carry_from_here(
         &self,
         target: &Session,
         address: &str,
         said: &serde_json::Value,
-        (by, asks): (&str, Option<crate::declared::Kind>),
+        (by, for_whom): (&str, ForWhom),
         extra: serde_json::Value,
     ) -> Result<(), String> {
         let address = address.to_owned();
@@ -11040,8 +11055,16 @@ impl<S: Store> Shared<S> {
         }
         // An unfenced one bound where its node says no person works
         // arrives declaring the agent fence, so it is judged, and its
-        // carry kept, as one running in that from here on.
-        let kind = ground::arrives_declaring(kind, there.as_ref());
+        // carry kept, as one running in that from here on. Only where
+        // the carry is asked: one the node makes to ease itself is
+        // raised for nobody working there no more than its look raised
+        // it, and is refused below where the strict fence it would
+        // start in holds no agent's session. The floor above, a room
+        // another's make booked sets, is the room's and stands for both.
+        let (kind, asks) = match for_whom {
+            ForWhom::AnAgent(asks) => (ground::arrives_declaring(kind, there.as_ref()), asks),
+            ForWhom::Itself => (kind, None),
+        };
         let here = crate::declared::read(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref())?;
         // The start that brings it back there is an agent's, so it is
@@ -11072,10 +11095,9 @@ impl<S: Store> Shared<S> {
                  be refused: {why}"
             ));
         }
-        // Every carry a node makes is one an agent asked for, easing's, an
-        // orchestrator's or a session's of itself, so a strict session goes
-        // only within this machine's system, judged again here whatever a
-        // look saw.
+        // Every carry a node makes is an agent's or its own to ease, never
+        // the person's, so a strict session goes only within this machine's
+        // system, judged again here whatever a look saw.
         let here = (self.machine.as_str(), Some(facts::SYSTEM));
         if let Some(why) = ground::alike(kind, here, (to, system)) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
@@ -11178,7 +11200,7 @@ impl<S: Store> Shared<S> {
             "source": easing::SOURCE,
             "reading": reading,
         });
-        self.carry_from_here(target, &address, &said, (&by, None), extra)
+        self.carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
             .await
     }
 
