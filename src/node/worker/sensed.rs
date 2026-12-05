@@ -94,14 +94,35 @@ pub(super) async fn keep<S: Store>(
                 reply = shared.lane_sensed(&wake, &read.cell, read.after, within) => reply,
                 _ = lines.next_line() => return,
             };
-            if matches!(reply, Ok(Response::Sensed(_))) {
-                reads::told(format!("{hold}, held here, read what its cell senses"));
+            match &reply {
+                Ok(Response::Sensed(_)) => {
+                    reads::told(format!("{hold}, held here, read what its cell senses"));
+                }
+                Ok(Response::Unheld(why)) => refused(Some(&hold), why),
+                _ => {}
             }
             reply
         }
-        Err(why) => Ok(Response::Unheld(why)),
+        Err(why) => {
+            refused(None, &why);
+            Ok(Response::Unheld(why))
+        }
     };
     let _ = write(&mut writing, &reply).await;
+}
+
+/// Says on the node's log that a read of a cell's tray was refused
+/// and `why`, by the `hold` the kernel names its asker in, or as the
+/// worker account's where the node names no one hold for it. The
+/// address asked for is the asker's own text, so the line holds none
+/// of it: what it says is the node's word alone, and one asker says
+/// no more lines a minute than the node has reasons ([`reads::told`]).
+fn refused(hold: Option<&str>, why: &str) {
+    let asked = "asked what a cell senses and was told it reads none";
+    reads::told(match hold {
+        Some(hold) => format!("{hold}, held here, {asked}: {why}"),
+        None => format!("a process of the worker's account {asked}: {why}"),
+    });
 }
 
 /// Takes what a reader `found`, and each saying after it on `lines`,
