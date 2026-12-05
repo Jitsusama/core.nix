@@ -8854,7 +8854,10 @@ its source's `outside.<source>` network, beyond the machines.
 
 The file is `receptors/<source>.json` in the realm's state folder,
 written whole through a dot-file renamed into place, the folder `0700`
-and the file `0600`. `mycelium receptors say SOURCE --state STATE
+and the file `0600`. A dot-file a write stopped part way left goes at
+a later write to the folder, once it was last written ten minutes ago:
+a file or a link, never a folder nor what a link names. `mycelium
+receptors say SOURCE --state STATE
 --every SECS --pid PID` writes it, with `--hour`, `--today` and
 `--addressed` for its counts, and takes nothing else but the changes
 and events under Feeding. It holds counts and times alone, never what was read:

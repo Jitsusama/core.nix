@@ -312,15 +312,15 @@ const STAGED_FOR: Duration = Duration::from_secs(10 * 60);
 /// staged under the dot-name `stem` and this process's number, and
 /// renamed into place. A write that fails takes its staged name with
 /// it. One stopped part way can't, so each write first removes the
-/// names staged for `name` longer ago than [`STAGED_FOR`], which no
+/// names staged in the folder longer ago than [`STAGED_FOR`], which no
 /// writer still at work holds; one whose name went so fails at its
-/// rename, and what stood before it stands.
+/// rename, saying so, and what stood before it stands.
 ///
 /// # Errors
 ///
 /// When the file can't be staged, written or renamed into place.
 pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> io::Result<()> {
-    sweep(opened, stem);
+    sweep(opened);
     let staged = format!("{stem}.{}", std::process::id());
     // Whatever stands at the staged name, a link among them, is removed
     // rather than written through, and the file is made new or not at
@@ -329,7 +329,16 @@ pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> i
         Err(rustix::io::Errno::NOENT) | Ok(()) => {}
         Err(error) => return Err(error.into()),
     }
-    let written = staged_into(opened, &staged, name, body);
+    let out = fs::File::from(rustix::fs::openat(
+        opened,
+        &staged,
+        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::from_raw_mode(FILE_MODE),
+    )?);
+    // Only from here is the staged name this call's own to remove: one
+    // it couldn't make, as where another thread of this process made it
+    // first, is that writer's.
+    let written = kept(out, body).and_then(|()| into_place(opened, &staged, name));
     if written.is_err() {
         // A name that won't go is left to a later write's sweep; the
         // write's own failure is the one worth saying.
@@ -338,28 +347,41 @@ pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> i
     written
 }
 
-/// `body` written to the new file `staged` of the folder `opened`,
-/// kept, and renamed to `name`.
-fn staged_into(opened: &OwnedFd, staged: &str, name: &str, body: &[u8]) -> io::Result<()> {
-    let mut out = fs::File::from(rustix::fs::openat(
-        opened,
-        staged,
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::from_raw_mode(FILE_MODE),
-    )?);
+/// `body` written to the new file `out`, and kept.
+fn kept(mut out: fs::File, body: &[u8]) -> io::Result<()> {
     out.write_all(body)?;
-    out.sync_all()?;
-    drop(out);
-    rustix::fs::renameat(opened, staged, opened, name)?;
-    Ok(())
+    out.sync_all()
 }
 
-/// The names staged under `stem` in the folder `opened` longer ago
-/// than [`STAGED_FOR`], removed: `stem`, a dot and a process's number,
-/// last written then, whatever stands there, a link itself and never
-/// what it points at. One that can't be read or removed is left, since
-/// the write this runs before doesn't rest on it.
-fn sweep(opened: &OwnedFd, stem: &str) {
+/// The file `staged` of the folder `opened` renamed to `name`. One
+/// gone by then was taken by another write's sweep, which is said in
+/// place of a bare "no such file".
+fn into_place(opened: &OwnedFd, staged: &str, name: &str) -> io::Result<()> {
+    rustix::fs::renameat(opened, staged, opened, name).map_err(|error| match error {
+        rustix::io::Errno::NOENT => io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "{staged} was gone before it could be renamed to {name}: a name staged \
+                 over {} minutes ago is taken for one a stopped write left",
+                STAGED_FOR.as_secs() / 60
+            ),
+        ),
+        error => error.into(),
+    })
+}
+
+/// The names staged in the folder `opened` longer ago than
+/// [`STAGED_FOR`], removed: a dot, the name of a file of the folder, a
+/// dot and a process's number, whichever file it was staged for, since
+/// a source no longer read is never written again to take its own. A
+/// file or a link is removed, the link itself and never what it points
+/// at. A folder there is left, as is a name that can't be read or
+/// removed, and one written ahead of this clock, which stands until
+/// the clock is ten minutes past it: the write this runs before rests
+/// on none of them. Between a name's age being read and its removal,
+/// a writer given the same process number could stage anew under it;
+/// that writer then fails at its rename, as any whose name is taken.
+fn sweep(opened: &OwnedFd) {
     let Ok(files) = rustix::fs::Dir::read_from(opened) else {
         return;
     };
@@ -369,9 +391,11 @@ fn sweep(opened: &OwnedFd, stem: &str) {
             continue;
         };
         let staged = name
-            .strip_prefix(stem)
-            .and_then(|rest| rest.strip_prefix('.'))
-            .is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|byte| byte.is_ascii_digit()));
+            .strip_prefix('.')
+            .and_then(|rest| rest.rsplit_once('.'))
+            .is_some_and(|(stem, pid)| {
+                !stem.is_empty() && !pid.is_empty() && pid.bytes().all(|byte| byte.is_ascii_digit())
+            });
         if !staged {
             continue;
         }
