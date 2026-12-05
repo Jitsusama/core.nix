@@ -201,10 +201,14 @@ async fn a_system_nix_doesnt_say_whole_lets_nothing_by() {
             },
             "//",
         ),
-        // A word that is none is said only so far (F11).
+        // A word that is none is said only so far (F11): its first
+        // three hundred letters, the last of them the `y`.
         (
-            |laid| Some(format!("{}\n{}\n", laid.display(), "x".repeat(400))),
-            "xxx\", which is no entry of",
+            |laid| {
+                let word = format!("{}y{}", "x".repeat(299), "z".repeat(100));
+                Some(format!("{}\n{word}\n", laid.display()))
+            },
+            "xy\", which is no entry of",
         ),
     ];
     for (said, why) in said {
@@ -419,23 +423,36 @@ async fn more_needs_than_a_command_names_are_asked_in_another() {
 
 #[tokio::test]
 async fn a_build_whose_needs_nix_doesnt_say_whole_is_asked_with_all_it_needs() {
-    let tern = stood();
-    let path = tern.path("jjj-harness");
-    says(&tern, "system", &[&tern.path("sss-system")]);
-    std::fs::write(tern.dir.path().join("needs"), "warning: a word of nix's\n")
-        .expect("it is written");
+    // A word of nix's alone, and then, among entries, each spelling
+    // the system's needs are refused for (our round on #982, F4): a
+    // file below an entry, one nix would read an output into, and a
+    // slash after one. None is named to nix.
+    let said: [fn(&Path, &Path) -> String; 4] = [
+        |_, _| "warning: a word of nix's\n".to_owned(),
+        |laid, path| format!("{0}\n{0}/bin/node\n{1}\n", laid.display(), path.display()),
+        |laid, path| format!("{0}\n{0}^out\n{1}\n", laid.display(), path.display()),
+        |laid, path| format!("{0}\n{0}/\n{1}\n", laid.display(), path.display()),
+    ];
+    for said in said {
+        let tern = stood();
+        let path = tern.path("jjj-harness");
+        let needs = said(&tern.path("kkk-library"), &path);
+        says(&tern, "system", &[&tern.path("sss-system")]);
+        std::fs::write(tern.dir.path().join("needs"), &needs).expect("it is written");
 
-    fetched(&tern.given, &path, None, None)
-        .await
-        .expect("nix finds it and all it needs signed");
-    assert_eq!(
-        tern.asked_of_nix(),
-        [
-            format!("nix-store --realise {}", path.display()),
-            ASKED_OF_THE_SYSTEM.to_owned(),
-            asked_needs(&path),
-            asked_whole(&path),
-            format!("nix path-info --json {}", path.display()),
-        ]
-    );
+        fetched(&tern.given, &path, None, None)
+            .await
+            .expect("nix finds it and all it needs signed");
+        assert_eq!(
+            tern.asked_of_nix(),
+            [
+                format!("nix-store --realise {}", path.display()),
+                ASKED_OF_THE_SYSTEM.to_owned(),
+                asked_needs(&path),
+                asked_whole(&path),
+                format!("nix path-info --json {}", path.display()),
+            ],
+            "{needs:?}"
+        );
+    }
 }
