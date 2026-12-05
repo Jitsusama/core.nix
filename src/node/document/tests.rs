@@ -14,14 +14,17 @@ use super::{Documents, MOST_SENT, file_in, folder_in, root_at, sent, shape_of};
 use crate::node::hyphae::Hyphae;
 use crate::wire::{Document, Kept};
 
-const KESTRL: &str = "QEST-20261116-KESTRL";
+mod closed;
 
-const PLAN: &str = "plans/PLAN-20261116-HOVERS.md";
+pub(super) const KESTRL: &str = "QEST-20261116-KESTRL";
 
-const HOVERS: &str = "# Hover Over the Field\n\n- [x] lift\n- [ ] the plan's own words\n";
+pub(super) const PLAN: &str = "plans/PLAN-20261116-HOVERS.md";
+
+pub(super) const HOVERS: &str =
+    "# Hover Over the Field\n\n- [x] lift\n- [ ] the plan's own words\n";
 
 /// Writes `text` at `relative` in `store`, making its folders.
-fn write(store: &Path, relative: &str, text: impl AsRef<[u8]>) {
+pub(super) fn write(store: &Path, relative: &str, text: impl AsRef<[u8]>) {
     let path = store.join(relative);
     fs::create_dir_all(path.parent().expect("a folder")).expect("its folder");
     fs::write(path, text).expect("written");
@@ -35,7 +38,7 @@ fn documents_of(store: &Path) -> Documents {
 
 /// A store holding kestrel's quest, its README opening with `front`
 /// and its plan saying `plan`, and that store's documents.
-fn kept(front: &str, plan: impl AsRef<[u8]>) -> (tempfile::TempDir, Documents) {
+pub(super) fn kept(front: &str, plan: impl AsRef<[u8]>) -> (tempfile::TempDir, Documents) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let readme = format!("{front}# Teach Kestrel to Hover\n\nKestrel learns to hover.\n");
     write(dir.path(), &format!("{KESTRL}/README.md"), &readme);
@@ -45,12 +48,12 @@ fn kept(front: &str, plan: impl AsRef<[u8]>) -> (tempfile::TempDir, Documents) {
 }
 
 /// A store holding kestrel's quest, active, with its plan.
-fn hovering() -> (tempfile::TempDir, Documents) {
+pub(super) fn hovering() -> (tempfile::TempDir, Documents) {
     kept("---\nstatus: active\n---\n", HOVERS)
 }
 
 /// What tern is answered asking `documents` for kestrel's `name`.
-fn asked(documents: &Documents, name: &str) -> Result<Document, String> {
+pub(super) fn asked(documents: &Documents, name: &str) -> Result<Document, String> {
     documents
         .got("tern", KESTRL, name)
         .map(|hypha| hypha.document)
@@ -58,7 +61,7 @@ fn asked(documents: &Documents, name: &str) -> Result<Document, String> {
 
 /// What an ask for kestrel's `name` finds in `store`, where the index
 /// held `record` for it: the document, or the refusal's words.
-fn found(store: &Path, record: Option<&Value>, name: &str) -> Result<Document, String> {
+pub(super) fn found(store: &Path, record: Option<&Value>, name: &str) -> Result<Document, String> {
     sent(store, record.cloned(), KESTRL, name)
         .map(|sent| sent.answer().document)
         .map_err(|missing| missing.said().to_owned())
@@ -71,9 +74,9 @@ fn letters() -> String {
     "a1B2c3".repeat(6)
 }
 
-/// A token as a forge mints one.
-fn minted() -> String {
-    format!("ghp_{}", letters())
+/// A token as a service mints one, told by nothing but its prefix.
+pub(super) fn minted() -> String {
+    format!("kes_{}", letters())
 }
 
 #[test]
@@ -166,6 +169,9 @@ fn a_document_swapped_for_a_link_or_a_pipe_once_its_hypha_named_it_is_never_open
     let plans = quest.join("plans");
     let gone = Err("the quest's hypha names no such document".to_owned());
     write(dir.path(), "elsewhere/PLAN-20261116-HOVERS.md", "elsewhere");
+    // A quest in all but where it is, so a link followed to it would
+    // be answered with what it holds.
+    write(dir.path(), "elsewhere/README.md", "# Elsewhere\n");
     // Each swap is asked for with the record the index held before it,
     // as an ask is that lands before the next look.
     fs::remove_dir_all(&plans).expect("its plans go");
@@ -263,7 +269,7 @@ fn a_quest_the_store_holds_is_never_said_to_be_gone_where_the_node_cant_know() {
     let unasked = "plans/a\u{0}b.md";
     assert_eq!(
         found(dir.path(), Some(&named(unasked)), unasked),
-        Err("the quest store can't be read now".to_owned()),
+        Err("the quest store can't be read now; ask again".to_owned()),
         "a failure that isn't absence is said as one"
     );
     // The store is there and is no folder, so nothing says what it holds.
@@ -273,7 +279,7 @@ fn a_quest_the_store_holds_is_never_said_to_be_gone_where_the_node_cant_know() {
     let unread = Documents::of(Some(store), index);
     assert_eq!(
         unread.got("tern", KESTRL, PLAN),
-        Err("the quest store can't be read now".to_owned()),
+        Err("the quest store can't be read now; ask again".to_owned()),
         "a store that can't be read isn't said to hold no such quest"
     );
     let said = crate::lines::said();
@@ -323,9 +329,10 @@ fn each_shape_of_token_is_told_and_what_a_plan_names_isnt() {
     for (shape, held) in [
         ("a token minted with a prefix", minted()),
         (
-            "a token minted with a prefix",
+            "a token told by how it opens",
             format!("github_pat_{}_{letters}", &letters[..22]),
         ),
+        ("a token told by how it opens", format!("ghp_{letters}")),
         (
             "a token minted with a prefix",
             format!("shpat_{}", "0a1b2c3d".repeat(4)),
@@ -460,12 +467,13 @@ fn each_shape_is_told_from_its_least_length_and_not_one_short() {
             "only a prefix's token and an address are told within a word: {within}"
         );
     }
-    // A prefix's token holds both letters and digits; a header's holds
-    // a digit; a signed token has two parts.
+    // A prefix's token holds both letters and digits, where the prefix
+    // is no forge's own; a header's holds a digit; a signed token has
+    // two parts.
     let letters = "aBcDeF".repeat(6);
     for plain in [
-        format!("ghp_{letters}"),
-        format!("ghp_{}", "123456".repeat(6)),
+        format!("rev_{letters}"),
+        format!("rev_{}", "123456".repeat(6)),
         format!("Bearer {letters}"),
         format!("eyJ{letters}.{letters}"),
         format!("eyJ{letters} eyJ{letters}"),
@@ -667,6 +675,24 @@ fn a_reason_to_keep_a_document_that_a_reader_doesnt_know_is_read_as_kept() {
         serde_json::from_value::<Document>(known).ok(),
         Some(Document::Kept(Kept::Home)),
         "and one known is read as itself"
+    );
+    // The ask and its answer, as PROTOCOL.md writes them.
+    let asked = r#"{"Hypha":{"quest":"QEST-20261116-KESTRL","document":"README.md"}}"#;
+    let read = serde_json::from_str::<crate::wire::Request>(asked).expect("the ask");
+    assert_eq!(
+        serde_json::to_string(&read).expect("written again"),
+        asked,
+        "the ask is written as it is read"
+    );
+    let sent = crate::wire::Hypha {
+        record: serde_json::json!({"id": KESTRL}),
+        document: Document::Said("- lifted\n".to_owned()),
+    };
+    let answer: crate::wire::Reply = Ok(crate::wire::Response::Hypha(Box::new(sent)));
+    assert_eq!(
+        serde_json::to_string(&answer).expect("the answer"),
+        r#"{"Ok":{"Hypha":{"record":{"id":"QEST-20261116-KESTRL"},"document":{"Said":"- lifted\n"}}}}"#,
+        "and so is its answer"
     );
 }
 
