@@ -20,7 +20,8 @@
 use crate::config::Config;
 use crate::follows::Followed;
 use crate::line::{Applied, Line};
-use crate::{git, held, run, stamped, update};
+use crate::update::SYSTEM;
+use crate::{elsewhere, git, held, run, stamped, update};
 use std::ffi::CString;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -385,11 +386,12 @@ fn asked_at(ask: &str) -> Option<Result<Followed, String>> {
 }
 
 /// Each input's commit, from words naming an input, then a commit's full
-/// id, in turn.
+/// id, in turn, or `system` and a store path (`elsewhere::at_value`).
 fn at_pairs(words: &[&str]) -> Result<Followed, String> {
     let wrong = || {
         format!(
-            "`{ASK} {AT}` takes each followed input's name, or self, once, each with one commit's full id"
+            "`{ASK} {AT}` takes each followed input's name, or self, once, each with one commit's \
+             full id, and {SYSTEM} once with a system's store path"
         )
     };
     let (pairs, unpaired) = words.as_chunks::<2>();
@@ -397,23 +399,24 @@ fn at_pairs(words: &[&str]) -> Result<Followed, String> {
         return Err(wrong());
     }
     let mut at = Followed::new();
-    for [name, commit] in pairs {
-        let new = at
-            .insert((*name).to_owned(), commit.to_ascii_lowercase())
-            .is_none();
-        if !held::is_commit(commit) || !new {
+    for [name, word] in pairs {
+        let value = elsewhere::at_value(name, word).ok_or_else(wrong)?;
+        if at.insert((*name).to_owned(), value).is_some() {
             return Err(wrong());
         }
     }
     Ok(at)
 }
 
-/// The commits an update was asked at, as its line in the journal ends.
+/// The commits an update was asked at, as its line in the journal ends,
+/// and a system's path whole, since root runs it unfetched and unbuilt.
 fn at_said(at: &Followed) -> String {
     at.iter()
-        .map(|(name, commit)| format!(" with {name} at {}", git::short(commit)))
-        .collect::<Vec<_>>()
-        .concat()
+        .map(|(name, value)| match name.as_str() {
+            crate::update::SYSTEM => format!(" with {name} at {value}"),
+            _ => format!(" with {name} at {}", git::short(value)),
+        })
+        .collect()
 }
 
 /// The update running now, or a new one started for this ask. An ask
@@ -634,14 +637,30 @@ mod tests {
             ]))),
             "an ask at two inputs' commits wasn't read as both"
         );
+        let system = format!("/nix/store/{}-nixos-system-A_b+26.11", "n".repeat(32));
+        assert_eq!(
+            asked_at(&format!("update at self {other} system {system}")),
+            Some(Ok(Followed::from([
+                ("self".to_owned(), other.clone()),
+                (SYSTEM.to_owned(), system.clone()),
+            ]))),
+            "an ask naming its own commit and a built system's path, as it was, wasn't read"
+        );
         let twice = format!("update at core {commit} core {other}");
         let unpaired = format!("update at core {commit} core/mycelium");
+        let below = format!("update at self {other} system {system}/bin");
+        let system_twice = format!("update at system {system} system {system}");
+        let path_as_commit = format!("update at core {system}");
         for ask in [
             "update at",
             "update at core",
             "update at core b2be6ae26c8f",
             &twice,
             &unpaired,
+            &below,
+            &system_twice,
+            &path_as_commit,
+            &format!("update at system {other}"),
         ] {
             assert!(
                 asked_at(ask).is_some_and(|at| at.is_err()),

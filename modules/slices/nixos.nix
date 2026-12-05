@@ -684,16 +684,18 @@ in
     # off throughout. Nothing stops a single pi session filling the pool,
     # and the apps and Joel's desktop session, whose pages can't leave it
     # either, would then find no room to swap and wait on reclaim. Still
-    # the sessions' share has no ceiling (MemoryZSwapMax), here or on a
-    # slice above: before it stores each folio, zswap_store asks
-    # obj_cgroup_may_zswap, which walks from the folio's cgroup to the root
-    # and, at each finite ceiling, flushes that cgroup's statistics from
-    # every cgroup under it with updates pending, under the lock all such
-    # flushes share (__mem_cgroup_flush_stats; mm/zswap.c and
-    # mm/memcontrol.c, read in Linux 7.3.6). That is in reclaim, where the
-    # sessions race the apps for memory. A ceiling on each session's own
-    # scope would flush less, but would also be a wall of its own, stalling
-    # a busy session while the pool had room (session-memory-is-protected).
+    # the sessions' share has no ceiling (MemoryZSwapMax), here, on a unit
+    # above or on one in it, which session-memory-is-protected holds: before
+    # it stores each folio, zswap_store asks obj_cgroup_may_zswap, which
+    # walks from the folio's cgroup to the root. It passes a ceiling of
+    # infinity, and refuses at one of 0 without reading anything; at any
+    # other it flushes that cgroup's statistics from every cgroup under it
+    # with updates pending, under the lock all such flushes share, and
+    # refuses there if the pool has reached it (__mem_cgroup_flush_stats;
+    # mm/zswap.c and mm/memcontrol.c, read in Linux 7.3.6). That is in
+    # reclaim, where the sessions race the apps for memory. A ceiling on
+    # each session's own scope would flush less, but would also be a wall
+    # of its own, stalling a busy session while the pool had room.
     systemd.user.slices.agents.sliceConfig = {
       MemoryLow = agents;
       MemoryMin = agentsHeld;

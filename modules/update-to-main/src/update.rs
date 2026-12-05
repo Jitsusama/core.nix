@@ -18,6 +18,7 @@
 use crate::boot_default;
 use crate::busy;
 use crate::config::{Config, Kind};
+use crate::elsewhere;
 use crate::follows;
 use crate::git::{self, Repo};
 use crate::held;
@@ -62,7 +63,11 @@ pub fn update_at(
     if granted {
         run::granted();
     }
-    let ending = run(config, granted, following, at, tell);
+    let ending = if at.contains_key(SYSTEM) {
+        switch_built(config, granted, following, at, tell)
+    } else {
+        run(config, granted, following, at, tell)
+    };
     take_grant(config);
     if matches!(ending, Line::Done { .. } | Line::Unchanged { .. }) {
         let _ = fs::remove_file(config.behind_file());
@@ -331,6 +336,142 @@ fn own_commit(at: &follows::Followed) -> (Option<String>, follows::Followed) {
     let mut followed = at.clone();
     let own = followed.remove(OWN);
     (own, followed)
+}
+
+/// The name an ask gives a system already built elsewhere by, its value a
+/// store path rather than a commit.
+pub const SYSTEM: &str = "system";
+
+/// Switches to a system built and signed elsewhere, rather than fetching
+/// main and building it here. On 4 December a switch on a workstation
+/// spent eleven minutes fetching and judging main before its build found
+/// the system already copied down, and the person felt the load. The
+/// system must be in the store, one this machine's kind can switch to and
+/// signed by a public key `trusted_builders` names, as Nix verifies; that
+/// it is main's build is the key holder's word (`crate::elsewhere`).
+///
+/// Nothing the ask names is trusted beyond that. Main isn't fetched, so a
+/// hold on a commit can't be judged and refuses the ask while it stands;
+/// a system whose boot is checked is refused too, since its check reads
+/// main's flake; a generation of the profile the machine ran before is
+/// refused, since a signature doesn't age; no input is taken beside
+/// `self`; and what the machine last switched to and follows, the floor
+/// every later update is judged against, stays as it was, so the next
+/// update from main judges main from there. The pause and the busy
+/// checks apply as to a build. A system whose switch holds a change is
+/// refused rather than kept waiting, since a wait would be switched to by
+/// a later grant with nothing judged again; asking again with the grant
+/// costs nothing, as nothing was built.
+fn switch_built(
+    config: &Config,
+    granted: bool,
+    following: &dyn Fn() -> bool,
+    at: &follows::Followed,
+    tell: &mut dyn FnMut(&Line),
+) -> Line {
+    let last = last(config);
+    if let Some(why) = paused(config, following)
+        .or_else(|| too_low(config))
+        .or_else(|| busy::now(config))
+        .or_else(|| busy::at_the_ask(config, following))
+    {
+        return Line::Refused { commit: last, why };
+    }
+    let (Some(system), Some(own)) = (at.get(SYSTEM), at.get(OWN)) else {
+        let why = format!(
+            "an ask naming a {SYSTEM} names main's own commit it was built at too, as {OWN}"
+        );
+        return Line::Refused { commit: last, why };
+    };
+    if let Some(name) = at.keys().find(|name| *name != SYSTEM && *name != OWN) {
+        let why = format!(
+            "an ask naming a {SYSTEM} names no other input, as {name}: what a system built \
+             elsewhere was built with isn't judged, so nothing else is taken from the ask"
+        );
+        return Line::Refused { commit: last, why };
+    }
+    let system = std::path::Path::new(system);
+    let Some(floor) = last.clone() else {
+        let why = format!(
+            "this machine hasn't switched to main here yet, so a {SYSTEM} built elsewhere \
+             has no commit to be judged from; ask without one"
+        );
+        return Line::Refused { commit: last, why };
+    };
+    if let Err(failure) = elsewhere::built_by_a_trusted_builder(config, system) {
+        return Line::Refused {
+            commit: last,
+            why: failure.why,
+        };
+    }
+    match elsewhere::ran_before(&config.profile, system) {
+        Ok(None) => {}
+        Ok(Some(why)) => return Line::Refused { commit: last, why },
+        Err(failure) => return failed(last, failure),
+    }
+    if let Err(failure) = elsewhere::keep(config, system, &config.building_link()) {
+        return failed(last, failure);
+    }
+    eprintln!(
+        "{} is signed by a key this machine trusts, and kept; {OWN} at {own} is the asker's word",
+        system.display()
+    );
+    if let Some(why) = a_hold_stands(config) {
+        return Line::Refused { commit: last, why };
+    }
+    if system::waits_on_its_boot_check(config, system) {
+        let why = format!(
+            "{} changes what boots, whose check reads main's flake, so it's built here; \
+             ask without a {SYSTEM}",
+            system.display()
+        );
+        return Line::Refused { commit: last, why };
+    }
+    let followed = follows::last(config);
+    tell(&Line::Building {
+        commit: own.clone(),
+    });
+    mark_behind(config);
+    if let Some(why) = held(config, system, granted) {
+        let why = format!("{why}; ask again with the grant, naming the {SYSTEM} again");
+        return Line::Refused { commit: last, why };
+    }
+    if runs_wholly(config, system) {
+        return unchanged(floor, followed);
+    }
+    // A hold asked while it waited for quiet, up to an hour, is seen here.
+    if let Some(why) = busy::quiet(config, following)
+        .or_else(|| busy::now(config))
+        .or_else(|| paused(config, following))
+        .or_else(|| a_hold_stands(config))
+    {
+        return Line::Refused { commit: last, why };
+    }
+    tell(&Line::Switching {
+        commit: floor.clone(),
+    });
+    if run::stopping() {
+        return failed(last, Failure::new("the update was stopped"));
+    }
+    let overrides = follows::overrides(config, &followed);
+    let built = system::Built {
+        system,
+        flake: "",
+        overrides: &overrides,
+    };
+    switch(config, &built, last, floor, followed, None)
+}
+
+/// Why a system built elsewhere is refused for a hold, if one stands: any
+/// hold on a commit, since main isn't fetched to judge it against.
+fn a_hold_stands(config: &Config) -> Option<String> {
+    held::read(config).commits.first().map(|hold| {
+        format!(
+            "a hold on {} stands, which a {SYSTEM} built elsewhere can't be judged against \
+             without fetching main; ask without one",
+            git::short(&hold.commit)
+        )
+    })
 }
 
 /// The commit of main to build: main's head, or `own`, the commit an ask
