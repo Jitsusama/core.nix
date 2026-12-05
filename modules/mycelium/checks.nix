@@ -3214,7 +3214,7 @@ onLinux {
   # names and its rule's are pinned to those written here.
   mycelium-declares-what-work-needs =
     holds "mycelium-declares-what-work-needs"
-      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud or trees need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud or trees need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, alone or followed by cores and other, which only a run asks and are refused here, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
       (
         let
           rule = {
@@ -3295,10 +3295,28 @@ onLinux {
           }
         ]
         # Every kind the type takes, no more and no fewer, each holding what
-        # the declaration writes of it, cloud nothing, and each taken.
+        # the declaration writes of it, cloud nothing, and each taken. A
+        # lock may also have cores and other after them, which only a run
+        # asks and a declaration's rule is refused naming, so they're
+        # refused here too.
         && need.serde or null == [ "#[serde(rename_all = \"snake_case\")]" ]
+        && lib.elem (lib.drop 8 (need.variants or [ ])) [
+          [ ]
+          [
+            {
+              name = "cores";
+              holds = "std::num::NonZeroU32";
+            }
+            {
+              name = "other";
+              holds = "String";
+            }
+          ]
+        ]
+        && !taken { needs = [ "cores=2" ]; }
+        && !taken { needs = [ "other=box-1" ]; }
         &&
-          need.variants or null == [
+          lib.take 8 (need.variants or [ ]) == [
             {
               name = "machine";
               holds = "String";
@@ -3332,7 +3350,7 @@ onLinux {
               holds = null;
             }
           ]
-        && lib.all (kind: taken { needs = [ (said kind) ]; }) kinds
+        && lib.all (kind: taken { needs = [ (said kind) ]; }) (lib.take 8 kinds)
         && accelerators.serde or null == [ "#[serde(rename_all = \"lowercase\")]" ]
         &&
           accelerators.variants or null == [
@@ -3421,6 +3439,18 @@ onLinux {
         && readEnum derived "    Cloud { at: String }," == null
         && readEnum derived "    Cloud(String, String)," == null
         && readEnum derived "    CloudRoom," == null
+        &&
+          (readEnum derived "    Cores(std::num::NonZeroU32),").variants or null == [
+            {
+              name = "reach";
+              holds = "String";
+            }
+            {
+              name = "cores";
+              holds = "std::num::NonZeroU32";
+            }
+          ]
+        && readEnum derived "    Cores(std::num::NonZeroU32, u8)," == null
         && !((declared linux) ? needs_in)
         && taken { }
         && taken { words = [ ]; }

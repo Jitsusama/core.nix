@@ -6,6 +6,12 @@
 //! it in the other. Only what it reads is narrower: a log is read for a
 //! seat whose presence names no turn in the last half day, where the log
 //! alone decides, and for no other session.
+//!
+//! The two differ once, on purpose: after a half day with no session at
+//! work anywhere the day says nothing of anyone, since being quiet says
+//! nothing of a seat leaving its work, while this reads every seat as
+//! not on it, which is what a view of now is asked (#8227's light round,
+//! F28).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

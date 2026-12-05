@@ -476,6 +476,42 @@ fn a_torn_ledger_leaves_the_misses_unjudged_and_carried() {
     );
 }
 
+/// A miss whose check had merged and ran here before any hour listed it
+/// open leaves no open misses, so no hour tells it fixed: the hour keeps
+/// it caught, by which Asked For drops it, and none it still lists open.
+#[test]
+fn a_miss_whose_check_ran_before_any_hour_listed_it_is_kept_caught() {
+    let account = account();
+    let kept = account.path().join("state/cadence");
+    fs::create_dir_all(&kept).expect("cadence's folder");
+    let ran_already = MISS.replace("world #2450001", "core #4481").replace(
+        "the backup notice stayed up after later runs succeeded",
+        "the talk line hid",
+    );
+    fs::write(
+        account.path().join("state/mission/misses.jsonl"),
+        format!("{ran_already}\n{MISS}\n"),
+    )
+    .expect("the misses");
+    // As the hour keeps a change it found merged, and one it saw running.
+    let change = r#"[{"repo": "core", "number": 4481}]"#;
+    for file in ["merged.json", "ran.json"] {
+        fs::write(kept.join(file), change).expect("a change kept");
+    }
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let carried = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
+    let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour as JSON");
+    assert_eq!(
+        (&carried["caught"], carried["open"].as_array().map(Vec::len)),
+        (&serde_json::json!(["the talk line hid"]), Some(1)),
+        "a miss whose check runs here wasn't kept caught, or one whose check the hour \
+         can't see was: {carried}"
+    );
+}
+
 /// A last hour kept that's there but won't read is said, torn or not text
 /// alike.
 #[test]
@@ -705,6 +741,41 @@ fn the_orchestrator_is_sent_the_drag_to_steer_and_not_the_card() {
             && !steer[0].contains("cadence hour at "),
         "the orchestrator wasn't sent the drag to steer and, with no keeper named, his \
          pains alone: {steer:?}"
+    );
+}
+
+/// The hour reads only the end of the sends' record, so it keeps when a
+/// build last left from one hour to the next: with the send gone from
+/// the record by the second hour, its row still says when it was.
+#[test]
+fn the_hour_keeps_when_a_build_last_left_for_the_hour_after() {
+    let account = account();
+    let record = account.path().join("state/nix-offload/there.jsonl");
+    fs::create_dir_all(record.parent().expect("the record's folder")).expect("its folder");
+    let left = jiff::Timestamp::now().as_second() - 86_400;
+    let sent = format!(r#"{{"at":{left},"on":"nearby","seconds":30,"status":0}}"#);
+    fs::write(&record, sent + "\n").expect("a record holding a send");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    assert!(
+        ran.status.success(),
+        "cadence failed: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let kept_at = account.path().join("state/cadence/hour.json");
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&kept_at).expect("the hour kept"))
+            .expect("the hour kept as JSON");
+    assert_eq!(
+        kept["sends"]["left"], left,
+        "the hour didn't keep when a build last left this machine: {kept}"
+    );
+    let here = format!(r#"{{"at":{},"on":null,"seconds":0,"status":0}}"#, left + 60);
+    fs::write(&record, here + "\n").expect("a record the send has left");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains(": none through in a day, the last build sent 24 h ago"),
+        "the hour after forgot a send that had left the record's end: {card}"
     );
 }
 

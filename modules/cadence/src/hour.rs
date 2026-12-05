@@ -223,6 +223,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     measures::held(&misses, &mut measures, &kept.open);
     let said = measures::said(&misses, &TimeZone::system());
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
+    next.catch(&misses, &measures);
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
     // The card is written before the journal is told where it is kept,
@@ -1013,6 +1014,7 @@ fn gather(
             aboard: aboard.as_deref(),
         },
         now,
+        &mut kept.sends,
     ));
     Ok((all, outcomes))
 }

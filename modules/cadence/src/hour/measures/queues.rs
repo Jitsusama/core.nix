@@ -31,16 +31,31 @@
 //! age out of the day past their target with nothing to bring them back.
 //! A day of silence proves nothing, though: a machine idle or asleep over
 //! a weekend writes no line, nor does one whose every send is wedged. So
-//! only where no send has left the machine for a day longer than an ask
-//! is given ([`DUE`]) does the row say none is sent from here and when
-//! the last was, and its ask is answered, by then late. Until then it is
-//! quiet and keeps its ask, as does a record holding no send the hour
-//! can read, which may only be one it can't. A judged row says how long
-//! ago its last VM run ended, so waits about to age out aren't read as
-//! the hour's.
+//! only where no build has left the machine, and none asked to and was
+//! taken by no builder, for two days longer than an ask is given
+//! ([`DUE`]) does the row say none is sent from here and when the last
+//! was, and its ask is answered, by then said late. A build no builder
+//! took is the queue at its worst, not gone, so it keeps the row quiet
+//! as a send does. Until then the row is quiet and keeps its ask, saying
+//! what holds it so: when the last build was sent, that one was taken by
+//! no builder, or that the record names none, which may only be a record
+//! the hour can't read. The hour reads a record's end alone, so it keeps
+//! when each last was from one run to the next ([`Sent`]): a busy
+//! machine's last send leaves the read before it is that old. Where it
+//! knows of no build that left, the silence runs from the last turned
+//! away, or else from when the hour began reading the record, so a
+//! machine whose last send had left the read before the hour kept any
+//! answers its ask as late as any other, and no later. The silence is
+//! the clock's, so a machine off for as long reads the same, and its
+//! next slow send asks again. A judged row says how long ago its last
+//! VM run ended, so waits about to age out aren't read as the hour's,
+//! and says a build no builder took in the day, which holds its ask
+//! though the waits said are within their target: that build waited
+//! longer than any of them.
 
 use super::{Class, Measure, count, lines, seconds};
 use crate::stats::spread;
+use serde::{Deserialize, Serialize};
 
 /// Every queue's key starts so, so the hour can file the worst apart.
 pub const QUEUE: &str = "queue:";
@@ -55,9 +70,11 @@ pub const QUIET: &str = ": none through in a day";
 /// its ask stays open, since the hour can't tell.
 pub const UNREAD: &str = " (its record unread)";
 
-/// Said of the sends where none has left this machine for [`DUE`] and a
-/// day: the queue asks no one, and an ask filed for it is answered.
-pub const UNSENT: &str = ": none sent from here in over a week";
+/// Said of the sends where no build has left this machine for a builder,
+/// nor asked to, for [`DUE`] and two days: the queue asks no one, and an
+/// ask filed for it is answered. It says builds, since the record read
+/// is theirs: a run sent whole is noted in another.
+pub const UNSENT: &str = ": no build sent from here in over a week";
 
 const DAY: i64 = 86_400;
 
@@ -65,11 +82,23 @@ const DAY: i64 = 86_400;
 /// dated change it asks for to land.
 pub const DUE: i64 = 7 * DAY;
 
-/// How long the sends go with none sent before their row says so: a day
-/// past [`DUE`]. An ask is filed on waits at most a day old, so one still
-/// open has gone late before silence answers it, and a queue that is slow
-/// whenever it is used can't keep its ask from coming due by going quiet.
-const SILENT: i64 = DUE + DAY;
+/// How long the sends go with none sent before their row says so: two
+/// days past [`DUE`]. An ask is filed on waits at most a day old, so one
+/// still open has been past due for a day or longer before silence
+/// answers it, and a day's run, which is what says an ask late, has read
+/// it so: a queue that is slow whenever it is used can't keep its ask
+/// from being said late by going quiet.
+const SILENT: i64 = DUE + 2 * DAY;
+
+/// Said on the sends' row of a build no builder took: on a quiet row it
+/// is what holds it so, and on a judged one it holds the ask.
+const REFUSED: &str = "one no builder took";
+
+/// What nix-offload exits with where a build asked to leave this machine
+/// and didn't: 75 where no builder took it, 64 where none can. Its line
+/// names no builder, as one built here doesn't, but says the queue was
+/// asked for.
+const TURNED_AWAY: [i64; 2] = [75, 64];
 
 /// The net's keeper keeps the sends and the train, whose records
 /// nix-offload and merge-net's train write.
@@ -217,33 +246,129 @@ fn sends(text: &str, now: i64) -> Passed {
     }
 }
 
-/// When a send last left this machine, by nix-offload's `sends`: the time
-/// of their newest line that names the builder it ran on, a VM run's or
-/// not, or none where no line does. A line for a part built here, or kept
-/// as already passed, names none, and is no send; one timed ahead of the
-/// hour is still a send.
-fn last_sent(text: &str) -> Option<i64> {
-    lines(text)
-        .filter(|line| line["on"].is_string())
-        .filter_map(|line| line["at"].as_i64())
-        .max()
+/// When the sends' queue was last used, as the hour keeps it from one run
+/// to the next: when a build last left this machine for a builder, when
+/// one last asked to and didn't, and since when the hour has read their
+/// record, before which it knows of no use.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    #[serde(default)]
+    pub left: Option<i64>,
+    #[serde(default)]
+    pub away: Option<i64>,
+    #[serde(default)]
+    pub since: Option<i64>,
 }
 
-/// The sends' measure from their record `text`: where the last send left
-/// [`SILENT`] or longer before `now`, that none is sent from here and how
-/// long ago the last was, unjudged; else as [`measure`] has its VM runs,
-/// so a record holding no send the hour can read is quiet.
-fn sent(text: &str, now: i64) -> Measure {
-    match last_sent(text) {
-        Some(at) if at <= now - SILENT => unjudged(
-            &SENDS,
-            format!(
-                "seconds waiting for {}{UNSENT}, the last {} ago",
-                SENDS.name,
-                span(now.saturating_sub(at))
-            ),
-        ),
-        _ => measure(&SENDS, Some(sends(text, now))),
+/// What a read of the sends' record says of their queue's use.
+struct Used {
+    /// When a build last left, of those timed at or before the hour.
+    left: Option<i64>,
+    /// When one was last turned away, of those timed so.
+    away: Option<i64>,
+    /// Whether a use is timed after the hour.
+    ahead: bool,
+    /// Whether a use has no time the hour can read.
+    untimed: bool,
+}
+
+/// How nix-offload's `sends` in `text` used their queue up to `now`. A
+/// line that names the builder it ran on left for it, a VM run's or not;
+/// one that names none and exits as [`TURNED_AWAY`] asked to leave and
+/// didn't. Any other names none because it was built here or kept as
+/// already passed, and is no use of the queue.
+fn used(text: &str, now: i64) -> Used {
+    let mut read = Used {
+        left: None,
+        away: None,
+        ahead: false,
+        untimed: false,
+    };
+    for line in lines(text) {
+        let left = line["on"].is_string();
+        let away = line["status"]
+            .as_i64()
+            .is_some_and(|status| TURNED_AWAY.contains(&status));
+        match line["at"].as_i64() {
+            _ if !(left || away) => {}
+            None => read.untimed = true,
+            Some(at) if at > now => read.ahead = true,
+            Some(at) if left => read.left = read.left.max(Some(at)),
+            Some(at) => read.away = read.away.max(Some(at)),
+        }
+    }
+    read
+}
+
+/// The sends' quiet row, saying after [`QUIET`] what `holds` it so.
+fn quiet(holds: &str) -> Measure {
+    let says = format!("seconds waiting for {}{QUIET}, {holds}", SENDS.name);
+    unjudged(&SENDS, says)
+}
+
+/// The sends' row where none is sent from here, saying after [`UNSENT`]
+/// the `last` the hour knows of their use.
+fn gone(last: &str) -> Measure {
+    let says = format!("seconds waiting for {}{UNSENT}, {last}", SENDS.name);
+    unjudged(&SENDS, says)
+}
+
+/// The sends' measure from their record `text` and what the last hour
+/// `kept` of their use, which it brings up to this read: as [`measure`]
+/// has its VM runs where one ended in the day, saying a build turned
+/// away in that day; else, where the newest the hour knows of their use
+/// is [`SILENT`] or longer before `now`, that none is sent from here
+/// and how long ago that was, unjudged; else quiet, saying what holds it
+/// so. The newest is the last build sent or one turned away since; with
+/// no build known to have left, one turned away, or else when the hour
+/// began reading the record. A use timed after the hour, or with no time
+/// the hour can read, says something still sends, and holds it quiet.
+fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
+    let read = used(text, now);
+    kept.left = kept.left.max(read.left);
+    kept.away = kept.away.max(read.away);
+    let since = *kept.since.get_or_insert(now);
+    let ago = |at: i64| span(now.saturating_sub(at));
+    let through = sends(text, now);
+    if through.through > 0 {
+        let mut judged = measure(&SENDS, Some(through));
+        let in_the_day = now - DAY + 1..=now;
+        if let Some(away) = kept.away.filter(|away| in_the_day.contains(away)) {
+            judged.says = format!("{}, {REFUSED} {} ago", judged.says, ago(away));
+        }
+        return judged;
+    }
+    if read.untimed {
+        return quiet("a send in its record has no time the hour can read");
+    }
+    if read.ahead {
+        return quiet("a send in its record is timed after this hour");
+    }
+    if kept.left.max(kept.away) > Some(now) {
+        return quiet("the hour kept a send timed after this hour");
+    }
+    let silent = |at: i64| at <= now - SILENT;
+    // Only one turned away since the last build left says more than it.
+    let turned = kept
+        .away
+        .filter(|away| kept.left.is_none_or(|left| *away > left));
+    match (kept.left, turned) {
+        (None, None) if silent(since) => gone(&format!(
+            "none in the {} the hour has read its record",
+            ago(since)
+        )),
+        (None, None) => quiet("no build sent in its record"),
+        (None, Some(away)) if silent(away) => gone(&format!("{REFUSED} {} ago", ago(away))),
+        (None, Some(away)) => quiet(&format!("{REFUSED} {} ago", ago(away))),
+        (Some(left), _) if silent(turned.unwrap_or(left)) => {
+            gone(&format!("the last {} ago", ago(left)))
+        }
+        (Some(left), None) => quiet(&format!("the last build sent {} ago", ago(left))),
+        (Some(left), Some(away)) => quiet(&format!(
+            "the last build sent {} ago, {REFUSED} {} ago",
+            ago(left),
+            ago(away)
+        )),
     }
 }
 
@@ -356,9 +481,11 @@ pub struct Records<'a> {
 }
 
 /// Each queue's measure at `now`, from the priority workflow's outcomes,
-/// nix-offload's sends and the merge train's landings and riders.
+/// nix-offload's sends and the merge train's landings and riders, and
+/// what the last hour `kept` of the sends' use, brought up to this read
+/// where their record was read.
 #[must_use]
-pub fn queues(read: &Records, now: i64) -> Vec<Measure> {
+pub fn queues(read: &Records, now: i64, kept: &mut Sent) -> Vec<Measure> {
     let train = read
         .landed
         .zip(read.aboard)
@@ -367,7 +494,7 @@ pub fn queues(read: &Records, now: i64) -> Vec<Measure> {
         measure(&WALKS, read.outcomes.map(|o| turns(o, "world-walk", now))),
         measure(&BUILDS, read.outcomes.map(|o| turns(o, "build", now))),
         read.sends
-            .map_or_else(|| measure(&SENDS, None), |text| sent(text, now)),
+            .map_or_else(|| measure(&SENDS, None), |text| sent(text, now, kept)),
         measure(&TRAINS, train),
     ]
 }
@@ -390,16 +517,23 @@ fn unsent(m: &Measure) -> bool {
     m.key.strip_prefix(QUEUE) == Some(SENDS.key) && m.says.contains(UNSENT)
 }
 
+/// Whether `m` is the sends' row saying a build no builder took, which
+/// on a row judged within its target holds the ask all the same.
+fn refused(m: &Measure) -> bool {
+    m.key.strip_prefix(QUEUE) == Some(SENDS.key) && m.says.contains(REFUSED)
+}
+
 /// Whether the ask filed for the queue keyed `key` is answered: its p90
-/// back in, the queue gone from the hour, as its ask invites, or the
-/// sends [`UNSENT`], with nothing left to wait in them. One quiet, unread
-/// or unjudged keeps it open, since none says the wait came back.
+/// back in with no build of the day turned away, the queue gone from the
+/// hour, as its ask invites, or the sends [`UNSENT`], with nothing left
+/// to wait in them. One quiet, unread or unjudged keeps it open, since
+/// none says the wait came back.
 #[must_use]
 pub fn answered(key: &str, measures: &[Measure]) -> bool {
     measures
         .iter()
         .find(|m| m.key == key)
-        .is_none_or(|m| unsent(m) || (m.target.is_some() && m.past().is_none()))
+        .is_none_or(|m| unsent(m) || (m.target.is_some() && m.past().is_none() && !refused(m)))
 }
 
 #[cfg(test)]

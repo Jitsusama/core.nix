@@ -78,11 +78,11 @@ let
 
   # A variant as `{ name, holds }`: its one word lowercased, as serde's
   # rename_all to snake_case or lowercase names it, and the one type it
-  # holds, or null.
+  # holds, by its path where it's written with one, or null.
   variant =
     line:
     let
-      read = builtins.match "    ([A-Z][a-z]*)([(]([A-Za-z]+)[)])?," line;
+      read = builtins.match "    ([A-Z][a-z]*)([(]([A-Za-z][A-Za-z0-9_]*(::[A-Za-z][A-Za-z0-9_]*)*)[)])?," line;
     in
     if read == null then
       null

@@ -154,6 +154,17 @@ fn his_open_pains_and_filed_musts_are_read_from_cadences_own_records() {
         "Asked For wrote to what the hour kept"
     );
 
+    // The hour holds it caught, its fix having run before any hour listed
+    // it open, so the hour never told him of it: it leaves the same.
+    let caught = json!({"open": open, "caught": told}).to_string();
+    fs::write(&hour, caught).expect("the hour's record");
+    let held = made(&asked(folder, &[]));
+    assert_eq!(
+        keys(&held)[4..],
+        ["row:asked:HOLDER", "row:asked:HOLDER:1795712401"],
+        "a pain the hour holds caught stayed: {held}"
+    );
+
     // With the hour's record unreadable nothing says a named fix runs,
     // so its pain stays rather than read as fixed.
     fs::write(&hour, "{").expect("the hour's record torn");
@@ -175,6 +186,11 @@ fn a_ledger_that_cant_be_read_whole_keeps_the_last_rows() {
     // A line caught half-written.
     fs::write(&misses, format!("{whole}{{\"at\": ")).expect("a torn ledger");
     let torn = asked(folder, &[]);
+    // The ledger emptied beside an hour's record that won't read, which
+    // can't say what it listed open.
+    fs::write(&hour, "{").expect("the hour's record torn");
+    fs::write(&misses, "").expect("the ledger emptied");
+    let unkept = asked(folder, &[]);
     // The ledger emptied, then gone, under a miss the hour last listed
     // open, and then a folder, which can't be read as a file.
     let open = ["the bar is slow, as its owner put it · HOLDER"];
@@ -190,7 +206,7 @@ fn a_ledger_that_cant_be_read_whole_keeps_the_last_rows() {
     fs::write(&misses, whole).expect("the ledger whole");
     fs::create_dir_all(&ledger).expect("a ledger that can't be read");
     let unread = asked(folder, &[]);
-    for ran in [torn, emptied, gone, unreadable, unread] {
+    for ran in [torn, unkept, emptied, gone, unreadable, unread] {
         let said = String::from_utf8_lossy(&ran.stderr).into_owned();
         assert_eq!(
             made(&ran),
