@@ -825,6 +825,10 @@ enum Carrying {
     AsMade,
     /// As with a worker, whatever the link's way in.
     AsWorker,
+    /// As two workers do, neither having made the other: only a
+    /// carry's handover, of a quest one was given and the other takes
+    /// from it for a carry ([`Exchange::for_sibling`]).
+    ForCarries,
 }
 
 /// Where a link stands in carrying quests.
@@ -945,6 +949,10 @@ impl Homed {
             }
             _ if matches!(self.reached, Reached::AsAWorker) => Some(Carrying::AsMade),
             (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
+            // Two workers, neither of which made the other, as two rooms
+            // of one home are: a carry from one to the other hands over
+            // between them, and nothing else of any quest crosses.
+            (Here::Worker, There::Worker) => Some(Carrying::ForCarries),
             (Here::Lasting, There::Unheard | There::Awaited)
             | (Here::Asking | Here::Unsaid | Here::Worker, _) => None,
         }
@@ -971,6 +979,18 @@ impl Homed {
     /// now, so nothing is said or heard of one.
     const fn apart(&self) -> bool {
         matches!(self.course, Course::Waiting { .. } | Course::Over)
+    }
+
+    /// Whether the other end's word that its machine has handed over
+    /// proves nothing to this one: they carry no quest with each other
+    /// ([`Self::apart`]), or only carries' handovers, as two workers
+    /// neither of which made the other do, where what either machine
+    /// holds beyond those is never said. An end that took such a word
+    /// would let the machine go with every other file it holds
+    /// untaken. Neither says it to the other: a machine hands over
+    /// only to an end that can let it go, which made it.
+    const fn hands_nothing(&self) -> bool {
+        self.apart() || matches!(self.course, Course::Carrying(Carrying::ForCarries))
     }
 
     /// What this end does with a word its machine heard over a link
@@ -1163,6 +1183,7 @@ impl Homed {
         let carried = |carrying| match carrying {
             Some(Carrying::AsMade) => "as the link was made",
             Some(Carrying::AsWorker) => "as with a worker",
+            Some(Carrying::ForCarries) => "for carries alone",
             None => "with nobody",
         };
         format!(
@@ -1215,6 +1236,12 @@ impl Homed {
                 "{other} declares itself a worker, so it is shared only the quests given to \
                  it, and of what it says of one only what it was given to write is taken, a \
                  quest it began among them"
+            )),
+            (_, _, Carrying::ForCarries) => Some(format!(
+                "this machine and {other} each declare themselves a worker and neither \
+                 made the other, so only a carry's handover crosses between them: of a \
+                 quest given to one, what stands under its own folder of the handover, \
+                 where the other takes the quest from it for a carry"
             )),
             (_, _, Carrying::AsMade) => None,
         }
@@ -7100,6 +7127,9 @@ impl<S: Store> End<S> {
                     };
                     self.exchange = self.exchange.take().map(served);
                 }
+                if carrying == Carrying::ForCarries {
+                    self.exchange = self.exchange.take().map(Exchange::for_sibling);
+                }
                 self.homed.began_said(carrying, &self.other)
             }
             Some(Rehomed::Again) => Some(format!(
@@ -7350,8 +7380,9 @@ impl<S: Store> End<S> {
         self.handover.kept_heard = 0;
         // Frames cross in the order they are said only to an end that
         // hears them: one that carries no quest with the other let go of
-        // all it said it holds, so its word proves nothing here.
-        if self.homed.apart() {
+        // all it said it holds, and a worker beside it heard of a
+        // carry's handover alone, so its word proves nothing here.
+        if self.homed.hands_nothing() {
             if self.homed.unheard_said() {
                 said!(
                     "{} says it has handed over, but no quest is shared with it, so nothing it \
@@ -29048,6 +29079,122 @@ mod tests {
         assert!(
             !ungiven.exists(),
             "a lasting skiff shared a quest with a worker it never gave it to"
+        );
+    }
+
+    /// A quest skiff shares beside the child, which it gave no one.
+    const UNCARRIED: &str = "QEST-20261116-KEEPME";
+
+    /// Two rooms of one home as their nodes run them, neither played by
+    /// hand, both under `places`: skiff and kestrel each declare
+    /// themselves a worker, and neither made the other. Skiff shares
+    /// the child, which it gave kestrel as a carry's share does, with a
+    /// note in its own folder of the child's handover and a plan in
+    /// another scratch folder, and a second quest with a handover of
+    /// its own that it gave no one. Kestrel holds no quest, and the
+    /// mark to take the child from skiff for a carry when `marked`.
+    /// Gives where kestrel keeps its quests.
+    fn two_rooms_linked(places: &std::path::Path, marked: bool) -> Places {
+        let kept = places.join("skiff");
+        let skiff = top_and_child(&kept, None);
+        skiff.give("kestrel", CHILD).expect("given");
+        std::fs::create_dir_all(skiff.quests.join(UNCARRIED)).expect("the quest made");
+        std::fs::write(skiff.quests.join(UNCARRIED).join("README.md"), "# Ours\n")
+            .expect("its README written");
+        for (quest, path) in [
+            (CHILD, "handover/skiff/note.md"),
+            (CHILD, "notes/plan.md"),
+            (UNCARRIED, "handover/skiff/note.md"),
+        ] {
+            let file = skiff.scratch.join(quest).join(path);
+            std::fs::create_dir_all(file.parent().expect("a folder")).expect("made");
+            std::fs::write(file, "left for kestrel\n").expect("written");
+        }
+        let folders = ["handover".to_owned(), "notes".to_owned()];
+        skiff.offer(CHILD, &folders).expect("its scratch shared");
+        skiff.offer(UNCARRIED, &folders[..1]).expect("shared");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let starting = starting_declaring(&kept, &declares(true));
+        tokio::spawn(async move {
+            let skiff_end = connection(reading, writing);
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                skiff_end,
+                Some(skiff),
+                Some(starting),
+            )
+            .await
+        });
+        let kept = places.join("kestrel");
+        let kestrel = Places {
+            quests: kept.join("quests"),
+            scratch: kept.join("scratch"),
+            home: kept.join("home"),
+            state: kept.join("state"),
+        };
+        if marked {
+            kestrel
+                .take_for_a_carry("skiff", CHILD)
+                .expect("the child marked");
+        }
+        let (far_reading, far_writing) = tokio::io::split(far);
+        let starting = starting_declaring(&kept, &declares(true));
+        let shares = kestrel.clone();
+        tokio::spawn(async move {
+            let kestrel_end = connection(far_reading, far_writing);
+            run(
+                Memory::default(),
+                &realm("kestrel"),
+                kestrel_end,
+                Some(shares),
+                Some(starting),
+            )
+            .await
+        });
+        kestrel
+    }
+
+    // A carry from one room to another sent its handover home and out
+    // again, since two rooms shared nothing, and stood still while
+    // home's link was down. Two ends as they run, neither played by
+    // hand: what the leaving room left in its own folder of the
+    // handover stands on the room that holds the mark, with nothing
+    // else of that quest and nothing of another, and a room that holds
+    // no mark takes nothing.
+    #[tokio::test(start_paused = true)]
+    async fn two_rooms_hand_a_carrys_handover_to_each_other_and_nothing_else() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kestrel = two_rooms_linked(&dir.path().join("marked"), true);
+        let unmarked = two_rooms_linked(&dir.path().join("unmarked"), false);
+        let note = kestrel.scratch.join(CHILD).join("handover/skiff/note.md");
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while std::fs::read(&note).ok().as_deref() != Some(b"left for kestrel\n") {
+                tokio::time::sleep(LOOK_EVERY / 4).await;
+            }
+        })
+        .await;
+        assert!(
+            waited.is_ok(),
+            "skiff's own folder of the child's handover stands on kestrel, which holds \
+             the mark to take the child from it for a carry"
+        );
+        // The two links began together and look as often, so the one
+        // that carries nothing has had every look the other took it in.
+        tokio::time::sleep(2 * LOOK_EVERY).await;
+        assert!(
+            !kestrel.quests.join(CHILD).join("README.md").exists()
+                && !kestrel.scratch.join(CHILD).join("notes").exists(),
+            "nothing else of the child crosses: neither its record nor its other scratch"
+        );
+        assert!(
+            !kestrel.quests.join(UNCARRIED).exists() && !kestrel.scratch.join(UNCARRIED).exists(),
+            "and nothing of a quest skiff gave it not"
+        );
+        assert!(
+            !unmarked.quests.join(CHILD).exists() && !unmarked.scratch.join(CHILD).exists(),
+            "a kestrel that holds no mark takes nothing of the child skiff gave it"
         );
     }
 

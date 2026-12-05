@@ -2541,7 +2541,8 @@ made it: the end that said in its hello that it `releases` the
 machine, with which a worker shares whatever that end declares, be it
 nothing, as a home with no declaration written does, or that it is a
 worker, as a room that makes a room does. Rooms link with one another,
-and a quest given to one room is given to no other by that link. Until
+and a quest given to one room is given to no other by that link: two
+rooms carry between them only a carry's handover, as below. Until
 the other end's `Machine` comes saying what it declares, a worker's
 end says nothing of a quest and takes nothing said of one, and an end
 that takes no facts is never taken to have declared anything, so a
@@ -2552,8 +2553,9 @@ so that word says no more than that the way in can: a node given
 such a way in to a machine another node made is taken for its maker
 at both ends, and lets the machine go on that machine's word that it
 has handed over, whatever its maker has yet to take of it. Two
-workers so share nothing with each other unless one reached the other
-through a provider's program, as the node that made it does. A
+workers so share nothing with each other but a carry's handover
+unless one reached the other through a provider's program, as the
+node that made it does. A
 machine that is no worker takes no hello's word for who made it: it
 goes by what the two declare. A worker whose declaration
 comes to read as nothing, as one that can't be read does, stays one,
@@ -2561,6 +2563,50 @@ to itself and to the end that heard it declare itself one, while
 their link stands; with the end that made it, it so goes on sharing
 whatever either declares until that link ends, where the same machine
 linked anew would go by what the two declare.
+
+Two machines that each declare themselves a worker, neither of which
+made the other or reached it as its maker does, as two rooms of one
+home are, carry between them only a carry's handover. An end says, of
+each quest given to the other end as a quest is given to any worker,
+that it shares it, with `handover` its one scratch folder where that
+folder is shared, no clone, and neither as ended nor as shared for
+the quests under it; and it says and sends of that quest only the
+files under its own folder of the handover, `handover/<machine>/`,
+named by its machine's name up to the first dot as a leaving machine
+names it, each held to the sizes a worker is sent. The other end
+takes that only of a quest marked as taken from this end for a carry:
+an empty file `siblings/<machine>/<quest>/carry` in the shares'
+state, made on the word of the end that made the taking machine and
+never on the sending end's, which stands until the quest is taken
+back from that machine (`mycelium unshare --from`). Of a marked quest
+it takes the files under the sending end's folder of the handover and
+nothing else, whatever that end says: no file of the record, no other
+scratch, no clone, no word that the quest ended, and no deletion, so
+a handover swept away where it was left stays where it was taken. It
+says back what it then holds of those files, which the sending end
+keeps apart as it keeps a worker's word, so a carry waiting for its
+handover to reach that machine reads it there, and no deletion waits
+on either end for the other. A quest an end speaks of that isn't
+marked is refused whole; what it said is kept, the quests it named,
+1,024 at most, and what it holds of each one's handover, 10,000 files
+at most, and heard at the first look after the mark is made, since
+that end says nothing twice. An ask is answered only for a file under
+the asked end's own folder of the handover of a quest given to the
+asker, and an ask by name never. The log says the first of each kind
+refused of a quest, once a link, of 1,024 at most. A file half
+crossed as the link drops is asked on from where it stopped when the
+link is made again, as any file crossing in pieces is. Neither end
+takes the other's word that its machine has handed over: what a
+machine holds beyond a carry's handover is never said between them,
+so an end that took the word would let the machine go with its other
+files untaken. An end on a
+build before this one shares nothing with another worker and lets go
+what one says of a quest. Three things this leaves as they are: a
+machine whose hostname differs from the name its link gives it hands
+nothing over so; the taking end bounds what it takes of a marked
+quest's handover only by its disk; and a taking end that held no
+ledger of the quest shares it from then, so says it to its home,
+which takes nothing of a quest it never gave that worker.
 
 An end whose own node has yet to answer it what the machine declares,
 as one a node that is restarting or slow leaves so, says its machine
