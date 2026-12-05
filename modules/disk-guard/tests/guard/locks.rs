@@ -28,13 +28,17 @@ struct Forked(libc::pid_t);
 
 impl Forked {
     fn now() -> Self {
-        // SAFETY: the child calls only pause and _exit, which a child of a
-        // threaded process may.
+        // SAFETY: the child calls only prctl, pause and _exit, which a
+        // child of a threaded process may.
         let pid = unsafe { libc::fork() };
         assert!(pid >= 0, "{}", std::io::Error::last_os_error());
         if pid == 0 {
-            // SAFETY: as above; the child waits to be killed.
+            // SAFETY: as above; the child waits to be killed, and on Linux
+            // dies with the thread that forked it, so a test killed before
+            // its drop leaves no child holding the harness's pipes.
             unsafe {
+                #[cfg(target_os = "linux")]
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
                 libc::pause();
                 libc::_exit(0);
             }
