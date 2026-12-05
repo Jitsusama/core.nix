@@ -764,32 +764,40 @@ mod tests {
         // Proves the quests named are the 64 most was shared of however
         // late one grew: a quest first shared once 64 are named, each
         // with more than one line, takes a name as soon as more was
-        // shared of it than of the least of them, with all it was sent.
-        // One that only ties the least leaves the names as they are,
-        // and of those that tie as least the first by name gives its up.
+        // shared of it than of the least of them, with all it was sent
+        // and what of that was passed on. One that only ties the least
+        // leaves the names as they are, and of those that tie as least
+        // the first by name gives its up. What the others were sent is
+        // then less what the late quest was sent before, and more what
+        // the one that gave its name up was.
         let quest = |nth: usize| format!("QEST-20261118-{nth:06}");
-        let late = "QEST-20261118-LATE00";
+        let (tied, late) = ("QEST-20261118-TIED00", "QEST-20261118-LATE00");
         let mut frames: Vec<Frame> = (0..128)
             .map(|nth| want(&quest(nth % 64), "notes.md"))
             .collect();
-        frames.extend([want(late, "notes.md"), want(late, "notes.md")]);
-        let (tied, lines) = counted(&frames).await;
+        frames.extend([
+            want(tied, "notes.md"),
+            want(tied, "notes.md"),
+            want(late, "notes.md"),
+        ]);
+        let (before, lines) = counted(&frames).await;
         let line = lines[0];
         assert!(lines.iter().all(|other| *other == line), "{lines:?}");
-        assert_eq!(tied["quests"][late], json!(null), "{tied}");
+        assert_eq!(before["quests"][tied], json!(null), "{before}");
         assert_eq!(
-            tied["others"],
-            json!({"frames": 2, "bytes": 2 * line}),
-            "a quest that only ties the least takes no name: {tied}"
+            before["others"],
+            json!({"frames": 3, "bytes": 3 * line}),
+            "a quest that only ties the least takes no name, nor one below it: {before}"
         );
 
-        frames.push(want(late, "notes.md"));
-        let (tally, _) = counted(&frames).await;
+        frames.push(file(late, &["kestrel"]));
+        let (tally, lines) = counted(&frames).await;
+        let heavy = lines[lines.len() - 1];
         let named = tally["quests"].as_object().expect("quests are named");
         assert_eq!(named.len(), 64, "{tally}");
         assert_eq!(
             named.get(late),
-            Some(&json!({"frames": 3, "bytes": 3 * line})),
+            Some(&json!({"frames": 2, "bytes": line + heavy, "passed": one(heavy)})),
             "the late quest is named, with all it was sent: {tally}"
         );
         assert_eq!(
@@ -799,8 +807,9 @@ mod tests {
         );
         assert_eq!(
             tally["others"],
-            json!({"frames": 2, "bytes": 2 * line}),
-            "and its count is kept with the others': {tally}"
+            json!({"frames": 4, "bytes": 4 * line}),
+            "the others hold the one that tied and the one that gave its name up, \
+             and the late quest no more: {tally}"
         );
     }
 
