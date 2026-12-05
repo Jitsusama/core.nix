@@ -594,7 +594,8 @@ points refs/heads/main "${elsewhere}" "a train made elsewhere lands as the gate 
 # all, as whoever lands another's train is.
 afar=$(stand_in "${elsewhere}" afar -S)
 cd "${work}/peer"
-if [[ -e $(git rev-parse --git-common-dir)/merge-trains ]]; then
+theirs=$(git rev-parse --path-format=absolute --git-common-dir)
+if [[ -e ${theirs}/merge-trains ]]; then
   echo "FAIL the clone that made no train keeps a record of some" >&2
   exit 1
 fi
