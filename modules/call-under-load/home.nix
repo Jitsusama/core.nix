@@ -54,6 +54,12 @@ in
       # see of the machine. Both ends are on the machine, so the line
       # carries none of it.
       Slice = "app.slice";
+      # The disk is the one thing it doesn't share as his calls do: it makes
+      # two Chromium profiles and starts them cold each hour, which his calls
+      # never do, and in a test call's first minute Slack and Chrome waited
+      # on the disk for up to 450 ms. So it gets a tenth of an app's share of
+      # the disk, and the CPU an app gets, as its figures need.
+      IOWeight = 10;
       # A call runs 150 s and Chrome takes up to a minute to start under
       # load; one stuck past this is ended, its Chromes with it. A oneshot's
       # run is its start, so the start's timeout bounds it.

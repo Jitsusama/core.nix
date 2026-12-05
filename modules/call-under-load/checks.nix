@@ -26,7 +26,9 @@ onLinux {
   # Only the test call, whose Chromes must get what his apps get, sits in
   # Joel's apps' slice; every other unit of call-under-load's, which only
   # asks and reads, sits in its probes' slice at an app's weight. In his
-  # slice their work was counted as his apps' own stall.
+  # slice their work was counted as his apps' own stall. The test call
+  # yields the disk to his apps, whose share is systemd's default of 100,
+  # since making its profiles is no part of a call of his.
   call-under-load-keeps-to-its-call-in-his-programs =
     let
       home = account graphical;
@@ -36,9 +38,10 @@ onLinux {
       weight = home.systemd.user.slices.call-probes.Slice.CPUWeight or null;
     in
     holds "call-under-load-keeps-to-its-call-in-his-programs"
-      "call-under-load puts more than its test call in Joel's apps' slice, or the call outside it."
+      "call-under-load puts more than its test call in Joel's apps' slice, the call outside it, or the call level with his apps for the disk."
       (
         slice "call-under-load" == "app.slice"
+        && (services.call-under-load.Service.IOWeight or 100) < 100
         && probes != [ ]
         && lib.all (name: slice name == "call-probes.slice") probes
         && weight == 1000
