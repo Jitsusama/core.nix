@@ -6694,13 +6694,15 @@ impl<S: Store> Shared<S> {
     /// Whether the session of `ask` left its machine on a carry and
     /// runs nowhere since ([`secret_asks::gone_on_a_carry`]), as this
     /// node's told carries and that machine's say. They are files, so
-    /// they are read apart from the node's one thread, and only where
-    /// its session isn't said running. Unread is not none told: the
+    /// they are read apart from the node's one thread, and only for an
+    /// ask that names its session, the carries told being matched by
+    /// that id, where it isn't said running. Unread is not none told: the
     /// log says once which can't be read, and an answer `held` stays
     /// so while its session runs nowhere, but none is newly held
     /// unless what the other told, read, says its session left.
     async fn gone_on_a_carry(&self, ask: &secret_asks::Ask, held: bool) -> bool {
-        if secret_asks::runs_somewhere(&self.lock().state.sessions(), ask) {
+        let named = !ask.session.is_empty();
+        if !named || secret_asks::runs_somewhere(&self.lock().state.sessions(), ask) {
             return false;
         }
         let (shared, there) = (self.clone(), ask.machine.clone());
