@@ -8657,6 +8657,32 @@ on such an ask longer than on one its own node answers: past the ten
 seconds and the ninety the node waits. A node that hangs from no machine
 refuses as before.
 
+Where that machine can't be asked, a room's node asks the machines
+beside it too: those a link here reaches which its own record says
+were given the quest (`siblings/<machine>/<quest>/given` of
+[A Shared Quest](#a-shared-quest), the word of the machine that made
+the room), eight at most, the first by name, and no other. Any machine
+a room links could answer a record for a quest it was never given, so
+none is asked on its own word, and a record that can't be looked at
+names none, which the log says. They are asked all at once, in the
+asking session's one turn: as soon as no link reaches the machine the
+node hangs from or its link drops, and after ten seconds where it has
+said nothing. What that machine answers or refuses is taken ahead of
+theirs while it may still come; else the first of them to answer the
+quest's own record is taken, and the log says whose record was read.
+None is waited on past the ninety seconds the ask began with. Where
+none answers, the refusal above ends
+`; and none of the machines beside it that its record says were given
+the quest too answered for it:` and their names. A room is told who
+else was given only the quests it is served itself, so this reads a
+quest the room was given whose files haven't come or can't be read. A
+quest under one it was given, which the machine it hangs from answers,
+no machine beside can answer yet. And between two rooms the one with
+the larger name dials, and a room answers one beside it only over a
+link that came in by that room's own key ([A Link](#a-link), `Hypha`),
+so a room with the smaller name is refused by one with a larger until
+a dialled line its maker told a room is taken for proof too.
+
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once
 wait on a look, neither longer than five seconds; one that finds two

@@ -34,6 +34,17 @@
 //! no such quest. Only an id shaped as a quest's, and a document named
 //! as an index could list one, is asked of it, and the log names a
 //! quest only once that machine has answered for it.
+//!
+//! Where that machine can't be asked, or says nothing for a while,
+//! the machines beside this one are asked too ([`far`]): only those a
+//! link here reaches that this machine's own record, the word of the
+//! machine that made it, says were given the quest ([`beside`]). Any
+//! machine a room links could answer a record for a quest it was
+//! never given, so none is asked on its own word, and a record that
+//! can't be looked at names none. A room is told who else was given
+//! only the quests it is served itself, so this reads a quest the
+//! room was given whose files haven't come or can't be read; a quest
+//! under one it was given is still that machine's alone to answer.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -92,8 +103,15 @@ const CANT_READ: &str = "this node can't read its quest store now; ask again";
 const NO_QUEST: &str = "this node's index holds no such quest";
 
 /// How long the machine a node hangs from is waited on before any
-/// machine beside this one is asked too ([`far`]).
+/// machine beside this one is asked too ([`far`]): long past a
+/// moment's answer, and short of what a session would wait out
+/// twice while that machine sleeps with its link not yet dropped.
 const BESIDE_AFTER: Duration = Duration::from_secs(10);
+
+/// The most machines beside this one asked for one quest, the first
+/// by name: each is one line over a link that stands, and a quest is
+/// named as given to no more than thirty-two.
+const MOST_BESIDE: usize = 8;
 
 /// Who the node's log says read, of a session in the hold `held`.
 fn session_in(held: &str) -> String {
@@ -236,8 +254,9 @@ async fn elsewhere<S: Store>(
              from: {why}"
         )
     };
+    let beside = beside(shared, lender, quest, &by).await;
     let asked = (quest, document, by.as_str());
-    let (from, answer) = far(&shared.asks, (lender, &[]), asked, BESIDE_AFTER)
+    let (from, answer) = far(&shared.asks, (lender, &beside), asked, BESIDE_AFTER)
         .await
         .map_err(|why| unheld(&why))?;
     let read = match document {
@@ -251,24 +270,118 @@ async fn elsewhere<S: Store>(
     })
 }
 
-/// What `lender`, the machine a node hangs from, answers through
-/// `asks` for the quest, the document and the asker `asked` names in
-/// that order, with the machine that answered; or why none did.
-/// Asked of `lender` alone: no machine `beside` is asked yet, however
-/// long `after` is.
+/// The machines beside this one that are asked for `quest` too:
+/// those a link here reaches, other than `lender`, that this
+/// machine's own record says were given it
+/// ([`crate::share::exchange::Places::sibling_given`]), the first
+/// [`MOST_BESIDE`] by name. A machine whose record can't be looked at
+/// is none of them, and the log says so, naming no quest, for the
+/// reader `by`.
+async fn beside<S: Store>(shared: &Shared<S>, lender: &str, quest: &str, by: &str) -> Vec<String> {
+    let Some(places) = shared.shares.clone() else {
+        return Vec::new();
+    };
+    let mut reached = shared.asks.reached();
+    reached.retain(|machine| machine != lender);
+    if reached.is_empty() {
+        return Vec::new();
+    }
+    let quest = quest.to_owned();
+    // The record is on this machine's disk, read off the node's thread.
+    let looked = tokio::task::spawn_blocking(move || {
+        let (mut given, mut unlooked) = (Vec::new(), Vec::new());
+        for machine in reached {
+            match places.sibling_given(&machine, &quest) {
+                Ok(true) => given.push(machine),
+                Ok(false) => {}
+                Err(_) => unlooked.push(machine),
+            }
+        }
+        (given, unlooked)
+    });
+    let Ok((mut given, unlooked)) = looked.await else {
+        return Vec::new();
+    };
+    for machine in unlooked {
+        let found = format!("found the record of what {machine} was given can't be looked at");
+        shared.hyphae.told_of(by, &found);
+    }
+    given.truncate(MOST_BESIDE);
+    given
+}
+
+/// What is answered through `asks` for the quest, the document and
+/// the asker `asked` names in that order, with the machine that
+/// answered; or why none did.
+///
+/// `lender`, the machine a node hangs from, is asked first, and alone
+/// where no machine is `beside`. Where some are, they are asked too,
+/// all at once, as soon as `lender` is known to answer nothing (no
+/// link reaches it, or its link dropped) or once it has said nothing
+/// for `after`. What `lender` answers or refuses is taken ahead of
+/// theirs while it may still come, since it answers for more than
+/// they can and what it refuses none of them may say otherwise; else
+/// the first of them to answer the quest's own record is taken. None
+/// is waited on past the one wait a quest's ask has from when this
+/// began, so whoever reads through the node waits no longer for more
+/// machines asked.
 pub(super) async fn far(
     asks: &Asks,
     (lender, beside): (&str, &[String]),
     asked: (&str, Option<&str>, &str),
     after: Duration,
 ) -> Result<(String, Hypha), String> {
-    // Kept for the machines beside, which nothing asks yet.
-    let _ = (beside, after);
-    let said = asks
-        .hypha_within(lender, asked, QUEST_ANSWERED_WITHIN)
-        .await
-        .map_err(String::from)?;
-    answered(lender, asked.0, said)
+    let (quest, document, by) = asked;
+    let began = tokio::time::Instant::now();
+    let lender_ask = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
+    tokio::pin!(lender_ask);
+    if beside.is_empty() {
+        let said = lender_ask.await.map_err(String::from)?;
+        return answered(lender, quest, said);
+    }
+    // Why the lender answered nothing, once it is known that it won't.
+    let mut unanswered = tokio::select! {
+        biased;
+        said = &mut lender_ask => match said {
+            Ok(said) => return answered(lender, quest, said),
+            Err(unsent) => Some(unsent.why),
+        },
+        () = tokio::time::sleep(after) => None,
+    };
+    let left = QUEST_ANSWERED_WITHIN.saturating_sub(began.elapsed());
+    let mut asking = tokio::task::JoinSet::new();
+    for machine in beside {
+        let (asks, machine) = (asks.clone(), machine.clone());
+        let named = (quest.to_owned(), document.map(str::to_owned), by.to_owned());
+        asking.spawn(async move {
+            let asked = (named.0.as_str(), named.1.as_deref(), named.2.as_str());
+            let said = asks.hypha_within(&machine, asked, left).await;
+            (machine, said)
+        });
+    }
+    loop {
+        tokio::select! {
+            biased;
+            said = &mut lender_ask, if unanswered.is_none() => match said {
+                Ok(said) => return answered(lender, quest, said),
+                Err(unsent) => unanswered = Some(unsent.why),
+            },
+            Some(joined) = asking.join_next() => {
+                if let Ok((machine, Ok(said))) = joined
+                    && let Ok(read) = answered(&machine, quest, said)
+                {
+                    return Ok(read);
+                }
+            }
+            else => break,
+        }
+    }
+    Err(format!(
+        "{}; and none of the machines beside it that its record says were given the quest \
+         too answered for it: {}",
+        unanswered.unwrap_or_default(),
+        beside.join(", ")
+    ))
 }
 
 /// The answer `machine` gave for `quest` in `said`, taken only as

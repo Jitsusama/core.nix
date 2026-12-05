@@ -483,6 +483,15 @@ impl Asks {
             .map_err(|_| unanswered(format!("the link to {machine} dropped before it answered")))
     }
 
+    /// The machines a link here reaches now, by name and in the
+    /// order of their names.
+    #[must_use]
+    pub fn reached(&self) -> Vec<String> {
+        let mut reached: Vec<String> = self.lock().by_machine.keys().cloned().collect();
+        reached.sort_unstable();
+        reached
+    }
+
     /// How a command runs on `machine` from here, while a link reaches it.
     #[must_use]
     pub fn there(&self, machine: &str) -> Option<There> {
