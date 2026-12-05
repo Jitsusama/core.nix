@@ -2226,7 +2226,7 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     // gave a batch up as stale, and a stale batch withdrew the listing.
     // The delete gives up at the fourth Nix names, and the fifth, never
     // tried, isn't held with them as though Nix had refused it: dead
-    // since, it goes on the next pass without the four, not after a hold.
+    // since, it goes a first hold on without the four, not twice that.
     let store = Store::new();
     let alive = ["aaa", "bbb", "ccc", "ddd", "fff"].map(|name| {
         let path = store.dead(&format!("{name}-alive"), 10.0 * DAY, 3 << 30);
@@ -2267,12 +2267,22 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     };
     let untried = std::path::PathBuf::from(untried);
     fs::remove_file(untried.with_extension("alive")).unwrap();
+    let untried_goes = format!("delete {}", untried.display());
+    // Within a first hold of the give-up none of them is offered, so the
+    // batch costs four looks for roots a hold at most.
+    let before = store.log().len();
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 5.0), || false);
+    let within = offered(&store, before);
+    let rested = !within.contains(&untried_goes);
+    assert!(rested, "offered within: {within:?}");
     // Refused again, the four are held twice as long: past the first hold
-    // of 15 minutes, within the second of 30. The fifth was never held.
+    // of 15 minutes, within the second of 30. The fifth wasn't tried, and
+    // goes once the first hold is over, without them.
     let before = store.log().len();
     let (_ours, theirs) = UnixStream::pair().unwrap();
     ask_after(&store, &mut guard, (theirs, 1000.0), || !untried.exists());
-    let goes = [lingers, format!("delete {}", untried.display())];
+    let goes = [lingers, untried_goes];
     assert_eq!(offered(&store, before), goes, "{:?}", store.log());
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
     let before = store.log().len();

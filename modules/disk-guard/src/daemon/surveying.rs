@@ -584,8 +584,11 @@ impl Guard {
                 // of what came alive before, after the others, meeting more
                 // of it says nothing of the listing: the four the delete met
                 // are held longer by the deletes' own outcome, and the rest,
-                // never tried, is offered again without them.
-                Some(Action::Collect { .. }) if stale(outcome) && !self.is_alive_batch(taken) => {
+                // never tried, is offered again without them a first hold on.
+                Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
+                    self.alive_gave_up = stale(outcome).then_some(wall);
+                }
+                Some(Action::Collect { .. }) if stale(outcome) => {
                     self.stale_listing = true;
                     self.relist |= self.listing_out.is_none();
                 }

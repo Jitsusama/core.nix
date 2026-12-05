@@ -169,6 +169,7 @@ impl Guard {
                 self.collect = true;
                 self.stale_listing = false;
                 self.revived.clear();
+                self.alive_gave_up = None;
                 if self.batches(&listing, now).iter().any(|batch| !batch.kept) {
                     self.upkeep_due();
                 }
@@ -484,7 +485,7 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        roots.extend(self.alive_held(now).cloned());
+        roots.extend(self.alive_held(now).into_iter().cloned());
         let held = listing.held_back(&roots);
         let mut batches = listing.batches(
             |dead| {
