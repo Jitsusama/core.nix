@@ -313,7 +313,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
     let mut unreadable = None;
     let mut unread = None;
     let mut unanswered = None;
-    let mut unbuilt = None;
+    let mut built_elsewhere = Elsewhere::default();
     let mut seen = None;
     loop {
         let config = match Config::read(file) {
@@ -354,12 +354,13 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                 }
                 follower.saw(follow::someone_here(), Instant::now());
                 let asking = if follower.should_ask(&heads, &ended, Instant::now(), every) {
-                    elsewhere(&config, &heads, &mut unbuilt)
+                    built_elsewhere.asking(&config, &heads)
                 } else {
-                    Asking::Nothing
+                    None
                 };
-                if !matches!(asking, Asking::Nothing) {
-                    say_asking(&heads);
+                if let Some(asking) = asking {
+                    say_asking(&heads, &asking);
+                    let system = asking.system().map(str::to_owned);
                     // Said like an answer's own ending, since otherwise an
                     // ask that never reached the daemon leaves no trace;
                     // once until it changes, since it's asked every minute.
@@ -377,16 +378,8 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                             line
                         }
                     };
-                    let ended = fs::read_to_string(&config.ended).unwrap_or_default();
-                    let system = follow::system(&config.profile);
-                    let wall = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map_or(0, |since| since.as_secs());
-                    if let Some(why) =
-                        follower.answered(heads, &ending, &ended, system, Instant::now(), wall)
-                    {
-                        println!("stopped until someone asks by hand: {why}");
-                    }
+                    built_elsewhere.answered(system, &ending);
+                    answered(&config, &mut follower, heads, &ending);
                 }
                 // Kept after any look, since someone else's update changes
                 // what the machine runs too.
@@ -414,36 +407,93 @@ enum Asking {
     Built,
     /// Main's commit and the system the command brought in.
     Elsewhere(Vec<(String, String)>),
-    /// Nothing at these heads yet, since none is built there or the command
-    /// failed.
-    Nothing,
 }
 
-/// What the follower asks at `heads`, by the config's command for a
-/// system built elsewhere where it has one. Why it asks nothing is said
-/// once until it changes, as the follower looks every half minute.
-fn elsewhere(config: &Config, heads: &Followed, unbuilt: &mut Option<String>) -> Asking {
-    let Some(said) = config.built_elsewhere.as_deref() else {
-        return Asking::Built;
-    };
-    let why = match follow::built_elsewhere(said, heads).map(|built| {
-        built.map(|path| follow::with_system(heads, &path).ok_or_else(follow::no_main))
-    }) {
-        Ok(Some(Ok(at))) => {
-            *unbuilt = None;
-            return Asking::Elsewhere(at);
-        }
-        Ok(None) => "no system is built elsewhere at these heads yet".to_owned(),
-        Ok(Some(Err(why))) | Err(why) => why,
-    };
-    if unbuilt.as_ref() != Some(&why) {
-        println!(
-            "{}",
-            update_to_main::stamped(&format!("asking nothing: {why}"))
-        );
-        *unbuilt = Some(why);
+/// How long the command for a system built elsewhere may run, as the
+/// follower waits on it: long enough to copy a system in, and a copy cut
+/// short is taken up again at the next look.
+const BUILT_ELSEWHERE_WITHIN: Duration = Duration::from_secs(15 * 60);
+
+impl Asking {
+    /// The system built elsewhere this asks for, if any.
+    fn system(&self) -> Option<&str> {
+        let Asking::Elsewhere(at) = self else {
+            return None;
+        };
+        at.iter()
+            .find(|(name, _)| name == update_to_main::update::SYSTEM)
+            .map(|(_, path)| path.as_str())
     }
-    Asking::Nothing
+}
+
+/// How long a system built elsewhere that the daemon refused waits before
+/// it's asked for again, since a refusal of the system itself (its key,
+/// its machine, its commits) holds for good, and one of the moment (a
+/// pause, a call) seldom passes sooner.
+const REFUSED_AGAIN: Duration = Duration::from_secs(30 * 60);
+
+/// What the follower knows of systems built elsewhere between its looks:
+/// why it last asked nothing, said once until it changes, and the last
+/// system the daemon refused, with why and when.
+#[derive(Default)]
+struct Elsewhere {
+    unbuilt: Option<String>,
+    refused: Option<(String, String, Instant)>,
+}
+
+impl Elsewhere {
+    /// What the follower asks at `heads`, by the config's command for a
+    /// system built elsewhere where it has one, or none while that
+    /// command names no system there, or names the one the daemon last
+    /// refused, so nothing is ever built here in its place.
+    fn asking(&mut self, config: &Config, heads: &Followed) -> Option<Asking> {
+        let Some(said) = config.built_elsewhere.as_deref() else {
+            return Some(Asking::Built);
+        };
+        let built = if heads.contains_key(follow::MAIN) {
+            follow::built_elsewhere(said, heads, BUILT_ELSEWHERE_WITHIN)
+        } else {
+            Err(follow::no_main())
+        };
+        let why = match built {
+            Ok(Some(path)) => match (&self.refused, follow::with_system(heads, &path)) {
+                (Some((refused, why, at)), _)
+                    if *refused == path && at.elapsed() < REFUSED_AGAIN =>
+                {
+                    format!("{path} was refused, so it's asked for again in half an hour: {why}")
+                }
+                (_, Some(at)) => {
+                    self.unbuilt = None;
+                    return Some(Asking::Elsewhere(at));
+                }
+                (_, None) => follow::no_main(),
+            },
+            Ok(None) => "no system is built elsewhere at these heads yet".to_owned(),
+            Err(why) => why,
+        };
+        if self.unbuilt.as_ref() != Some(&why) {
+            println!(
+                "{}",
+                update_to_main::stamped(&format!("asking nothing: {why}"))
+            );
+            self.unbuilt = Some(why);
+        }
+        None
+    }
+
+    /// Keeps how an ask for `system` ended: a refusal, other than for a
+    /// held change a person may grant, holds that system back a while.
+    fn answered(&mut self, system: Option<String>, ending: &Line) {
+        match (system, ending) {
+            (Some(system), Line::Refused { why, .. })
+                if !why.starts_with(update_to_main::update::NEEDS_HOLD) =>
+            {
+                self.refused = Some((system, why.clone(), Instant::now()));
+            }
+            (Some(_), _) => self.refused = None,
+            (None, _) => {}
+        }
+    }
 }
 
 /// Starts the system's newer update-to-main in this one's place, with the
@@ -466,13 +516,33 @@ fn started_in_place(program: &Path) -> Result<(), Failure> {
 /// Asks for an update at `heads` and hears it to its ending, looking at
 /// main meanwhile and stopping the update once it has long fetched heads
 /// main has moved past (`follow::stale`), so the next ask fetches the new.
-/// Says the heads the follower asks at, stamped, since a Mac's log has no
-/// time of its own.
-fn say_asking(heads: &Followed) {
-    let at: Vec<String> = heads
-        .iter()
-        .map(|(name, commit)| format!("{name}@{}", &commit[..commit.len().min(12)]))
-        .collect();
+/// Gives the follower how its ask at `heads` ended, with what the machine
+/// runs and last ended afterwards, and says when it now waits for a
+/// person.
+fn answered(config: &Config, follower: &mut Follower, heads: Followed, ending: &Line) {
+    let ended = fs::read_to_string(&config.ended).unwrap_or_default();
+    let system = follow::system(&config.profile);
+    let wall = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    if let Some(why) = follower.answered(heads, ending, &ended, system, Instant::now(), wall) {
+        println!("stopped until someone asks by hand: {why}");
+    }
+}
+
+/// Says what the follower asks at, stamped, since a Mac's log has no time
+/// of its own: the heads, or main's commit and the system built elsewhere.
+fn say_asking(heads: &Followed, asking: &Asking) {
+    let at: Vec<String> = match asking {
+        Asking::Built => heads
+            .iter()
+            .map(|(name, commit)| format!("{name}@{}", &commit[..commit.len().min(12)]))
+            .collect(),
+        Asking::Elsewhere(at) => at
+            .iter()
+            .map(|(name, value)| format!("{name}@{value}"))
+            .collect(),
+    };
     println!(
         "{}",
         update_to_main::stamped(&format!("asking at {}", at.join(" ")))
@@ -488,7 +558,7 @@ fn heard(config: &Config, heads: &Followed, asking: Asking) -> std::io::Result<L
             let _ = told.send(line.clone());
         };
         match asking {
-            Asking::Built | Asking::Nothing => ask::follow(&socket, &mut hear),
+            Asking::Built => ask::follow(&socket, &mut hear),
             Asking::Elsewhere(at) => {
                 let pairs: Vec<(&str, &str)> = at
                     .iter()

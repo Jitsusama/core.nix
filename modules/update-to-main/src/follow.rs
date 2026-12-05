@@ -31,8 +31,11 @@ use crate::tell::Telling;
 use crate::update::NEEDS_HOLD;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{self, Read};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 /// How often the branches are read.
@@ -132,7 +135,7 @@ pub fn stale(asked: &Followed, now: &Followed, latest: Option<&Line>, since: Dur
 
 /// The key main's own head is kept under among the inputs', which no
 /// flake input can be named.
-const MAIN: &str = "";
+pub const MAIN: &str = "";
 
 /// What the machine runs, as the follower last learnt it: the heads, as
 /// its own looks name them, and the system the machine ran then. It holds
@@ -608,32 +611,102 @@ fn remote_head(config: &Config, repository: &str, branch: &str) -> Result<String
 /// fails, or names something other than a store path, says why, so the
 /// follower asks nothing at those heads rather than having them built
 /// here. Each head is given as NAME=COMMIT after the command's own
-/// arguments, as an ask names it (`named`).
-pub fn built_elsewhere(said: &[String], heads: &Followed) -> Result<Option<String>, String> {
+/// arguments, as an ask names it (`named`). The follower waits on it, so
+/// a command still running `within` is ended, with all it started, and
+/// only the first `SAID_AT_MOST` bytes of each stream are kept.
+pub fn built_elsewhere(
+    said: &[String],
+    heads: &Followed,
+    within: Duration,
+) -> Result<Option<String>, String> {
     let (program, args) = said
         .split_first()
         .ok_or("the command for a system built elsewhere is empty")?;
     let mut command = Command::new(program);
-    let output = asking_nobody(&mut command)
+    let mut child = asking_nobody(&mut command)
         .args(args)
         .args(
             named(heads)
                 .into_iter()
                 .map(|(name, commit)| format!("{name}={commit}")),
         )
+        .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .output()
+        .process_group(0)
+        .spawn()
         .map_err(|e| format!("{program}: {e}"))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let last = stderr.lines().last().unwrap_or("it said nothing").trim();
-        return Err(format!("{program} ended {}: {last}", output.status));
+    let stdout = kept(child.stdout.take());
+    let stderr = kept(child.stderr.take());
+    let Some(status) = ended_within(&mut child, within).map_err(|e| format!("{program}: {e}"))?
+    else {
+        return Err(format!(
+            "{program} still ran after {} seconds, so it was ended",
+            within.as_secs()
+        ));
+    };
+    let (stdout, stderr) = (said_by(stdout), said_by(stderr));
+    if !status.success() {
+        let last = stderr
+            .lines()
+            .map(str::trim)
+            .rfind(|line| !line.is_empty())
+            .unwrap_or("it said nothing");
+        return Err(format!("{program} ended {status}: {last}"));
     }
-    let stdout = String::from_utf8_lossy(&output.stdout);
     match stdout.lines().map(str::trim).rfind(|line| !line.is_empty()) {
         None => Ok(None),
         Some(path) if crate::elsewhere::is_store_path(path) => Ok(Some(path.to_owned())),
         Some(other) => Err(format!("{program} named {other:?}, not a store path")),
+    }
+}
+
+/// The most of each stream a command for a system built elsewhere says
+/// that's kept: its end, where the path and the why are; the rest is read
+/// and dropped, so the command never waits on a full pipe.
+const SAID_AT_MOST: usize = 64 * 1024;
+
+/// Reads `stream` on a thread of its own, keeping its last
+/// `SAID_AT_MOST` bytes or so.
+fn kept(stream: Option<impl Read + Send + 'static>) -> Option<thread::JoinHandle<Vec<u8>>> {
+    let mut stream = stream?;
+    Some(thread::spawn(move || {
+        let (mut kept, mut piece) = (Vec::new(), [0; 8192]);
+        while let Ok(read) = stream.read(&mut piece) {
+            if read == 0 {
+                break;
+            }
+            kept.extend_from_slice(&piece[..read]);
+            if kept.len() > 2 * SAID_AT_MOST {
+                kept.drain(..kept.len() - SAID_AT_MOST);
+            }
+        }
+        kept
+    }))
+}
+
+/// What a stream `kept` read said, as text.
+fn said_by(reading: Option<thread::JoinHandle<Vec<u8>>>) -> String {
+    let said = reading.and_then(|reading| reading.join().ok());
+    String::from_utf8_lossy(&said.unwrap_or_default()).into_owned()
+}
+
+/// How `child` ended, or none once it ran `within`, when its whole group
+/// is ended so nothing it started keeps its streams open.
+fn ended_within(child: &mut Child, within: Duration) -> io::Result<Option<ExitStatus>> {
+    let until = Instant::now() + within;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        if Instant::now() >= until {
+            let group = libc::pid_t::try_from(child.id()).unwrap_or(libc::pid_t::MAX);
+            // SAFETY: kill only sends a signal; the group is the child's own,
+            // made by process_group(0), and it isn't reaped yet.
+            unsafe { libc::kill(-group, libc::SIGKILL) };
+            child.wait()?;
+            return Ok(None);
+        }
+        thread::sleep(Duration::from_millis(100));
     }
 }
 
@@ -816,6 +889,9 @@ pub(crate) mod tests {
         ["sh", "-c", script, "built"].map(str::to_owned).to_vec()
     }
 
+    /// Long enough for any stand-in command but the one that runs too long.
+    const WITHIN: Duration = Duration::from_secs(30);
+
     #[test]
     fn a_system_built_elsewhere_is_the_one_its_command_names_at_the_heads() {
         let other = "b".repeat(40);
@@ -829,12 +905,12 @@ pub(crate) mod tests {
              echo copying it in first; echo {system}; echo"
         );
         assert_eq!(
-            built_elsewhere(&built_by(&script), &heads),
+            built_elsewhere(&built_by(&script), &heads, WITHIN),
             Ok(Some(system)),
             "the command wasn't given main as self and core by name, or its path wasn't taken"
         );
         assert_eq!(
-            built_elsewhere(&built_by("true"), &heads),
+            built_elsewhere(&built_by("true"), &heads, WITHIN),
             Ok(None),
             "a command naming nothing was taken for a system"
         );
@@ -858,14 +934,18 @@ pub(crate) mod tests {
     #[test]
     fn a_command_for_a_system_built_elsewhere_that_fails_says_why() {
         let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
-        let failed = built_elsewhere(&built_by("echo the door is away >&2; exit 3"), &heads);
+        let failed = built_elsewhere(
+            &built_by("echo the door is away >&2; echo; exit 3"),
+            &heads,
+            WITHIN,
+        );
         assert!(
             failed
                 .as_ref()
                 .is_err_and(|why| why.contains("the door is away")),
             "a failed command didn't say its last words: {failed:?}"
         );
-        let wrong = built_elsewhere(&built_by("echo /nix/store/short"), &heads);
+        let wrong = built_elsewhere(&built_by("echo /nix/store/short"), &heads, WITHIN);
         assert!(
             wrong
                 .as_ref()
@@ -873,8 +953,40 @@ pub(crate) mod tests {
             "a command naming no store path wasn't refused: {wrong:?}"
         );
         assert!(
-            built_elsewhere(&[], &heads).is_err(),
+            built_elsewhere(&[], &heads, WITHIN).is_err(),
             "an empty command wasn't refused"
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_is_ended_when_it_runs_too_long() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let began = Instant::now();
+        let ended = built_elsewhere(
+            &built_by("sleep 30 & echo started; wait"),
+            &heads,
+            Duration::from_millis(500),
+        );
+        assert!(
+            ended.as_ref().is_err_and(|why| why.contains("still ran")),
+            "a command running too long wasn't ended: {ended:?}"
+        );
+        assert!(
+            began.elapsed() < Duration::from_secs(10),
+            "the follower waited on what the command started, {:?}",
+            began.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_may_say_much_before_its_path() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let script = format!("head -c 1000000 /dev/zero | tr '\\0' 'x'; echo; echo {system}");
+        assert_eq!(
+            built_elsewhere(&built_by(&script), &heads, WITHIN),
+            Ok(Some(system)),
+            "a path said after much else wasn't kept"
         );
     }
 
