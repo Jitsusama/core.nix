@@ -1678,4 +1678,71 @@ mod tests {
             "a feeding's record named its event: {text}"
         );
     }
+
+    /// A file `name` planted in `folder`, last written `ago` before now.
+    fn planted(folder: &Path, name: &str, ago: std::time::Duration) -> PathBuf {
+        let path = folder.join(name);
+        fs::write(&path, "half").expect("planted");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(std::time::SystemTime::now() - ago))
+            .expect("aged");
+        path
+    }
+
+    #[test]
+    fn a_write_takes_the_names_writers_stopped_long_ago_staged_and_no_other() {
+        let state = tempfile::tempdir().expect("a folder");
+        let hour = std::time::Duration::from_secs(3600);
+        let me = std::process::id();
+        let staged = |source: &str, pid: u32| format!(".{source}.items.json.{pid}");
+        let stopped = planted(state.path(), &staged("github", me + 1), hour);
+        let at_work = planted(state.path(), &staged("github", me + 2), hour / 3600);
+        let anothers = planted(state.path(), &staged("slack", me + 1), hour);
+        let unstaged = planted(state.path(), ".github.items.json.kept", hour);
+        write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at(NOW),
+        )
+        .expect("written");
+        assert!(!stopped.exists(), "a name staged an hour ago was left");
+        assert!(at_work.exists(), "a name staged a second ago was taken");
+        assert!(
+            anothers.exists(),
+            "another receptor's staged name was taken"
+        );
+        assert!(unstaged.exists(), "a name no writer stages was taken");
+        assert_eq!(
+            read(state.path(), Source::Github, "work", at(NOW)),
+            Some(vec![item("jsama/tern", 12)])
+        );
+    }
+
+    #[test]
+    fn a_write_that_fails_leaves_no_staged_name() {
+        let state = tempfile::tempdir().expect("a folder");
+        // A folder that isn't empty stands where the items go, so no
+        // file can be renamed over it.
+        let held = file(state.path(), Source::Github);
+        fs::create_dir_all(&held).expect("made");
+        fs::write(held.join("kept"), "").expect("written");
+        write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at(NOW),
+        )
+        .expect_err("written over a folder");
+        let left: Vec<_> = fs::read_dir(state.path())
+            .expect("listed")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .collect();
+        assert_eq!(left, ["github.items.json"], "a staged name was left");
+    }
 }

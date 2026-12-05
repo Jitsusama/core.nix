@@ -935,4 +935,57 @@ mod tests {
             "no start said leaves living all that is known"
         );
     }
+
+    /// A file `name` planted in `folder`, last written `ago` before now.
+    fn planted(folder: &Path, name: &str, ago: Duration) -> PathBuf {
+        let path = folder.join(name);
+        fs::write(&path, "half").expect("planted");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(std::time::SystemTime::now() - ago))
+            .expect("aged");
+        path
+    }
+
+    #[test]
+    fn a_write_takes_the_names_writers_stopped_long_ago_staged_and_no_other() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        fs::create_dir_all(&folder).expect("made");
+        let hour = Duration::from_secs(3600);
+        let me = std::process::id();
+        let stopped = planted(&folder, &format!(".slack.{}", me + 1), hour);
+        let at_work = planted(&folder, &format!(".slack.{}", me + 2), hour / 3600);
+        let anothers = planted(&folder, &format!(".mail.{}", me + 1), hour);
+        let its_items = planted(&folder, &format!(".slack.items.json.{}", me + 1), hour);
+        write(&folder, "work", slack()).expect("written");
+        assert!(!stopped.exists(), "a name staged an hour ago was left");
+        assert!(at_work.exists(), "a name staged a second ago was taken");
+        assert!(
+            anothers.exists(),
+            "another receptor's staged name was taken"
+        );
+        assert!(its_items.exists(), "a name staged for its items was taken");
+        let read = judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true));
+        assert_eq!(read.get(&Source::Slack), Some(&slack()));
+    }
+
+    #[test]
+    fn a_write_that_fails_leaves_no_staged_name() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        // A folder that isn't empty stands where the record goes, so no
+        // file can be renamed over it.
+        let held = folder.join("slack.json");
+        fs::create_dir_all(&held).expect("made");
+        fs::write(held.join("kept"), "").expect("written");
+        write(&folder, "work", slack()).expect_err("written over a folder");
+        let left: Vec<_> = fs::read_dir(&folder)
+            .expect("listed")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .collect();
+        assert_eq!(left, ["slack.json"], "a staged name was left");
+    }
 }
