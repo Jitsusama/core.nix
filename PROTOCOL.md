@@ -7318,12 +7318,22 @@ machine's, is no cell here. It gathers as presences change and at most
 once a second, and reads no source and holds no credential in doing
 so. The node runs on one thread, which a gathering holds only to keep
 what it gathered: the presences are read, their senses judged and
-their processes looked at on a thread apart. A gathering that stops
-there changes nothing held and is made again a second on. That is
-said at the first to stop, with why cut to 200 bytes, and not again
-until a gathering is kept. Once they have stopped for a minute every
-sense is lowered, which is said once, so a cell whose fence rose
-meanwhile doesn't go on sensing what is shut to it.
+their processes looked at on a thread apart. A reading of the
+presences that came up short says nothing of the cells it left out,
+each of which may stand as it did: nothing is judged from it, and the
+gathering stops. A reading is short where the presence folder, its
+listing or the look at a file failed, or where a file still there
+wasn't read for a cause that may pass with nothing about it changed,
+such as a want of descriptors or of memory. A file the node's account
+may not open is no such cause: only a change to the file mends it, so
+it is read as no presence until it changes, the reading stays whole,
+the file is named once in the node's log, and its cell's senses are
+lowered as a cell gone. A gathering that stops, so or by falling over
+on that thread, changes nothing held and is made again a second on.
+That is said at the first to stop, with why cut to 200 bytes, and not
+again until a gathering is kept. Once they have stopped for a minute
+every sense is lowered, which is said once, so a cell whose fence
+rose meanwhile doesn't go on sensing what is shut to it.
 
 Each sense it reads is taken where its unit is open to its cell's
 fence and otherwise refused by its id, saying the unit isn't open to a
