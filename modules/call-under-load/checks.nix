@@ -27,7 +27,7 @@ onLinux {
   # Joel's apps' slice; every other unit of call-under-load's, which only
   # asks and reads, sits in its probes' slice at an app's weight. In his
   # slice their work was counted as his apps' own stall.
-  call-under-load-keeps-to-its-call-in-his-apps =
+  call-under-load-keeps-to-its-call-in-his-programs =
     let
       home = account graphical;
       services = home.systemd.user.services;
@@ -35,7 +35,7 @@ onLinux {
       probes = lib.filter (name: lib.hasPrefix "call-under-load-" name) (lib.attrNames services);
       weight = home.systemd.user.slices.call-probes.Slice.CPUWeight or null;
     in
-    holds "call-under-load-keeps-to-its-call-in-his-apps"
+    holds "call-under-load-keeps-to-its-call-in-his-programs"
       "call-under-load puts more than its test call in Joel's apps' slice, or the call outside it."
       (
         slice "call-under-load" == "app.slice"
