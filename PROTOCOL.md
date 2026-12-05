@@ -347,7 +347,23 @@ same code, each line a JSON value:
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
    message from there answers it, since an answer proves that end saw
-   it, not that the peer it names is there. A Have gets every message
+   it, not that the peer it names is there. Two workers that link each
+   other send as to a worker too, whatever the way in: where an end's
+   machine declares itself a worker and the other end declared the
+   same, or has yet to say its machine, and didn't make it (the count
+   of sessions told, below, holds between the same two), a group is
+   judged by its members there and one for a peer no presence names
+   waits for a session there to say that address. Until this rule a
+   room that linked its siblings sent each of them every such line it
+   held. An end told few sessions names the rest by no presence, so a
+   line for one of those, or for a group only they hear, is held from
+   it as well, and reaches it through a machine told every session,
+   as the one that made both is. What was held from an end so, and
+   what a minute set aside of it past the hour, is judged again at
+   once when it says a machine that declares itself no worker, or one
+   that declares nothing, which is sent as any other machine is until
+   it declares. A Have gets every
+   message
    within reach it didn't list that the other end can use, judged the
    same way. What is held
    back is kept for the next link to that machine, written each minute
@@ -456,7 +472,8 @@ same code, each line a JSON value:
    it names the sending machine, as ready while the link stands and as
    unreachable, with what it last said, once the link drops. Nothing
    an end says is heard ahead of the first `Machine` it says, though
-   much goes ahead of the later ones, as below: what that declares
+   much goes ahead of the later ones, as below, and of the shares
+   before that first one by the same list: what that declares
    decides how all it says after is weighed, and a lasting machine's
    sessions heard ahead of it were weighed as a worker's by a worker
    it never made.
