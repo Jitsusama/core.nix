@@ -165,7 +165,10 @@ The harness mesh's messages and presence, carried between machines:
   more starts onto one machine within a minute while another had more
   headroom; how many cores each busy session used on each machine, in
   the middle and at the high; and flags for regrets past a tenth and for
-  herds. `--replay WEIGHTS.json` places each kept start again under
+  herds. A start onto a rented room being filled tightest first passed
+  the roomier ones on purpose, so it is neither: those are counted apart,
+  with each whose room was over a minute on and a flag past a tenth of
+  them. `--replay WEIGHTS.json` places each kept start again under
   other weights, any left out taking the starting ones and any it
   doesn't know, or that isn't a number, refused by name, keeping the kept
   choice wherever those weights would have drawn it too, and says which

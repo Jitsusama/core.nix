@@ -1330,7 +1330,8 @@ fn decide_at(
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.name.cmp(&other.name))
     });
-    let near: Vec<usize> = ranked.first().map_or_else(Vec::new, |&first| {
+    // The draw, and whether it is among rooms being filled.
+    let (near, filling) = ranked.first().map_or_else(Default::default, |&first| {
         let best = &judged[first];
         // Those as good as the best but for headroom, most first.
         let alike: Vec<usize> = ranked
@@ -1356,7 +1357,8 @@ fn decide_at(
             .filter(|_| near.iter().all(|&at| fills(&machines[at])))
             .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
             .filter(|fits| !fits.is_empty());
-        packed.unwrap_or(near)
+        let filling = packed.is_some();
+        (packed.unwrap_or(near), filling)
     });
     #[expect(clippy::cast_precision_loss, reason = "a realm's machines are few")]
     let chance = 1.0 / near.len().max(1) as f64;
@@ -1373,7 +1375,7 @@ fn decide_at(
             preferred: one.preferred.iter().filter(|&&met| met).count(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
-            filled: false,
+            filled: filling && near.contains(&at),
         })
         .collect();
     let chosen = (!near.is_empty()).then(|| near[pick(near.len()).min(near.len() - 1)]);

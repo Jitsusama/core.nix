@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::balance::Reading;
+
 /// A start onto a machine being filled whose machine, a minute on, was
 /// over.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,12 +21,26 @@ pub struct Crowded {
     pub load: f64,
 }
 
+/// What `reading` says of `one`, a start onto a machine being filled
+/// that carried `load`: crowded where its machine was over.
+pub(super) fn crowded(one: &super::Placed, reading: &Reading, load: f64) -> Option<Crowded> {
+    let over = reading
+        .machines
+        .iter()
+        .find(|carried| carried.machine == one.machine)?
+        .over;
+    over.then(|| Crowded {
+        at: one.record.at.clone(),
+        machine: one.machine.to_owned(),
+        load,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::{placed, reading};
     use super::super::{Flag, Herd, MEASURES, Regret, judge};
     use super::*;
-    use crate::balance::Reading;
     use crate::placement::Placement;
     use crate::placements::Record;
 
