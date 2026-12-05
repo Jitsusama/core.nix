@@ -19,7 +19,7 @@ use subject_hubs::{taking, words};
 
 use super::Entry;
 use crate::DAY;
-use crate::owe::beats_an_outside_time;
+use crate::owe::{beats_an_outside_time, filed_by_a_session};
 
 /// A late finding put to a hub: whose it was, the subject it went by, and
 /// the holder it went to through which hub.
@@ -31,13 +31,23 @@ pub struct Put {
     pub fit: String,
 }
 
+/// One finding of a line for the orchestrator, as Joel's order ranks it:
+/// its key, and its owner while no hub round has moved it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Part {
+    pub key: String,
+    pub owner: Option<String>,
+}
+
 /// A line for the orchestrator of findings no hub took: what it says,
-/// the keys it's of, and each owner they had, now or before a hub round
-/// moved them, so Joel's order can rank it by any of them.
+/// each finding it's of that Joel's order may rank it by, which is
+/// one, or for the hour's red count each red line, or none for a must a
+/// session filed itself, and how many findings its words count, which
+/// is those and each such must among them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Late {
-    pub keys: Vec<String>,
-    pub owners: Vec<String>,
+    pub parts: Vec<Part>,
+    pub counts: usize,
     pub text: String,
 }
 
@@ -152,16 +162,14 @@ pub fn put_late(
         if entry.red {
             dragged += 1;
             drags.insert(owner_said(entry.owner.as_deref()));
-            red.keys.push(entry.key.clone());
-            for owner in held_by(entry) {
-                add_once(&mut red.owners, &owner);
-            }
+            red.parts.extend(ranked_by(entry));
             continue;
         }
         lines.push(said_late(entry));
     }
     if dragged > 0 {
         let with: Vec<String> = drags.into_iter().collect();
+        red.counts = dragged;
         red.text = format!(
             "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
             with.join(", ")
@@ -180,8 +188,8 @@ fn said_late(entry: &Entry) -> Late {
         "Not on it"
     };
     Late {
-        keys: vec![entry.key.clone()],
-        owners: held_by(entry),
+        parts: ranked_by(entry).into_iter().collect(),
+        counts: 1,
         text: format!(
             "{said}: {}, open since {}, with {}",
             entry.words,
@@ -191,23 +199,17 @@ fn said_late(entry: &Entry) -> Late {
     }
 }
 
-/// Whose `entry` is, as Joel's order reads it: its owner now, and the
-/// first a hub round took it from, should one have moved it, each once.
-/// A holder a hub chose by load in between, who passed it on, isn't, as
-/// it was never of that holder's lane.
-fn held_by(entry: &Entry) -> Vec<String> {
-    let mut held = Vec::new();
-    for owner in entry.owner.iter().chain(entry.put_to.first()) {
-        add_once(&mut held, owner);
-    }
-    held
-}
-
-/// Adds `owner` to `held` unless it's there already.
-fn add_once(held: &mut Vec<String>, owner: &str) {
-    if !held.iter().any(|h| h == owner) {
-        held.push(owner.to_owned());
-    }
+/// What Joel's order ranks `entry` by: its key, and its owner while no
+/// hub round has moved it. Once one has, its owner is a holder a hub
+/// chose by load, as each it was put to before may be, and the ledger
+/// can't tell which of them, if any, it first was with, so its key alone
+/// ranks it. A must a session filed itself is ranked by nothing, as that
+/// session chose its key and its owner, and could so choose its rank.
+fn ranked_by(entry: &Entry) -> Option<Part> {
+    (!filed_by_a_session(entry)).then(|| Part {
+        key: entry.key.clone(),
+        owner: entry.owner.clone().filter(|_| entry.put_to.is_empty()),
+    })
 }
 
 /// Whether `entry` may go on at `now`, to a hub or the orchestrator: it's

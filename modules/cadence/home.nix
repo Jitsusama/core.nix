@@ -144,11 +144,11 @@ let
       line
     ]) ownerLines
   );
-  # Joel's order, highest place first, as the day reads it, each place
+  # Joel's order, highest rank first, as the day reads it, each rank
   # `NAME=COVER,COVER`.
-  placing = lib.concatMap (place: [
-    "--place"
-    "${place.name}=${lib.concatStringsSep "," place.covers}"
+  ranking = lib.concatMap (rank: [
+    "--rank"
+    "${rank.name}=${lib.concatStringsSep "," rank.covers}"
   ]) cfg.order;
   asking = lib.optionals (cfg.watcher != null && cfg.orchestrator != null) [
     "--watcher"
@@ -248,25 +248,37 @@ in
       '';
     };
     order = lib.mkOption {
-      type = lib.types.listOf (
-        lib.types.submodule {
-          options = {
-            name = lib.mkOption {
-              # Never blank, which the day passes over, nor holding `%`,
-              # `$` or a backslash, which systemd reads in a unit's
-              # command line, nor a line break.
-              type = lib.types.strMatching "[^=%$\\\r\n]*[^=%$\\[:space:]][^=%$\\\r\n]*";
-              description = "What the place is, as the orchestrator reads it.";
-            };
-            covers = lib.mkOption {
-              type = lib.types.nonEmptyListOf (
-                lib.types.strMatching "[^,%$\\\r\n]*[^,%$\\[:space:]][^,%$\\\r\n]*"
-              );
-              description = "Each a prefix of a finding's key or an owner's address.";
-            };
-          };
-        }
-      );
+      # Set in one place, since the list's order is its whole meaning and
+      # two definitions would be joined in the order modules are imported.
+      type =
+        lib.types.unique
+          {
+            message = "The list's order is its meaning: set it in one place, or with lib.mkForce.";
+          }
+          (
+            lib.types.listOf (
+              lib.types.submodule {
+                options = {
+                  name = lib.mkOption {
+                    # Never blank, which the day reads as no rank, nor holding
+                    # `%`, `$` or a backslash, which systemd reads in a unit's
+                    # command line, nor a line break.
+                    type = lib.types.strMatching "[^=%$\\\r\n]*[^=%$\\[:space:]][^=%$\\\r\n]*";
+                    description = "What the rank is, as the orchestrator reads it.";
+                  };
+                  covers = lib.mkOption {
+                    type = lib.types.nonEmptyListOf (
+                      lib.types.strMatching "[^,%$\\\r\n]*[^,%$\\[:space:]][^,%$\\\r\n]*"
+                    );
+                    description = ''
+                      Each a prefix of a finding's key, or the address of the
+                      owner the ledger lays one to.
+                    '';
+                  };
+                };
+              }
+            )
+          );
       default = [ ];
       example = [
         {
@@ -278,13 +290,34 @@ in
         }
       ];
       description = ''
-        Joel's order of importance, highest place first: the day tells
-        the orchestrator what no one is on, and no hub took, highest place
-        first, each line saying its place, and what no place covers last,
-        as everything else. A place covers a finding whose key starts with
-        one of its covers, or whose owner one of them names. No date ranks
-        anything: he ruled on 4 December that each lane works the most
-        important thing it holds.
+        Joel's order of importance, highest rank first, set in one place:
+        the day tells the orchestrator what no one is on, and no hub took,
+        highest rank first, each line saying its rank, and what no rank
+        covers last, as everything else. No date ranks anything: he ruled
+        on 4 December that each session works the most important thing it
+        holds.
+
+        A rank covers a finding whose key starts with one of its covers,
+        or whose owner is one of them, by the address the ledger lays it
+        to, in either case. No other name that owner's session goes by
+        covers it, since a session lists those of itself. A cover by
+        owner holds while the ledger keeps that owner: one of the day's
+        own findings whose owner's session is gone has none, and one a
+        hub round moved is ranked by its key alone until it closes or
+        reopens, while a line of the hour's keeps its owner though that
+        session is gone. So cover a quest's work by key to rank it whoever
+        holds it. The hour's red lines are said as one count, at the
+        highest rank any of them takes, saying how many of the lines it
+        counts are of it. A must a session filed itself with `cadence owe`
+        takes no rank, past its outside time or not, since that session
+        chose its key and its owner; a day nobody is judged says only such
+        musts, so it ranks nothing.
+
+        The orchestrator's message holds every line. The day's note
+        shows eight lines in all, these first, so on a day with more of
+        them than that it cuts those no rank covers before any other. The
+        hour ranks nothing by this order: the first work it names each
+        owner is the line furthest past its target.
       '';
     };
     checkouts = lib.mkOption {
@@ -502,7 +535,7 @@ in
               cfg.watcher
             ]
             ++ owning
-            ++ placing
+            ++ ranking
           )
         );
         # journalctl and coredumpctl, as the account has them.

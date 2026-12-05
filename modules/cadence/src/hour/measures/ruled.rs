@@ -31,11 +31,15 @@
 //!
 //! A denial, as "not Joel's rule", claims nothing, and nor does his name
 //! as who something goes to, as "the note to Joel says", though his
-//! possessive there still claims, as "we keep to Joel's rule". Nor does a
-//! line of cadence's own card passed on: a measure's line, every line set in
-//! deeper beneath it, as `    [0000000a] ... · T6E7X6`, or beneath the
-//! list of his misses, or what a measure says it counts, as `pains Joel
-//! said ...`, wherever the card puts it. Wherever
+//! possessive there still claims, as "we keep to Joel's rule". Nor do
+//! words about claims, as "it reads each message for claims of Joel's
+//! rule", which name what a reader looks for and say nothing he ruled;
+//! a sentence that leans on the claim it names, as "we stopped on a
+//! claim of Joel's rule", still claims.
+//! Nor does a line of cadence's own card passed on: a measure's line,
+//! every line set in deeper beneath it, as `    [0000000a] ... · T6E7X6`,
+//! or beneath the list of his misses, or what a measure says it counts,
+//! as `pains Joel said ...`, wherever the card puts it. Wherever
 //! else cadence repeats a claim, in its ask and in its ledger, it quotes
 //! it whole, so passing those on claims nothing either.
 //!
@@ -245,6 +249,21 @@ const RULES: [&str; 4] = ["rule", "ruling", "wish", "orders"];
 const DENIALS: [&str; 10] = [
     "not", "isn't", "wasn't", "aren't", "weren't", "isnt", "wasnt", "never", "no", "nor",
 ];
+
+/// The words that, before an "of" just ahead of a claim, name the kind
+/// of claim rather than make one, lower case: "a claim of his rule".
+const CLAIM_OF: [&str; 2] = ["claim", "claims"];
+
+/// The word of looking that, before one of [`CLAIM_OF`], makes what
+/// follows what is looked for, lower case: "it reads for claims of".
+const LOOKED_FOR: &str = "for";
+
+/// The words one of [`CLAIM_OF`] may take before it, lower case.
+const ARTICLES: [&str; 4] = ["a", "any", "each", "the"];
+
+/// How cadence's own late line goes on from the claim it names, lower
+/// case: "a claim of his rule with no word of his, yours".
+const UNWORDED: &str = "with no word of his";
 
 /// The words making him who something goes to when just before his name,
 /// lower case: in "the note to Joel says it" the note says it, not he.
@@ -1046,7 +1065,8 @@ fn claimed(sentence: &str) -> Option<usize> {
 /// "s" or "es", so "Joel's rules" and "Joel's wishes" claim and "Joel's
 /// willingness" doesn't, and with no denial just before it, as
 /// [`denied`] reads one, nor a word making him who it goes to, as
-/// [`addressed`] reads one. "Joel's wish list" names a list of his, the
+/// [`addressed`] reads one, nor words making it talk about claims, as
+/// [`spoken_of`] reads them. "Joel's wish list" names a list of his, the
 /// repository's own, and claims nothing he said.
 fn at_word(words: &str, phrase: &str) -> Option<usize> {
     words.match_indices(phrase).map(|(at, _)| at).find(|&at| {
@@ -1059,6 +1079,7 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
             && after.is_none_or(|c| !c.is_alphanumeric())
             && !listed
             && !denied(&words[..at])
+            && !spoken_of(&words[..at], plural.unwrap_or(rest))
             && !addressed(&words[..at], phrase)
     })
 }
@@ -1105,6 +1126,25 @@ fn denied(before: &str) -> bool {
         .split_whitespace()
         .next_back()
         .is_some_and(|word| word.ends_with(char::is_alphanumeric) && DENIALS.contains(&word))
+}
+
+/// Whether the words round a claim make it talk about claims: those
+/// `before` it end in "claim of" or "claims of", and either a word of
+/// looking leads them, as "for claims of", so the claim is what a reader
+/// looks for, or those `after` it are how cadence's own late line goes
+/// on, which says the claim has no word of his. On 5 December a
+/// council's finding passed on word for word, "The hour's `ruled`
+/// measure reads every non-cadence mesh message for claims of Joel's
+/// rule", was asked of the gate seat as a claim of his. Any other
+/// sentence naming a claim leans on it, as "by claim of Joel's rule,
+/// stop" or "we merged on the claim of his rule", and still claims, as
+/// does one set off by a stop or any other mark, as "my claim: of
+/// Joel's rule I say".
+fn spoken_of(before: &str, after: &str) -> bool {
+    let mut last = before.split_whitespace().rev();
+    let named = last.next() == Some("of") && last.next().is_some_and(|w| CLAIM_OF.contains(&w));
+    let sought = last.find(|word| !ARTICLES.contains(word)) == Some(LOOKED_FOR);
+    named && (sought || after.trim_start().starts_with(UNWORDED))
 }
 
 /// Whether `sentence` says when he said something: a date or a clock
