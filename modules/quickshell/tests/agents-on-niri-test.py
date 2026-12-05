@@ -4957,6 +4957,9 @@ def wrap_quiet_for(shell: Shell, ms: int) -> str:
 QUIET_HELD = 3_600_000
 # The shell's own quiet, in milliseconds (WrapAhead.js's QUIET), which it begins with.
 QUIET_OWN = 250
+# How the shell says each, with the keys it counts: its own any key, one held open those since.
+SAID_HELD = f"{QUIET_HELD} ms of keys since"
+SAID_OWN = f"{QUIET_OWN} ms of any key"
 
 
 def wrapped_of(ended: str) -> tuple[int, int]:
@@ -4989,7 +4992,7 @@ def test_an_openings_wrapping_at_home_gives_way_to_an_arrow_the_launcher_timed(
     try:
         arrived_shut(shell, partial(lay, "BROOK", "Brook Quest", listening))
         held = wrap_quiet_for(shell, QUIET_HELD)
-        assert held == f"quiet for {QUIET_HELD} ms, from {QUIET_OWN}", (
+        assert held == f"quiet for {SAID_HELD}, from {SAID_OWN}", (
             f"the shell didn't begin with its own quiet, or didn't hold it open: {held}"
         )
         since = shell.mark()
@@ -5015,7 +5018,7 @@ def test_an_openings_wrapping_at_home_gives_way_to_an_arrow_the_launcher_timed(
             # Marked again, so the run's end is one that came once the quiet was set back.
             since = shell.mark()
             back = wrap_quiet_for(shell, 0)
-            assert back == f"quiet for {QUIET_OWN} ms, from {QUIET_HELD}", (
+            assert back == f"quiet for {SAID_OWN}, from {SAID_HELD}", (
                 f"the quiet wasn't set back to the shell's own: {back}"
             )
             shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)

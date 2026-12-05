@@ -307,10 +307,18 @@ QtObject {
                 WrapAhead.justHeard(1000, -Infinity, 250, -Infinity),
                 WrapAhead.justHeard(1000, undefined, 250, -Infinity)],
             [true, false, false, true, false, false]);
+        // The shell's own quiet counts from no reading, and is said so; one
+        // counting from any reading, a late one too, is said as held open.
+        Expect.same("a quiet says its length and whether it counts any key or those since",
+            [WrapAhead.quietOf(250, -Infinity), WrapAhead.quietOf(3600000, 900),
+                WrapAhead.quietOf(250, Infinity)],
+            ["250 ms of any key", "3600000 ms of keys since", "250 ms of keys since"]);
         // A held key repeats after the keyboard's delay, which the check
         // hands this file last: a quiet no longer than it would let a run
         // take turns between an arrow's press and its first repeat.
         const delay = Number(Qt.application.arguments[Qt.application.arguments.length - 1]);
+        Expect.expect("the keyboard's repeat delay is handed this file last, after --", delay > 0,
+            JSON.stringify(Qt.application.arguments));
         Expect.same("the quiet outlasts the wait before a held key repeats",
             [delay > 0, WrapAhead.QUIET > delay], [true, true]);
 

@@ -9,7 +9,8 @@
   of them among those it says it stopped after where its rows then stay owed; a run for
   Agents shown, or for home with its rows seen there, gives no turn to a key; the key a turn
   gives way to is one heard within the quiet, which outlasts the wait before a held key
-  repeats, and none from before a case held the quiet open; a list after one that more
+  repeats, and none from before a case held the quiet open, a quiet saying its length and
+  whether it counts any key or those since; a list after one that more
   than fills a frame isn't worked out; a run asked again mid-run asks no second frame; one whose
   launcher shut or left home between frames wraps nothing more and says the rest was left; one
   a row threw in, or whose frame ran at once, leaves the next ask a run of its own; one whose

@@ -107,6 +107,15 @@ function justHeard(now, heard, quiet, from) {
     return heard >= from && now - heard < quiet;
 }
 
+// How a quiet of `quiet` milliseconds counting keys from `from` is said to
+// who asks the shell to hold it open: of any key where it counts from no
+// reading, as the shell's own does, and of keys since where it counts
+// from one. A case reads both halves, so a shell whose own quiet counted
+// from a reading no key reaches, and so gave way to none, fails it.
+function quietOf(quiet, from) {
+    return `${quiet} ms of ${from === -Infinity ? "any key" : "keys since"}`;
+}
+
 // What a turn of `run` still wraps, asked as it begins: the tree's rows
 // and the closed orchestrators' while Agents is shown or home is, and the
 // top level's (`home`) only at home, where typing finds them; null once

@@ -12,8 +12,8 @@
   drawn, each share in a frame of its own or on the fallback's timer by what the shell says,
   the run asked as a kept opening's whose frame is drawn already, and the word typed after
   them making no row; and an opening at home says its wrapping ended though it owed no row;
-  and with the quiet after a key held open, from the shell's own that it began with and is
-  set back to, an opening with no key heard since wraps a
+  and with the quiet after a key held open, from the shell's own of any key that it began
+  with and is set back to, an opening with no key heard since wraps a
   session come while shut and gives no turn away, where one after an arrow the launcher
   timed, shut by no key, says it gave a turn to a key, makes no row of another come while
   shut, and only once the quiet is set back wraps all it owed and ends, saying it gave turns
