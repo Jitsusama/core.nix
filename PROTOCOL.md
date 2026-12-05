@@ -320,7 +320,8 @@ The lines are:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands", "patches", "takes", "hyphae"}}`,
+   "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
+   "ways"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -358,7 +359,10 @@ The lines are:
    is asked none. `hyphae` says it answers a quest asked of its node
    (`Hypha`, below), or refuses it saying why; an end older than it
    would skip the frame, as one it can't read, and its asker would
-   wait on an answer that never comes, so it is never sent one.
+   wait on an answer that never comes, so it is never sent one. `ways`
+   says it says the ways its machine holds to the other end's and
+   keeps those it is said (`Ways`, below); an end older than it would
+   skip the frame, so it is sent none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1232,6 +1236,53 @@ The lines are:
     takes it as bounded. The ask needs no file to be there, so it
     goes ahead of the shares this end has yet to send, as a steer
     does.
+23. `{"Ways": {"ways": [{"way", "at"}]}}`: the ways the sending end's
+    machine holds, as its node keeps them (Discovery, below): each
+    `way` the one line of a machine's way and `at` when that machine
+    said it, the sender's own first. An end sends it only to one
+    saying `ways`, and only where one of the two machines made the
+    other, or both declare themselves workers, as two rooms that link
+    each other do; one heard over any other link is let go, which the
+    log says once a link. An end made the other's machine where its
+    own way in releases it, and the other's made this one where it is
+    the machine `made-by` keeps (A Shared Quest), the first that said
+    so and no other; a machine whose node shares nothing keeps no such
+    record, and takes none for its maker. Any end can say that word,
+    and a machine nobody made keeps the first that does, so a maker's
+    ways cross only where the machine it made declares itself a
+    worker, as every machine made does: a frame heard while that
+    machine's node has yet to say what it declares waits for its
+    word, the latest 256 ways said, which the log says as the first
+    waits, and is let go where it declares none. Nor does it cross a
+    link the other machine dialled by a key pinned to no
+    machine, where the far end is whichever machine its hello says.
+    An end looks each second whether the folder of ways changed, and
+    every hour whether or not it did, and says each way it holds that
+    it hasn't said over this link, or that its machine said an hour or
+    more after what was said; never one naming the other end's
+    machine, nor one it heard from it. It is answered by nothing, and
+    goes ahead of the shares this end has yet to send.
+
+    The end that hears one keeps each way by these rules, in the
+    order said, the first 256 of a frame. A way naming this machine
+    is let go: its own is the one its node is told. A way naming the
+    other end's machine is that machine's own word: it replaces what
+    is held for it, and is kept as heard from it now. Any other is one
+    passed on, kept only from the machine that made this one, or from
+    a machine whose own way is held as its own word, which is why it
+    says that first; and then only where none is held for that name,
+    as heard from the end that said it, at the time its own machine
+    said it. Where the same way is held, its time moves to the later
+    of the two; where another is held, the one said is refused,
+    whoever said it, so only a machine's own word over its own link
+    changes the way kept for its name. A way said from more than an
+    hour ahead is refused, one a day old is let go unsaid, and one
+    more than the 256 a node holds is refused. Each refusal is said
+    in the log once a link, the first 64 of them. A machine whose own
+    way is held is so taken at its word for a machine none is held
+    for: whatever lets keys in by these ways lets in the key it said,
+    under the name it said, so a way is as true as the machines that
+    pass it on.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -2007,8 +2058,20 @@ Three seams shape a link:
   they were heard from changed, so a time there may be older than the
   one kept. The node dials none of them and lets none in: what keeps
   the machine's links and its let-in keys reads the file and judges
-  each way itself. No link says a way yet, so `ways/` holds only what
-  the node's own account put there.
+  each way itself. The node keeps its own way there too, under its
+  own name and written again every ten minutes, and each of its
+  links says the ways held there to the machine it reaches and keeps
+  those that machine says, by the rules of a `Ways` frame, above. So
+  a machine that can't reach the one that made it still hears of a
+  machine made since, from any other that heard of it, and that one
+  hears of it. A new machine's first word is still its maker's,
+  which alone links it as it is made: nothing here has one room make
+  another. What the rules don't hold: a machine that passes ways on
+  can keep one alive whose machine is gone, by saying a later time
+  for it, and can be the first to say a way under a name no machine
+  holds, or one that lapsed, which is then kept as heard from it
+  until it lapses; and the key a way lets in is bound to no address
+  by this, so what reads the file binds it.
 - **Membership** (`link::membership::Membership`): which machines to admit,
   and whether the far end is proven to be the machine it says. Today, a
   realm: any machine of the same realm speaking the same version, never
