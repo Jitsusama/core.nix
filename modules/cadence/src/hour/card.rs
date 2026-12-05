@@ -83,6 +83,10 @@ pub struct Kept {
     /// them, by id, so a move spares a quest one read and no more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
+    /// Where the last hour that judged the heavy runs started here
+    /// stopped counting them, in seconds, so each is counted once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heavy_through: Option<i64>,
     /// Why what the last hour kept couldn't be read, so this hour says
     /// its hold unread, and Asked For keeps each pain with a fix named
     /// rather than drop it on open misses nobody kept. Never kept: the
@@ -318,6 +322,7 @@ pub fn compose(
         notes: kept.notes.clone(),
         core_held: kept.core_held.clone(),
         cell_less: kept.cell_less.clone(),
+        heavy_through: kept.heavy_through,
         unread: None,
         left: false,
     };
@@ -949,8 +954,9 @@ mod tests {
         );
     }
 
-    /// What the hour saw of a hold on core's switches, and of the quests
-    /// no cell ran, goes on to the next through `hour.json`.
+    /// What the hour saw of a hold on core's switches, of the quests no
+    /// cell ran and of where it stopped counting heavy runs goes on to
+    /// the next through `hour.json`.
     #[test]
     fn what_the_hour_saw_of_a_hold_and_of_cell_less_quests_is_kept_for_the_next() {
         let kept = Kept {
@@ -963,31 +969,34 @@ mod tests {
                 },
             )),
             cell_less: vec!["QEST-20261205-AAAAAA".to_owned()],
+            heavy_through: Some(1_796_459_200),
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none());
         assert_eq!(
-            (&next.core_held, &next.cell_less),
-            (&kept.core_held, &kept.cell_less),
-            "the hour forgot what it saw of a hold on core's switches, or of the quests \
-             no cell ran"
+            (&next.core_held, &next.cell_less, next.heavy_through),
+            (&kept.core_held, &kept.cell_less, kept.heavy_through),
+            "the hour forgot what it saw of a hold on core's switches, of the quests no \
+             cell ran, or where it stopped counting heavy runs"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
         assert_eq!(
-            (&read.core_held, &read.cell_less),
-            (&kept.core_held, &kept.cell_less),
-            "hour.json lost what the hour saw of a hold, or of the quests no cell ran"
+            (&read.core_held, &read.cell_less, read.heavy_through),
+            (&kept.core_held, &kept.cell_less, kept.heavy_through),
+            "hour.json lost what the hour saw of a hold, of the quests no cell ran, or \
+             where it stopped counting heavy runs"
         );
         // An hour.json already on the machine still names what the hour
         // once saw of the asks list, which is read past, not refused.
         let on_disk = r#"{"asks":{"most":853,"short_since":1794700000},"cell_less":["Q"]}"#;
         let read: Kept = serde_json::from_str(on_disk).expect("an hour.json as kept");
         assert_eq!(
-            read.cell_less,
-            ["Q"],
-            "an hour.json kept before the asks list left wasn't read"
+            (read.cell_less.as_slice(), read.heavy_through),
+            (["Q".to_owned()].as_slice(), None),
+            "an hour.json kept before the asks list left wasn't read, or one kept before \
+             the hour counted heavy runs gave a stop"
         );
     }
 

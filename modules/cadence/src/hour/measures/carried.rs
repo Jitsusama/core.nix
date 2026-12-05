@@ -19,6 +19,9 @@ use super::{Class, Measure, count};
 /// (WCJQSG, 23 November).
 const OWNER: &str = "1OGSE7";
 
+/// The key the hour shows the busy World cells on this machine under.
+pub const WORLD_HERE: &str = "world-here";
+
 /// One machine's sessions, as the nodes list them.
 #[derive(Default)]
 struct Carried {
@@ -228,7 +231,7 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         format!("{name}: {busy}")
     }));
     Measure {
-        key: "world-here".to_owned(),
+        key: WORLD_HERE.to_owned(),
         class: Class::Apps,
         says: format!(
             "busy World cells on this machine, against {}{unsure}",
