@@ -31,17 +31,23 @@ impl Place {
         })
     }
 
-    /// Whether this place covers a finding under `key` held by `owner`.
-    fn holds(&self, key: Option<&str>, owner: Option<&str>) -> bool {
+    /// Whether this place covers any of `keys`, by a prefix, or any of
+    /// `owners`, by address in either case, as addresses are read
+    /// elsewhere.
+    fn holds(&self, keys: &[String], owners: &[String]) -> bool {
         self.covers.iter().any(|cover| {
-            key.is_some_and(|k| k.starts_with(cover.as_str())) || owner == Some(cover.as_str())
+            keys.iter().any(|k| k.starts_with(cover.as_str()))
+                || owners.iter().any(|o| o.eq_ignore_ascii_case(cover))
         })
     }
 }
 
 /// The lines `late` gives, highest place in `order` first, each placed one
-/// saying its place; one no place covers comes last, as everything else,
-/// and lines of one place keep the order they came in.
+/// opening with its place; one no place covers comes last, as everything
+/// else, and lines of one place keep the order they came in. A line is in
+/// the highest place any of its keys or owners takes, so the hour's red
+/// count goes as high as its highest red line. A finding whose owner left
+/// has none, so it's placed by its key alone.
 #[must_use]
 pub fn ranked(late: Vec<Late>, order: &[Place]) -> Vec<String> {
     let mut placed: Vec<(usize, String)> = late
@@ -50,13 +56,18 @@ pub fn ranked(late: Vec<Late>, order: &[Place]) -> Vec<String> {
             order
                 .iter()
                 .enumerate()
-                .find(|(_, p)| p.holds(line.key.as_deref(), line.owner.as_deref()))
+                .find(|(_, p)| p.holds(&line.keys, &line.owners))
                 .map_or_else(
                     || (order.len(), line.text.clone()),
                     |(i, p)| {
                         (
                             i,
-                            format!("{}, in Joel's order at {}: {}", line.text, i + 1, p.name),
+                            format!(
+                                "Place {} of Joel's order ({}): {}",
+                                i + 1,
+                                p.name,
+                                line.text
+                            ),
                         )
                     },
                 )
@@ -70,10 +81,10 @@ pub fn ranked(late: Vec<Late>, order: &[Place]) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn late(key: Option<&str>, owner: Option<&str>, text: &str) -> Late {
+    fn late(keys: &[&str], owners: &[&str], text: &str) -> Late {
         Late {
-            key: key.map(str::to_owned),
-            owner: owner.map(str::to_owned),
+            keys: keys.iter().map(|k| (*k).to_owned()).collect(),
+            owners: owners.iter().map(|o| (*o).to_owned()).collect(),
             text: text.to_owned(),
         }
     }
@@ -85,6 +96,7 @@ mod tests {
                 Place::parse("typing=switch., LAUNCH1"),
                 Place::parse("no-covers= , "),
                 Place::parse("=switch."),
+                Place::parse(" =switch."),
                 Place::parse("no-equals"),
             ],
             [
@@ -92,6 +104,7 @@ mod tests {
                     name: "typing".to_owned(),
                     covers: vec!["switch.".to_owned(), "LAUNCH1".to_owned()],
                 }),
+                None,
                 None,
                 None,
                 None,
@@ -108,14 +121,44 @@ mod tests {
         ];
         let lines = ranked(
             vec![
-                late(Some("crashes:chrome"), Some("C"), "Not on it: chrome"),
-                late(Some("pain:x"), Some("RECEPT"), "Not on it: receptors"),
-                late(Some("launcher.open.ms"), Some("L"), "Not on it: launcher"),
-                late(None, None, "Not on it: 3 of the hour's red lines"),
+                late(&["crashes:chrome"], &["C"], "Not on it: chrome"),
+                late(&["pain:x"], &["recept"], "Not on it: receptors"),
+                late(&["launcher.open.ms"], &["L"], "Not on it: launcher"),
+                late(&["units"], &[], "Not on it: an owner gone"),
+                late(&["switch.minutes"], &["S"], "Past its outside time: switch"),
+            ],
+            &order,
+        );
+        assert_eq!(
+            lines,
+            [
+                "Place 1 of Joel's order (typing): Not on it: launcher",
+                "Place 1 of Joel's order (typing): Past its outside time: switch",
+                "Place 2 of Joel's order (receptors): Not on it: receptors",
+                "Not on it: chrome",
+                "Not on it: an owner gone",
+            ],
+            "a line wasn't ranked by its place, by key prefix or owner in any case, or the \
+             unplaced weren't last in the order they came"
+        );
+    }
+
+    /// A line two places cover goes to the higher, whichever of its keys
+    /// or owners takes it there, as the hour's red count does with its
+    /// red lines; an owner a hub round took it from still places it.
+    #[test]
+    fn a_line_two_places_cover_takes_the_higher() {
+        let order = [
+            Place::parse("typing=switch.").unwrap_or_default(),
+            Place::parse("receptors=RECEPT,pain:").unwrap_or_default(),
+        ];
+        let lines = ranked(
+            vec![
+                late(&["pain:x"], &["H", "RECEPT"], "Not on it: moved"),
                 late(
-                    Some("switch.minutes"),
-                    Some("S"),
-                    "Past its outside time: switch",
+                    &["units", "switch.minutes"],
+                    &["U"],
+                    "Not on it: 2 of the hour's red lines",
                 ),
             ],
             &order,
@@ -123,14 +166,10 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "Not on it: launcher, in Joel's order at 1: typing",
-                "Past its outside time: switch, in Joel's order at 1: typing",
-                "Not on it: receptors, in Joel's order at 2: receptors",
-                "Not on it: chrome",
-                "Not on it: 3 of the hour's red lines",
+                "Place 1 of Joel's order (typing): Not on it: 2 of the hour's red lines",
+                "Place 2 of Joel's order (receptors): Not on it: moved",
             ],
-            "a line wasn't ranked by its place, by key prefix or owner, or the unplaced \
-             weren't last in the order they came"
+            "a line wasn't placed by the highest place any of its keys or owners takes"
         );
     }
 
@@ -138,8 +177,8 @@ mod tests {
     fn with_no_order_the_lines_stay_as_they_came() {
         let lines = ranked(
             vec![
-                late(Some("b"), None, "Not on it: b"),
-                late(Some("a"), None, "Not on it: a"),
+                late(&["b"], &[], "Not on it: b"),
+                late(&["a"], &[], "Not on it: a"),
             ],
             &[],
         );

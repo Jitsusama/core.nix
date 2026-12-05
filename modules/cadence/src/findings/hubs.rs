@@ -31,12 +31,13 @@ pub struct Put {
     pub fit: String,
 }
 
-/// A line for the orchestrator of a finding no hub took: what it says,
-/// and the key and owner it's of, if one, so Joel's order can rank it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A line for the orchestrator of findings no hub took: what it says,
+/// the keys it's of, and each owner they had, now or before a hub round
+/// moved them, so Joel's order can rank it by any of them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Late {
-    pub key: Option<String>,
-    pub owner: Option<String>,
+    pub keys: Vec<String>,
+    pub owners: Vec<String>,
     pub text: String,
 }
 
@@ -108,6 +109,7 @@ pub fn put_late(
     let mut lines = Vec::new();
     let mut drags: BTreeSet<String> = BTreeSet::new();
     let mut dragged = 0;
+    let mut red = Late::default();
     // One back, its figure in, waits only on its owner's word of the fix,
     // which it was asked for, so it goes to nobody else; nor does one
     // waiting only on the change its owner named going live here, which
@@ -157,20 +159,19 @@ pub fn put_late(
         if entry.red {
             dragged += 1;
             drags.insert(owner_said(entry.owner.as_deref()));
+            red.keys.push(entry.key.clone());
+            red.owners.extend(held_by(entry));
             continue;
         }
         lines.push(said_late(entry));
     }
     if dragged > 0 {
         let with: Vec<String> = drags.into_iter().collect();
-        lines.push(Late {
-            key: None,
-            owner: None,
-            text: format!(
-                "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
-                with.join(", ")
-            ),
-        });
+        red.text = format!(
+            "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
+            with.join(", ")
+        );
+        lines.push(red);
     }
     (put, lines)
 }
@@ -184,8 +185,8 @@ fn said_late(entry: &Entry) -> Late {
         "Not on it"
     };
     Late {
-        key: Some(entry.key.clone()),
-        owner: entry.owner.clone(),
+        keys: vec![entry.key.clone()],
+        owners: held_by(entry),
         text: format!(
             "{said}: {}, open since {}, with {}",
             entry.words,
@@ -193,6 +194,18 @@ fn said_late(entry: &Entry) -> Late {
             owner_said(entry.owner.as_deref())
         ),
     }
+}
+
+/// Who has held `entry`: its owner now, then each a hub round took it
+/// from or gave it to, each once.
+fn held_by(entry: &Entry) -> Vec<String> {
+    let mut held: Vec<String> = Vec::new();
+    for owner in entry.owner.iter().chain(&entry.put_to) {
+        if !held.contains(owner) {
+            held.push(owner.clone());
+        }
+    }
+    held
 }
 
 /// Says each open must in `ledger` past its outside time at `now` that
@@ -642,6 +655,43 @@ mod tests {
              an owner carrying words was said"
         );
         assert!(ledger.iter().all(|e| e.late), "one wasn't marked late");
+    }
+
+    /// Each line carries what Joel's order ranks it by: its finding's key
+    /// and everyone who held it, its owner first, a hub round's holders
+    /// after, each once; the red count carries every red line's.
+    #[test]
+    fn each_line_for_the_orchestrator_carries_its_keys_and_holders() {
+        let mut ledger = ledger("crashes:chrome");
+        ledger[0].put_to = vec!["OLD".into(), "A".into(), "HUB1".into()];
+        for (key, owner) in [("hour:a", "B"), ("hour:b", "C")] {
+            let mut drag = self::ledger(key).remove(0);
+            drag.kind = Some("drag".into());
+            drag.red = true;
+            drag.owner = Some(owner.into());
+            ledger.push(drag);
+        }
+        ledger[2].put_to = vec!["PREV".into()];
+        let (_, lines) =
+            super::put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 2 * DAY + 1);
+        let carried: Vec<(Vec<&str>, Vec<&str>)> = lines
+            .iter()
+            .map(|l| {
+                (
+                    l.keys.iter().map(String::as_str).collect(),
+                    l.owners.iter().map(String::as_str).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            carried,
+            [
+                (vec!["crashes:chrome"], vec!["A", "OLD", "HUB1"]),
+                (vec!["hour:a", "hour:b"], vec!["B", "C", "PREV"]),
+            ],
+            "a line lost a key or a holder, named one twice, or the red count lost one \
+             of its lines'"
+        );
     }
 
     /// The holder a finding was put to is on it while their session

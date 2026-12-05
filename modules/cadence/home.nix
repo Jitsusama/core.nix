@@ -252,11 +252,13 @@ in
         lib.types.submodule {
           options = {
             name = lib.mkOption {
-              type = lib.types.strMatching "[^=\n]+";
+              # Never blank, which the day passes over, nor holding `%`
+              # or `$`, which systemd reads in a unit's command line.
+              type = lib.types.strMatching "[^=%$\n]*[^=%$\n ][^=%$\n]*";
               description = "What the place is, as the orchestrator reads it.";
             };
             covers = lib.mkOption {
-              type = lib.types.nonEmptyListOf (lib.types.strMatching "[^,\n]+");
+              type = lib.types.nonEmptyListOf (lib.types.strMatching "[^,%$\n]*[^,%$\n ][^,%$\n]*");
               description = "Each a prefix of a finding's key or an owner's address.";
             };
           };
