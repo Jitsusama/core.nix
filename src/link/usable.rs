@@ -331,4 +331,48 @@ mod tests {
 
         assert!(!lives.use_for(&json!({"to": ["@SAK9FZ"]}), |_: &str| None));
     }
+
+    // The owner's note on #819: a worker's socket keeps a group as
+    // the mesh writes it, and the link matched one by its letters as
+    // they were said, lower case. The mesh reads `.` and `/` alike
+    // between a group's parts, so a session that listed a group one
+    // way was held to live outside it when a message, or a member
+    // elsewhere, spelled it the other, and heard none of it.
+    #[test]
+    fn a_group_is_matched_as_the_mesh_writes_it_however_it_is_spelled() {
+        let lives = |kestrels: &str, ospreys: &str| {
+            Lives::of(
+                &[
+                    presence("kestrel-1", Some("kestrel"), json!({"groups": [kestrels]})),
+                    presence("osprey-1", Some("osprey"), json!({"groups": [ospreys]})),
+                ],
+                "kestrel",
+                true,
+                NOW,
+            )
+        };
+        let none = |_: &str| None;
+        let to = |group: &str| json!({"to": [group]});
+
+        let dotted = lives("#Repo.Mycelium", "#repo/mycelium");
+        assert!(dotted.use_for(&to("#repo/mycelium"), none), "a member");
+        assert!(dotted.use_for(&to("#REPO.MYCELIUM"), none), "a member");
+        assert!(dotted.use_for(&to("#repo"), none), "one above its group");
+        let slashed = lives("#repo/mycelium", "#repo.mycelium");
+        assert!(slashed.use_for(&to("#Repo.Mycelium"), none), "a member");
+
+        // One only another machine's session lists is still held back,
+        // however either spells it.
+        let elsewhere = lives("#harness", "#Repo.Mycelium");
+        assert!(!elsewhere.use_for(&to("#repo/mycelium"), none));
+        assert!(!elsewhere.use_for(&to("#repo.mycelium"), none));
+
+        // A word the mesh reads no group in is matched by its letters,
+        // lower case, as before; and a letter that only Unicode folds
+        // into another is no spelling of that group.
+        let odd = lives("#Odd Word", "#\u{212a}in");
+        assert!(odd.use_for(&to("#odd word"), none));
+        let kelvin = lives("#\u{212a}in", "#kin");
+        assert!(!kelvin.use_for(&to("#kin"), none), "no member of #kin");
+    }
 }
