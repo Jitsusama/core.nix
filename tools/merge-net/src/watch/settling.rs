@@ -28,9 +28,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{
-    AT_ONCE, Bad, Confirming, Outcome, SEARCHES, SPLITS, World, ask_before_settling, attempt,
+    Bad, Confirming, Outcome, SPLITS, World, ask_before_settling, at_once, attempt,
     attempt_confirming, clear_hold_of, fixed_forward, list_flaky_unless_mended, listed_on_main,
-    lock, pr_of, revert_and_tell, same_drv, search, settle,
+    lock, pr_of, revert_and_tell, same_drv, search, searches, settle,
 };
 use crate::state::{Ran, State, now, short};
 
@@ -198,7 +198,7 @@ struct Queue {
 }
 
 impl Queue {
-    /// The first job waiting that may start: up to `SEARCHES` searches,
+    /// The first job waiting that may start: up to `searches` searches,
     /// `ASKS` asks for searches left without room, one list at a time,
     /// since two lists' PRs change one file, and one held test's run at a
     /// time, since only one test is held.
@@ -208,7 +208,7 @@ impl Queue {
                 Job::Flaky { .. } => self.free(Lane::List),
                 Job::Forward { .. } => self.free(Lane::Forward),
                 Job::Mac { .. } => self.free(Lane::Mac),
-                Job::Search { .. } if self.searching < SEARCHES => Some(Lane::Search),
+                Job::Search { .. } if self.searching < searches() => Some(Lane::Search),
                 Job::Search { test, .. } => (self.asking < ASKS
                     && !self.asked.iter().any(|asked| asked == test))
                 .then_some(Lane::Ask),
@@ -269,7 +269,7 @@ impl<'a> Settler<'a> {
     /// lists, one for held tests' runs and one for a Mac's comparisons, in
     /// `scope`, which ends once `close` lets them finish.
     pub fn start<'scope>(&'scope self, scope: &'scope Scope<'scope, '_>) {
-        for _ in 0..=SEARCHES + ASKS + 2 {
+        for _ in 0..=searches() + ASKS + 2 {
             scope.spawn(|| self.work());
         }
     }
@@ -417,11 +417,12 @@ impl<'a> Settler<'a> {
         Some(self.state.writing(write))
     }
 
-    /// How many merges a search's next step tries: the room `AT_ONCE` names,
+    /// How many merges a search's next step tries: the room `at_once` names,
     /// shared among the searches under way, and never fewer than `SPLITS`.
-    /// A search alone tries twelve merges a step, and leaves a thirteenth.
+    /// With room for twelve, a search alone tries twelve merges a step, and
+    /// leaves a thirteenth.
     fn splits(&self) -> usize {
-        (AT_ONCE / lock(&self.queue).searching.max(1)).max(SPLITS)
+        (at_once() / lock(&self.queue).searching.max(1)).max(SPLITS)
     }
 
     /// Settle `job` beside the rounds, unless one for its test is held.
@@ -840,7 +841,7 @@ mod tests {
     #[test]
     fn a_search_with_no_room_is_asked_once_and_then_waits() {
         let mut queue = Queue {
-            waiting: (0..=SEARCHES)
+            waiting: (0..=searches())
                 .map(|n| Job::Search {
                     base: "s".into(),
                     head: "h".into(),
@@ -849,7 +850,7 @@ mod tests {
                 .collect(),
             ..Queue::default()
         };
-        for _ in 0..SEARCHES {
+        for _ in 0..searches() {
             let lane = queue.next().map(|(_, lane)| lane);
             assert_eq!(lane, Some(Lane::Search), "a search with room didn't start");
         }
@@ -868,7 +869,7 @@ mod tests {
             .map(|(job, lane)| (job.test().to_owned(), lane));
         assert_eq!(
             lane,
-            Some((format!("vm-{SEARCHES}"), Lane::Search)),
+            Some((format!("vm-{}", searches()), Lane::Search)),
             "the search asked didn't search first once a search ended"
         );
     }

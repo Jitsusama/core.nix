@@ -28,7 +28,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use serde_json::{Value, json};
 
@@ -139,8 +139,62 @@ const STALLS: usize = 2;
 /// took 85 minutes at four at once, filling only the first of six VM
 /// builders and sending every run without a wait, while 13 merges landed
 /// behind it untested; at twelve, a round lasts about as long as its
-/// longest test.
+/// longest test. A machine with less room says another count in the
+/// net's environment (`at_once`).
 pub const AT_ONCE: usize = 12;
+
+/// The variable a machine sets in the net's environment to run another
+/// count of VM tests at once than `AT_ONCE`. On 5 December the net shared
+/// a machine with a gate and a train: each run opens connections to the
+/// machine's nix store, which took 64, and twelve runs with their
+/// searches beside them went past it, while the count could only change
+/// with a new build.
+pub const AT_ONCE_SAID: &str = "MERGE_NET_AT_ONCE";
+
+/// The count the net's environment said, once `count_said` has read it.
+static SAID: OnceLock<usize> = OnceLock::new();
+
+/// Read the count the net's environment says, once, as the net starts,
+/// so a count it can't keep stops it there rather than running twelve
+/// where fewer were meant.
+pub fn count_said() -> Result<usize, String> {
+    let said = match std::env::var(AT_ONCE_SAID) {
+        Ok(said) => Some(said),
+        Err(std::env::VarError::NotPresent) => None,
+        Err(std::env::VarError::NotUnicode(said)) => {
+            return Err(format!(
+                "{AT_ONCE_SAID} is {}, which is no count",
+                said.display()
+            ));
+        }
+    };
+    let count = counted(said.as_deref())?;
+    Ok(*SAID.get_or_init(|| count))
+}
+
+/// The count `said` names, or `AT_ONCE` with nothing said. A count under
+/// `SPLITS` is refused, since a search's step tries that many merges at
+/// once whatever the room.
+fn counted(said: Option<&str>) -> Result<usize, String> {
+    let Some(said) = said else {
+        return Ok(AT_ONCE);
+    };
+    match said.trim().parse::<usize>() {
+        Ok(count) if count >= SPLITS => Ok(count),
+        Ok(count) => Err(format!(
+            "{AT_ONCE_SAID} is {count}, under the {SPLITS} merges one step of a search tries at once"
+        )),
+        Err(error) => Err(format!(
+            "{AT_ONCE_SAID} is {said:?}, which is no count: {error}"
+        )),
+    }
+}
+
+/// How many VM tests run at once: what the net's environment said as it
+/// started, or `AT_ONCE`.
+pub fn at_once() -> usize {
+    SAID.get().copied().unwrap_or(AT_ONCE)
+}
 
 /// How many merges a bisect tries at once, spread evenly over what's left,
 /// so each step leaves a quarter of it rather than a half. A step waits on
@@ -148,16 +202,25 @@ pub const AT_ONCE: usize = 12;
 /// hundred merges took seven steps of up to two VM runs each, hours in
 /// which main stayed broken; by quarters it takes four. Its runs go as
 /// bulk, so they take no room another session's run is waiting for. It is
-/// the least a step tries: a search alone takes the room `AT_ONCE` names,
+/// the least a step tries: a search alone takes the room `at_once` names,
 /// shared with the others under way (`Settler::splits`).
 const SPLITS: usize = 3;
 
 /// How many failed tests' searches run side by side, each trying at least
-/// `SPLITS` merges a step, so together they fill the room `AT_ONCE` names.
+/// `SPLITS` merges a step, so together they fill the room `at_once` names.
 /// On 9 November a round's failures were searched one after another, about
 /// an hour each, and the round at 7b2252da was three hours old with four
 /// still to search.
-const SEARCHES: usize = AT_ONCE / SPLITS;
+fn searches() -> usize {
+    searches_in(at_once())
+}
+
+/// How many searches run side by side where `room` VM tests may run at
+/// once: as many as get `SPLITS` merges a step each, and one at least.
+const fn searches_in(room: usize) -> usize {
+    let searches = room / SPLITS;
+    if searches == 0 { 1 } else { searches }
+}
 
 /// What changed-checks named between two heads.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -682,7 +745,7 @@ fn attempt_together(world: &dyn World, state: &State, commit: &str, check: &str)
     attempt_in_turn(world, state, commit, check, Confirming::AtOnce)
 }
 
-/// Run each check at `commit`, `AT_ONCE` at a time and longest first, and
+/// Run each check at `commit`, `at_once` at a time and longest first, and
 /// give each outcome in the order asked. `then` hears each outcome the moment its check
 /// ends, on the thread that ran it, while the others still run.
 pub fn attempt_all(
@@ -696,7 +759,7 @@ pub fn attempt_all(
     let order = longest_first(checks, &state.lasted());
     let outcomes = Mutex::new(vec![Outcome::Unsent; checks.len()]);
     std::thread::scope(|scope| {
-        for _ in 0..AT_ONCE.min(checks.len()) {
+        for _ in 0..at_once().min(checks.len()) {
             scope.spawn(|| {
                 loop {
                     let nth = {
@@ -3799,6 +3862,29 @@ mod tests {
     }
 
     #[test]
+    fn the_net_runs_the_count_its_environment_says() {
+        assert_eq!(counted(None), Ok(AT_ONCE), "with nothing said");
+        assert_eq!(counted(Some("6")), Ok(6), "a count said wasn't taken");
+        assert_eq!(counted(Some(" 24\n")), Ok(24), "space round a count");
+        assert_eq!(counted(Some("3")), Ok(SPLITS), "a search's own step");
+        for wrong in ["", "0", "2", "-1", "six", "6.5"] {
+            let refused = counted(Some(wrong)).expect_err("a count the net can't keep was taken");
+            assert!(
+                refused.contains(AT_ONCE_SAID),
+                "the refusal of {wrong:?} doesn't name what to set: {refused}"
+            );
+        }
+        // Each search still gets a step's merges, and one always runs.
+        for (room, searches) in [(12, 4), (6, 2), (5, 1), (3, 1), (24, 8)] {
+            assert_eq!(
+                searches_in(room),
+                searches,
+                "searches side by side with room for {room}"
+            );
+        }
+    }
+
+    #[test]
     fn a_round_starts_its_longest_tests_first() {
         // On 14 November the round from 05:18 started vm-guide-installs,
         // 26 minutes long, 46 minutes in, by its name, and ended with it.
@@ -3822,7 +3908,7 @@ mod tests {
         };
         round(&world, &state, "s").unwrap();
         let built = world.built();
-        let first: Vec<&str> = built[..AT_ONCE]
+        let first: Vec<&str> = built[..at_once()]
             .iter()
             .map(|(_, test)| test.as_str())
             .collect();
