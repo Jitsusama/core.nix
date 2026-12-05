@@ -14063,7 +14063,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
-        Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),
+        Ok(Request::Sensed { cell, after, .. }) => shared.sensed(cell, after).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
         Ok(Request::Send(draft)) if draft.from.contains('@') => Answer::Err(

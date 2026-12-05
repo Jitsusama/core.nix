@@ -696,3 +696,4 @@ fn holds(standing: &[store::Presence], machine: &str, session: &str, cell: &str)
 mod rest;
 #[cfg(test)]
 mod tests;
+mod wait;

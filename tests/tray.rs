@@ -283,3 +283,25 @@ fn an_asker_that_isnt_the_cell_ends_77_and_one_no_node_can_answer_ends_69() {
         "and no cell named is asked wrongly"
     );
 }
+
+#[test]
+fn a_cell_that_waits_asks_once_and_prints_nothing_where_nothing_moved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, asks) = node_answering(dir.path(), vec![json!({"Ok": {"Sensed": []}})]);
+    let words = ["--cell", "AAAAAA", "--after", "12", "--wait", "30"];
+    let told = sensed(dir.path(), &socket, &words);
+    assert_eq!(
+        next(&asks),
+        json!({"Sensed": {"cell": "AAAAAA", "after": 12, "wait": 30}}),
+        "the wait is the node's to keep, so it is asked once"
+    );
+    assert!(
+        told.stdout.is_empty(),
+        "nothing moved, so nothing is printed"
+    );
+    assert!(
+        told.status.success(),
+        "{}",
+        String::from_utf8_lossy(&told.stderr)
+    );
+}

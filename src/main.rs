@@ -1841,6 +1841,7 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
     let request = Request::Sensed {
         cell: asked.cell,
         after: asked.after,
+        wait: None,
     };
     match client.ask(&request)? {
         Ok(Response::Sensed(records)) => {

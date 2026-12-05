@@ -2002,6 +2002,122 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_cell_that_waits_is_answered_once_a_record_of_its_own_moves() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let (one, other) = ((58, 500), (62, 900));
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_pi(dir.path(), other, "bbbbbb", "HOME=/home/jsama\0");
+        let (mine, theirs) = (format!("{TERN}/12"), format!("{TERN}/13"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        store.start_here("bbbbbb", presence("BBBBBB", Some(other), &[&theirs]), true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("the cell reads its senses: {read:?}");
+        };
+        let after = records[0]["seq"].as_u64().expect("a count");
+        let says = |unit: &str, at: i64| {
+            let line = json!({"unit": unit, "fields": {"draft": "no"}});
+            let found = shared.sensing.tray.found("changes", &[line], at);
+            assert_eq!(found.map(|found| found.moved), Ok(1));
+        };
+        let waiting = {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), after, 30).await })
+        };
+        // Another cell's record moves, which wakes the wait and tells it
+        // nothing: it is still waiting once the node's thread comes back.
+        says(&theirs, 2_000);
+        for _ in 0..64 {
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            !waiting.is_finished(),
+            "a wait isn't answered by another cell's record moving"
+        );
+        says(&mine, 3_000);
+        let within = Duration::from_secs(20);
+        let answered = tokio::time::timeout(within, waiting).await;
+        let Ok(Ok(Ok(Response::Sensed(moved)))) = answered else {
+            panic!("the wait is answered as its own record moves: {answered:?}");
+        };
+        assert_eq!(moved.len(), 1);
+        assert_eq!(moved[0]["told"][0]["unit"], json!(mine));
+        let after = moved[0]["seq"].as_u64().expect("a count");
+        let began = tokio::time::Instant::now();
+        assert_eq!(
+            shared.sensed_within("AAAAAA".to_owned(), after, 1).await,
+            Ok(Response::Sensed(Vec::new())),
+            "a wait nothing ends is answered with none"
+        );
+        assert!(
+            began.elapsed() >= Duration::from_millis(900),
+            "once the time it asked for has passed"
+        );
+        let unheld = shared.sensed_within("BBBBBB".to_owned(), 0, 30).await;
+        assert!(
+            matches!(unheld, Ok(Response::Unheld(_))),
+            "an asker that isn't the cell is told so at once: {unheld:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_waits_by_a_few_asks_at_once_and_a_wait_left_is_counted_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let mine = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        // It has read all there is, so each of its asks waits.
+        let read = shared.sensing.tray.seq();
+        let wait = || {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), read, 30).await })
+        };
+        let waits: Vec<_> = (0..4).map(|_| wait()).collect();
+        // Each proves who asks on a thread of its own before it waits;
+        // one more is refused only once all four do.
+        let within = tokio::time::Instant::now() + Duration::from_secs(10);
+        let refused = loop {
+            let more = tokio::time::timeout(Duration::from_millis(50), wait()).await;
+            if let Ok(Ok(Err(why))) = more {
+                break why;
+            }
+            assert!(
+                tokio::time::Instant::now() < within,
+                "a fifth ask is refused"
+            );
+        };
+        assert!(refused.contains("wait already"), "{refused}");
+        for waiting in &waits {
+            waiting.abort();
+        }
+        let within = tokio::time::Instant::now() + Duration::from_secs(20);
+        while shared
+            .sensed_within("AAAAAA".to_owned(), read, 0)
+            .await
+            .is_err()
+        {
+            assert!(
+                tokio::time::Instant::now() < within,
+                "a wait whose asker left is counted no longer"
+            );
+            tokio::task::yield_now().await;
+        }
+    }
+
+    #[tokio::test]
     async fn a_node_judges_each_cell_by_the_look_at_its_own_presences_process() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = sensing_node(dir.path());

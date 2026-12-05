@@ -309,13 +309,18 @@ pub enum Request {
     },
     /// What the cell at `cell` is told of what it senses: each of its
     /// senses' records that moved after the count `after`. Answered
-    /// only to the session that is that cell.
+    /// only to the session that is that cell. With `wait`, answered
+    /// once one has moved, or with none after that many seconds; an
+    /// asker that hangs up leaves the wait.
     Sensed {
         /// The cell's address.
         cell: String,
         /// The count the asker has read up to, or none for all.
         #[serde(default)]
         after: u64,
+        /// How long to wait for a record to move, in seconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wait: Option<u32>,
     },
     /// The whole state, then each change, for as long as the client stays.
     Watch {
