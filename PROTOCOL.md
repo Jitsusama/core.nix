@@ -7124,10 +7124,43 @@ the node's own socket's alone: the worker socket doesn't list it, so no
 agent in a fence and no room lane reads what the machine's cells want.
 Each sense taken, lowered or refused is said once in the node's log
 with its cell's address and its id. The address is the cell's own
-word, so it is said escaped and cut to 16 bytes. One cell's senses add
-at most 96 such lines to the log in a minute: a change that would say
-more isn't taken, its going among them, and stands as it was until the
-minute turns, which is said once, so nothing is taken that isn't said.
+word, so it is said escaped and cut to 16 bytes.
+
+What senses say is bounded. One cell's add at most 96 such lines to
+the log in any minute, and all cells' together at most 960, however
+many presences are laid. What a cell newly senses or is newly refused
+is taken whole or not at all: where there is no room to say it, it
+isn't taken until there is, so nothing is taken that isn't said, and
+the node gathers again each second while any waits, though no presence
+moves. That is said once a minute: of the cell where its own bound is
+what lacks, and otherwise of the machine, naming no cell and saying how
+many senses of how many cells wait. A lowering is never held, since it
+may be the fence's doing and not the cell's: it is made at once, its
+going among them, and where there is no room to say each sense lowered,
+one line a gathering says how many went and of how many cells, so the
+log then names neither the cell nor the sense. With those lines and the
+ones saying what waits, senses add at most about 1,050 lines to the log
+in any minute.
+
+Room under the machine's bound goes to the cell that has waited
+longest, whatever its session is named, and to none after it until it
+is taken. So a cell waits for no more than a turn of each cell that
+waited before it, and small changes never pass a large one. A cell
+that changes the terms of a sense it holds lowers it at once and waits
+for room as any other, its unit out of the cover meanwhile. A node
+that starts takes what stands as new, by the same bounds: a machine
+whose cells stand more than 960 senses and refusals takes the rest a
+minute on.
+
+A cell's bound is counted by the session its presence names, by the
+first 128 bytes of a longer name, and that is the presence's own word.
+So it holds between cells that each write their own presence and no
+further. The bound across all cells is the one that holds whoever
+writes: a writer that spends it makes other cells' new senses wait
+their turn, and never their lowering. The minute is counted on the
+machine's clock, and a line said after now, as one is once the clock is
+set back, is counted as said now, so the bounds hold across the step
+and nothing waits longer than a minute for it.
 
 A receptor asks the cover of its source with `mycelium receptors wants
 SOURCE`, which asks the node's own socket for the kind and prints the

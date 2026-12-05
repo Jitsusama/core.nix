@@ -38,9 +38,22 @@
 //! fenced or room lane reads what other cells want. Each sense taken,
 //! lowered or refused is said once in the node's log with its asker,
 //! whose address is its own word, so it is said escaped and cut to
-//! [`LONGEST_SAID`] bytes. A cell's senses may add [`MOST_SAID`] lines
-//! to the log in a minute; a change past that isn't taken until the
-//! minute turns, so what is taken is always what was said.
+//! [`LONGEST_SAID`] bytes.
+//!
+//! What senses say is bounded ([`Pace`]): a cell's may add
+//! [`MOST_SAID`] lines to the log in any minute, and all cells'
+//! together [`MOST_SAID_ALL`], however many presences are laid. A
+//! sense newly taken or refused past either isn't taken until there
+//! is room, so what is taken is always what was said. A lowering is
+//! never so held, since it may be the fence's doing: it is made at
+//! once, and where there is no room to say each, one line a gathering
+//! says how many went. A cell's bound is counted by the session its
+//! presence names, its own word, so it holds between cells that write
+//! their own presence and no further; the bound across all cells is
+//! the one that holds whoever writes, and a writer that spends it
+//! makes others' new senses wait their turn, never their lowering:
+//! room under it goes to the cell that has waited longest, whatever
+//! its session is named, and to none after it until it is taken.
 //!
 //! The node reads no source and holds no credential here. It gathers as
 //! the sessions change and at most once a [`GATHERED_EVERY`]. The node
@@ -60,7 +73,7 @@
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -83,13 +96,29 @@ pub(super) const KIND: &str = sense::WANTED;
 /// second, and a sense said shows within this of the node reading it.
 const GATHERED_EVERY: Duration = Duration::from_secs(1);
 
-/// The most lines one cell's senses may add to the node's log within a
-/// [`SAID_WITHIN`]: all a cell may say, taken and lowered, twice over.
+/// The most lines one cell's senses may add to the node's log in any
+/// [`SAID_WITHIN`]: all a cell may say, taken and lowered, three times
+/// over.
 const MOST_SAID: usize = 96;
 
-/// How long the lines of one cell's senses are counted over, in
-/// milliseconds.
+/// The most lines all cells' senses together may add to the node's log
+/// in any [`SAID_WITHIN`]: ten cells' worth, whatever number of cells
+/// say them.
+const MOST_SAID_ALL: usize = 960;
+
+/// How long the lines senses say are counted over, in milliseconds.
 const SAID_WITHIN: i64 = 60_000;
+
+// A cell newly says at most twice the senses it may hold in one
+// gathering (`sense::asked` reads that many), and what it newly says
+// is taken whole or not at all: so its own bound and the machine's
+// must each have room for that, or a cell could never be taken.
+const _: () = assert!(MOST_SAID >= 2 * sense::MOST && MOST_SAID_ALL >= MOST_SAID);
+
+/// The most of a session's name its lines are counted by, in bytes: a
+/// presence names its session in its own words, at any length, and
+/// what is counted of it is kept a minute past the presence.
+const LONGEST_COUNTED: usize = 128;
 
 /// How long what is held stands while gatherings stop, in milliseconds:
 /// past it every sense is lowered, so no cell goes on sensing what a
@@ -98,6 +127,27 @@ const STOOD_AT_MOST: i64 = 60_000;
 
 /// The most said of why a gathering stopped, in bytes once escaped.
 const LONGEST_WHY: usize = 200;
+
+/// How much senses may say in the node's log.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Pace {
+    /// The most lines one cell's senses may say within `within`.
+    pub most: usize,
+    /// The most lines all cells' senses may say within `within`.
+    pub all: usize,
+    /// How long lines are counted over, in milliseconds.
+    pub within: i64,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self {
+            most: MOST_SAID,
+            all: MOST_SAID_ALL,
+            within: SAID_WITHIN,
+        }
+    }
+}
 
 /// The most of a cell's address said in a line, in bytes once escaped.
 /// An address the mesh gives is six letters and digits; one longer is
@@ -316,6 +366,8 @@ pub(super) struct Sensing {
     /// The fence each process began in, kept between this gathering's
     /// looks alone (`asker::shown_fences`).
     began: Arc<asker::Began>,
+    /// How much senses may say.
+    pace: Pace,
 }
 
 #[derive(Default)]
@@ -325,24 +377,71 @@ struct Held {
     /// The cover of every sense taken, each unit with when it was first
     /// in it, in milliseconds since the epoch.
     cover: BTreeMap<Unit, i64>,
-    /// How much each session's senses have added to the log of late.
-    paced: BTreeMap<String, Paced>,
+    /// What each session's senses have added to the log of late. No
+    /// more lines are held here than in `all`, which counts each too.
+    paced: BTreeMap<String, Said>,
+    /// What every cell's senses have added to the log of late.
+    all: Said,
+    /// Since when each session standing has waited for room to say
+    /// what it newly senses, in milliseconds since the epoch.
+    waits: BTreeMap<String, i64>,
     /// Whether a cell's change of senses waits to be taken.
     behind: bool,
     /// When gatherings began to stop, where the last one did.
     stopped: Option<i64>,
 }
 
-/// How much one session's senses have added to the node's log.
+/// The lines some senses have added to the node's log within the time
+/// they are counted over.
 #[derive(Default)]
-struct Paced {
-    /// When the lines began to be counted, in milliseconds since the
-    /// epoch.
-    since: i64,
-    /// How many lines since then.
-    said: usize,
-    /// Whether it was said since then that a change isn't taken.
-    told: bool,
+struct Said {
+    /// When each was said, in milliseconds since the epoch.
+    at: VecDeque<i64>,
+    /// When it was last said that no more are taken, if within that
+    /// time.
+    told: Option<i64>,
+}
+
+impl Said {
+    /// Forgets what was said `within` or longer before `now`. What was
+    /// said after `now`, as lines are once a clock is set back, is
+    /// counted as said now: so the bound holds across the step, and
+    /// nothing is held for longer than `within` after it.
+    fn turn(&mut self, now: i64, within: i64) {
+        let counted = |at: i64| now.saturating_sub(at) < within;
+        for at in &mut self.at {
+            *at = (*at).min(now);
+        }
+        self.at.retain(|at| counted(*at));
+        self.told = self
+            .told
+            .map(|told| told.min(now))
+            .filter(|told| counted(*told));
+    }
+
+    /// How many more lines may be said where `most` may.
+    fn room(&self, most: usize) -> usize {
+        most.saturating_sub(self.at.len())
+    }
+
+    /// Counts `lines` said at `now`.
+    fn count(&mut self, now: i64, lines: usize) {
+        self.at.extend(std::iter::repeat_n(now, lines));
+    }
+
+    /// Whether nothing is counted and nothing was told.
+    fn idle(&self) -> bool {
+        self.at.is_empty() && self.told.is_none()
+    }
+}
+
+/// The lines saying what moved of one cell's senses.
+#[derive(Default)]
+struct Moved {
+    /// Each sense no longer taken as it was.
+    lowered: Vec<String>,
+    /// Each sense newly taken, then each newly refused.
+    raised: Vec<String>,
 }
 
 impl Sensing {
@@ -354,6 +453,16 @@ impl Sensing {
             held: Mutex::default(),
             told: watch::Sender::new(0),
             began: Arc::default(),
+            pace: Pace::default(),
+        }
+    }
+
+    /// As [`Self::at`], its senses saying as much as `pace` allows.
+    #[cfg(test)]
+    fn paced(file: Option<PathBuf>, pace: Pace) -> Self {
+        Self {
+            pace,
+            ..Self::at(file)
         }
     }
 
@@ -423,69 +532,121 @@ impl Sensing {
     /// Holds `cells`, each by its session, as what is sensed at `now`
     /// (milliseconds since the epoch), telling the cover's watchers
     /// where it changed; the lines to say of it: each sense lowered and
-    /// each newly taken or refused, with its asker. A cell whose change
-    /// would say more than [`MOST_SAID`] lines within a [`SAID_WITHIN`]
-    /// is held as it was, which is said once, so nothing is taken that
-    /// isn't said; that holds a cell's lowering, and its going, as it
-    /// does a new sense, since either can be said over and over.
+    /// each newly taken or refused, with its asker.
+    ///
+    /// Each line is counted against its cell's bound and against all
+    /// cells' ([`Pace`]), over the time before `now` that they are
+    /// counted in. A lowering is always made, and where there is no
+    /// room to say each sense lowered, one line says how many went at
+    /// this gathering, of how many cells. What a cell newly senses, or
+    /// is newly refused, is taken whole or not at all: where there is
+    /// no room to say it, it isn't taken, and until there is the cell
+    /// holds only what it both sensed and senses. That is said once in
+    /// that time: of the cell where its own bound is what lacks, and
+    /// else of the machine, with how much waits. Room under the
+    /// machine's bound goes to the cell that has waited longest, and to
+    /// none after it until it is taken, so no cell waits for more than
+    /// a turn of each other cell whatever its session is named.
     pub(super) fn keep(&self, mut cells: BTreeMap<String, Cell>, now: i64) -> Vec<String> {
+        let pace = self.pace;
         let mut held = self.lock();
         let Held {
             cells: was,
             cover,
             paced,
+            all,
+            waits,
             behind,
             stopped,
         } = &mut *held;
         *stopped = None;
+        all.turn(now, pace.within);
+        for said in paced.values_mut() {
+            said.turn(now, pace.within);
+        }
         let sessions: BTreeSet<String> = was.keys().chain(cells.keys()).cloned().collect();
         let mut lines = Vec::new();
-        *behind = false;
+        // Every lowering first, since none is held: what it says takes
+        // room ahead of anything newly taken.
+        let (mut unsaid, mut unsaid_of) = (0, 0);
+        let mut raising = Vec::new();
         for session in sessions {
+            let Moved { lowered, raised } = moved(was.get(&session), cells.get(&session));
+            if !lowered.is_empty() {
+                let said = paced.entry(counted_by(&session).to_owned()).or_default();
+                if lowered.len() <= said.room(pace.most).min(all.room(pace.all)) {
+                    said.count(now, lowered.len());
+                    all.count(now, lowered.len());
+                    lines.extend(lowered);
+                } else {
+                    unsaid += lowered.len();
+                    unsaid_of += 1;
+                }
+            }
+            if !raised.is_empty() {
+                // A wait dated after now, as after a clock is set back,
+                // began now.
+                let since = waits.get(&session).map_or(now, |since| (*since).min(now));
+                raising.push((since, session, raised));
+            }
+        }
+        if unsaid > 0 {
+            lines.push(format!(
+                "mycelium: {} of {} lowered with no line each, since senses have said all they \
+                 may in a minute",
+                counted(unsaid, "sense"),
+                counted(unsaid_of, "cell")
+            ));
+        }
+        // Then what is newly said, longest waiting first.
+        raising.sort();
+        waits.clear();
+        let (mut waiting, mut waiting_of) = (0, 0);
+        for (since, session, raised) in raising {
             let (before, after) = (was.get(&session), cells.get(&session));
-            let said = moved(before, after);
-            if said.is_empty() {
+            let said = paced.entry(counted_by(&session).to_owned()).or_default();
+            let own = said.room(pace.most);
+            // Once a cell waits on the machine's room, none after it
+            // takes any: or small changes would pass a large one for
+            // as long as they kept coming.
+            if raised.len() <= own && waiting == 0 && raised.len() <= all.room(pace.all) {
+                said.count(now, raised.len());
+                all.count(now, raised.len());
+                lines.extend(raised);
                 continue;
             }
-            let pace = paced.entry(session.clone()).or_default();
-            if now.saturating_sub(pace.since) >= SAID_WITHIN {
-                *pace = Paced {
-                    since: now,
-                    ..Paced::default()
-                };
-            }
-            if pace.said + said.len() > MOST_SAID {
-                *behind = true;
-                if !pace.told {
-                    pace.told = true;
+            if raised.len() > own {
+                if said.told.is_none() {
+                    said.told = Some(now);
                     let who = after.or(before).map_or("", |cell| &cell.address[..]);
                     lines.push(format!(
-                        "mycelium: the senses of {} change too often to take, so they stand \
-                         as they were for a minute",
+                        "mycelium: the senses of {} have said all a cell's may in a minute, \
+                         so no more of them are taken until there is room",
                         named(who)
                     ));
                 }
-                match before {
-                    Some(before) => cells.insert(session, before.clone()),
-                    None => cells.remove(&session),
-                };
-                continue;
+            } else {
+                waiting += raised.len();
+                waiting_of += 1;
             }
-            pace.said += said.len();
-            lines.extend(said);
+            match stood(before, after) {
+                Some(stands) => cells.insert(session.clone(), stands),
+                None => cells.remove(&session),
+            };
+            waits.insert(session, since);
         }
-        paced.retain(|_, pace| now.saturating_sub(pace.since) < SAID_WITHIN);
-        let units: Vec<&Unit> = cells
-            .values()
-            .flat_map(|cell| cell.taken.iter().map(|wanted| wanted.sense.unit()))
-            .collect();
-        let covered: BTreeMap<Unit, i64> = sense::cover(units)
-            .into_iter()
-            .map(|unit| {
-                let since = cover.get(&unit).copied().unwrap_or(now);
-                (unit, since)
-            })
-            .collect();
+        *behind = !waits.is_empty();
+        if waiting > 0 && all.told.is_none() {
+            all.told = Some(now);
+            lines.push(format!(
+                "mycelium: the senses of this machine's cells have said all they may in a \
+                 minute, so {} of {} wait until there is room",
+                counted(waiting, "sense"),
+                counted(waiting_of, "cell")
+            ));
+        }
+        paced.retain(|_, said| !said.idle());
+        let covered = covering(&cells, cover, now);
         let changed = covered != *cover;
         *cover = covered;
         *was = cells;
@@ -538,19 +699,71 @@ fn cut(word: &str, most: usize) -> String {
     said
 }
 
+/// The cover of every sense `cells` hold taken, each unit with when it
+/// was first in it: as `cover` held it, or `now`.
+fn covering(
+    cells: &BTreeMap<String, Cell>,
+    cover: &BTreeMap<Unit, i64>,
+    now: i64,
+) -> BTreeMap<Unit, i64> {
+    let units: Vec<&Unit> = cells
+        .values()
+        .flat_map(|cell| cell.taken.iter().map(|wanted| wanted.sense.unit()))
+        .collect();
+    sense::cover(units)
+        .into_iter()
+        .map(|unit| {
+            let since = cover.get(&unit).copied().unwrap_or(now);
+            (unit, since)
+        })
+        .collect()
+}
+
+/// What the lines of `session` are counted by: its name, or the first
+/// [`LONGEST_COUNTED`] bytes of one longer, so sessions named alike
+/// that far are counted as one.
+fn counted_by(session: &str) -> &str {
+    let mut end = session.len().min(LONGEST_COUNTED);
+    while !session.is_char_boundary(end) {
+        end -= 1;
+    }
+    &session[..end]
+}
+
+/// `count` of the thing `of` names, as a line says it: `1 sense`, `3
+/// senses`.
+fn counted(count: usize, of: &str) -> String {
+    let more = if count == 1 { "" } else { "s" };
+    format!("{count} {of}{more}")
+}
+
+/// What a cell holds while senses it newly says wait to be taken: what
+/// it sensed `before` and senses `after`, taken and refused, under the
+/// address it has now. None where that is nothing.
+fn stood(before: Option<&Cell>, after: Option<&Cell>) -> Option<Cell> {
+    let (before, after) = before.zip(after)?;
+    let mut stands = before.clone();
+    stands.address.clone_from(&after.address);
+    stands.taken.retain(|wanted| after.taken.contains(wanted));
+    stands
+        .refused
+        .retain(|refused| after.refused.contains(refused));
+    (!stands.taken.is_empty() || !stands.refused.is_empty()).then_some(stands)
+}
+
 /// The lines saying what moved of one cell's senses from `before` to
 /// `after`, either none where its session wasn't or isn't sensing: each
 /// sense no longer taken as it was, each newly taken, and each newly
 /// refused, with its cell's address and its want's id. A sense said
 /// anew under an id is one lowered and one taken.
-fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
+fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Moved {
     let none = Cell::default();
     let who = named(&after.or(before).unwrap_or(&none).address);
     let (before, after) = (before.unwrap_or(&none), after.unwrap_or(&none));
-    let mut lines = Vec::new();
+    let mut lines = Moved::default();
     for wanted in &before.taken {
         if !after.taken.contains(wanted) {
-            lines.push(format!(
+            lines.lowered.push(format!(
                 "mycelium: {who} no longer senses {} ({})",
                 wanted.sense.unit(),
                 escaped(&wanted.id)
@@ -559,7 +772,7 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
     }
     for wanted in &after.taken {
         if !before.taken.contains(wanted) {
-            lines.push(format!(
+            lines.raised.push(format!(
                 "mycelium: {who} senses {} ({})",
                 wanted.sense.unit(),
                 escaped(&wanted.id)
@@ -568,7 +781,7 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
     }
     for refused in &after.refused {
         if !before.refused.contains(refused) {
-            lines.push(format!(
+            lines.raised.push(format!(
                 "mycelium: a sense of {who} ({}) isn't taken: {}",
                 escaped(&refused.id),
                 escaped(&refused.why)
@@ -1172,51 +1385,433 @@ mod tests {
         );
     }
 
+    /// One cell, of the session `session`, sensing each of `said`
+    /// unfenced.
+    fn one(session: &str, said: &[String]) -> BTreeMap<String, Cell> {
+        let said: Vec<&str> = said.iter().map(|said| &said[..]).collect();
+        let address = session.to_ascii_uppercase();
+        BTreeMap::from([(session.to_owned(), taken(&address, &said, Kind::None))])
+    }
+
+    /// The units held in the cover, as their records' keys.
+    fn covered(sensing: &Sensing) -> Vec<String> {
+        sensing.records().into_keys().collect()
+    }
+
+    const NO_MORE: &str = "mycelium: the senses of AAAAAA have said all a cell's may in a \
+                           minute, so no more of them are taken until there is room";
+
+    /// The one line said where the machine's bound is what lacks, of
+    /// `what` waiting.
+    fn machine_waits(what: &str) -> String {
+        format!(
+            "mycelium: the senses of this machine's cells have said all they may in a \
+             minute, so {what} wait until there is room"
+        )
+    }
+
+    /// The one line said of `what` lowered where there was no room to
+    /// say each.
+    fn lowered_unsaid(what: &str) -> String {
+        format!(
+            "mycelium: {what} lowered with no line each, since senses have said all they may \
+             in a minute"
+        )
+    }
+
     #[test]
-    fn a_cell_changing_its_senses_too_often_is_held_as_it_was() {
+    fn a_cell_says_its_bound_in_any_minute_and_no_sense_more() {
         let sensing = Sensing::at(None);
-        let cells = |change: usize| {
-            let said = format!("{TERN}/{change}");
-            BTreeMap::from([("aaaaaa".to_owned(), taken("AAAAAA", &[&said], Kind::None))])
-        };
-        let held = "mycelium: the senses of AAAAAA change too often to take, so they stand as \
-                    they were for a minute";
+        let change = |at: i64| one("aaaaaa", &[format!("{TERN}/{at}")]);
         let began = 1_000_000;
-        let (mut said, mut changes) = (0, 0);
-        let stood = loop {
-            let lines = sensing.keep(cells(changes), began);
-            if lines == [held] {
-                break changes - 1;
-            }
-            said += lines.len();
-            changes += 1;
-            assert!(
-                changes < 1_000,
-                "a cell is held before it says a thousand changes"
-            );
-        };
-        assert!(
-            (90..=96).contains(&said),
-            "a cell's senses say at most 96 lines in a minute, and {said} were said"
-        );
+        // A change a second: a sense taken, then each second one lowered
+        // and one taken, 95 lines by the 48th second.
+        let mut said = Vec::new();
+        for second in 0..48 {
+            let lines = sensing.keep(change(second), began + second * 1_000);
+            said.extend(lines.iter().map(|_| second));
+            assert!(!sensing.behind(), "nothing waits while there is room");
+        }
+        assert_eq!(said.len(), 95, "each change said in full: {said:?}");
         assert_eq!(
-            sensing.records().keys().collect::<Vec<_>>(),
-            [&format!("wanted:{TERN}/{stood}")],
-            "what it sensed before the change that wasn't taken still stands"
-        );
-        assert_eq!(
-            sensing.keep(cells(changes + 1), began + 59_999),
-            [""; 0],
-            "that it is held is said once, and nothing more within the minute"
-        );
-        assert_eq!(
-            sensing.keep(cells(changes + 1), began + 60_000),
+            sensing.keep(change(48), began + 48_000),
             [
-                format!("mycelium: AAAAAA no longer senses {TERN}/{stood} (sense@0)"),
-                format!("mycelium: AAAAAA senses {TERN}/{} (sense@0)", changes + 1),
+                format!("mycelium: AAAAAA no longer senses {TERN}/47 (sense@0)"),
+                NO_MORE.to_owned(),
             ],
-            "and its change is taken once the minute turns"
+            "the 96th line is said, and the sense that would be the 97th isn't taken"
         );
+        assert_eq!(covered(&sensing), [""; 0], "so the cell holds neither");
+        assert!(sensing.behind(), "and its change waits to be taken");
+        assert_eq!(
+            sensing.keep(change(48), began + 59_999),
+            [""; 0],
+            "which is said once, and nothing more while no line leaves the minute"
+        );
+        assert_eq!(
+            sensing.keep(change(48), began + 60_000),
+            [format!("mycelium: AAAAAA senses {TERN}/48 (sense@0)")],
+            "the first line a minute old, there is room for one"
+        );
+        assert!(!sensing.behind(), "after which nothing waits");
+        assert_eq!(
+            sensing.keep(change(49), began + 60_001),
+            [lowered_unsaid("1 sense of 1 cell")],
+            "and no more: the minute is any minute, not one that starts over at its turn"
+        );
+        // Another cell's senses are its own to say.
+        assert_eq!(
+            sensing.keep(
+                [change(49), one("bbbbbb", &[SKIFF.to_owned()])]
+                    .into_iter()
+                    .flatten()
+                    .collect(),
+                began + 60_002
+            ),
+            [format!("mycelium: BBBBBB senses {SKIFF} (sense@0)")],
+            "a cell's bound is its own, so another's sense is taken while it waits"
+        );
+    }
+
+    #[test]
+    fn a_cell_past_its_bound_is_still_lowered_at_once() {
+        let pace = Pace {
+            most: 3,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let (twelve, thirteen) = (format!("{TERN}/12"), format!("{TERN}/13"));
+        let both = [twelve.clone(), format!("{SKIFF}/3"), thirteen.clone()];
+        assert_eq!(sensing.keep(one("aaaaaa", &both), 1).len(), 3);
+        // Its fence rises, which shuts skiff to it, and it says a sense
+        // more: the first is the node's doing and the second its own.
+        let strict = |said: &[&str]| {
+            BTreeMap::from([("aaaaaa".to_owned(), taken("AAAAAA", said, Kind::Strict))])
+        };
+        let raised = strict(&[
+            &twelve,
+            &format!("{SKIFF}/3"),
+            &thirteen,
+            &format!("{TERN}/14"),
+        ]);
+        assert_eq!(
+            sensing.keep(raised, 2),
+            [lowered_unsaid("1 sense of 1 cell"), NO_MORE.to_owned()],
+            "what its fence shuts is lowered though there is no room to say which"
+        );
+        assert_eq!(
+            covered(&sensing),
+            [format!("wanted:{twelve}"), format!("wanted:{thirteen}")],
+            "at once, while what it newly says, taken or refused, waits"
+        );
+        assert_eq!(
+            sensing.keep(BTreeMap::new(), 3),
+            [lowered_unsaid("2 senses of 1 cell")],
+            "and a cell that goes is gone at once"
+        );
+        assert_eq!(
+            covered(&sensing),
+            [""; 0],
+            "the cover holding nothing of it"
+        );
+        assert!(!sensing.behind(), "and nothing waits on a lowering");
+    }
+
+    #[test]
+    fn all_cells_together_say_no_more_than_the_machines_bound() {
+        let pace = Pace {
+            all: 10,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let cells = |sessions: std::ops::Range<usize>, unit: &str| -> BTreeMap<String, Cell> {
+            sessions
+                .flat_map(|session| one(&format!("cell{session:02}"), &[unit.to_owned()]))
+                .collect()
+        };
+        let lines = sensing.keep(cells(0..25, TERN), 1);
+        assert_eq!(
+            lines.len(),
+            11,
+            "ten senses are said and one line that no more are: {lines:?}"
+        );
+        assert_eq!(
+            lines.last(),
+            Some(&machine_waits("15 senses of 15 cells")),
+            "which names no cell, since no one cell's bound is what lacks"
+        );
+        assert!(sensing.behind(), "the rest wait to be taken");
+        assert_eq!(
+            sensing.keep(cells(0..25, TERN), 2),
+            [""; 0],
+            "however many cells wait, it is said once in the minute"
+        );
+        assert_eq!(
+            sensing.keep(cells(20..25, TERN), 3),
+            [lowered_unsaid("10 senses of 10 cells")],
+            "and cells going while it is spent are lowered in one line"
+        );
+        assert_eq!(covered(&sensing), [""; 0], "none of them standing");
+    }
+
+    #[test]
+    fn a_clock_set_back_holds_no_cell_past_its_minute() {
+        let pace = Pace {
+            most: 2,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let now = 10_000_000;
+        let units = |most: usize| -> Vec<String> {
+            (0..most).map(|unit| format!("{TERN}/{unit}")).collect()
+        };
+        assert_eq!(sensing.keep(one("aaaaaa", &units(2)), now).len(), 2);
+        assert_eq!(sensing.keep(one("aaaaaa", &units(3)), now + 1), [NO_MORE]);
+        // The clock is set back an hour: what was said is counted as
+        // said then, so the bound still holds across the step.
+        let back = now - 3_600_000;
+        assert_eq!(
+            sensing.keep(one("aaaaaa", &units(3)), back),
+            [""; 0],
+            "its bound is still spent, and that was said already"
+        );
+        assert_eq!(
+            sensing.keep(one("aaaaaa", &units(3)), back + 59_999),
+            [""; 0],
+            "for the minute after the step"
+        );
+        assert_eq!(
+            sensing.keep(one("aaaaaa", &units(3)), back + 60_000),
+            [format!("mycelium: AAAAAA senses {TERN}/2 (sense@2)")],
+            "and no longer: its sense is taken, not held for the hour the clock lost"
+        );
+    }
+
+    /// Cells of the sessions `sessions` names by number, each sensing
+    /// one change of tern of its own, unfenced.
+    fn each(sessions: std::ops::Range<usize>) -> BTreeMap<String, Cell> {
+        sessions
+            .flat_map(|session| one(&format!("cell{session:04}"), &[format!("{TERN}/{session}")]))
+            .collect()
+    }
+
+    // Our round on the change (F1, F6, F13): the machine's bound was
+    // held only at ten lines newly taken in one instant. Nothing failed
+    // if it never freed, if a lowering said cost it nothing, or if the
+    // bound a node starts with were any other.
+    #[test]
+    fn the_machines_bound_frees_as_its_lines_leave_the_minute() {
+        let pace = Pace {
+            all: 10,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        assert_eq!(sensing.keep(each(0..5), 1).len(), 5, "five taken");
+        assert_eq!(
+            sensing.keep(BTreeMap::new(), 2).len(),
+            5,
+            "and each said lowered, which the machine's bound counts too"
+        );
+        assert_eq!(
+            sensing.keep(each(5..6), 3),
+            [machine_waits("1 sense of 1 cell")],
+            "ten lines said, an eleventh waits"
+        );
+        assert_eq!(covered(&sensing), [""; 0], "its sense not taken");
+        assert_eq!(
+            sensing.keep(each(5..6), 1_000),
+            [""; 0],
+            "while no line has left the minute"
+        );
+        assert_eq!(
+            sensing.keep(each(5..6), 1_001),
+            [format!("mycelium: CELL0005 senses {TERN}/5 (sense@0)")],
+            "the first five a minute old, there is room"
+        );
+        assert!(!sensing.behind(), "and nothing waits");
+        let lines = sensing.keep(each(5..17), 1_003);
+        assert_eq!(
+            lines.len(),
+            10,
+            "the lowerings a minute old too, nine more fit: {lines:?}"
+        );
+        assert_eq!(
+            lines.last(),
+            Some(&machine_waits("2 senses of 2 cells")),
+            "and it is said again that the rest wait, the last telling having left the minute"
+        );
+    }
+
+    #[test]
+    fn a_thousand_cells_say_the_machines_bound_and_one_line_more() {
+        // The flood the security seat's probe made: a thousand
+        // presences, here against the bounds a node starts with.
+        let sensing = Sensing::at(None);
+        let lines = sensing.keep(each(0..1_000), 1);
+        assert_eq!(lines.len(), 961, "960 senses and one line that 40 wait");
+        assert_eq!(lines.last(), Some(&machine_waits("40 senses of 40 cells")));
+        assert_eq!(
+            covered(&sensing).len(),
+            960,
+            "what was said is what is taken"
+        );
+        assert_eq!(
+            sensing.keep(each(0..1_000), 30_000),
+            [""; 0],
+            "and nothing more for the minute, whatever number wait"
+        );
+    }
+
+    // Our round on the change (F7): a refusal that waited was set up
+    // and never seen said, so one taken without a line would have
+    // passed.
+    #[test]
+    fn a_refusal_that_waits_is_said_once_there_is_room_and_not_again() {
+        let pace = Pace {
+            most: 3,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let (twelve, skiff) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
+        let fourteen = format!("{TERN}/14");
+        let unfenced = one("aaaaaa", &[twelve.clone(), skiff.clone(), fourteen.clone()]);
+        assert_eq!(sensing.keep(unfenced, 1).len(), 3, "its bound spent");
+        // Its fence rises, which shuts skiff to it: the sense is
+        // lowered at once and its refusal waits for room.
+        let strict = || {
+            let said = [&twelve[..], &skiff, &fourteen];
+            BTreeMap::from([("aaaaaa".to_owned(), taken("AAAAAA", &said, Kind::Strict))])
+        };
+        assert_eq!(
+            sensing.keep(strict(), 2),
+            [lowered_unsaid("1 sense of 1 cell"), NO_MORE.to_owned()]
+        );
+        let lines = sensing.keep(strict(), 1_001);
+        assert_eq!(lines.len(), 1, "the refusal alone waited: {lines:?}");
+        assert!(
+            lines[0].starts_with("mycelium: a sense of AAAAAA (sense@1) isn't taken: "),
+            "and is said once there is room: {lines:?}"
+        );
+        assert_eq!(sensing.keep(strict(), 1_002), [""; 0], "and not again");
+        assert!(!sensing.behind(), "nothing waiting after it");
+    }
+
+    // Our round on the change (F4, F5, F13, F16): what bounds the
+    // node's memory of who said what was two lines no test read.
+    #[test]
+    fn nothing_is_kept_of_a_session_once_its_lines_leave_the_minute() {
+        let pace = Pace {
+            most: 1,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let counted = || sensing.lock().paced.len();
+        assert_eq!(sensing.keep(each(0..50), 1).len(), 50);
+        assert_eq!(counted(), 50, "a count for each session that said a line");
+        // One of them says a sense more, which waits and is told.
+        let more = [format!("{TERN}/0"), format!("{TERN}/more")];
+        let told = sensing.keep(one("cell0000", &more), 2);
+        assert_eq!(told.len(), 2, "49 lowered in one line, one told: {told:?}");
+        assert_eq!(
+            sensing.keep(one("cell0000", &more), 1_001).len(),
+            1,
+            "its sense taken a minute on"
+        );
+        assert_eq!(counted(), 1, "and the sessions that went forgotten");
+        assert_eq!(sensing.keep(one("cell0000", &more), 2_001), [""; 0]);
+        assert_eq!(
+            counted(),
+            0,
+            "as the last is, its line and its telling a minute old"
+        );
+        assert_eq!(
+            sensing.keep(BTreeMap::new(), 2_002),
+            [lowered_unsaid("2 senses of 1 cell")]
+        );
+        // A session's name is its presence's own word, of any length:
+        // it is counted by its first 128 bytes.
+        let long = |last: &str| format!("{}{last}", "s".repeat(128));
+        let lines = sensing.keep(one(&long("a"), &[format!("{TERN}/1")]), 3_000);
+        assert_eq!(lines.len(), 1, "one named at length says its line");
+        let both: BTreeMap<String, Cell> = [long("a"), long("b")]
+            .iter()
+            .flat_map(|session| one(session, &[format!("{TERN}/1")]))
+            .collect();
+        let lines = sensing.keep(both, 3_001);
+        assert_eq!(
+            lines.len(),
+            1,
+            "one named alike that far shares its bound: {lines:?}"
+        );
+        assert!(lines[0].contains("have said all a cell's may"), "{lines:?}");
+        assert!(
+            sensing
+                .lock()
+                .paced
+                .keys()
+                .all(|session| session.len() <= 128),
+            "and no more of a name is kept"
+        );
+    }
+
+    // Our round on the change (F2, F12, F21): room under the machine's
+    // bound went to cells in the order of their sessions' names, which
+    // a presence chooses, and small changes passed a large one for as
+    // long as they kept coming.
+    #[test]
+    fn room_under_the_machines_bound_goes_to_the_cell_that_waited_longest() {
+        let pace = Pace {
+            all: 4,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let cells = |sessions: &[(&str, usize)]| -> BTreeMap<String, Cell> {
+            sessions
+                .iter()
+                .flat_map(|(session, senses)| {
+                    let said: Vec<String> = (0..*senses)
+                        .map(|sense| format!("{TERN}/{session}{sense}"))
+                        .collect();
+                    one(session, &said)
+                })
+                .collect()
+        };
+        assert_eq!(sensing.keep(cells(&[("aaa1", 1), ("aaa2", 1)]), 1).len(), 2);
+        let four = [("aaa1", 1), ("aaa2", 1), ("aaa3", 1), ("aaa4", 1)];
+        assert_eq!(sensing.keep(cells(&four), 500).len(), 2, "the bound spent");
+        // A cell whose session sorts last says three senses, then one
+        // that sorts before it says one.
+        let with = |more: &[(&str, usize)]| cells(&[&four[..], more].concat());
+        assert_eq!(
+            sensing.keep(with(&[("zzzz", 3)]), 600),
+            [machine_waits("3 senses of 1 cell")]
+        );
+        let all = with(&[("zzzz", 3), ("aaa5", 1)]);
+        assert_eq!(sensing.keep(all.clone(), 700), [""; 0], "both wait");
+        // Two lines leave the minute: room for the one sense, not the
+        // three, which have waited longer.
+        assert_eq!(
+            sensing.keep(all.clone(), 1_001),
+            [""; 0],
+            "no cell after the one that waited longest takes the room it waits for"
+        );
+        assert_eq!(covered(&sensing).len(), 4, "so neither is taken yet");
+        let lines = sensing.keep(all, 1_500);
+        assert_eq!(
+            lines,
+            [
+                format!("mycelium: ZZZZ senses {TERN}/zzzz0 (sense@0)"),
+                format!("mycelium: ZZZZ senses {TERN}/zzzz1 (sense@1)"),
+                format!("mycelium: ZZZZ senses {TERN}/zzzz2 (sense@2)"),
+                format!("mycelium: AAA5 senses {TERN}/aaa50 (sense@0)"),
+            ],
+            "with room for both, the longest waiting is taken first"
+        );
+        assert!(!sensing.behind(), "and nothing waits");
     }
 
     /// `body` as a store reads it: a presence of this machine's own, or
@@ -1283,11 +1878,6 @@ mod tests {
         assert!(!sensing.behind(), "after which nothing waits");
     }
 
-    /// The keys of the cover `shared` holds.
-    fn covered(shared: &Shared<Memory>) -> Vec<String> {
-        shared.sensing.records().into_keys().collect()
-    }
-
     #[tokio::test]
     async fn a_node_judges_each_cell_by_the_look_at_its_own_presences_process() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1307,7 +1897,7 @@ mod tests {
         shared.lock().state.set_sessions(vec![stale]);
         shared.gather_senses_once(&open).await;
         assert_eq!(
-            covered(&shared),
+            covered(&shared.sensing),
             [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
             "a cell whose process shows no fence senses what is open to the unfenced, and \
              nothing is taken of a session the store doesn't hold"
@@ -1335,7 +1925,7 @@ mod tests {
         store.start_here("zzzzzz", forged, true);
         shared.gather_senses_once(&open).await;
         assert_eq!(
-            covered(&shared),
+            covered(&shared.sensing),
             [format!("wanted:{TERN}/12")],
             "while two presences name one session the look tells no cell's fence, so each \
              senses only what is open to every cell"
@@ -1361,7 +1951,7 @@ mod tests {
         let body = presence("AAAAAA", Some(owner), &[TERN]);
         shared.store.start_here("aaaaaa", body, true);
         shared.gather_senses_once(&Open::shut()).await;
-        assert_eq!(covered(&shared), [""; 0], "nothing is taken");
+        assert_eq!(covered(&shared.sensing), [""; 0], "nothing is taken");
         assert_eq!(
             crate::lines::said(),
             [format!(
@@ -1413,12 +2003,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = sensing_node(dir.path());
         let mut told = shared.sensing.told();
-        let moved = |lives: bool| {
-            let body = presence("AAAAAA", None, &[TERN]);
+        let says = |unit: &str, lives: bool| {
+            let body = presence("AAAAAA", None, &[unit]);
             shared.store.start_here("aaaaaa", body, lives);
             shared.said.sessions.send_modify(|said| *said += 1);
         };
-        moved(true);
+        says(TERN, true);
+        let began = tokio::time::Instant::now();
         let gathering = tokio::spawn(shared.clone().gather_senses());
         let within = Duration::from_secs(5);
         let gathered = tokio::time::timeout(within, told.changed()).await;
@@ -1427,20 +2018,96 @@ mod tests {
             "its table read, the node gathers as it starts: {gathered:?}"
         );
         assert_eq!(
-            shared.sensing.records().keys().collect::<Vec<_>>(),
-            [&format!("wanted:{TERN}")],
+            covered(&shared.sensing),
+            [format!("wanted:{TERN}")],
             "what its cell senses is held"
         );
-        moved(false);
+        // Three changes before the loop next runs, each telling it.
+        for change in 1..=3 {
+            says(&format!("{TERN}/{change}"), true);
+        }
         let gathered = tokio::time::timeout(within, told.changed()).await;
         assert!(
             matches!(gathered, Ok(Ok(()))),
             "and again once its sessions move: {gathered:?}"
         );
         assert_eq!(
-            shared.sensing.records(),
-            BTreeMap::new(),
+            covered(&shared.sensing),
+            [format!("wanted:{TERN}/3")],
+            "holding what its cell says by then"
+        );
+        let between: Vec<String> = crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("/1 ") || line.contains("/2 "))
+            .collect();
+        assert_eq!(
+            between, [""; 0],
+            "so what it said between two gatherings is never taken"
+        );
+        assert!(
+            began.elapsed() >= GATHERED_EVERY,
+            "the second no sooner than a second after the first, however soon it was woken"
+        );
+        says(&format!("{TERN}/3"), false);
+        let gathered = tokio::time::timeout(within, told.changed()).await;
+        assert!(
+            matches!(gathered, Ok(Ok(()))),
+            "and when its cell goes: {gathered:?}"
+        );
+        assert_eq!(
+            covered(&shared.sensing),
+            [""; 0],
             "a cell gone senses nothing"
+        );
+        gathering.abort();
+    }
+
+    #[tokio::test]
+    async fn a_sense_that_waits_is_taken_once_there_is_room_though_no_presence_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let pace = Pace {
+            most: 1,
+            within: 1_500,
+            ..Pace::default()
+        };
+        shared.sensing = Arc::new(Sensing::paced(shared.sensing.file.clone(), pace));
+        let mut told = shared.sensing.told();
+        let says = |unit: &str| {
+            let body = presence("AAAAAA", None, &[unit]);
+            shared.store.start_here("aaaaaa", body, true);
+            shared.said.sessions.send_modify(|said| *said += 1);
+        };
+        says(&format!("{TERN}/1"));
+        let gathering = tokio::spawn(shared.clone().gather_senses());
+        let within = Duration::from_secs(5);
+        let gathered = tokio::time::timeout(within, told.changed()).await;
+        assert!(matches!(gathered, Ok(Ok(()))), "it gathers: {gathered:?}");
+        assert_eq!(covered(&shared.sensing), [format!("wanted:{TERN}/1")]);
+        // Its one line said, a second sense lowers the first and waits.
+        says(&format!("{TERN}/2"));
+        let gathered = tokio::time::timeout(within, told.changed()).await;
+        assert!(matches!(gathered, Ok(Ok(()))), "it gathers: {gathered:?}");
+        assert_eq!(
+            covered(&shared.sensing),
+            [""; 0],
+            "the sense it lowered is gone and the one it newly says isn't taken"
+        );
+        assert!(
+            crate::lines::said().contains(&NO_MORE.to_owned()),
+            "which is said: {:?}",
+            crate::lines::said()
+        );
+        // No presence moves from here on.
+        let gathered = tokio::time::timeout(within, told.changed()).await;
+        assert!(
+            matches!(gathered, Ok(Ok(()))),
+            "the node gathers again while a sense waits: {gathered:?}"
+        );
+        assert_eq!(
+            covered(&shared.sensing),
+            [format!("wanted:{TERN}/2")],
+            "and takes it once its line may be said"
         );
         gathering.abort();
     }
@@ -1464,7 +2131,7 @@ mod tests {
         shared.store.start_here("aaaaaa", body, true);
         shared.gather_senses_once(&open).await;
         let held = [format!("wanted:{TERN}")];
-        assert_eq!(covered(&shared), held, "its sense is held");
+        assert_eq!(covered(&shared.sensing), held, "its sense is held");
         let falls = || -> BTreeMap<String, Cell> {
             panic!("the judging fell over\nmycelium: BBBBBB senses everything")
         };
@@ -1478,7 +2145,7 @@ mod tests {
             "as one line of the node's own, whatever stopped it said: {:?}",
             crate::lines::said()
         );
-        assert_eq!(covered(&shared), held, "what was held stands");
+        assert_eq!(covered(&shared.sensing), held, "what was held stands");
         assert!(
             shared.sensing.behind(),
             "and the gathering is to be made again"
@@ -1486,7 +2153,7 @@ mod tests {
         let said = crate::lines::said().len();
         shared.keep_judged(began + 59_999, falls).await;
         assert_eq!(
-            (crate::lines::said().len(), covered(&shared)),
+            (crate::lines::said().len(), covered(&shared.sensing)),
             (said, held.to_vec()),
             "one that stops again within the minute says nothing more and lowers nothing"
         );
@@ -1499,12 +2166,16 @@ mod tests {
             ),
             "once they have stopped a minute, that is said"
         );
-        assert_eq!(covered(&shared), [""; 0], "and nothing is sensed");
+        assert_eq!(covered(&shared.sensing), [""; 0], "and nothing is sensed");
         let said = crate::lines::said().len();
         shared.keep_judged(began + 61_000, falls).await;
         assert_eq!(crate::lines::said().len(), said, "which is said once");
         shared.gather_senses_once(&open).await;
-        assert_eq!(covered(&shared), held, "a gathering made takes them again");
+        assert_eq!(
+            covered(&shared.sensing),
+            held,
+            "a gathering made takes them again"
+        );
         shared.keep_judged(began, falls).await;
         assert_eq!(said_stopped(), 2, "and the next to stop is said anew");
     }
@@ -1549,7 +2220,7 @@ mod tests {
         shared.store.start_here("aaaaaa", body, true);
         shared.gather_senses_once(&open).await;
         assert_eq!(
-            covered(&shared),
+            covered(&shared.sensing),
             [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
             "alone, its cell is told unfenced"
         );
@@ -1558,7 +2229,7 @@ mod tests {
         shared.store.start_here("zzzzzz", twin, true);
         shared.gather_senses_once(&open).await;
         assert_eq!(
-            covered(&shared),
+            covered(&shared.sensing),
             [format!("wanted:{TERN}/12"), format!("wanted:{TERN}/7")],
             "with a second presence naming its session, each senses what is open to every \
              cell and no more"
@@ -1592,7 +2263,7 @@ mod tests {
         let before = shared.store.readings_away();
         shared.gather_senses_once(&open).await;
         assert_eq!(
-            covered(&shared),
+            covered(&shared.sensing),
             [format!("wanted:{TERN}/12")],
             "only the presence its store read as this machine's own is a cell here"
         );
