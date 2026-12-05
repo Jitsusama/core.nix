@@ -2874,9 +2874,11 @@ mod tests {
             ["s-first", "s-junk"],
             "written afresh, it is carried"
         );
-        assert!(
-            unread.iter().all(|(filed, _)| filed != "s-junk"),
-            "and named no longer: {unread:?}"
+        let named: Vec<&str> = unread.iter().map(|(filed, _)| filed.as_str()).collect();
+        assert_eq!(
+            named,
+            [quest, "s-misfiled"],
+            "and named no longer, as the rest are at every look"
         );
     }
 

@@ -1817,9 +1817,16 @@ mod tests {
         /// The sessions, by id, whose done files are in the handover
         /// but start nothing, each with why, until one is written.
         unfit: Vec<(String, String)>,
+        /// What the last look named of `unfit`, which is all a carry
+        /// is told of them.
+        named: Vec<(String, String)>,
         /// The sessions, by id, whose done files start nothing once
-        /// what no session held was carried, each with why.
+        /// what no session held was carried, or from the look after
+        /// the one that read them all, each with why.
         spoils: Vec<(String, String)>,
+        /// What was `spoils` when the last look read the done file of
+        /// each of them, which start nothing from the next.
+        spoils_read: Vec<(String, String)>,
         /// The sessions, by id, that write their done files as the
         /// carry next waits.
         writes_as_waited: Vec<String>,
@@ -2050,6 +2057,14 @@ mod tests {
                 None => self.handover.push((one, false)),
             }
         }
+
+        /// Leaves the done file of each of `spoils` starting nothing.
+        fn spoil(&mut self, spoils: Vec<(String, String)>) {
+            for (spoilt, why) in spoils {
+                self.handover.retain(|(one, _)| one.session != spoilt);
+                self.unfit.push((spoilt, why));
+            }
+        }
     }
 
     impl Hands for Realm {
@@ -2129,15 +2144,23 @@ mod tests {
             Ok(self.refused.clone())
         }
         fn done(&mut self) -> Result<Vec<Done>, String> {
-            Ok(self
+            let spoils = std::mem::take(&mut self.spoils_read);
+            self.spoil(spoils);
+            let read: Vec<Done> = self
                 .handover
                 .iter()
                 .filter(|(_, started)| !started)
                 .map(|(one, _)| one.clone())
-                .collect())
+                .collect();
+            let reads = |id: &String| read.iter().any(|one| one.session == *id);
+            if self.spoils.iter().all(|(id, _)| reads(id)) {
+                self.spoils_read = std::mem::take(&mut self.spoils);
+            }
+            self.named.clone_from(&self.unfit);
+            Ok(read)
         }
         fn unread(&mut self) -> Vec<(String, String)> {
-            self.unfit.clone()
+            self.named.clone()
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {
@@ -2222,10 +2245,8 @@ mod tests {
                 self.write(QUEST);
             }
             self.rest = Some(format!("{quest} {to}"));
-            for (spoilt, why) in self.spoils.clone() {
-                self.handover.retain(|(one, _)| one.session != spoilt);
-                self.unfit.push((spoilt, why));
-            }
+            let spoils = std::mem::take(&mut self.spoils);
+            self.spoil(spoils);
             self.pass(RESTING);
             Ok(())
         }
@@ -4650,6 +4671,12 @@ mod tests {
     /// Why these tests' done files start nothing.
     const NO_CARRYS: &str = "it holds no carry's done file";
 
+    /// What a carry that fails at its last look says it does, and what
+    /// one taken again would.
+    const STOPS: &str = "the carry stops rather than be said whole without them, and what \
+                         else was carried waits in the handover; taken again, it goes on \
+                         without them";
+
     /// How many done files a carry of HARBOR from skiff to tern gathers
     /// in `realm`, having told the sessions at `addresses`, or why it
     /// fails.
@@ -4732,10 +4759,25 @@ mod tests {
             Err(format!(
                 "BUSY01 carried its work, but nothing starts from its done file now, since \
                  {NO_CARRYS}; NAPS02 carried its work, but nothing starts from its done \
-                 file now, since it is no file: the carry stops rather than be said whole \
-                 without them, and what else was carried waits in the handover"
+                 file now, since it is no file: {STOPS}"
             )),
             "the carry fails, naming each session and why"
+        );
+
+        // Council 000093: nothing held a carry that isn't whole to it.
+        let mut some = Realm {
+            spoils: vec![left_out("s-naps02", NO_CARRYS)],
+            ..self::realm()
+        };
+        some.write("s-busy01");
+        some.write("s-naps02");
+        assert_eq!(
+            gathered_of(&mut some, &["BUSY01", "NAPS02"], false),
+            Err(format!(
+                "NAPS02 carried its work, but nothing starts from its done file now, since \
+                 {NO_CARRYS}: {STOPS}"
+            )),
+            "as does a carry of some of the quest's sessions"
         );
 
         // One no session told is filed as fails no carry, at any look.
@@ -4774,8 +4816,7 @@ mod tests {
             gathered_in(spoilt, true),
             Err(format!(
                 "{QUEST}'s own done file, which names the trees no session held, starts \
-                 nothing, since {NO_CARRYS}: the carry stops rather than be said whole \
-                 without them, and what else was carried waits in the handover"
+                 nothing, since {NO_CARRYS}: {STOPS}"
             )),
             "left so by the carry's own `pi-carry`, it fails a whole carry"
         );
