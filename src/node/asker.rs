@@ -4708,16 +4708,29 @@ mod tests {
         {
             std::thread::yield_now();
         }
-        let mut left = LOOKED_THROUGH;
-        let children = Tree::of(procs).children_of(me, &mut left);
-        let _ = sleeping.kill();
-        let _ = sleeping.wait();
-        assert!(
+        // The kernel is sure of its list of a thread's children only
+        // while none of them comes or goes (proc(5)), and lists a
+        // process's threads as they stand while it is asked. The tests
+        // beside this one end their threads and reap their children
+        // meanwhile, and twice under a loaded gate the child wasn't among
+        // those told, so the kernel is asked again until it tells it.
+        let told = |children: &[(i32, String)]| {
             children
                 .iter()
-                .any(|(pid, named)| *pid == child && named == "sleep"),
-            "{child} among {children:?}"
-        );
+                .any(|(pid, named)| *pid == child && named == "sleep")
+        };
+        let by = Instant::now() + Duration::from_secs(10);
+        let children = loop {
+            let mut left = LOOKED_THROUGH;
+            let children = Tree::of(procs).children_of(me, &mut left);
+            if told(&children) || Instant::now() >= by {
+                break children;
+            }
+            std::thread::yield_now();
+        };
+        let _ = sleeping.kill();
+        let _ = sleeping.wait();
+        assert!(told(&children), "{child} among {children:?}");
     }
 
     #[test]
