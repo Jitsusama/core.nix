@@ -7112,10 +7112,12 @@ on the connection that holds its presence: answered `{"Ok":
 kind of file the node's hourly tidy clears as a harness's sweep
 does: the messages, the read markers and the staged writes. The
 kinds are those the node's store says its tidy clears, so a store
-that tidies nothing answers `{"kinds": []}`. They are of the folder
-this node keeps and no other: what a harness keeps in a folder of
-its own is its own to sweep. They say what the tidy tries each hour,
-not that the last one went through, which the node's log says.
+that tidies nothing answers `{"kinds": []}`. The answer names no
+folder: it is of the mesh folder the node was started on, and says
+nothing of any a harness writes itself, which that harness goes on
+sweeping whatever is answered. The ask names nothing either, and
+one that names anything is refused. The kinds say what the tidy
+tries each hour, not that the last one went through.
 A harness leaves a kind to the node only on an `Ok` that names it,
 and sweeps every other itself; on any other answer, or on none, it
 sweeps them all. The answer holds for that connection alone, so a
@@ -7123,7 +7125,7 @@ harness asks again on the next, where the node may be another. One
 opening a connection is refused. A node from before this, which may
 tidy none of them, answers `{"Err": "not an ask of the worker
 socket: ..."}`, which this one never answers to `{"Tidies": {}}`,
-so those words are one such answer.
+so on those words a harness sweeps them all.
 `{"AgainOwn": {"command": [<program>, <argument>...], "at_once"?:
 <bool>}}` names the command the hold its asker runs in, found as
 `EndOwn` finds it, starts with next, as its

@@ -68,8 +68,9 @@ enum Asked {
     },
     /// What of the mesh's folder this node tidies, as its store says
     /// ([`Store::tidies`]), on the connection that holds its presence.
-    /// It names nothing.
-    Tidies {},
+    /// It names nothing, and one that names anything is refused: the
+    /// answer is of the node's own folder, whatever an ask names.
+    Tidies(serde_json::Map<String, Value>),
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
     End {
@@ -436,7 +437,7 @@ pub(super) async fn serve<S: Store>(
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies {}) => {
+        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies(_)) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
         }
@@ -477,7 +478,10 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Presence { presence }) => self.be(presence),
                     Ok(Asked::Send { message }) => self.send(&message),
                     Ok(Asked::Leases { leases }) => self.lease(&leases),
-                    Ok(Asked::Tidies {}) => Ok(Said::Tidies {
+                    Ok(Asked::Tidies(named)) if !named.is_empty() => {
+                        Err("an ask of what the node tidies names nothing".to_owned())
+                    }
+                    Ok(Asked::Tidies(_)) => Ok(Said::Tidies {
                         kinds: self.shared.store.tidies(),
                     }),
                     Ok(Asked::End { held }) => {
