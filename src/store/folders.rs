@@ -4844,13 +4844,33 @@ mod tests {
             .expect("the machine's session is let go");
     }
 
+    /// Sets `folder`'s mode to `mode`. Where that passes the folder's
+    /// group on to what is made in it, as a room's image makes the
+    /// folder told, and this place refuses the bit, as a Nix build's
+    /// sandbox refuses any change of mode that sets it, the mode is
+    /// set without it: the store judges the folder by who may write in
+    /// it alone, so the case holds either way.
+    fn moded(folder: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt as _;
+        const GROUP_PASSED_ON: u32 = 0o2000;
+        let set = |mode| fs::set_permissions(folder, fs::Permissions::from_mode(mode));
+        match set(mode) {
+            Err(error)
+                if mode & GROUP_PASSED_ON != 0
+                    && error.kind() == io::ErrorKind::PermissionDenied =>
+            {
+                set(mode & !GROUP_PASSED_ON).expect("made so, but for its group passed on");
+            }
+            other => other.expect("made so"),
+        }
+    }
+
     /// A folder made beside `store`'s as `mode` says, and named by its
     /// claims as where sessions gone are written too.
     fn folder_told(dir: &Path, store: &Folders, mode: u32) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt as _;
         let told = dir.join("told");
         fs::create_dir(&told).expect("the folder told is there");
-        fs::set_permissions(&told, fs::Permissions::from_mode(mode)).expect("made so");
+        moded(&told, mode);
         std::os::unix::fs::symlink(&told, store.claims.join(".gone-told"))
             .expect("the claims name it");
         told
@@ -4942,7 +4962,7 @@ mod tests {
         assert_eq!(store.gone().len(), 2, "each is kept as gone in the claims");
         assert_eq!(said_with(".gone-told"), 2, "and each refusal is said");
 
-        fs::set_permissions(&told, fs::Permissions::from_mode(0o2750)).expect("made right");
+        moded(&told, 0o2750);
         let_go(&store, "other", "tern");
         assert!(!a_link(), "the link is written over");
         assert_eq!(
