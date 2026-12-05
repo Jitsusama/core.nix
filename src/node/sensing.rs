@@ -180,8 +180,9 @@ pub(super) enum Fence {
 const UNREAD_CLAIM: &str = "its presence names as its fence a word no fence goes by";
 
 /// Why a fence is untold where the look left its session out: who owns
-/// it isn't proved, another presence claims a session here twice, or
-/// the machine can't say when a process started.
+/// it isn't proved, another presence claims a session here twice, the
+/// machine can't say when a process started, or what runs below its
+/// process couldn't all be read and it shows no fence otherwise.
 const UNSHOWN: &str = "the look at this machine's processes didn't tell it";
 
 /// Why a fence is untold where the record of fences seen can't be read.

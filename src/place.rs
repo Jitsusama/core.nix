@@ -70,6 +70,26 @@ pub fn queue() -> Option<PathBuf> {
     login_runtime().map(|dir| found(&record(dir), former_runtime().map(record)))
 }
 
+/// Where a node told of no queue's record looks for one another account
+/// keeps, as a room's door does where the room's node and its worker
+/// share a data home: `queue.json` in mycelium's folder of its data home
+/// ([`data_home_of`]). Nowhere where the account has no data home or
+/// it isn't named whole from the root.
+pub fn found_queue() -> Option<PathBuf> {
+    let data_home = data_home_of(env::var_os("XDG_DATA_HOME").as_ref(), env::home_dir())?;
+    found_queue_in(&data_home)
+}
+
+/// Where a node told of no queue's record looks for one another account
+/// keeps, within the data home `data_home`: nowhere under one not named
+/// whole from the root, which would be read from wherever the node was
+/// started.
+fn found_queue_in(data_home: &Path) -> Option<PathBuf> {
+    data_home
+        .is_absolute()
+        .then(|| data_home.join("mycelium").join("queue.json"))
+}
+
 /// The status of the machine's disk guard, which says how full each disk
 /// is, where the guard keeps it: in `XDG_RUNTIME_DIR`, or on macOS the
 /// account's temporary folder, so nowhere on another system with none.
@@ -369,6 +389,15 @@ fn xdg(variable: &str, default: &[&str]) -> PathBuf {
         .unwrap_or_else(env::temp_dir)
 }
 
+/// The data home of an account whose `XDG_DATA_HOME` says `named` and
+/// whose home folder is `home`: the folder named, else `.local/share`
+/// under its home where the variable is unset or says nothing, and
+/// none with neither. Never the temporary folder every other folder
+/// here falls to, which any account may write.
+fn data_home_of(named: Option<&OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
+    set(named).or_else(|| home.map(|home| home.join(".local").join("share")))
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -401,6 +430,53 @@ mod tests {
     )]
     fn temporary() -> Option<PathBuf> {
         Some(PathBuf::from(TEMPORARY))
+    }
+
+    #[test]
+    fn a_queues_record_is_looked_for_in_mycelium_s_folder_of_the_data_home() {
+        assert_eq!(
+            found_queue_in(Path::new("/world/node/share")),
+            Some(PathBuf::from("/world/node/share/mycelium/queue.json")),
+            "a record another account keeps is looked for at one name in the data home"
+        );
+        assert_eq!(
+            found_queue_in(Path::new("share")),
+            None,
+            "and nowhere under a data home not named whole from the root, which would be \
+             read from wherever the node was started"
+        );
+        assert_eq!(
+            found_queue_in(Path::new("")),
+            None,
+            "as under one named empty"
+        );
+    }
+
+    #[test]
+    fn a_data_home_is_the_one_named_else_the_home_s_and_never_a_temporary_folder() {
+        let home = || Some(PathBuf::from("/home/tern"));
+        let named = OsString::from("/world/node/share");
+        assert_eq!(
+            data_home_of(Some(&named), home()),
+            Some(PathBuf::from("/world/node/share")),
+            "the folder its variable names"
+        );
+        assert_eq!(
+            data_home_of(None, home()),
+            Some(PathBuf::from("/home/tern/.local/share")),
+            "else the one under its home folder"
+        );
+        assert_eq!(
+            data_home_of(Some(&OsString::new()), home()),
+            Some(PathBuf::from("/home/tern/.local/share")),
+            "as where the variable is set to nothing"
+        );
+        assert_eq!(
+            data_home_of(None, None),
+            None,
+            "and none with neither: a record another account keeps is never looked for in \
+             the temporary folder, which any account may write"
+        );
     }
 
     #[test]

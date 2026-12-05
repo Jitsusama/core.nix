@@ -417,6 +417,52 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
     })
 }
 
+/// The session of `machine` held as `held` among `now` that doesn't
+/// stand as it stood among `before`, looked at earlier, if there is
+/// one: one that came, ran a turn or changed its state between the two
+/// looks, and so may have taken up work that a read made between them
+/// missed.
+pub(super) fn turned<'a>(
+    before: &[Session],
+    now: &'a [Session],
+    (held, machine): (&str, &str),
+) -> Option<&'a Session> {
+    now.iter().find(|session| {
+        session.machine == machine
+            && session.held.as_deref() == Some(held)
+            && !before.iter().any(|was| stood(was, session))
+    })
+}
+
+/// Whether `session` stands as `was` stood: by its id on its machine,
+/// held as it is, in the state it is in, with the marks a turn moves
+/// ([`turn_marks`]) as they were.
+fn stood(was: &Session, session: &Session) -> bool {
+    was.id == session.id
+        && was.machine == session.machine
+        && was.held == session.held
+        && was.state == session.state
+        && turn_marks(was) == turn_marks(session)
+}
+
+/// What of `session` a turn moves: since when it stands as it does and
+/// when its last turn ended, as its presence says them. When the
+/// presence was written is no mark where either reads as a time, since
+/// a beat writes it again with nothing done; where neither does it is
+/// the one mark left, as its idleness is counted from it
+/// ([`idle_since`]).
+fn turn_marks(session: &Session) -> (Option<&str>, &Value, Option<&str>) {
+    let last = &session.presence["usage"]["turns"]["last"]["at"];
+    let timed =
+        |said: Option<&str>| said.is_some_and(|said| said.parse::<jiff::Timestamp>().is_ok());
+    let unmarked = !timed(session.since.as_deref()) && !timed(last.as_str());
+    (
+        session.since.as_deref(),
+        last,
+        unmarked.then_some(session.at.as_str()),
+    )
+}
+
 /// Whether `session`'s presence lists something of its own it waits on, a
 /// background command, fleet or review round still out.
 pub(super) fn waits(session: &Session) -> bool {
@@ -968,6 +1014,144 @@ mod tests {
             first[0].text
         );
         assert!(again.is_empty(), "told once: {again:?}");
+    }
+
+    // KP0L6A (494baa94): an orphan's end reads its lane's jobs apart
+    // from the node's thread, so the jobs are the older of its two
+    // reads, and a session that took up a job while that read waited
+    // was in the sessions and not in the jobs, and read as free.
+    #[test]
+    fn a_session_turned_between_two_looks_is_one_of_the_hold_not_standing_as_before() {
+        let lane = || lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45);
+        let (before, held) = ([hub("P9R1KI"), lane()], ("0a1b2c3d", "tern"));
+        let turned_among =
+            |now: &[Session]| turned(&before, now, held).map(|one| one.address.clone());
+        // A beat writes its presence again, changing nothing it did.
+        let beaten = Session {
+            at: ago(0),
+            ..lane()
+        };
+        assert_eq!(turned_among(&[hub("P9R1KI"), lane()]), None, "as it stood");
+        assert_eq!(turned_among(&[beaten]), None, "a beat apart");
+
+        let came = Session {
+            id: "e5f6a7b8".to_owned(),
+            ..lane()
+        };
+        let ran = Session {
+            presence: json!({"usage": {"turns": {"last": {"at": ago(0)}}}}).into(),
+            ..lane()
+        };
+        let works = Session {
+            state: State::Busy,
+            ..lane()
+        };
+        let since = Session {
+            since: Some(ago(0)),
+            ..lane()
+        };
+        let changed = [
+            (came, "one that came since"),
+            (ran, "one whose last turn ended since"),
+            (works, "one whose state changed"),
+            (since, "one standing so since another time"),
+        ];
+        for (session, how) in changed {
+            assert_eq!(
+                turned_among(&[lane(), session]),
+                Some("A1B2C3D4".to_owned()),
+                "{how} didn't stand so before"
+            );
+        }
+        // One that changed outside the hold says nothing of it.
+        let elsewhere = Session {
+            machine: "kestrel".to_owned(),
+            state: State::Busy,
+            ..lane()
+        };
+        let another = Session {
+            held: Some("9f8e7d6c".to_owned()),
+            state: State::Busy,
+            ..lane()
+        };
+        let unheld = Session {
+            held: None,
+            state: State::Busy,
+            ..lane()
+        };
+        assert_eq!(
+            turned_among(&[elsewhere, another, unheld]),
+            None,
+            "one on another machine, in another hold or in none isn't the hold's"
+        );
+        // One whose presence says neither when its last turn ended nor
+        // since when it stands so shows a turn only by when it was
+        // written, as its idleness is counted from that.
+        let unmarked = |at: String| Session {
+            presence: json!({}).into(),
+            at,
+            ..lane()
+        };
+        assert!(
+            turned(&[unmarked(ago(1))], &[unmarked(ago(1))], held).is_none()
+                && turned(&[unmarked(ago(1))], &[unmarked(ago(0))], held).is_some(),
+            "one saying neither stands only as its presence was written"
+        );
+        // So does one whose last turn's end reads as no time, as its
+        // idleness is counted past such a word too.
+        let untimed = |at: String| Session {
+            presence: json!({"usage": {"turns": {"last": {"at": ""}}}}).into(),
+            at,
+            ..lane()
+        };
+        assert!(
+            turned(&[untimed(ago(1))], &[untimed(ago(1))], held).is_none()
+                && turned(&[untimed(ago(1))], &[untimed(ago(0))], held).is_some(),
+            "one saying no time stands only as its presence was written"
+        );
+        // One that stood outside the hold, or on another machine, at the
+        // earlier look came into it since, its presence as it was.
+        let was_unheld = Session {
+            held: None,
+            ..lane()
+        };
+        let was_elsewhere = Session {
+            machine: "kestrel".to_owned(),
+            ..lane()
+        };
+        assert!(
+            turned(&[was_unheld], &[lane()], held).is_some()
+                && turned(&[was_elsewhere], &[lane()], held).is_some(),
+            "one held otherwise or on another machine before didn't stand so"
+        );
+    }
+
+    #[test]
+    fn a_beat_turns_only_a_session_saying_since_when_in_no_time() {
+        // One saying since when it stands so, and no turn's end, is no
+        // more turned by a beat than one saying its last turn's end;
+        // one saying that in no time stands only as it was written.
+        let held = ("0a1b2c3d", "tern");
+        let since_only = |since: &str, at: String| Session {
+            presence: json!({}).into(),
+            since: Some(since.to_owned()),
+            at,
+            ..lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)
+        };
+        let timed = ago(45);
+        assert!(
+            turned(
+                &[since_only(&timed, ago(1))],
+                &[since_only(&timed, ago(0))],
+                held
+            )
+            .is_none(),
+            "a beat of one saying since when as a time turns nothing"
+        );
+        assert!(
+            turned(&[since_only("", ago(1))], &[since_only("", ago(0))], held).is_some(),
+            "a beat of one saying it in no time is all that tells its turn"
+        );
     }
 
     #[test]
