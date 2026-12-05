@@ -74,6 +74,11 @@ export interface Network {
   /** The network it is a branch of, by key. */
   readonly within: string | null;
   readonly machine?: string | null | undefined;
+  /**
+   * What it is, where the map draws something else in a network's place: a
+   * cell and those standing by it, or the cells standing alone.
+   */
+  readonly said?: string | undefined;
   readonly children: readonly Network[];
   readonly cells: readonly Cell[];
 }
@@ -369,7 +374,7 @@ export const described = (reading: Reading, key: string): string => {
     }
     const branches =
       h.children.length > 0 ? ` with ${plural(h.children.length, "branch", "branches")}` : "";
-    return `${h.name}, ${hubWords(h)}, a network${branches}`;
+    return `${h.name}, ${hubWords(h)}, ${h.said ?? "a network"}${branches}`;
   }
   if (key[0] === "b") {
     const b = reading.builders?.find((y) => y.name === id);

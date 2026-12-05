@@ -103,6 +103,8 @@ const ORCHESTRATION = "orchestration.";
 
 /** What the key of a group of cells gathered by their machine begins with (names.ts). */
 const BY_MACHINE = "#machine";
+/** The key of the cells standing alone where the map is laid out by its cells (view.js). */
+const ALONE = "#alone";
 
 /** The address an orchestration's network is named for. */
 function addressOf(network: string): string {
@@ -156,7 +158,10 @@ function missed(
   if (!(drawn && drawnIn(drawn.hub ?? drawn.loose, model))) {
     return "unreachable";
   }
-  const alone = drawn.hub === null && drawn.loose?.gathered === true;
+  // Standing alone on a map laid out by its cells is what the cell is,
+  // not a place the map failed to find for it.
+  const apart = drawn.loose?.key === ALONE;
+  const alone = drawn.hub === null && drawn.loose?.gathered === true && !apart;
   if (alone && (orchestration !== null || cell.type === "receptor")) {
     return "alone";
   }

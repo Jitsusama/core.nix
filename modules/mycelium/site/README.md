@@ -25,6 +25,7 @@ which leaves this note behind.
 | `waits.ts`     | what waits on each cell and what holds stand, in words      |
 | `reach.ts`     | whether the drawing reaches every cell, said when asked     |
 | `lineage.ts`   | who started each cell, what it split from, and its branches |
+| `weave.ts`     | which cell each stands by: its maker, else its most talk    |
 | `balance.ts`   | the realm's balance, and each machine's share of the work   |
 | `sprout.ts`    | new work handed to the Launcher: link, words, offer, Return |
 | `acts.ts`      | what a cell's drawer offers, in order, and what it asks     |
@@ -54,6 +55,22 @@ motion.ts how the map's motion is timed, so
 those decisions are typed and unit-tested while the drawing carries them out. They come under
 the linters as the drawing is rewritten in TypeScript on the kit, and
 until then `treefmt.nix` names them as kept out.
+
+The map lays its cells out by two kinds of edge and nothing else
+(weave.ts): which cell made which, as the node's book of starts and a
+forage's splits say, and which cells talk, as its ties say. A cell stands
+by the cell that made it, else by the one it talks with most; a ring is
+drawn round a cell others stand by, every making is one solid line and
+every tie one arc, the one other line being a receptor's feeding while
+it lasts, and a cell that made none, was made by none drawn and
+talks with none stands with the others alone. A quest, an orchestration,
+a repository and a machine place nothing: each is a word in a cell's
+drawer. The node says a cell's orchestrator started it far more often
+than which cell did, and the map never takes the one for the other, so
+Now says of how many cells the node names a maker. The layout by quest
+that came before still answers at `?by=quests`, linked from nowhere, only
+until the page's older tests are carried over to the layout by cells;
+then it goes.
 
 The `tests/` folder's `map-reads-live-test.py` reads the page as Nix builds
 it in headless Chromium, through the real server beside a stand-in node holding

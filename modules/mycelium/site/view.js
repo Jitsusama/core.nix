@@ -80,6 +80,7 @@ import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL, sharedWordOf, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
+import { familiesOf, weaveOf } from "./weave.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
 import {
   allCells,
@@ -316,6 +317,28 @@ import {
   // told apart from as from another, as from the groups of cells in no
   // network (names.ts).
   const RECEPTORS = "Receptors";
+  // The map lays its cells out by who made whom and who talks with whom,
+  // and by nothing else (weave.ts): a quest, an orchestration, a
+  // repository and a machine are words on a cell. The drawing by
+  // orchestration it replaces is still made when the page is opened with
+  // `?by=quests`, read once as the page loads, only so the checks written
+  // against that drawing hold until each is carried over; nothing on the
+  // page leads there.
+  const BY_QUESTS = new URLSearchParams(location.search).get("by") === "quests";
+  // A cell others hang from heads a family, drawn where a network's hub
+  // was: its key is its head's address, told apart from any network's.
+  // The page's own address without what is open, which a choice let go
+  // goes back to: its query kept, since that says how the map is drawn.
+  const here = () => location.pathname + location.search;
+  const familyKey = (address) => `cell.${address}`;
+  // The cells that made none, were made by none still drawn and talked
+  // with none in the last day stand together, apart, as what they are.
+  // Why a cell stands by another, as its drawer says it after the name.
+  const BY_WORDS = { made: "which made it", split: "which it split from", talks: "the cell it talks with most" };
+  const ALONE = { key: "#alone", name: "Alone", said: "cells standing alone", carries: "cells that made no cell, were made by none the map draws and talked with none in the last day" };
+  // The stems last drawn, which the weave keeps while their ties hold, so
+  // the map stands still while who talks with whom moves a little.
+  let stemsDrawn = new Map();
   // What a receptor heard, in the node's own counts: how much came in
   // today and this hour, and how much of it was addressed to him.
   const sensedWords = (n) => {
@@ -471,7 +494,7 @@ import {
     // network, the same id on the quest's side, so it never reads as a
     // bare id where a title is known.
     const questTitle = new Map(now.networks.filter((n) => n.title && n.name.startsWith("quest.")).map((n) => [n.name.slice("quest.".length), n.title]));
-    for (const o of orchestrations) {
+    for (const o of BY_QUESTS ? orchestrations : []) {
       const n = o.title ? o : { ...o, title: questTitle.get(o.name.slice(o.name.indexOf(".") + 1)) || null };
       const [name, carries] = splitTitle(n.title || n.short || n.name);
       hubs.set(n.name, {
@@ -546,6 +569,10 @@ import {
         trees: c.trees ?? null,
         cwd: c.cwd ?? null,
         starter: startedBy.get(c.name) ?? null,
+        // What it hangs from on the map and what hangs from it (weave.ts),
+        // filled once every cell is made.
+        stem: null,
+        hangs: [],
         usage: c.usage || {},
         standing: receptor ? (c.state === "reading" ? "moving" : "quiet") : STANDING_OF_CELL[c.standing] || "quiet",
         hub,
@@ -565,11 +592,41 @@ import {
     // Each home is found before any is given, so none depends on the order.
     const cellAt = new Map(cells.map((s) => [s.address, s]));
     const networkOf = (address) => (cellAt.get(address)?.kind === "session" && cellAt.get(address).hub) || null;
+    // Laid out by who made whom, a cell stands by its maker or by none:
+    // who started it by the node's guess places nothing.
     const homes = new Map(
       cells
-        .filter((s) => s.kind === "session" && !s.hub)
+        .filter((s) => BY_QUESTS && s.kind === "session" && !s.hub)
         .map((s) => [s, startersNetwork(s.address, startedBy, networkOf)]),
     );
+    // Laid out by who made whom and who talks with whom, each cell others
+    // hang from heads a family: itself at the middle, the cells hanging
+    // from it that carry none of their own round it, and the family of the
+    // cell it hangs from itself the one it branches out of. The ring is
+    // turned by the heads' names, since who carries most talk moves all
+    // day and a place shouldn't.
+    if (!BY_QUESTS) {
+      const sessions = cells.filter((s) => s.kind === "session").map((s) => s.address);
+      const weave = weaveOf(sessions, now.made || [], now.ties || [], stemsDrawn);
+      stemsDrawn = weave.stems;
+      const families = familiesOf(weave);
+      const roots = families
+        .filter((f) => !f.within)
+        .map((f) => cellAt.get(f.head))
+        .sort((a, b) => collate(a.short, b.short) || collate(a.address, b.address));
+      const rankOf = new Map(roots.map((head, rank) => [head.address, rank]));
+      for (const f of families) {
+        const head = cellAt.get(f.head);
+        const family = { key: familyKey(f.head), name: head.short, carries: head.purpose || "", shape: "circle", said: "a cell and those standing by it", within: f.within ? familyKey(f.within) : null, children: [], cells: [], head: head.id, headCell: head, by: f.by, rank: rankOf.get(f.head) ?? 0 };
+        hubs.set(family.key, family);
+        for (const address of f.cells) cellAt.get(address).hub = family;
+      }
+      for (const h of hubs.values()) if (h.within) hubs.get(h.within).children.push(h);
+      for (const s of cells) {
+        s.stem = weave.stems.get(s.address) || null;
+        s.hangs = (weave.kids.get(s.address) || []).map((address) => cellAt.get(address));
+      }
+    }
     const forms = new Map(machines.map((x) => [x.name, machineForm(x)]));
     const wholes = wholesOf(cells);
     const loose = new Map();
@@ -589,7 +646,7 @@ import {
         s.hub.cells.push(s);
         continue;
       }
-      const group = gatheringOf(s, forms.get(s.machine), wholes);
+      const group = BY_QUESTS ? gatheringOf(s, forms.get(s.machine), wholes) : ALONE;
       if (!loose.has(group.key)) loose.set(group.key, { ...group, shape: "circle", within: null, children: [], cells: [], gathered: true });
       s.loose = loose.get(group.key);
       s.loose.cells.push(s);
@@ -618,7 +675,9 @@ import {
     const counted = (s) => s.hub && !s.withStarter;
     const hubOf = new Map(cells.filter(counted).map((s) => [s.address, s.hub.key]));
     const networks = [...hubs.values()].map((h) => ({ key: h.key, name: h.name, within: h.within, cells: h.cells.filter(counted).map((s) => s.address) }));
-    for (const [key, grown] of grownOf(networks, hubOf, originsOf(now.started, now.split || []))) {
+    // A family branches out of the one its head hangs from, which the
+    // weave has said already.
+    for (const [key, grown] of BY_QUESTS ? grownOf(networks, hubOf, originsOf(now.started, now.split || [])) : []) {
       const h = hubs.get(key);
       const parent = hubs.get(grown.from);
       h.within = parent.key;
@@ -663,7 +722,10 @@ import {
     // which say its bridges and the ties drawn between its cells, and never
     // from its network record, which says neither, so it is drawn once.
     const woven = (now.woven || []).map((w) => ({ name: w.name, shape: "ties", short: w.name, title: w.title, cells: w.cells, bridges: w.bridges, ties: w.ties }));
-    const shared = [...now.networks.filter((n) => n.shape !== "ties"), ...woven]
+    // What cells share places nothing and joins nothing on a map laid out
+    // by who made whom and who talks with whom: each tie is drawn as the
+    // talk it is, and a repository or a quest is a word on its cells.
+    const shared = (BY_QUESTS ? [...now.networks.filter((n) => n.shape !== "ties"), ...woven] : [])
       .filter((n) => sharedWordOf(n.shape))
       .map((n) => ({
         key: n.name,
@@ -678,7 +740,8 @@ import {
     // A feeding is drawn only where both its ends are, as a tie is.
     const fed = Array.isArray(now.fed) ? now.fed.filter((f) => byAddress.has(f.receptor) && byAddress.has(f.cell)) : null;
     const foraged = new Set(now.foraged || []);
-    return { at: now.at, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
+    // Laid out by who made whom, the machines place nothing (layout.ts).
+    return { at: now.at, aside: !BY_QUESTS, madeKnown: new Set((now.made || []).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
   };
 
   // ---- Places that never move. ----
@@ -941,6 +1004,7 @@ import {
     ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties") && !l.cls.includes("hung")).length,
     tiesFromFolds: (groundLayers[1] || []).filter((l) => l.fromFold && !l.cls.includes("hung")).length,
     hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
+    made: groundLayers.flat().filter((l) => l.cls.includes("m-made")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1097,6 +1161,7 @@ import {
 
   const hubClass = (h) => {
     const cls = ["hub"];
+    if (h.head) cls.push("family");
     if (chosen?.kind === "net" && chosen.id === h.key) cls.push("chosen");
     if (near && !near.hubs.has(h.key)) cls.push("far");
     if (!isLive(h)) cls.push("quiet");
@@ -1106,7 +1171,18 @@ import {
   // hyphae leave, and its own shape solid in the middle. The receptors'
   // edge holds a dish instead, and a group of cells in no network a bare ring,
   // since neither is a network.
+  // A family's mark is a ring round its head, which stands in it as the
+  // cell it is: no shape of its own and no spokes, since it is no network.
   const hubMarkup = (h, [x, y]) => {
+    if (h.head)
+      return (
+        `<g class="${hubClass(h)}" data-key="h:${esc(h.key)}" data-level="${TOP_LEVEL}" data-within=""${h.within ? ` data-branch-of="${esc(h.within)}"` : ""} data-head="${esc(h.headCell.address)}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">` +
+        `<circle class="m-hit" r="${HUB_R + 6}"/><circle class="m-hub" r="${HUB_R}"/></g>`
+      );
+    // The cells standing alone stand round nothing, so their ground has
+    // no mark at its middle: only what a click or the keys land on.
+    if (h.gathered && !BY_QUESTS)
+      return `<g class="${hubClass(h)}" data-key="h:${esc(h.key)}" data-level="${TOP_LEVEL}" data-within="" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle class="m-hit" r="${HUB_R + 6}"/></g>`;
     const middle = h.edge ? `<path class="m-hub-dish" d="${dishPath(HUB_R * 0.55)}"/>` : `<path class="m-hub-shape" d="${SHAPES[h.shape](HUB_R * 0.5)}"/>`;
     return (
       `<g class="${hubClass(h)}" data-key="h:${esc(h.key)}" data-level="${TOP_LEVEL}" data-within=""${h.within ? ` data-branch-of="${esc(h.within)}"` : ""} transform="translate(${x.toFixed(1)},${y.toFixed(1)})">` +
@@ -1383,11 +1459,20 @@ import {
     for (const h of m.hubs.values()) {
       const at = L.at.get(h.key);
       const weight = cordWeight(h.cells.length);
-      if (h.within) {
+      if (h.within && h.head) {
+        // A family branches out of the one its head hangs from. The line
+        // between the two heads is drawn here only where one made the
+        // other: where they talk, the line is their talk's, drawn with
+        // every other tie (paintTalk).
+        link(treeAdj, `h:${h.within}`, `h:${h.key}`);
+        if (h.by !== "talks") cords.push({ tag: "path", ...inked("m-cord m-made", () => near.hubs.has(h.key) && near.hubs.has(h.within), quiet(h)), w: MADE_WIDTH, line: opens(curve(L.at.get(h.within), at, 0.08), "cell", h.headCell.address) });
+      } else if (h.within) {
         link(treeAdj, `h:${h.within}`, `h:${h.key}`);
         cords.push({ tag: "path", ...inked("m-cord", () => near.hubs.has(h.key) && near.hubs.has(h.within), quiet(h)), w: weight, line: opens(curve(L.at.get(h.within), at, 0.08), "net", h.key) });
-      } else if (!machinesShown) {
-        // With no machine drawn, a top network hangs from nothing.
+      } else if (!machinesShown || m.aside) {
+        // With no machine drawn, a top network hangs from nothing; nor
+        // does anything hang from a machine where the map is laid out
+        // by its cells, whose lines are makings, talk and feedings.
       } else if ((tops.get(h.machine) || 0) > CORD_BUNDLE_OVER) {
         link(treeAdj, `m:${h.machine}`, `h:${h.key}`);
         const turn = (((L.angle.get(h.key) + Math.PI / 2) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
@@ -1403,7 +1488,7 @@ import {
     // A machine feeding a network it isn't the root of draws its own cord
     // to the network's hub, weighted by the cells it runs there.
     for (const h of m.hubs.values()) {
-      if (h.within || !machinesShown) continue;
+      if (h.within || !machinesShown || m.aside) continue;
       for (const [machine, count] of h.feeds) {
         if (machine === h.machine || !L.machines.has(machine)) continue;
         link(crossAdj, `m:${machine}`, `h:${h.key}`);
@@ -1423,6 +1508,19 @@ import {
     }
     for (const h of m.hubs.values()) {
       const at = L.at.get(h.key);
+      // A family's head is joined to each cell it made, by a line from
+      // the middle out to it; the cells that hang from it by talk are
+      // joined by that talk's line. The cells standing alone and the
+      // receptors are joined by nothing, since nothing joins them.
+      if (!BY_QUESTS) {
+        for (const s of h.head && !folded.has(h.key) ? h.cells : []) {
+          if (s === h.headCell || !pos.has(s.id)) continue;
+          link(treeAdj, `c:${h.headCell.address}`, `c:${s.address}`);
+          if (s.stem?.by === "talks") continue;
+          hyphae.push({ tag: "path", ...inked("m-hypha m-made", () => near.ids.has(s.id) && near.hyphae.has(s.id), "", true), line: opens(curve(at, pos.get(s.id), 0.1), "cell", s.address, true) });
+        }
+        continue;
+      }
       // Hyphae branching from the hub out to each of its cells.
       const list = folded.has(h.key) ? [] : (seeds.get(h.key) || []).filter((id) => id && pos.has(id));
       const points = [at, ...list.map((id) => pos.get(id))];
@@ -1641,8 +1739,10 @@ import {
     for (const b of shownBuilders()) {
       const key = `b:${b.name}`;
       const strong = key === pointed || (chosen?.kind === "builder" && chosen.id === b.name);
+      // A builder's name is its mark as a machine's is, so it never
+      // fades: one the choice leaves out only stops saying what it carries.
       const far = near && !near.builders.has(b.name) && key !== pointed;
-      out.push({ key, kind: "builder", mark: true, off: !builds(b), strong, far, rank: -1, at: L.builders.get(b.name), r: MACHINE_R, name: [b.name], mono: true, sub: far ? "" : builderParts(b).join(" \u00b7 ") });
+      out.push({ key, kind: "builder", mark: true, off: !builds(b), strong, rank: -1, at: L.builders.get(b.name), r: MACHINE_R, name: [b.name], mono: true, sub: far ? "" : builderParts(b).join(" \u00b7 ") });
     }
     // One tier of names at a time, so the map is never a wall of words:
     // the whole map names machines and networks; a cell is named only when
@@ -2186,8 +2286,10 @@ import {
   const topKeys = () => [...spots.keys()].filter((key) => key[0] !== "c");
   const levelWords = (key) => {
     const { hub } = levelOf(key);
-    if (key?.[0] !== "c") return `Arrows walk the ${machinesShown ? "machines and networks" : "networks"}; Return goes in.`;
-    return `Arrows walk ${hub?.edge ? "the receptors" : hub ? `the cells of ${hub.name}` : "the cells in no network"}; - comes back out.`;
+    const tops = BY_QUESTS ? "networks" : "cells others stand by";
+    if (key?.[0] !== "c") return `Arrows walk the ${machinesShown ? `machines and ${tops}` : tops}; Return goes in.`;
+    const walked = hub?.edge ? "the receptors" : hub?.head ? `${hub.name} and the cells standing by it` : hub?.key === ALONE.key ? "the cells standing alone" : hub ? `the cells of ${hub.name}` : "the cells in no network";
+    return `Arrows walk ${walked}; - comes back out.`;
   };
   // Into a network: the keys land on its cell nearest `around`, by
   // default the middle of the view, which is where the eye already is.
@@ -2283,6 +2385,7 @@ import {
   // comes close. What's open, chosen, pointed at or found never folds. ----
   const FOLD_OVER = 400; // cells, at or under which nothing folds
   const CORD_MOST = 6; // px, the heaviest a cord or trunk is drawn
+  const MADE_WIDTH = 2.5; // px, the line from a cell to one it made
   const CROSS_MOST = 4; // px, the largest a cross-hypha's dots are drawn
   const BUNDLE_WAYS = 12; // trunks out of a bundling machine, one each way
   const BUNDLE_REACH = 0.8; // how far out a trunk forks, as a share of the ring
@@ -2535,7 +2638,8 @@ import {
       const branches = h.children.length ? `, ${plural(h.children.length, "branch", "branches")} among them` : "";
       // Its label, not its told name, which a clip could cut back to read
       // like another's.
-      return [h.label, said === NO_PURPOSE ? `A network of ${plural(all.length, "cell")}${branches}.` : said, v, words];
+      const made = h.head ? `A cell with ${plural(h.headCell.hangs.length, "cell")} standing by it.` : `A network of ${plural(all.length, "cell")}${branches}.`;
+      return [h.label, said === NO_PURPOSE ? made : said, v, words];
     }
     const n = m.shared.find((x) => x.key === c.id);
     if (!n) return null;
@@ -2807,7 +2911,10 @@ import {
       machines.add(c.id);
       root = true;
       // Its own networks, and those it feeds from beside another machine.
-      for (const h of m.hubs.values()) if (!h.within && (h.machine === c.id || h.feeds.some(([x]) => x === c.id))) hubs.add(h.key);
+      // Laid out by its cells, a machine carries nothing: it touches the
+      // cells that run on it, wherever each stands, and so their grounds.
+      const touches = (h) => (m.aside ? h.cells.some((s) => s.machine === c.id) : !h.within && (h.machine === c.id || h.feeds.some(([x]) => x === c.id)));
+      for (const h of m.hubs.values()) if (touches(h)) hubs.add(h.key);
       for (const s of m.cells) if (s.machine === c.id) ids.add(s.id);
     } else if (c.kind === "cell") {
       const s = m.byAddress.get(c.id);
@@ -2816,6 +2923,21 @@ import {
       hyphae.add(s.id);
       const home = s.hub || s.loose;
       if (home) hubs.add(home.key);
+      if (!BY_QUESTS) {
+        // A cell touches what it hangs from, what hangs from it and whom
+        // it talks with: the lines out to those it made are its own, and
+        // the line in to it its maker's.
+        const from = s.stem && m.byAddress.get(s.stem.from);
+        for (const o of [from, ...s.hangs]) {
+          if (!o) continue;
+          ids.add(o.id);
+          if (o !== from) hyphae.add(o.id);
+          const at = o.hub || o.loose;
+          if (at) hubs.add(at.key);
+        }
+        talkedWith([s], ids, hubs);
+        return { ids, hubs, hyphae, shared, root, machines, builders };
+      }
       for (const h of s.also) hubs.add(h.key);
       for (const n of m.shared) {
         if (!n.cells.includes(s)) continue;
@@ -2955,8 +3077,8 @@ import {
       centre(c);
       return;
     }
-    if (replace) history.replaceState(history.state, "", hashOf(c) || location.pathname);
-    else history.pushState({ mycelium: ++depthIn }, "", hashOf(c) || location.pathname);
+    if (replace) history.replaceState(history.state, "", hashOf(c) || here());
+    else history.pushState({ mycelium: ++depthIn }, "", hashOf(c) || here());
     apply(true);
   };
   // What an open thing hangs from, as something to open: a cell's
@@ -2973,7 +3095,7 @@ import {
   const back = () => {
     if (!chosen) return;
     const up = upFrom(chosen);
-    history.pushState({ mycelium: ++depthIn }, "", (up && hashOf(up)) || location.pathname);
+    history.pushState({ mycelium: ++depthIn }, "", (up && hashOf(up)) || here());
     apply(true);
     sayBack();
   };
@@ -2986,7 +3108,7 @@ import {
     const inPanel = treeBox.contains(document.activeElement);
     // One press closes the drawer whole, Now with it.
     nowOpen = false;
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(null, "", here());
     apply(false);
     if (inPanel) view.focus({ preventScroll: true });
     if (view.contains(document.activeElement)) where.textContent = "Let go; the drawer is closed.";
@@ -3293,6 +3415,25 @@ import {
       `<p class="hint"><kbd>a</kbd> opens each in turn; once one is open, <kbd>g</kbd> goes to its window and <kbd>t</kbd> talks to it in the Launcher.</p>`
     );
   };
+  // What the marks of a map laid out by its cells say, for its legend:
+  // the ring, the line of a making and the arc a cell stands by.
+  const WEAVE_LEGEND =
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><g class="hub family"><circle class="m-hub" r="12"/></g><circle class="m-membrane" r="7"/><circle class="m-quiet" r="3.5"/></svg></dt><dd>A cell others stand by: a thin ring round it, and round them the ground they share, which a click opens</dd></div>` +
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made" d="M-13,0H13"/></svg></dt><dd>Made: a solid line in the strongest ink, from a cell to one it made or one that split from it</dd></div>` +
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm0" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>A dashed arc: talk gone nearly quiet, still drawn where a cell stands by the cell it talks with most</dd></div>`;
+  // How the cells stand, counted: by the cell that made them, by the one
+  // they talk with most, by no other, and alone; and of how many the node
+  // says who made them, since a maker the node doesn't say is not the
+  // map's to guess from a cell's quest.
+  const standsWords = (m) => {
+    const sessions = m.cells.filter((s) => s.kind === "session");
+    const count = (is) => NUMBER.format(sessions.filter(is).length);
+    const made = count((s) => s.stem && s.stem.by !== "talks");
+    const talks = count((s) => s.stem?.by === "talks");
+    const heads = count((s) => !s.stem && s.hub);
+    const alone = count((s) => !s.hub);
+    return `${made} stand by the cell that made them, ${talks} by the cell they talk with most, ${heads} by no other and ${alone} alone. The node says which cell made ${NUMBER.format(m.madeKnown)} of the ${NUMBER.format(sessions.length)}, and the map guesses at none of the rest.`;
+  };
   const overview = () => {
     const m = current;
     const used = new Set(m.cells.map((s) => s.host));
@@ -3305,9 +3446,10 @@ import {
       `<h2 id="panel-title">Now</h2>` +
       needsLines(m.cells) +
       heldUp(m.cells) +
-      `<p class="carries">${esc(`Your whole network: ${plural(m.cells.length - sensing, "cell")} in ${plural(tops.length, "orchestration")}${sensing ? `, ${plural(sensing, "receptor")} at its edge` : ""}, on ${used.size} of ${plural(everyMachine().length, "machine")}.`)}</p>` +
+      `<p class="carries">${esc(`Your whole network: ${plural(m.cells.length - sensing, "cell")}${BY_QUESTS ? ` in ${plural(tops.length, "orchestration")}` : ""}${sensing ? `, ${plural(sensing, "receptor")} at its edge` : ""}, on ${used.size} of ${plural(everyMachine().length, "machine")}.`)}</p>` +
+      (BY_QUESTS ? "" : `<p class="carries">${esc(standsWords(m))}</p>`) +
       glance(
-        esc("Every cell you run, the networks they work in and the machines they run on."),
+        esc(BY_QUESTS ? "Every cell you run, the networks they work in and the machines they run on." : "Every cell you run, laid out by which cell made which and which talk with which, and nothing else."),
         esc(groupDoing(m.cells)),
         `<ul class="rows health">${levels.join("")}${levels.length > 1 ? healthRow("All together", m.cells) : ""}${balanceRow()}</ul>`,
       ) +
@@ -3319,7 +3461,7 @@ import {
           "machine",
           partsBySpend(m.machines, (x) => cellsOn(x.name)).map(([x, cells]) => spendRow(`machine=${x.name}`, MACHINE_GLYPH, x.name, cells, " mono")),
         ],
-        ["network", hubSpendRows([...m.hubs.values()].filter((h) => !h.within))],
+        [BY_QUESTS ? "network" : "group", hubSpendRows([...m.hubs.values()].filter((h) => !h.within))],
       ]) +
       `<p class="hint">Walk the map with the arrow keys, or the network below as a tree; Return opens what you reach here.</p>` +
       // What moves leads, so the samples it plays as it opens are in view.
@@ -3329,7 +3471,8 @@ import {
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-membrane" r="11"/><circle class="m-nucleus" r="6.5"/></svg></dt><dd>A cell moving: in a turn now</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-membrane" r="11"/><circle class="m-quiet" r="5.5"/></svg></dt><dd>Quiet: waiting for its next word</dd></div>` +
       `<div><dt>${RECEPTOR_GLYPH(true)}</dt><dd>A receptor: a dish at the network's edge where mail, calls or the calendar come in, its dot in the dish's own ink, never a session's, and filled while it is reading</dd></div>` +
-      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-membrane m-leads" r="11"/><circle class="m-nucleus" r="6.5"/></svg></dt><dd>A cell that leads a network: its edge drawn heavier, in its dot's ink, unless it needs you, is stuck or is dormant, which its edge says first</dd></div>` +
+      (BY_QUESTS ? "" : WEAVE_LEGEND) +
+      (!BY_QUESTS ? "" : `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-membrane m-leads" r="11"/><circle class="m-nucleus" r="6.5"/></svg></dt><dd>A cell that leads a network: its edge drawn heavier, in its dot's ink, unless it needs you, is stuck or is dormant, which its edge says first</dd></div>`) +
       (current?.fed ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-fed" d="M-12,-6Q0,12 12,-6"/></svg></dt><dd>Fed: a dot-and-dash arc from a receptor to the one cell it fed something from outside, such as a review asked of you or a call's summary, drawn for ten minutes</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-dormant" r="11"/></svg></dt><dd>Dormant: parked, its place kept</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-membrane m-asks" r="11"/><circle class="m-nucleus" r="6.5"/></svg></dt><dd>Needs you, or stuck: its ring says so, and its name shows as you come close</dd></div>` +
@@ -3339,14 +3482,14 @@ import {
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><rect class="m-box m-lent" x="-10" y="-7" width="20" height="14" style="stroke-dasharray:9 11 9 5;stroke-dashoffset:4.5"/></svg></dt><dd>A lent machine, here until its lease ends: only its box's corners</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><rect class="m-box m-lent" x="-10" y="-7" width="20" height="14" style="stroke-dasharray:0 20 48"/></svg></dt><dd>A basin: machines borrowed from a pool in the cloud, drawn as one box open at the top and named by the basin; its drawer lists each machine</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><rect class="m-box" x="-10" y="-7" width="20" height="14" rx="5"/></svg></dt><dd>A builder this machine sends Nix builds to, under the map: its name in a box with rounded corners, dashed while it takes no builds</dd></div>` +
-      `<div><dt><svg viewBox="-17 -17 34 34" aria-hidden="true"><path class="m-spokes" d="${spokesPath(10)}" style="stroke-width:1.75"/><circle class="m-hub" r="10"/><path class="m-hub-shape" d="${SHAPES.square(5)}"/></svg></dt><dd>A network's hub, a knot: spokes round its ring, and its own shape in the middle; a click on its ground opens it</dd></div>` +
-      `<div><dt><svg viewBox="-17 -17 34 34" aria-hidden="true"><path class="m-spokes" d="${spokesPath(10)}" style="stroke-width:1.75"/><circle class="m-hub" r="10"/></svg></dt><dd>A network with no leader, shared by cells of other networks: the same knot, empty in the middle; the cells it shares are the bridge between them</dd></div>` +
-      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-colony folded" r="12"/><circle class="m-hub" r="7"/></svg></dt><dd>A folded network: drawn too small to read${m.cells.length > FOLD_OVER ? ", or off the map" : ""}, so its cells wait in its ground until you come closer or open it</dd></div>` +
-      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><g class="hub quiet" transform="scale(0.82)"><path class="m-spokes" d="${spokesPath(10)}"/><circle class="m-hub" r="10"/><path class="m-hub-shape" d="${SHAPES.square(5)}"/></g></svg></dt><dd>A quiet network: none of its cells at work, so drawn lighter</dd></div>` +
-      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord" d="M-13,0H13" style="--w:4px"/></svg></dt><dd>A cord: machine to hub, or hub to branch, a network started inside it or grown out of it; thicker carries more</dd></div>` +
-      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Hyphae: a hub's cells, branching out from it</dd></div>` +
-      (WARMS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm3" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>${current?.ties ? "Talk: an arc between two cells that messaged each other today, thicker the more they said lately, and thinner the longer they have been quiet; talk between two networks is one arc between their hubs until you open it or one of its cells" : "Talk: an arc between two that messaged in the last ten minutes, thicker the more they said; talk between two networks is one arc between their hubs until you open it or one of its cells"}</dd></div>` : "") +
-      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-repository" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Dotted cross-hyphae: cells sharing a repository, group or quest</dd></div>` +
+      (BY_QUESTS ? `<div><dt><svg viewBox="-17 -17 34 34" aria-hidden="true"><path class="m-spokes" d="${spokesPath(10)}" style="stroke-width:1.75"/><circle class="m-hub" r="10"/><path class="m-hub-shape" d="${SHAPES.square(5)}"/></svg></dt><dd>A network's hub, a knot: spokes round its ring, and its own shape in the middle; a click on its ground opens it</dd></div>` : "") +
+      (BY_QUESTS ? `<div><dt><svg viewBox="-17 -17 34 34" aria-hidden="true"><path class="m-spokes" d="${spokesPath(10)}" style="stroke-width:1.75"/><circle class="m-hub" r="10"/></svg></dt><dd>A network with no leader, shared by cells of other networks: the same knot, empty in the middle; the cells it shares are the bridge between them</dd></div>` : "") +
+      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-colony folded" r="12"/><circle class="m-hub" r="7"/></svg></dt><dd>${BY_QUESTS ? "A folded network" : "Cells folded into their ground"}: drawn too small to read${m.cells.length > FOLD_OVER ? ", or off the map" : ""}, so ${BY_QUESTS ? "its cells" : "they"} wait in ${BY_QUESTS ? "its" : "their"} ground until you come closer or open it</dd></div>` +
+      (BY_QUESTS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><g class="hub quiet" transform="scale(0.82)"><path class="m-spokes" d="${spokesPath(10)}"/><circle class="m-hub" r="10"/><path class="m-hub-shape" d="${SHAPES.square(5)}"/></g></svg></dt><dd>A quiet network: none of its cells at work, so drawn lighter</dd></div>` : "") +
+      (BY_QUESTS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord" d="M-13,0H13" style="--w:4px"/></svg></dt><dd>A cord: machine to hub, or hub to branch, a network started inside it or grown out of it; thicker carries more</dd></div>` : "") +
+      (BY_QUESTS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Hyphae: a hub's cells, branching out from it</dd></div>` : "") +
+      (WARMS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm3" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>${current?.ties && !BY_QUESTS ? "Talk: an arc between two cells that messaged each other today, thicker the more they said lately, and thinner the longer they have been quiet" : current?.ties ? "Talk: an arc between two cells that messaged each other today, thicker the more they said lately, and thinner the longer they have been quiet; talk between two networks is one arc between their hubs until you open it or one of its cells" : "Talk: an arc between two that messaged in the last ten minutes, thicker the more they said; talk between two networks is one arc between their hubs until you open it or one of its cells"}</dd></div>` : "") +
+      (BY_QUESTS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-repository" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Dotted cross-hyphae: cells sharing a repository, group or quest</dd></div>` : "") +
       (m.shared.some((n) => n.shape === "ties") ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-ties" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>A network of ties: dotted lines joining cells that work together now, as the node weaves them from who talks with whom, each cell to its eight strongest ties in it, and a part they leave apart to the network's knot</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-changed" r="13"/><circle class="m-membrane" r="11"/><circle class="m-quiet" r="5.5"/></svg></dt><dd>A faint outer ring: changed since you last looked</dd></div>` +
       `</dl></details>`
@@ -3366,7 +3509,7 @@ import {
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(name)}</h2>` +
-      `<p class="carries">${esc("A builder this machine sends Nix builds to, which is no machine of the realm: nothing runs on it but builds, so no cord runs to it.")}</p>` +
+      `<p class="carries">${esc(`A builder this machine sends Nix builds to, which is no machine of the realm: nothing runs on it but builds, so no ${current.aside ? "line" : "cord"} runs to it.`)}</p>` +
       `<p class="led" data-builder-says>${esc(builderSays(b))}</p>` +
       factList(facts)
     );
@@ -3413,12 +3556,23 @@ import {
       return `<li><button type="button" class="row" data-go="net=${esc(h.key)}">${glyph(h.shape, 10)}<span class="what"><span class="name">${esc(h.name)}</span><span class="fact">${esc(fact)}</span></span></button></li>`;
     };
     const lone = gathered.reduce((sum, h) => sum + h.cells.length, 0);
+    // Laid out by its cells, the map runs no line to a machine: its cells
+    // stand by other cells wherever those run, and the drawer says where.
+    const carries = m.aside
+      ? `${says.replace(/[;.] [Aa] cord$/, "")}. Its cells stand by other cells wherever those run, so no line runs to it.`
+      : `${says} runs from it to each network with cells here, heavier where more of them run.`;
+    const runs = m.aside
+      ? `Runs ${plural(cells.length, "cell")}${lone ? `, ${NUMBER.format(lone)} of them standing alone` : ""}.`
+      : `Runs ${plural(cells.length, "cell")}, feeding ${feeds.length ? plural(feeds.length, "network") : "no network"}${lone ? `, with ${NUMBER.format(lone)} in no network` : ""}.`;
+    const [feedsTitle, noFeeds, loneTitle] = m.aside
+      ? ["Where Its Cells Stand", "None of its cells stands by another.", "Standing Alone"]
+      : ["Its Networks", "It feeds no network.", "In No Network"];
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(name)}</h2>` +
-      `<p class="carries">${esc(`${says} runs from it to each network with cells here, heavier where more of them run.`)}</p>` +
+      `<p class="carries">${esc(carries)}</p>` +
       glance(
-        esc(`Runs ${plural(cells.length, "cell")}, feeding ${feeds.length ? plural(feeds.length, "network") : "no network"}${lone ? `, with ${NUMBER.format(lone)} in no network` : ""}.`),
+        esc(runs),
         esc(groupDoing(cells)),
         `<ul class="rows health">${health}${healthRow(`Its ${plural(cells.length, "cell")}`, cells)}</ul>`,
       ) +
@@ -3435,9 +3589,9 @@ import {
       // no row there.
       (pool || isSandbox(x) ? "" : `<p class="led"><a class="inline" href="../network/#host=${encodeURIComponent(name)}">${esc(name)} on the network page</a></p>`) +
       factList(facts) +
-      spendBlock(cells, [["network", hubSpendRows([...m.hubs.values()].filter((h) => !h.within), name)]]) +
-      (feeds.length ? `<h3>Its Networks</h3><ul class="rows">${feeds.map(feedRow).join("")}</ul>` : `<p class="hint">It feeds no network.</p>`) +
-      (gathered.length ? `<h3>In No Network</h3><ul class="rows">${gathered.map((h) => hubRow(h)).join("")}</ul>` : "")
+      spendBlock(cells, [[m.aside ? "group" : "network", hubSpendRows([...m.hubs.values()].filter((h) => !h.within), name)]]) +
+      (feeds.length ? `<h3>${feedsTitle}</h3><ul class="rows">${feeds.map(feedRow).join("")}</ul>` : `<p class="hint">${noFeeds}</p>`) +
+      (gathered.length ? `<h3>${loneTitle}</h3><ul class="rows">${gathered.map((h) => hubRow(h)).join("")}</ul>` : "")
     );
   };
 
@@ -3482,6 +3636,8 @@ import {
     const from = splitSaid(m.splitFrom.get(s.address), m.startedBy.get(s.address));
     const facts = [
       ["Repository", s.repo],
+      // Its quest is a word on it, where the map is laid out by its cells.
+      ["Quest", BY_QUESTS || s.kind === "receptor" ? "" : s.quest],
       // Who started it, as its record or forage says, by name where it is drawn.
       ["Started", [s.since ? atWords(s.since) : "", m.startedBy.has(s.address) ? `by ${m.byAddress.get(m.startedBy.get(s.address))?.short || m.startedBy.get(s.address)}` : ""].filter(Boolean).join(", ")],
       // What its purpose split from, as its forage says, where it names a
@@ -3496,8 +3652,23 @@ import {
     const runs = everyMachine().find((x) => x.name === s.host);
     const named = box?.members ? `${s.host}, in the ${box.basin} basin` : s.machine || "no machine";
     const on = `${named}${isSandbox(runs) ? `, ${sandboxWords(runs)}` : ""}`;
+    // Laid out by its cells, where it stands is which cell it stands by
+    // and why, and how many stand by it.
+    const stoodBy = m.byAddress.get(s.stem?.from);
+    const others = s.hangs.length ? `, with ${plural(s.hangs.length, "cell")} standing by it` : "";
+    const stands = stoodBy
+      ? `standing by ${stoodBy.short}, ${BY_WORDS[s.stem.by]}${others}, on ${on}`
+      : s.hub
+        ? `that stands by no other${others}, on ${on}`
+        : `standing alone, on ${on}: it made no cell, no cell the map draws made it, and it talked with none in the last day`;
     const home =
-      s.kind === "receptor" ? `at the network's edge, on ${on}, where ${s.purpose || "the outside"} comes in` : s.hub ? `in the ${s.hub.name} network${s.withStarter ? ", with the cell that started it" : ""}, on ${on}` : `in no network, with ${s.loose.name}, on ${on}`;
+      s.kind === "receptor"
+        ? `at the network's edge, on ${on}, where ${s.purpose || "the outside"} comes in`
+        : !BY_QUESTS
+          ? stands
+          : s.hub
+            ? `in the ${s.hub.name} network${s.withStarter ? ", with the cell that started it" : ""}, on ${on}`
+            : `in no network, with ${s.loose.name}, on ${on}`;
     const receptor = s.kind === "receptor";
     const purpose = receptor ? `Brings ${s.purpose || "what it hears"} in from outside, for the cells that read it.` : s.purpose || NO_PURPOSE;
     // What a receptor fed it, or what it fed, in the last ten minutes.
@@ -3527,11 +3698,20 @@ import {
       .sort((a, b) => b[1] - a[1])
       .slice(0, TALKS_SHOWN)
       .map(([end]) => cellRow(m.byAddress.get(end.slice(2))));
+    // Laid out by its cells, where it sits is the cell it stands by and
+    // the cells standing by it, each a row to open; what it shares with
+    // others, its quest among them, is said among its facts.
+    const sits = BY_QUESTS
+      ? `<h3>Its Networks</h3><ul class="rows">${networks.join("")}${above.join("")}</ul>`
+      : `<h3>Stands By</h3>` +
+        (stoodBy ? `<ul class="rows">${cellRow(stoodBy)}</ul>` : `<p class="hint">No other cell.</p>`) +
+        (s.hangs.length ? `<h3>Standing by It</h3><ul class="rows">${[...s.hangs].sort(worstFirst).map(cellRow).join("")}</ul>` : "");
+    const sumOf = BY_QUESTS ? plural(networks.filter(Boolean).length, "network") : stoodBy ? `by ${trailCut(stoodBy.short, 18)}` : "by no other";
     const where =
       `<details class="fold where" data-keep="where"><summary>${TURN}<span>Where It Sits</span>` +
-      `<span class="sum mono">${esc(plural(networks.filter(Boolean).length, "network") + (talksWith.length ? `\u00a0\u00b7 talks with ${talksWith.length}` : ""))}</span></summary>` +
+      `<span class="sum mono">${esc(sumOf + (talksWith.length ? `\u00a0\u00b7 talks with ${talksWith.length}` : ""))}</span></summary>` +
       (box ? `<h3>Its Machine</h3><ul class="rows">${machineRow(box)}</ul>` : "") +
-      `<h3>Its Networks</h3><ul class="rows">${networks.join("")}${above.join("")}</ul>` +
+      sits +
       `<h3>Talks With</h3>` +
       (talksWith.length ? `<ul class="rows">${talksWith.join("")}</ul>` : `<p class="hint">No cell it has talked with lately.</p>`) +
       `</details>`;
@@ -3655,6 +3835,14 @@ import {
     // The drawer's first words say what the group is, as every network's
     // do (site-checks.js), so what it carries, which ends by saying so on the
     // map, is said here without it.
+    if (h.head) {
+      const by = (kind) => h.headCell.hangs.filter((s) => (s.stem?.by === "talks") === (kind === "talks")).length;
+      const [made, talks] = [by("made"), by("talks")];
+      const why = [made ? `${NUMBER.format(made)} it made or that split from it` : "", talks ? `${NUMBER.format(talks)} that talk with it most` : ""].filter(Boolean).join(" and ");
+      const further = h.children.length ? `; ${NUMBER.format(h.children.length)} of them ${h.children.length === 1 ? "has" : "have"} cells standing by in turn` : "";
+      return `A cell with ${plural(h.headCell.hangs.length, "cell")} standing by it: ${why}${further}.`;
+    }
+    if (h.gathered && !BY_QUESTS) return `${plural(all.length, "cell")} standing alone, on ${machinesOf(all)}: ${h.carries}.`;
     if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries.replace(/,? in no network$/u, "")}.`;
     if (h.edge) return `${plural(all.length, "receptor")} at the network's edge, on ${machinesOf(all)}: cells that hear the outside and work in no network.`;
     // Fed by, never on: a network belongs to no machine, and its drawer
@@ -3678,6 +3866,7 @@ import {
     return [`Grown out of ${outOf}`, ...grewWords(h.grown, h.cells.length, whoOf)];
   };
   const networkPurpose = (h) => {
+    if (h.gathered && !BY_QUESTS) return "Gathered here as nothing joins any of them to another cell, and each one's drawer says what it is for.";
     if (h.gathered) return "Gathered here as no network holds them, and each one's drawer says what it is for.";
     const work = (h.carries || "").replace(/[.\s]+$/, "");
     if (!work) return NO_PURPOSE;
@@ -3710,14 +3899,15 @@ import {
         `<h2 id="panel-title" class="with-glyph">${glyph(h.shape, 12)}<span>${esc(h.name)}</span></h2>` +
         `<p class="carries">${esc(networkWords(h))}</p>` +
         glance(esc(networkPurpose(h)), esc(h.edge ? sensesDoing(h.cells) : groupDoing(allCells(h))), networkHealth(h)) +
+        (h.head ? `<p class="led">Round <button type="button" class="inline" data-go="cell=${esc(h.headCell.address)}">${esc(h.headCell.short)}</button></p>` : "") +
         (h.lead ? `<p class="led">Led by <button type="button" class="inline" data-go="cell=${esc(h.lead.address)}">${esc(h.lead.short)}</button></p>` : "") +
         (h.grown && up ? grownWords(h, up).map((line) => `<p class="led">${line}</p>`).join("") : "") +
-        (h.gathered || h.edge ? "" : launcherLink("network", h.key, "Open It in the Launcher")) +
+        (h.gathered || h.edge || h.head ? "" : launcherLink("network", h.key, "Open It in the Launcher")) +
         heldUp(h.cells) +
         talkLine(touching(h.cells, h.key), true) +
-        spendBlock(allCells(h), [["branch", ownSpendRow(h).concat(hubSpendRows(h.children))]]) +
-        (h.gathered || h.within ? "" : `<h3>Its Machines</h3><ul class="rows">${h.feeds.map(feederRow).join("")}</ul>`) +
-        (h.children.length ? `<h3>Its Branches</h3><ul class="rows">${h.children.map((c) => hubRow(c)).join("")}</ul>` : "") +
+        spendBlock(allCells(h), [[h.head ? "group" : "branch", ownSpendRow(h).concat(hubSpendRows(h.children))]]) +
+        (h.gathered || h.within || h.head ? "" : `<h3>Its Machines</h3><ul class="rows">${h.feeds.map(feederRow).join("")}</ul>`) +
+        (h.children.length ? `<h3>${h.head ? "Stood by in Turn" : "Its Branches"}</h3><ul class="rows">${h.children.map((c) => hubRow(c)).join("")}</ul>` : "") +
         `<h3>Its ${h.edge ? "Receptors" : "Cells"}</h3><ul class="rows">${[...h.cells].sort(worstFirst).map(cellRow).join("")}</ul>`
       );
     }
@@ -3755,7 +3945,8 @@ import {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!m || !words.length) return [];
     const hits = (text) => words.every((w) => text.toLowerCase().includes(w));
-    const nets = [...m.hubs.values()].filter((h) => hits(`${h.name} ${h.carries} ${h.key}`)).map((h) => ({ key: `h:${h.key}`, go: { kind: "net", id: h.key } }));
+    // A cell others stand by is found as the cell it is, once.
+    const nets = [...m.hubs.values()].filter((h) => !h.head && hits(`${h.name} ${h.carries} ${h.key}`)).map((h) => ({ key: `h:${h.key}`, go: { kind: "net", id: h.key } }));
     const shared = m.shared.filter((n) => hits(foundBy(n))).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
     const cells = m.cells
       .filter((s) => hits(`${s.short} ${s.purpose || ""} ${s.address} ${s.repo || ""}`))
@@ -4084,7 +4275,7 @@ import {
     }
     if (key[0] === "h") {
       const h = current.hubs.get(id);
-      return `${h ? glyph(h.shape, 10) : ""}<span>${esc(trailCut(h?.name || id, 32))}</span>`;
+      return `${h?.head ? stateGlyph(h.headCell) : h ? glyph(h.shape, 10) : ""}<span>${esc(trailCut(h?.name || id, 32))}</span>`;
     }
     return `${MACHINE_GLYPH}<span class="mono">${esc(id)}</span>`;
   };
@@ -4105,13 +4296,17 @@ import {
     // machine's, and the groups of cells in no network on it, at Machines.
     const trailUp = (key) => (key[0] === "h" && !current.hubs.get(key.slice(2))?.gathered && !current.hubs.get(key.slice(2))?.within ? null : treeUp(key));
     for (let key = viewKey(); key && current && (key[0] !== "h" || current.hubs.has(key.slice(2))); key = trailUp(key)) chain.unshift(key);
+    // A cell others stand by is one step, not two: itself, never the
+    // ground round it and then itself.
+    const own = chain.at(-1)?.[0] === "c" && chain.at(-2)?.[0] === "h" && current.hubs.get(chain.at(-2).slice(2))?.headCell?.address === chain.at(-1).slice(2);
+    if (own) chain.splice(-2, 1);
     const step = (key, words, here) => `<li><button type="button" class="step" data-trail="${esc(key)}"${here ? ' aria-current="location"' : ""}>${words}</button></li>`;
     // A shared network has no place of its own on the map, so it is named
     // at the trail's end without a step to take.
     // A talk names both its ends, each cut on its own, so neither is lost.
     const words = chosen?.kind === "talk" ? `talk between ${chosen.id.split("|").map((end) => trailCut(endName(end), 24)).join(" and ")}` : chosen && trailCut(placeless(chosen), 32);
     const shared = chosen && !keyOf(chosen) ? `<li><span class="step" aria-current="location"><span>${esc(words)}</span></span></li>` : "";
-    const root = chain[0]?.[0] === "h" ? "Networks" : chain[0]?.[0] === "m" ? "Machines" : "The whole map";
+    const root = chain[0]?.[0] === "h" && BY_QUESTS ? "Networks" : chain[0]?.[0] === "m" ? "Machines" : "The whole map";
     const html = [step("", `<span>${root}</span>`, !chain.length && !shared), ...chain.map((key, i) => step(key, trailWords(key), i === chain.length - 1)), shared].join("");
     if (html === trailShown) return;
     const had = trail.contains(document.activeElement) ? document.activeElement.dataset.trail : null;
@@ -4157,7 +4352,7 @@ import {
   const openNow = () => {
     nowOpen = true;
     if (chosen) {
-      history.replaceState(null, "", location.pathname);
+      history.replaceState(null, "", here());
       apply(false);
     } else drawer();
     if (pointed && !auto) keepInView(pointed);
@@ -4535,8 +4730,14 @@ import {
     tieOf = new Map();
     if (current.ties) {
       talk = new Map();
-      for (const t of current.ties) {
-        if (tieOf.size >= MAX_TIES || t.strength < TIE_WARM_AT[0]) break;
+      // A tie a cell hangs by is drawn however faint and however many
+      // are stronger, since the cell stands where it does because of it.
+      const stem = (t) => {
+        const [a, b] = t.ends.map((end) => current.byAddress.get(end));
+        return (a?.stem?.by === "talks" && a.stem.from === t.ends[1]) || (b?.stem?.by === "talks" && b.stem.from === t.ends[0]);
+      };
+      const drawnTies = current.ties.filter((t, at) => (at < MAX_TIES && t.strength >= TIE_WARM_AT[0]) || stem(t));
+      for (const t of drawnTies) {
         const [a, b] = t.ends.map((end) => `c:${end}`);
         if (!current.byAddress.has(a.slice(2)) || !current.byAddress.has(b.slice(2))) continue;
         const e = pairKey(a, b);
@@ -4581,6 +4782,10 @@ import {
     // keeps every line it had, quieter. Talk within one network, and what
     // the choice touches, runs cell to cell.
     const hubOf = (end) => {
+      // Laid out by who talks with whom, a line runs between the two
+      // cells that talk: one gathered between two families would read as
+      // their heads' talk, which it isn't.
+      if (!BY_QUESTS) return end;
       const s = end[0] === "c" && current.byAddress.get(end.slice(2));
       const home = s && homeOf(s);
       return home && spots.has(`h:${home}`) ? `h:${home}` : end;
@@ -4610,7 +4815,9 @@ import {
     }
     talkBetween = drawn.size;
     for (const { e, n, a, b, hot } of drawn.values()) {
-      const faint = chosen?.kind === "talk" || hot ? "" : " faint";
+      // Laid out by who talks with whom, talk is what the map is made of,
+      // so it is drawn in full until a choice that doesn't touch it.
+      const faint = chosen?.kind === "talk" || hot || (!BY_QUESTS && !near) ? "" : " faint";
       const arc = arcOf(a, b);
       if (!arc) continue;
       const line = opens([arc.p, arc.c, arc.q], "talk", e);

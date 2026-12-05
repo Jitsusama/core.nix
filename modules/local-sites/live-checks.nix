@@ -131,6 +131,12 @@ onLinux {
   # web-design skill's page checks and the map's own (site-checks.js)
   # passing at two widths in both looks, nothing logged but what a test
   # causes, and every cell reached (reach.ts) there and on a twin of 10,000.
+  # Those read the layout by quest the map had first (?by=quests). Of the
+  # layout by its cells it proves: a cell standing by the cell that made it
+  # or the one it talks with most, one line for each making and one arc for
+  # each two that talk, no cell moved when every quest is taken away, the
+  # drawer saying which cell a cell stands by and why, every cell reached,
+  # and the same page checks passing.
   # Chromium builds only on Linux.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does.

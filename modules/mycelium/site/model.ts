@@ -34,14 +34,7 @@ import {
   texts,
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
-import {
-  foragedOf,
-  madeOf,
-  type Split,
-  type Started,
-  splitsOf,
-  startedOf,
-} from "./lineage.ts";
+import { foragedOf, madeOf, type Split, type Started, splitsOf, startedOf } from "./lineage.ts";
 import { tiesByCell, tiesWithin } from "./ties.ts";
 import type { Made } from "./weave.ts";
 import type { Builder } from "./words.ts";
