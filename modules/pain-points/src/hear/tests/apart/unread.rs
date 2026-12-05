@@ -91,11 +91,7 @@ fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_apart() {
             "the pain wasn't heard once, sent to its cell and marked kept apart, so this case \
              proves nothing: {heard:?}"
         );
-        fs::write(
-            place.root.join("asks.jsonl"),
-            r#"{"at":"x","words":"the budget sheet is broken","owner":"Y"}"#,
-        )
-        .expect("a ledger");
+        place.carrying("the budget sheet is broken");
         let routes = place.root.join("state/routes.json");
         match broken {
             Some(text) => fs::write(&routes, text).expect("routes broken"),
@@ -133,11 +129,7 @@ fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_before_its_cell_was_
         heard.len() == 1 && heard[0].to.as_deref() == Some("ABC123"),
         "the pain wasn't sent to ABC123 alone, so this case proves nothing: {heard:?}"
     );
-    fs::write(
-        place.root.join("asks.jsonl"),
-        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
-    )
-    .expect("a ledger");
+    place.carrying(words);
     fs::write(place.root.join("state/routes.json"), "{\"apart\":[").expect("routes broken");
     run_at(&place, session_gone, true, AT + 600_000);
     let heard = place.heard();
