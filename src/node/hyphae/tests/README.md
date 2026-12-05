@@ -26,3 +26,6 @@ area, each a module of `tests.rs`:
 - `store.rs`: no tests of its own. What these tests write into a
   store and read back of a look at it, shared by `tests.rs` and the
   files here.
+- `turns.rs`: the turns an ask of the machine a node hangs from
+  waits for. Two are asked at once, and an ask past them waits ten
+  seconds for a turn, read off a clock the test holds still.
