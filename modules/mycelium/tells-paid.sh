@@ -16,7 +16,38 @@
 # `mycelium send` ends well whatever the node answers, and prints the
 # answer: only one saying the message was sent counts, so an hour the
 # node refused or failed ends here as a failure with that answer.
+#
+# Its help takes the shape every command of ours does (docs/commands.md),
+# by hand.
 set -euo pipefail
+
+case "${1:-}" in
+-h | --help)
+	cat <<'EOF'
+mycelium-tells-paid  tell groups what paid machines carried
+
+  Reads the last hour of a realm's machines that cost
+  money, as `mycelium balance --hours 1` says it in one
+  line, and sends that line to each GROUP as an fyi from
+  FROM. An hour with nothing to say sends nothing. Its
+  hourly unit runs it.
+
+USAGE
+  mycelium-tells-paid MYCELIUM REALM FROM GROUP...
+
+EXAMPLES
+  mycelium-tells-paid mycelium home BALANCE peer.kelp01
+
+EXIT
+  0     the line was sent
+  1     nothing was sent: the hour said no one line, or
+        the node didn't send it
+  else  mycelium's own code, where it couldn't read the hour
+EOF
+	exit 0
+	;;
+*) ;;
+esac
 
 mycelium=$1 realm=$2 from=$3
 shift 3
