@@ -4688,16 +4688,20 @@ mod tests {
         // The kernel this runs on, as it is, where it tells children: a
         // test runs on a thread of its own, not the process's first.
         let procs = Path::new("/proc");
-        let Tree::Asked(_) = Tree::of(procs) else {
+        let asked = Tree::of(procs);
+        let Tree::Asked(_) = &asked else {
             eprintln!("skipped: this kernel tells no process's children");
             return;
         };
+        let me = i32::try_from(std::process::id()).expect("an id");
+        let own = fs::read_link(procs.join("thread-self")).expect("this thread's own folder");
+        let first = Path::new(&me.to_string()).join("task").join(me.to_string());
+        assert_ne!(own, first, "the test runs on no first thread");
         let mut sleeping = Command::new("sleep")
             .arg("30")
             .spawn()
             .expect("sleep starts");
         let child = i32::try_from(sleeping.id()).expect("an id");
-        let me = i32::try_from(std::process::id()).expect("an id");
         // A spawn can return between the child's start and its exec
         // taking its new name, when it is still named for the thread that
         // started it, so its name is waited for, as a gate's build showed.
@@ -4708,15 +4712,40 @@ mod tests {
         {
             std::thread::yield_now();
         }
-        let mut left = LOOKED_THROUGH;
-        let children = Tree::of(procs).children_of(me, &mut left);
-        let _ = sleeping.kill();
-        let _ = sleeping.wait();
-        assert!(
+        // The kernel can leave a living thread out of its list of a
+        // process's threads while an older thread of it ends: a run of
+        // listings made as forty older threads ended lost the living
+        // one 31 times in 286,143. The tests beside this one end their
+        // threads meanwhile, and twice under a loaded gate the child
+        // wasn't among those told, as its thread left out would have
+        // it. This thread's own list of children holds the one child,
+        // there throughout, so that list can't lose it. The same look
+        // is asked again until it tells the child, and how often is said.
+        let told = |children: &[(i32, String)]| {
             children
                 .iter()
-                .any(|(pid, named)| *pid == child && named == "sleep"),
-            "{child} among {children:?}"
+                .any(|(pid, named)| *pid == child && named == "sleep")
+        };
+        let by = Instant::now() + Duration::from_secs(10);
+        let mut asks = 0_u32;
+        let children = loop {
+            let mut left = LOOKED_THROUGH;
+            let children = asked.children_of(me, &mut left);
+            asks += 1;
+            if told(&children) || Instant::now() >= by {
+                break children;
+            }
+            std::thread::yield_now();
+        };
+        let _ = sleeping.kill();
+        let _ = sleeping.wait();
+        if asks > 1 {
+            eprintln!("the kernel told {child} at the {asks}th ask");
+        }
+        assert!(
+            told(&children),
+            "{child}, started on {}, among {children:?} after {asks} asks",
+            own.display()
         );
     }
 
