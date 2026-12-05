@@ -24905,10 +24905,27 @@ mod tests {
     /// `releases` it or doesn't, as the machine that made it says in
     /// its hello.
     fn end_declaring(
+        end: (&Memory, &'static str),
+        pipe: DuplexStream,
+        declaring: (&std::path::Path, bool),
+        (shares, releases): (Places, bool),
+    ) -> tokio::task::JoinHandle<io::Result<Ending>> {
+        let shaped = move |connection| Connection {
+            releases,
+            ..connection
+        };
+        end_shaped(end, pipe, declaring, (shares, shaped))
+    }
+
+    /// [`declaring_end`], its connection as `shaped` makes it.
+    fn end_shaped(
         (store, machine): (&Memory, &'static str),
         pipe: DuplexStream,
         (dir, costs): (&std::path::Path, bool),
-        (shares, releases): (Places, bool),
+        (shares, shaped): (
+            Places,
+            impl FnOnce(Connection) -> Connection + Send + 'static,
+        ),
     ) -> tokio::task::JoinHandle<io::Result<Ending>> {
         std::fs::create_dir_all(dir).expect("its folder");
         std::fs::write(
@@ -24919,10 +24936,7 @@ mod tests {
         let (store, starting) = (store.clone(), steering(dir));
         let (reading, writing) = tokio::io::split(pipe);
         tokio::spawn(async move {
-            let end = Connection {
-                releases,
-                ..connection(reading, writing)
-            };
+            let end = shaped(connection(reading, writing));
             run(store, &member(machine), end, Some(shares), Some(starting)).await
         })
     }
@@ -25725,6 +25739,396 @@ mod tests {
         assert!(
             !caught.iter().any(|frame| message_of(frame, &stray)),
             "one for a peer no presence names went as the link caught up: {caught:?}"
+        );
+    }
+
+    /// The far end of a link skiff runs: its machine, whether it made
+    /// skiff, as its hello says, whether skiff reached it as a worker
+    /// by its way in, and whether it declares that it costs money, as
+    /// a room does, or nothing through a silence.
+    #[derive(Clone, Copy)]
+    struct Far {
+        machine: &'static str,
+        made: bool,
+        reached_as_a_worker: bool,
+        costs: Option<bool>,
+    }
+
+    /// Tern, the home that made skiff: no worker, by what it declares.
+    const HOME: Far = Far {
+        machine: "tern",
+        made: true,
+        reached_as_a_worker: false,
+        costs: Some(false),
+    };
+
+    /// Wren, a sibling room: it declares a worker, as skiff may, and
+    /// neither made the other.
+    const SIBLING: Far = Far {
+        machine: "wren",
+        made: false,
+        reached_as_a_worker: false,
+        costs: Some(true),
+    };
+
+    impl Far {
+        /// Its machine, declaring what it does.
+        fn declaring(self) -> Frame {
+            let mut machine = facts::measure(self.machine, &facts::Sources::nowhere());
+            machine.state = Readiness::Ready;
+            machine.declared = self.costs.map(declares);
+            Frame::Machine(Box::new(machine))
+        }
+
+        /// What it says as its link opens, holding no message and the
+        /// sessions `living`, and last a session of its own, `mark`.
+        fn opening(self, living: &[&str], mark: &str) -> Vec<Frame> {
+            let hello = Hello {
+                facts: true,
+                releases: self.made,
+                ..realm(self.machine).hello()
+            };
+            let have = Frame::Have {
+                messages: Vec::new(),
+                living: Some(living.iter().map(|session| (*session).to_owned()).collect()),
+            };
+            let marked = reached_by(mark, &[]);
+            vec![Frame::Hello(hello), have, self.declaring(), marked]
+        }
+    }
+
+    /// Skiff's end of a link with a far end, and that end's reading
+    /// and writing.
+    type SkiffsLink = (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    );
+
+    /// Links `skiff`, kept in `kept` and declaring that it `costs`
+    /// money or doesn't, with `far`, which has said its opening words.
+    /// Skiff has taken each by then, the last a session no link said
+    /// before, so its minutes have begun and it has heard what `far`
+    /// declares.
+    async fn skiff_linking(
+        skiff: &Memory,
+        (kept, costs): (&std::path::Path, bool),
+        far: Far,
+    ) -> SkiffsLink {
+        // Each link's last opening word names a session of its own.
+        static LINKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let (near, pipe) = tokio::io::duplex(1 << 16);
+        let shaped = move |connection| Connection {
+            worker: far.reached_as_a_worker,
+            ..connection
+        };
+        let shares = (places_in(kept), shaped);
+        let end = end_shaped((skiff, "skiff"), near, (kept, costs), shares);
+        let (reading, mut writing) = tokio::io::split(pipe);
+        let lines = BufReader::new(reading).lines();
+        let mark = format!("link-{}", LINKS.fetch_add(1, Ordering::Relaxed));
+        says(&mut writing, &far.opening(&["lane-9"], &mark)).await;
+        until(skiff, |store| {
+            store.presences().iter().any(|one| one.session == mark)
+        })
+        .await;
+        (end, lines, writing)
+    }
+
+    /// What skiff says over `lines` through `minutes` of its keeps, each
+    /// ending as it says its machine again, after that minute's
+    /// catch-up.
+    async fn through_keeps(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        minutes: usize,
+    ) -> Vec<Frame> {
+        let mut heard = Vec::new();
+        for _ in 0..minutes {
+            tokio::time::advance(KEEP_EVERY).await;
+            heard.extend(heard_until(lines, |frame| matches!(frame, Frame::Machine(_))).await);
+        }
+        heard
+    }
+
+    /// A skiff among rooms, linked a minute ago with each machine it
+    /// comes to link: its own session answers to TIDE01, and it holds
+    /// a session of wren's, which answers to WREN09.
+    fn skiff_among_rooms() -> Memory {
+        let skiff = Memory::default();
+        let tide = json!({"session": "tide01", "addresses": ["TIDE01"]});
+        skiff.start_here("tide01", tide, true);
+        let lane = json!({"session": "lane-9", "addresses": ["WREN09"]});
+        skiff
+            .put_presence("lane-9", "wren", &lane)
+            .expect("a memory store puts");
+        for machine in ["tern", "wren", "osprey"] {
+            skiff
+                .mark_linked(machine, now() - 60_000)
+                .expect("a memory store marks");
+        }
+        skiff
+    }
+
+    /// The lines a skiff among rooms holds, by who said each and how it
+    /// came by it, each for wren's session and for a group.
+    struct SkiffsLines {
+        /// Said by a session of its home's, and heard from its home,
+        /// which said it had heard it from osprey.
+        homes: String,
+        /// Heard from its home, from a name its own session answers to
+        /// too, as two lanes of one quest do.
+        shared: String,
+        /// Heard from a worker, so kept as a worker's word, from a name
+        /// no presence it holds answers to.
+        labelled: String,
+        /// Said by its own session.
+        own: String,
+        /// Said by a session of its own that has ended, which no
+        /// presence answers to now.
+        ended: String,
+    }
+
+    impl SkiffsLines {
+        /// A line from `from`, the `n`th, said within the minute.
+        fn line(n: usize, from: &str) -> (String, Value) {
+            let ago = i64::try_from(6 - n).expect("a small number") * 1_000;
+            let id = recent(ago, from, n);
+            let to = ["@WREN09", "#nobody"];
+            let body = json!({"id": id, "from": from, "to": to, "text": "a line"});
+            (id, body)
+        }
+
+        /// Has `skiff`, kept in `kept` and declaring that it `costs`
+        /// money or doesn't, hear two of them from its home over a link
+        /// that then ends, and writes the rest to its store as a link
+        /// with a worker and its own sessions would.
+        async fn held((skiff, kept, costs): (&Memory, &std::path::Path, bool)) -> Self {
+            let (end, lines, mut writing) = skiff_linking(skiff, (kept, costs), HOME).await;
+            let (mut homes, shared) = (Self::line(0, "H0ME01"), Self::line(1, "TIDE01"));
+            // Where a word was heard is the hearing machine's to say,
+            // so what its home says of that is no word of its own.
+            homes.1["heardFrom"] = json!("osprey");
+            for (id, body) in [&homes, &shared] {
+                let (id, body) = (id.clone(), body.clone());
+                says(&mut writing, &[Frame::Message { id, body }]).await;
+            }
+            let both = [homes.0.clone(), shared.0.clone()];
+            until(skiff, |store| {
+                both.iter().all(|id| store.message(id).is_some())
+            })
+            .await;
+            drop((lines, writing));
+            let ended = within_patience(end).await;
+            assert!(ended.is_some(), "skiff's link with its home never ended");
+            let (labelled, said) = Self::line(2, "0SPREY");
+            skiff.send_here(&labelled, said_on_worker(said, "osprey"));
+            let (own, ended) = (Self::line(3, "TIDE01"), Self::line(4, "G0NE01"));
+            for (id, body) in [&own, &ended] {
+                skiff.send_here(id, body.clone());
+            }
+            Self {
+                homes: homes.0,
+                shared: shared.0,
+                labelled,
+                own: own.0,
+                ended: ended.0,
+            }
+        }
+
+        /// Those skiff heard over a link.
+        fn overheard(&self) -> [&String; 3] {
+            [&self.homes, &self.shared, &self.labelled]
+        }
+
+        /// Whether every line skiff's own sessions said is among `heard`.
+        fn own_went(&self, heard: &[Frame]) -> bool {
+            went(heard, &[&self.own]) && went(heard, &[&self.ended])
+        }
+
+        /// Whether every line skiff heard over a link is among `heard`,
+        /// none saying where skiff heard it.
+        fn overheard_went_unmarked(&self, heard: &[Frame]) -> bool {
+            let unmarked = heard.iter().all(|frame| {
+                !matches!(frame, Frame::Message { body, .. } if body.get("heardFrom").is_some())
+            });
+            unmarked && self.overheard().into_iter().all(|id| went(heard, &[id]))
+        }
+    }
+
+    /// A skiff among rooms, kept in `kept` and declaring that it
+    /// `costs` money or doesn't, holding its lines, and what it says of
+    /// them to `far` through its link's first two minutes.
+    async fn passed_on(
+        (kept, costs): (&std::path::Path, bool),
+        far: Far,
+    ) -> (Memory, SkiffsLines, Vec<Frame>) {
+        let skiff = skiff_among_rooms();
+        let held = SkiffsLines::held((&skiff, &kept.join("home"), costs)).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, costs), far).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        (skiff, held, heard)
+    }
+
+    // Row 23 (KP0L6A): a room links its home and its siblings, and its
+    // end sent each of them every line its store held that the far end
+    // lacked and could use, the lines it had heard over its other links
+    // among them. Home's journal held 161,907 lines in a day, 4,044 in
+    // one half hour, of a room saying again a word home had from the
+    // machine that said it, each refused as one a worker can't write
+    // over. Our round on the first mend (-000050 F2, F7, F17, F21):
+    // who answers to a line's sender says nothing of where it was said,
+    // so each is marked as it is kept.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_passes_on_no_word_it_heard_over_a_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = (&*dir.path().join("room"), true);
+        let (skiff, held, heard) = passed_on(room, SIBLING).await;
+        assert!(
+            !went(&heard, &held.overheard()),
+            "a worker passed a sibling a word it heard over a link: {heard:?}"
+        );
+        assert!(
+            held.own_went(&heard),
+            "a worker kept back its own sessions' words: {heard:?}"
+        );
+        for heard in [&held.shared, &held.homes] {
+            let kept = skiff.message(heard).expect("it is kept");
+            assert_eq!(
+                kept["heardFrom"], "tern",
+                "what it heard from its home is kept so, whatever its home said: {kept}"
+            );
+        }
+        // Each is its sibling's by another way, which this machine's
+        // node can't see, so none is noted as kept from it: a node
+        // tells a sender whose line no link of its own sent on (#946).
+        for heard in held.overheard() {
+            let far = skiff.far_has(heard).unwrap_or_default();
+            assert!(
+                far.contains(&("wren".to_owned(), false)),
+                "a word withheld isn't noted as its sibling's another way: {far:?}"
+            );
+        }
+
+        // An end it reached as a worker is told all it can use, whoever
+        // said it, since a machine this one made may link no other.
+        let made = Far {
+            reached_as_a_worker: true,
+            ..SIBLING
+        };
+        let (_, held, heard) = passed_on((&*dir.path().join("maker"), true), made).await;
+        assert!(
+            held.overheard_went_unmarked(&heard) && held.own_went(&heard),
+            "a worker kept back from a machine it reached as a worker: {heard:?}"
+        );
+
+        // And one that didn't make it and declares no worker takes its
+        // words as a peer's, so it is passed each on, as ever.
+        let peer = Far {
+            machine: "osprey",
+            costs: Some(false),
+            ..SIBLING
+        };
+        let (_, held, heard) = passed_on((&*dir.path().join("peer"), true), peer).await;
+        assert!(
+            held.overheard_went_unmarked(&heard) && held.own_went(&heard),
+            "a worker kept back from a lasting peer a word it holds: {heard:?}"
+        );
+    }
+
+    // The same as its home links it again: each link made again offered
+    // every line within reach, so a room linked again said hours of its
+    // home's own words back at once.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_linked_again_passes_on_no_word_it_heard_before() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_, held, heard) = passed_on((&*dir.path().join("room"), true), HOME).await;
+        assert!(
+            !went(&heard, &held.overheard()),
+            "a worker linked again said back a word it heard over a link: {heard:?}"
+        );
+        assert!(
+            held.own_went(&heard),
+            "a worker linked again kept back its own sessions' words: {heard:?}"
+        );
+
+        // A lasting machine marks nothing it hears and passes on all it
+        // holds, as ever.
+        let lasting = (&*dir.path().join("lasting"), false);
+        let (skiff, held, heard) = passed_on(lasting, SIBLING).await;
+        let kept = skiff.message(&held.homes).expect("it is kept");
+        assert_eq!(
+            kept.get("heardFrom"),
+            None,
+            "it kept where its home said a word was heard: {kept}"
+        );
+        assert!(
+            held.overheard_went_unmarked(&heard) && held.own_went(&heard),
+            "a lasting machine kept back a word it holds: {heard:?}"
+        );
+    }
+
+    // 259FDF08 on the mark (1a110a3f): a word that waits while an end
+    // has yet to say what it declares is held as any held word is, and
+    // goes or is let go once both have said. Our re-read (-000052 F1,
+    // F3, F4, F5): one sent over an hour ago is set aside by the first
+    // keep, and was never judged again, so it never crossed.
+    #[tokio::test(start_paused = true)]
+    async fn a_word_heard_waits_until_both_ends_say_what_they_declare() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = (&*dir.path().join("room"), true);
+        let skiff = skiff_among_rooms();
+        let held = SkiffsLines::held((&skiff, &room.0.join("home"), true)).await;
+        // One it heard two hours ago, since osprey was last linked.
+        let hours = |n: i64| n * 3_600_000;
+        let old = recent(hours(2), "H0ME01", 5);
+        let to = ["@WREN09", "#nobody"];
+        let said = json!({"id": old, "from": "H0ME01", "to": to, "heardFrom": "tern"});
+        skiff.send_here(&old, said);
+        skiff
+            .mark_linked("osprey", now() - hours(3))
+            .expect("a memory store marks");
+        let silent = Far {
+            machine: "osprey",
+            costs: None,
+            ..SIBLING
+        };
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, room, silent).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            !went(&heard, &held.overheard()) && !went(&heard, &[&old]),
+            "a word heard went to an end that has yet to say what it declares: {heard:?}"
+        );
+        assert!(
+            held.own_went(&heard),
+            "a worker kept back its own sessions' words: {heard:?}"
+        );
+        let waits = skiff.held_back("osprey", 0);
+        let all = held.overheard().into_iter().all(|id| waits.contains(id));
+        assert!(all, "each waits as a held word does: {waits:?}");
+
+        // Osprey says it is no worker, so each goes, the one a keep set
+        // aside past its hour among them.
+        let lasting = Far {
+            costs: Some(false),
+            ..silent
+        };
+        says(&mut writing, &[lasting.declaring()]).await;
+        // Heard before the next keep, which the link may take first
+        // where both are due: what waited then goes after that keep's
+        // word of skiff's machine.
+        until(&skiff, |store| {
+            let osprey = |one: &Machine| one.name == "osprey" && one.declared.is_some();
+            store.machines().iter().any(osprey)
+        })
+        .await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            held.overheard_went_unmarked(&heard),
+            "a lasting peer wasn't passed what waited on its word: {heard:?}"
+        );
+        assert!(
+            went(&heard, &[&old]),
+            "one set aside past its hour never went once both had said: {heard:?}"
         );
     }
 
