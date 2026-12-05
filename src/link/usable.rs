@@ -16,11 +16,11 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use crate::mesh::{group_for, target_for, within};
+use crate::mesh::within;
 use crate::store::Presence;
 
 /// The addresses and groups of some machine's sessions, as presences name
-/// them: addresses upper case and groups as the mesh writes them
+/// them: addresses upper case and groups as the mesh reads them
 /// ([`group_written`]), as targets are matched.
 #[derive(Debug, Default)]
 struct Members {
@@ -29,9 +29,10 @@ struct Members {
 }
 
 impl Members {
-    /// Adds the addresses and groups `body`, a presence's, names. Case is
-    /// folded as ASCII alone, as names are compared everywhere else, so
-    /// no spelling folds by Unicode into another session's address.
+    /// Adds the addresses and groups `body`, a presence's, names. An
+    /// address's case is folded as ASCII alone, as names are compared
+    /// everywhere else, so no spelling folds by Unicode into another
+    /// session's address.
     fn add(&mut self, body: &Value) {
         let names = |field: &str| {
             body.get(field)
@@ -57,28 +58,31 @@ impl Members {
 }
 
 /// A group `said` in a presence or as a message's target, as it is
-/// matched: as the mesh writes it, lower case with `/` between its
-/// parts, where the mesh reads a group in it. The mesh reads `.` and
-/// `/` alike there, and a worker's socket keeps the groups a session
-/// lists as the mesh writes them, so one spelled either way is the
-/// same group here as it is there. A word the mesh reads no group in,
-/// or reads as a peer's own, is matched by its letters, lower case,
-/// as every group once was. One holding a letter beyond ASCII is too,
-/// since the mesh folds case by Unicode and a spelling that only
-/// that folds into a group is none of it, as with an address.
-fn group_written(said: &str) -> String {
-    let written = (said.is_ascii().then_some(said))
-        .and_then(group_for)
-        .map(|group| target_for(&group))
-        .filter(|written| written.starts_with('#'));
-    written.unwrap_or_else(|| said.to_ascii_lowercase())
+/// matched: lower case, with `/` between its parts. The mesh reads
+/// `.` and `/` alike there and folds case as Unicode does
+/// ([`crate::mesh::group_for`]), and a worker's socket keeps the
+/// groups a session lists as the mesh writes them, so one spelled
+/// either way is the same group here as it is there. Unlike an
+/// address, a group is no session's alone: listing one is how a
+/// session joins it, so a spelling that folds into it takes nothing
+/// a plain one wouldn't.
+///
+/// It is one rule for every word, a group to the mesh or not, and a
+/// peer's own spelled as a group among them, which is matched as any
+/// group is and never by the address it names. So two words that
+/// matched by their letters in lower case, as every group once was
+/// matched, still do: alike, one under the other, or a quest down
+/// another's chain ([`within`]). The quest groups a worker's stub is
+/// cut by are read so too ([`super::interest`]).
+pub(super) fn group_written(said: &str) -> String {
+    said.replace('.', "/").to_lowercase()
 }
 
 /// What a message is sent to, where it can be judged.
 enum Target {
     /// A peer, by its address, upper case.
     Address(String),
-    /// A group, as the mesh writes it ([`group_written`]).
+    /// A group, as it is matched ([`group_written`]).
     Group(String),
 }
 

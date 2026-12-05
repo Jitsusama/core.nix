@@ -308,10 +308,12 @@ same code, each line a JSON value:
    judged only over a link to a worker, which passes no message on;
    over any other link a message for a group goes, since presences
    cross one link and that end may pass it to members this end never
-   heard of. A group is matched as the mesh writes it, lower case
-   with `/` between its parts, however a presence or a message spells
-   it, since the mesh reads `.` and `/` alike there; a word it reads
-   no group in is matched by its letters, lower case. The rest are
+   heard of. A group is matched as the mesh reads it, however a
+   presence or a message spells it: in lower case, folded as Unicode
+   folds it, with `.` and `/` between its parts alike. That is one
+   rule for every word after the `#`, a group to the mesh or not,
+   so a peer's own group spelled as a group is matched as any group
+   is, never by the address it names. The rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a

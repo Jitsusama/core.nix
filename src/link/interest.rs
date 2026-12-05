@@ -30,6 +30,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use super::usable::group_written;
 use crate::store::Reading;
 
 /// The fields only the person's launcher reads, which go to no worker.
@@ -149,10 +150,11 @@ fn strings(list: &Value) -> impl Iterator<Item = &str> {
         .filter_map(Value::as_str)
 }
 
-/// The quest groups `body` says its session is in.
+/// The quest groups `body` says its session is in, each as a link
+/// matches a group ([`group_written`]), however it is spelled.
 fn quest_groups(body: &Value) -> impl Iterator<Item = String> + '_ {
     strings(&body["groups"])
-        .map(str::to_ascii_lowercase)
+        .map(group_written)
         .filter(|group| group.starts_with("#quest/"))
 }
 
