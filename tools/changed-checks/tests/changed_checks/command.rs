@@ -251,3 +251,53 @@ fn keeping_main_ends_before_its_next_look_once_another_build_is_installed() {
         text(&ran.stderr)
     );
 }
+
+#[test]
+fn a_run_a_machine_that_builds_for_itself_turned_away_isnt_told_to_run_here() {
+    // #8091's second round, F42 and F63: on a machine that builds for
+    // itself, nix-offload runs the run there in one of four turns and
+    // turns the fifth away, saying where to take it. This then said that
+    // no builder took the run and that --here runs it on this machine,
+    // which would have run it there beside the four.
+    let stand_in = StandIn::elsewhere("turned-away");
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    fs::write(stand_in.path("changed-exit"), "75").expect("written");
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    let said = text(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(75), "{said}");
+    assert!(
+        stand_in.path("changed").exists(),
+        "it wasn't offered: {said}"
+    );
+    assert!(
+        said.contains("this machine builds for itself and turned the run away")
+            && said.contains("take it where nix-offload said"),
+        "a run turned away didn't say so, or where its way on is said: {said}"
+    );
+    assert!(
+        !said.contains("--here runs it") && !said.contains("no builder took the run"),
+        "a run turned away was told to run here, or that a builder was asked: {said}"
+    );
+    assert_eq!(text(&ran.stdout), "", "nothing was evaluated here");
+}
+
+#[test]
+fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
+    // #8091's second round, F64: main's keeper has no session to take its
+    // run elsewhere, so with four runs held on a machine that builds for
+    // itself it was turned away each minute and main's base went unkept.
+    let stand_in = StandIn::elsewhere("keeper-waits");
+    stand_in.checks("base", BASE);
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("takes-never-ask"), "").expect("written");
+    let waits = || fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--keep-base"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(waits(), "1\n", "a base kept ahead didn't ask to wait");
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(waits(), "\n", "a session's run asked to wait for its turn");
+}

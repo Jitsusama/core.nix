@@ -1387,6 +1387,12 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     // an older one, which refuses the flag with 64.
     if arguments == ["--takes"] {
         println!("{}", there::TAKES.join("\n"));
+        // Not a thing it takes but where what it takes runs, which
+        // changed-checks reads so a run turned away here isn't told that
+        // `--here` runs it on this machine, outside its four turns.
+        if builds_itself() {
+            println!("{}", there::BUILDS_ITSELF);
+        }
         return Ok(());
     }
     let (waiting, arguments) = waiting_for(arguments);
@@ -3666,25 +3672,27 @@ impl Sent<'_> {
     /// does, never as checks that failed. It takes a turn at it first,
     /// held until it ends (`changed/turns.rs`), so only so many evaluate
     /// here at once; with none free it's nowhere too, saying where the
-    /// machine's file sends it, rather than waiting, unless it's kept to
-    /// this machine (`--lent-only`), when it waits. What changed-checks
-    /// keeps of the run joins the runs brought home from builders
-    /// (`changed/runs.rs`).
+    /// machine's file sends it, rather than waiting, unless it asks to
+    /// wait (`there::WAITS_HERE`), when it does, for so long. It says it
+    /// runs here only once it has its turn: said before, a run turned
+    /// away read as one that ran. What changed-checks keeps of the run
+    /// joins the runs brought home from builders (`changed/runs.rs`).
     fn here(&self, arguments: &[String]) -> Option<Finished> {
-        eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
         let turn =
-            there::turns_folder().map(|turns| changed::turns::here(&turns, there::lent_only()));
-        if matches!(turn, Some(changed::turns::Turn::Full)) {
-            let elsewhere = gate::config()
-                .and_then(|config| changed::itself::elsewhere(&config))
-                .unwrap_or_else(|| "another machine that builds for itself".to_owned());
-            eprintln!(
-                "nix-offload: this machine already runs {} changed-checks runs of its own, so \
-                 this one isn't run here and doesn't wait: take it to {elsewhere}",
-                changed::turns::EACH
-            );
-            return None;
-        }
+            there::turns_folder().map(|turns| changed::turns::here(&turns, there::waits_here()));
+        // Held until the run ends, which gives the turn back.
+        let _held = match turn {
+            Some(changed::turns::Here::Had(held)) => held,
+            Some(changed::turns::Here::Away(why)) => {
+                let elsewhere = gate::config()
+                    .and_then(|config| changed::itself::elsewhere(&config))
+                    .unwrap_or_else(|| "another machine that builds for itself".to_owned());
+                eprintln!("nix-offload: {why}: take it to {elsewhere}");
+                return None;
+            }
+            None => Vec::new(),
+        };
+        eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
         let before = changed::runs::length_here(&state());
         let finished = changed::itself::run(&self.sending(arguments))
             .map(|(status, printed)| Finished::of(status, Some(printed)))
