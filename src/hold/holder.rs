@@ -2601,6 +2601,23 @@ mod tests {
             .expect("it held")
     }
 
+    /// In these tests alone, a program still running as its holder lets
+    /// its terminal go is killed with all it started. A test's end drops
+    /// its holder where it stands, and nothing else ends a program that
+    /// took no terminal, which no terminal's end then hangs up: one led
+    /// by awk was still looping seven minutes past its run, starting a
+    /// sleep twenty times a second (5 December 2026). The terminal names
+    /// the program only while it runs, so a group whose leader has ended,
+    /// its number free for another to take, is never the one killed.
+    impl Drop for Terminal {
+        fn drop(&mut self) {
+            let pid = self.running.load(Ordering::SeqCst);
+            if let Some(group) = i32::try_from(pid).ok().and_then(Pid::from_raw) {
+                let _ = kill_process_group(group, Signal::KILL);
+            }
+        }
+    }
+
     /// Holds `sh` in a new folder of held sessions, answering the folder,
     /// the record once it can be joined, and the holder's end.
     async fn holding_sh(root: &Path) -> (PathBuf, Held, JoinHandle<io::Result<Option<i32>>>) {
