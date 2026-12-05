@@ -13695,12 +13695,24 @@ impl<S: Store> Shared<S> {
         Ok(holds)
     }
 
+    /// Whether the asker of a start relayed here, judged `by`, relays
+    /// it as the person's ([`asker::relays`]). Where no person works,
+    /// one its end says was `proven` never is, this node's own process
+    /// asking too: a room that dials a sibling room holds that link's
+    /// end in its own process, and a sibling's start is an agent's
+    /// whichever of the two rooms dialled. No end a node holds itself
+    /// says so of any other machine.
+    fn relays_as_the_persons(&self, by: By, proven: bool) -> bool {
+        asker::relays(self.client, by) && !(proven && self.processes.is_unattended())
+    }
+
     /// Starts what `from` relayed here, once any reopening in it is
     /// judged ([`Self::relayed_over`]), where `proven` says the link's
-    /// key proved `from`.
+    /// key proved `from`, or, of a sibling room, that this node's own
+    /// dial reached it.
     async fn relayed_start(&self, (from, proven): (&str, bool), asked: Start) -> Reply {
         let (by, claims, charged) = self.judged_charging().await?;
-        if !asker::relays(self.client, by) {
+        if !self.relays_as_the_persons(by, proven) {
             return self
                 .relayed_as_an_agents((from, proven), (by, &claims, charged), asked)
                 .await;

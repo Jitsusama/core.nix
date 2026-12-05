@@ -2661,9 +2661,11 @@ enum Dialled {
     /// pins no name, or a program dialled it.
     Unpinned,
     /// That it is the machine a line of this node's SSH file reaches:
-    /// the dial pins the first name said over it ([`pinned`]) and SSH
-    /// held the far end to the host key this machine was told for that
-    /// line. It says so of any such line, whoever wrote it.
+    /// the dial pins the first name said over it ([`pinned`]), and SSH
+    /// held the far end to a host key only as the options this node
+    /// dials with say, which it neither sets nor checks: on a room its
+    /// maker's image sets them and tells it the key. It says so of any
+    /// such line, whoever wrote it.
     Line,
 }
 
@@ -4185,6 +4187,24 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// How a start numbered `ask` is refused an end weighed as a worker
+    /// is: a sibling room nothing proved is told that, since its link
+    /// may be let in by a key, or dialled from here, another time, and
+    /// any other is refused as all else it asks is
+    /// ([`Self::refused`]).
+    fn start_refused(&self, ask: u64) -> Refused {
+        if self.worker || !self.homed.keeps_few() {
+            return self.refused(ask, "starts nothing for");
+        }
+        Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(format!(
+                "{} starts nothing for {}, a worker no pinned key proved to it",
+                self.here, self.other
+            )),
+        }))
+    }
+
     /// Why a worker may not say `frame`, if it may not: it is asked and
     /// asks nothing back, and speaks only for its own sessions
     /// ([`Self::hears_a_worker`]). Every frame is named, so one added
@@ -4198,21 +4218,10 @@ impl<S: Store> End<S> {
             // the gate: one from an end yet to say what it declares
             // would be answered as a peer's whole start.
             Frame::Start { .. } if self.gates.is_some() && self.hears_a_worker() => None,
-            // The one start a sibling room may ask: a whole start, of a
-            // room that answers no gates ([`Self::starts_for_a_sibling`]).
+            // The one start a sibling room may ask: a whole start, of an
+            // end that answers no gates ([`Self::starts_for_a_sibling`]).
             Frame::Start { .. } if self.starts_for_a_sibling() => None,
-            // A sibling nothing proved is told so, since its link may
-            // be let in by a key, or dialled from here, another time.
-            Frame::Start { ask, .. } if !self.worker && self.homed.keeps_few() => {
-                Some(Refused::Answered(Box::new(Frame::Started {
-                    ask: *ask,
-                    reply: Err(format!(
-                        "{} starts nothing for {other}, a worker no pinned key proved to it",
-                        self.here
-                    )),
-                })))
-            }
-            Frame::Start { ask, .. } => Some(self.refused(*ask, "starts nothing for")),
+            Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
@@ -5321,15 +5330,18 @@ impl<S: Store> End<S> {
     /// Whether the other end is a sibling a pinned key proved: both
     /// machines declare themselves workers, the other neither made this
     /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
-    /// its name is proved either by the key its link came in by
-    /// ([`Self::proven`]) or by this node's own dial of a line of its
-    /// SSH file ([`Dialled::Line`]). Of two rooms only one dials, so
-    /// one half alone would hold for half of every pair.
+    /// either the key its link came in by proved its name
+    /// ([`Self::proven`]) or it is the machine this node's own dial of
+    /// a line of its SSH file reached ([`Dialled::Line`]). Of two rooms
+    /// only one dials, so one half alone would hold for half of every
+    /// pair.
     ///
-    /// On a room each line of that file is its maker's word, and its
-    /// host key is told by the same hand. A line written from a way
-    /// another machine passed on would read the same here, so what
-    /// first writes one must hold this to the way kept for that name.
+    /// The dialled half proves a place, not a name: the name is the
+    /// one that line's far end first said, held to the line after. On
+    /// a room each line of that file is its maker's word, and its host
+    /// key is told by the same hand. A line written from a way another
+    /// machine passed on would read the same here, so what first
+    /// writes one must hold this to the way kept for that name.
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker
             && self.homed.keeps_few()
@@ -5338,10 +5350,12 @@ impl<S: Store> End<S> {
 
     /// Whether a start the other end asks goes whole to this machine's
     /// node, though the other is heard as a worker: it is a sibling a
-    /// pinned key proved, and this machine answers no worker's gates,
+    /// pinned key proved, and this end answers no worker's gates,
     /// since one that does answers each worker by them alone
-    /// ([`Self::answer_gate`]). Nothing else such an end asks is let
-    /// in by this.
+    /// ([`Self::answer_gate`]). Only an end its node dialled ever
+    /// holds gates, so one a link came in by takes a sibling's start
+    /// whole whatever gates its machine answers elsewhere. Nothing
+    /// else such an end asks is let in by this.
     const fn starts_for_a_sibling(&self) -> bool {
         self.gates.is_none() && self.hears_a_proven_sibling()
     }
@@ -6806,7 +6820,10 @@ impl<S: Store> End<S> {
     /// that machine's word, and never from a sibling room, whose word no
     /// carry goes by. A sibling a pinned key proved is said to the node
     /// as proven for its start, whichever of the two proved it
-    /// ([`Self::hears_a_proven_sibling`]).
+    /// ([`Self::hears_a_proven_sibling`]): for a start alone, that
+    /// word means the key a link came in by or this node's dial of a
+    /// line of its SSH file, and the node takes either as an agent's
+    /// start where no person works.
     fn answer(&self, ask: u64, mut start: Start) {
         let sibling = self.hears_a_proven_sibling();
         start.carries &= self.proven && !sibling;

@@ -800,8 +800,10 @@ The lines are:
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
    "proven"}}`, `from` the machine that asked, with a need for its own
-   machine added, and `proven` true only once its link is proven, left
-   out otherwise.
+   machine added, and `proven` true only once its link is proven, or,
+   for a start a room takes of a sibling room, once this node's own
+   dial of a line of its SSH file reached it (below), left out
+   otherwise.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -812,7 +814,9 @@ The lines are:
    a machine made for it, and waits for no room, since the asking node
    stops waiting on its answer within 90 seconds. Where no person
    works, an agent's SSH login can't be told from a link's end, so
-   every relay but its own process's is taken so, and a machine made
+   every relay but its own process's is taken so, and its own
+   process's too where marked `proven`, as a sibling room's start is
+   over a link this node dialled, whose end it holds itself. A machine made
    from a basin still takes the starts placed on it, where its strict
    fence declares `runs` (The Socket). An agent's start relayed there
    starts strict, whatever fence it declares, but for one: where the
@@ -1755,13 +1759,22 @@ Three seams shape a link:
   the room's node as one relayed from a proven machine, so the fence
   it declares is weighed there as that machine's word, and never as
   the person's carry; it is pinned to that room, which makes no
-  machine for it. The dialled half rests on that line being the word
+  machine for it. That node takes it as an agent's start whichever
+  room dialled: stopped where the person stopped agents' starts,
+  counted and limited, and strict but where the room keeps a proven
+  relay's agent fence (above). The dialled half proves a place and
+  not a name: the name is the one that line's far end first said,
+  held to its line after, and SSH holds a far end to a told host key
+  only as the options the node dials with say, which it neither sets
+  nor checks. It rests on that line being the word
   of whoever made the room, as every line is today, its host key
   told by the same hand: a line written from a way another machine
   passed on would read the same, so once a room's lines are written
   from the ways its node holds, the dialled half holds only by the
-  way kept for that name (Discovery). A room that answers gates for
-  its workers answers a sibling by them alone, and a sibling no
+  way kept for that name (Discovery). An end that answers gates for
+  its workers, as only one its node dialled does, answers a sibling
+  by them alone, so a link that came in to a room takes a sibling's
+  start whole whatever gates that room answers. A sibling no
   pinned key proved is refused its start, told that. Nor does one
   room carry a
   session to another by asking it: a carry between two rooms direct
