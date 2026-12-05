@@ -89,6 +89,7 @@ fn a_scope_refused_in_a_state_unnamed_or_unsaid_is_a_miss() {
     assert_eq!(missed, [UNIT, BUSY], "not each scope that may be frozen");
     let none = thawing.not_frozen.is_empty();
     assert!(none, "a scope maybe frozen said not");
+    assert_eq!(thawing.unanswered, None, "a refusal taken for a silence");
 }
 
 #[test]
