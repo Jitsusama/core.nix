@@ -1292,6 +1292,9 @@ mod tests {
             b"[{\"stage\":\"replied\"}]\n",
             b"{\"text\":{\"stage\":\"replied\"}}\n",
             b"{\"stage\":\"replied\",\"stage\":\"came\"}\n",
+            b"{\"stage\":\"replied\",\"stage\":7}\n",
+            b"{\"stage\":\"replied\",\"stage\":null}\n",
+            b"{\"stage\":\"replied\"}{\"stage\":\"came\"}\n",
             b"\xff\n",
             b"",
         ] {
@@ -1300,6 +1303,113 @@ mod tests {
                 "a talk no line of which names an end is open: {}",
                 String::from_utf8_lossy(open)
             );
+        }
+
+        // A line longer than a read of the file hands over: what an
+        // event leaves of its line is no line of its own, and a line
+        // that is no event is passed whole.
+        let long = |first: &str, to: usize, rest: &str| -> Vec<u8> {
+            format!("{first}{}{rest}", " ".repeat(to - first.len())).into_bytes()
+        };
+        assert!(
+            named(&long(
+                "{\"stage\":\"came\"}",
+                20_000,
+                "{\"stage\":\"replied\"}\n"
+            )),
+            "an end after another event on one long line ends nothing"
+        );
+        assert!(
+            !named(&long("no event", 20_000, "\n{\"stage\":\"replied\"}\n")),
+            "a long line that is no event hides no stage the next names"
+        );
+        // Wherever a line's ending falls in what one read of the file
+        // hands over, and wherever the end begins.
+        for to in 8_150..8_230 {
+            assert!(
+                !named(&long(
+                    "{\"stage\":\"came\"}",
+                    to,
+                    "\n{\"stage\":\"failed\"}"
+                )),
+                "an end is read wherever its line begins: after {to} bytes"
+            );
+            assert!(
+                named(&long(
+                    "{\"stage\":\"came\"}",
+                    to,
+                    "\n{\"stage\":\"came\"}\n"
+                )),
+                "and none is read where none is: after {to} bytes"
+            );
+        }
+
+        // A talk that can't be read is still asked for.
+        let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+        fs::remove_file(&path).expect("the file goes");
+        fs::create_dir(&path).expect("a folder in its place");
+        assert_eq!(
+            open_talks(inboxes.path()).len(),
+            1,
+            "a talk whose file can't be read is open"
+        );
+        fs::remove_dir(&path).expect("the folder goes");
+
+        // One not written for as long as a talk is followed isn't.
+        fs::write(&path, "{\"stage\":\"came\"}\n").expect("written");
+        assert!(!open_talks(inboxes.path()).is_empty(), "written now, open");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::now() - FOLLOWED_FOR))
+            .expect("aged");
+        assert!(
+            open_talks(inboxes.path()).is_empty(),
+            "a talk a day unwritten is asked for no more"
+        );
+    }
+
+    // One judge says whether a line ends a talk, for the lines a link
+    // carries and for the copy a link asks after as it opens. The first
+    // read each line whole into a value, so a line whose stage is an
+    // end but which holds a number no value keeps, half a pair of
+    // escapes or more nesting than a value takes ended nothing for the
+    // end carrying it, and the talk for the end asking.
+    #[test]
+    fn one_judge_says_whether_a_line_ends_a_talk_for_a_link_and_its_copy() {
+        let inboxes = inboxes();
+        let deep = format!(
+            "{{\"text\":{}{},\"stage\":\"replied\"}}",
+            "[".repeat(200),
+            "]".repeat(200)
+        );
+        for line in [
+            "{\"n\":1e999,\"stage\":\"replied\"}",
+            "{\"text\":\"\\ud83d\",\"stage\":\"replied\"}",
+            deep.as_str(),
+        ] {
+            open_talk(inboxes.path(), "AB12", "talk-1").expect("opened");
+            let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+            fs::write(path, format!("{line}\n")).expect("written");
+            assert!(
+                open_talks(inboxes.path()).is_empty(),
+                "the copy is ended by: {line}"
+            );
+            assert!(ends(line), "and so are the lines carried: {line}");
+        }
+        for line in [
+            "{\"n\":1e,\"stage\":\"replied\"}",
+            "{\"text\":\"\\uZZZZ\",\"stage\":\"replied\"}",
+            "{\"text\":[[],\"stage\":\"replied\"}",
+        ] {
+            open_talk(inboxes.path(), "AB12", "talk-1").expect("opened");
+            let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+            fs::write(path, format!("{line}\n")).expect("written");
+            assert!(
+                !open_talks(inboxes.path()).is_empty(),
+                "the copy is left open by a line that is no event: {line}"
+            );
+            assert!(!ends(line), "and so are the lines carried: {line}");
         }
     }
 
