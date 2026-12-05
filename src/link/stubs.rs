@@ -304,6 +304,49 @@ mod tests {
     }
 
     #[test]
+    fn a_stub_said_again_as_it_was_is_the_one_made_before() {
+        // Proves a stub made again of a session that says what it said
+        // is the very stub made before, for every link told it, so a
+        // link that sent it sees nothing moved without reading it; one
+        // whose session changed is made anew, and the others' stand. On
+        // 5 December a node of 46 links spent a fifth of a core making
+        // each stub anew for each link at each change of presence, and
+        // as much again judging each as though it had moved.
+        let lanes = || {
+            [
+                lane("once-k1", "kestrel", &["K1ONCE"]),
+                lane("once-w1", "wren", &["W1ONCE"]),
+            ]
+        };
+
+        let first = told(&lanes(), "tern", false, workers, |_| false);
+        let again = told(&lanes(), "tern", false, workers, |_| true);
+        let to_wren = told(&lanes(), "wren", true, workers, |_| false);
+
+        assert!(
+            Arc::ptr_eq(&first.stubs["once-k1"], &again.stubs["once-k1"]),
+            "said again as it was, it is the stub made before"
+        );
+        assert!(
+            Arc::ptr_eq(&first.stubs["once-k1"], &to_wren.stubs["once-k1"]),
+            "and the one every other link is told"
+        );
+
+        let mut moved = lanes();
+        Arc::make_mut(&mut moved[0].body)["title"] = json!("another lane");
+        let after = told(&moved, "tern", false, workers, |_| true);
+
+        assert_eq!(
+            after.stubs["once-k1"]["title"], "another lane",
+            "one whose session changed says what it says now"
+        );
+        assert!(
+            Arc::ptr_eq(&first.stubs["once-w1"], &after.stubs["once-w1"]),
+            "and the other's stands as made"
+        );
+    }
+
+    #[test]
     fn a_stub_says_who_a_session_is_and_nothing_else() {
         // Proves a stub is built of its allowed fields alone: none of its
         // session's groups, no prompt, folder or environment, a title cut
