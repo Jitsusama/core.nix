@@ -287,12 +287,15 @@ come, until an end turned away has its reading dropped.
 
 No line after the first has a most length yet. Four frames an end sends
 as it should have no largest: a `Have`, which names every message in
-reach; a `Holds` that says a quest anew, which names every file of it; a
-`Replies`, which says in one line all a talk wrote since it was last
-read; and a `File` sent whole, of up to 512 MiB, to an end built before
-files crossed in pieces. A most over every line would end the links that
-carry those, so each is to be bounded where it is made, and only then is
-every line held to a most, an end failing its own write of a longer one.
+reach; a `Holds`, which a look cuts at 4 MiB of keys and states, but
+which is longer where one file's state is, where it answers with the
+deletions an end took, and where a worker's settled versions are
+joined into it; a `Replies`, which says in one line all a talk wrote
+since it was last read; and a `File` sent whole, of up to 512 MiB, to
+an end built before files crossed in pieces. A most over every line
+would end the links that carry those, so each is to be bounded where
+it is made, and only then is every line held to a most, an end failing
+its own write of a longer one.
 
 The lines are:
 
@@ -2493,7 +2496,25 @@ hearing the other end is said at the next look:
   counts as in use.
   An end older than `ended` names none, so a quest stays shared with
   it.
-- `{"Holds": {"quest", "files"}}`: each changed file's state.
+- `{"Holds": {"quest", "files"}}`: each changed file's state. What a
+  look says of a quest is one `Holds` where its files' keys and
+  states are written in 4 MiB or less, and otherwise as many as hold
+  that much each, a file longer alone in one of its own, so the line
+  doesn't grow with the quest. The README is in the first, whatever
+  sorts before it, as an end where the quest ended takes it up again
+  by the README of the `Holds` it hears; the rest are heard as any
+  later `Holds` is, each naming only some of the quest's files.
+  Where such an end brings no record back, its log says why at the
+  first `Holds` of the quest on the link that brings none back, and
+  again only of one that names the README, so the rest say nothing
+  of a README they don't name. Where it keeps a `Holds` back, as
+  while the quests above are withheld, a later one is joined to
+  what was kept and so names the README it kept. An end built
+  before this says it of each. Only
+  what a look says is cut so: the `Holds` an end answers one with,
+  of deletions it took, is as long as what it heard, and as all it
+  kept of the quest where it kept several to hear as one; and a
+  state grows where a worker's settled version is joined into it.
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
   sent the file whole, but a worker one over 16 MiB from its first
@@ -2523,7 +2544,8 @@ hearing the other end is said at the next look:
   so nothing said before one on this link is needed for it. A `Run`
   naming a quest needs that quest's `Holds` heard, since the other end
   takes the quest only for a machine it has heard holds it. While this
-  end's `Holds` of the quest is not yet gone, with no file of the
+  end's `Holds` of the quest, the first of them still to go where a
+  look said several, is not yet gone, with no file of the
   quest's before it, such a `Run` keeps its place as a `Carry` does
   and sends ahead the quest's shares up to that `Holds`, with any
   `Shares`: none carries a file's bytes. That `Holds` is not always
@@ -7097,11 +7119,23 @@ reads no input. Nothing waits between one asking and the next. It ends
 as the first run that ends any other way ended, which is 255 where the
 next machine couldn't run it. It ends 75, so its asker may ask again
 later, once the node asked again answers anything but a machine that
-hasn't turned it away: with a refusal, said in the node's own words
-after each machine that turned it away, whether or not it is of
-placement; or with a machine that already did, as a node too old to
-read `other` sends it, which is then run there a second time and no
-third. A run the node never sent anywhere still ends 255.
+hasn't turned it away, each said after the machines that turned it
+away: a refusal, in the node's own words, whether or not it is of
+placement, as a node too old to read `other` refuses the whole request
+as none it knows; no node to ask at all, as while it restarts, with
+why; or a machine that already did, should a node send it there, which
+is then run there a second time and no third. An asking again that
+fails once the node was asked fails as it would have the first time,
+and never 75, since a machine may have the run by then: one whose
+output nobody reads any more, as `| head` leaves it, ends as any such
+command. A run asked on a worker that names no worker is held to that
+worker, as any work asked there is, so its asking again is refused for
+needing another machine than the one it is held to. Such a run goes to
+another only where it needs another worker by name, a network no
+machine of the person's own reaches, or `"cloud"`, which holds it to
+the paid machines. A run the node never sent anywhere still ends 255,
+and one whose first asking no node could be reached for fails as any
+command its node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
@@ -8095,8 +8129,14 @@ no socket is named with `--socket` and no node's socket is there.
 `cells` reads this machine's first, which names the node's realm and
 says how far the hold reads, then the realm's where it reads it whole,
 failing where that read fails; where it doesn't, it draws this
-machine's alone and says why on its standard error. The others name no
-realm in what they answer, so they are asked of it only where
+machine's alone and says why on its standard error. A node that
+hasn't answered this machine's whole within four seconds, however
+often a little more of its answer came, or that says more than 16 MiB
+in one line, or that hangs up before its answer or part way through
+it, is told as that, naming the socket, and nothing is drawn; reaching
+the socket is held to no time, and the realm's read after it waits
+four seconds on each read of the socket, not on the whole. The others
+name no realm in what they answer, so they are asked of it only where
 `MYCELIUM_REALM`, which the node tells every program it holds, names
 the realm asked. Where the node was started before it answered these,
 `sessions`, `machines`, `balance` and `place` each fail saying to
