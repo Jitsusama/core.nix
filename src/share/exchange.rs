@@ -9262,6 +9262,98 @@ mod tests {
         assert!(asked(&later).is_empty(), "nor asked: {later:?}");
     }
 
+    /// A carry sends a Shares ahead of another quest's shares said before
+    /// it, so the Shares that stops naming a quest may come before the
+    /// file and the Holds said of that quest earlier. Each is taken as it
+    /// would have been in its turn, but nothing the Holds names is asked:
+    /// the other end answers no ask of a quest it doesn't share, so each
+    /// would lapse and be waited on for as long as the link stood.
+    #[test]
+    fn what_is_heard_of_a_quest_no_longer_named_lands_its_file_and_asks_nothing() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("attachments/old.md", "an old note\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("attachments/old.md").as_deref(),
+            Some("an old note\n"),
+            "kestrel holds the quest as skiff does"
+        );
+
+        // Skiff's README changes, and kestrel asks for it: the file waits
+        // to go. Behind it skiff says a note is deleted and another
+        // written, and then stops sharing the quest.
+        skiff.write("README.md", "# Shared, and changed\n");
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        let mut earlier = Vec::new();
+        for want in wants {
+            earlier.extend(near.hear(want).expect("skiff hears"));
+        }
+        assert!(
+            matches!(earlier[..], [Say::File { .. }]),
+            "skiff sends the README: {earlier:?}"
+        );
+        let old = skiff.places.quests.join(QUEST).join("attachments/old.md");
+        fs::remove_file(old).expect("removed");
+        skiff.write("attachments/new.md", "a new note\n");
+        near.watch.hear_anything();
+        earlier.extend(near.look().expect("skiff looks again"));
+        assert!(
+            matches!(&earlier[..], [_, Say::Holds { files, .. }] if files.len() == 2),
+            "and says what it holds of the two notes: {earlier:?}"
+        );
+        skiff.places.ledgers().stop(QUEST).expect("stopped");
+        let shares = near.look().expect("skiff looks once more");
+        assert!(
+            matches!(&shares[..], [Say::Shares { quests, .. }] if quests.is_empty()),
+            "then that it shares nothing: {shares:?}"
+        );
+
+        // The Shares goes ahead of the two said before it.
+        for say in shares {
+            far.hear(say).expect("kestrel hears skiff share nothing");
+        }
+        let holds = earlier[1].clone();
+        let mut said = Vec::new();
+        for say in earlier {
+            said.extend(far.hear(say).expect("kestrel hears what was said earlier"));
+        }
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared, and changed\n"),
+            "the file said before the Shares still lands"
+        );
+        assert_eq!(
+            kestrel.read("attachments/old.md"),
+            None,
+            "and the deletion said before it is taken"
+        );
+        assert!(
+            asked(&said).is_empty(),
+            "the new note isn't asked: {said:?}"
+        );
+        assert_eq!(far.waiting(), 0, "nor waited on");
+        let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(asked(&later).is_empty(), "nor asked later: {later:?}");
+
+        // An end no Shares has reached asks of the same Holds as ever:
+        // only a Shares says which quests the other end names.
+        let mut unheard = kestrel.exchange(&skiff);
+        let said = unheard.hear(holds).expect("kestrel hears it alone");
+        assert_eq!(
+            asked(&said),
+            [(QUEST, "record/attachments/new.md")],
+            "a Holds heard before any Shares is asked of"
+        );
+    }
+
     /// A piece answering an ask that lapsed takes its turn back only
     /// where its quest has one free, so late answers never leave more
     /// than [`ASKED_AT_ONCE`] of its files asked at once.
