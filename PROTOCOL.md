@@ -1966,10 +1966,13 @@ in order and says each step:
    name is empty, or holds a control character or whitespace at either
    end, or the carry read no done file of the session, the mark holds
    the session's id alone and says nothing of where; a mark an older
-   mycelium made is that one line too. A session whose id holds a
-   control character is given no mark though it started, so the step
-   fails naming it, and a later carry takes its done file up again
-   until it is moved out of the handover. A start that fails doesn't
+   mycelium made is that one line too. A done file is named for the
+   session it says, and its mark is looked for at that name. One
+   filed under another name than the session it says, or whose name
+   holds a control character, could be given no mark that stands for
+   it, so the carry refuses it as it reads the handover, before
+   anything starts: the step fails naming it, and no session of that
+   handover starts until it is moved out. A start that fails doesn't
    stop the others,
    since each session told has ended here: every one is asked, and the
    step fails naming those that didn't start, which stay in the

@@ -640,6 +640,12 @@ pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
 /// The done files in `handover` whose sessions haven't started on another
 /// machine since they were written, by session, each with the hash of
 /// what it held as it was read here.
+///
+/// One whose start no mark could be named for is refused here, before
+/// anything of it starts: its mark is named for the session it says
+/// and looked for at the name it is filed under, so where the two
+/// differ, or the name holds a control character, none would ever
+/// stand for it and every carry would start its session again.
 fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
@@ -661,6 +667,14 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
             fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let mut one: Done = serde_json::from_str(&read)
             .map_err(|error| format!("{} isn't a carry's done file: {error}", path.display()))?;
+        if one.session != session || !names_a_mark(session) {
+            return Err(format!(
+                "{named:?} in {} says its session is {:?}, which no mark of its start \
+                 can be named for, so nothing of it starts: move it out of the handover",
+                handover.display(),
+                one.session
+            ));
+        }
         // When it was last marked started, to the nanosecond: a carry
         // taken again before it starts sees the same, one since another.
         one.started_before = fs::metadata(&mark)
@@ -693,7 +707,7 @@ fn mark_started(
     from: Option<&str>,
 ) -> Result<(), String> {
     let plain = |line: &str| !line.is_empty() && line.trim() == line && !controls(line);
-    if Path::new(session).file_name() != Some(OsStr::new(session)) || controls(session) {
+    if !names_a_mark(session) {
         return Err(format!(
             "{session:?} isn't a session's id a file can be named for"
         ));
@@ -704,6 +718,12 @@ fn mark_started(
         _ => format!("{session}\n"),
     };
     fs::write(&mark, said).map_err(|error| format!("{}: {error}", mark.display()))
+}
+
+/// Whether a mark can be named for `session` and hold it as its first
+/// line: one name in a folder, with no control character.
+fn names_a_mark(session: &str) -> bool {
+    Path::new(session).file_name() == Some(OsStr::new(session)) && !controls(session)
 }
 
 /// Whether `line` holds a control character, a line's end among them,
