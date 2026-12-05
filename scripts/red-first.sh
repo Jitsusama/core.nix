@@ -18,6 +18,13 @@
 # commit that won't revert cleanly, a tree that doesn't compile, a test
 # ignored or never named, or results of one name that disagree.
 #
+# Where CARGO_TARGET_DIR names a build folder, main's code is built into
+# a folder under it of this tree's own, `red-first-` and a sum of the
+# tree's path: cargo keys the crate alike in every tree, so a tree whose
+# sources read older than a build of main's code made in a shared folder
+# would run that build as its own, as one did on 5 December. A tree's
+# runs share theirs, so only the first builds what the crate needs.
+#
 # RED_FIRST_CARGO names the cargo to run, for this script's own tests.
 set -euo pipefail
 
@@ -71,6 +78,10 @@ if [[ -n ${merges} ]]; then
 fi
 
 top=$(git rev-parse --show-toplevel)
+if [[ -n ${CARGO_TARGET_DIR:-} ]]; then
+  sum=$(cksum <<< "${top}")
+  export CARGO_TARGET_DIR="${CARGO_TARGET_DIR}/red-first-${sum%% *}"
+fi
 changes=$(git rev-list --format='%H %s' --no-commit-header "${base}..${head}")
 red=$(mktemp -d)
 trap 'rm -rf "${red}"' EXIT
