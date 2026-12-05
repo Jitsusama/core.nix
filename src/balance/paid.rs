@@ -90,7 +90,7 @@ pub(super) fn read(machines: &[Machine], sessions: &[Session]) -> Option<Paid> {
 mod tests {
     use serde_json::{Value, json};
 
-    use crate::balance::{Reading, read, said};
+    use crate::balance::{Reading, STALE_SECONDS, read, said};
     use crate::facts::{self, Machine, Readiness, Sources};
     use crate::record::Session;
 
@@ -100,8 +100,9 @@ mod tests {
         NOW.parse().expect("a time")
     }
 
-    /// A machine of `cores` that stands as `state`, saying how `busy` its
-    /// cores are and how many sessions it `holds`, where it says either.
+    /// A machine of `cores` that stands as `state`, saying now how `busy`
+    /// its cores are and how many sessions it `holds`, where it says
+    /// either.
     fn machine(
         name: &str,
         costs_money: bool,
@@ -112,6 +113,7 @@ mod tests {
     ) -> Machine {
         let mut machine = facts::measure(name, &Sources::nowhere());
         machine.state = state;
+        machine.measured_at = NOW.to_owned();
         machine.cpu.cores = Some(cores);
         machine.cpu.busy = busy;
         machine.holds = holds;
@@ -160,22 +162,45 @@ mod tests {
         assert_eq!(
             line(&machines, &sessions)["paid"],
             json!({
-                "machines": 4, "ready": 2, "stopped": 1,
+                "machines": 4, "ready": 2, "stopped": 1, "measured": 2,
                 "cores": 192, "cores_busy": 72.0, "sessions": 5,
             }),
             "the cores and sessions of those that take work alone: osprey's \
              three held, skiff's two the mesh knows running"
+        );
+        let kept: Reading =
+            serde_json::from_value(line(&machines, &sessions)).expect("a line kept with it said");
+        assert_eq!(
+            serde_json::to_value(kept).expect("a reading"),
+            line(&machines, &sessions),
+            "a line kept with it said reads back saying the same"
         );
         let free = line(&machines[..1], &sessions);
         assert!(
             free.get("paid").is_none(),
             "a realm paying for no machine says nothing of them: {free}"
         );
-        let older: Reading = serde_json::from_value(free).expect("a line kept before it was said");
+        let mut older = line(&machines, &sessions);
+        older.as_object_mut().expect("a line").remove("paid");
+        let older: Reading = serde_json::from_value(older).expect("a line kept before it was said");
+        assert!(
+            serde_json::to_value(older)
+                .expect("a reading")
+                .get("paid")
+                .is_none(),
+            "a line kept before it was said says none"
+        );
+        let mut less = line(&machines, &sessions);
+        less["paid"]
+            .as_object_mut()
+            .expect("what it says of them")
+            .remove("measured");
+        let less: Reading = serde_json::from_value(less).expect("a line saying less of them");
+        let less = serde_json::to_value(less).expect("a reading");
         assert_eq!(
-            serde_json::to_value(older).expect("a reading").get("paid"),
-            None,
-            "and reads back as saying none"
+            (&less["paid"]["measured"], &less["paid"]["cores"]),
+            (&json!(0), &json!(192)),
+            "a line saying less of them still reads, the part unsaid as none"
         );
     }
 
@@ -189,10 +214,93 @@ mod tests {
         assert_eq!(
             line(&machines, &[])["paid"],
             json!({
-                "machines": 2, "ready": 2, "stopped": 0,
+                "machines": 2, "ready": 2, "stopped": 0, "measured": 1,
                 "cores": 96, "cores_busy": 24.0, "sessions": 5,
             }),
             "skiff counts, and its sessions, but not its cores"
+        );
+        let mut unsaid = machine("osprey", true, Readiness::Ready, 96, Some(0.25), Some(3));
+        unsaid.cpu.busy = Some(f64::NAN);
+        assert_eq!(
+            line(&[unsaid], &[])["paid"],
+            json!({
+                "machines": 1, "ready": 1, "stopped": 0, "measured": 0,
+                "cores": 0, "cores_busy": 0.0, "sessions": 3,
+            }),
+            "a share that is no number says nothing of its cores"
+        );
+    }
+
+    #[test]
+    fn cores_last_said_too_long_ago_to_place_by_are_not_counted() {
+        let old = (now() - jiff::SignedDuration::from_secs(STALE_SECONDS + 1)).to_string();
+        let mut osprey = machine("osprey", true, Readiness::Ready, 96, Some(0.25), Some(3));
+        osprey.measured_at = old;
+        let mut skiff = machine("skiff", true, Readiness::Ready, 96, Some(0.5), Some(2));
+        skiff.measured_at = (now() - jiff::SignedDuration::from_secs(STALE_SECONDS)).to_string();
+        assert_eq!(
+            line(&[osprey, skiff], &[])["paid"],
+            json!({
+                "machines": 2, "ready": 2, "stopped": 0, "measured": 1,
+                "cores": 96, "cores_busy": 48.0, "sessions": 5,
+            }),
+            "osprey's link stands, so it and its sessions count, but how busy \
+             it was that long ago says nothing of now"
+        );
+    }
+
+    #[test]
+    fn a_machine_s_sessions_are_the_most_its_node_or_the_mesh_says() {
+        let sessions = [
+            session("a", "osprey", "busy"),
+            session("b", "osprey", "idle"),
+            session("c", "osprey", "busy"),
+        ];
+        let held = |holds| {
+            let osprey = machine("osprey", true, Readiness::Ready, 96, Some(0.25), holds);
+            line(&[osprey], &sessions)["paid"]["sessions"].clone()
+        };
+        assert_eq!(
+            held(Some(1)),
+            json!(3),
+            "the mesh knows three running there"
+        );
+        assert_eq!(held(Some(5)), json!(5), "its node holds two no mesh knows");
+        assert_eq!(held(None), json!(3), "a node too old to count says none");
+    }
+
+    #[test]
+    fn what_one_machine_says_of_itself_never_breaks_the_sum() {
+        let machines = [
+            machine(
+                "osprey",
+                true,
+                Readiness::Ready,
+                u32::MAX,
+                Some(1.7),
+                Some(u32::MAX),
+            ),
+            machine("skiff", true, Readiness::Ready, 7, Some(0.123), Some(2)),
+            machine("tern", true, Readiness::Ready, 96, Some(-0.3), None),
+        ];
+        assert_eq!(
+            line(&machines, &[])["paid"],
+            json!({
+                "machines": 3, "ready": 3, "stopped": 0, "measured": 3,
+                "cores": u32::MAX, "cores_busy": f64::from(u32::MAX),
+                "sessions": usize::try_from(u32::MAX).expect("a count") + 2,
+            }),
+            "the cores hold at the most their number holds, a share past \
+             one is all a machine's cores, and no more are busy than counted"
+        );
+        assert_eq!(
+            line(&machines[1..], &[])["paid"],
+            json!({
+                "machines": 2, "ready": 2, "stopped": 0, "measured": 2,
+                "cores": 103, "cores_busy": 0.86, "sessions": 2,
+            }),
+            "a share under none is none busy, and skiff's 0.861 cores are \
+             said to a hundredth"
         );
     }
 
@@ -203,15 +311,41 @@ mod tests {
         assert_eq!(
             shown.lines().next(),
             Some(
-                "work · 5 machines, 3 ready · 4 cost money, 2 ready, 1 stopped: \
-                 72 of 192 cores busy (38%), 5 sessions"
+                "work · 5 machines, 3 ready · 4 cost money, 1 stopped, 2 ready: \
+                 72 of their 192 cores busy (38%), 5 sessions"
             ),
             "{shown}"
+        );
+        let narrow = said(&read(&machines, &sessions, now()), "work", 80, false);
+        let head: Vec<&str> = narrow.lines().take(2).map(str::trim).collect();
+        assert_eq!(
+            head.join(" "),
+            shown.lines().next().expect("a head"),
+            "a terminal's width hangs the rest of it under the first line: {narrow}"
+        );
+        let silent = [
+            machine("osprey", true, Readiness::Ready, 96, Some(0.25), Some(3)),
+            machine("skiff", true, Readiness::Ready, 96, None, Some(2)),
+        ];
+        let part = said(&read(&silent, &[], now()), "work", 200, false);
+        assert_eq!(
+            part.lines().next(),
+            Some(
+                "work · 2 machines · 2 cost money, 2 ready: \
+                 24 of 96 cores busy (25%) on the 1 that says, 5 sessions"
+            ),
+            "the cores are of the one that says how busy its are: {part}"
+        );
+        let unsaid = said(&read(&silent[1..], &[], now()), "work", 200, false);
+        assert_eq!(
+            unsaid.lines().next(),
+            Some("work · 1 machine · 1 costs money, 1 ready: no cores said, 2 sessions"),
+            "sessions are said though no cores are: {unsaid}"
         );
         let none_ready = said(&read(&machines[3..], &sessions, now()), "work", 200, false);
         assert_eq!(
             none_ready.lines().next(),
-            Some("work · 2 machines, 0 ready · 2 cost money, 0 ready, 1 stopped"),
+            Some("work · 2 machines, 0 ready · 2 cost money, 1 stopped, 0 ready"),
             "with none taking work there are no cores to say: {none_ready}"
         );
     }
