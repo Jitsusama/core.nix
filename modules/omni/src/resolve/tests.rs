@@ -294,9 +294,11 @@ fn an_answer_to_an_ask_runs_send_as_a_proposal_before_any_word_typed() {
 
 #[test]
 fn a_hypha_is_listed_shown_and_started_by_myceliums_own_words() {
-    // The help test reads the table back, so only this pins the commands
-    // themselves: mycelium names the group `hyphae`, takes a hypha's id
-    // and a document's name after `show`, and starts work with `sprout`.
+    // The help test reads the table back, so only this pins the words
+    // each action runs, and that quest still answers. That mycelium
+    // takes them is the check omni-runs-only-what-mycelium-takes's to
+    // say, of the locked program. A node started before it answered
+    // these refuses in mycelium's words, which say to restart it.
     for noun in ["hypha", "hyphae", "mycelium hypha", "quest", "quests"] {
         assert_eq!(
             planned(&format!("{noun} list --json")),

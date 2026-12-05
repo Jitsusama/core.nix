@@ -19,45 +19,69 @@ let
       ++ lib.concatMap runsIn (builtins.attrValues (removeAttrs value [ "runs" ]))
     else
       [ ];
-  # Those of them that run mycelium, less its name, a line each.
-  myceliumWords = lib.unique (
-    map (words: lib.concatStringsSep " " (lib.tail words)) (
-      lib.filter (words: lib.head words == "mycelium") (runsIn (lib.importJSON ./routes.json))
-    )
+  # Those of them that run mycelium, each once.
+  myceliumRuns = lib.unique (
+    lib.filter (words: lib.head words == "mycelium") (runsIn (lib.importJSON ./routes.json))
   );
+  # The words of a route that name its command: those before its first flag.
+  commandOf =
+    words:
+    lib.concatStringsSep " " (
+      lib.take (lib.lists.findFirstIndex (lib.hasPrefix "-") (lib.length words) words) words
+    );
+  # A line of the check's script for each: the command it means, then its
+  # words as omni hands them over.
+  asks = lib.concatMapStrings (
+    words: "ask ${lib.escapeShellArgs ([ (commandOf words) ] ++ lib.tail words)}\n"
+  ) myceliumRuns;
   locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   # A route can name a command of mycelium's that the mycelium core locks
-  # doesn't have yet, which omni's own tests can't see: they hold the
-  # table to itself. So each of the table's mycelium commands is asked
-  # for its help of the locked program, which answers for a command it
-  # has and refuses one it lacks. A route written ahead of its command
-  # fails here until the lock moves.
+  # doesn't have, which omni's own tests can't see: they hold the table
+  # to itself. So the locked program is asked for the help of each of the
+  # table's mycelium commands, with the route's own words. It refuses a
+  # command or a flag it lacks, and its usage line names the command it
+  # read, so a word it took as a name, as `cells` takes any, is caught
+  # too. A route written ahead of its command fails here until the lock
+  # moves, and a lock whose mycelium renamed one fails until the route
+  # moves with it. Whether a running node answers the command is
+  # mycelium's to say, since a node is kept through a switch.
   omni-runs-only-what-mycelium-takes =
-    pkgs.runCommandLocal "omni-runs-only-what-mycelium-takes"
-      {
-        words = lib.concatLines myceliumWords;
-        passAsFile = [ "words" ];
-      }
+    pkgs.runCommandLocal "omni-runs-only-what-mycelium-takes" { }
       ''
         export HOME=$TMPDIR
+        asked=0
         failed=
-        count=0
-        while read -r line; do
-          count=$((count + 1))
-          # shellcheck disable=SC2086
-          if ! ${locked}/bin/mycelium $line --help > /dev/null 2> refusal; then
-            echo "omni runs 'mycelium $line', which the mycelium core locks refuses:"
+        ask() {
+          command=$1
+          shift
+          asked=$((asked + 1))
+          if ! timeout 30 ${locked}/bin/mycelium "$@" --help < /dev/null > help 2> refusal; then
+            echo "omni's table runs '$command', which the mycelium core locks refuses:"
             cat refusal
             failed=1
+            return
           fi
-        done < "$wordsPath"
-        if [ "$count" -eq 0 ]; then
+          usage=$(sed -n '/^ *Usage: */{s///p;q}' help)
+          case $usage in
+            "$command" | "$command "[[\<-]*) ;;
+            *)
+              echo "omni's table runs '$command', which the mycelium core locks reads as: $usage"
+              failed=1
+              ;;
+          esac
+        }
+        ${asks}
+        if [ "$asked" -eq 0 ]; then
           echo "omni's table runs no mycelium command, so nothing was asked."
           exit 1
         fi
-        [ -z "$failed" ]
+        if [ -n "$failed" ]; then
+          echo "Move core's mycelium lock to one that takes each, or change the route in"
+          echo "modules/omni/routes.json in the change that moves the lock."
+          exit 1
+        fi
         touch $out
       '';
 
