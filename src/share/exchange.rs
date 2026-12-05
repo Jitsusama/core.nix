@@ -506,6 +506,14 @@ impl Places {
             held.keep()?;
         }
         let folders = ledgers.hold(quest)?.ledger.scratch;
+        // A worker given the quest only to read is sent none of its
+        // scratch, so a share that lists some doesn't say that every
+        // link carries all of it.
+        let reader = if folders.is_empty() {
+            ""
+        } else {
+            ", a worker given it only to read being sent none of its scratch unasked"
+        };
         let with = if folders.is_empty() {
             "none of its scratch".to_owned()
         } else {
@@ -518,7 +526,7 @@ impl Places {
             format!("{with}, and the READMEs of {}", above.join(", "))
         };
         Ok(format!(
-            "{quest} is shared, with {with}; each link carries it from its next look"
+            "{quest} is shared, with {with}; each link carries it from its next look{reader}"
         ))
     }
 
