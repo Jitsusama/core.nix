@@ -11210,6 +11210,279 @@ mod tests {
         );
     }
 
+    // EBA482F1's 8dd24ec0, ruled by KP0L6A: an ask naming no place in a
+    // file had it read, hashed and encoded whole as one line, up to the
+    // 512 MiB a file may hold, so no most could be set on a link's line
+    // that an honest end didn't pass. Council 000103: refused only once
+    // read and hashed it passed all the same, so it is held to be
+    // refused unread, and a worker, sent it in pieces, to be refused
+    // none.
+    #[test]
+    fn a_file_past_the_most_sent_whole_is_refused_an_end_older_than_pieces() {
+        const BULK: &str = "scratch/bench/bulk.bin";
+        let skiff = Machine::new("skiff");
+        let (kestrel, tern) = (Machine::new("kestrel"), Machine::new("tern"));
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let sized = |len: u64| {
+            fs::File::create(bench.join("bulk.bin"))
+                .expect("made")
+                .set_len(len)
+                .expect("sized");
+        };
+        sized(WHOLE_MOST + 1);
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        let back = wanted(&mut near, BULK, None);
+        assert!(back.is_empty(), "one past the most isn't sent whole");
+        assert!(
+            wanted(&mut near, BULK, None).is_empty(),
+            "nor when asked again"
+        );
+        let told = refused_whole(before);
+        let holds = format!("{BULK} of {QUEST} holds {} bytes", WHOLE_MOST + 1);
+        assert!(
+            told.len() == 1
+                && told[0].contains(&holds)
+                && told[0].contains(&format!(
+                    "more than the {WHOLE_MOST} a file is sent whole in"
+                ))
+                && told[0].contains("kestrel asked for it whole")
+                && told[0].contains("an end that asks for it in pieces is sent it"),
+            "the log says once its size, the most and who is sent it: {told:?}"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        assert!(
+            !ledger.files.contains_key(BULK),
+            "refused by its size, it was never read into the ledger"
+        );
+        assert!(
+            matches!(
+                wanted(&mut near, BULK, Some(0)).as_slice(),
+                [Say::Piece { at: 0, len, .. }] if *len == WHOLE_MOST + 1
+            ),
+            "an end that asks for it in pieces is sent it"
+        );
+        // To write and asked by name, so its size withholds it no more.
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut worker = skiff.exchange(&tern).for_worker();
+        worker.hear(asks_by_name(BULK)).expect("heard");
+        assert!(
+            matches!(
+                wanted(&mut worker, BULK, None).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "a worker asking for it whole is sent it from its first piece"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and is refused none");
+        sized(WHOLE_MOST);
+        let whole = wanted(&mut near, BULK, None);
+        assert!(
+            matches!(whole.as_slice(), [Say::File { body: Some(_), .. }]),
+            "and one of just the most is still sent whole"
+        );
+        let line = serde_json::to_string(&whole).expect("written").len();
+        assert!(line < 45 << 20, "as a line under 45 MiB: {line} bytes");
+        drop(whole);
+        sized(WHOLE_MOST + 1);
+        assert!(
+            wanted(&mut near, BULK, None).is_empty(),
+            "grown past the most again, it is refused again"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and nothing more is said");
+    }
+
+    // Council 000107: a ledger left without the file shows only that
+    // nothing was kept of it, so one refused once read and hashed
+    // passed all the same. One that can't be read is refused by its
+    // size alone, where any read of it would fail the ask.
+    #[test]
+    fn a_file_past_the_most_is_refused_whole_by_its_size_unread() {
+        use std::os::unix::fs::PermissionsExt;
+
+        const BULK: &str = "scratch/bench/bulk.bin";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let bulk = bench.join("bulk.bin");
+        let made = fs::File::create(&bulk).expect("made");
+        made.set_len(WHOLE_MOST + 1).expect("sized");
+        drop(made);
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        fs::set_permissions(&bulk, fs::Permissions::from_mode(0o000)).expect("locked");
+        if fs::File::open(&bulk).is_ok() {
+            eprintln!("skipped: a file locked 0o000 is read here, as it is by root");
+            return;
+        }
+        let before = crate::lines::said().len();
+        let back = near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: BULK.to_owned(),
+            at: None,
+        });
+        assert!(
+            matches!(back.as_deref(), Ok([])),
+            "refused with no read of it to fail: {back:?}"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and the log says so");
+    }
+
+    /// The most a file may hold and be sent whole, as PROTOCOL says.
+    const WHOLE_MOST: u64 = 32 << 20;
+
+    /// What `near` answers an ask for `file` of the quest from `at`.
+    fn wanted(near: &mut Exchange, file: &str, at: Option<u64>) -> Vec<Say> {
+        near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: file.to_owned(),
+            at,
+        })
+        .expect("it hears the file asked")
+    }
+
+    /// The lines said since `before` of a file refused whole.
+    fn refused_whole(before: usize) -> Vec<String> {
+        let said = crate::lines::said();
+        let refused = said[before..]
+            .iter()
+            .filter(|line| line.contains("a file is sent whole in"));
+        refused.cloned().collect()
+    }
+
+    // Council 000103: a record's text crosses with its home folder
+    // marked, so one of the most on disk may cross longer, and is found
+    // so only once read. Nothing held that it is refused then.
+    #[test]
+    fn a_record_past_the_most_only_as_it_crosses_is_not_sent_whole() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        let mut skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        // Shorter than the mark that stands for it in text that crosses.
+        skiff.places.home = PathBuf::from("/r");
+        skiff.write("README.md", "# Shared\n");
+        // The home's name and then nothing to the most, so no 32 MiB is
+        // written to say it.
+        let journey = skiff.places.quests.join(QUEST).join("JOURNEY.md");
+        fs::write(&journey, "/r\n").expect("written");
+        let journey = fs::File::options().write(true).open(journey);
+        let journey = journey.expect("opened");
+        journey.set_len(WHOLE_MOST).expect("sized");
+        drop(journey);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        assert!(
+            wanted(&mut near, JOURNEY, None).is_empty(),
+            "one longer than the most as it crosses isn't sent whole"
+        );
+        let told = refused_whole(before);
+        let crosses = format!("{JOURNEY} of {QUEST} crosses as {} bytes", WHOLE_MOST + 4);
+        assert!(
+            told.len() == 1 && told[0].contains(&crosses),
+            "and the log says what it crosses as: {told:?}"
+        );
+        assert!(
+            matches!(
+                wanted(&mut near, JOURNEY, Some(0)).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "an end that asks for it in pieces is sent it"
+        );
+    }
+
+    // Council 000110: a worker's ask with no place is whole for a file
+    // of 16 MiB or less on disk, and the one refusal it can meet is the
+    // one made once the file is read. Nothing held that it meets it.
+    #[test]
+    fn a_workers_record_past_the_most_as_it_crosses_is_not_sent_whole() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        // Each line three bytes on disk and seven as it crosses: under
+        // the 16 MiB a worker is sent whole, over the most once read.
+        const LINES: usize = 5_000_000;
+        let mut skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        skiff.places.home = PathBuf::from("/r");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &"/r\n".repeat(LINES));
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut worker = skiff.exchange(&tern).for_worker();
+        let before = crate::lines::said().len();
+        assert!(
+            wanted(&mut worker, JOURNEY, None).is_empty(),
+            "a worker asking for it whole isn't sent it whole either"
+        );
+        let told = refused_whole(before);
+        let crosses = format!("{JOURNEY} of {QUEST} crosses as {} bytes", LINES * 7);
+        assert!(
+            told.len() == 1
+                && told[0].contains(&crosses)
+                && told[0].contains("tern asked for it whole"),
+            "and the log says what it crosses as, and who asked: {told:?}"
+        );
+        assert!(
+            matches!(
+                wanted(&mut worker, JOURNEY, Some(0)).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "asking for it in pieces, it is sent it"
+        );
+    }
+
+    // Council 000103: one line a file, with no most a link, let an end
+    // asking for one file under many names fill the log.
+    #[test]
+    fn the_log_is_told_of_sixteen_files_refused_whole_a_link_at_most() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let bulks: Vec<String> = (0..17).map(|nth| format!("bulk-{nth:02}.bin")).collect();
+        for bulk in &bulks {
+            fs::File::create(bench.join(bulk))
+                .expect("made")
+                .set_len(WHOLE_MOST + 1)
+                .expect("sized");
+        }
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        for bulk in bulks.iter().chain(&bulks) {
+            let back = wanted(&mut near, &format!("scratch/bench/{bulk}"), None);
+            assert!(back.is_empty(), "{bulk} isn't sent whole");
+        }
+        let told = refused_whole(before);
+        assert_eq!(told.len(), 16, "sixteen are said, each once: {told:?}");
+        let last = "No more files refused so are said on this link";
+        for (line, bulk) in told.iter().zip(&bulks) {
+            assert_eq!(
+                (line.contains(bulk.as_str()), line.contains(last)),
+                (true, bulk == "bulk-15.bin"),
+                "each names its file, and the last says no more are said: {line}"
+            );
+        }
+        let mut anew = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        let back = wanted(&mut anew, "scratch/bench/bulk-16.bin", None);
+        assert!(back.is_empty(), "another link sends it no more whole");
+        assert_eq!(refused_whole(before).len(), 1, "and says its own");
+    }
+
     #[test]
     fn a_clone_with_no_origin_or_a_heavy_folder_is_refused_when_named() {
         let skiff = Machine::new("skiff");
