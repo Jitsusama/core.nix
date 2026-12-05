@@ -764,7 +764,9 @@ fn said_lapsed(lapsed: &[chain::Lapsed], kept: bool, unreadable: &through::Unrea
 /// A carry this node is asking another machine's node to make, as it
 /// is told ([`Shared::tell_asking`]). Dropped, its line is out of
 /// what is told from the next telling on, so an ask dropped as it
-/// waits leaves none told past the minute.
+/// waits, or whose task unwinds, leaves none told past the minute.
+/// No closing socket drops one: the daemon runs a carry in a task of
+/// its own.
 struct AskingCarry {
     /// The carries this node is asking for, this one among them.
     asking: Arc<Mutex<Vec<serde_json::Value>>>,
