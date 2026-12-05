@@ -484,26 +484,43 @@ impl Places {
     /// pair not among them, before any is written. Another word kept
     /// in a pair's folder is let be, and the folder goes only once it
     /// holds none. Each name must be one folder's, as
-    /// [`Exchange::keep_given`] holds them to.
+    /// [`Exchange::keep_given`] holds them to. Only a folder is
+    /// looked into, read without following a link, so none leads out
+    /// of `siblings`. A mark that can't be taken away or written
+    /// stops no other: each pair is tried.
     ///
     /// # Errors
     ///
     /// When what is kept can't be listed, or a mark can't be taken
-    /// away or written: what stands then may name a pair no longer
-    /// said, which the log says.
+    /// away or written, the first such fault: what stands then may
+    /// name a pair no longer said, which the log says.
     fn keep_siblings_given(&self, kept: &BTreeSet<(String, String)>) -> io::Result<()> {
         let siblings = self.state.join("siblings");
         let gone = |error: &io::Error| {
             let kind = error.kind();
             kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
         };
-        let listed = |folder: &Path| match fs::read_dir(folder) {
-            Ok(entries) => entries.collect::<io::Result<Vec<_>>>(),
-            Err(error) if gone(&error) => Ok(Vec::new()),
-            Err(error) => Err(error),
+        let folders = |folder: &Path| -> io::Result<Vec<fs::DirEntry>> {
+            let entries = match fs::read_dir(folder) {
+                Ok(entries) => entries.collect::<io::Result<Vec<_>>>()?,
+                Err(error) if gone(&error) => Vec::new(),
+                Err(error) => return Err(error),
+            };
+            let mut folders = Vec::new();
+            for entry in entries {
+                if entry.file_type()?.is_dir() {
+                    folders.push(entry);
+                }
+            }
+            Ok(folders)
         };
-        for machine in listed(&siblings)? {
-            for quest in listed(&machine.path())? {
+        let mut fault = None;
+        for machine in folders(&siblings)? {
+            let quests = folders(&machine.path()).unwrap_or_else(|error| {
+                fault.get_or_insert(error);
+                Vec::new()
+            });
+            for quest in quests {
                 let pair = (
                     machine.file_name().into_string(),
                     quest.file_name().into_string(),
@@ -514,7 +531,7 @@ impl Places {
                     continue;
                 }
                 match fs::remove_file(quest.path().join(SIBLING_GIVEN)) {
-                    Err(error) if !gone(&error) => return Err(error),
+                    Err(error) if !gone(&error) => drop(fault.get_or_insert(error)),
                     _ => {}
                 }
                 // Refused while another word is kept there, and let be.
@@ -525,12 +542,64 @@ impl Places {
         for (machine, quest) in kept {
             let pair = siblings.join(machine).join(quest);
             let mark = pair.join(SIBLING_GIVEN);
-            if !mark.exists() {
+            let written = || {
                 fs::create_dir_all(&pair)?;
-                fs::write(mark, "")?;
+                fs::write(&mark, "")
+            };
+            if !mark.exists()
+                && let Err(error) = written()
+            {
+                fault.get_or_insert(error);
             }
         }
-        Ok(())
+        fault.map_or(Ok(()), Err)
+    }
+
+    /// Which machine is kept as the one that made this, where it is
+    /// another than `other`; none where it is `other`, which is kept
+    /// as it where none was yet: the first end that said its way in
+    /// releases this machine, in the file `made-by` under the shares'
+    /// state. A machine is made once, and any end can say that word
+    /// in its hello, so no end that says it later is taken for the
+    /// one that did first. The file is put in place whole, so no
+    /// reader finds it half written, and two ends that say it at once
+    /// keep one of them.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be read or put in place, or `other` is no
+    /// name a machine is kept by ([`sibling_name`]).
+    fn made_by(&self, other: &str) -> io::Result<Option<String>> {
+        if !sibling_name(other) {
+            let unfit = format!("{other:?} is no name a machine is kept by");
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
+        }
+        let kept = self.state.join(MADE_BY);
+        let read = || match fs::read_to_string(&kept) {
+            Ok(maker) => Ok(Some(maker.trim().to_owned())),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        };
+        let another = |maker: String| (maker != other).then_some(maker);
+        if let Some(maker) = read()? {
+            return Ok(another(maker));
+        }
+        fs::create_dir_all(&self.state)?;
+        let new = self
+            .state
+            .join(format!("{MADE_BY}.{}.{other}", std::process::id()));
+        fs::write(&new, other)?;
+        // A hard link never replaces a file, so the first to put its
+        // name there is the one kept.
+        let put = fs::hard_link(&new, &kept);
+        let _ = fs::remove_file(&new);
+        match put {
+            Ok(()) => Ok(None),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                Ok(read()?.and_then(another))
+            }
+            Err(error) => Err(error),
+        }
     }
 
     /// This machine's ledgers.
@@ -1577,6 +1646,10 @@ const GIVEN_LOOKED_EVERY: u32 = 10;
 /// end that made this machine gave that machine that quest.
 const SIBLING_GIVEN: &str = "given";
 
+/// The file, under the shares' state, that names the machine that
+/// made this one ([`Places::made_by`]).
+const MADE_BY: &str = "made-by";
+
 /// Whether `name` is one a machine is told and keeps as another
 /// given a quest: a machine's ([`may_be_machine`]) that is a mesh
 /// name too, as the hello of a link to it will say it, so no dot and
@@ -1957,9 +2030,39 @@ impl Exchange {
     /// ([`Self::keep_given`]), so it can tell, while that end can't
     /// be reached, which of its siblings holds a quest it holds, by
     /// no sibling's own word.
+    ///
+    /// Any end can say in its hello that it made this machine, so the
+    /// first that does is kept as the one ([`Places::made_by`]), and
+    /// an end that says so after, being another, made it no more than
+    /// one that never said it: the log says whose word is kept. Nor
+    /// did it where which machine is kept can't be read.
     #[must_use]
-    pub fn made(self, made: Made) -> Self {
-        Self { made, ..self }
+    pub fn made(mut self, made: Made) -> Self {
+        self.made = made;
+        if made != Made::ByTheOther {
+            return self;
+        }
+        match self.places.made_by(&self.other) {
+            Ok(None) => {}
+            Ok(Some(maker)) => {
+                said!(
+                    "{} says it made this machine, which keeps {maker:?}'s word alone of the \
+                     machines given its quests, as the first end that said so",
+                    self.other
+                );
+                self.made = Made::Neither;
+            }
+            Err(error) => {
+                said!(
+                    "{} says it made this machine, and which machine is kept as the one \
+                     that did can't be read or kept, so its word of the machines given its \
+                     quests is no record here: {error}",
+                    self.other
+                );
+                self.made = Made::Neither;
+            }
+        }
+        self
     }
 
     /// Names in `shares`, what this look tells, the other machines
@@ -1968,13 +2071,17 @@ impl Exchange {
     /// no more than [`MOST_SIBLINGS`] a quest, the first by name, a
     /// cut logged once a link. A machine made for the person is
     /// served every quest and named none. Who was given what is
-    /// looked at on the first look and every [`GIVEN_LOOKED_EVERY`]
-    /// after, and between them told as it last was.
+    /// looked at on the first look, on one that first says a quest,
+    /// and every [`GIVEN_LOOKED_EVERY`] after, and between them told
+    /// as it last was.
     fn name_given(&mut self, shares: &mut BTreeMap<String, Told>) {
         if self.made != Made::ByThisEnd || !self.worker {
             return;
         }
-        let look = self.looks;
+        // A quest this look first says is said with its set, so the
+        // other end never holds the quest for ten looks with none.
+        let anew = shares.keys().any(|id| !self.told.contains_key(id));
+        let look = if anew { 0 } else { self.looks };
         self.looks = (look + 1) % GIVEN_LOOKED_EVERY;
         if look != 0 {
             for (id, told) in shares.iter_mut() {
@@ -2010,9 +2117,10 @@ impl Exchange {
     /// made this machine: whole as said, so a name it leaves out is
     /// taken out, and none is kept where it names none, as an end
     /// older than this does. Only a machine's mesh name is kept
-    /// ([`sibling_name`]), never this machine's own, of a quest that
-    /// end shares, [`MOST_SIBLINGS`] a quest; what isn't is logged
-    /// once a link. From any other end it is no record, a sibling's
+    /// ([`sibling_name`]), never this machine's own nor that end's,
+    /// which names no sibling by naming itself, of a quest that end
+    /// shares, [`MOST_SIBLINGS`] a quest; what isn't is logged once a
+    /// link. From any other end it is no record, a sibling's
     /// own word least of all (HBZALA 8d55ded4): nothing is kept or
     /// taken out, and the log says so once a link.
     fn keep_given(&mut self, quests: &[String], given: BTreeMap<String, BTreeSet<String>>) {
@@ -2034,7 +2142,8 @@ impl Exchange {
                 continue;
             }
             let said = names.len();
-            let fit = |name: &String| *name != self.machine && sibling_name(name);
+            let fit =
+                |name: &String| *name != self.machine && *name != self.other && sibling_name(name);
             let fit: Vec<String> = names.into_iter().filter(fit).collect();
             let (unfit, past) = (said - fit.len(), fit.len().saturating_sub(MOST_SIBLINGS));
             if unfit + past > 0 && left.is_none() {
@@ -2048,8 +2157,8 @@ impl Exchange {
         {
             said!(
                 "what {} said of the machines given {quest} isn't kept whole: {unfit} are no \
-                 machine's mesh name, or are this machine, and {past} are past the \
-                 {MOST_SIBLINGS} a quest",
+                 machine's mesh name, or are this machine or the one that said so, and \
+                 {past} are past the {MOST_SIBLINGS} a quest",
                 self.other
             );
         }

@@ -534,6 +534,8 @@ pub enum Ending {
 /// other machines it gave each quest, and the machine made keeps them
 /// ([`Exchange::made`]). Where neither says so, or both do, neither
 /// made the other, and that word is said by neither and kept by none.
+/// Nor is it kept from an end that says so after another did: a
+/// machine keeps the first as the one that made it.
 fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> Exchange {
     let exchange = Exchange::new(places, here.machine.clone(), there.machine.clone());
     let exchange = exchange.made(match (here.releases, there.releases) {
