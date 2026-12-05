@@ -46,11 +46,12 @@ its kernel takes a fault on memory a thread touches to learn where it's used, an
 move the page. On a builder of two nodes on 4 December one first opening in four under load
 took over 100 ms, up to 286, against about 30, the guest counting nothing stolen and the loop
 reading a normal builder, as a loop that touches little memory would. The builder's own
-counts for the VM's threads (/proc/<pid>/task/<tid>/sched and stat) read 350 and 450 thousand
-NUMA hinting faults in two runs of sixteen starts, 2 and 290 thousand pages moved, and the
+figures for the VM's threads (/proc/<pid>/task/<tid>/sched and stat), as two runs of sixteen
+starts ended, stood at 350 and 450 thousand NUMA hinting faults, the kernel's figure that
+Hinted reads and no running count, with 2 and 290 thousand pages moved, and the
 guest's memory ending on the second node or split between the two; every opening over 50 ms
 fell among 38 thousand or more of their minor faults. With the guest's memory under a policy
-of its own, and nothing else changed, they read 3 and 4 thousand faults, 474 and 7 pages, the
+of its own, and nothing else changed, they stood at 3 and 4 thousand, 474 and 7 pages, the
 memory all on node 0, and no opening ran long: so the faults fell on the guest's memory. The
 area's machine asks QEMU for that policy (tests/desktop/desktop.nix), and the area reads from
 the builder that the memory lies under it (placement) as each load starts, since a machine
@@ -59,11 +60,11 @@ load says as it ends what was taken under it (faulted): the builder's own count 
 hinting faults and of pages moved for them, which is every process's it runs, so on a
 builder running other work it reads that work's and not the VM's (52 million under one
 load on 5 December, the VM's memory placed); for the VM's own threads that lasted the
-load, which is the VM's alone, the pages moved for them and where the kernel's figure of
-their recent hinting faults stood at each end, a figure it halves at each scan, so no count
-of what they took (Hinted); and the VM's processes' minor faults, which hold the guest's
-first touches too, so say less: the runs of sixteen starts took 3.4 and 3.8 million
-without the policy and 1.3 million with it.
+load, which is the VM's alone, the pages moved for them, for how many the kernel's figure
+of their hinting faults changed, and where it stood at each end, to hold against the
+figures above: no count of what they took (Hinted); and the VM's processes' minor faults,
+which hold the guest's first touches too, so say less: the runs of sixteen starts took 3.4
+and 3.8 million without the policy and 1.3 million with it.
 QEMU's heap, its stack and its screen's files stay under no policy; where the few thousand
 hinting faults left fell wasn't read, and they slowed no opening.
 """
@@ -258,13 +259,15 @@ def hinted(proc: Path) -> tuple[int, int] | None:
 class Hinted(NamedTuple):
     """What a thread's own sched says the builder's NUMA balancing did to it.
 
-    `recent` is the kernel's total_numa_faults, which is no running count: at each scan it
-    halves what it held and adds the faults since, so it says what a thread took lately and
-    falls as that slows. Two reads of it are said as where it stood, never as a difference.
-    `moved` is the pages moved for the thread, which only rises.
+    `figure` is the kernel's total_numa_faults, which is no running count: as the thread
+    takes a hinting fault after a scan, the kernel halves what it held and adds what was
+    taken since. So it moves only while the thread takes such faults, either way, and keeps
+    its last reading once they stop: one equal at two reads says none were taken between
+    them, or as many each scan as before, and it is said as where it stood, never as a
+    difference. `moved` is the pages moved for the thread, which only rises.
     """
 
-    recent: int
+    figure: int
     moved: int
 
 
@@ -289,14 +292,14 @@ def thread_hints(proc: Path, started: int) -> dict[int, Hinted]:
     From each thread's own sched, the kernel's figures for that thread alone, where the
     builder's vmstat counts every process it runs. A thread that ends takes its figures with
     it, so two reads are compared thread by thread (faulted). A thread whose kernel says
-    none, that ended as this read, or whose sched the builder won't let be read isn't
-    given: nothing is judged by these, so no read of them fails a load.
+    none, that ended as this read, or whose sched the builder won't let be read or words
+    as no number isn't given: nothing is judged by these, so no read of them fails a load.
     """
     hints: dict[int, Hinted] = {}
     for pid in started_by(proc, started):
         with contextlib.suppress(OSError):
             for thread in sorted((proc / str(pid) / "task").iterdir()):
-                with contextlib.suppress(OSError):
+                with contextlib.suppress(OSError, ValueError):
                     said = thread_said(thread / "sched")
                     if said is not None:
                         hints[int(thread.name)] = said
@@ -333,21 +336,29 @@ def running(proc: Path, started: int) -> bool:
 def threads_said(before: dict[int, Hinted], now: dict[int, Hinted]) -> str:
     """Say what a VM's own threads say of NUMA balancing across a load, from a read at each end.
 
-    Only for the threads both reads found, with how many the first found beside them. Threads
-    that said figures and none of which lasted are told apart from threads that said none.
+    For the threads both reads found, with how many the first found beside them: their pages
+    moved, for how many the kernel's figure of hinting faults changed at all, which says
+    faults were taken under the load where equal ends say none or a steady rate, and where
+    that figure stood at each end. Threads begun under the load are said with their pages
+    moved, all of them the load's. A read that found none saying a figure is said as that,
+    for the end it was, apart from threads none of which lasted.
     """
-    if not before and not now:
-        return "the VM's threads said no count of their own"
+    if not before or not now:
+        end = "" if not before and not now else " as it ended" if before else " as it began"
+        return f"the VM's threads said no count of their own{end}"
     lasted = sorted(before.keys() & now.keys())
     if not lasted:
         return "none of the VM's threads that said a count lasted it"
     moved = sum(now[thread].moved - before[thread].moved for thread in lasted)
-    began = sum(before[thread].recent for thread in lasted)
-    ended = sum(now[thread].recent for thread in lasted)
+    changed = sum(now[thread].figure != before[thread].figure for thread in lasted)
+    began = sum(before[thread].figure for thread in lasted)
+    ended = sum(now[thread].figure for thread in lasted)
+    begun = [said for thread, said in now.items() if thread not in before]
     return (
         f"the {len(lasted)} of the VM's {len(before)} threads that lasted it had {moved} pages"
-        f" of their own moved, their recent hinting faults standing at {began} as it began"
-        f" and {ended} as it ended"
+        f" of their own moved and the kernel's figure of hinting faults changed for {changed}"
+        f" of them, standing at {began} between them as it began and {ended} as it ended,"
+        f" and {len(begun)} begun under it had {sum(said.moved for said in begun)} pages moved"
     )
 
 

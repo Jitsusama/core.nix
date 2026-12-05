@@ -28,12 +28,14 @@
   on took, so those of threads and processes that ended stay counted; the builder's
   hinting faults and pages moved are read from its kernel's counts by their whole names,
   and as nothing said where it keeps none; each of the VM's threads says its own pages
-  moved and recent faults from its sched, none where its sched holds neither or it ends
-  as it is read; a load says the builder's difference since it began as every process's,
-  and for the threads that lasted it their pages moved and where their recent faults
-  stood at each end, which may fall; a builder saying no count at either end, threads
-  saying none, and threads none of which lasted are each said as that, and a VM gone by
-  then, or with every process ended and not yet waited for, is said as gone; what a
+  moved and the kernel's figure of its hinting faults from its sched, none where its
+  sched lacks either, ends as it is read, is refused or words one as no number; a load
+  says the builder's difference since it began as every process's, and for the threads
+  that lasted it, of those the first read found, their pages moved, for how many that
+  figure changed and where it stood at each end, which may fall, with the pages moved
+  for those begun under it; a builder saying no count at either end, threads saying none
+  at both ends or at one, and threads none of which lasted are each said as that, and a
+  VM gone by then, or with every process ended and not yet waited for, is said as gone; what a
   placement says names the memory and the balancing, and comes with the verdict; a
   process whose name is no text, one of the VM's or another's that ends as the walk
   reads it, one that ends after it found it, and a thread or a process gone from its
