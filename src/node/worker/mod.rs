@@ -232,6 +232,8 @@ struct Held {
     /// When the log last said a watch left as its first state was
     /// read ([`Holdings::watch_left`]).
     watches_left: watch::Left,
+    /// And a presence that stands or is let go ([`Holdings::say_stood`]).
+    stood_said: watch::Left,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -548,7 +550,7 @@ impl<S: Store> Present<'_, S> {
         let (holding, uncounted) = holding::judged(&presence)?;
         // What stands for its hold is settled before it is judged, so
         // the session it takes over reads as its own.
-        let wake = own::wake_of(&self.shared.held, self.pid, &self.shared.processes);
+        let wake = self.hold();
         self.take_over(wake.as_deref(), &holding.session);
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);

@@ -7209,7 +7209,15 @@ that closes while another connection from its hold still holds a
 session is let go, since a program a session starts by hand is none
 its hold starts again; the node can't tell which of the two is the
 hold's own, so where both close it is the last that stands. One below
-no hold is let go too.
+no hold is let go too, and so is one whose hold was asked to end: the
+hold marks the program it runs before it tells that program to go,
+and a hold so marked starts nothing again. A connection is below a
+hold only while its process is the one that connected: the node reads
+when that process began as it connects, and once the number is
+another process's the connection is below none, so it neither is
+that session again nor ends what stands. The node's log says that a
+presence stands, or that one which stood is let go, once a minute at
+most, whatever the sessions, and counts the rest.
 Until the node lets it go the session is read as it wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. Only the node's own process knows what it
