@@ -354,15 +354,18 @@ fn kept(mut out: fs::File, body: &[u8]) -> io::Result<()> {
 }
 
 /// The file `staged` of the folder `opened` renamed to `name`. One
-/// gone by then was taken by another write's sweep, which is said in
-/// place of a bare "no such file".
+/// gone by then was taken by another write to the folder, its sweep
+/// or its own staging under the same process's number, which is said
+/// in place of a bare "no such file"; which of the two it was isn't
+/// known here.
 fn into_place(opened: &OwnedFd, staged: &str, name: &str) -> io::Result<()> {
     rustix::fs::renameat(opened, staged, opened, name).map_err(|error| match error {
         rustix::io::Errno::NOENT => io::Error::new(
             io::ErrorKind::NotFound,
             format!(
-                "{staged} was gone before it could be renamed to {name}: a name staged \
-                 over {} minutes ago is taken for one a stopped write left",
+                "{staged} was gone before it could be renamed to {name}: another write \
+                 to the folder took it, as one does a name staged over {} minutes ago \
+                 or under its own process's number",
                 STAGED_FOR.as_secs() / 60
             ),
         ),
@@ -370,11 +373,29 @@ fn into_place(opened: &OwnedFd, staged: &str, name: &str) -> io::Result<()> {
     })
 }
 
+/// Whether `name` is one a writer of the receptors folder stages: a
+/// dot, a source's name of lowercase letters, [`crate::feed::ITEMS`]
+/// where it is staged for its items, a dot and a process's number.
+/// Whether any build reads the source isn't asked, so what a source no
+/// longer read left is a staged name too.
+fn is_staged(name: &str) -> bool {
+    let Some((stem, pid)) = name
+        .strip_prefix('.')
+        .and_then(|rest| rest.rsplit_once('.'))
+    else {
+        return false;
+    };
+    let source = stem.strip_suffix(crate::feed::ITEMS).unwrap_or(stem);
+    !source.is_empty()
+        && source.bytes().all(|byte| byte.is_ascii_lowercase())
+        && !pid.is_empty()
+        && pid.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 /// The names staged in the folder `opened` longer ago than
-/// [`STAGED_FOR`], removed: a dot, the name of a file of the folder, a
-/// dot and a process's number, whichever file it was staged for, since
-/// a source no longer read is never written again to take its own. A
-/// file or a link is removed, the link itself and never what it points
+/// [`STAGED_FOR`], removed, whichever file each was staged for
+/// ([`is_staged`]), since a source no longer read is never written
+/// again to take its own. A file or a link is removed, the link itself and never what it points
 /// at. A folder there is left, as is a name that can't be read or
 /// removed, and one written ahead of this clock, which stands until
 /// the clock is ten minutes past it: the write this runs before rests
@@ -390,13 +411,7 @@ fn sweep(opened: &OwnedFd) {
         let Ok(name) = entry.file_name().to_str() else {
             continue;
         };
-        let staged = name
-            .strip_prefix('.')
-            .and_then(|rest| rest.rsplit_once('.'))
-            .is_some_and(|(stem, pid)| {
-                !stem.is_empty() && !pid.is_empty() && pid.bytes().all(|byte| byte.is_ascii_digit())
-            });
-        if !staged {
+        if !is_staged(name) {
             continue;
         }
         let Ok(stat) = rustix::fs::statat(opened, name, AtFlags::SYMLINK_NOFOLLOW) else {

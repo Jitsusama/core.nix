@@ -8855,11 +8855,14 @@ its source's `outside.<source>` network, beyond the machines.
 The file is `receptors/<source>.json` in the realm's state folder,
 written whole through a dot-file renamed into place, the folder `0700`
 and the file `0600`. A name a write stopped part way left staged
-(`.<source>.<pid>`, or `.<source>.items.json.<pid>` for its items)
-goes at a later write to the folder once it was last written over ten
-minutes ago: a file or a link, never a folder nor what a link names.
-A writer still at work past ten minutes loses its staged name so and
-fails at its rename, and what stood before it stands. `mycelium
+(`.<source>.<pid>`, or `.<source>.items.json.<pid>` for its items, the
+source lowercase letters and the rest a number, whether or not any
+build still reads that source) goes the next time a receptor's record
+or items are written there, once it was last written over ten minutes
+ago by that writer's clock: a file or a link, never a folder nor what
+a link names, and no other name. A writer still at work past ten
+minutes loses its staged name so and fails at its rename, and what
+stood before it stands. `mycelium
 receptors say SOURCE --state STATE
 --every SECS --pid PID` writes it, with `--hour`, `--today` and
 `--addressed` for its counts, and takes nothing else but the changes
