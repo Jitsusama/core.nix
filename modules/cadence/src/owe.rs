@@ -2,8 +2,8 @@
 //! as a known exposure, so the loop's axes read it beside cadence's own
 //! findings. It carries no date of its owner's: Joel works by order of
 //! importance, not dates (4 December), so a must is its owner's while
-//! their session runs and isn't parked or quiet; only an outside time it
-//! must beat, a lender's stop or an expiry,
+//! their session takes turns; only an outside time it must beat, a
+//! lender's stop or an expiry,
 //! is given with `--due`, and filing again without one keeps it. No
 //! day's read finds one, so `cadence day` never closes it; its owner
 //! does, with `--done`. The owner
@@ -140,6 +140,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         let kept = owed.due.is_none() && beats_an_outside_time(entry);
         let due = if kept { entry.due } else { due };
         entry.late = entry.late && entry.due == due;
+        entry.past_said = entry.past_said && entry.due == due;
         entry.axis = owed.axis;
         entry.owner = Some(owed.owner);
         entry.due = due;
@@ -221,6 +222,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         red: false,
         closed: None,
         moved: None,
+        past_said: false,
         shown: Shown::default(),
     });
 }

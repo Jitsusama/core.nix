@@ -208,11 +208,11 @@ fn put_late(
         .map(String::as_str)
         .filter(|a| mesh.presence(a).is_some_and(|p| running(&p)))
         .collect();
-    // An owner answers while it isn't silent as gone reads it, a must's
-    // quest as much as a finding's owner.
+    // An owner is on what it holds while its session takes turns, as gone
+    // reads it, a must's quest as much as a finding's owner.
     let presences = mesh.all();
-    let answers = |a: &str| gone::answers(a, &presences, &running, now);
-    let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), answers, now);
+    let at_work = |a: &str| gone::at_work(a, &presences, &running, now);
+    let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), at_work, now);
     (late, put)
 }
 

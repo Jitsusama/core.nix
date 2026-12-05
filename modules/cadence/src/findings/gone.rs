@@ -42,15 +42,39 @@ pub fn owners(
         .collect()
 }
 
-/// Whether `address` has a session to answer it at `now`, so the day can
-/// read whether its owner is on a finding: not [`silent`].
-pub fn answers(
+/// Whether `address`'s session is at work on what it holds at `now`, so
+/// the day can read whether its owner is on a finding: its newest
+/// presence runs and is in a turn, or ended one within `QUIET_AT_MOST`,
+/// parked since or not. One that runs but has taken no turn for half a
+/// day reads nothing it's sent, so it isn't, nor is one whose process has
+/// gone; a presence relayed from another machine names no process here,
+/// so it never is.
+pub fn at_work(
     address: &str,
     presences: &[Presence],
     running: &impl Fn(&Presence) -> bool,
     now: i64,
 ) -> bool {
-    !silent(address, presences, running, now)
+    newest(address, presences).is_some_and(|p| {
+        let turned = p.last_turn_ended().or_else(|| said_at(p));
+        running(p) && (p.state == "busy" || turned.is_some_and(|at| now - at <= QUIET_AT_MOST))
+    })
+}
+
+/// When `p` was last written, in seconds, if it says.
+fn said_at(p: &Presence) -> Option<i64> {
+    p.at.as_str()
+        .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+        .map(jiff::Timestamp::as_second)
+}
+
+/// The newest of `address`'s presences; one with no readable time ranks
+/// below every dated one.
+fn newest<'a>(address: &str, presences: &'a [Presence]) -> Option<&'a Presence> {
+    presences
+        .iter()
+        .filter(|p| p.addresses.iter().any(|a| a.eq_ignore_ascii_case(address)))
+        .max_by_key(|p| said_at(p))
 }
 
 /// Whether `address` has no session to answer it at `now`, as [`owners`]
@@ -62,17 +86,7 @@ fn silent(
     running: &impl Fn(&Presence) -> bool,
     now: i64,
 ) -> bool {
-    let said_at = |p: &Presence| {
-        p.at.as_str()
-            .and_then(|t| t.parse::<jiff::Timestamp>().ok())
-            .map(jiff::Timestamp::as_second)
-    };
-    // One with no readable time ranks below every dated one.
-    let newest = presences
-        .iter()
-        .filter(|p| p.addresses.iter().any(|a| a.eq_ignore_ascii_case(address)))
-        .max_by_key(|p| said_at(p));
-    newest.is_none_or(|p| {
+    newest(address, presences).is_none_or(|p| {
         let quiet = said_at(p).is_none_or(|at| now - at > QUIET_AT_MOST);
         quiet && (p.state == "parked" || !running(p))
     })
@@ -249,15 +263,47 @@ mod tests {
             ["DEAD01", "GONE01", "PARKED", "UNIT01"],
             "an owner that can't answer was kept, or one that can was taken"
         );
-        // Whether an owner is on a finding reads the same sessions.
-        let answering: BTreeSet<String> = named()
-            .into_values()
-            .filter(|a| answers(a, &presences, &running, now))
-            .collect();
+    }
+
+    /// An owner is on what it holds while its session takes turns: one in
+    /// a turn, or done with one within half a day, parked since or not;
+    /// never one that runs but has taken none for longer, however fresh
+    /// its presence, nor one whose process has gone.
+    #[test]
+    fn an_owner_is_at_work_while_its_session_takes_turns() {
+        let now = 10 * DAY;
+        let quiet = now - QUIET_AT_MOST - 1;
+        let turned = |address: &str, state: &str, at: i64, turn: i64| -> Presence {
+            let at = jiff::Timestamp::from_second(at).expect("a time in range");
+            let turn = jiff::Timestamp::from_second(turn).expect("a time in range");
+            serde_json::from_value(serde_json::json!({
+                "addresses": [address],
+                "state": state,
+                "at": at.to_string(),
+                "owner": {"pid": 1},
+                "usage": {"turns": {"last": {"at": turn.to_string(), "duration_ms": 0}}},
+            }))
+            .expect("a presence is read from its record")
+        };
+        let presences = [
+            presence("INTURN", "busy", now - DAY, 1),
+            presence("PARKED", "parked", now - 3600, 1),
+            presence("IDLE01", "listening", quiet, 1),
+            turned("FRESH1", "listening", now, quiet),
+            turned("TURNED", "listening", now, now - 3600),
+            presence("CRASHD", "busy", now - 3600, 2),
+        ];
+        let running = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
+        let working: Vec<&str> = [
+            "CRASHD", "FRESH1", "IDLE01", "INTURN", "NOBODY", "PARKED", "TURNED",
+        ]
+        .into_iter()
+        .filter(|a| at_work(a, &presences, &running, now))
+        .collect();
         assert_eq!(
-            answering.iter().map(String::as_str).collect::<Vec<_>>(),
-            ["CRASHD", "LIVE01", "RESTED"],
-            "a session that can't answer was read as on its findings, or one that can wasn't"
+            working,
+            ["INTURN", "PARKED", "TURNED"],
+            "a session not taking turns was read as on its findings, or one that is wasn't"
         );
     }
 

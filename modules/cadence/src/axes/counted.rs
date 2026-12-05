@@ -46,9 +46,14 @@ pub fn musts(s: &Sources, now: i64) -> Reading {
             .filter(|f| f.kind.as_deref().is_some_and(|kind| kind != "hole"))
             .count()
     });
-    Reading::new("{} security musts not on it", late.map(count), "", "ISXEG8")
-        .bar(Bar::AtMost(0.0))
-        .from("the ledger's security musts, as their owner files them")
+    Reading::new(
+        "{} security musts not on it or past an outside time",
+        late.map(count),
+        "",
+        "ISXEG8",
+    )
+    .bar(Bar::AtMost(0.0))
+    .from("the ledger's security musts, as their owner files them")
 }
 
 /// The security holes known and not yet closed, as ISXEG8 files them with
@@ -361,7 +366,7 @@ mod tests {
         };
         assert_eq!(
             musts(&s, 200).words(),
-            "2 security musts not on it, at most 0",
+            "2 security musts not on it or past an outside time, at most 0",
             "a must past its outside time, or one the day found its owner not on, \
              wasn't counted, or one filed with no outside time was counted by its date"
         );

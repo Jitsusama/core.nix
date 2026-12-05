@@ -7,9 +7,9 @@
 //! 1,282 findings closed by 23 November, 1,088 closed that way.
 //! Each owner is told once a day of what's new for it, in one message,
 //! and a finding still open whose owner isn't on it goes back to its
-//! subject's hub (hubs.rs), or to the orchestrator once where no hub
-//! takes it, so
-//! nothing a day found is lost and nobody is asked twice. A must a
+//! subject's hub (hubs.rs), or to the orchestrator where no hub takes it,
+//! once each time its owner leaves it, so nothing a day found is lost. A
+//! must a
 //! quest owes, filed with `cadence owe` (owe.rs), is kept here too, and
 //! stays open until its owner says it's done.
 //!
@@ -116,6 +116,10 @@ pub struct Entry {
     /// again, at most once a day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved: Option<i64>,
+    /// Whether the orchestrator has been told this must's outside time
+    /// passed, said once whether or not it was said late before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub past_said: bool,
     /// What a line the hour holds to a fix shown has heard of its fix,
     /// and how the hour closed it.
     #[serde(default, skip_serializing_if = "shown::Shown::is_empty")]
@@ -380,6 +384,7 @@ pub fn update(
                 red: false,
                 closed: None,
                 moved: None,
+                past_said: false,
                 shown: shown::Shown::default(),
             });
         }
@@ -473,8 +478,9 @@ pub fn tell(ledger: &mut [Entry], date: &str, watcher: Option<&str>) -> Vec<(Str
             let text = format!(
                 "cadence day, {date}: the day's read found {} for you, against the days \
                  before.\n{found}\n{answer} the cause and the fix, or that it's expected and \
-                 why, taking it in his order of importance, never by a date; it stays yours while \
-                 your session runs and isn't parked. Each closes only once you've said what fixed \
+                 why, taking it in his order of importance, never by a date. Each stays with \
+                 its owner while their session takes turns; half a day with none, or no owner, \
+                 hands it to its subject's hub. Each closes only once you've said what fixed \
                  it, with `cadence owe --done <its key> <the change, or why it's expected>` \
                  on the machine that found it, and its figure is back two days.",
                 if words.len() == 1 {

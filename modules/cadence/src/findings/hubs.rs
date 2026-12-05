@@ -100,9 +100,8 @@ pub fn put_late(
     // is the switch's to do.
     for entry in ledger.iter_mut().filter(|e| {
         e.open
-            && !e.late
             && answer_by(e) < now
-            && (past_outside(e, now) || !on_it(e, &answers))
+            && unsaid(e, &answers, now)
             && e.back.is_none()
             && !e.shown.awaits_switch(now)
     }) {
@@ -136,6 +135,7 @@ pub fn put_late(
             continue;
         }
         entry.late = true;
+        entry.past_said = past_outside(entry, now);
         // The hour files every measure past its target, so its red lines
         // go late together; each is said as one count, which would
         // otherwise crowd the day's worse and better off its note. Which
@@ -145,7 +145,7 @@ pub fn put_late(
             drags.insert(owner_said(entry.owner.as_deref()));
             continue;
         }
-        let said = if past_outside(entry, now) {
+        let said = if entry.past_said {
             "Past its outside time"
         } else {
             "Not on it"
@@ -178,18 +178,28 @@ fn answer_by(entry: &Entry) -> i64 {
     }
 }
 
+/// Whether `entry` has news for the orchestrator at `now` it hasn't had:
+/// a must's outside time passed, said once, or else its owner not on it,
+/// said once each time they leave it.
+fn unsaid(entry: &Entry, answers: &impl Fn(&str) -> bool, now: i64) -> bool {
+    if past_outside(entry, now) {
+        !entry.past_said
+    } else {
+        !entry.late && !on_it(entry, answers)
+    }
+}
+
 /// Whether `entry` is a must whose outside time has passed at `now`.
 fn past_outside(entry: &Entry, now: i64) -> bool {
     beats_an_outside_time(entry) && entry.due < now
 }
 
 /// Whether `entry`'s owner, or the holder it was put to, is on it: their
-/// session `answers`. Joel's lanes each work the most important thing
-/// they hold until it lands, then the next (4 December), so one held by
-/// a session that answers waits its turn in that order, and only one held
-/// by none, or by a session parked or gone quiet, isn't on it. No reply
-/// is read for it, as most asks have none the hour reads; a session that
-/// runs but works nothing is the idle cells' measure to find.
+/// session `answers`, by taking turns. Joel's lanes each work the most
+/// important thing they hold until it lands, then the next (4 December),
+/// so one held by a session at work waits its turn in that order, and one
+/// held by none, or by a session gone, or quiet half a day, isn't on it.
+/// No reply is read for it, as most asks have none the hour reads.
 fn on_it(entry: &Entry, answers: &impl Fn(&str) -> bool) -> bool {
     entry.owner.as_deref().is_some_and(answers)
 }
@@ -408,8 +418,9 @@ mod tests {
     }
 
     /// `late` reads as the last day's word on its owner, so one back on it
-    /// is late no more and is said again once they leave it, but one past
-    /// its outside time isn't said each day.
+    /// is late no more and is said again once they leave it; a must said
+    /// late is said once more as its outside time passes, then not each
+    /// day.
     #[test]
     fn one_said_late_whose_owner_is_back_on_it_is_said_again_once_they_leave() {
         let mut ledger = ledger("crashes:chrome");
@@ -421,9 +432,16 @@ mod tests {
         let (put, lines) = put_late(&mut ledger, &[], |_| true, |a| a == "A", 4 * DAY);
         let late: Vec<bool> = ledger.iter().map(|e| e.late).collect();
         assert_eq!(
-            (late, put.is_empty(), lines.is_empty()),
-            (vec![false, true], true, true),
-            "one back on it stayed late, or one past its outside time was said again"
+            (late, put.is_empty(), lines),
+            (
+                vec![false, true],
+                true,
+                vec![
+                    "Past its outside time: crashes:tec got worse, open since d1, with A"
+                        .to_owned()
+                ]
+            ),
+            "one back on it stayed late, or one said late wasn't said past its outside time"
         );
         let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| false, 5 * DAY);
         assert_eq!(

@@ -201,8 +201,8 @@ fn asked_of_owner(what: &str, held: &str) -> String {
         format!(
             "cadence hour: a miss Joel found himself is yours: {what}. Its check, {held}, so \
              it stays open, and Joel isn't told it's fixed, until this machine runs it. \
-             It stays yours while your session runs and isn't parked, taken in his order \
-             of importance and never by a date."
+             It stays yours while your session takes turns, as half a day with none hands it \
+             on, taken in his order of importance and never by a date."
         )
     } else if held.is_empty() {
         format!(
@@ -255,8 +255,9 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                 Some((name, merged)) if merged.contains(UNRUN) => format!(
                     "cadence hour: a finding in #v2-symbiosis open past a day is yours: \
                      {}. Its fix, {merged}, so it stays open until this machine runs it. \
-                     It stays yours while your session runs and isn't parked, taken in \
-                     his order of importance and never by a date. {closes}",
+                     It stays yours while your session takes turns, as half a day with none \
+                     hands it on, taken in his order of importance and never by a date. \
+                     {closes}",
                     quoted(name)
                 ),
                 _ => format!(
@@ -499,8 +500,8 @@ fn on_the_way_asked(m: &Measure, what: &str, says: String) -> Filed {
         owner: m.owner.clone(),
         text: format!(
             "cadence hour: {what} is past its ceiling, {says}.{causes} Please reply \
-             with its tested cause, its fix and when it lands. It closes by itself once its \
-             figure is back in."
+             with its tested cause and its fix, taking it in his order of importance and \
+             never by a date. It closes by itself once its figure is back in."
         ),
         says,
         names: Vec::new(),
@@ -749,7 +750,7 @@ fn miss_named(line: &str) -> String {
 /// The worst queue's ask, in Joel's terms for a queue (20 November): what
 /// it protects, whether the work could go without it, and a change weighed
 /// against others, never a date, kept its owner's while their session
-/// runs.
+/// takes turns.
 fn queue_asked(m: &Measure, says: String) -> Filed {
     Filed {
         key: format!("hour:{}", m.key),
@@ -760,9 +761,9 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
              order of importance and never by a date, with what it protects, whether the work \
              could go without it, and the change that keeps the protection without the wait, \
              weighed against at least two designs beside the obvious one. It closes by itself \
-             once its p90 is back in, and stays yours while your session runs and isn't \
-             parked; only if it stops does it go on, and then not before a week, as its \
-             change takes its time."
+             once its p90 is back in, and stays yours while your session takes turns; only \
+             half a day with none hands it on, and then not before a week, as its change \
+             takes its time."
         ),
         says,
     }
@@ -1696,6 +1697,7 @@ mod tests {
             "with its date",
             "by tomorrow",
             "new date",
+            "when it lands",
         ];
         for (to, text) in told {
             assert!(
@@ -1733,7 +1735,7 @@ mod tests {
                 .contains("core #5800 merged, but the pi hosts don't load it yet")
                 && filed[0]
                     .text
-                    .contains("stays yours while your session runs")
+                    .contains("stays yours while your session takes turns")
                 && !filed[0].text.contains("Which check"),
             "its owner was asked for a check again, or not told what keeps it theirs: {}",
             filed[0].text
@@ -1779,7 +1781,9 @@ mod tests {
                 && told[1]
                     .1
                     .contains("two designs beside the obvious one. It closes by itself")
-                && told[1].1.contains("stays yours while your session runs")
+                && told[1]
+                    .1
+                    .contains("stays yours while your session takes turns")
                 && !told[1].1.contains("its date"),
             "asked in Joel's terms: {}",
             told[1].1
@@ -3166,6 +3170,7 @@ mod tests {
             "the ask names neither its causes nor what it wants: {}",
             asked[0].1
         );
+        assert_ordered(&[asked[0].clone()]);
         assert!(
             file(&mut ledger, &hour, "2026-11-26", 4600)
                 .iter()
@@ -3402,7 +3407,9 @@ mod tests {
                 && told[0]
                     .1
                     .contains("is yours: \"ab12 from IKQ63G: the slots\". Its fix, core ")
-                && told[0].1.contains("stays yours while your session runs")
+                && told[0]
+                    .1
+                    .contains("stays yours while your session takes turns")
                 && !told[0].1.contains("cause and fix"),
             "a finding whose fix waits on a switch asked its owner for a fix again: {told:?}"
         );
