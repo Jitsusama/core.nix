@@ -64,13 +64,17 @@ in
       description = ''
         The most one node sends of the files it shares, over all its
         links, in a minute while Joel is at the machine or in a call, so
-        a share leaves the home line to him. Null never paces a share.
+        a share leaves the home line to him. Null never paces a share,
+        while he's away either, so `awayBytesPerMinute` then does
+        nothing.
 
         One node's 20 MB a minute is about a quarter of the home line's
         upload. Each realm's node paces apart, so a machine with a node
         in two realms sends at most twice this, 40 MB a minute, and only
-        while both are busy at once; a machine that would rather never
-        pass a quarter sets half the rate.
+        while both are busy at once. A machine that would rather never
+        pass a quarter sets half the rate, though 10 MB a minute is
+        under the 14.4 MB one node's links to rooms were seen to send
+        in a minute, so an ask for a file may wait there.
 
         Neither the switch nor the node holds this under
         `awayBytesPerMinute`: a Linux node given more here shares faster
@@ -80,9 +84,11 @@ in
         A Linux node reads its pace as it starts and no switch restarts
         it, so a new pace is taken only as each realm's node next
         starts: `systemctl --user restart mycelium`, and the same for
-        each `mycelium-<realm>`, drains what the node lends and drops
-        its links, so it wants a quiet moment. On a Mac the switch that
-        changes the pace starts each node again itself.
+        each `mycelium-<realm>`. A restart drops the node's links and
+        lets go of the sessions it carried, and the home realm's node
+        first lets the model calls it lends end, so it wants a quiet
+        moment. On a Mac the switch that changes the pace starts each
+        node again itself.
       '';
     };
     awayBytesPerMinute = lib.mkOption {
@@ -100,11 +106,12 @@ in
         than it has. A machine with nodes in several realms that are
         each busy, where others at home need the line while he's away,
         sets this to half the line's upload over the number of its
-        realms: 20 MB a minute for two.
+        realms, 20 MB a minute for two and about 13 MB for three, and
+        `bytesPerMinute` no higher than that, or the switch warns.
 
-        A new rate is taken as `bytesPerMinute`'s is: by a Linux node
-        as it next starts, by a Mac's at the switch. A Mac, which can't
-        tell he's away, shares at the rate for while he's there instead.
+        A Linux node takes a new rate as it next starts, as it does
+        `bytesPerMinute`'s. A Mac never reads this: it can't tell he's
+        away, so it shares at the rate for while he's there.
       '';
     };
     afterSeconds = lib.mkOption {
@@ -126,14 +133,18 @@ in
   # there than while he's away still shares, only the wrong way round,
   # and the node itself takes any two rates. A machine that had set only
   # an away rate under the default met this the day the default rose
-  # past it. A Mac's nodes are given one rate for both, so never warn.
+  # past it. A Mac's nodes are given one rate for both, so never warn,
+  # nor does a machine in no realm, which runs no node to pace. The
+  # switch that quiets the warning restarts no Linux node, so it says a
+  # running one keeps its pace.
   warnings =
     lib.optional
       (
         isLinux
+        && config.jitsusama.mycelium.realm != null
         && cfg.bytesPerMinute != null
         && cfg.awayBytesPerMinute != null
         && cfg.bytesPerMinute > cfg.awayBytesPerMinute
       )
-      "jitsusama.mycelium.paceShares.bytesPerMinute (${toString cfg.bytesPerMinute}) is above awayBytesPerMinute (${toString cfg.awayBytesPerMinute}), so each node shares faster while Joel is at the machine than while he's away.";
+      "jitsusama.mycelium.paceShares.bytesPerMinute (${toString cfg.bytesPerMinute}) is above awayBytesPerMinute (${toString cfg.awayBytesPerMinute}), so a node started with them shares faster while Joel is at the machine than while he's away. Raise awayBytesPerMinute or lower bytesPerMinute; a Linux node already running keeps the pace it started with until it is started again.";
 }
