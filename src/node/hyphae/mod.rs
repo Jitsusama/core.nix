@@ -244,6 +244,8 @@ pub(super) struct Hyphae {
     turns: Arc<Semaphore>,
     /// The turns [`ASKING_AT_ONCE`] gives out.
     asking: Arc<Semaphore>,
+    /// How long an ask past them waits for a turn ([`ASKING_WAIT`]).
+    asking_wait: Duration,
     /// What the log was told of each reader of the index within the
     /// last minute, and since when.
     told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
@@ -313,6 +315,7 @@ impl Hyphae {
             asked: Notify::new(),
             turns: Arc::new(Semaphore::new(LOOKING_AT_ONCE)),
             asking: Arc::new(Semaphore::new(ASKING_AT_ONCE)),
+            asking_wait: ASKING_WAIT,
             told_of: Mutex::default(),
         }
     }
@@ -389,10 +392,13 @@ impl Hyphae {
     /// it ends. While [`ASKING_AT_ONCE`] are out it is waited for,
     /// each asker in the order it came, so one asking again and
     /// again takes no turn ahead of another's; none where none came
-    /// within [`ASKING_WAIT`].
+    /// within the node's wait for one ([`ASKING_WAIT`]).
     pub(super) async fn asking(&self) -> Option<OwnedSemaphorePermit> {
         let turn = Arc::clone(&self.asking).acquire_owned();
-        tokio::time::timeout(ASKING_WAIT, turn).await.ok()?.ok()
+        tokio::time::timeout(self.asking_wait, turn)
+            .await
+            .ok()?
+            .ok()
     }
 
     /// Says on the node's log that `who` `read` of the index: a line
@@ -666,5 +672,13 @@ impl Hyphae {
     /// on one no longer than `patience`.
     fn walking(store: PathBuf, patience: Duration, walk: impl Walk + 'static) -> Self {
         Self::walked_by(Some(store), (MOST, patience), Box::new(walk))
+    }
+
+    /// This index, an ask past [`ASKING_AT_ONCE`] waiting `wait` for
+    /// a turn: short where a test waits a turn out, and long where a
+    /// test's ask must be given one however slowly its machine runs.
+    pub(super) fn asking_within(mut self, wait: Duration) -> Self {
+        self.asking_wait = wait;
+        self
     }
 }
