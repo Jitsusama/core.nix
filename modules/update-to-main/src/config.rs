@@ -111,6 +111,14 @@ pub struct Config {
     /// only when the module names one, so an older binary never meets it.
     #[serde(default)]
     pub trusted_builders: Vec<String>,
+    /// The command the follower runs, as its account, for a system built
+    /// elsewhere at the heads it would ask at, each given as NAME=COMMIT
+    /// after its own arguments (`crate::follow::built_elsewhere`). Set,
+    /// the follower asks only for the system it names, and not at heads it
+    /// names none for; none to have each built as the daemon builds it.
+    /// Written only when the module names one.
+    #[serde(default)]
+    pub built_elsewhere: Option<Vec<String>>,
     /// Daemons a switch mustn't restart unless an asker has granted it,
     /// such as the one every build on the machine goes through.
     #[serde(default)]
