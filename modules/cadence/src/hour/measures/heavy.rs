@@ -10,7 +10,11 @@
 //! A run is an event, so each is counted once: an hour counts from where
 //! the last judged one stopped ([`Window`]), not an hour back from a
 //! moment that moves with how long the hour took, and one that can't
-//! judge (the record or a realm unread) leaves its runs to the next.
+//! judge, its record unread or ending on a line that isn't the queue's,
+//! leaves its runs to the next. Nothing else leaves an hour unjudged:
+//! until 5 December one run whose realm didn't answer did, which kept
+//! every cell's runs unasked for as long as that realm's node was down
+//! (#8245's round, F1, F25), so such a run is laid to the orchestrator.
 //!
 //! The queue's record is all it reads, so what that can't show is said on
 //! the card. A run is written when it ends, so one still going is counted
@@ -21,8 +25,9 @@
 //! to another machine, or that the queue believed would go, is left out
 //! by the record's own word and listed beside its cell; a line of an
 //! older harness has no such word, so its step's words are read instead,
-//! and no more than they prove. A cell that holds its run must start
-//! here says so in answer to its line, for the orchestrator to rule on.
+//! and no more than they prove: only a step told `--there` is never
+//! made here. A cell that holds its run must start here says so in
+//! answer to its line, for the orchestrator to rule on.
 //!
 //! A cell with heavy runs in this count and the hour before it is told to
 //! the orchestrator too, as is a run whose session the realms give no
@@ -92,6 +97,15 @@ impl Window {
                 self.stops() - HOUR,
                 Some("counted from an hour back, as no hour kept where the last one stopped"),
             ),
+            // A clock set back since: counted from the stop, nothing
+            // would be, with nothing said.
+            Some(through) if through > self.stops() => (
+                self.stops() - HOUR,
+                Some(
+                    "counted from an hour back, as the last hour stopped at a time after \
+                     this one",
+                ),
+            ),
             Some(through) if through < self.stops() - REACH => (
                 self.stops() - REACH,
                 Some(
@@ -104,13 +118,13 @@ impl Window {
     }
 }
 
-/// The measure, and where it stopped counting, for the next hour to
-/// count from: none where this one couldn't judge, so its runs are the
-/// next's.
+/// The measure, and where the next hour counts from: where this one
+/// stopped, or, where it couldn't judge, where it counted from, so its
+/// runs are the next's.
 #[derive(Debug)]
 pub struct Counted {
     pub measure: Measure,
-    pub through: Option<i64>,
+    pub through: i64,
 }
 
 /// Where a run went, as far as the record says.
@@ -142,7 +156,8 @@ enum Line {
     Not,
     /// A run that is no load, or that gave up waiting and never ran.
     Light,
-    /// A run given a turn whose start won't read, by when it ended.
+    /// A run given a turn whose start won't read, and whose length the
+    /// queue didn't say, by when it ended.
     Torn(i64),
     Run(Run),
 }
@@ -153,18 +168,24 @@ impl Line {
         else {
             return Self::Not;
         };
-        if LIGHT.contains(&kind) || outcome["started"].is_null() {
+        if LIGHT.contains(&kind) {
             return Self::Light;
         }
-        let Some(started) = seconds(&outcome["started"]) else {
-            return Self::Torn(ended);
+        // By its turn and its end, else by how long the queue says it
+        // ran: a line that says it ran, with a start that is gone or
+        // won't read, is no run that gave up waiting.
+        let ran = match (seconds(&outcome["started"]), outcome["ranS"].as_i64()) {
+            (Some(started), _) => ended - started,
+            (None, Some(ran)) => ran,
+            (None, None) if outcome["started"].is_null() => return Self::Light,
+            (None, None) => return Self::Torn(ended),
         };
         let what = outcome["what"].as_str().unwrap_or_default().to_owned();
         Self::Run(Run {
             session: outcome["session"].as_str().unwrap_or_default().to_owned(),
             went: went(outcome, &what),
             what,
-            ran: ended - started,
+            ran,
             ended,
         })
     }
@@ -187,8 +208,10 @@ fn went(outcome: &Value, what: &str) -> Went {
 }
 
 /// Whether a step's words alone send its whole work elsewhere: it opens
-/// with [`SENT`], whatever brackets or space come first, is not told to
-/// run `--here`, and goes on to no other command.
+/// with [`SENT`], whatever brackets or space come first, is told
+/// `--there`, and goes on to no other command. Told neither way, a job
+/// is made here wherever nothing is sent away for it: with no quest
+/// named, or placed here (#8245's round, F18).
 fn worded_away(what: &str) -> bool {
     let Some(rest) = what
         .trim_start_matches(|c: char| c == '(' || c.is_whitespace())
@@ -197,20 +220,22 @@ fn worded_away(what: &str) -> bool {
         return false;
     };
     let flags = rest.split(" -- ").next().unwrap_or_default();
-    !flags.split_whitespace().any(|word| word == "--here") && !goes_on(rest)
+    flags.split_whitespace().any(|word| word == "--there") && !goes_on(rest)
 }
 
 /// Whether a shell would run more than one command of `words`: they
-/// hold a `;`, a `|`, a line break, a backtick, a `$(`, or an `&` that
-/// is no part of a redirect. Quoted or not, since a step read too
-/// strictly is only counted, and its cell says where it ran.
+/// hold a `;`, a `|`, a line break, a backtick, a `$(`, a `<(` or `>(`,
+/// or an `&` that is no part of a redirect. Quoted or not, since a step
+/// read too strictly is only counted, and its cell says where it ran.
 fn goes_on(words: &str) -> bool {
     let bytes = words.as_bytes();
     let redirects = |at: usize| {
         (at > 0 && bytes[at - 1] == b'>') || bytes.get(at + 1).is_some_and(|next| *next == b'>')
     };
     words.contains([';', '|', '\n', '`'])
-        || words.contains("$(")
+        || ["$(", "<(", ">("]
+            .iter()
+            .any(|opens| words.contains(*opens))
         || bytes
             .iter()
             .enumerate()
@@ -318,9 +343,10 @@ impl<'a> Realms<'a> {
         }
     }
 
-    /// Why the realms that didn't answer leave the hour unjudged, where
-    /// `runs` holds one whose session only they could have named.
-    fn unjudged(&self, runs: &[&Run]) -> Option<String> {
+    /// What the realms that didn't answer left unsaid, where `runs`
+    /// holds one whose session only they could have named: it is laid
+    /// to no cell, and its line says the hour couldn't look it up.
+    fn unlaid(&self, runs: &[&Run]) -> Option<String> {
         let unsure = runs
             .iter()
             .filter(|run| matches!(self.cell(run), Cell::Unread))
@@ -330,8 +356,7 @@ impl<'a> Realms<'a> {
             [one] => format!("the {one} realm's node didn't answer"),
             many => format!("the {} realms' nodes didn't answer", many.join(" and ")),
         };
-        (unsure > 0)
-            .then(|| format!("{silent}, so {unsure} couldn't be laid to a cell and none is judged"))
+        (unsure > 0).then(|| format!("{silent}, so {unsure} couldn't be laid to a cell"))
     }
 }
 
@@ -339,9 +364,13 @@ impl<'a> Realms<'a> {
 /// before it, with what of it wouldn't read.
 struct Record {
     runs: Vec<Run>,
-    /// The runs that ended in the count whose start wouldn't read.
+    /// The runs that ended in the count whose length wouldn't read.
     torn: usize,
-    /// Whether it holds lines and none reads as an outcome of the queue's.
+    /// Whether it holds lines and the last that reads at all is no
+    /// outcome of the queue's, as where the record's shape has moved:
+    /// what ran since then can't be told. Until 5 December only a
+    /// record with no line of the queue's read so, and one whose newest
+    /// lines had changed was judged at none (#8245's round, F3, F8, F19).
     strange: bool,
 }
 
@@ -349,7 +378,7 @@ impl Record {
     fn of(text: &str, from: i64, to: i64) -> Self {
         let read: Vec<Line> = lines(text).map(|outcome| Line::of(&outcome)).collect();
         let strange = text.lines().any(|line| !line.trim().is_empty())
-            && read.iter().all(|line| matches!(line, Line::Not));
+            && matches!(read.last(), None | Some(Line::Not));
         let torn = read
             .iter()
             .filter(|line| matches!(line, Line::Torn(ended) if *ended > from && *ended <= to))
@@ -421,11 +450,16 @@ fn excused(away: &[&Run], realms: &Realms) -> Vec<String> {
         .filter_map(|(who, runs)| {
             let longest = runs.iter().max_by_key(|run| run.ran)?;
             let believed = runs.iter().filter(|run| run.went == Went::Believed).count();
-            let said = runs.len() - believed;
+            let how = match (runs.len() - believed, believed) {
+                (_, 0) => " by its sender's word".to_owned(),
+                (0, _) => ", only believed to go, which may have run here".to_owned(),
+                (said, _) => format!(
+                    ", {said} by its sender's word and {believed} only believed to go, \
+                     which may have run here"
+                ),
+            };
             Some(format!(
-                "{who} had {} left out as sent elsewhere, {said} by its sender's word and \
-                 {believed} only believed to go, which may have run here; the longest {} for \
-                 {} min",
+                "{who} had {} left out as sent elsewhere{how}; the longest {} for {} min",
                 runs.len(),
                 longest.step(),
                 longest.minutes()
@@ -445,11 +479,12 @@ const SAYS: &str = "heavy runs started on this machine that ended since the hour
 /// hour stopped counting, held to none, each laid to the cell that
 /// started it and said with when it ended in `zone`, with the
 /// orchestrator, `fallback`, told of a cell that also had one in the
-/// hour before and of a run whose session is known by no address. An
-/// hour is unjudged, since none counted would read as none started,
-/// where the record is unread or reads as none of the queue's, a run in
-/// the count has a start that won't read, or a realm that didn't answer
-/// could have named a run's session; it then keeps no new stop.
+/// hour before and of a run whose session is known by no address, or
+/// that only a realm which didn't answer could have named. An hour is
+/// unjudged, since none counted would read as none started, where the
+/// record is unread or ends on a line that isn't the queue's; the next
+/// then counts from where this one did. A run whose length won't read
+/// is said and left uncounted.
 #[must_use]
 pub fn heavy(
     outcomes: Option<&str>,
@@ -474,7 +509,7 @@ pub fn heavy(
     let Some(outcomes) = outcomes else {
         return Counted {
             measure: measure(&["its record unread".to_owned()], 0, false, Vec::new()),
-            through: None,
+            through: window.starts().0,
         };
     };
     let (from, reach) = window.starts();
@@ -487,17 +522,18 @@ pub fn heavy(
     let before: Vec<&Run> = before.into_iter().filter(here).collect();
     let mut notes: Vec<String> = reach.into_iter().map(str::to_owned).collect();
     if record.strange {
-        notes.push("its record holds no line that reads as the queue's, so none is judged".into());
+        notes.push(
+            "its record ends on a line that doesn't read as the queue's, so none is judged".into(),
+        );
     }
     if record.torn > 0 {
         notes.push(format!(
-            "{} whose start wouldn't read left uncounted, so none is judged",
+            "{} whose length wouldn't read left uncounted",
             record.torn
         ));
     }
-    let unsure = realms.unjudged(&this);
-    let judged = !record.strange && record.torn == 0 && unsure.is_none();
-    notes.extend(unsure);
+    let judged = !record.strange;
+    notes.extend(realms.unlaid(&this));
     if !away.is_empty() {
         notes.push(format!(
             "{} left out as sent elsewhere, listed by cell",
@@ -518,7 +554,7 @@ pub fn heavy(
     behind.extend(excused(&away, &realms));
     Counted {
         measure: measure(&notes, this.len(), judged, behind),
-        through: judged.then_some(window.stops()),
+        through: if judged { window.stops() } else { from },
     }
 }
 

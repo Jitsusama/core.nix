@@ -83,8 +83,9 @@ pub struct Kept {
     /// them, by id, so a move spares a quest one read and no more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
-    /// Where the last hour that judged the heavy runs started here
-    /// stopped counting them, in seconds, so each is counted once.
+    /// Where the next hour counts the heavy runs started here from, in
+    /// seconds, so each is counted once: where the last hour stopped if
+    /// it judged them, else where it counted from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heavy_through: Option<i64>,
     /// Why what the last hour kept couldn't be read, so this hour says
