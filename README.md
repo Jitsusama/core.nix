@@ -112,10 +112,16 @@ The harness mesh's messages and presence, carried between machines:
   far the loads spread; and a sentence for each thing wrong, saying what
   follows: a machine over while another has room, one resource spent
   while the other idles, loads spread too far, or facts too old to
-  place by. In a terminal its table keeps the columns that fit whole and
+  place by. Its first line also says what the machines that cost money
+  carry between them: how many there are, take work and are stopped,
+  the cores of those that take work and how many of them are busy, and
+  the sessions held there; only machines the node knows count, so one
+  rented that never linked is its provider's to say. In a terminal its
+  table keeps the columns that fit whole and
   names those left out; into a pipe it has every one, and each of its
   sentences is one line.
-  `-o json` prints the same as one JSON line. `--follow` reads
+  `-o json` prints the same as one JSON line, what the machines that
+  cost money carry as its `paid`. `--follow` reads
   each minute, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file
   a day, and the latest whole in `now.json` beside them, written and
