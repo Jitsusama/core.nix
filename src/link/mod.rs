@@ -93,6 +93,7 @@ use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, watch};
 
+use crate::carry::easing;
 use crate::carry::kept;
 use crate::facts::{self, Machine, Readiness};
 use crate::forage;
@@ -1362,6 +1363,7 @@ async fn run_paced(
         ended: VecDeque::new(),
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
+        names_lapse: None,
         told_refused: HashSet::new(),
         told_by_id: VecDeque::new(),
         opened: now(),
@@ -2919,6 +2921,12 @@ struct End<S: Store> {
     /// ([`Self::names_back`]): the other end says it again only as it
     /// changes, and an idle session doesn't.
     renamed: BTreeMap<String, Frame>,
+    /// When the first session that holds its names against a worker's
+    /// word, on a machine out of reach, will hold them no longer
+    /// ([`names_lapse`]), while a session of the other end's is kept
+    /// without a name: the look after it judges those again, since no
+    /// change in presence says a name came free so.
+    names_lapse: Option<i64>,
     /// Each session told its words signed with a name went no further,
     /// with that name, so what it said before the link opened is told
     /// once for as long as the link stands ([`Self::tell_refused`]).
@@ -4147,13 +4155,14 @@ impl<S: Store> End<S> {
     /// takes the stub's place.
     fn speaks_as(&self, from: &str, presences: &[store::Presence]) -> (bool, bool) {
         let (mut its_own, mut taken) = (false, false);
+        let now = now();
         for presence in presences {
             if !answers_to(presence, from) {
                 continue;
             }
             if presence.elsewhere.as_deref() == Some(self.other.as_str()) {
                 its_own = true;
-            } else if stands(presence) && !stub_naming(presence, &self.other) {
+            } else if holds_name(presence, from, now) && !stub_naming(presence, &self.other) {
                 taken = true;
             }
         }
@@ -4364,12 +4373,14 @@ impl<S: Store> End<S> {
     /// ([`stub_naming`]), as in [`Self::speaks_as`].
     fn named(&self, presences: &[store::Presence]) -> Named {
         let mut named = Named::default();
+        let now = now();
         for presence in presences {
             let its = presence.elsewhere.as_deref() == Some(self.other.as_str());
             if !its && (!stands(presence) || stub_naming(presence, &self.other)) {
                 continue;
             }
             let answers = (names(&presence.session, &presence.body).into_iter())
+                .filter(|name| its || holds_name(presence, name, now))
                 .map(|name| name.to_ascii_lowercase());
             if its {
                 let without = self.stripped.get(&presence.session);
@@ -4418,6 +4429,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<Vec<String>> {
         let its = names(session, body);
         let mut taken: Vec<String> = Vec::new();
+        let now = now();
         for presence in standing.iter().filter(|presence| {
             stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
         }) {
@@ -4433,7 +4445,7 @@ impl<S: Store> End<S> {
             }
             for name in names(&presence.session, &presence.body) {
                 let named = |of: &[String]| of.iter().any(|said| said.eq_ignore_ascii_case(&name));
-                if named(&its) && !named(&taken) {
+                if holds_name(presence, &name, now) && named(&its) && !named(&taken) {
                     taken.push(name);
                 }
             }
@@ -5434,17 +5446,25 @@ impl<S: Store> End<S> {
     /// without this an idle lane stripped of its quest's code would never
     /// answer to it, though nobody else did. What it last said is judged
     /// as ever, by the same settled reading, so a name still taken stays
-    /// off it.
+    /// off it. When a holder out of reach will next hold its names no
+    /// longer is read here alone ([`names_lapse`]): this runs at each
+    /// change the store tells as one in presence, and a lane's own
+    /// keeping without a name is told so. A change told only as a
+    /// rescan, as the folders' store tells what its watch lost, runs
+    /// none of this, so that time is then read at the next change in
+    /// presence told.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if self.renamed.is_empty() {
+            self.names_lapse = None;
             return Ok(());
         }
         let Some(reading) = self.settled_presence().await else {
             return Ok(());
         };
+        self.names_lapse = names_lapse(&reading.presences, now());
         let mut back = Vec::new();
         for (session, frame) in &self.renamed {
             let Frame::Presence { body, .. } = frame else {
@@ -6182,6 +6202,11 @@ impl<S: Store> End<S> {
         // once its time is spent, which no change in presence says.
         if self.stubs_lapse.is_some_and(|lapses| now() >= lapses) {
             self.send_presence(writing).await?;
+        }
+        // Nor does any say that a name came free, its holder's
+        // machine seen out of reach for as long as a name is held.
+        if self.names_lapse.is_some_and(|lapses| now() >= lapses) {
+            self.names_back(writing).await?;
         }
         let now = tokio::time::Instant::now();
         // A word that waits for another worker's end is put at each
@@ -7853,6 +7878,66 @@ pub(crate) fn stands(presence: &store::Presence) -> bool {
     presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence)
 }
 
+/// How long this node may see a session's machine out of reach before
+/// the session holds no name against a worker's word. A link drops for
+/// minutes, as a machine's network moves, and a name is held through
+/// that: given to another lane meanwhile, it would be taken from its
+/// holder as that link came back. A machine gone for longer, stopped
+/// or retired, may never leave the realm's records, and a session
+/// there would hold its names for good against whichever session sits
+/// on its quest since. It is of time a running node here has seen the
+/// machine gone, as easing reads it ([`easing::seen_out_of_reach`]),
+/// not of time the node was down: a node started after hours down
+/// gives each machine that was linked as it stopped these minutes to
+/// link again before the names of its sessions go. Easing's reading
+/// counts more where it can't tell, and so does this: a machine out
+/// of reach before a node was killed is counted through the time the
+/// node was down, a mark this run never saw is timed from the drop,
+/// and this machine asleep with the link down counts its sleep. Each
+/// is a machine gone that long by the clock, and one that links again
+/// holds its names again from then.
+const HOLDS_NAMES_OUT_OF_REACH: Duration = Duration::from_secs(600);
+
+/// Whether this node has seen the machine of `presence`, another's,
+/// out of reach for [`HOLDS_NAMES_OUT_OF_REACH`] by `now`, in
+/// milliseconds since the epoch. A session there may be long ended,
+/// which no link has said, and says and hears nothing here meanwhile.
+fn long_gone(presence: &store::Presence, now: i64) -> bool {
+    presence.elsewhere.is_some()
+        && easing::seen_out_of_reach(&presence.body, now)
+            .is_some_and(|seen| seen >= millis(HOLDS_NAMES_OUT_OF_REACH))
+}
+
+/// Whether `presence` holds `name`, one it answers to, against a
+/// worker's word at `now`: it stands ([`stands`]), and `name` is its
+/// own id, or its machine isn't long gone ([`long_gone`]). Its id it
+/// holds for as long as it stands, as the store keeps a session's
+/// presence for the machine that has it, whatever a worker says.
+/// Should its machine link again it holds each name again where its
+/// presence is taken as said, and a worker's session kept with one
+/// meanwhile is told so at the next word it signs with it
+/// ([`refused_to`]). A worker's session that comes back is judged as
+/// any worker's is, so a name another worker's session was kept with
+/// meanwhile stays that one's.
+fn holds_name(presence: &store::Presence, name: &str, now: i64) -> bool {
+    stands(presence) && (name.eq_ignore_ascii_case(&presence.session) || !long_gone(presence, now))
+}
+
+/// When the first session among `presences` that holds its names
+/// against a worker's word, on a machine out of reach, will hold them
+/// no longer, by what this node has seen of that machine at `now`:
+/// none where no session stands so.
+fn names_lapse(presences: &[store::Presence], now: i64) -> Option<i64> {
+    let most = millis(HOLDS_NAMES_OUT_OF_REACH);
+    presences
+        .iter()
+        .filter(|presence| presence.elsewhere.is_some() && stands(presence))
+        .filter_map(|presence| easing::seen_out_of_reach(&presence.body, now))
+        .filter(|seen| *seen < most)
+        .map(|seen| now.saturating_add(most - seen))
+        .min()
+}
+
 /// Whether `presence` is of a session a pi host here woke whose pi hasn't
 /// named itself yet, as the store judges one it keeps from another
 /// machine's word ([`store::folders::woken`]). Only this machine's are:
@@ -8081,8 +8166,10 @@ fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
 const TOLD_A_MINUTE: usize = waiting::MOST;
 
 /// The address of each session living through the worker `other` that
-/// was kept without `from` ([`End::stripped`]): its session's own where
-/// it still lists it, else the first it still lists, or its id.
+/// was kept without `from` ([`End::stripped`]), or lists it still, as
+/// one kept with it before another session came to hold it: its
+/// session's own where it lists it, else the first it lists other
+/// than `from`, which would reach whoever holds that, or its id.
 fn refused_to(
     stripped: &BTreeMap<String, Vec<String>>,
     presences: &[store::Presence],
@@ -8093,16 +8180,22 @@ fn refused_to(
         .iter()
         .filter(|presence| presence.elsewhere.as_deref() == Some(other))
         .filter(|presence| {
-            stripped
+            let without = stripped
                 .get(&presence.session)
-                .is_some_and(|taken| taken.iter().any(|name| name.eq_ignore_ascii_case(from)))
+                .is_some_and(|taken| taken.iter().any(|name| name.eq_ignore_ascii_case(from)));
+            without || lists(presence, from)
         })
         .filter_map(|presence| {
             let names = names(&presence.session, &presence.body);
             let (id, listed) = names.split_last()?;
             let own = sessions_own(id);
-            (listed.iter().find(|name| name.eq_ignore_ascii_case(&own)))
-                .or_else(|| listed.first())
+            let mut listed = listed
+                .iter()
+                .filter(|name| !name.eq_ignore_ascii_case(from));
+            let first = listed.next();
+            (first.filter(|name| name.eq_ignore_ascii_case(&own)))
+                .or_else(|| listed.find(|name| name.eq_ignore_ascii_case(&own)))
+                .or(first)
                 .or(Some(id))
                 .cloned()
         })
@@ -8194,6 +8287,14 @@ fn without_names(session: &str, body: &Value, taken: &[String]) -> Option<Value>
             .collect();
     }
     Some(body)
+}
+
+/// Whether `presence` lists `name` among its addresses, its session's
+/// id aside.
+fn lists(presence: &store::Presence, name: &str) -> bool {
+    forage::addresses(presence.body.get("addresses").unwrap_or(&Value::Null))
+        .iter()
+        .any(|its| its.eq_ignore_ascii_case(name))
 }
 
 /// Whether `presence`'s session answers to `name`, as [`names`] says.
@@ -13703,6 +13804,264 @@ mod tests {
         );
     }
 
+    // On 5 December a room started again on a store nine hours old
+    // held each seat's name for a session on a room retired since, out
+    // of reach all that time, and kept eight live seats by their ids
+    // without their names; their harnesses gave the names up.
+    #[tokio::test(start_paused = true)]
+    async fn a_session_seen_long_out_of_reach_holds_no_name_against_a_workers_word() {
+        let skiff = Memory::default();
+        let now = now();
+        // Each left nine hours ago; this node has seen heron gone for
+        // eleven minutes and kite for one.
+        for (session, machine, name, seen_for) in [
+            ("heron61", "heron", "QUEST61", 11 * 60_000),
+            ("kite61", "kite", "QUEST62", 60_000),
+        ] {
+            let left = json!({"session": session, "addresses": [name], "groups": []});
+            skiff
+                .put_presence(session, machine, &left)
+                .expect("its machine's word of it is kept");
+            store::out_of_reach(&skiff, machine, now - 9 * 3_600_000, Some(now - seen_for));
+        }
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = |session: &str, addresses: &[&str]| Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": addresses, "groups": []}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        // One word comes ahead of its sender's presence, as a link
+        // opens, and waits for it; one comes after. One is signed
+        // with the id of the session long out of reach.
+        let (early, word) = (recent(0, "QUEST61", 60), recent(0, "QUEST61", 61));
+        let as_its_id = recent(0, "heron61", 62);
+        let said = vec![
+            signed(&early, "QUEST61"),
+            lane("wren61", &["QUEST61", "W6W6W6W1"]),
+            lane("wren62", &["QUEST62", "W6W6W6W2"]),
+            signed(&as_its_id, "heron61"),
+            signed(&word, "QUEST61"),
+        ];
+        says(&mut far_writing, &opens_saying("wren", said)).await;
+        until(&skiff, |store| {
+            let words = store.message(&early).is_some() && store.message(&word).is_some();
+            words && holds(store, "wren62")
+        })
+        .await;
+        let listed = |session: &str| {
+            let held = skiff.presences();
+            let held = held.iter().find(|presence| presence.session == session);
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        assert_eq!(
+            listed("wren61"),
+            Some(json!(["QUEST61", "W6W6W6W1"])),
+            "a name whose holder is long out of reach is the live lane's: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            listed("wren62"),
+            Some(json!(["W6W6W6W2"])),
+            "a name whose holder's link dropped a minute ago is held still"
+        );
+        assert_eq!(
+            said_times("wren spoke for wren61 as"),
+            0,
+            "and nothing says it was kept without it"
+        );
+        assert_eq!(
+            said_times(" as heron61, which a session living elsewhere answers to"),
+            1,
+            "its id a session long out of reach holds for as long as it stands: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(skiff.message(&as_its_id), None, "a word signed with it");
+    }
+
+    // A holder comes to be long out of reach as time passes, which no
+    // change in presence says: a lane kept without its name a moment
+    // short of the ten minutes was left without it until the lane's
+    // own presence next changed, which an idle lane's never does.
+    #[tokio::test]
+    async fn a_name_comes_to_a_lane_as_its_holder_comes_to_be_long_out_of_reach() {
+        let skiff = Memory::default();
+        let now = now();
+        let left = json!({"session": "heron61", "addresses": ["QUEST61"], "groups": []});
+        skiff
+            .put_presence("heron61", "heron", &left)
+            .expect("its machine's word of it is kept");
+        // Seen gone ten seconds short of the ten minutes: a link's
+        // opening has stalled past five on a loaded machine.
+        let short = 10 * 60_000 - 10_000;
+        store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = lane_of("wren61", &["QUEST61", "W6W6W6W1"]);
+        says(&mut far_writing, &opens_saying("wren", vec![lane])).await;
+        let listed = |store: &Memory| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "wren61");
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store).is_some()).await;
+        assert_eq!(
+            listed(&skiff),
+            Some(json!(["W6W6W6W1"])),
+            "a name whose holder is ten seconds short of long gone is held still"
+        );
+        // Nothing more is said to this end, nor of any session here.
+        until(&skiff, |store| {
+            listed(store) == Some(json!(["QUEST61", "W6W6W6W1"]))
+        })
+        .await;
+        assert_eq!(
+            said_times("wren spoke for wren61 as a name another session held"),
+            1,
+            "the lane was judged again as the ten minutes ended: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // The ordinary order: a lane is kept without a name while its
+    // holder's machine is linked, and that machine drops after. What
+    // was read as the lane was stripped said no holder out of reach,
+    // so only the change in presence the drop makes says when the ten
+    // minutes end.
+    #[tokio::test]
+    async fn a_name_comes_to_a_lane_whose_holder_went_out_of_reach_after_it_was_kept_without() {
+        let skiff = Memory::default();
+        let left = json!({"session": "heron63", "addresses": ["QUEST63"], "groups": []});
+        skiff
+            .put_presence("heron63", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = lane_of("wren63", &["QUEST63", "W6W6W6W3"]);
+        says(&mut far_writing, &opens_saying("wren", vec![lane])).await;
+        let listed = |store: &Memory| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "wren63");
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store).is_some()).await;
+        assert_eq!(
+            listed(&skiff),
+            Some(json!(["W6W6W6W3"])),
+            "a name a session on a linked machine holds is held"
+        );
+        // Its machine drops, seen gone ten seconds short of the ten
+        // minutes by then, as wide as the test above for the same
+        // reason. Whether this end hears the drop apart from the
+        // lane's own keeping or both as one, what it read as it
+        // stripped the lane said no holder out of reach.
+        let now = now();
+        let short = 10 * 60_000 - 10_000;
+        store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
+        until(&skiff, |store| {
+            listed(store) == Some(json!(["QUEST63", "W6W6W6W3"]))
+        })
+        .await;
+        assert!(
+            super::now() - now >= 10_000,
+            "and not before the ten minutes ended"
+        );
+    }
+
+    // A machine long out of reach may link again, and its session then
+    // holds its names as before, while a worker's lane kept with one
+    // meanwhile lists it until its presence is next said. What that
+    // lane signs with the name is refused, and nobody was told, since
+    // only a lane kept without a name was.
+    #[tokio::test]
+    async fn a_lane_kept_with_a_name_is_told_of_it_once_its_holder_is_back() {
+        let skiff = Memory::default();
+        let now = now();
+        let left = json!({"session": "heron61", "addresses": ["QUEST61"], "groups": []});
+        skiff
+            .put_presence("heron61", "heron", &left)
+            .expect("its machine's word of it is kept");
+        store::out_of_reach(
+            &skiff,
+            "heron",
+            now - 9 * 3_600_000,
+            Some(now - 11 * 60_000),
+        );
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = || lane_of("tern61", &["QUEST61", "T6T6T6T1"]);
+        let (with_it, first) = (recent(0, "QUEST61", 1), recent(0, "T6T6T6T1", 2));
+        let said = vec![
+            lane(),
+            signed(&with_it, "QUEST61"),
+            signed(&first, "T6T6T6T1"),
+        ];
+        says(&mut far_writing, &opens_saying("tern", said)).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+        assert!(
+            skiff.message(&with_it).is_some(),
+            "a word signed with a name whose holder is long out of reach is taken: {:?}",
+            crate::lines::said()
+        );
+        // Heron links again and says its session as it left it.
+        skiff
+            .put_presence("heron61", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let (refused, after) = (recent(0, "QUEST61", 3), recent(0, "T6T6T6T1", 4));
+        let said = [signed(&refused, "QUEST61"), signed(&after, "T6T6T6T1")];
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert_eq!(
+            skiff.message(&refused),
+            None,
+            "a word signed with a name its holder is back for"
+        );
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST61"),
+            [(refused, "T6T6T6T1".to_owned())],
+            "the lane is told at an address of its own, never at the name: {:?}",
+            crate::lines::said()
+        );
+        // Its presence said again is kept without the name.
+        let mut again = lane();
+        if let Frame::Presence { body, .. } = &mut again {
+            body["title"] = json!("a lane");
+        }
+        says(&mut far_writing, &[again]).await;
+        until(&skiff, |store| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "tern61");
+            held.is_some_and(|presence| presence.body["addresses"] == json!(["T6T6T6T1"]))
+        })
+        .await;
+    }
+
     // The other order: kestrel's stub of tern's session stood first, so
     // tern's own word of it, said over the link tern keeps with skiff,
     // was refused as not tern's to say, and its leases with it.
@@ -17458,9 +17817,9 @@ mod tests {
         // address it is for though this end kept that session without
         // the name: a seat's successor on a room, while the seat's last
         // session still stands on a machine out of reach ten minutes,
-        // is kept without the seat's address and hears it on its room
-        // all the same; and that no other worker's session having said
-        // it, the message waits.
+        // of which this node has seen one, is kept without the seat's
+        // address and hears it on its room all the same; and that no
+        // other worker's session having said it, the message waits.
         let skiff = Memory::default();
         skiff
             .put_presence(
@@ -17473,7 +17832,7 @@ mod tests {
             &skiff,
             "osprey",
             now() - usable::UNREACHED_STILL_COUNTS,
-            None,
+            Some(now() - 60_000),
         );
         let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
         let (seats, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
@@ -21627,9 +21986,15 @@ mod tests {
             ["C0FFEE12", "t3"],
             "each session kept without it there, at its own address or its id"
         );
+        assert_eq!(
+            refused_to(&stripped, &presences, "tern", "TERN01"),
+            ["t1"],
+            "a session that lists the name still, kept with it before another came \
+             to hold it, is told too, and never at the name"
+        );
         assert!(
-            refused_to(&stripped, &presences, "tern", "TERN01").is_empty(),
-            "a name no session was kept without tells nobody"
+            refused_to(&stripped, &presences, "tern", "OSPREY").is_empty(),
+            "a name no session there lists or was kept without tells nobody"
         );
         let told = refusal_told("skiff", "tern", "m1", "QUEST1", "C0FFEE12").expect("told");
         assert_eq!(mesh::target_for(&told.groups[0]), "@C0FFEE12");
