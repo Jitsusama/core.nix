@@ -3877,6 +3877,12 @@ impl<S: Store> End<S> {
         if let Some(fields) = body.as_object_mut() {
             fields.remove(mesh::HELD_AS);
             fields.remove(mesh::STARTED_BY_AS);
+            // A stub says no `at`, so one told with it is kept without:
+            // with a time and an address it would read here as a session
+            // of the machine that relayed it.
+            if fields.contains_key(stubs::RELAYED_FROM) {
+                fields.remove("at");
+            }
             if let Some(held) = held {
                 fields.insert(mesh::HELD_AS.to_owned(), Value::String(held));
             }

@@ -13,9 +13,12 @@
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
 //! node judged and kept that no other session standing goes by, the machine
-//! it lives on as `relayedFrom`, its state, when it was last heard, its
-//! title shown as a log line shows it, and its fence where it is one of
-//! [`FENCES`]. It is in no group, which it says as a list of none, since
+//! it lives on as `relayedFrom`, its state, its title shown as a log line
+//! shows it, and its fence where it is one of [`FENCES`]. It says no
+//! `at`: a stub that said an address and the time it was written would
+//! read at the node it lands on as a session of the machine that relayed
+//! it, told again each time that moved, and a stub is read by what else
+//! it says. It is in no group, which it says as a list of none, since
 //! the mesh reads a presence only where it lists its groups, and one that
 //! lists none at all reads as nobody: a send to its address is then
 //! refused where the stub landed. It holds no lease
@@ -185,9 +188,6 @@ fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) ->
     let body = &presence.body;
     if let Some(state) = body.get("state").and_then(Value::as_str) {
         stub.insert("state".to_owned(), json!(shown(state)));
-    }
-    if let Some(at) = body.get("at").filter(|at| at.is_number()) {
-        stub.insert("at".to_owned(), at.clone());
     }
     if let Some(title) = body.get("title").and_then(Value::as_str) {
         stub.insert("title".to_owned(), json!(shown(title)));
