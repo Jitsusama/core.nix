@@ -110,18 +110,49 @@ function cellNamed(notice) {
     return named === null ? "" : named[1].toUpperCase();
 }
 
-// The session among `held` that raised `notice`, by any address it answers
-// to, or null: one naming no cell, or a session no longer held, stands
-// among Joel's own. Away mode names a session by its own address, which it
-// keeps whatever its quest.
-function noticeCell(notice, held) {
-    const address = cellNamed(notice);
-    if (address === "") {
-        return null;
-    }
-    const answers = session => [session.address].concat(session.presence?.addresses ?? [])
-        .some(name => String(name ?? "").toUpperCase() === address);
-    return (Array.isArray(held) ? held : []).find(answers) ?? null;
+// What finds the session among `held` that raised a notice, by any address
+// it answers to, or null: one naming no cell, or a session no longer held,
+// stands among Joel's own. Away mode names a session by its own address,
+// which it keeps whatever its quest.
+//
+// Asked once for a list, then of each notice in it. Every address each
+// session answers to is read once, as the first notice naming a cell
+// asks, so a list with none reads no session. The first session down
+// `held` to answer to an address keeps it. Addresses compare in capitals,
+// a session's own and then those its presence lists; a presence naming
+// one address bare answers to it whole, and a record that's no session is
+// passed over.
+//
+// Whoever asks makes it anew and never keeps it, so a session come or
+// gone since is never missed.
+//
+// Each notice once searched every session again: on a builder, 200
+// notices under the 170 sessions Joel holds took 30 to 51 ms to join so,
+// and take 1 with this. His journal gave 57 to 139 ms to "keeping a line
+// from notices" (2026-12-05), which that join runs inside; its share of
+// that isn't measured.
+function raisedBy(held) {
+    let answering = null;
+    const keep = session => {
+        for (const name of [session?.address].concat(session?.presence?.addresses ?? [])) {
+            const address = String(name ?? "").toUpperCase();
+            if (answering[address] === undefined) {
+                answering[address] = session;
+            }
+        }
+    };
+    const read = () => {
+        // No prototype, so an address is never taken for one of Object's own.
+        answering = Object.create(null);
+        for (const session of Array.isArray(held) ? held : []) {
+            keep(session);
+        }
+        return answering;
+    };
+    return notice => {
+        const address = cellNamed(notice);
+        return address === "" ? null : (answering ?? read())[address] ?? null;
+    };
 }
 
 // The notices that stand under their cell among what needs Joel now: pi's
@@ -154,14 +185,16 @@ function joining(notices, held, wanting, among) {
     const reachable = typeof among?.reachable === "function" ? among.reachable
         : session => session.reachable !== false;
     const gone = notice => Boolean(notice.left) && notice.left !== "dismissed";
+    const raising = raisedBy(held);
+    const asking = raisedBy(wanting);
     return (Array.isArray(notices) ? notices : []).filter(notice => {
         if (notice === null || typeof notice !== "object" || notice.app !== "pi"
             || notice.read === true || notice.transient === true
             || notice.urgency === "low" || gone(notice)) {
             return false;
         }
-        const cell = noticeCell(notice, held);
-        return cell !== null && reachable(cell) && noticeCell(notice, wanting) === null
+        const cell = raising(notice);
+        return cell !== null && reachable(cell) && asking(notice) === null
             && off[String(cell.address).toUpperCase()] !== true;
     });
 }
