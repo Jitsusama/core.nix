@@ -545,7 +545,10 @@ in
         only a person's ask gets past, never for being busy, and for a
         pause once it's a day old, or at once when the file keeping what's
         held can't be read, then again each week it stands and afresh
-        after an update goes through. Why is given after its own
+        after an update goes through; and once, when for an hour every
+        system built elsewhere was refused for itself and none was taken,
+        a notice opening "this machine has taken no system built elsewhere
+        for". Why is given after its own
         arguments. NixOS sends a desktop notice, a Mac its own; none to
         only log it.
       '';
