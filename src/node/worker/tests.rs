@@ -15,6 +15,7 @@ mod hold;
 mod hyphae;
 mod leases;
 mod lend;
+mod omni;
 mod own;
 mod reads;
 mod said;
@@ -371,10 +372,20 @@ async fn a_worker_is_present_and_speaks_within_its_reach_through_the_node() {
             present.ask(&json!({"Send": {"message": message(now + 1, &["@P9R1KI"], "hold")}}));
         assert!(refused["Err"].is_string(), "a worker held: {refused}");
 
-        let to_it = message(now + 2, &["#quest/kp0l6a"], "fyi");
+        let mut to_it = message(now + 2, &["#quest/kp0l6a"], "fyi");
+        let omni = json!({"ask": {"title": "Review it", "choices": ["Keep It"]}});
+        to_it["omni"] = omni.clone();
         let sent = present.ask(&json!({"Send": {"message": to_it}}));
         assert!(sent["Ok"].is_object(), "{sent}");
         let heard = watch.next();
+        assert_eq!(
+            (
+                &sent["Ok"]["Sent"]["omni"],
+                &heard["Message"]["message"]["omni"]
+            ),
+            (&omni, &omni),
+            "what it carries for its harness is answered and watched as said: {sent}, {heard}"
+        );
         assert_eq!(
             heard["Message"]["message"]["id"],
             json!(format!("{}-7WRKR1-4242-ab12cd", now + 2)),

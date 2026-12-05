@@ -7710,8 +7710,23 @@ such as `#harness` are reached on purpose. Its intent is none,
 `fyi`, `question` or `finding`, so it holds and pivots none; it ends
 no hold, invites only to its own quest, the group its `quest`
 field's last part names, and withdraws (`supersedes`) only a message
-whose id names its own sender, the name it is from. The home end of
-a worker's link judges a whole kind, the receptors' network and
+whose id names its own sender, the name it is from. Beside the
+fields the mesh reads it keeps one, `omni`, where that is an object
+the node writes in 8 KiB or fewer that nests objects and lists no
+more than eight deep, itself counted: its harness's own, as a
+question to the person carries its record there, in which the node
+reads nothing. A name in it that the mesh reads at a message's top,
+as `intent`, `re` or `endsHold`, steers, answers and ends nothing,
+and who said it is the message's `from`, whatever it names. It is
+kept as JSON, its names in the order and its numbers as the node
+writes them, and said by a watch as every other field a file adds;
+as they do, it stays in its realm, since a flow carries a message's
+text alone. An `omni` that is a list, words, a number or a flag, or
+past either bound, refuses the message, saying the bound and nothing
+it held; a node built before it lets it go unsaid, so the `Sent`
+message carries none. The home end of a worker's link keeps it as
+the worker's node sent it, unjudged, as it keeps every field a file
+adds, and judges a whole kind, the receptors' network and
 what a message withdraws the same way, and lets go one its node
 should have refused. What the
 machine's group says it hears, and can answer only by a message of
