@@ -156,6 +156,82 @@ async fn the_last_sixty_four_quests_read_are_listed_and_none_past_sixteen_kibiby
     assert_eq!(listed, last, "the list says nothing of either");
 }
 
+// Our council (000061): nothing held the sixteen kibibytes at their
+// edge, so the bound could drift to a kibibyte and unlist honest
+// records; nothing held that a quest read again is listed as last
+// read, and from whom; and nothing said what the list holds of a
+// quest refused since.
+#[tokio::test]
+async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = hanging(dir.path(), "\"fence\"");
+    let places = shares_in(dir.path());
+    maker_said_given(&places, "tern", BOTH);
+    room.shares = Some(Arc::new(places));
+    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let mut tern = dialled(&room, &carry("tern")).await;
+    // A record as long as written as sixteen kibibytes and `over`.
+    let as_long = |over: usize| {
+        let mut record = record_of(BOTH);
+        let rest = record.to_string().len() - "Osprey Fishes the Bay".len();
+        record["title"] = json!("x".repeat(16 * 1024 + over - rest));
+        record
+    };
+    let most = as_long(0);
+    assert_eq!(most.to_string().len(), 16 * 1024, "exactly the most");
+    read_from(&room, &mut osprey, BOTH, &most).await;
+    assert_eq!(
+        index_of(&room).await["elsewhere"],
+        json!([{"from": "osprey", "record": most}]),
+        "a record of exactly sixteen kibibytes is remembered"
+    );
+
+    // Read again, of tern this time since osprey can't answer now:
+    // tern's copy and tern's name stand in place of osprey's.
+    let mut terns = record_of(BOTH);
+    terns["title"] = json!("Tern Keeps Its Own Copy");
+    let mut read = asking(&room, json!({"Hyphae": {"quest": BOTH}}));
+    let asked = handed(&mut osprey.0, &mut read).await;
+    let cant = json!({"Err": "osprey's node gave no answer for the quest; ask again"});
+    said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": cant})).await;
+    let asked = handed(&mut tern.0, &mut read).await;
+    let answer = json!({"Ok": {"Hypha": {"record": terns}}});
+    said(&mut tern.1, &json!({"ask": asked["ask"], "reply": answer})).await;
+    read.await.expect("the reader's run");
+    let last = json!([{"from": "tern", "record": terns}]);
+    assert_eq!(
+        index_of(&room).await["elsewhere"],
+        last,
+        "listed as it was last read, and from the machine that answered then"
+    );
+
+    // Osprey refuses the quest since: the list says it as last read.
+    let mut read = asking(&room, json!({"Hyphae": {"quest": BOTH}}));
+    let asked = handed(&mut osprey.0, &mut read).await;
+    let refusal = json!({"Err": "osprey answers skiff no such quest"});
+    said(
+        &mut osprey.1,
+        &json!({"ask": asked["ask"], "reply": refusal}),
+    )
+    .await;
+    let refused = read.await.expect("the reader's run");
+    assert!(refused.get("Err").is_some(), "refused: {refused}");
+    assert_eq!(
+        index_of(&room).await["elsewhere"],
+        last,
+        "a quest refused since is listed still, as it was last read"
+    );
+
+    // One byte more as written is read, and not remembered.
+    let read = read_from(&room, &mut osprey, BOTH, &as_long(1)).await;
+    assert_eq!(read["Ok"]["Hypha"]["from"], json!("osprey"), "read whole");
+    let index = index_of(&room).await;
+    assert!(
+        index.get("elsewhere").is_none(),
+        "and listed no more: {index}"
+    );
+}
+
 // The same: a quest is listed as read elsewhere only while the room's
 // own index holds none of it. Once its files come, it is the room's
 // own, listed once and with no machine.
