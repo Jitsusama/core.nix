@@ -61,7 +61,9 @@ How this repository keeps Joel's repository standard:
   the sandbox fully on refuses it. Where no Mac answers at all, the
   merge says so in its Validation, and the Mac build runs before a
   Mac takes it: core.nix's lock may take a main no Mac built, saying
-  so in its change, and that holds only the Macs.
+  so in its change, and that holds only the Macs. A Mac takes a main
+  once the aarch64-darwin build is made on that Mac and its tests pass
+  there.
   A merge goes only through `scripts/merge-gate.sh`, main's own copy,
   which refuses a head that doesn't hold main as it is now, or that
   lacks any check a merge waits for, kept as passed at that very
