@@ -36,13 +36,20 @@
 //! reads as a flag wherever one is later handed to a program.
 //!
 //! A sense grants no reading. Whether a cell may be told of a unit at
-//! all is its machine's word, not its own, and is judged where senses
-//! are answered.
+//! all is its person's word, not its own: the table of what is open
+//! ([`Open`]), judged where senses are answered. What a receptor is
+//! asked to read for them all is their cover ([`cover`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde_json::Value;
+
+mod cover;
+mod open;
+
+pub use cover::cover;
+pub use open::Open;
 
 /// The kind of standing want a sense is, as a presence says it.
 pub const KIND: &str = "sense";
