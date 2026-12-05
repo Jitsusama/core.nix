@@ -427,7 +427,7 @@ mod tests {
     // worker there is, as a word to a peer no presence names did until
     // it was held back. It is that peer's address spelled another way.
     #[test]
-    fn a_peers_own_group_goes_for_a_worker_only_where_its_address_would() {
+    fn a_peers_own_group_goes_to_a_worker_only_where_its_address_would() {
         let none = |_: &str| None;
         let to = |target: &str| json!({"to": [target]});
         let worker = lives_as(true);
