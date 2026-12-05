@@ -1435,6 +1435,39 @@ than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
+What a worker writes of a quest's record in all is bounded too, at
+1 GiB a worker and a quest: the quest's ledger counts each file it
+wrote, `written`, by worker and path, as the bytes this machine's
+disk holds of it once written, a copy put beside under its own path,
+a merged file as it then stands, a file written again once, and each
+as 4 KiB at least and 4 KiB more for each folder its path names. A
+file that would take the count past the bound isn't taken, those the
+worker wrote that are on this machine no longer forgotten first and
+the ledger kept so. The node's log says so once a link with the
+file, and the quest's sessions are told once a link without its
+name, which is the worker's word; from then nothing of the quest is
+taken from that worker, whatever room there is, nor asked of it in
+its turn, until the link is made again. The file refused as the quest
+filled is waited on all the while, so a worker leaving is held, its
+handover saying the quest is past what a worker may write here,
+rather than let go with files only it holds. A worker's file at a
+path longer than 512 bytes, or with a name in it longer than 128,
+isn't taken either, so no write fails for its path's length with its
+folders made and nothing counted: 512 is half what a Mac takes of a
+whole path. One the worker says it holds is never asked for, and is
+waited on as the file of a full quest is, until the worker says it
+holds it no longer, no more than 10,000 of a quest on a link, those
+past them neither asked for nor waited on; one that is only the copy
+of this machine's the worker last held, changed here since, is no
+file of the worker's, and is said newer as any is. The log names the
+first of a quest on a link, and
+the quest's sessions are told once a link, without its name. Neither
+is waited on once the writing is taken back from the worker. A file is
+judged by the
+bytes that crossed and counted by what is written, so the count may
+pass the bound by one file. The count goes with the ledger as the
+share stops, and a gate's, a lend's and an outbox's files aren't
+counted.
 A worker names the hash each piece is staged under, so what it has
 staged here is held to a bound: a first piece under another hash takes
 the place of what was staged of its file, and with 16 of its files
