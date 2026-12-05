@@ -424,19 +424,26 @@ The lines are:
    is in the reach for as long as its message is held, so past the
    most that message is sent again at every opening. And a `Have` at
    the most has to cross inside the three minutes any line has, some
-   270 KiB a second, so a slower link to a machine that holds as much
-   doesn't open, as it didn't before there was a most.
+   270 KiB a second, or 320 where its living sessions are at their
+   most too, so a slower link to a machine that holds as much doesn't
+   open, as it didn't before there was a most.
 
    A `Have` names as living at most 8 MiB of its machine's sessions'
-   ids, counted as the messages' are: the first by their ids until
-   one doesn't fit, and the end's log says how many it left. That is
-   over 200,000 sessions as the mesh names them, so it is a ceiling
-   over the line that no machine is meant to reach. One left unnamed
-   is, to the other end, one that ended: what an earlier link kept of
-   it there is let go with its leases and kept among the gone, or
-   has its end held 20 seconds where that end is a worker's home
-   node. Its presence, which follows the `Have` as every living
-   session's does, has it kept anew.
+   ids, counted as the messages' are: those of the shortest ids that
+   fit, and of ids as long the first, so an id too long leaves out
+   only itself. The end's log says how many it left and the longest
+   id among them, cut short. That is over 200,000 sessions as the
+   mesh names them, so it is a ceiling over the line that no machine
+   is meant to reach. One left unnamed is, to the other end, one that
+   ended: what an earlier link kept of it there is let go with its
+   leases, which a session there may then take, and kept among the
+   gone, or has its end held 20 seconds where that end is a worker's
+   home node. A presence of it has it kept anew, and the presences of
+   those left unnamed are the first sent after the `Have`; the other
+   end takes them once its own catch-up to the `Have` is written, so
+   each is ended there that long at the least. A worker's end telling
+   another worker few of its sessions sends a presence only of those,
+   and says the rest ended.
 3. `{"Message": {"id", "body"}}`: a message the other end lacks, first
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
@@ -1718,8 +1725,9 @@ Three seams shape a link:
   and names each left out once in its log. One left out that this
   link never told is said ended to that end once as well: a link
   before it may have told it, and the Have that opens a link names
-  every session living, so that end would keep it, out of reach,
-  until a later link opened. That end is said only once the other
+  the sessions living, up to its most, so that end would keep it,
+  out of reach, until a later link opened. That end is said only
+  once the other
   end says a machine that declares itself a worker: one that turns
   out lasting is told the session instead, and an end said ahead of
   its word had it let go a living session and its leases each time

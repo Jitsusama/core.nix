@@ -133,9 +133,9 @@ const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// machine holds. It is set high, since each message left unnamed is
 /// one the other end sends again whole where it holds it. A line of
 /// that length has to cross inside [`SILENT_AFTER`], as every line
-/// does, which is some 270 KiB a second: a slower link to a machine
-/// that holds as much doesn't open, as it didn't before there was a
-/// most.
+/// does, which is some 270 KiB a second, or 320 where the living
+/// sessions are at their most too: a slower link to a machine that
+/// holds as much doesn't open, as it didn't before there was a most.
 const HAVE_LARGEST: usize = 48 << 20;
 
 /// The most a `Have` names of the sessions living on its machine, in
@@ -145,12 +145,24 @@ const HAVE_LARGEST: usize = 48 << 20;
 /// a machine works by. With [`HAVE_LARGEST`] and what wraps the two,
 /// a `Have`'s line is under 57 MiB.
 ///
-/// One left unnamed is, to the other end, one that ended, until its
-/// presence says otherwise, which this end sends of every living
-/// session after its `Have`: what an earlier link kept of it there
-/// is let go with its leases and written among the gone, or has its
-/// end held [`ENDS_AFTER`] where the other end is a worker's home
-/// node, and is kept anew as the presence comes.
+/// One left unnamed is, to the other end, one that ended, until a
+/// presence of it says otherwise: what an earlier link kept of it
+/// there is let go with its leases and written among the gone, or
+/// has its end held [`ENDS_AFTER`] where the other end is a worker's
+/// home node, and is kept anew as the presence comes. So the
+/// shortest ids are the ones named, and of ids as long the first
+/// ([`shortest_that_fit`]): no fewer could be left, and an id, which
+/// is whatever a presence's file says, leaves out no session but its
+/// own and ones with ids as long or longer. The presences of those
+/// left are the first sent after the `Have` ([`End::told_first`]),
+/// where they would else have waited their turn among every
+/// session's. The other end takes a presence only once it has
+/// written its own catch-up to the `Have`, so one left unnamed is
+/// ended there that long at the least, and while it is, a lease it
+/// holds is free there for another session to take. A worker's end
+/// that tells another worker few of its sessions ([`End::fewer`])
+/// sends a presence only of those, and says the rest ended, as it
+/// does of any it leaves out.
 const LIVING_LARGEST: usize = 8 << 20;
 
 /// How long, by when it was sent, a message held back from the other end
@@ -1412,6 +1424,7 @@ async fn run_paced(
         stubs_lapse: None,
         untold: HashSet::new(),
         unended: BTreeSet::new(),
+        told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -3242,6 +3255,10 @@ struct End<S: Store> {
     /// heard to be a worker ([`Self::retell`]), and never where it
     /// isn't one, which is told them instead.
     unended: BTreeSet<String>,
+    /// The sessions this end's Have left unnamed ([`LIVING_LARGEST`]),
+    /// which the other end takes as ended: the presence of each is
+    /// sent ahead of every other session's, once, as the link opens.
+    told_first: HashSet<String>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -3771,16 +3788,20 @@ impl<S: Store> End<S> {
             );
         }
         let living = self.living().await?.into_keys().collect();
-        let (living, left) = first_that_fit(living, LIVING_LARGEST);
-        if left > 0 {
+        let (living, left) = shortest_that_fit(living, LIVING_LARGEST);
+        if let Some(longest) = left.iter().max_by_key(|id| id.len()) {
             said!(
-                "{} is told of {} sessions living here, the first by their ids, as many as \
-                 fit a Have of {LIVING_LARGEST} bytes of them; others left unnamed: {left}, \
-                 each of which it takes as ended until its presence, sent next, says it lives",
+                "{} is told of {} sessions living here, those of the shortest ids that fit a \
+                 Have of {LIVING_LARGEST} bytes of them; others left unnamed: {}, the longest \
+                 id among them {}, each of which it takes as ended until a presence of it \
+                 says it lives, which this end sends first of those it tells it of",
                 self.other,
-                living.len()
+                living.len(),
+                left.len(),
+                id_said(longest)
             );
         }
+        self.told_first = left.into_iter().collect();
         let living = Some(living);
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
@@ -7935,7 +7956,13 @@ impl<S: Store> End<S> {
         }
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
-        for (session, (body, held)) in living {
+        // Those a Have left unnamed are ended at the other end until
+        // it hears of them, so they go ahead of the rest.
+        let first = std::mem::take(&mut self.told_first);
+        let (first, rest): (Vec<_>, Vec<_>) = living
+            .into_iter()
+            .partition(|(session, _)| first.contains(session));
+        for (session, (body, held)) in first.into_iter().chain(rest) {
             // A stub is cut to who its session is already.
             let stub = stubbed.contains(&session);
             let body = match &interest {
@@ -8013,14 +8040,16 @@ impl<S: Store> End<S> {
     /// What is given back is each newly left out that this link never
     /// told, to be said ended once as well: a link before this one may
     /// have told it, and the Have that opened this one named it as
-    /// living, so the other end keeps it, out of reach, until it hears
-    /// its end. While the other end has yet to say its machine none is
+    /// living where it fit ([`LIVING_LARGEST`]), so the other end
+    /// keeps it, out of reach, until it hears its end. While the other
+    /// end has yet to say its machine none is
     /// given back: it may be a lasting machine, which is told every
     /// session once it says so, and an end said meanwhile had it let go
     /// a living session and its leases at every link made again. They
     /// wait in `unended` for that end to be heard a worker. One that
     /// ends here as it waits is given back at once, whatever the other
-    /// end is: its end is true, and the Have named it as living.
+    /// end is: its end is true, and the Have may have named it as
+    /// living.
     fn fewer(&mut self, living: &mut Living) -> Vec<String> {
         let mut unsaid: Vec<String> = (self.unended.iter())
             .filter(|session| !living.contains_key(*session))
@@ -8604,6 +8633,32 @@ fn first_that_fit(mut ids: Vec<String>, most: usize) -> (Vec<String>, usize) {
     let left = ids.len() - fit;
     ids.truncate(fit);
     (ids, left)
+}
+
+/// Those of `ids`, which come in their order, that fit `most` bytes
+/// of a `Have`'s line ([`taken_in_a_have`]), and those left out, each
+/// still in that order. The shortest are taken first, and of ids as
+/// long the first, until one doesn't fit, which none after it then
+/// does: so as many are named as could be, and an id too long to fit
+/// leaves out only itself, where taken in their order until one
+/// didn't fit, as a message's are, it left out every session after
+/// it at every opening.
+fn shortest_that_fit(ids: Vec<String>, most: usize) -> (Vec<String>, Vec<String>) {
+    let takes: Vec<usize> = ids.iter().map(|id| taken_in_a_have(id)).collect();
+    let mut shortest_first: Vec<usize> = (0..ids.len()).collect();
+    shortest_first.sort_by_key(|at| takes[*at]);
+    let mut room = most;
+    let mut fits = vec![false; ids.len()];
+    for at in shortest_first {
+        if takes[at] > room {
+            break;
+        }
+        room -= takes[at];
+        fits[at] = true;
+    }
+    let (named, left): (Vec<_>, Vec<_>) = ids.into_iter().zip(fits).partition(|(_, fits)| *fits);
+    let ids = |of: Vec<(String, bool)>| of.into_iter().map(|(id, _)| id).collect();
+    (ids(named), ids(left))
 }
 
 /// The most bytes `id` could take in a `Have`'s line, its quotes and
