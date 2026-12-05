@@ -1,6 +1,10 @@
 //! Where a node keeps things on its machine, by realm: its socket, its own
 //! folder, the harness mesh's folders, the harness's quests and machine
 //! queue, and what the machine is called.
+//!
+//! Long because every place here is read from the same few variables and
+//! system folders, and its tests, about a third of it, stand in for each
+//! machine's mix of them with the one set of stand-ins they share.
 
 use std::env;
 use std::ffi::OsString;
