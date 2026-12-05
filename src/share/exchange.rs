@@ -2029,17 +2029,29 @@ impl Exchange {
         ledgers.look(id)
     }
 
-    /// Enters in quest `id`'s held ledger whose writing ends it, as the
-    /// other end's README, a worker's, is about to be taken holding
-    /// `body`: the worker's where its README says the quest ended and
-    /// this machine's doesn't, nobody's where the worker's says it is
-    /// live, and as it stood where both say it ended, since a person's
-    /// end a worker writes again is the person's still. A worker's end
-    /// is kept before its README is written, so no look and no node
-    /// started again between the two finds a README that ended the quest
-    /// with no word of whose writing it is.
-    fn ends_by_worker(&self, id: &str, held: &mut Held, body: Option<&[u8]>) -> io::Result<()> {
-        let ends = body.is_some_and(|body| has_ended(&String::from_utf8_lossy(body)));
+    /// Enters in quest `id`'s held ledger whose writing ends it, as
+    /// `body` is about to be written as file `key` of it on a link to
+    /// a worker: nothing unless the file is its README. That is the
+    /// worker's README taken whole or the merge of it with the one
+    /// here, since either may say the quest ended where the one here
+    /// didn't. The end is the worker's where `body` says the quest
+    /// ended and this machine's README doesn't, nobody's where `body`
+    /// says it is live, and as it stood where both say it ended, since
+    /// a person's end a worker writes again is the person's still.
+    /// `body` is read as this machine's README is ([`Places::ended`]):
+    /// one that is no text says nothing. A worker's end is kept before
+    /// its README is written, so a README that ended the quest is never
+    /// on disk with no word of whose writing it is.
+    fn ends_by_worker(
+        &self,
+        (id, key): (&str, &str),
+        held: &mut Held,
+        body: Option<&[u8]>,
+    ) -> io::Result<()> {
+        if !self.worker || key != README {
+            return Ok(());
+        }
+        let ends = body.is_some_and(|body| std::str::from_utf8(body).is_ok_and(has_ended));
         let ended_by = match (ends, self.places.ended(id)) {
             (false, _) => None,
             (true, false) => Some(self.other.clone()),
@@ -4064,9 +4076,7 @@ impl Exchange {
             Whole::As(Settled::Keep) => None,
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
             Whole::As(Settled::Take) => {
-                if self.worker && key == README {
-                    self.ends_by_worker(id, &mut held, body)?;
-                }
+                self.ends_by_worker((id, key), &mut held, body)?;
                 let written = quest.write(&shared, body, mode)?;
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -4082,6 +4092,7 @@ impl Exchange {
             }
             Whole::Merged(merge, merged) => {
                 // Both ends' entries are kept, and so is this end's mode.
+                self.ends_by_worker((id, key), &mut held, Some(merged.as_bytes()))?;
                 let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
                 let hash = Some(content(merged.as_bytes()).hash);
                 // A worker's merge moves no base a node's is joined on.
