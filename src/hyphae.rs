@@ -47,10 +47,25 @@ pub const KIND: &str = "hypha";
 /// runs, which no page bounds.
 pub const WITHIN: Duration = Duration::from_secs(30);
 
+/// How long a room's node has to answer for one quest, or for a
+/// document of one. A quest its own index doesn't hold it asks of the
+/// machine it hangs from: past the five seconds it waits on a look at
+/// its store, the ten it waits for a turn to ask and the ninety it
+/// waits on that machine's answer, after which it says what came of
+/// asking, and five more for that to be written and read. A reader
+/// that gave up sooner would leave its node asking for nobody, and
+/// its turn taken until that ask ended.
+pub const FAR_WITHIN: Duration = Duration::from_secs(110);
+
 /// How long the node asked `through` has to answer, for the index
-/// or, where `quest`, for one quest or a document of it: [`WITHIN`].
-const fn waits(_through: Through<'_>, _quest: bool) -> Duration {
-    WITHIN
+/// or, where `quest`, for one quest or a document of it: [`WITHIN`],
+/// and [`FAR_WITHIN`] where a room's node may ask another machine,
+/// which no command can tell beforehand that it will.
+const fn waits(through: Through<'_>, quest: bool) -> Duration {
+    match through {
+        Through::Worker(_) if quest => FAR_WITHIN,
+        _ => WITHIN,
+    }
 }
 
 /// The most bytes of one answer that are read: past a page of the
