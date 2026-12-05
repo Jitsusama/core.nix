@@ -4504,7 +4504,10 @@ fn carried(quest: &Quest, ledger: &Ledger, path: &str, worker: &str) -> bool {
 /// withholds nothing from it; one naming another done file is of a
 /// carry before this one, which is yet to start; and one naming no
 /// machine, longer than [`STARTED_LARGEST`] or unread says nothing of
-/// where, so the carry's files are sent.
+/// where, so the carry's files are sent. A mark is read only as
+/// `ledger` holds it, a plain file a look found and its length then:
+/// a pipe left under a mark's name is in no ledger, so no read of one
+/// waits for a writer with the ledger held.
 fn started_elsewhere(quest: &Quest, ledger: &Ledger, done: &Shared, worker: &str) -> bool {
     let Some(session) = done.path.strip_suffix(crate::carry::through::DONE) else {
         return false;
@@ -4514,7 +4517,9 @@ fn started_elsewhere(quest: &Quest, ledger: &Ledger, done: &Shared, worker: &str
         path: format!("{session}{STARTED}"),
     };
     let short = |seen: super::ledger::Seen| seen.len <= STARTED_LARGEST;
-    if !quest.seen_of(&mark).ok().flatten().is_some_and(short) {
+    let found = ledger.files.get(&key_of(&mark));
+    let found = found.filter(|entry| entry.hash.is_some());
+    if !found.and_then(|entry| entry.seen).is_some_and(short) {
         return false;
     }
     let Some(read) = quest.read(&mark).ok().flatten() else {

@@ -1071,8 +1071,11 @@ and in its third the hash of that done file as this end holds it. A
 handover keeps every carry made through it; a mark is made before the
 session arriving has read its bundle, so one naming the worker
 withholds nothing from it; a session carried again writes its done file
-afresh, which the mark of its start before no longer names; and a mark
-of one line, naming no machine, withholds nothing. A worker is also
+afresh, which the mark of its start before no longer names unless it
+is written the same byte for byte; and a mark of one line, naming no
+machine, withholds nothing, as does one this end's ledger doesn't
+hold, which is read only as a look found it, a plain file, never by
+its name alone. A worker is also
 sent one it holds as this end does: one it said it holds, or a gate's
 bundle it sent here, which the node enters as held by it once a look
 finds the file, since the worker's own word of it came before this end
