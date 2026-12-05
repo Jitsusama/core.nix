@@ -15245,6 +15245,10 @@ mod tests {
         let path = dir.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (skiff, kestrel) = (Memory::default(), Memory::default());
+        let mut before = facts::measure("skiff", &facts::Sources::nowhere());
+        before.state = Readiness::Unreachable;
+        before.attended = facts::Attended::ByAPerson;
+        kestrel.put_machine(&before).expect("a record from before");
         let (near, far) = tokio::io::duplex(1 << 16);
         let _near_end = end(&skiff, "skiff", near);
         let starting = dialled_starting(dir.path(), path);
@@ -15277,6 +15281,21 @@ mod tests {
         assert!(
             kestrel.is_worker("skiff"),
             "skiff is marked a worker before kestrel's node can ask anything of it"
+        );
+        // Round 000015 (F1, F6, F12, F15): skiff's record is put back
+        // as ready, its node's words dropped, only once the wait on
+        // kestrel's node is over, so a link dropped while it waits has
+        // dropped no word that nothing is left to say unsaid.
+        let words: Vec<_> = kestrel
+            .machines()
+            .into_iter()
+            .filter(|one| one.name == "skiff")
+            .map(|one| (one.state, one.attended))
+            .collect();
+        assert_eq!(
+            words,
+            [(Readiness::Unreachable, facts::Attended::ByAPerson)],
+            "its record keeps its node's words while the link waits on the node"
         );
     }
 
