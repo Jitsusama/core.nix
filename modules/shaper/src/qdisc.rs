@@ -410,48 +410,6 @@ pub fn shaped_bytes(json: &str) -> Option<u64> {
     shaping(json).map(|all| all.iter().filter_map(|q| q["bytes"].as_u64()).sum())
 }
 
-/// What a link's upload has sent across the connection, in bytes, all
-/// told and by the class each lane's queue sits under, since the shaper
-/// last put the queues on, when a total falls back to nothing. It's
-/// written to `status.json` each second, so a program with no session
-/// reads what went up Joel's line a minute by the difference of two
-/// reads, such as a mover pacing what it copies up by it. A class the link
-/// has no queue under, as on one with no lanes, is said as none.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Sent {
-    pub all: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub joel: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub vpn: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agents: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nodes: Option<u64>,
-}
-
-/// What `tc -s -j qdisc show dev` says a link's upload sent, all told and
-/// by class; none where it shows no shaped queue, or a read failed.
-pub fn sent(json: &str) -> Option<Sent> {
-    let all = shaped_bytes(json)?;
-    let Ok(Value::Array(queues)) = serde_json::from_str::<Value>(json) else {
-        return None;
-    };
-    let class = |parent: &str| {
-        queues
-            .iter()
-            .find(|q| q["parent"] == parent)
-            .and_then(|q| q["bytes"].as_u64())
-    };
-    Some(Sent {
-        all,
-        joel: class("1:3"),
-        vpn: class("1:4"),
-        agents: class(crate::lanes::AGENTS_CLASS),
-        nodes: class(crate::lanes::NODE_CLASS),
-    })
-}
-
 /// What the nodes' CAKE, under their class in `tc -s -j qdisc show dev`,
 /// has counted: nothing when the link has none, or a read failed.
 pub fn node_queue(json: &str) -> Option<crate::lanes::NodeQueue> {
@@ -719,26 +677,6 @@ mod tests {
             "a link with no nodes' CAKE read as one"
         );
         assert_eq!(node_queue(""), None, "a failed read gave the nodes' counts");
-        assert_eq!(
-            sent(&nodes),
-            Some(Sent {
-                all: 25_000,
-                joel: Some(6_000),
-                vpn: Some(8_000),
-                agents: Some(2_000),
-                nodes: Some(9_000),
-            }),
-            "each lane's class wasn't said with what its queue sent, apart from the local class"
-        );
-        assert_eq!(
-            sent(r#"[{"kind":"cake","handle":"2:","parent":"1:2","bytes":700}]"#),
-            Some(Sent {
-                all: 700,
-                ..Sent::default()
-            }),
-            "a link with no lanes was said with classes it hasn't"
-        );
-        assert_eq!(sent(""), None, "a failed read was said as nothing sent");
     }
 
     #[test]
