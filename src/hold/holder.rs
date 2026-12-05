@@ -2947,6 +2947,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_program_started_again_is_ended_with_its_holder_as_its_first_run_was() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        // Awk leads, as above. Its first run parks, and the run a key
+        // starts after it is the one that loops, so only a guard that
+        // follows the program through each start reaches what is left.
+        let program = concat!(
+            "BEGIN { getline go; ",
+            "if (system(\"test -e started\") != 0) { system(\": > started\"); exit 75 } ",
+            "system(\"mkfifo alive; exec 3> alive; echo $((6 * 7)) set; ",
+            "while :; do sleep 0.05; done\") }",
+        );
+        let command = ["awk", program].map(str::to_owned).to_vec();
+        let (dir, held, holder) =
+            holding_in(root.path(), Vec::new(), Given(Vec::new()), command, None).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("go\n").await;
+        window.sees("Parked").await;
+        listed_parked(&dir, &mut changes, true).await;
+        // The key that wakes it is not the program's.
+        window.types("x").await;
+        let again = listed_parked(&dir, &mut changes, false).await;
+        assert!(
+            again.pid != 0 && again.pid != held.pid,
+            "it runs as a new process"
+        );
+        window.types("go\n").await;
+        let alive = root.path().join("alive");
+        appears_within(&alive, PATIENCE).await;
+        let mut alive = tokio::net::unix::pipe::OpenOptions::new()
+            .open_receiver(&alive)
+            .expect("the pipe is read");
+        window.sees("42 set").await;
+
+        holder.abort();
+        let _ = holder.await;
+        let mut buffer = [0u8; 8];
+        let ended = tokio::time::timeout(PATIENCE, alive.read(&mut buffer)).await;
+        // One left running is ended here, so a failure leaves none behind.
+        if ended.is_err()
+            && let Some(group) = i32::try_from(again.pid).ok().and_then(Pid::from_raw)
+        {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+        assert!(
+            matches!(ended, Ok(Ok(0))),
+            "the tests' guard ends the run a key started as its holder goes: {ended:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_program_joined_at_the_size_it_has_is_told_its_size_changed() {
         let root = tempfile::tempdir().expect("a temporary folder");
         let (dir, held, _holder) = holding_sh(root.path()).await;
