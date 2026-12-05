@@ -3525,7 +3525,8 @@ in order and says each step:
    there for each it will carry, replacing whole any an earlier carry
    put there: `{"session", "cell", "ties", "talk", "formed"}`, where `cell` is
    the session's address, uppercase; `ties` every `tie` record it
-   holds with the cell at an end, whole and unfaded; and `talk` its
+   holds with the cell at an end and a name a cell could go by at the
+   other, whole and unfaded, so none a receptor made; and `talk` its
    `tie:<cell>` record, or null; and `formed` each `formed` record,
    whole, of a tree network the trees its presence holds make, so the
    node it arrives on can keep when that formed: at most 64, earliest
@@ -9843,6 +9844,31 @@ cells with fifty thousand ties make their records within 30 MB, each
 held as the bytes it is sent as, in time that grows with them. The
 node folds the messages it holds once it lets them go, so a watch
 holds it only to take them.
+
+A find ties too. Where what a receptor found moves a record of a cell
+([Sensing](#sensing)), the node ties that source's receptor to the
+cell: `tie:<CELL>~receptor:<source>@<machine>`, the receptor's end its
+cell's name ([Receptors](#receptors)) under `receptor:`, in lower
+case, which no session's address is and which never holds a `~`, so
+the cell's end is always the first and a reader tells a feeding from
+talk by the key alone. Such a tie says `hour` and `today` as
+`[0, fed]`, how often the receptor fed the cell, the cell's own count
+left at 0; `intents` as `["sense"]`, which no message's intent is;
+`groups` as none; and `strength`, one for each feeding counted, faded
+as talk's is; and it is heard at the last feeding. It holds who, when
+and how many, never a unit, a field or a word of what was found. One
+find counts once for a cell however many of its records it moved, and
+a cell is counted fed at most once a minute, so no source adds more
+to a cell's tie than 1,440 a day. The receptor has a record of its
+own, `tie:receptor:<source>@<machine>`, saying what it fed all cells
+in the last `hour` and `today` and how many `ties` it has: at most
+128, as many as a cell brings to another machine, the cell fed longest
+ago going first. A cell's own `tie:<CELL>` record counts none of it.
+These ties are held only while the node runs, so a node that starts
+again says none until a find next moves a record. They are woven into
+no network, since a source that feeds two cells is no talk between
+them, and a cell that moves to another machine brings none, since
+what fed it was where it was.
 
 The `hub` kind holds, for each subject the realm's cells declare, the
 cells a need on it goes to first, keyed `hub:<subject>`, the subject in
