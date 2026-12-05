@@ -19,7 +19,12 @@
 # which only systemd's start condition and the link's queues show
 # together, and by 29 more that day for mycelium's watch telling a change
 # once a second, which the reopen, burst and keeps-up tests wait out, as
-# only a VM's node and shell show it, and repeated lines lowered on 2
+# only a VM's node and shell show it, and by 183 on 5 December for the
+# at-the-machine mark kept right as its watcher is killed, restarted,
+# stopped beside the mark's unit and gone with its session: what systemd
+# does at each, and what swayidle does at the signal that ends it, which
+# only a VM's user manager, compositor and swayidle show together, and
+# repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
 # orphans probe, whose forEarsOnly repeats floor.js's, since a probe can
@@ -40,11 +45,11 @@
   held = {
     duplicated-lines = 10778;
     suppressions = 564;
-    vm-test-lines = 45699;
+    vm-test-lines = 45882;
   };
   setOn = {
     duplicated-lines = "2026-12-05";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-04";
+    vm-test-lines = "2026-12-05";
   };
 }

@@ -37,4 +37,5 @@
   "launcher/Wheres.js"
   "launcher/Cloud.js"
   "launcher/StartsStopped.js"
+  "launcher/WrapAhead.js"
 ]

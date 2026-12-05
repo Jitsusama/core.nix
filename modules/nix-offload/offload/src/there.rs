@@ -294,14 +294,16 @@ impl Asked {
     /// commit. Nothing applied, copied back or brought here, whose output
     /// is wanted, and nothing but checks, which are built for their passing.
     pub fn kept_at(&self) -> Option<passed::At> {
+        self.checks_alone().then(|| self.at()).flatten()
+    }
+
+    /// Whether what's asked is checks alone, built for their passing.
+    fn checks_alone(&self) -> bool {
         let checks = self
             .attributes
             .iter()
             .all(|attribute| attribute.starts_with("checks."));
-        if self.derivations || self.apply.is_some() || self.out.is_some() || self.print || !checks {
-            return None;
-        }
-        self.at()
+        checks && !self.derivations && self.apply.is_none() && self.out.is_none() && !self.print
     }
 
     /// Where the flake is, and what's run as one line, when what's asked
@@ -309,23 +311,48 @@ impl Asked {
     /// pictures copied back: run again at the same commit with the same
     /// words, they pass again and take the same pictures.
     pub fn subtests_at(&self) -> Option<(passed::At, String)> {
+        let run = self.subtests_run()?;
+        Some((self.at()?, run))
+    }
+
+    /// What's run as one line, when what's asked is a VM test's subtests
+    /// with their pictures copied back.
+    fn subtests_run(&self) -> Option<String> {
         let ([attribute], Some(apply), Some(_)) =
             (self.attributes.as_slice(), &self.apply, &self.out)
         else {
             return None;
         };
         let subtests = attribute.starts_with("legacyPackages.") && attribute.ends_with(".subtests");
-        if self.derivations || self.print || !subtests {
+        (subtests && !self.derivations && !self.print).then(|| format!("{attribute} {apply}"))
+    }
+
+    /// How the folder was asked for, when that alone is why a run whose
+    /// passing is otherwise kept keeps none: as a `path:` flake or with a
+    /// query of its own. Such a run is built again each time it's asked,
+    /// so it says why (#8168's review, F20). None for what keeps no pass
+    /// anyway, and for a folder asked for as git tracks it.
+    pub fn unkept_as_asked(&self) -> Option<&'static str> {
+        folder_of(&self.flake)?;
+        let keeps = self.checks_alone() || self.subtests_run().is_some();
+        if !keeps || as_git_tracks(&self.flake) {
             return None;
         }
-        Some((self.at()?, format!("{attribute} {apply}")))
+        Some(if self.flake.starts_with("path:") {
+            "as a `path:` flake, which reads what git doesn't track"
+        } else {
+            "with a query of its own, which may read another commit than the tree's"
+        })
     }
 
     /// Where the flake is in its repository, when a commit names all it
-    /// reads: none for a `path:` flake, which reads what git doesn't.
+    /// reads: none for a `path:` flake, which reads what git doesn't, and
+    /// none for a folder asked for with a query of its own, which may
+    /// read another commit than the tree's (`?rev=`) or more than it
+    /// holds, so its pass would be kept where it wasn't built.
     fn at(&self) -> Option<passed::At> {
         match folder_of(&self.flake) {
-            Some(_) if self.flake.starts_with("path:") => None,
+            Some(_) if !as_git_tracks(&self.flake) => None,
             Some(_) if self.pinned.is_some() => self.pinned.as_ref()?.at.clone(),
             Some(folder) => clean_at(&folder),
             None => passed::At::of_github(&self.flake),
@@ -396,6 +423,16 @@ impl Asked {
         self
     }
 
+    /// The flake's folder, once its files have moved from the commit this
+    /// run was pinned at: none while they're as that commit has them, and
+    /// none for a run pinned nowhere. A tree git can't commit now reads as
+    /// moved, since nothing says it's still what was pinned.
+    pub fn moved_on(&self, scratch: &Path) -> Option<PathBuf> {
+        let pinned = self.pinned.as_ref()?;
+        let folder = folder_of(&self.flake)?;
+        (tree_now(&folder, scratch).as_ref() != Some(&pinned.tree)).then_some(folder)
+    }
+
     /// `nix build`'s arguments for this, built here.
     fn build(&self) -> Vec<String> {
         self.build_of(&self.read_here(), false)
@@ -409,28 +446,22 @@ impl Asked {
     /// unsupported type"). So a folder in a git tree is named as
     /// `git+file`, which reads what git tracks there, as `nix build
     /// FOLDER#x` does and as the commit its pass is kept at says. One
-    /// asked for as `path:`, or with a query of its own, stays as written.
+    /// asked for as `path:`, or with a query of its own, stays as written
+    /// and keeps no pass ([`Self::at`]). So does a folder git names no
+    /// tree for, which is said, since all of it is then copied.
     fn read_here(&self) -> String {
-        let tracked = || {
-            let written = !self.flake.starts_with("path:") && !self.flake.contains('?');
-            let folder = fs::canonicalize(folder_of(&self.flake).filter(|_| written)?).ok()?;
-            let top = PathBuf::from(git(&folder, &["rev-parse", "--show-toplevel"], None)?);
-            let dir = folder.strip_prefix(&top).ok()?.to_string_lossy();
-            let dir = if dir.is_empty() {
-                String::new()
-            } else {
-                format!("?dir={}", url_escaped(&dir))
-            };
-            Some(format!(
-                "git+file://{}{dir}",
-                url_escaped(&top.to_string_lossy())
-            ))
+        let asked = folder_of(&self.flake).filter(|_| as_git_tracks(&self.flake));
+        let Some(folder) = asked.filter(|_| self.apply.is_some()) else {
+            return self.flake.clone();
         };
-        let applied = self.apply.is_some() && !self.derivations;
-        applied
-            .then(tracked)
-            .flatten()
-            .unwrap_or_else(|| self.flake.clone())
+        tracked(&folder).unwrap_or_else(|| {
+            eprintln!(
+                "nix-offload: git names no tree for {}, so it isn't read as git tracks it: \
+                 Nix copies all of it, what git ignores too",
+                folder.display()
+            );
+            self.flake.clone()
+        })
     }
 
     /// `nix build`'s arguments for this from `flake`. An applied function
@@ -6293,12 +6324,38 @@ pub fn patterns(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether a folder's flake is asked for as Nix reads a git tree, by
+/// what git tracks at the tree's commit: not `path:`, which copies all
+/// of the folder, and with no query of its own, which may name another
+/// commit or more than the tree's commit holds.
+fn as_git_tracks(flake: &str) -> bool {
+    !flake.starts_with("path:") && !flake.contains('?')
+}
+
+/// `folder` named as its git tree and its place in it, as `git+file`
+/// reads one, or none when git names no tree for it.
+fn tracked(folder: &Path) -> Option<String> {
+    let folder = fs::canonicalize(folder).ok()?;
+    let top = PathBuf::from(git(&folder, &["rev-parse", "--show-toplevel"], None)?);
+    let dir = folder.strip_prefix(&top).ok()?;
+    let dir = if dir.as_os_str().is_empty() {
+        String::new()
+    } else {
+        format!("?dir={}", url_escaped(dir.as_os_str().as_encoded_bytes()))
+    };
+    Some(format!(
+        "git+file://{}{dir}",
+        url_escaped(top.as_os_str().as_encoded_bytes())
+    ))
+}
+
 /// `text` as a URL's path or a query's value holds it: each byte but a
 /// letter, a digit, `-`, `.`, `_`, `~` and `/` as `%` and its two hex
-/// digits, so a folder's name can't end the path or start a query.
-fn url_escaped(text: &str) -> String {
-    text.bytes()
-        .map(|byte| match byte {
+/// digits, so a folder's name can't end the path or start a query, and
+/// one that isn't UTF-8 is still named byte for byte.
+fn url_escaped(text: &[u8]) -> String {
+    text.iter()
+        .map(|&byte| match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
                 char::from(byte).to_string()
             }
@@ -6731,11 +6788,7 @@ fn sent_nearby(
         // A nearby machine is sent the tree's files as they stand, so once
         // they've moved from the commit this run is pinned at, it fails
         // rather than build, and be kept as passed at, what wasn't asked.
-        Some(folder)
-            if asked.pinned.as_ref().is_some_and(|pinned| {
-                tree_now(&folder, scratch).as_ref() != Some(&pinned.tree)
-            }) =>
-        {
+        Some(folder) if asked.moved_on(scratch).is_some() => {
             eprintln!(
                 "nix-offload: {} moved on from the commit this run began at, so {} builds \
                  nothing of it; run it again to build it as it is",
@@ -10998,29 +11051,60 @@ mod tests {
         );
     }
 
+    /// What a build here of `words` names last: its flake and attribute.
+    fn named_last(words: &[&str]) -> String {
+        let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        let built = asked(&words).expect("a build asked for").build();
+        built.last().cloned().expect("what the build names")
+    }
+
     #[test]
-    fn an_applied_function_reads_a_git_trees_folder_as_git_tracks_it_here() {
+    fn an_applied_function_names_a_git_trees_folder_as_git_file_here() {
         // On 5 December a room's checkout held a file monitor's socket in
         // `.git`, and the copy getFlake makes of a bare folder refused it.
+        // The tree's own name holds what a URL would read as its own; a
+        // `#` in it can't be asked for, since a word holding one names an
+        // installable, so the tree a `#` names is read on its own below.
         let folder = tempfile::tempdir().expect("a folder");
-        let top = fs::canonicalize(folder.path()).expect("the folder's real path");
+        let under = fs::canonicalize(folder.path()).expect("the folder's real path");
+        let top = under.join("a tree+50%");
+        fs::create_dir(&top).expect("a tree's folder");
         git(&top, &["init", "-q"], None).expect("a git tree");
         fs::create_dir(top.join("a part")).expect("a folder within");
         let top = top.to_string_lossy().into_owned();
-        let last = |words: &[&str]| {
-            let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
-            let built = asked(&words).expect("a build asked for").build();
-            built.last().cloned().expect("what the build names")
-        };
+        let last = named_last;
+        let named = format!(
+            "git+file://{}/a%20tree%2B50%25",
+            url_escaped(under.as_os_str().as_encoded_bytes())
+        );
         assert_eq!(
             last(&["--apply", "f", &top, "checks.x.a"]),
-            format!("(f) (builtins.getFlake \"git+file://{top}\").checks.x.a"),
-            "a git tree's folder went to getFlake bare, which copies `.git` with it"
+            format!("(f) (builtins.getFlake \"{named}\").checks.x.a"),
+            "a git tree's folder went to getFlake bare, which copies `.git` with it, or its \
+             name's space, `+` or `%` went unescaped"
+        );
+        let hashed = under.join("a#b");
+        fs::create_dir(&hashed).expect("a tree's folder");
+        git(&hashed, &["init", "-q"], None).expect("a git tree");
+        assert_eq!(
+            tracked(&hashed),
+            Some(format!(
+                "git+file://{}/a%23b",
+                url_escaped(under.as_os_str().as_encoded_bytes())
+            )),
+            "a tree whose name holds `#` wasn't named with it escaped"
         );
         assert_eq!(
             last(&["--apply", "f", &format!("{top}/a part"), "checks.x.a"]),
-            format!("(f) (builtins.getFlake \"git+file://{top}?dir=a%20part\").checks.x.a"),
+            format!("(f) (builtins.getFlake \"{named}?dir=a%20part\").checks.x.a"),
             "a folder within a git tree wasn't named as the tree and its folder"
+        );
+        // One with a query of its own may name another commit, so it
+        // stays as it was written.
+        assert_eq!(
+            last(&["--apply", "f", &format!("{top}?rev=abc"), "checks.x.a"]),
+            format!("(f) (builtins.getFlake \"{top}?rev=abc\").checks.x.a"),
+            "a folder asked for with a query of its own was named another way"
         );
         // Asked for by `path:`, the copy is what's wanted; and with no
         // function Nix reads the folder itself, as git tracks it.
@@ -11034,6 +11118,36 @@ mod tests {
             format!("{top}#checks.x.a"),
             "a build with no function no longer names the folder itself"
         );
+        // A folder git names no tree for has only its copy to be read by.
+        let bare = under.to_string_lossy().into_owned();
+        assert_eq!(
+            last(&["--apply", "f", &bare, "checks.x.a"]),
+            format!("(f) (builtins.getFlake \"{bare}\").checks.x.a"),
+            "a folder in no git tree wasn't left as it was written"
+        );
+    }
+
+    #[test]
+    fn a_folders_name_is_escaped_byte_for_byte_but_what_a_path_is_made_of() {
+        for (text, escaped) in [
+            (&b"/a/b-c.d_e~f/0"[..], "/a/b-c.d_e~f/0"),
+            (b"a b", "a%20b"),
+            (b"a?b=c&d", "a%3Fb%3Dc%26d"),
+            (b"a#b", "a%23b"),
+            (b"50%", "50%25"),
+            (b"a+b", "a%2Bb"),
+            (b"a\"b'c", "a%22b%27c"),
+            ("caf\u{e9}".as_bytes(), "caf%C3%A9"),
+            (b"a\xffb", "a%FFb"),
+            (b"", ""),
+        ] {
+            assert_eq!(
+                url_escaped(text),
+                escaped,
+                "{:?} wasn't escaped as a URL holds it",
+                String::from_utf8_lossy(text)
+            );
+        }
     }
 
     #[test]

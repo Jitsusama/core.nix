@@ -8,7 +8,9 @@
   whole answer after a gap lets go what went in it, one whole only of some keys lets go only those
   that went, a handler of a told change reads when its line was heard while one of a watch's
   whole answer, or one it put off, reads none, a line heard while the launcher listens is noted
-  by its daemon, its parsing and comparing inside its hearing, and one heard otherwise isn't, and
+  by its daemon, its parsing and comparing inside its hearing, and one heard otherwise isn't, a
+  connection watching a place notes its lines by the place too, said plain, and what a reader
+  says it did with one, never a part begun before the launcher listened, and
   a connection the shell lets go with an ask in flight is said let go, as information rather than
   a warning
 ''

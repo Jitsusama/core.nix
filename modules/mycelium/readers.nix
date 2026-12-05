@@ -25,8 +25,14 @@ let
   # Whether the machine opens any unit of `changes` to a cell: while it
   # opens none, no node takes a sense of one, so there is nothing to read
   # and no unit to run.
-  sensed = lib.any (lib.hasPrefix "changes/") (
+  opened = lib.filter (lib.hasPrefix "changes/") (
     cfg.senses.open ++ cfg.senses.fenced ++ cfg.senses.unfenced
+  );
+  sensed = opened != [ ];
+  # The hosts those units are of, the part after the source, that no
+  # program here reads: a cell's sense of one is taken and told nothing.
+  unread = lib.filter (name: (changes.hosts.${name}.programs or [ ]) == [ ]) (
+    lib.unique (map (unit: lib.elemAt (lib.splitString "/" unit) 1) opened)
   );
   # What the reader is told, from the store as the senses table is: a
   # program by its path, and a credential by its name alone.
@@ -77,8 +83,9 @@ let
         example = "forge-token";
         description = ''
           The credential this host's programs read with, by the name
-          systemd loads it under from the account's credential store, or
-          null for programs that sign in by themselves. The reader's unit
+          systemd loads it under from the account's credential store, as
+          the file `~/.config/credstore/NAME`, or null for programs that
+          sign in by themselves. The reader's unit
           loads it and hands its file to this host's programs alone, as
           `$CREDENTIAL_FILE`: it is never an argument, a field or a Nix
           value, and mycelium never sees it.
@@ -90,6 +97,8 @@ let
         description = ''
           How many seconds at least pass between two reads of this host,
           which is never read more often than the reader's own `every`.
+          A read that failed counts as one, so a host that can't be read
+          is tried no more often than one that can.
         '';
       };
     };
@@ -122,17 +131,23 @@ in
         What reads each host's changes under review, for the cells that
         sense them, by the host's name as their units have it:
         `changes/HOST/OWNER/NAME/NUMBER`. A host no entry names is never
-        read, so a sense of it is taken and told nothing. What a cell may
-        sense is `senses`' to say, not this option's: a reader reads with
-        no more reach than the cells on its machine.
+        read, so a sense of it is taken and told nothing, which the
+        switch warns of where the machine opens that host's changes. The
+        reader runs on Linux alone, so on a Mac every such sense is told
+        nothing yet. What a cell may sense is `senses`' to say, not this
+        option's: a reader reads with no more reach than the cells on
+        its machine.
       '';
     };
   };
 
   # GitHub's changes are read by the built-in program, before any other
   # the machine names for github.com, on a machine with the GitHub broker:
-  # the program asks through the broker's token, which only reads, and so
-  # needs no credential of its own.
+  # the program asks through the broker's token, and so needs no
+  # credential of its own. That token can write to pull requests and
+  # issues; what holds the program to reading is repos, which sends a
+  # query only where it reads (its github.rs), so another program put
+  # beside this one is held by nothing of the kind.
   builtIn = lib.mkIf (config.systemd.user.sockets ? github-broker) {
     "github.com".programs = lib.mkBefore [ (lib.getExe github) ];
   };
@@ -187,6 +202,16 @@ in
       Install.WantedBy = [ "timers.target" ];
     };
   };
+
+  # Warned of rather than refused: a machine may open a host's changes
+  # before the program that reads them is in its closure, and nothing is
+  # read wrongly meanwhile. Only on Linux with a node, where a reader
+  # runs at all (home.nix says where).
+  warnings = lib.optional (pkgs.stdenv.hostPlatform.isLinux && realms != [ ] && unread != [ ]) (
+    "jitsusama.mycelium.senses opens changes of ${lib.concatStringsSep ", " unread} to this "
+    + "machine's cells, which no program reads: a cell sensing one is told nothing. Name what "
+    + "reads each in jitsusama.mycelium.readers.changes.hosts, or open no change of it."
+  );
 
   assertions = [
     {

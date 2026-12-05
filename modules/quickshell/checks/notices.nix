@@ -18,7 +18,8 @@
 {
   # The notices draw a notice a program sends on the arrival line, niri's
   # notices layer, which takes no keys and stays mapped off the screen
-  # while it's quiet, and Super+Shift+N puts away one that stays
+  # while it's quiet, and Super+Shift+N puts away one that stays, and ones
+  # seen set only the history, never those open or resting again
   # (modules/quickshell/tests/notices-on-niri.sh). Away only after an hour,
   # since nobody types here but the check.
   the-notices-land-on-niri = noticesOnNiri {
@@ -247,8 +248,9 @@
     '';
 
   # A notice the notices daemon serves reads as Quickshell's own did, and each
-  # act on it is an ask of the daemon, as
-  # modules/quickshell/tests/live-notice.qml holds LiveNotice.js to.
+  # act on it is an ask of the daemon, and one made again saying the same is
+  # the one held, as modules/quickshell/tests/live-notice.qml holds
+  # LiveNotice.js to.
   a-live-notice-asks-the-daemon =
     let
       qt = pkgs.qt6.qtdeclarative;
