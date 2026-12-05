@@ -501,7 +501,7 @@ fn a_hold_stands(config: &Config) -> Option<String> {
 /// already in the store, rather than a head that moved since: on 30
 /// November World's main moved the flake's folder under three such builds
 /// before they could switch. A pin off main is refused, building nothing.
-fn main_head(
+pub(crate) fn main_head(
     config: &Config,
     main: &Repo<'_>,
     own: Option<&str>,

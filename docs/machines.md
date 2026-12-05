@@ -278,9 +278,9 @@ machine's and which commit of main it was built from: `etc/hostname`
 naming what the running system names, and `built-from` holding the
 commit as 40 lowercase hex with no newline, which a machine's
 configuration writes with `system.systemBuilderCommands` where its builder
-gives the commit. That commit must be COMMIT and descend from the one the
-machine last switched to without being it, so an older system the key
-signed, or another machine's, is refused; once switched, it's the commit
+gives the commit. That commit must be COMMIT, be on main, and descend from
+the one the machine last switched to without being it, so an older system
+the key signed, a branch's, or another machine's, is refused; once switched, it's the commit
 the next update judges main from. A hold on any commit, a holds file that
 doesn't read or a held change refuses the ask, no input may be named
 beside `self`, and a system whose boot is checked is built here. PATH is

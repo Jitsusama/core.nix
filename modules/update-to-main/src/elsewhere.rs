@@ -157,9 +157,13 @@ pub fn built_from(
              can't be judged newer than what runs; ask without a {SYSTEM}"
         )));
     };
-    if !held::is_commit(&said) {
+    // Lowercase alone, as git writes it, or the commit that runs, said in
+    // capitals, would differ from the floor as a string and still descend.
+    let lowercase = said.bytes().all(|b| !b.is_ascii_uppercase());
+    if !held::is_commit(&said) || !lowercase {
         return Ok(Err(format!(
-            "{shown}'s {BUILT_FROM} says {said:?}, which isn't a whole commit; ask without a {SYSTEM}"
+            "{shown}'s {BUILT_FROM} says {said:?}, which isn't a whole commit in lowercase; \
+             ask without a {SYSTEM}"
         )));
     }
     if said != own {
@@ -169,13 +173,13 @@ pub fn built_from(
             git::short(own)
         )));
     }
-    // The copy of main is brought up to the host's here, as a build here
-    // does, so it can show the commit descends; a hosted main is asked of
-    // its host instead.
-    if config.hosted.is_none() {
-        let main = git::Repo::main(config);
-        git::keyring(&main)?;
-        git::fetch(&main)?;
+    // On main as well as newer, or a system built from a branch would move
+    // the floor off main, refusing every update from main after it. Main is
+    // read as an ask pinned to the commit reads it, which leaves the copy
+    // here able to show the commit descends from the floor.
+    let main = git::Repo::main(config);
+    if let Err(why) = crate::update::main_head(config, &main, Some(&said), Some(floor))? {
+        return Ok(Err(format!("{shown}: {why}; ask without a {SYSTEM}")));
     }
     if said == floor || !hosted::descends(config, floor, &said)? {
         return Ok(Err(format!(

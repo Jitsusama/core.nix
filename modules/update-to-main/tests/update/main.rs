@@ -4415,10 +4415,25 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
     refuses_the_built(&world, &second, &path, "says no commit of main", &ran);
     says(&format!("{second}\n"));
     refuses_the_built(&world, &second, &path, "isn't a whole commit", &ran);
+    // What runs, in capitals, differs from the floor only as a string.
+    let shouted = first.to_uppercase();
+    says(&shouted);
+    refuses_the_built(&world, &first, &path, "in lowercase", &ran);
     says(&second);
     refuses_the_built(&world, &first, &path, "and the ask names", &ran);
     says(&first);
     refuses_the_built(&world, &first, &path, "isn't newer than", &ran);
+    // Newer than what runs, but on a branch: the floor would leave main.
+    git(&world.origin, &["checkout", "--quiet", "-b", "aside"]);
+    let aside = world.signed("aside");
+    git(&world.origin, &["checkout", "--quiet", "main"]);
+    let from = format!("file://{}", world.origin.display());
+    git(
+        &world.config.repository_copy(),
+        &["fetch", "--quiet", &from, "aside"],
+    );
+    says(&aside);
+    refuses_the_built(&world, &aside, &path, "isn't on main", &ran);
     says(&second);
     let names = |system: &Path, name: &str| {
         fs::create_dir_all(system.join("etc")).unwrap();
