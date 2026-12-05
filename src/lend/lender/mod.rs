@@ -353,6 +353,10 @@ struct Held {
     /// When no link was last seen to reach the machine that handed it,
     /// if one ever wasn't.
     apart: Option<Instant>,
+    /// Whether it has ended for good, as only being handed again
+    /// undoes: at its time while a link reached the machine that handed
+    /// it, or a day after it was handed.
+    ended: bool,
     /// The lends made of it past the time it stands with a link.
     past: Past,
 }
@@ -374,7 +378,7 @@ struct Past {
 
 /// The machine that handed a lender its lend, as the node holding that
 /// lender sees it.
-struct From {
+struct HandedBy {
     /// Its name, for the log.
     machine: String,
     /// Whether a link reaches it now.
@@ -400,7 +404,7 @@ pub struct Lender {
     lasts: Duration,
     /// The machine that handed it its lend, once the node holding it has
     /// said how it is seen ([`Self::sees`]).
-    from: OnceLock<From>,
+    from: OnceLock<HandedBy>,
     /// Held while a count is read and written, so two never count as one.
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
@@ -468,9 +472,10 @@ impl Lender {
     /// `machine`, which a link reaches whenever `reached` says so. The
     /// node holding it says so before it lends, and the first telling
     /// stands. Until it is told, a link is taken to reach that machine,
-    /// as a lender no node holds has no link to lose.
+    /// as a lender no node holds has no link to lose, and nothing it
+    /// weighs ends what it was handed for good ([`Self::held_at`]).
     pub fn sees(&self, machine: &str, reached: impl Fn() -> bool + Send + Sync + 'static) {
-        self.from.get_or_init(|| From {
+        self.from.get_or_init(|| HandedBy {
             machine: machine.to_owned(),
             reached: Box::new(reached),
         });
@@ -543,6 +548,7 @@ impl Lender {
                         hands,
                         at: now,
                         apart: None,
+                        ended: false,
                         past: Past::default(),
                     };
                     (Some(held), Ok(()))
@@ -583,22 +589,57 @@ impl Lender {
     /// comes back isn't ended before that machine's word, sent as the
     /// link comes up, arrives. While no link reaches it, it stands on,
     /// until [`HANDED_APART_MOST`] after it was handed whichever way.
+    ///
+    /// Once it is seen not to stand it has ended for good, and a link
+    /// that falls after doesn't bring it back: only being handed again
+    /// does. So a lender that stopped handing with its link up, as one
+    /// whose lend file was taken away does, isn't lent from again when
+    /// that link blinks. A day on with no link, the log says it ended and
+    /// what was lent of it past its time. A lender not yet told how that
+    /// machine is seen ([`Self::sees`]) ends nothing for good, since it
+    /// can't tell a link from none.
     fn held_at(&self, now: Instant) -> Option<Hands> {
         let Source::Handed(held) = &self.source else {
             return None;
         };
+        let told = self.from.get().is_some();
         let apart = !self.reached();
-        let mut held = held
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let held = held.as_mut()?;
-        if apart {
-            held.apart = Some(now);
-        }
-        let stood_from = held.apart.map_or(held.at, |apart| apart.max(held.at));
-        let stands = now.saturating_duration_since(held.at) < HANDED_APART_MOST
-            && (apart || now.saturating_duration_since(stood_from) < self.lasts);
-        stands.then(|| held.hands.clone())
+        let (ago, past) = {
+            let mut held = held
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let held = held.as_mut()?;
+            if held.ended {
+                return None;
+            }
+            if apart {
+                held.apart = Some(now);
+            }
+            let stood_from = held.apart.map_or(held.at, |apart| apart.max(held.at));
+            let ago = now.saturating_duration_since(held.at);
+            let within_day = ago < HANDED_APART_MOST;
+            if within_day && (apart || now.saturating_duration_since(stood_from) < self.lasts) {
+                return Some(held.hands.clone());
+            }
+            if !told {
+                return None;
+            }
+            held.ended = true;
+            if within_day || !apart {
+                return None;
+            }
+            (ago, (held.past.lends, held.past.charged))
+        };
+        let from = self.from();
+        said!(
+            "mycelium: what {from} handed this machine {} ago has ended, a day on with no \
+             link reaching {from}: it lent {} past when that stands with a link, charged ${} \
+             by now",
+            spelt(ago),
+            past.0,
+            usd(past.1)
+        );
+        None
     }
 
     /// Notes a lend made now of what it was handed, where that is past
@@ -606,14 +647,16 @@ impl Lender {
     /// made of, for [`Self::charged_past`]. While no link reaches the
     /// machine that handed it, the log says so at the first such lend
     /// and each [`PAST_SAID_EVERY`] after, with how long ago it was
-    /// handed and how many were made since: never a line a lend.
-    fn lent_past(&self) -> Option<Instant> {
+    /// handed and, after the first, how many were made since: never a
+    /// line a lend. One made while a link reaches that machine again,
+    /// in the time [`Self::held_at`] leaves for its word, is noted and
+    /// not said.
+    fn lent_past(&self, now: Instant) -> Option<Instant> {
         let Source::Handed(held) = &self.source else {
             return None;
         };
         let apart = !self.reached();
-        let now = Instant::now();
-        let (at, ago, unsaid) = {
+        let (at, ago, since) = {
             let mut held = held
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -631,17 +674,41 @@ impl Lender {
             if !(apart && due) {
                 return Some(held.at);
             }
-            held.past.said = Some(now);
-            (held.at, ago, std::mem::take(&mut held.past.unsaid))
+            let unsaid = std::mem::take(&mut held.past.unsaid);
+            let since = held
+                .past
+                .said
+                .replace(now)
+                .map(|_| format!(": {unsaid} such since this was last said"));
+            (held.at, ago, since.unwrap_or_default())
         };
         let from = self.from();
         said!(
             "mycelium: no link reaches {from}, so this machine lends on what {from} handed \
              it {} ago, past when that stands with a link and until a day after it was \
-             handed: {unsaid} since this was last said",
+             handed{since}",
             spelt(ago)
         );
         Some(at)
+    }
+
+    /// Takes back out of what [`Self::lent_past`] noted a lend made of
+    /// the hand of `at` that was given back before it was asked whole,
+    /// as one whose relay can't be reached is: it was counted in no
+    /// day's count, so the log's count leaves it out too.
+    fn given_back_past(&self, at: Instant) {
+        let Source::Handed(held) = &self.source else {
+            return;
+        };
+        if let Some(held) = held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_mut()
+            .filter(|held| held.at == at)
+        {
+            held.past.lends = held.past.lends.saturating_sub(1);
+            held.past.unsaid = held.past.unsaid.saturating_sub(1);
+        }
     }
 
     /// Adds what a lend [`Self::lent_past`] noted, made of the hand of
@@ -1398,7 +1465,7 @@ async fn lent(
         Ok(day) => day,
         Err(refusal) => return Ended::Refused(refusal),
     };
-    let past = lender.lent_past();
+    let past = lender.lent_past(Instant::now());
     let reserved = limits.spending.map_or(0, |spending| spending.reserved);
     let (ended, asked_whole) = carried(
         lender,
@@ -1409,6 +1476,11 @@ async fn lent(
         (&day, reserved),
     )
     .await;
+    if let Some(at) = past
+        && !asked_whole
+    {
+        lender.given_back_past(at);
+    }
     // One given back before it was asked whole was given back its
     // reservation too.
     if let Some(spending) = limits.spending

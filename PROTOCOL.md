@@ -7491,25 +7491,38 @@ or whole below it, never through `.` or `..`; another is refused, and
 leaves nothing handed.
 
 Those 25 minutes hold while a link reaches the lender, which hands
-again well within them. Where no link reaches it, the lender can
-neither hand again nor take back, so what it handed stands on, and a
-borrowing machine goes on working while its lender is out of reach:
-held by its own `usd_a_day` and day's count, the same count it kept
-before and never a fresh one, until a day past the last it was handed.
-Its node's log says so at the first lend made past the 25 minutes,
-with how long ago it was handed and that no link reaches the lender,
-and at most once a quarter hour after, with how many were made since:
-a line for the machine, never one a lend. Once a link reaches the
-lender again its word rules: what it hands or takes back as the link
-comes up replaces what stood, and the log says how many lends were
-made past the 25 minutes and what they were charged by then. Where it
-says nothing, what was handed ends 25 minutes after no link was last
-seen to reach it, so an answer under way as the link comes back isn't
-cut before the lender's word arrives. One cost stands: a take-back
-can't reach a machine no link reaches, so a budget cut on the lender
-bites there only once a link is back or the day ends, though
-`mycelium lend cut` run on the borrowing machine still cuts it at
-once. A node that starts again holds nothing either way.
+again well within them. What ends so has ended for good, though the
+link then falls: only being handed again brings it back. Where no
+link reaches it, the lender can neither hand again nor take back, so
+what it handed stands on, and a borrowing machine goes on working
+while its lender is out of reach: held by its own `usd_a_day` and
+day's count, counted as before by the UTC day, until a day past the
+last its node took it, when the log says it ended. That day spans two
+UTC days, so a machine out of reach may make up to twice
+`requests_a_day` and spend up to twice `usd_a_day` before it ends. It
+is a day of the machine's running, one asleep counting none of it,
+and where the lender dialled the link it runs from when that link
+last gave the node what it held, as it does each time the node starts
+again, which may be later than the lender said it.
+
+The node's log says that it lends so at the first lend made past the
+25 minutes, with how long ago it was handed and that no link reaches
+the lender, and at most once a quarter hour after, with how many were
+made since: a line for the machine, never one a lend, and none for a
+lend given back unasked. Once a link reaches the lender again its
+word rules: what it hands or takes back as the link comes up replaces
+what stood, and the log says how many lends were made past the 25
+minutes and what they were charged by then. Where it says nothing,
+what was handed ends 25 minutes after no link was last seen to reach
+it, so an answer under way as the link comes back isn't cut before
+the lender's word arrives. One cost stands: a take-back can't reach a
+machine no link reaches, and a lender whose node or machine is
+stopped is one no link reaches. So stopping it is no cut, and a
+budget cut on it bites there only once a link is back or the day
+ends, though `mycelium lend cut` run on the borrowing machine still
+cuts it at once. A node that starts again holds nothing until it is
+handed one again, which a link its lender dialled does as the node
+takes its asks.
 
 A machine that falls back counts a lend on both machines, so in a day
 it may make up to twice `requests_a_day` and spend up to twice
