@@ -31,26 +31,28 @@ pub struct Put {
     pub fit: String,
 }
 
-/// The hub whose subject `entry` is of, and the live holder it names
-/// that hasn't had it, nor holds it now, holding the fewest of `held`:
+/// The hub whose subject `entry` is of, standing while its cell does,
+/// and the holder it names that `takes` work and hasn't had it, nor
+/// holds it now, holding the fewest of `held`:
 /// the subject of most words first, then the order the node names, so
 /// `crashes:chrome` takes a chrome crash before `crashes` does.
 fn holder_for<'a>(
     entry: &Entry,
     hubs: &'a [Hub],
-    live: &impl Fn(&str) -> bool,
+    stands: &impl Fn(&str) -> bool,
+    takes: &impl Fn(&str) -> bool,
     held: &BTreeMap<String, usize>,
 ) -> Option<(&'a Hub, &'a str, Vec<String>)> {
     let mut said = words(&entry.key);
     said.extend(words(&entry.axis));
     let had = |f: &str| entry.owner.as_deref() == Some(f) || entry.put_to.iter().any(|p| p == f);
-    taking(&said, hubs, live)
+    taking(&said, hubs, stands)
         .into_iter()
         .find_map(|(hub, subject)| {
             let fit = hub
                 .fits
                 .iter()
-                .filter(|f| !had(f) && live(f))
+                .filter(|f| !had(f) && takes(f))
                 .min_by_key(|f| held.get(f.as_str()).copied().unwrap_or_default())?;
             Some((hub, fit.as_str(), subject))
         })
@@ -65,6 +67,8 @@ fn holder_for<'a>(
 /// as past that time rather than not on it. One said late whose owner is
 /// back on it is said again should they leave it, so `late` reads as the
 /// last day's word on them.
+/// A hub `stands` by its cell, which passes nothing on, so a cell that
+/// runs will do; only a holder that `takes` work is given it.
 /// Those no hub takes are marked late and given back as the
 /// orchestrator's lines, as before. A finding put to a hub whose holder
 /// isn't on it either goes to the next holder that hasn't had it, and
@@ -72,7 +76,8 @@ fn holder_for<'a>(
 pub fn put_late(
     ledger: &mut [Entry],
     hubs: &[Hub],
-    live: impl Fn(&str) -> bool,
+    stands: impl Fn(&str) -> bool,
+    takes: impl Fn(&str) -> bool,
     answers: impl Fn(&str) -> bool,
     now: i64,
 ) -> (Vec<Put>, Vec<String>) {
@@ -107,7 +112,7 @@ pub fn put_late(
     }) {
         // A must its owner filed stays its owner's, so it's only ever late.
         let found = if entry.kind.is_none() {
-            holder_for(entry, hubs, &live, &held)
+            holder_for(entry, hubs, &stands, &takes, &held)
         } else {
             None
         };
@@ -263,7 +268,7 @@ mod tests {
             Hub::new("crashes:chrome", "H2", &["A", "E", "C", "D"]),
         ];
         let live = |a: &str| a != "E";
-        let (put, lines) = put_late(&mut ledger, &hubs, live, |_| false, 2 * DAY + 1);
+        let (put, lines) = put_late(&mut ledger, &hubs, live, live, |_| false, 2 * DAY + 1);
         assert_eq!(
             lines,
             Vec::<String>::new(),
@@ -296,7 +301,7 @@ mod tests {
         );
         let mut given = Vec::new();
         for at in [4, 6, 8] {
-            let (again, lines) = put_late(&mut ledger, &hubs, live, |_| false, at * DAY);
+            let (again, lines) = put_late(&mut ledger, &hubs, live, live, |_| false, at * DAY);
             given.extend(again.into_iter().map(|p| p.fit));
             given.extend(lines);
         }
@@ -329,12 +334,41 @@ mod tests {
             ),
         ] {
             let mut ledger = ledger("crashes:chrome");
-            let (put, lines) =
-                put_late(&mut ledger, &hubs, |a| a != "GONE", |_| false, 2 * DAY + 1);
+            let (put, lines) = put_late(
+                &mut ledger,
+                &hubs,
+                |a| a != "GONE",
+                |a| a != "GONE",
+                |_| false,
+                2 * DAY + 1,
+            );
             assert!(put.is_empty(), "{why}: put {put:?}");
             assert_eq!(lines, [late], "{why}: not said late as before");
             assert!(ledger[0].late, "{why}: not marked late");
         }
+    }
+
+    /// A hub stands while its cell runs, though the cell takes no turns,
+    /// and only a holder at work takes from it, the cell among them.
+    #[test]
+    fn a_hub_stands_by_its_cell_and_hands_work_only_to_holders_at_work() {
+        let mut ledger = ledger("crashes:chrome");
+        let hubs = [Hub::new("crashes:chrome", "H2", &["H2", "B"])];
+        let at_work = |a: &str| a != "H2";
+        let (put, lines) = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            at_work,
+            |_| false,
+            2 * DAY + 1,
+        );
+        let fits: Vec<&str> = put.iter().map(|p| p.fit.as_str()).collect();
+        assert_eq!(
+            (fits, lines),
+            (vec!["B"], Vec::<String>::new()),
+            "a quiet cell dropped its hub, or a holder not at work took a finding"
+        );
     }
 
     /// A case of A keeping a finding: what it is, what marks it, when it's
@@ -391,8 +425,14 @@ mod tests {
             for runs in [true, false] {
                 let mut ledger = ledger("crashes:chrome");
                 mark(&mut ledger[0]);
-                let (put, lines) =
-                    put_late(&mut ledger, &hubs, |_| true, |a| runs && a == "A", now);
+                let (put, lines) = put_late(
+                    &mut ledger,
+                    &hubs,
+                    |_| true,
+                    |_| true,
+                    |a| runs && a == "A",
+                    now,
+                );
                 let stayed = put.is_empty() && lines.is_empty() && !ledger[0].late;
                 assert_eq!(
                     stayed,
@@ -409,13 +449,13 @@ mod tests {
     fn a_must_past_its_outside_time_is_said_as_past_it() {
         let mut ledger = ledger("crashes:chrome");
         must(&mut ledger[0], true, DAY, 9 * DAY);
-        let (_, lines) = put_late(&mut ledger, &[], |_| true, |a| a == "A", 10 * DAY);
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |a| a == "A", 10 * DAY);
         assert_eq!(
             lines,
             ["Past its outside time: crashes:chrome got worse, open since d1, with A"],
             "a must past its time was said as its owner not on it"
         );
-        let (_, again) = put_late(&mut ledger, &[], |_| true, |a| a == "A", 11 * DAY);
+        let (_, again) = put_late(&mut ledger, &[], |_| true, |_| true, |a| a == "A", 11 * DAY);
         assert!(
             ledger[0].late && again.is_empty(),
             "a must said past its time lost its mark once its owner was on it, or was said again"
@@ -434,7 +474,7 @@ mod tests {
         for entry in &mut ledger {
             entry.late = true;
         }
-        let (put, lines) = put_late(&mut ledger, &[], |_| true, |a| a == "A", 4 * DAY);
+        let (put, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |a| a == "A", 4 * DAY);
         let late: Vec<bool> = ledger.iter().map(|e| e.late).collect();
         assert_eq!(
             (late, put.is_empty(), lines),
@@ -448,7 +488,7 @@ mod tests {
             ),
             "one back on it stayed late, or one said late wasn't said past its outside time"
         );
-        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| false, 5 * DAY);
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 5 * DAY);
         assert_eq!(
             lines,
             ["Not on it: crashes:chrome got worse, open since d1, with A"],
@@ -461,7 +501,14 @@ mod tests {
         let mut ledger = ledger("crashes:chrome");
         ledger[0].kind = Some("hole".into());
         let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
-        let (put, lines) = put_late(&mut ledger, &hubs, |_| true, |_| false, 2 * DAY + 1);
+        let (put, lines) = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            |_| true,
+            |_| false,
+            2 * DAY + 1,
+        );
         assert!(
             put.is_empty(),
             "a must left the quest that filed it: {put:?}"
@@ -487,7 +534,7 @@ mod tests {
             drag.words = key.to_owned();
             ledger.push(drag);
         }
-        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| false, 2 * DAY + 1);
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 2 * DAY + 1);
         assert_eq!(
             lines,
             [
@@ -509,11 +556,19 @@ mod tests {
         let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
         for runs in [true, false] {
             let mut ledger = ledger("crashes:chrome");
-            let (put, _) = put_late(&mut ledger, &hubs, |_| true, |_| false, 2 * DAY + 1);
+            let (put, _) = put_late(
+                &mut ledger,
+                &hubs,
+                |_| true,
+                |_| true,
+                |_| false,
+                2 * DAY + 1,
+            );
             assert_eq!(put.len(), 1, "not put to its hub: {ledger:?}");
             let (put, lines) = put_late(
                 &mut ledger,
                 &hubs,
+                |_| true,
                 |_| true,
                 |a| runs && a == "D",
                 3 * DAY + 2,
@@ -530,7 +585,14 @@ mod tests {
     fn a_put_finding_stays_with_its_holder_until_it_reopens() {
         let mut ledger = ledger("crashes:chrome");
         let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
-        let _ = put_late(&mut ledger, &hubs, |_| true, |_| false, 2 * DAY + 1);
+        let _ = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            |_| true,
+            |_| false,
+            2 * DAY + 1,
+        );
         let found_again = [found("crashes:chrome")];
         update(
             &mut ledger,
@@ -567,7 +629,14 @@ mod tests {
     fn one_whose_holder_went_goes_back_to_its_owner_and_names_no_flag() {
         let mut ledger = ledger("crashes:chrome");
         let hubs = [Hub::new("crashes:chrome", "H2", &["D", "E"])];
-        let _ = put_late(&mut ledger, &hubs, |_| true, |_| false, 2 * DAY + 1);
+        let _ = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            |_| true,
+            |_| false,
+            2 * DAY + 1,
+        );
         let gone: BTreeSet<String> = ["D".to_owned()].into();
         assert_eq!(
             super::super::gone::to_flag(&owners(), &ledger, &gone),
@@ -588,7 +657,14 @@ mod tests {
             (Some("A"), None),
             "it stayed with a holder that went: {back:?}"
         );
-        let (again, _) = put_late(&mut ledger, &hubs, |a| a != "D", |_| false, 5 * DAY);
+        let (again, _) = put_late(
+            &mut ledger,
+            &hubs,
+            |a| a != "D",
+            |a| a != "D",
+            |_| false,
+            5 * DAY,
+        );
         assert_eq!(
             again.iter().map(|p| p.fit.as_str()).collect::<Vec<_>>(),
             ["E"],

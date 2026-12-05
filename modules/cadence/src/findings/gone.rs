@@ -56,8 +56,10 @@ pub fn owners(
 /// was written, since a host rewrites that with no turn taken. One that
 /// runs but has taken no turn for half a day reads nothing it's sent, so
 /// it isn't, nor is one stuck in a turn that writes nothing, nor one
-/// whose process has gone; a presence relayed from another machine has no
-/// log here, so it never is.
+/// whose process has gone. A turn's end or log more than
+/// `AHEAD_AT_MOST` ahead is passed over, not believed. A presence relayed
+/// from another machine has no log here and runs nothing here, so it is
+/// only while parked with a turn ended within half a day.
 pub fn at_work(
     address: &str,
     presences: &[Presence],
@@ -66,14 +68,15 @@ pub fn at_work(
     now: i64,
 ) -> bool {
     newest(address, presences).is_some_and(|p| {
-        let log = logged.get(&p.session).copied();
+        let near = |at: &i64| *at - now <= AHEAD_AT_MOST;
+        let log = logged.get(&p.session).copied().filter(near);
+        let turn = p.last_turn_ended().filter(near);
         let last = if p.state == "busy" {
-            log.max(p.last_turn_ended())
+            log.max(turn)
         } else {
-            p.last_turn_ended().or(log)
+            turn.or(log)
         };
-        (p.state == "parked" || running(p))
-            && last.is_some_and(|at| at - now <= AHEAD_AT_MOST && now - at <= QUIET_AT_MOST)
+        (p.state == "parked" || running(p)) && last.is_some_and(|at| now - at <= QUIET_AT_MOST)
     })
 }
 
@@ -322,6 +325,9 @@ mod tests {
             seat("LOGGED", "listening", 1, None),
             seat("CRASHD", "busy", 2, Some(hour)),
             seat("AHEAD1", "listening", 1, Some(now + DAY)),
+            seat("AHEAD2", "busy", 1, Some(now + DAY)),
+            seat("AHEAD3", "listening", 1, Some(now + DAY)),
+            seat("NEAR01", "listening", 1, Some(now + 60)),
         ];
         let logged: BTreeMap<String, i64> = [
             ("INTURN", now - 60),
@@ -330,21 +336,25 @@ mod tests {
             ("RESUMD", now - 60),
             ("LOGGED", hour),
             ("CRASHD", now - 60),
+            ("AHEAD2", now - 60),
+            ("AHEAD3", now - 60),
         ]
         .into_iter()
         .map(|(address, at)| (format!("s-{address}"), at))
         .collect();
         let running = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let working: Vec<&str> = [
-            "AHEAD1", "BUSYTN", "CRASHD", "FRESH1", "IDLE01", "INTURN", "LOGGED", "NOBODY",
-            "PARKED", "RESUMD", "STALEP", "TURNED", "WEDGED",
+            "AHEAD1", "AHEAD2", "AHEAD3", "BUSYTN", "CRASHD", "FRESH1", "IDLE01", "INTURN",
+            "LOGGED", "NEAR01", "NOBODY", "PARKED", "RESUMD", "STALEP", "TURNED", "WEDGED",
         ]
         .into_iter()
         .filter(|a| at_work(a, &presences, &logged, &running, now))
         .collect();
         assert_eq!(
             working,
-            ["BUSYTN", "INTURN", "LOGGED", "PARKED", "TURNED"],
+            [
+                "AHEAD2", "AHEAD3", "BUSYTN", "INTURN", "LOGGED", "NEAR01", "PARKED", "TURNED"
+            ],
             "a session not taking turns was read as on its findings, or one that is wasn't"
         );
     }
