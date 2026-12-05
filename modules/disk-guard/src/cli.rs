@@ -10,6 +10,8 @@
 //! the daemons in `daemons`, each changing for its own reason.
 
 mod acts;
+#[cfg(target_os = "linux")]
+pub use acts::thaw_over;
 mod daemons;
 mod keeps;
 mod reads;
@@ -181,7 +183,8 @@ pub fn help() -> Help {
     .subcommand(
         Help::new("thaw", "let every writer the guard froze carry on")
             .example("disk-guard thaw", "every frozen writer runs again")
-            .exit(Exit::Unavailable, "no guard is running to ask"),
+            .exit(Exit::Failed, "a scope stays frozen")
+            .exit(Exit::Unavailable, "the service manager isn't answering"),
     )
     .subcommand(
         Help::new("check-config", "whether a file is a config the guard reads")
@@ -598,7 +601,7 @@ pub fn run(
         Command::System { config, state } => {
             daemons::daemon(env, Scope::System, config, state, err)
         }
-        Command::Thaw => acts::thaw(context, out),
+        Command::Thaw => acts::thaw(context, out, err),
         Command::Keeps { path: None } => keeps::every(env, context, out),
         Command::Keeps { path: Some(path) } => keeps::covering(env, &path, context, out),
         Command::Keep { path, reason } => acts::keep(env, &path, &reason, context, out),

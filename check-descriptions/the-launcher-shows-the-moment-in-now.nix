@@ -21,5 +21,9 @@
   under Now, Now's own noticesMoved says them outright, though not with Mail there; and the
   notices a session raised are gathered under it with its addresses read once for the list,
   under whichever session answers first at each gathering, the headings heard again for one
-  come since, and a parked session's under it as a running one's
+  come since, and a parked session's under it as a running one's; and the history set inside
+  its daemon's telling while an opening listens, the join, Now's banding, its saying the
+  notices moved and For You's holding each say what they took of the line, the join with its
+  counts, each one's work inside what it says, the holding alone said again as the join moves,
+  and none reads a clock where no opening listens
 ''
