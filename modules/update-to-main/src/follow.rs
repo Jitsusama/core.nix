@@ -234,6 +234,9 @@ pub struct Follower {
     nobody_since: Option<Instant>,
     /// What the person is told of the machine not updating.
     telling: Telling,
+    /// The heads whose system built elsewhere was last had ahead, while a
+    /// switch spaced the next ask, so it's had once and not at each look.
+    built_ahead: Option<Followed>,
 }
 
 impl Follower {
@@ -374,17 +377,61 @@ impl Follower {
         now: Instant,
         every: Duration,
     ) -> bool {
+        self.wants(heads, ended, now, every) && !self.spaced(now)
+    }
+
+    /// Whether to have a system built elsewhere at these heads now, though
+    /// it may not ask for it yet: it would ask but for the spacing after a
+    /// switch. On 5 December the door was asked for nothing for 37
+    /// minutes after a switch Joel was at the machine for, since the
+    /// spacing held the command that asks it too, so each build began
+    /// only as the spacing ended and the switch waited on it. A build
+    /// elsewhere restarts nothing here, so only the ask waits. It's had
+    /// once at each heads, only at heads the machine doesn't run, and not
+    /// after a refusal for a load, a call or a battery, which a copy into
+    /// the store would add to.
+    pub fn should_build_ahead(
+        &mut self,
+        heads: &Followed,
+        ended: &str,
+        now: Instant,
+        every: Duration,
+    ) -> bool {
+        self.wants(heads, ended, now, every)
+            && self.spaced(now)
+            && !self.busy
+            && self.behind(heads)
+            && self.built_ahead.as_ref() != Some(heads)
+    }
+
+    /// Counts the system built elsewhere at `heads` as had ahead, so it
+    /// isn't had again until the heads move.
+    pub fn built_ahead(&mut self, heads: &Followed) {
+        self.built_ahead = Some(heads.clone());
+    }
+
+    /// Whether the machine runs other heads, or another system, than
+    /// `heads`, or isn't known to run any.
+    fn behind(&self, heads: &Followed) -> bool {
+        self.current
+            .as_ref()
+            .is_none_or(|runs| runs.heads != *heads || self.system.as_ref() != Some(&runs.system))
+    }
+
+    /// Whether a switch was too recent to ask for the next, at `now`.
+    fn spaced(&self, now: Instant) -> bool {
+        self.switched
+            .is_some_and(|switched| now.duration_since(switched) < self.spacing(now))
+    }
+
+    /// Whether these heads want asking for, the spacing after a switch
+    /// aside.
+    fn wants(&mut self, heads: &Followed, ended: &str, now: Instant, every: Duration) -> bool {
         if let Some(when_held) = &self.held {
             if when_held == ended {
                 return false;
             }
             self.held = None;
-        }
-        if self
-            .switched
-            .is_some_and(|switched| now.duration_since(switched) < self.spacing(now))
-        {
-            return false;
         }
         let Some(asked) = self.asked else {
             return true;
@@ -395,10 +442,7 @@ impl Follower {
         {
             return now.duration_since(*when) >= *wait;
         }
-        let behind = self
-            .current
-            .as_ref()
-            .is_none_or(|runs| runs.heads != *heads || self.system.as_ref() != Some(&runs.system));
+        let behind = self.behind(heads);
         self.last.as_ref() != Some(heads)
             || since >= every
             || (self.busy && (behind || since >= BUSY_AT_MOST) && since >= BUSY_AGAIN)
@@ -810,6 +854,14 @@ pub fn asking_at(heads: &Followed, system: Option<&str>) -> String {
         at.push(format!("{}@{system}", crate::update::SYSTEM));
     }
     format!("asking at {}", at.join(" "))
+}
+
+/// What the follower says when a system built elsewhere at `heads` is
+/// had ahead of its ask, as an ask's line says its heads.
+pub fn had_ahead_at(heads: &Followed, system: Option<&str>) -> String {
+    let asking = asking_at(heads, system);
+    let at = asking.strip_prefix("asking at ").unwrap_or(&asking);
+    format!("had ahead at {at}, and asks for it once the spacing after a switch ends")
 }
 
 /// Each head as an ask names it: main as `self`, each followed input by
@@ -1508,6 +1560,114 @@ pub(crate) mod tests {
         assert!(
             f.should_ask(&at("b"), "", t + LOOK_EVERY, EVERY),
             "an ask that switched nothing held the next"
+        );
+    }
+
+    #[test]
+    fn a_system_built_elsewhere_is_had_ahead_while_a_switch_spaces_the_next() {
+        let mut f = Follower::default();
+        let t = Instant::now();
+        f.saw_switch(t);
+        let soon = t + LOOK_EVERY;
+        assert!(
+            !f.should_ask(&at("a"), "", soon, EVERY),
+            "it asked 30 seconds after a switch"
+        );
+        assert!(
+            f.should_build_ahead(&at("a"), "", soon, EVERY),
+            "the spacing after a switch held its build elsewhere too"
+        );
+        f.built_ahead(&at("a"));
+        assert!(
+            !f.should_build_ahead(&at("a"), "", soon + LOOK_EVERY, EVERY),
+            "heads already had ahead were had again at the next look"
+        );
+        assert!(
+            f.should_build_ahead(&at("b"), "", soon + LOOK_EVERY, EVERY),
+            "heads that moved after one was had ahead weren't had"
+        );
+        let later = t + SWITCH_EVERY;
+        assert!(
+            f.should_ask(&at("a"), "", later, EVERY),
+            "half an hour after a switch, it still didn't ask"
+        );
+        assert!(
+            !f.should_build_ahead(&at("a"), "", later, EVERY),
+            "it built ahead when it could ask"
+        );
+        // Heads it just asked for want no build ahead, spacing or not.
+        let mut f = Follower::default();
+        let switched = Line::Done {
+            commit: "c".to_owned(),
+            applied: crate::line::Applied::Now,
+            restart: None,
+            restarted: Vec::new(),
+            boots: None,
+            followed: Followed::new(),
+        };
+        let system = Some(PathBuf::from("/nix/store/system-1"));
+        f.asked(main_at("c"), &switched, "", system.clone(), t);
+        for after in [soon, t + EVERY, t + SWITCH_EVERY.saturating_sub(LOOK_EVERY)] {
+            assert!(
+                !f.should_build_ahead(&main_at("c"), "", after, EVERY),
+                "it built ahead at the heads it had just switched to"
+            );
+        }
+        assert!(
+            f.should_build_ahead(&main_at("d"), "", soon, EVERY),
+            "main moved after a switch, and nothing was built ahead"
+        );
+        // A follower started again after a switch builds nothing ahead at
+        // what the machine runs.
+        let mut f = Follower::knowing(Some(Runs {
+            heads: main_at("c"),
+            system: PathBuf::from("/nix/store/system-1"),
+        }));
+        f.saw_system(system);
+        f.saw_switch(t);
+        assert!(
+            !f.should_build_ahead(&main_at("c"), "", soon, EVERY),
+            "a follower started after a switch built ahead at what the machine runs"
+        );
+        assert!(
+            f.should_build_ahead(&main_at("d"), "", soon, EVERY),
+            "a follower started after a switch built nothing ahead at new heads"
+        );
+    }
+
+    #[test]
+    fn nothing_is_had_ahead_while_an_ask_is_held_failed_or_refused() {
+        let t = Instant::now();
+        let soon = t + LOOK_EVERY;
+        // A daemon held for a hold.
+        let mut f = Follower::default();
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        f.asked(at("a"), &refused(&why), "refused", None, t);
+        f.saw_switch(t);
+        assert!(
+            !f.should_build_ahead(&at("b"), "refused", soon, EVERY),
+            "it built ahead while the daemon was held"
+        );
+        // Heads whose update failed, inside their wait.
+        let mut f = Follower::default();
+        let failed = Line::Failed {
+            commit: None,
+            why: "it didn't evaluate".to_owned(),
+            lines: Vec::new(),
+        };
+        f.asked(at("a"), &failed, "", None, t);
+        f.saw_switch(t);
+        assert!(
+            !f.should_build_ahead(&at("a"), "", t + EVERY, EVERY),
+            "it built ahead at heads that failed, inside their wait"
+        );
+        // An ask refused for a call, past the minute it waits.
+        let mut f = Follower::default();
+        f.asked(at("a"), &refused("a call is on"), "", None, t);
+        f.saw_switch(t);
+        assert!(
+            !f.should_build_ahead(&at("a"), "", t + BUSY_AGAIN, EVERY),
+            "it built ahead for a machine that said it was busy"
         );
     }
 

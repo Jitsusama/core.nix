@@ -165,9 +165,11 @@ building with `update-to-main stop`, one a hold was given for too, whose
 hold is then spent; a switch under way runs on. The
 follower asks for a switch at most every 30 minutes while someone is at the
 machine, since each restarts the desktop's shell, and every 10 once nobody
-has touched it for 10 minutes. It stops one itself once it has fetched for 30 minutes heads main
-has since moved past, so the next ask fetches the new ones; a build it
-lets finish and switch, however far main moves, and follows main after:
+has touched it for 10 minutes. A system built elsewhere is had meanwhile, by
+its command, so the ask that ends the wait finds it in the store. It stops
+one itself once it has fetched for 30 minutes heads main has since moved
+past, so the next ask fetches the new ones; a build it lets finish and
+switch, however far main moves, and follows main after:
 
 ```nix
 jitsusama.update-to-main = {
@@ -213,6 +215,25 @@ A refusal ends with the command's last line on standard error only with
 the call check's caution that a peer went unheard, is no reason it's
 busy. A machine's own command that explains itself there sets it; what
 one that can't tell says is kept either way.
+
+On NixOS a switch the follower asked for waits, once built, while someone
+is at the machine, for 45 minutes at most, since a switch may restart what
+they're typing into. With `switchesWhileHere`, it reads what the switch
+would stop or restart first: the system's half by the new system's own
+`switch-to-configuration dry-activate`, each account's by sd-switch's dry
+run between its home-manager generations. It waits only while that names
+a unit in `spares`, by a glob of its name, or in `sparesSlices`, or one of
+`waitsWhile`'s commands says so. A list it can't read whole waits, as one
+naming them would, and the journal says the list it read and the rule it
+went by, once for each pair of systems:
+
+```nix
+jitsusama.update-to-main.switchesWhileHere = {
+  enable = true;
+  spares = [ "niri.service" "pipewire*" "NetworkManager*" ];
+  sparesSlices = [ "app.slice" ];
+};
+```
 
 A repository whose host signs nothing is followed by what the host names
 instead. With `hosted` set, root asks the host for main over TLS with a

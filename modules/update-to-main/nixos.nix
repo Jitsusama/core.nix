@@ -19,9 +19,93 @@
 }:
 let
   cfg = config.jitsusama.update-to-main;
+  whileHere = cfg.switchesWhileHere;
+  # Whether someone is at the machine, by swayidle's marks
+  # (../swayidle/home.nix); a machine without them has nobody at it.
+  someoneIsHere = pkgs.writeShellScript "update-to-main-someone-is-here" ''
+    for mark in /run/user/*/someone-at-the-machine; do
+      test -e "$mark" && exit 0
+    done
+    exit 1
+  '';
+  # The same, but a switch whose restart list names nothing it spares
+  # goes with someone there (while-here.sh).
+  readsWhatItRestarts = [
+    (lib.getExe pkgs.bash)
+    "${pkgs.replaceVars ./while-here.sh {
+      path = lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.gnugrep
+        pkgs.gnused
+        pkgs.jq
+        pkgs.sd-switch
+        pkgs.util-linux
+        config.systemd.package
+      ];
+    }}"
+    "${pkgs.writeText "update-to-main-while-here.json" (
+      builtins.toJSON { inherit (whileHere) spares sparesSlices waitsWhile; }
+    )}"
+  ];
 in
 {
   imports = [ ./system.nix ];
+
+  options.jitsusama.update-to-main.switchesWhileHere = {
+    enable = lib.mkEnableOption ''
+      a switch the follower asked for going while someone is at the machine,
+      when what it would stop or restart, read beforehand, names no unit it
+      spares and none of its checks waits. A list it can't read whole waits
+      for them to step away, as without this'';
+    spares = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [
+        "niri.service"
+        "pipewire*"
+        "NetworkManager*"
+      ];
+      description = ''
+        Units, as shell globs of their names, whose stop or restart a switch
+        waits for nobody at the machine to make: what the person sees or
+        leans on, from the compositor and the bar to audio and the network.
+        Read in the system's half and in each account's.
+      '';
+    };
+    sparesSlices = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "app.slice" ];
+      description = "Slices whose every unit it spares, as spares does a unit.";
+    };
+    waitsWhile = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            command = lib.mkOption {
+              type = lib.types.nonEmptyListOf lib.types.str;
+              description = ''
+                Run as root while someone is at the machine and the list is
+                clean, it succeeds while the switch must still wait and exits
+                1 while it needn't, within 20 seconds. Anything else waits.
+              '';
+            };
+            why = lib.mkOption {
+              type = lib.types.str;
+              example = "the person's programs are short of memory";
+              description = "Why the switch waits, as the follower's journal says it.";
+            };
+          };
+        }
+      );
+      default = [ ];
+      description = ''
+        What else a switch with someone at the machine waits on, such as
+        their programs' memory pressure. A call needs none: no switch goes
+        during one.
+      '';
+    };
+  };
 
   config = {
     jitsusama.update-to-main.system = {
@@ -73,19 +157,14 @@ in
       # hours while 26 merges waited, so after 45 minutes it waits only
       # for the launcher to close, which the shell writes in its
       # quickshell-launcher file, and for no call. A machine without the
-      # marks never waits.
+      # marks never waits. With switchesWhileHere, a switch that restarts
+      # nothing the person sees doesn't wait for them at all.
       {
-        command = [
-          "${pkgs.writeShellScript "update-to-main-someone-is-here" ''
-            for mark in /run/user/*/someone-at-the-machine; do
-              test -e "$mark" && exit 0
-            done
-            exit 1
-          ''}"
-        ];
+        command = if whileHere.enable then readsWhatItRestarts else [ "${someoneIsHere}" ];
         why = "someone is at the machine";
         followerWaits = true;
         followerWaitsAtMost = 45 * 60;
+        saysWhy = whileHere.enable;
       }
       # No ask waits on the launcher: a switch leaves the shell running, and
       # the shell takes its new files itself once the launcher is idle
