@@ -43,7 +43,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   kept and with no node asked, what the machines that cost money
   carried over the last hour, as one JSON line and as a line a person
   reads, counting neither a reading before the hour nor one that
-  doesn't say it; and failing, saying what keeps them, where none does
+  doesn't say it; its sessions a least where a machine didn't say its
+  own; and failing, saying what keeps them and where, where none does
 - `hubs.rs`: the node's hub records made for `realm/`'s ten thousand
   cells within 18.56 MB, their holders read within 18.38 MB, in time
   that grows with them, and for ten thousand cells each saying 24

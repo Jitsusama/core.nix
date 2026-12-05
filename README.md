@@ -139,9 +139,12 @@ The harness mesh's messages and presence, carried between machines:
   that cost money carried over the last N hours: the mean of what each
   reading said, the share of their cores busy over the whole stretch,
   and the reading with the most cores busy, in a line or with `-o json`
-  as one JSON line. Only readings that say it count, and where none of
-  the stretch does it fails, naming `--follow`, so a unit sending the
-  figure each hour fails aloud rather than say an idle hour.
+  as one JSON line. Its sessions are a least where a machine that took
+  work didn't say how many it held. Only readings that say it count,
+  and where none of the stretch does it fails, naming `--follow`, so a
+  unit sending the figure each hour fails aloud rather than say an idle
+  hour. The lines are those of the machine asked: one that runs no
+  `--follow` keeps none, so the figure is asked where it runs.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
   while short of memory, and while another has room, carry one to a
