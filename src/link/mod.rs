@@ -2506,6 +2506,12 @@ struct HeldBack {
     /// Whether all that is held back was judged again since the frame
     /// now being taken came, so one frame has it judged once.
     judged: bool,
+    /// What each held back is judged by ([`usable::Aim`]), kept as
+    /// this link first holds it, so judging it again reads no file.
+    /// One the last link held has none until this link first judges
+    /// it, and one that names more than is kept never has: each is
+    /// read from the store to be judged.
+    aims: HashMap<String, usable::Aim>,
 }
 
 impl HeldBack {
@@ -2515,6 +2521,22 @@ impl HeldBack {
             ids,
             ..Self::default()
         }
+    }
+
+    /// Holds back the message `id`, which says `body`, keeping what it
+    /// is judged by, and answers whether it wasn't held already.
+    fn hold(&mut self, id: String, body: &Value) -> bool {
+        if let Some(aim) = usable::Aim::of(body) {
+            self.aims.insert(id.clone(), aim);
+        }
+        self.ids.insert(id)
+    }
+
+    /// Holds the message `id` back no more, and answers whether it was
+    /// held.
+    fn let_go(&mut self, id: &str) -> bool {
+        self.aims.remove(id);
+        self.ids.remove(id)
     }
 }
 
@@ -5927,8 +5949,19 @@ impl<S: Store> End<S> {
             }
             if self.has.contains(&id) {
                 // The far end holds it, so it is held back no more.
-                self.held_back.changed |= self.held_back.ids.remove(&id);
+                self.held_back.changed |= self.held_back.let_go(&id);
                 continue;
+            }
+            // One held back is judged by what was kept of it, so its
+            // file is read only once the other end can use it.
+            if judged && self.held_back.aims.contains_key(&id) {
+                let lives = lives.get_or_insert_with(|| self.lives());
+                let store = &self.store;
+                let usable = (self.held_back.aims.get_mut(&id))
+                    .is_none_or(|aim| lives.aimed(aim, |earlier| store.message(earlier)));
+                if !usable {
+                    continue;
+                }
             }
             let Some(body) = self.store.message(&id) else {
                 continue;
@@ -5938,23 +5971,29 @@ impl<S: Store> End<S> {
                 continue;
             }
             if judged {
-                let lives = lives.get_or_insert_with(|| {
-                    let worker = self.sends_to_a_worker();
-                    usable::Lives::of(&self.store.presences(), &self.other, worker, now())
-                        .hearing(self.spoken.values())
-                });
+                let lives = lives.get_or_insert_with(|| self.lives());
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
-                    self.held_back.changed |= self.held_back.ids.insert(id);
+                    self.held_back.changed |= self.held_back.hold(id, &body);
                     continue;
                 }
             }
-            if self.held_back.ids.remove(&id) {
+            if self.held_back.let_go(&id) {
                 self.held_back.released.insert(id.clone());
             }
             self.has.insert(id.clone());
             send(writing, &Frame::Message { id, body }).await?;
         }
         Ok(())
+    }
+
+    /// Where the sessions the other end sent and every machine known
+    /// live now, as a message is judged by ([`usable::Lives`]), the
+    /// other end a worker or not as this end sends to it
+    /// ([`Self::sends_to_a_worker`]).
+    fn lives(&self) -> usable::Lives {
+        let worker = self.sends_to_a_worker();
+        usable::Lives::of(&self.store.presences(), &self.other, worker, now())
+            .hearing(self.spoken.values())
     }
 
     /// The messages a catch-up judges: those within reach, and those the
@@ -6449,7 +6488,7 @@ impl<S: Store> End<S> {
             .cloned()
             .collect();
         for id in aged {
-            held.ids.remove(&id);
+            held.let_go(&id);
             held.aged.insert(id);
         }
         let since = now() - millis(REACH);
