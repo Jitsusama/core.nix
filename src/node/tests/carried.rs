@@ -59,6 +59,19 @@ async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     serde_json::from_str(&line).expect("a line of JSON")
 }
 
+/// The line the link hears while `asking` waits on it, failing where
+/// `asking` is answered with the link handed nothing.
+async fn handed<T: std::fmt::Debug>(
+    lines: &mut Lines<BufReader<OwnedReadHalf>>,
+    asking: &mut (impl Future<Output = T> + Unpin),
+) -> Value {
+    tokio::select! {
+        biased;
+        handed = heard(lines) => handed,
+        answered = asking => panic!("the link was handed nothing: {answered:?}"),
+    }
+}
+
 // Hyphae step 2 (BRIF-20261201-KW38WA), 5 December 2026: a link process
 // older than a quest's ask can't read one, and the line ended its
 // connection and with it every ask and lend the link carried. A link
@@ -79,11 +92,7 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         checked: false,
     };
     let mut steering = std::pin::pin!(shared.asks.steer("tern", steer.clone()));
-    let steered = tokio::select! {
-        biased;
-        steered = heard(&mut lines) => steered,
-        answered = &mut steering => panic!("the link was handed no steer: {answered:?}"),
-    };
+    let steered = handed(&mut lines, &mut steering).await;
     assert_eq!(steered["ask"], json!(0), "the steer is handed: {steered}");
     let refused = tokio::select! {
         biased;
@@ -106,20 +115,42 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         Ok(Ok(Response::Carrying)),
         "an ask that waited on the link still hears its answer"
     );
-    // An answer said again, as one that crosses once its asker went, is
-    // dropped: the next ask is handed under the next number and hears
-    // its own.
-    said(&mut writing, &json!({"ask": 0, "reply": {"Err": "late"}})).await;
-    let mut again = std::pin::pin!(shared.asks.steer("tern", steer));
-    let next = tokio::select! {
-        biased;
-        next = heard(&mut lines) => next,
-        answered = &mut again => panic!("the link was handed no steer: {answered:?}"),
+    // A take is refused as it was, in the words it always had.
+    let take = crate::take::Take {
+        kind: crate::take::Kind::Harness,
+        path: PathBuf::from("/nix/store/harness"),
     };
-    assert_eq!(next["ask"], json!(1), "the next ask is handed: {next}");
+    assert_eq!(
+        shared.asks.take("tern", take).await,
+        Ok(Err(
+            "tern isn't asked that: it dialled this machine, and a take \
+                goes only where this machine dialled"
+                .to_owned()
+        )),
+        "what never crossed this connection is still refused here"
+    );
+    // An asker that went leaves its ask on the link: the next line the
+    // link hears is that steer, so nothing of the quest or the take
+    // was written.
+    let mut left = Box::pin(shared.asks.steer("tern", steer.clone()));
+    let unheard = handed(&mut lines, &mut left).await;
+    assert_eq!(
+        (&unheard["ask"], unheard["asked"]["Steer"].is_object()),
+        (&json!(1), true),
+        "the next line handed is the next steer: {unheard}"
+    );
+    drop(left);
+    // Its answer, crossing once it went, is dropped, and so is an
+    // answer said a second time: the next ask is handed under the next
+    // number and hears its own.
+    said(&mut writing, &json!({"ask": 1, "reply": {"Err": "late"}})).await;
+    said(&mut writing, &json!({"ask": 0, "reply": {"Err": "twice"}})).await;
+    let mut again = std::pin::pin!(shared.asks.steer("tern", steer));
+    let next = handed(&mut lines, &mut again).await;
+    assert_eq!(next["ask"], json!(2), "the next ask is handed: {next}");
     said(
         &mut writing,
-        &json!({"ask": 1, "reply": {"Ok": "Carrying"}}),
+        &json!({"ask": 2, "reply": {"Ok": "Carrying"}}),
     )
     .await;
     assert_eq!(
@@ -127,8 +158,12 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         Ok(Ok(Response::Carrying)),
         "and a late answer ends nothing on the link"
     );
-    // A link that says it carries one is handed it, as it was asked.
-    let newer = json!({"Carry": {"machine": "tern", "reopens": true, "hyphae": true}});
+    // A link that says it carries one is handed it, as it was asked;
+    // a word this node doesn't know, as a link newer than it would say,
+    // is passed over.
+    let newer = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "later": true,
+    }});
     let (mut lines, _writing) = carried(&shared, &newer).await;
     let mut asking = std::pin::pin!(shared.asks.hypha(
         "tern",
@@ -136,13 +171,8 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         Some("README.md"),
         "5e551011"
     ));
-    let handed = tokio::select! {
-        biased;
-        handed = heard(&mut lines) => handed,
-        answered = &mut asking => panic!("the link was handed nothing: {answered:?}"),
-    };
     assert_eq!(
-        handed,
+        handed(&mut lines, &mut asking).await,
         json!({"ask": 0, "asked": {"Hypha": {
             "quest": quest, "document": "README.md", "by": "5e551011",
         }}}),
