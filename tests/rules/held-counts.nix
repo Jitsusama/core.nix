@@ -42,10 +42,16 @@
 # and core has no builder the crates share to say them once.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
-# checks.nix holds core to `held` at each change, and the flake gives both
-# to a reader of core's hourly figures as `core.lib.heldCounts`, so the
-# hour holds core where its own check does rather than at a copy that a
-# raise here leaves behind.
+# checks.nix holds core to `held` at each change, and code-health's hour
+# reads both from this file as the ref it counts holds it, where a
+# machine names it as the repository's `heldIn`, so the hour holds core
+# where its own check does from the hour a raise here is merged. Given
+# only as `core.lib.heldCounts`, they reached the hour as a copy from the
+# machine's last build, which a raise here left behind. code-health reads
+# the file line by line rather than as Nix does, so each figure and day
+# stays on a line of its own, `name = value;`, inside its block; the
+# code-health-reads-held-counts-as-the-flake-does check fails on a form
+# it would misread.
 {
   held = {
     duplicated-lines = 10778;

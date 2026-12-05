@@ -62,6 +62,7 @@ pub use card::{
 };
 pub use carried::{carried, world_here};
 pub use cells::{Quest, cells, handed_on, mapped, mid_resume, quest, resuming};
+pub(super) use cells::{UNTAKEN, parent_of_childless};
 pub use locked::read as unlocked;
 pub use misses::{
     BLIND, FINDINGS, HELD, Lives, SAID_FIXED, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED,

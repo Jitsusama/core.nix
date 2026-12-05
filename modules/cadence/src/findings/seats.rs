@@ -1,8 +1,8 @@
 //! This machine's sessions as the day reads them beside their logs:
 //! which run through their pi host's resume, and how many say they ended
-//! a turn in a stretch.
+//! a turn in a stretch that their log doesn't show.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hour::measures;
 use crate::hour::put::mirrored;
@@ -45,24 +45,45 @@ pub fn runs(
     (ours && p.state != "ended" && kept) || running(p)
 }
 
+/// How long before a turn ended its log may last have said anything and
+/// still bear it out: an hour, longer than any one model call runs, as
+/// a log's entry may be stamped when its call began.
+pub const CALL_AT_MOST: i64 = 3600;
+
 /// How many sessions of the machine `here` say they ended a turn from
-/// `since` to `until`, when the logs here were read: a turn ended after
-/// that can't be in them, nor is a seat mirrored from another machine
-/// counted, as its log isn't here. The day holds the count against what
-/// the logs say of the same stretch.
-pub fn turned(presences: &[Presence], here: &str, since: i64, until: i64) -> usize {
+/// `since` to `until`, when the logs here were read, that their own log
+/// doesn't bear out: by `said`, when each log last said anything, it
+/// said nothing from `CALL_AT_MOST` before the turn ended on. A turn
+/// ended after the logs were read can't be in them, nor is a seat
+/// mirrored from another machine counted, as its log isn't here.
+///
+/// A turn, as a presence counts one, is a model call, cut short or not,
+/// and each leaves a reply in its session's log, so a turn with none is
+/// a log the reader can't read or one kept somewhere else. Held session
+/// by session, a reader that one pi's format outran is said though
+/// another pi's logs still read; held against work alone, a half day
+/// of failed requests read as logs gone unread.
+pub fn unborne(
+    presences: &[Presence],
+    here: &str,
+    since: i64,
+    until: i64,
+    said: &BTreeMap<String, i64>,
+) -> usize {
+    let borne = |session: &str, turn: i64| {
+        said.get(session)
+            .is_some_and(|at| *at >= turn - CALL_AT_MOST)
+    };
     presences
         .iter()
         .filter(|p| !mirrored(p, here))
-        .filter_map(Presence::last_turn_ended)
-        .filter(|at| (since..=until).contains(at))
+        .filter_map(|p| Some((p, p.last_turn_ended()?)))
+        .filter(|(p, turn)| (since..=until).contains(turn) && !borne(&p.session, *turn))
         .count()
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use super::*;
     use crate::DAY;
     use crate::mesh::Hosted;
@@ -165,25 +186,48 @@ mod tests {
         );
     }
 
-    /// The turns this machine's sessions ended in a stretch are counted
-    /// to the second at both ends, none of another machine's.
+    /// A turn one of this machine's sessions ended in a stretch, to the
+    /// second at both ends, is counted when its own log said nothing
+    /// from an hour before it on, to the second; a turn outside the
+    /// stretch or another machine's isn't, whatever the logs say.
     #[test]
-    fn the_turns_ended_here_since_a_time_are_counted() {
+    fn the_turns_ended_here_that_no_log_of_theirs_bears_out_are_counted() {
         let since = NOW - 7200;
+        let named = |session: &str, turn: Option<i64>, on: Option<&str>| {
+            let mut made = seat("listening", turn, on);
+            made.session = session.to_owned();
+            made
+        };
         let turns = [
-            seat("listening", Some(NOW - 600), None),
-            seat("parked", Some(since), None),
-            seat("listening", Some(since - 1), None),
-            seat("listening", Some(NOW), None),
-            seat("listening", Some(NOW + 1), None),
-            seat("listening", None, None),
-            seat("listening", Some(NOW - 600), Some("elsewhere")),
+            named("s-in", Some(NOW - 600), None),
+            named("s-first", Some(since), None),
+            named("s-before", Some(since - 1), None),
+            named("s-last", Some(NOW), None),
+            named("s-after", Some(NOW + 1), None),
+            named("s-none", None, None),
+            named("s-away", Some(NOW - 600), Some("elsewhere")),
         ];
+        let count = |held: &[(&str, i64)]| {
+            let said = held
+                .iter()
+                .map(|(session, at)| ((*session).to_owned(), *at))
+                .collect();
+            unborne(&turns, "here", since, NOW, &said)
+        };
+        let all = [("s-in", NOW), ("s-first", NOW), ("s-last", NOW)];
+        let others = [("s-before", NOW), ("s-after", NOW), ("s-away", NOW)];
         assert_eq!(
-            turned(&turns, "here", since, NOW),
-            3,
-            "a turn before the stretch, after it or another machine's was counted, or \
-             one of this machine's in it wasn't"
+            [
+                count(&[]),
+                count(&[("s-in", NOW - 4200)]),
+                count(&[("s-in", NOW - 4201)]),
+                count(&all),
+                count(&others),
+            ],
+            [3, 2, 3, 0, 3],
+            "a turn before the stretch, after it or another machine's was counted, one \
+             of this machine's in it wasn't, or a log bore out a turn by what it said \
+             more than an hour before it or by another session's"
         );
     }
 }

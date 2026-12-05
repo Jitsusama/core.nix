@@ -217,7 +217,9 @@ fn said_beside<'a>(note: &mut String, lines: impl Iterator<Item = &'a String>, p
 
 /// The pi hosts on this machine that resume their sessions at `now`, by
 /// name, as the hour reads one. Hosts that can't be listed are read as
-/// none resuming, as the hour reads them, and the journal says so.
+/// none resuming, as the hour reads them, and the journal says so, as
+/// it says which resume, since their sessions then read as running
+/// whatever their pids say.
 fn resuming_here(now: i64) -> std::collections::BTreeSet<String> {
     let hosts = measures::hosts_resumed(now);
     if hosts.is_none() {
@@ -226,7 +228,16 @@ fn resuming_here(now: i64) -> std::collections::BTreeSet<String> {
              is resuming it reads as not running"
         );
     }
-    seats::resuming(&hosts.unwrap_or_default(), now)
+    let resuming = seats::resuming(&hosts.unwrap_or_default(), now);
+    if !resuming.is_empty() {
+        let names: Vec<&str> = resuming.iter().map(String::as_str).collect();
+        eprintln!(
+            "cadence day: the pi hosts resuming their sessions now are {}, so each \
+             session its host's roster holds reads as running",
+            names.join(", ")
+        );
+    }
+    resuming
 }
 
 /// What the session logs on this machine say of a stretch, read once
@@ -240,17 +251,20 @@ struct Logs {
     /// When they were read: a turn ended later can't be in them.
     read: i64,
     /// When each session last worked, of those written in the stretch,
-    /// as `mesh::logs_worked` reads them.
+    /// as `mesh::logs_held` reads them.
     worked: BTreeMap<String, i64>,
+    /// When each last said anything, a reply cut short among them.
+    said: BTreeMap<String, i64>,
 }
 
 /// The session logs here written in the half day to `now`, and what
-/// they hold.
+/// they hold; and those of the hour before it, since a turn ended as
+/// the half day began is borne out by a log written just ahead of it.
 fn logs_read(now: i64) -> Logs {
     let folder = agent_folder().map(|agent| agent.join("sessions"));
     Logs {
         read: now,
-        ..logs_under(folder, now - gone::QUIET_AT_MOST)
+        ..logs_under(folder, now - gone::QUIET_AT_MOST - seats::CALL_AT_MOST)
     }
 }
 
@@ -261,10 +275,12 @@ fn logs_under(folder: Option<PathBuf>, since: i64) -> Logs {
     let Some(logs) = folder.as_deref() else {
         return Logs::default();
     };
+    let held = mesh::logs_held(logs, since);
     Logs {
         listed: fs::read_dir(logs).is_ok(),
         read: 0,
-        worked: mesh::logs_worked(logs, since),
+        worked: held.worked,
+        said: held.said,
         folder,
     }
 }
@@ -286,26 +302,39 @@ fn said_unjudged(musts: Vec<String>, here: &str) -> Vec<String> {
     late
 }
 
+/// How many of this machine's sessions among `presences` ended a turn
+/// from `since` on that their own log among `logs` doesn't bear out by
+/// anything it said, a reply cut short among them. Only the turns ended
+/// by the time the logs were read, ahead of the lock: one ended while
+/// the day waited on it is in no log read, and counted, it would say
+/// the logs went unread.
+fn unborne(logs: &Logs, presences: &[mesh::Presence], here: &str, since: i64) -> usize {
+    seats::unborne(presences, here, since, logs.read, &logs.said)
+}
+
 /// The orchestrator's line when the session `logs` here don't bear out
-/// the presences: they couldn't be listed, or `turned` sessions here
-/// say they ended a turn at `since` or later and none held a reply or
-/// tool result that recent. Each session is then read by its presence
-/// alone, which a restart or midnight empties, so a reader pi's format
-/// outran, or logs kept somewhere else, would read sessions at work as
-/// off it; it's said so the judgement isn't trusted blind. Logs a host
-/// wrote resuming idle sessions, or a session's log that holds no reply
-/// yet, say nothing either way, so only a turn a presence names is held
-/// against them.
-fn unread(logs: &Logs, turned: usize, since: i64) -> Option<String> {
-    let by = "so each session is read by its presence alone";
+/// the presences: they couldn't be listed, or `unborne` sessions here
+/// say they ended a turn in the last half day that their own log
+/// doesn't show, as `seats::unborne` counts them. Each such session is
+/// then read by its presence alone, which a restart or midnight
+/// empties, so a reader pi's format outran, or logs kept somewhere
+/// else, would read sessions at work as off it; it's said so the
+/// judgement isn't trusted blind. Logs a host wrote resuming idle
+/// sessions, or a session's log that holds no reply yet, say nothing
+/// either way, so only a turn a presence names is held against them.
+fn unread(logs: &Logs, unborne: usize) -> Option<String> {
     if !logs.listed {
-        return Some(format!("The session logs couldn't be listed, {by}"));
+        return Some(
+            "The session logs couldn't be listed, so each session is read by its presence \
+             alone"
+                .to_owned(),
+        );
     }
-    let recent = logs.worked.values().any(|at| *at >= since);
-    (turned > 0 && !recent).then(|| {
+    (unborne > 0).then(|| {
         format!(
-            "By their presences {turned} of this machine's sessions ended a turn in the last \
-             half day, and no log held a reply from it, {by}"
+            "By their presences {unborne} of this machine's sessions ended a turn in the \
+             last half day that no log of its own shows, so each of them is read by its \
+             presence alone"
         )
     })
 }
@@ -354,11 +383,8 @@ fn put_late(
     let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
     let since = read - gone::QUIET_AT_MOST;
-    // Only the turns ended by the time the logs were read, ahead of the
-    // lock: one ended while the day waited on it is in no log read, and
-    // counted, it would say the logs went unread.
-    let turned = seats::turned(&presences, &here, since, logs.read);
-    let unread = unread(logs, turned, since).map(|line| format!("{line} on {here}"));
+    let unborne = unborne(logs, &presences, &here, since);
+    let unread = unread(logs, unborne).map(|line| format!("{line} on {here}"));
     if let Some(line) = &unread {
         eprintln!(
             "cadence day: {line}, under {}",
@@ -833,8 +859,8 @@ mod tests {
     }
 
     /// What the logs say is read from their folder: which of those
-    /// written since a time hold work, and whether the folder could be
-    /// listed at all.
+    /// written since a time hold work, which say anything, a reply cut
+    /// short among them, and whether the folder could be listed at all.
     #[test]
     fn the_logs_written_since_a_time_are_read_and_a_folder_not_there_is_unlisted() {
         let dir = tempfile::tempdir().expect("a scratch folder");
@@ -846,9 +872,14 @@ mod tests {
         });
         fs::write(folder.join("a_s-idle.jsonl"), "{}\n").expect("a log");
         fs::write(folder.join("b_s-busy.jsonl"), format!("{reply}\n")).expect("a log");
+        let failed = serde_json::json!({
+            "type": "message", "timestamp": "2026-12-04T10:00:00Z",
+            "message": {"role": "assistant", "stopReason": "error"},
+        });
+        fs::write(folder.join("c_s-failed.jsonl"), format!("{failed}\n")).expect("a log");
         let said = |under: Option<PathBuf>, since: i64| {
             let logs = logs_under(under, since);
-            (logs.listed, logs.worked.len())
+            (logs.listed, logs.worked.len(), logs.said.len())
         };
         let kept = || Some(dir.path().to_owned());
         assert_eq!(
@@ -858,52 +889,83 @@ mod tests {
                 said(Some(dir.path().join("none")), 0),
                 said(None, 0),
             ],
-            [(true, 1), (true, 0), (false, 0), (false, 0)],
+            [(true, 1, 2), (true, 0, 0), (false, 0, 0), (false, 0, 0)],
             "the work a log written since holds wasn't read or one written before was \
-             read, or a folder not there or not known read as listed"
+             read, a cut reply wasn't read as said or was as work, or a folder not there \
+             or not known read as listed"
+        );
+    }
+
+    /// A turn is held against what its session's log said, a reply cut
+    /// short as much as work, and only when it ended by the time the
+    /// logs were read.
+    #[test]
+    fn a_turn_is_held_against_what_its_log_said_by_the_time_the_logs_were_read() {
+        let read = 20 * DAY;
+        let turn = |session: &str, at: i64| -> mesh::Presence {
+            let at = Timestamp::from_second(at).expect("a time in range");
+            serde_json::from_value(serde_json::json!({
+                "session": session, "addresses": ["SEAT01"], "state": "listening",
+                "at": at.to_string(),
+                "usage": {"turns": {"last": {"at": at.to_string(), "duration_ms": 0}}},
+            }))
+            .expect("a presence is read from its record")
+        };
+        let presences = [
+            turn("s-failed", read - 60),
+            turn("s-silent", read - 60),
+            turn("s-later", read + 1),
+        ];
+        let logs = Logs {
+            listed: true,
+            read,
+            said: BTreeMap::from([("s-failed".to_owned(), read - 60)]),
+            ..Logs::default()
+        };
+        assert_eq!(
+            unborne(&logs, &presences, "here", read - 3600),
+            1,
+            "a turn its log bore out by a reply cut short was counted, one no log showed \
+             wasn't, or one ended after the logs were read was"
         );
     }
 
     /// The logs don't bear out the presences when they can't be listed,
-    /// or when a session here says it ended a turn in the last half day
-    /// and none held a reply that recent, however many held older work;
-    /// with no turn named, as after a host resumed idle sessions, or a
-    /// log holding recent work, nothing is said.
+    /// whatever the turns, or when sessions here ended a turn their own
+    /// log doesn't show, however many; with every turn borne out, as
+    /// after a host resumed idle sessions, nothing is said.
     #[test]
     fn logs_that_dont_bear_out_a_turn_or_couldnt_be_listed_are_said() {
-        let by = "so each session is read by its presence alone";
-        let unlisted = format!("The session logs couldn't be listed, {by}");
-        let none = format!(
-            "By their presences 2 of this machine's sessions ended a turn in the last half \
-             day, and no log held a reply from it, {by}"
-        );
-        let since = 1000;
-        let logs = |listed: bool, worked: &[i64]| Logs {
-            folder: None,
-            listed,
-            read: since,
-            worked: worked.iter().map(|at| (format!("s-{at}"), *at)).collect(),
+        let unlisted = "The session logs couldn't be listed, so each session is read by its \
+                        presence alone";
+        let borne = |n: usize| {
+            Some(format!(
+                "By their presences {n} of this machine's sessions ended a turn in the last \
+                 half day that no log of its own shows, so each of them is read by its \
+                 presence alone"
+            ))
         };
-        let (old, recent) = ([1, since - 1], [1, since]);
+        let logs = |listed: bool| Logs {
+            listed,
+            ..Logs::default()
+        };
         assert_eq!(
             [
-                unread(&logs(false, &recent), 0, since),
-                unread(&logs(true, &old), 2, since),
-                unread(&logs(true, &[]), 2, since),
-                unread(&logs(true, &recent), 2, since),
-                unread(&logs(true, &old), 0, since),
-                unread(&logs(true, &[]), 0, since),
+                unread(&logs(false), 0),
+                unread(&logs(false), 2),
+                unread(&logs(true), 2),
+                unread(&logs(true), 1),
+                unread(&logs(true), 0),
             ],
             [
-                Some(unlisted),
-                Some(none.clone()),
-                Some(none),
-                None,
-                None,
+                Some(unlisted.to_owned()),
+                Some(unlisted.to_owned()),
+                borne(2),
+                borne(1),
                 None,
             ],
-            "logs unlisted or not bearing out a turn went unsaid, or readable or idle ones \
-             were said"
+            "logs unlisted or not bearing out a turn went unsaid, or ones bearing out \
+             every turn were said"
         );
     }
 

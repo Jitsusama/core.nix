@@ -749,14 +749,10 @@ fn gather(
         .as_deref()
         .map(|a| mesh.sent_by(a))
         .unwrap_or_default();
-    let (watcher_alive, watcher_session) = args.watcher.as_deref().map_or((false, None), |a| {
-        let (here, ids) = (
-            terminal_kit::environment::machine(),
-            sent.iter().map(|m| &*m.id),
-        );
-        let exists = |pid: u32| Path::new(&format!("/proc/{pid}")).exists();
-        watch::there::read(&mesh.all(), a, &here, ids, now, exists)
-    });
+    let (watcher_alive, watcher_session, watcher_on) =
+        args.watcher.as_deref().map_or((false, None, None), |a| {
+            watch::there::gathered(mesh, a, &sent, now)
+        });
     let orchestrator = args.orchestrator.as_deref().map(|s| format!("@{s}"));
     Ok(Snapshot {
         now,
@@ -794,6 +790,7 @@ fn gather(
         net_hung: crate::net::hung(&net.join("findings"), now - 3600),
         watcher_alive,
         watcher_session,
+        watcher_on,
         last_card: sent
             .iter()
             .filter(|m| {
