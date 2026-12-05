@@ -3,8 +3,8 @@
 //! November: a line a pain, written once, its owner the cell it went to.
 //! Once a landing a switch carried closes the pain, its line's check says
 //! what landed, and cadence keeps the miss open until the change it names
-//! runs here. One the keeper carries into a ledger of its own is marked
-//! carried, as that ledger tracks its fix from then, and is written even
+//! runs here. One a line the listener didn't write already carries is
+//! marked carried, as that line tracks its fix, and is written even
 //! when it was carried first: it is still a miss, and cadence asks its
 //! owner for a test that runs. One carried before it was ever sent, so
 //! never sent at all, is written to the owner the first carrying line

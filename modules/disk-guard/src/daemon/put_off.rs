@@ -106,10 +106,10 @@ pub(super) fn owed_since(memory: &Memory, unit: &str) -> Option<f64> {
 /// first two silences a step makes two such asks at most however many
 /// writers are frozen, yet an owed writer walked after those two waits
 /// no step behind owed asks answered, thawed or refused by a reply,
-/// which cost no wait. The rest owed are put off again, each keeping when it
-/// was first put off, so no count of units that never answer, nor a
-/// step come late, holds one for good: each put off since, or asked
-/// and put off once more, is served after it.
+/// which cost no wait. The rest owed are put off again, each keeping
+/// when it was first put off, so no count of units that never answer,
+/// nor a step come late, holds one for good: each put off since, or
+/// asked and put off once more, is served after it.
 ///
 /// A writer is told of the first time it's put off while the manager is
 /// away, by the two whose silence put it off.

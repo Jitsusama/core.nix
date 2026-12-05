@@ -264,12 +264,9 @@ fn lines(of: &[(&str, &str)]) -> Vec<Line> {
 #[test]
 fn only_a_named_owner_the_routes_allow_owns_a_miss() {
     let routes = |keeper: &str| Routes {
-        from: None,
-        fallback: None,
         ledgers: Some(keeper.into()),
         never: vec!["VOID01".into()],
-        told: Vec::new(),
-        apart: Vec::new(),
+        ..Routes::default()
     };
     // Blank, spaces alone, refused in another case, and padded.
     let ledgers = lines(&[("a", ""), ("b", "   "), ("c", "void01"), ("d", " Y2YBTS ")]);

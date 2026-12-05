@@ -10,8 +10,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use super::Put;
-
 /// The longest a send may take: the node answers in well under a second,
 /// and a run every five minutes must end long before the next begins.
 pub const SEND_AT_MOST: Duration = Duration::from_secs(20);
@@ -108,10 +106,9 @@ impl Node {
             .unwrap_or_default()
     }
 
-    /// Sends `text` to `to`: an owner is asked, as it must say when its fix
-    /// lands; the keeper is told, with an fyi, of what its list leaves to
-    /// their owners, so it needn't answer.
-    pub fn send(&mut self, to: &str, text: &str, put: Put) -> Sent {
+    /// Sends `text` to `to` as a question: an owner must say when its fix
+    /// lands, and the keeper whom a pain no owner has goes to.
+    pub fn send(&mut self, to: &str, text: &str) -> Sent {
         match self.silent {
             Some(Silence::Late) => {
                 self.held += 1;
@@ -130,13 +127,11 @@ impl Node {
             self.fromless += 1;
             return Sent::Held;
         };
-        let intent = match put {
-            Put::Asked => "question",
-            Put::Told => "fyi",
-        };
         let mut sending = Command::new(&self.mycelium);
         sending
-            .args(["send", "--from", from, "--intent", intent, "--text", text])
+            .args([
+                "send", "--from", from, "--intent", "question", "--text", text,
+            ])
             .arg(format!("peer.{}", to.to_lowercase()));
         match answer_within(&mut sending, self.limit) {
             Ok(answer) if answer.as_deref().is_some_and(node_took) => Sent::Went,
