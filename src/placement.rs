@@ -1185,6 +1185,18 @@ pub fn decide_newest(
     )
 }
 
+/// As [`decide_newest`], for a run.
+#[must_use]
+pub fn decide_run(
+    work: &Work,
+    machines: &[Machine],
+    loads: &Loads,
+    refused: &[Miss],
+    kits: &Kits,
+) -> Decision {
+    decide_newest(work, machines, loads, refused, kits)
+}
+
 /// Places `work` among `machines` as of `now`, with `pick` choosing which
 /// of the machines near the best, given how many, takes it.
 #[cfg(test)]
@@ -4003,13 +4015,20 @@ pub(crate) mod tests {
         assert_eq!(
             taken(&[wren.clone(), past.clone()], 0),
             ("wren".to_owned(), 1),
-            "a machine over a limit is never the tightest taken"
+            "a machine over a limit ranks after wren, so the draw never reaches it, as before"
         );
         let waiting = pressed(rented("kestrel", 60), 85.0);
         assert_eq!(
             taken(&[wren.clone(), waiting], 0),
             ("wren".to_owned(), 1),
             "nor one saturated, whatever its headroom reads"
+        );
+        let own = machine("kestrel", "linux", 16, &[]);
+        assert_eq!(
+            taken(&[own, wren.clone(), rented("tern", 20)], 0),
+            ("tern".to_owned(), 1),
+            "one of the person's own far under the best is never the tightest taken, \
+             though it is tighter than tern"
         );
         assert_eq!(
             taken(&[over(wren.clone(), &[Limit::Cpu]), past], 0),
@@ -4223,34 +4242,113 @@ pub(crate) mod tests {
         );
     }
 
+    /// Where each of `many` starts a second apart from `from` lands.
+    fn burst(
+        realm: &[Machine],
+        starts: &mut Starts,
+        from: jiff::Timestamp,
+        many: i64,
+    ) -> Vec<String> {
+        (0..many)
+            .map(|second| {
+                let at = from + jiff::SignedDuration::from_secs(second);
+                let loads = starts.loads(realm, std::iter::empty(), at);
+                let placement = place_at(&needing(Vec::new()), realm, &loads, at, &mut first);
+                let chosen = placed(&placement).expect("placed").to_owned();
+                starts.placed(&chosen, at);
+                chosen
+            })
+            .collect()
+    }
+
+    /// A room as [`rented`] says one, of 96 cores: a start costs it under
+    /// a hundredth of headroom, so what it keeps would let a hundred land
+    /// before its room says the first.
+    fn large(name: &str, free: u64) -> Machine {
+        let mut one = rented(name, free);
+        one.cpu.cores = Some(96);
+        one
+    }
+
+    // A room's clock a minute ahead of the placing node's showed every
+    // start the instant it was placed, so nothing moved a burst on.
     #[test]
-    fn a_burst_moves_on_from_a_paid_machine_after_four_starts_it_has_not_shown() {
-        /// Where each of `many` starts a second apart from `from` lands.
-        fn burst(
-            realm: &[Machine],
-            starts: &mut Starts,
-            from: jiff::Timestamp,
-            many: i64,
-        ) -> Vec<String> {
-            (0..many)
-                .map(|second| {
-                    let at = from + jiff::SignedDuration::from_secs(second);
-                    let loads = starts.loads(realm, std::iter::empty(), at);
-                    let placement = place_at(&needing(Vec::new()), realm, &loads, at, &mut first);
-                    let chosen = placed(&placement).expect("placed").to_owned();
-                    starts.placed(&chosen, at);
-                    chosen
-                })
-                .collect()
-        }
-        // On 96 cores a start costs under a hundredth of headroom, so
-        // what tern keeps would let a hundred land before its room says
-        // the first.
-        let large = |name: &str, free: u64| {
-            let mut one = rented(name, free);
-            one.cpu.cores = Some(96);
+    fn a_room_dated_ahead_still_carries_the_starts_it_has_not_shown() {
+        let ahead = |mut one: Machine| {
+            one.room.as_mut().expect("a room").said_at = "2026-10-29T06:02:30Z".to_owned();
             one
         };
+        let realm = [ahead(large("wren", 48)), ahead(large("tern", 24))];
+        assert_eq!(
+            burst(&realm, &mut Starts::default(), now(), 10).concat(),
+            "tern".repeat(4) + &"wren".repeat(6),
+            "a start shows no sooner than half a minute after it was placed, whatever \
+             time its room says it is"
+        );
+    }
+
+    // The person's own machine in the cloud costs money too, and is
+    // never emptied and let go: as the tightest it took every start,
+    // slowing under the person while rooms stood idle.
+    #[test]
+    fn only_a_room_held_for_agents_is_filled() {
+        let own = |name: &str, free: u64| {
+            let mut one = rented(name, free);
+            one.held_for = HeldFor::AsBooked;
+            one
+        };
+        let among = |machines: &[Machine]| {
+            drawn(
+                &needing(vec![Need::Cloud]),
+                machines,
+                &Kits::default(),
+                &Weights::STARTING,
+            )
+        };
+        assert_eq!(
+            among(&[own("kestrel", 16), rented("wren", 48), rented("tern", 20)]),
+            ["tern"],
+            "kestrel, the person's own, is tighter than tern and is no room to fill"
+        );
+        assert_eq!(
+            among(&[own("kestrel", 47), rented("wren", 48), rented("tern", 16)]),
+            ["kestrel", "wren"],
+            "near the best, it shares the draw as before, and none goes to tern"
+        );
+        assert_eq!(
+            among(&[own("kestrel", 48), own("tern", 16)]),
+            ["kestrel"],
+            "and where no machine is a room, the one with the most takes it, as before"
+        );
+    }
+
+    // A run is no start kept, so nothing counts it against a machine
+    // until its room shows it: a burst of twenty all went to the room
+    // with the least room.
+    #[test]
+    fn a_run_goes_where_the_most_room_is_and_fills_nothing() {
+        let fresh = |mut one: Machine| {
+            one.room.as_mut().expect("a room").said_at = jiff::Timestamp::now().to_string();
+            one
+        };
+        let realm = [fresh(rented("wren", 48)), fresh(rented("tern", 16))];
+        let work = needing(Vec::new());
+        let start = decide_newest(&work, &realm, &Loads::new(), &[], &Kits::default());
+        assert_eq!(
+            placed(&start.placement),
+            Some("tern"),
+            "a start fills the tightest room"
+        );
+        let run = decide_run(&work, &realm, &Loads::new(), &[], &Kits::default());
+        assert_eq!(
+            (placed(&run.placement), run.weights.keeps),
+            (Some("wren"), None),
+            "a run goes to the room with the most, and its record says it kept to nothing"
+        );
+    }
+
+    #[test]
+    fn a_burst_moves_on_from_a_paid_machine_after_four_starts_it_has_not_shown() {
         let mut realm = [large("wren", 48), large("tern", 24)];
         let mut starts = Starts::default();
         assert_eq!(
@@ -4274,7 +4372,11 @@ pub(crate) mod tests {
             carrying("kestrel", 40, "/nix/store/bbbb-kit-2"),
             carrying("tern", 30, "/nix/store/bbbb-kit-2"),
             carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
-        ];
+        ]
+        .map(|mut one| {
+            one.held_for = HeldFor::Agents;
+            one
+        });
         let mut kits = Kits::default();
         let at = |when: &str| when.parse::<jiff::Timestamp>().expect("a time");
         let kept = (
