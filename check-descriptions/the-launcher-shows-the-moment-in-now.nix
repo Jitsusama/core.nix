@@ -18,5 +18,8 @@
   notices moving, by their rows or their history, each heard outright with nothing held, aren't
   said outright as they move with For You held, in that turn, though whether one is said in the
   next turn is left unproven, while with Desktop, Slack's notices or what's on screen held right
-  under Now, Now's own noticesMoved says them outright, though not with Mail there
+  under Now, Now's own noticesMoved says them outright, though not with Mail there; and the
+  notices a session raised are gathered under it with its addresses read once for the list,
+  under whichever session answers first at each gathering, the headings heard again for one
+  come since
 ''

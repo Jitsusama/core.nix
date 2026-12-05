@@ -145,19 +145,19 @@ QtObject {
         const raising = { address: "KELP01", presence: { addresses: ["KELP01", "9F3A2B1C"] } };
         const held = [cellB, raising];
         expect("a notice finds its session by any address it answers to",
-            Cells.noticeCell({ cell: "mycelium:cell/9F3A2B1C@heron#notice:8" }, held), raising);
+            Cells.raisedBy(held)({ cell: "mycelium:cell/9F3A2B1C@heron#notice:8" }), raising);
         expect("by its own address, as the daemon names it, its anchor alone after it",
-            Cells.noticeCell({ cell: "mycelium:cell/BBBBBB#notice:12" }, held), cellB);
-        expect("by an address alone", Cells.noticeCell({ cell: "mycelium:cell/BBBBBB" }, held),
+            Cells.raisedBy(held)({ cell: "mycelium:cell/BBBBBB#notice:12" }), cellB);
+        expect("by an address alone", Cells.raisedBy(held)({ cell: "mycelium:cell/BBBBBB" }),
             cellB);
         expect("not an address another runs on from",
-            Cells.noticeCell({ cell: "mycelium:cell/BBBBBB0" }, held), null);
-        expect("no cell named, none", Cells.noticeCell({ cell: null }, held), null);
-        expect("not a cell's link, none", Cells.noticeCell({ cell: "https://x/BBBBBB" }, held),
+            Cells.raisedBy(held)({ cell: "mycelium:cell/BBBBBB0" }), null);
+        expect("no cell named, none", Cells.raisedBy(held)({ cell: null }), null);
+        expect("not a cell's link, none", Cells.raisedBy(held)({ cell: "https://x/BBBBBB" }),
             null);
         expect("a session no longer held, none",
-            Cells.noticeCell({ cell: "mycelium:cell/GONE0001" }, held), null);
-        expect("nothing held, none", Cells.noticeCell({ cell: "mycelium:cell/BBBBBB" }, undefined),
+            Cells.raisedBy(held)({ cell: "mycelium:cell/GONE0001" }), null);
+        expect("nothing held, none", Cells.raisedBy(undefined)({ cell: "mycelium:cell/BBBBBB" }),
             null);
         expect("the address a notice names, whatever is held",
             [Cells.cellNamed({ cell: "mycelium:cell/9F3A2B1C#notice-4" }),
@@ -207,8 +207,8 @@ QtObject {
             []);
         // However many notices are asked, each session's addresses are
         // read once: read again for every notice, the search grew as
-        // notices times sessions, and held a notice's line 57 to 139 ms on
-        // Joel's keys (2026-12-05).
+        // notices times sessions, 30 to 51 ms on a builder for 200 under
+        // the 170 sessions Joel holds.
         // Two sessions answering to one address, the first down the list
         // is the notice's, as a search down it found.
         let read = 0;
@@ -221,7 +221,7 @@ QtObject {
         expect("each session's addresses are read once, however many notices ask",
             [Cells.joining(many, crowd, [], {}).map(one => one.id), read], [[1, 2, 3, 4, 5], 3]);
         expect("the first session down the list to answer to an address is its notice's",
-            Cells.noticeCell({ cell: "mycelium:cell/SHARED01" }, crowd), crowd[0]);
+            Cells.raisedBy(crowd)({ cell: "mycelium:cell/SHARED01" }), crowd[0]);
         // That first one out of reach, the notice joins nothing, though a
         // session after it answers to the address and is in reach: it was
         // never searched past (Y2YBTS, 2026-12-05).
@@ -230,6 +230,41 @@ QtObject {
             [Cells.joining(shared, crowd, [], { reachable: one => one !== crowd[0] }).length,
                 Cells.joining(shared, crowd, [], { reachable: one => one === crowd[0] }).length],
             [0, 1]);
+        // The sessions wanting Joel are read once too, and one of them
+        // answering to a notice's cell still leaves it to its want's row.
+        read = 0;
+        const wants = [counted("WANT01"), counted("WANT02")];
+        expect("each wanting session's addresses are read once too",
+            [Cells.joining(many, crowd, wants, {}).length, read], [5, 5]);
+        expect("a notice of a session wanting Joel still joins nothing",
+            Cells.joining(many, crowd, [counted("KELP01")], {}).length, 0);
+        // Which of `list` a notice naming `address` finds, or -1.
+        const whose = list => {
+            const among = Cells.raisedBy(list);
+            return address => {
+                const found = among({ cell: `mycelium:cell/${address}` });
+                return found === null ? -1 : list.indexOf(found);
+            };
+        };
+        // Addresses compare whatever their case, a session's own and those
+        // its presence lists alike, and one that lists another's address
+        // ahead of it down the list answers to it first.
+        const cased = [{ address: "aaaa01", presence: { addresses: ["zzzz09"] } },
+            { address: "ZZZZ09" }, { address: "Kelp01" }];
+        expect("addresses compare whatever their case, a session's own and its presence's",
+            ["Aaaa01", "ZZZZ09", "kelp01", "KELP01"].map(whose(cased)), [0, 0, 2, 2]);
+        // A presence naming one address bare answers to that address whole,
+        // none of its letters; one that's neither a name nor a list answers
+        // as whatever it reads as, which no notice names; and a record
+        // that's no session is passed over, the sessions after it still
+        // found (Y2YBTS, 2026-12-05). Read letter by letter, a bare address
+        // answered to none of its own, and a number threw for every notice.
+        const bare = [{ address: "AAAA01", presence: { addresses: "ZZZZ09" } },
+            { address: "KELP01", presence: { addresses: 7 } },
+            { address: "REED02", presence: { addresses: { a: 1 } } }, null, { address: "LAST01" }];
+        expect("a presence naming one address bare, or no list, answers as one address or none",
+            ["ZZZZ09", "Z", "7", "REED02", "OBJECT", "LAST01"].map(whose(bare)),
+            [0, -1, 1, 2, -1, 4]);
         // The list kept while it holds the same notices saying the same, so
         // one said anew, or read since For You opened, as Lately.js's
         // holdingStill gives it again unread with its read stamped, makes

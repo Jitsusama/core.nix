@@ -110,44 +110,43 @@ function cellNamed(notice) {
     return named === null ? "" : named[1].toUpperCase();
 }
 
-// The session among `held` that raised `notice`, by any address it answers
-// to, or null: one naming no cell, or a session no longer held, stands
-// among Joel's own. Away mode names a session by its own address, which it
-// keeps whatever its quest.
-function noticeCell(notice, held) {
-    return cellsOf(held)(notice);
-}
-
-// What finds the session among `held` that raised a notice, as noticeCell
-// does, for as many notices as are asked of it: every address each session
-// answers to is read once, as the first notice naming a cell asks, the
-// first session down `held` to answer to one keeping it, as a search down
-// it finds that one. Asked of every session again for each notice, the
-// notices unread under their cells cost a notice's line 57 to 139 ms of
-// Joel's keys with some 170 sessions held (his journal, 2026-12-05,
-// "keeping a line from notices"). Kept in a plain object with no
-// prototype, which Qt's engine fills four times as fast as a Map.
-function cellsOf(held) {
+// What finds the session among `held` that raised a notice, by any address
+// it answers to, or null: one naming no cell, or a session no longer held,
+// stands among Joel's own. Away mode names a session by its own address,
+// which it keeps whatever its quest. Asked once for a list and then of
+// each notice in it: every address each session answers to is read once,
+// as the first notice naming a cell asks, the first session down `held` to
+// answer to one keeping it, as a search down it finds that one, and each
+// compared as that search did, in capitals, a session's own and then
+// those its presence lists, one name given bare as a list of it. Asked of
+// every session again for each notice, 200 notices under the 170 sessions
+// Joel holds took 30 to 51 ms to join on a builder and take 1 so, inside
+// the 57 to 139 ms his journal gave to "keeping a line from notices"
+// (2026-12-05), whose share of that isn't measured. Made anew by whoever
+// asks and never kept, so a session come or gone since is never missed.
+// Kept in a plain object with no prototype, which Qt's engine fills four
+// times as fast as a Map, each key marked so one all of digits is no
+// index into it.
+function raisedBy(held) {
     let answering = null;
-    const keep = (name, session) => {
-        const address = String(name ?? "").toUpperCase();
-        if (answering[address] === undefined) {
-            answering[address] = session;
+    const keep = session => {
+        for (const name of [session?.address].concat(session?.presence?.addresses ?? [])) {
+            const key = `@${String(name ?? "").toUpperCase()}`;
+            if (answering[key] === undefined) {
+                answering[key] = session;
+            }
         }
     };
     const read = () => {
         answering = Object.create(null);
         for (const session of Array.isArray(held) ? held : []) {
-            keep(session.address, session);
-            for (const name of session.presence?.addresses ?? []) {
-                keep(name, session);
-            }
+            keep(session);
         }
         return answering;
     };
     return notice => {
         const address = cellNamed(notice);
-        return address === "" ? null : (answering ?? read())[address] ?? null;
+        return address === "" ? null : (answering ?? read())[`@${address}`] ?? null;
     };
 }
 
@@ -181,8 +180,8 @@ function joining(notices, held, wanting, among) {
     const reachable = typeof among?.reachable === "function" ? among.reachable
         : session => session.reachable !== false;
     const gone = notice => Boolean(notice.left) && notice.left !== "dismissed";
-    const raising = cellsOf(held);
-    const asking = cellsOf(wanting);
+    const raising = raisedBy(held);
+    const asking = raisedBy(wanting);
     return (Array.isArray(notices) ? notices : []).filter(notice => {
         if (notice === null || typeof notice !== "object" || notice.app !== "pi"
             || notice.read === true || notice.transient === true

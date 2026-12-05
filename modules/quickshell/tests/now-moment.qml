@@ -1908,9 +1908,9 @@ ShellRoot {
         const joined = noticed();
         expect("a session's notice stands under it among what needs Joel, counted once",
             now.waiting.side === "1 to do" && ForYouHolds.count === 1 && joined.length === 1
-                && joined[0].cell() === raising,
+                && now.behind()(joined[0]) === raising,
             JSON.stringify([now.waiting.side, ForYouHolds.count, joined.length,
-                joined[0]?.cell()?.address ?? null]));
+                joined.map(now.behind()).map(one => one?.address ?? null)]));
         // Said anew as it was, as each notice is when another comes or one
         // is read, For You bands nothing again.
         const bandsJoined = now.forYouBands;
@@ -1962,6 +1962,35 @@ ShellRoot {
             noticed().length === 0 && ForYouHolds.count === 1 && now.waiting.side === "1 to do",
             JSON.stringify([noticed().length, ForYouHolds.count, now.waiting.side]));
         Sessions.wanting = [];
+        // Two notices under one session, gathered by cell, read its
+        // addresses once: each searched every session anew before, and the
+        // headings are gathered again whenever a session moves.
+        let addressReads = 0;
+        Sessions.running = [{ address: "KELP01", title: "Session K", get presence() {
+                addressReads += 1;
+                return raising.presence;
+            } }];
+        Notices.history = [raised, Object.assign({}, raised, { id: 10 })];
+        const twoUnder = now.forYouBands.all;
+        addressReads = 0;
+        const underK = now.cellsOf(twoUnder).find(group => group.cell?.address === "KELP01");
+        expect("two notices under a session, gathered by cell, read its addresses once",
+            underK?.items.length === 2 && addressReads === 1,
+            JSON.stringify([underK?.items.length ?? null, addressReads]));
+        // A session come since that answers to the notices' cell ahead of
+        // the one they stood under is whose they are at the next gathering,
+        // and the headings are heard again for it: nothing of a gathering is
+        // kept, and the sessions are read where what gathers is bound
+        // (Y2YBTS, 2026-12-05).
+        const toldUnderK = now.cellsTold;
+        const ahead = { address: "REED02", title: "Session R",
+            presence: { session: "s-r", addresses: ["REED02", "9F3A2B1C"] } };
+        Sessions.running = [ahead].concat(Sessions.running);
+        const underR = now.cellsOf(now.forYouBands.all).find(group => group.cell === ahead);
+        expect("a session come since, answering first, is whose the notices are gathered under",
+            underR?.items.length === 2 && toldUnderK.includes("Session K")
+                && now.cellsTold.includes("Session R") && !now.cellsTold.includes("Session K"),
+            JSON.stringify([underR?.items.length ?? null, toldUnderK, now.cellsTold]));
         Sessions.running = [];
         Notices.history = [];
 
