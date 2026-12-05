@@ -140,7 +140,8 @@ fn an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share() {
 // KP0L6A fa0993b6, 5 December: a share that says nothing of writing
 // leaves a quest given to write as it stands, so taking the writing back
 // is asked by name, and said in the answer and on stderr when it took
-// any.
+// any. Council 000078 on that change: the answer said nothing of a
+// machine left writing, so it says that too.
 #[test]
 fn a_share_takes_the_writing_back_only_when_asked_by_name() {
     let home = tempfile::tempdir().expect("a home");
@@ -161,15 +162,20 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
         (line, said.contains("only to read from now"))
     };
 
-    to_skiff(&["--write"]);
+    let (line, _) = to_skiff(&["--write"]);
     assert_eq!(mark(), b"write\n", "given to write");
+    assert_eq!(line["writing"], "given", "and the answer says so: {line}");
     let (line, said) = to_skiff(&[]);
     assert_eq!(
         mark(),
         b"write\n",
         "a share that names no writing leaves it"
     );
-    assert_eq!((&line["writing"], said), (&Value::Null, false), "{line}");
+    assert_eq!(
+        (&line["writing"], said),
+        (&Value::from("given"), false),
+        "and says it writes still: {line}"
+    );
 
     let (line, said) = to_skiff(&["--read"]);
     assert_eq!(mark(), b"", "asked by name, the writing is taken back");
