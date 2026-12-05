@@ -65,6 +65,13 @@ export interface Hub {
   readonly edge?: boolean;
   /** A group of cells in no network, which stands after the networks. */
   readonly gathered?: boolean;
+  /**
+   * The cell its others hang from, by id, which stands at its middle where
+   * a network's own mark would and takes no seed (weave.ts).
+   */
+  readonly head?: string | null;
+  /** Where it stands among the hubs on the ring, the least first, ahead of its machine. */
+  readonly rank?: number;
   readonly children: readonly Hub[];
   readonly cells: readonly Seeded[];
 }
@@ -99,7 +106,8 @@ const collate = new Intl.Collator("en-CA").compare;
 /**
  * Sows a reading into `seeds`: a cell that left its hub frees its seed, and
  * a cell new to a hub takes its first free seed, or one past the last, the
- * oldest first, so every other cell keeps its place.
+ * oldest first, so every other cell keeps its place. A hub's head takes
+ * none, since it stands at the middle.
  */
 export const sow = (seeds: Seeds, realm: Realm): void => {
   const where = new Map<string, string | undefined>();
@@ -107,9 +115,10 @@ export const sow = (seeds: Seeds, realm: Realm): void => {
     where.set(s.id, (s.hub ?? s.loose)?.key);
   }
   for (const [key, list] of seeds) {
+    const head = realm.hubs.get(key)?.head;
     for (let i = 0; i < list.length; i++) {
       const id = list[i];
-      if (id && where.get(id) !== key) {
+      if (id && (where.get(id) !== key || id === head)) {
         list[i] = null;
       }
     }
@@ -118,7 +127,7 @@ export const sow = (seeds: Seeds, realm: Realm): void => {
     const list = seeds.get(h.key) ?? [];
     const have = new Set(list);
     const fresh = h.cells
-      .filter((s) => !have.has(s.id))
+      .filter((s) => !have.has(s.id) && s.id !== h.head)
       .sort((a, b) => (a.since ?? "").localeCompare(b.since ?? "") || a.id.localeCompare(b.id));
     for (const s of fresh) {
       const empty = list.indexOf(null);
@@ -161,7 +170,7 @@ const roomOf = (realm: Realm, seeds: Seeds): Map<string, number> =>
 export const layoutKeyOf = (realm: Realm, seeds: Seeds): string => {
   const room = [...roomOf(realm, seeds)].map(([key, r]) => {
     const h = realm.hubs.get(key);
-    return [key, r, h?.machine ?? "", h?.within ?? ""];
+    return [key, r, h?.machine ?? "", h?.within ?? "", h?.rank ?? 0];
   });
   const machines = realm.machines.map((x) => x.name);
   const builders = realm.builders.map((b) => b.name);
@@ -208,7 +217,10 @@ const placerOf = (disc: ReadonlyMap<string, number>, placing: Placing) => {
   return place;
 };
 
-/** The networks on the ring, in turn: the top machine's first, groups of cells in no network last. */
+/**
+ * The networks on the ring, in turn: by their rank where they have one,
+ * then the top machine's first, groups of cells in no network last.
+ */
 const topsOf = (realm: Realm): Hub[] => {
   const machineAt = new Map(realm.machines.map((x, i) => [x.name, i]));
   const arc = (h: Hub): number => machineAt.get(h.machine ?? "") ?? realm.machines.length;
@@ -217,6 +229,7 @@ const topsOf = (realm: Realm): Hub[] => {
     .sort(
       (a, b) =>
         Number(Boolean(a.gathered)) - Number(Boolean(b.gathered)) ||
+        (a.rank ?? 0) - (b.rank ?? 0) ||
         arc(a) - arc(b) ||
         collate(a.name, b.name),
     );
@@ -319,7 +332,7 @@ export const colonyRadius = (seeds: Seeds, key: string): number => {
   return n ? SEED * Math.sqrt(n - 1 + HOLE) + R : HUB_R;
 };
 
-/** Each cell's place: its hub's, plus its seed's. */
+/** Each cell's place: its hub's, plus its seed's, and a hub's head at the hub's own. */
 export const placeCells = (realm: Realm, layout: Layout, seeds: Seeds): Map<string, Point> => {
   const pos = new Map<string, Point>();
   for (const h of realm.hubs.values()) {
@@ -331,6 +344,9 @@ export const placeCells = (realm: Realm, layout: Layout, seeds: Seeds): Map<stri
       const [dx, dy] = seedAt(i);
       pos.set(id, [hx + dx, hy + dy]);
     });
+    if (h.head && realm.byId.has(h.head)) {
+      pos.set(h.head, [hx, hy]);
+    }
   }
   return pos;
 };

@@ -1,0 +1,275 @@
+// What the map lays its cells out by, which is two kinds of edge and
+// nothing else: MADE, a cell and the cell that made it, and TALKS, two
+// cells that exchanged lines in the last day, as strong as the node says
+// their tie is. A quest, an orchestration, a repository and a machine
+// place nothing: each is a word on a cell.
+//
+// Every cell hangs from at most one other, its stem: the cell that made
+// it, where that is known and drawn, else the cell it talks with most
+// that carries more talk than it does. The stems make a forest, each
+// tree's root the cell the rest hang from, so a cell half the realm talks
+// with stands at the middle of a star because that is what the realm is.
+// A tie that is no stem is still drawn, as a line across; a cell that
+// made none, was made by none drawn and talked with none stands alone.
+//
+// A cell's talk moves all day, and a map that moved with every line would
+// be read by nobody, so a cell keeps the stem it had while that tie still
+// carries a fair share of its strongest (KEEP_SHARE): the drawing passes
+// in the stems it last drew.
+
+/** How a cell came to hang from its stem: made by it, split from it, or talking with it. */
+type By = "made" | "split" | "talks";
+
+/** A cell and the cell that made it, or that its purpose split from. */
+interface Made {
+  readonly cell: string;
+  readonly by: string;
+  readonly split?: true;
+}
+
+/** A tie between two cells, as strong as the node says it is now. */
+interface Talk {
+  readonly ends: readonly [string, string];
+  readonly strength: number;
+}
+
+/** What a cell hangs from, how, and for a tie how strong it is. */
+interface Stem {
+  readonly from: string;
+  readonly by: By;
+  readonly strength?: number;
+}
+
+/**
+ * The forest: each hanging cell's stem; each cell's own, those it made
+ * first, then those that talk with it, the strongest first; the cells
+ * that hang from none but have their own or talk with a cell drawn, the
+ * one carrying most talk first; and the cells that neither made a cell
+ * drawn, nor were made by one, nor talk with one.
+ */
+interface Weave {
+  readonly stems: ReadonlyMap<string, Stem>;
+  readonly kids: ReadonlyMap<string, readonly string[]>;
+  readonly roots: readonly string[];
+  readonly alone: readonly string[];
+}
+
+/**
+ * A cell with cells hanging from it, and those of them that carry none of
+ * their own, which stand round it; `within` is the cell it hangs from
+ * itself, whose family it branches out of, or none for a root.
+ */
+interface Family {
+  readonly head: string;
+  readonly within: string | null;
+  readonly by: By | null;
+  readonly cells: readonly string[];
+}
+
+/**
+ * The share of a cell's strongest tie its last stem's must still carry for
+ * the cell to stay hanging there, so one line more to another cell moves
+ * nothing and a day of talk elsewhere does.
+ */
+const KEEP_SHARE = 0.5;
+
+const collate = new Intl.Collator("en-CA").compare;
+
+/** The talk between each two cells, read by either. */
+type Talks = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
+/** The ties among `cells`, by cell, and how much talk each cell carries in all. */
+function talksAmong(
+  cells: ReadonlySet<string>,
+  ties: readonly Talk[],
+): { among: Talk[]; with: Talks; carries: Map<string, number> } {
+  const among: Talk[] = [];
+  const withEach = new Map<string, Map<string, number>>();
+  const carries = new Map<string, number>();
+  for (const tie of ties) {
+    const [one, other] = tie.ends;
+    if (one === other || !cells.has(one) || !cells.has(other) || !(tie.strength > 0)) {
+      continue;
+    }
+    if (withEach.get(one)?.has(other)) {
+      continue;
+    }
+    among.push(tie);
+    for (const [a, b] of [
+      [one, other],
+      [other, one],
+    ] as const) {
+      const its = withEach.get(a) ?? new Map<string, number>();
+      its.set(b, tie.strength);
+      withEach.set(a, its);
+      carries.set(a, (carries.get(a) ?? 0) + tie.strength);
+    }
+  }
+  among.sort(
+    (one, other) =>
+      other.strength - one.strength ||
+      collate(one.ends[0], other.ends[0]) ||
+      collate(one.ends[1], other.ends[1]),
+  );
+  return { among, with: withEach, carries };
+}
+
+/** The cell a tree hangs from in all: `cell` itself where it hangs from none. */
+function rootOf(stems: ReadonlyMap<string, Stem>, cell: string): string {
+  let at = cell;
+  // A stem is only ever given where it closes no loop, so this ends.
+  for (let stem = stems.get(at); stem !== undefined; stem = stems.get(at)) {
+    at = stem.from;
+  }
+  return at;
+}
+
+/**
+ * Hangs each cell made by a cell drawn from its maker: a start before a
+ * split, the first said of each, and none that would hang a cell from one
+ * hanging from it.
+ */
+function hangMade(stems: Map<string, Stem>, cells: ReadonlySet<string>, made: readonly Made[]) {
+  const ordered = [...made.filter((each) => !each.split), ...made.filter((each) => each.split)];
+  for (const { cell, by, split } of ordered) {
+    const drawn = cells.has(cell) && cells.has(by) && cell !== by;
+    if (drawn && !stems.has(cell) && rootOf(stems, by) !== cell) {
+      stems.set(cell, { from: by, by: split ? "split" : "made" });
+    }
+  }
+}
+
+/**
+ * Keeps each cell hanging by talk from the cell it last hung from, while
+ * that one carries no less talk than it, their tie still carries
+ * KEEP_SHARE of the cell's strongest and it closes no loop, so the map
+ * holds still while who talks with whom does.
+ */
+function keepTalk(
+  stems: Map<string, Stem>,
+  before: ReadonlyMap<string, Stem>,
+  talks: Talks,
+  carries: ReadonlyMap<string, number>,
+) {
+  const kept = [...before].filter(([, stem]) => stem.by === "talks");
+  for (const [cell, { from }] of kept.sort(([one], [other]) => collate(one, other))) {
+    const its = talks.get(cell);
+    const strength = its?.get(from);
+    if (stems.has(cell) || its === undefined || strength === undefined) {
+      continue;
+    }
+    const strongest = Math.max(...its.values());
+    const heavier = (carries.get(from) ?? 0) >= (carries.get(cell) ?? 0);
+    if (heavier && strength >= strongest * KEEP_SHARE && rootOf(stems, from) !== cell) {
+      stems.set(cell, { from, by: "talks", strength });
+    }
+  }
+}
+
+/**
+ * Hangs cells by talk, the strongest tie first: of a tie's two ends, the
+ * one carrying less talk in all hangs from the one carrying more, the
+ * later by name where they carry alike, if it hangs from nothing yet and
+ * the other doesn't hang from it. So a cell only ever hangs, by talk,
+ * from one that carries more, and the cell most of the realm talks with
+ * hangs from nobody. Any other tie is left a line across.
+ */
+function hangTalk(stems: Map<string, Stem>, among: readonly Talk[], carries: Map<string, number>) {
+  const lighter = (one: string, other: string): boolean =>
+    (carries.get(one) ?? 0) - (carries.get(other) ?? 0) < 0 ||
+    ((carries.get(one) ?? 0) === (carries.get(other) ?? 0) && collate(one, other) > 0);
+  for (const { ends, strength } of among) {
+    const [cell, from] = lighter(ends[0], ends[1]) ? ends : [ends[1], ends[0]];
+    if (!stems.has(cell) && rootOf(stems, from) !== cell) {
+      stems.set(cell, { from, by: "talks", strength });
+    }
+  }
+}
+
+/** Orders a cell's own: those it made, then split, then by talk the strongest first, then by name. */
+function kidsOf(stems: ReadonlyMap<string, Stem>): Map<string, string[]> {
+  const rank: Record<By, number> = { made: 0, split: 1, talks: 2 };
+  const kids = new Map<string, string[]>();
+  for (const [cell, { from }] of stems) {
+    kids.set(from, [...(kids.get(from) ?? []), cell]);
+  }
+  const stem = (cell: string): Stem => stems.get(cell) ?? { from: "", by: "talks" };
+  for (const its of kids.values()) {
+    its.sort(
+      (one, other) =>
+        rank[stem(one).by] - rank[stem(other).by] ||
+        (stem(other).strength ?? 0) - (stem(one).strength ?? 0) ||
+        collate(one, other),
+    );
+  }
+  return kids;
+}
+
+/**
+ * The forest `cells` make by who made whom and who talks with whom, each
+ * cell told once. `made` names only a maker the node knows made the cell,
+ * never the orchestrator a cell's quest hangs under, and `ties` are those
+ * the node serves, of the last day. `before` is the stems last drawn.
+ */
+function weaveOf(
+  cells: readonly string[],
+  made: readonly Made[],
+  ties: readonly Talk[],
+  before: ReadonlyMap<string, Stem> = new Map(),
+): Weave {
+  const drawn = new Set(cells);
+  const talk = talksAmong(drawn, ties);
+  const stems = new Map<string, Stem>();
+  hangMade(stems, drawn, made);
+  keepTalk(stems, before, talk.with, talk.carries);
+  hangTalk(stems, talk.among, talk.carries);
+  const kids = kidsOf(stems);
+  const free = [...drawn].filter((cell) => !stems.has(cell));
+  const carried = (cell: string): number => talk.carries.get(cell) ?? 0;
+  const joined = (cell: string): boolean => kids.has(cell) || talk.with.has(cell);
+  const roots = free
+    .filter(joined)
+    .sort((one, other) => carried(other) - carried(one) || collate(one, other));
+  const alone = free.filter((cell) => !joined(cell)).sort(collate);
+  return { stems, kids, roots, alone };
+}
+
+/**
+ * The families of `weave`: each root, and each cell others hang from,
+ * with those of them that carry none of their own, a root's first and
+ * each branch after the family it grows out of. A root nothing hangs
+ * from is a family of one.
+ */
+function familiesOf(weave: Weave): Family[] {
+  const families: Family[] = [];
+  const grow = (head: string): void => {
+    const its = weave.kids.get(head) ?? [];
+    const stem = weave.stems.get(head);
+    families.push({
+      head,
+      within: stem?.from ?? null,
+      by: stem?.by ?? null,
+      cells: [head, ...its.filter((kid) => !weave.kids.has(kid))],
+    });
+    for (const kid of its.filter((each) => weave.kids.has(each))) {
+      grow(kid);
+    }
+  };
+  for (const root of weave.roots) {
+    grow(root);
+  }
+  return families;
+}
+
+/**
+ * The ties that are nobody's stem, the strongest first: what the map
+ * draws across the forest, so every pair that talked is joined by a line
+ * of one kind or the other.
+ */
+function acrossOf<T extends Talk>(weave: Weave, ties: readonly T[]): T[] {
+  const hangs = (cell: string, from: string): boolean => weave.stems.get(cell)?.from === from;
+  return ties.filter(({ ends: [one, other] }) => !(hangs(one, other) || hangs(other, one)));
+}
+
+export type { By, Family, Made, Stem, Talk, Weave };
+export { acrossOf, familiesOf, KEEP_SHARE, weaveOf };

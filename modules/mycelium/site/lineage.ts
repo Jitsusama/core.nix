@@ -9,6 +9,7 @@
 // how the drawers say where a branch and a cell came from.
 
 import { type Fields, type Held, object, text } from "../../local-sites/kit/records.ts";
+import type { Made } from "./weave.ts";
 import { NUMBER, plural } from "./words.ts";
 
 /** A cell and the cell that started it, each by its address. */
@@ -126,6 +127,41 @@ function startedOf(cells: readonly Fields[], forages: Held | undefined): Started
     say(text(record, "cell"), text(object(record, "lineage") ?? {}, "started_by"));
   }
   return [...by].map(([cell, starter]) => ({ cell, by: starter }));
+}
+
+/** Where the node's book says a start was read, which alone names the cell that asked for it. */
+const BOOK = "book";
+
+/**
+ * The cell that made each cell, as far as the node knows it: the one its
+ * book says asked for the cell's start, read off the cell's own record,
+ * else its forage's, and the cell its purpose split from. A starter read
+ * from a cell's presence is left out, since that names the orchestrator
+ * its quest hangs under, which made nothing: it is where the quest sits,
+ * and the map lays nothing out by that. So is a starter a node says
+ * without saying where it read it, as an older node does. A split naming
+ * the cell that started it is said once, as the start. `cells` are the
+ * records the map draws as cells.
+ */
+function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
+  const by = new Map<string, string>();
+  const say = (cell: string | undefined, maker: string | undefined, from: unknown): void => {
+    if (cell && maker && maker !== cell && from === BOOK && !by.has(cell)) {
+      by.set(cell, maker);
+    }
+  };
+  for (const record of oneCopyEach(cells)) {
+    say(text(record, "name"), text(record, "started_by"), record["started_by_from"]);
+  }
+  for (const record of forages?.all() ?? []) {
+    const lineage = object(record, "lineage") ?? {};
+    say(text(record, "cell"), text(lineage, "started_by"), lineage["started_by_from"]);
+  }
+  const split = splitsOf(forages).filter((each) => by.get(each.cell) !== each.from);
+  return [
+    ...[...by].map(([cell, maker]) => ({ cell, by: maker })),
+    ...split.map((each) => ({ cell: each.cell, by: each.from, split: true as const })),
+  ];
 }
 
 /**
@@ -355,6 +391,7 @@ export {
   grewWords,
   grownOf,
   isLaterCopy,
+  madeOf,
   oneCopyEach,
   originsOf,
   splitSaid,
