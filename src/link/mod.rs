@@ -15726,8 +15726,11 @@ mod tests {
     /// worker tern: a message from QUEST1 and one from LOOKED, neither
     /// a session of its, then the session `another` and a message of
     /// that one's, which skiff has kept, so the two before it wait and
-    /// no pass a frame brought is still judging them. With it, the
-    /// ids of the two that wait.
+    /// no pass a frame brought is still judging them. A look may be:
+    /// it reads presence on a thread apart, so a test that stands a
+    /// session untold and then moves the clock first has the link
+    /// keep one more frame, which it takes only between passes. With
+    /// it, the ids of the two that wait.
     async fn two_wait(skiff: &Memory) -> (WriteHalf<DuplexStream>, String, String) {
         let (skiff_end, far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
@@ -15917,6 +15920,15 @@ mod tests {
         let skiff = Memory::default();
         let (mut far_writing, waits, looked) = two_wait(&skiff).await;
         skiff.miss_start("hub", hub.clone(), true);
+        // A look may be judging the two already, on what it read
+        // before hub stood, and reads the clock once that reading is
+        // back: were the time moved under it, it would let both go as
+        // of no presence, hub unseen (1 run in 280 did). The link
+        // takes a frame only between such passes, so once it has kept
+        // one more of another's, none that read before hub is left.
+        let between = recent(0, "another", 5);
+        says(&mut far_writing, &[signed(&between, "another")]).await;
+        until(&skiff, |store| store.message(&between).is_some()).await;
         tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
         says(&mut far_writing, &[lane(), signed(&after, "C0FFEE12")]).await;
         until(&skiff, |store| store.message(&after).is_some()).await;
