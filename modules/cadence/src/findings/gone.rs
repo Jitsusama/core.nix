@@ -328,8 +328,10 @@ mod tests {
             seat("AHEAD2", "busy", 1, Some(now + DAY)),
             seat("AHEAD3", "listening", 1, Some(now + DAY)),
             seat("NEAR01", "listening", 1, Some(now + 60)),
-            seat("EDGE01", "listening", 1, Some(now + AHEAD_AT_MOST)),
-            seat("EDGE02", "listening", 1, Some(now + AHEAD_AT_MOST + 1)),
+            // Five minutes ahead counts, as its bound's doc says, a second
+            // more doesn't: written out, so the bound itself is held.
+            seat("EDGE01", "listening", 1, Some(now + 5 * 60)),
+            seat("EDGE02", "listening", 1, Some(now + 5 * 60 + 1)),
             seat("LOGAHD", "busy", 1, None),
             seat("LOGAH2", "listening", 1, None),
         ];
