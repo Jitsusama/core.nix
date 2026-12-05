@@ -81,6 +81,7 @@ use rustix::process::{Pid, Signal};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{oneshot, watch};
+use tokio::time::Instant;
 
 use crate::record::{Session, State};
 
@@ -115,6 +116,13 @@ const EACH_SESSION: usize = 1;
 
 /// The most asks one machine's sessions have before the person at once.
 const EACH_MACHINE: usize = 4;
+
+/// How many refusals are said for a machine, in the log and to their
+/// sessions, within [`REFUSALS_WITHIN`].
+pub(super) const REFUSALS_EACH: usize = 4;
+
+/// The time [`REFUSALS_EACH`] is counted over.
+const REFUSALS_WITHIN: Duration = Duration::from_secs(60);
 
 /// One secret a session on another machine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -534,6 +542,42 @@ struct Runs {
     keeping: HashMap<String, usize>,
     /// The machines whose refusals first went unsaid, not yet said so.
     paced: Vec<String>,
+    /// The refusals said for each machine of late.
+    paces: HashMap<String, Pace>,
+}
+
+/// The refusals said for a machine within [`REFUSALS_WITHIN`] of the first:
+/// when that one was said, how many were since, and whether the rest
+/// were told of. A room names its sessions' wants, and each one
+/// refused costs this node a line of its log and a steer, so no more
+/// than [`REFUSALS_EACH`] are said for a machine in that time.
+struct Pace {
+    since: Instant,
+    said: usize,
+    rest: bool,
+}
+
+impl Pace {
+    /// Whether one more refusal may be said for its machine at `now`,
+    /// which counts it where it may.
+    fn says(&mut self, now: Instant) -> bool {
+        if now.duration_since(self.since) >= REFUSALS_WITHIN {
+            *self = Self::begun(now);
+        }
+        let may = self.said < REFUSALS_EACH;
+        self.said += usize::from(may);
+        may
+    }
+
+    /// None said yet, the time counted from `now`.
+    fn begun(now: Instant) -> Self {
+        let (said, rest) = (0, false);
+        Self {
+            since: now,
+            said,
+            rest,
+        }
+    }
 }
 
 /// A place among the answers kept for a machine that couldn't be given
@@ -704,12 +748,21 @@ impl Asking {
     /// as ended, so it is asked for no more, and waits to be said
     /// refused ([`Self::refused`]); or, kept out only by a run told to
     /// stop, it is left to the next look, which the node makes as that
-    /// run goes.
+    /// run goes. One past the refusals said for its machine of late
+    /// ([`Pace`]) is left to a later look too, unsaid and not kept,
+    /// and its machine named once ([`Self::paced`]).
     pub(super) fn moved(&self, asked: &Asked) -> Vec<(Ask, oneshot::Receiver<()>)> {
         let mut runs = self.runs();
         runs.heard(asked);
         runs.stop_lowered();
-        let Runs { kept, refused, .. } = &mut *runs;
+        let Runs {
+            kept,
+            refused,
+            paces,
+            paced,
+            ..
+        } = &mut *runs;
+        let now = Instant::now();
         let mut put = Vec::new();
         for ask in &asked.asks {
             if kept.contains_key(&ask.key()) {
@@ -717,8 +770,16 @@ impl Asking {
             }
             match past_bound(kept, ask) {
                 Some(Past::Refused(why)) => {
-                    kept.insert(ask.key(), Ran::of(ask, None));
-                    refused.push((ask.clone(), why));
+                    let pace = paces
+                        .entry(ask.machine.clone())
+                        .or_insert_with(|| Pace::begun(now));
+                    if pace.says(now) {
+                        kept.insert(ask.key(), Ran::of(ask, None));
+                        refused.push((ask.clone(), why));
+                    } else if !pace.rest {
+                        pace.rest = true;
+                        paced.push(ask.machine.clone());
+                    }
                     continue;
                 }
                 Some(Past::Waits) => continue,
@@ -732,8 +793,9 @@ impl Asking {
         put
     }
 
-    /// The machines whose refusals went unsaid since last asked; what
-    /// paces them stands here naming none.
+    /// The machines whose refusals first went unsaid since last
+    /// asked, a minute's worth said for each already ([`Pace`]), for
+    /// the node to say so in one line of its log each.
     pub(super) fn paced(&self) -> Vec<String> {
         std::mem::take(&mut self.runs().paced)
     }
