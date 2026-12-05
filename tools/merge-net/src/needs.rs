@@ -70,7 +70,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         lock_moved,
     ) {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
-        gated::keep(&head, began, gated::Asked::Nothing);
+        gated::keep(&head, began, gated::Asked::Nothing, &[]);
         return Ok(ExitCode::SUCCESS);
     }
     // Only a test whose derivation moved from main can give a result main
@@ -78,7 +78,6 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
     let (said, asked) = gated::moved(kept, || moved_from(base));
-    gated::keep(&head, began, asked);
     match asked {
         gated::Asked::Gate => println!(
             "(a run that passed at {} named what moved, so none was evaluated)",
@@ -100,6 +99,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         .into_iter()
         .filter(|test| moved.as_ref().is_none_or(|moved| moved.contains(test)))
         .collect();
+    gated::keep(&head, began, asked, &named_to_run(&found.tests, &owning));
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
     let list = crate::quarantine::at(&git, base).unwrap_or_else(|why| {
@@ -140,6 +140,17 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         println!("(the names are patterns: no list of the checks was found to match them against)");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Each VM test an answer names to run before the merge, `whole` or by
+/// the subtests that reach what the change touched in one `owning` a
+/// file of it, once each, as its line keeps them for `ready` to hold a
+/// pass against.
+fn named_to_run(whole: &[String], owning: &[String]) -> Vec<String> {
+    let mut named: Vec<String> = whole.iter().chain(owning).cloned().collect();
+    named.sort();
+    named.dedup();
+    named
 }
 
 /// Whether `needs` may answer no without asking changed-checks which VM
@@ -335,6 +346,22 @@ mod tests {
         assert!(
             said.contains("with no words"),
             "it doesn't warn that no words runs nothing: {said}"
+        );
+    }
+
+    #[test]
+    fn a_needs_keeps_each_test_it_names_to_run_once() {
+        let named = |tests: &[&str]| -> Vec<String> {
+            tests.iter().map(|test| (*test).to_owned()).collect()
+        };
+        assert_eq!(
+            named_to_run(&named(&["vm-b", "vm-a"]), &named(&["vm-c", "vm-a"])),
+            named(&["vm-a", "vm-b", "vm-c"]),
+            "a test named whole and by its subtests wasn't kept once, or one wasn't kept"
+        );
+        assert!(
+            named_to_run(&[], &[]).is_empty(),
+            "an answer naming no test kept one"
         );
     }
 

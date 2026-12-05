@@ -25,6 +25,7 @@ rustPlatform.buildRustPackage rec {
     fileset = lib.fileset.unions [
       ./Cargo.toml
       ./Cargo.lock
+      ./build.rs
       ./lock-after.txt
       ./must-run.txt
       ./src
@@ -40,11 +41,16 @@ rustPlatform.buildRustPackage rec {
   sourceRoot = "${src.name}/tools/merge-net";
   cargoLock.lockFile = ./Cargo.lock;
   env.MERGE_NET_CHANGED_CHECKS = lib.getExe changed-checks;
+  # build.rs names each source file as git does, so `ready` can say when
+  # main's merge-net has moved on from this one (src/ready/built.rs).
+  nativeBuildInputs = [ git ];
   # The patch id's test makes a repo of its own.
   nativeCheckInputs = [ git ];
-  # A build that would look changed-checks up on PATH fails here.
+  # A build that would look changed-checks up on PATH fails here, as does
+  # one that names no source, which `ready` would refuse every head with.
   postInstall = ''
     grep -q -F ${lib.getExe changed-checks} $out/bin/merge-net
+    grep -q -F "$(git hash-object --no-filters src/main.rs) src/main.rs" $out/bin/merge-net
   '';
   meta = {
     description = "Runs the VM tests each merge to main changed, and reverts a merge that breaks one";

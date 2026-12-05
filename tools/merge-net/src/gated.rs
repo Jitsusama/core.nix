@@ -127,21 +127,30 @@ impl Asked {
 }
 
 /// The line kept for a `needs` on `head` at `at` that took `seconds`,
-/// answered from `list`.
-pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, list: Option<&str>) -> String {
+/// answered from `list` with the VM `tests` it named to run before the
+/// merge, which `ready` holds a pass of each against (`ready/passes.rs`).
+pub fn line(
+    at: u64,
+    head: &str,
+    seconds: u64,
+    asked: Asked,
+    list: Option<&str>,
+    tests: &[String],
+) -> String {
     let said = serde_json::json!({
         "at": at,
         "head": head,
         "seconds": seconds,
         "asked": asked.said(),
         "list": list,
+        "tests": tests,
     });
     format!("{said}\n")
 }
 
 /// Keep a `needs` that began at `began`, saying so when it can't be, since
 /// its answer stands either way.
-pub fn keep(head: &str, began: u64, asked: Asked) {
+pub fn keep(head: &str, began: u64, asked: Asked, tests: &[String]) {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
     let list = crate::rules::heard::answered_from();
@@ -151,7 +160,14 @@ pub fn keep(head: &str, began: u64, asked: Asked) {
              naming no list and speaks for no merge: ask again where git runs"
         );
     }
-    let kept = line(now, head, now.saturating_sub(began), asked, list.as_deref());
+    let kept = line(
+        now,
+        head,
+        now.saturating_sub(began),
+        asked,
+        list.as_deref(),
+        tests,
+    );
     if let Err(error) = keep_in(&root, &kept) {
         eprintln!(
             "merge-net: this needs wasn't kept in {}: {error}",
@@ -160,27 +176,49 @@ pub fn keep(head: &str, began: u64, asked: Asked) {
     }
 }
 
-/// Whether `needs` was asked at any of `commits`, by the lines kept in
-/// `needs.jsonl`'s text `kept`, and its answer still `speaks` for the
+/// A `needs` that was asked of a change and still speaks for it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Heard {
+    /// The commit it was asked at.
+    pub head: String,
+    /// The VM tests it named to run before the merge, or nothing where
+    /// its line is from a merge-net that kept none.
+    pub tests: Option<Vec<String>>,
+}
+
+/// The newest `needs` asked at any of `commits`, by the lines kept in
+/// `needs.jsonl`'s text `kept`, whose answer still `speaks` for the
 /// change, given the head it was asked at and the list its line names.
 /// On 15 November #4653 merged with its gate passed but `needs` never
 /// asked, though it moved the laptop's initrd, which needs would have
 /// answered with the boot and hibernation tests.
-pub fn asked_at(kept: &str, commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> bool {
+pub fn heard_at(
+    kept: &str,
+    commits: &[&str],
+    speaks: &dyn Fn(&str, Option<&str>) -> bool,
+) -> Option<Heard> {
     kept.lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .any(|line| {
-            line["head"]
-                .as_str()
-                .is_some_and(|head| commits.contains(&head) && speaks(head, line["list"].as_str()))
+        .filter_map(|line| {
+            let head = line["head"].as_str()?;
+            (commits.contains(&head) && speaks(head, line["list"].as_str())).then(|| Heard {
+                head: head.to_owned(),
+                tests: line["tests"].as_array().map(|tests| {
+                    tests
+                        .iter()
+                        .filter_map(|test| test.as_str().map(str::to_owned))
+                        .collect()
+                }),
+            })
         })
+        .last()
 }
 
-/// Whether `needs` was asked at any of `commits` on this machine, with
+/// The newest `needs` asked at any of `commits` on this machine, with
 /// an answer that still `speaks` for the change.
-pub fn asked(commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> bool {
+pub fn heard(commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> Option<Heard> {
     let root = crate::state::State::from_env().root;
-    asked_at(
+    heard_at(
         &fs::read_to_string(root.join("needs.jsonl")).unwrap_or_default(),
         commits,
         speaks,
@@ -297,12 +335,16 @@ mod tests {
     #[test]
     fn only_a_needs_asked_at_one_of_the_commits_counts() {
         let kept = [
-            line(10, "h1", 3, Asked::Gate, None),
+            line(10, "h1", 3, Asked::Gate, None, &[]),
             "not a line\n".to_owned(),
-            line(20, "h2", 0, Asked::Nothing, Some("old")),
-            line(30, "h2", 0, Asked::Nothing, Some("new")),
+            line(20, "h2", 0, Asked::Nothing, Some("old"), &[]),
+            line(30, "h2", 0, Asked::Nothing, Some("new"), &[]),
         ]
         .concat();
+        let asked_at =
+            |kept: &str, commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool| {
+                heard_at(kept, commits, speaks).is_some()
+            };
         let any = |_: &str, _: Option<&str>| true;
         assert!(
             asked_at(&kept, &["h9", "h2"], &any),
@@ -334,17 +376,65 @@ mod tests {
     }
 
     #[test]
+    fn the_newest_needs_that_speaks_says_which_tests_it_named() {
+        let tests = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        let named: Vec<String> = tests(&["vm-a", "vm-b"]);
+        let kept = [
+            // From a merge-net that kept no names.
+            "{\"asked\":\"gate\",\"at\":5,\"head\":\"h0\",\"list\":\"l\",\"seconds\":1}\n"
+                .to_owned(),
+            line(10, "h1", 3, Asked::Gate, Some("l"), &named),
+            line(20, "h1", 3, Asked::Gate, Some("l"), &[]),
+            line(30, "h2", 3, Asked::Gate, Some("other"), &named),
+        ]
+        .concat();
+        let speaks = |_: &str, list: Option<&str>| list == Some("l");
+        assert_eq!(
+            heard_at(&kept, &["h1", "h2"], &speaks),
+            Some(Heard {
+                head: "h1".to_owned(),
+                tests: Some(Vec::new()),
+            }),
+            "the newest needs that speaks wasn't the one heard"
+        );
+        assert_eq!(
+            heard_at(
+                &kept[..kept.find("{\"asked\":\"gate\",\"at\":20").unwrap_or(0)],
+                &["h1"],
+                &speaks
+            )
+            .and_then(|heard| heard.tests),
+            Some(named),
+            "the tests a needs named weren't read back from its line"
+        );
+        assert_eq!(
+            heard_at(&kept, &["h0"], &speaks),
+            Some(Heard {
+                head: "h0".to_owned(),
+                tests: None,
+            }),
+            "a line that kept no names was read as naming none"
+        );
+    }
+
+    #[test]
     fn each_needs_is_kept_with_how_long_it_took() {
         let root = std::env::temp_dir().join(format!("merge-net-needs-{}", std::process::id()));
-        keep_in(&root, &line(10, "h1", 3, Asked::Gate, Some("abc")))
-            .expect("the first wasn't kept");
-        keep_in(&root, &line(20, "h2", 480, Asked::Changed, None)).expect("the second wasn't kept");
+        keep_in(
+            &root,
+            &line(10, "h1", 3, Asked::Gate, Some("abc"), &["vm-a".to_owned()]),
+        )
+        .expect("the first wasn't kept");
+        keep_in(&root, &line(20, "h2", 480, Asked::Changed, None, &[]))
+            .expect("the second wasn't kept");
         let kept = fs::read_to_string(root.join("needs.jsonl")).expect("nothing was kept");
         fs::remove_dir_all(&root).expect("the folder wasn't cleared");
         assert_eq!(
             kept,
-            "{\"asked\":\"gate\",\"at\":10,\"head\":\"h1\",\"list\":\"abc\",\"seconds\":3}\n\
-             {\"asked\":\"changed\",\"at\":20,\"head\":\"h2\",\"list\":null,\"seconds\":480}\n",
+            "{\"asked\":\"gate\",\"at\":10,\"head\":\"h1\",\"list\":\"abc\",\"seconds\":3,\
+             \"tests\":[\"vm-a\"]}\n\
+             {\"asked\":\"changed\",\"at\":20,\"head\":\"h2\",\"list\":null,\"seconds\":480,\
+             \"tests\":[]}\n",
             "a needs wasn't kept a line after the last"
         );
     }

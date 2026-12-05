@@ -39,7 +39,13 @@ pub fn boards(
         kit_first: &|| {
             turn::waits_to_run(commit).map(|said| said.trim_start_matches("merge-net: ").to_owned())
         },
-        heard: &|| needs_heard(commit, main, &[checked], files),
+        // A rider's tests are held as a lone merge's are: the train's run
+        // checks the merged tree, not the VM tests needs named.
+        heard: &|| {
+            needs_heard(commit, main, &[checked], files).is_some_and(|heard| {
+                crate::ready::passes::each_passed(commit, main, &[checked], &heard)
+            })
+        },
         // Marked as may_merge marks it, before the hold that would keep it.
         held: &|| {
             mark_skipped_macs(commit, &passes);

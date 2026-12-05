@@ -4,7 +4,9 @@
 //! `needs` was asked of the change (`gated.rs`). A head behind main may
 //! merge as it stands, as a merge commit, when main moved none of its
 //! files since its base, as a rebased head's earlier run is judged
-//! ([`speakers`]).
+//! ([`speakers`]). Before any of it, the merge-net asked is the one
+//! main builds (`built.rs`), and after it, each VM test `needs` named
+//! passed at the head (`passes.rs`).
 //!
 //! On 8 November four checks were red on main by 11:00. changed-checks
 //! named each at its merge, but one branch was built before main gained
@@ -13,6 +15,9 @@
 //! commit (`/var/lib/nix-offload-passed/COMMIT` where its keeper stands,
 //! else `~/.local/state/nix-offload/passed/COMMIT`), which keeps a line
 //! for each changed-checks run sent that passed, with its arguments.
+
+pub mod built;
+pub mod passes;
 
 use std::env;
 use std::fs;

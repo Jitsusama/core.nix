@@ -233,7 +233,18 @@ doesn't hold, and no `needs` there can name it. So a head whose files
 main's list has named more for since takes main in and is gated again,
 as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. When no
+running what it names is enough. `ready` refuses before any of this when
+the merge-net asked isn't the one main builds: the program knows each
+source file it was built from, as git names it, and says which main
+holds otherwise, so a lane landing its own change can't be answered by
+rules main has left. And it refuses a head until each VM test `needs`
+named for it has a pass kept at the commit: the whole check built at a
+clean tree with `nix-offload there --here`, or subtests of it sent. A
+pass made on another machine counts once that machine's lines for the
+commit, from nix-offload's record of what passed, are copied into
+`passed-elsewhere/COMMIT` under the net's state folder, since a timing
+test runs alone on a quiet machine. A test on main's quarantine list
+is said and not held. When no
 review round read the head, it says so and lets it merge on its green
 gate all the same, the round running beside it. It looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
