@@ -41,7 +41,9 @@ pub fn built_by_a_trusted_builder(config: &Config, system: &Path) -> Result<(), 
         )));
     }
     let mut info = system::nix(config);
-    info.args(["path-info", "--json"]);
+    // The format named, since a bare --json is to become an error; a Nix
+    // too old to know the flag refuses, which shuts this door, not opens it.
+    info.args(["path-info", "--json", "--json-format", "1"]);
     let said = run::output(
         info,
         "reading what the store holds of the built system",

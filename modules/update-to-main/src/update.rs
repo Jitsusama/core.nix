@@ -355,8 +355,11 @@ pub const SYSTEM: &str = "system";
 /// a system whose boot is checked is refused too, since its check reads
 /// main's flake; and what the machine last switched to and follows, the
 /// floor every later update is judged against, stays as it was, so the
-/// next update from main judges main from there. The pause, the busy
-/// checks and the grant a follower's switch waits for apply as to a build.
+/// next update from main judges main from there. The pause and the busy
+/// checks apply as to a build. A system whose switch holds a change is
+/// refused rather than kept waiting, since a wait would be switched to by
+/// a later grant with nothing judged again; asking again with the grant
+/// costs nothing, as nothing was built.
 fn switch_built(
     config: &Config,
     granted: bool,
@@ -414,7 +417,7 @@ fn switch_built(
     });
     mark_behind(config);
     if let Some(why) = held(config, system, granted) {
-        keep_waiting(config, &floor, &followed, system, None);
+        let why = format!("{why}; ask again with the grant, naming the {SYSTEM} again");
         return Line::Refused { commit: last, why };
     }
     if runs_wholly(config, system) {

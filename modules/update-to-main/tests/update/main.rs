@@ -179,12 +179,12 @@ impl World {
                  *'.config.jitsusama.update-to-main.planWith '*) echo \"$*\" >> {planned}; \
                  if [ -e {plan} ]; then cat {plan}; exit 0; fi; \
                  echo \"error: flake does not provide attribute 'planWith'\" >&2; exit 1;;\n\
-                 *' path-info --json '*) if [ -e {addressed} ]; then \
+                 *' path-info --json --json-format 1 '*) if [ -e {addressed} ]; then \
                  echo '[{{\"ca\": \"text:sha256:abc\"}}]'; else \
                  echo '[{{\"ca\": null}}]'; fi; exit 0;;\n\
                  *' store verify --no-contents --sigs-needed 1 '*" secret-key-files  "*) \
                  key=$(cat {signed_by} 2>/dev/null || echo {key}); \
-                 case \" $* \" in *\" $key \"*) exit 0;; esac; \
+                 case \" $* \" in *\" --option trusted-public-keys $key \"*) exit 0;; esac; \
                  echo \"error: path '$last' is untrusted\" >&2; exit 1;;\n\
                  *' store verify '*) echo 'error: verified as no check would' >&2; exit 1;;\n\
                  *' eval '*) if [ -e {fetch_fails} ]; then \

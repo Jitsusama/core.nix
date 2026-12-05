@@ -104,9 +104,10 @@ pub struct Config {
     /// to only log it.
     #[serde(default)]
     pub follower_tells: Option<Vec<String>>,
-    /// The names of the keys whose signature on a system built elsewhere
-    /// lets an ask naming it switch to it without building it here
-    /// (`crate::elsewhere`); none to build every system here. Written
+    /// The public keys, as name:base64, a verified signature by one of
+    /// which on a system built elsewhere lets an ask naming it switch to
+    /// it without building it here (`crate::elsewhere`); none to build
+    /// every system here. Written
     /// only when the module names one, so an older binary never meets it.
     #[serde(default)]
     pub trusted_builders: Vec<String>,
