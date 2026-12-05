@@ -3444,13 +3444,14 @@ impl Exchange {
     /// worker given the quest only to read, as one such a worker has no
     /// use for ([`home_from_a_reader`]): anything of the quest's
     /// handover, and an attachment past [`READER_LARGEST`]. Three are
-    /// sent it all the same: a gate's or a lend's file a worker is
-    /// served, since its ask waits on the result; one it asked for by
-    /// name ([`Self::hear_name`]); and one it said it holds as this end
-    /// does, which it is told is held here as any other.
+    /// sent it all the same: a gate's or a lend's result, since its ask
+    /// waits on it; one it asked for by name ([`Self::hear_name`]); and
+    /// one it said it holds as this end does, as it does the request
+    /// and the bundle of a gate it asked, which it is told is held here
+    /// as any other.
     fn stays_home(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
         home_from_a_reader(quest, ledger, key)
-            && !gate::served(key)
+            && !gate::is_result(key)
             && !self
                 .by_name
                 .get(id)
@@ -3465,6 +3466,25 @@ impl Exchange {
     fn unsent(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
         self.withheld_for_size(id, quest, ledger, key)
             || self.worker && !self.writes(id) && self.stays_home(id, quest, ledger, key)
+    }
+
+    /// Keeps file `key` of quest `id`, asked for and sent nothing, with
+    /// what stays home from a worker given the quest only to read
+    /// ([`Self::stays_home`]), where it is one of those and stands. It
+    /// was said the worker while it wrote the quest, and no look since
+    /// found it changed, so none left it home, and the worker asks
+    /// again only for what it is said again: given the quest to write
+    /// once more, it is said this one with the rest.
+    fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
+        let stands = |entry: &Entry| entry.hash.is_some();
+        if self.worker
+            && !self.writes(id)
+            && ledger.files.get(key).is_some_and(stands)
+            && self.stays_home(id, quest, ledger, key)
+        {
+            let kept = self.home.entry(id.to_owned()).or_default();
+            kept.keys.insert(key.to_owned());
+        }
     }
 
     /// What is left of `said`, the files of quest `id` about to be said
@@ -3493,7 +3513,9 @@ impl Exchange {
         if home.is_empty() {
             return said;
         }
-        if !self.home.contains_key(id) {
+        let kept = self.home.entry(id.to_owned()).or_default();
+        kept.keys.extend(home.keys().cloned());
+        if !std::mem::replace(&mut kept.logged, true) {
             let length = |key: &String| {
                 let seen = ledger.files.get(key).and_then(|entry| entry.seen);
                 let seen = seen.or_else(|| quest.seen_of(&shared_of(key)?).ok().flatten());
@@ -3510,8 +3532,6 @@ impl Exchange {
                 self.other,
             );
         }
-        let kept = self.home.entry(id.to_owned()).or_default();
-        kept.keys.extend(home.into_keys());
         said
     }
 
@@ -4858,6 +4878,7 @@ impl Exchange {
         // for or not, so one that grew since it was said stops crossing,
         // and one given the quest only to read none that stays home.
         if self.unsent(id, &quest, &held.ledger, key) {
+            self.asked_at_home(id, &quest, &held.ledger, key);
             return Ok(Vec::new());
         }
         // A worker is sent one over the largest it may send home in
@@ -6120,6 +6141,8 @@ struct Home {
     /// Whether a look said them, the quest given to write since: they
     /// are let go once that look stands.
     said: bool,
+    /// Whether the log said that some stay home, which it says once.
+    logged: bool,
 }
 
 /// What a link holds of a scratch file it withholds from a worker for

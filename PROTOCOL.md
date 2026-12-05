@@ -1536,17 +1536,20 @@ worker given a quest, but not to write, reads it, and is sent
 nothing of the quest's handover, which holds the carries of the seats
 that write it, and no attachment larger than 256 KiB, the source's
 `READER_LARGEST`: neither is said at a look nor sent for a `Want`.
-Three such files are sent it all the same: a gate's or a lend's file
-a worker is served, since its ask waits on the result; a scratch
-file it asked for by `Name`; and one it has said it holds as this
-end does. A file of over 16 MiB that stays home so is judged by this
-rule alone, and the log says nothing of its size. The node's log
-says how many of a quest's files stay home and their bytes in all at
-the first look that leaves one home, and nothing of those that join
-them later, until the link ends or says the quest to that worker no
-longer. Given the quest to write, as a carry and a lane's start give
-a seat its own quest, the worker is said each of them at the next
-look that stands. What it held of them before is kept up no longer,
+Three such files are sent it all the same: a gate's or a lend's
+result, since its ask waits on it; a scratch file it asked for by
+`Name`; and one it has said it holds as this end does, as it does
+the request and the bundle of a gate it asked. A file of over 16 MiB
+that stays home so is judged by this rule alone, and the log says
+nothing of its size. The node's log says how many of a quest's files
+stay home and their bytes in all at the first look that leaves one
+home, and nothing of those that join them later, until the link
+ends, says the quest to that worker no longer, or has said them to
+it, given the quest to write. Given the quest to write, as a carry
+and a lane's start give a seat its own quest, the worker is said
+each of them at the next look that stands, and with them each it
+asked for while it only read, which it was said when it wrote the
+quest before. What it held of them before is kept up no longer,
 so an attachment that grows past the bound once it has crossed is a
 stale copy there, and it is taken away only by a deletion here, which
 is said to a reader as any other, sending nothing. An attachment

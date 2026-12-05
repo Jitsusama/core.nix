@@ -626,10 +626,15 @@ pub fn withheld(key: &str) -> bool {
     false
 }
 
-/// Whether `key` is one of the gates' or lends' files a worker is
-/// served, all those not [`withheld`]: its ask waits on the result, so
-/// one is sent a worker whatever else of a quest's handover stays home.
+/// Whether `key` is a gate's or a lend's result, which a worker's ask
+/// waits on, so it is sent a worker whatever else of a quest's handover
+/// stays home. The request and the bundle are the asking worker's own,
+/// which it holds as they are held here.
 #[must_use]
-pub fn served(key: &str) -> bool {
-    (key.starts_with(GATES) || key.starts_with(LENDS)) && !withheld(key)
+pub fn is_result(key: &str) -> bool {
+    [GATES, LENDS].iter().any(|under| {
+        key.strip_prefix(under)
+            .and_then(|rest| rest.split_once('/'))
+            .is_some_and(|(id, name)| is_commit(id) && name == RESULT)
+    })
 }
