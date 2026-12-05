@@ -354,9 +354,16 @@ async fn a_sender_is_told_once_a_minute_of_every_line_that_reached_nobody() {
     for id in &burst[8..] {
         assert!(!words.contains(id), "{id} is counted: {words}");
     }
+    // Our round on #988 (F34): what a finding says of the lines after
+    // its first is said of each whatever its own reason, and so says
+    // only that they wait as the first does.
     assert!(
-        words.contains("2 more of your lines"),
-        "it says how many it doesn't name: {words}"
+        words.contains("These lines of yours wait as it does, each for the reason beside it: "),
+        "the lines named after the first wait as it does: {words}"
+    );
+    assert!(
+        words.contains("2 more of your lines wait as it does since you were last told"),
+        "it says how many it doesn't name, and no more of them: {words}"
     );
 
     tokio::time::sleep(Duration::from_secs(180)).await;
@@ -685,6 +692,26 @@ async fn a_line_due_while_the_presences_read_short_is_never_told() {
         "and the line passed over stays untold: {:?}",
         told(&store, &id)
     );
+
+    // Our round on #988 (F33): a line whose first looks read short
+    // was noted by the first that read whole, half a minute on, as
+    // one no session stood for, though one had as it came and ended
+    // meanwhile, and its sender was told it reached nobody. Whether
+    // one stood for such a line the node can't say, so it tells
+    // nobody.
+    store.start_here("s-brief", answers_to("s-brief", "BRIEF1"), true);
+    store.refuse_presences(&["s-own"]);
+    let unseen = says(&store, "OWN003", &["@BRIEF1"]);
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    store.start_here("s-brief", answers_to("s-brief", "BRIEF1"), false);
+    store.refuse_presences(&[]);
+    let last = says(&store, "OWN004", &["@NOBODY"]);
+    told_once(&store, &last).await;
+    assert!(
+        told(&store, &unseen).is_empty(),
+        "a session may have stood for it unseen, and read it: {:?}",
+        told(&store, &unseen)
+    );
 }
 
 // A session here that was given a line and ended inside the minute
@@ -737,6 +764,51 @@ async fn a_line_for_a_session_here_that_ended_since_is_told_as_one_it_may_have_r
             && words.contains("@OLD001: the session known by that address here has ended.")
             && !words.contains("since, and may"),
         "one ended before the line came is told as before: {words}"
+    );
+
+    // Our round on #988 (F32, F33). A session that came to stand
+    // after the node first looked at a line, and ended inside the
+    // minute, may have read it as well: who stood was noted once.
+    // And one that stood, and has ended here while a session by its
+    // address is known on a machine in reach, was told of as ended
+    // with none left to answer, whatever link reaches that machine:
+    // the node can say neither that the line reached nobody nor that
+    // none is left, and where the link is none of its own it can't
+    // know what was sent. It tells nobody of either.
+    let _linked = (store.claim("tern"))
+        .expect("tern's claim is asked for")
+        .expect("held as the node's own link with tern holds it");
+    store.start_here("s-move", answers_to("s-move", "MOVE01"), true);
+    store.start_here("s-roam", answers_to("s-roam", "ROAM01"), true);
+    let came = says(&store, "OWN004", &["@CAME01"]);
+    let moved = says(&store, "OWN005", &["@MOVE01"]);
+    let roamed = says(&store, "OWN006", &["@ROAM01"]);
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    store.start_here("s-came", answers_to("s-came", "CAME01"), true);
+    store.start_here("s-move", answers_to("s-move", "MOVE01"), false);
+    store.start_here("s-roam", answers_to("s-roam", "ROAM01"), false);
+    store.start_elsewhere("s-moved", "tern", answers_to("s-moved", "MOVE01"));
+    store.start_elsewhere("s-roamed", "wren", answers_to("s-roamed", "ROAM01"));
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    store.start_here("s-came", answers_to("s-came", "CAME01"), false);
+    let last = says(&store, "OWN007", &["@OLD001"]);
+
+    let words = told_once(&store, &came).await;
+    assert!(
+        words.contains("@CAME01: the session known by that address here has ended since")
+            && !words.contains("reached nobody"),
+        "one that stood at any look since the line came may have read it: {words}"
+    );
+    told_once(&store, &last).await;
+    assert!(
+        told(&store, &moved).is_empty(),
+        "one whose session is on a machine the node's own link reaches: {:?}",
+        told(&store, &moved)
+    );
+    assert!(
+        told(&store, &roamed).is_empty(),
+        "one whose session is on a machine a link apart reaches: {:?}",
+        told(&store, &roamed)
     );
 }
 
