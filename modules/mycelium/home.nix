@@ -202,6 +202,9 @@ let
     "--stimuli"
     "${pkgs.writeText "mycelium-stimuli.json" (builtins.toJSON { say = cfg.stimuli; })}"
   ];
+  # Which units of outside sources the machine's cells may sense
+  # (senses.nix).
+  senses = import ./senses.nix { inherit config lib pkgs; };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./reaches.nix { inherit lib; };
@@ -275,6 +278,7 @@ let
     ++ apart
     ++ declaredArgs
     ++ stimuliArgs
+    ++ senses.args
     ++ flowsOf realm
     ++ lib.optionals (isDarwin && signer != null) (
       lib.concatMap (option: [
@@ -640,6 +644,7 @@ in
       '';
     };
   }
+  // senses.options
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -650,6 +655,7 @@ in
     { inherit (pace) warnings; }
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
+    { inherit (senses) assertions; }
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
     # model lend 403, so nothing is spent uncapped either way.

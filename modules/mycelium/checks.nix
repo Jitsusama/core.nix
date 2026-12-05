@@ -3256,6 +3256,96 @@ onLinux {
         && !unknown.success
       );
 
+  # The person's table of which units of outside sources this machine's
+  # cells may sense reaches every realm's node from the store, as the
+  # stimuli table does, since the node shuts every unit where any account
+  # but root could write the file. A machine opening nothing names no file,
+  # and what is no unit by mycelium's grammar is refused as the machine is
+  # built: the node would shut the whole table over it, with nothing failing.
+  # Each list stays a list of strings by its type, which a repository built
+  # on core reads before it sets one.
+  mycelium-node-reads-its-senses-from-the-store =
+    holds "mycelium-node-reads-its-senses-from-the-store"
+      "A node of a machine opening units to its cells' senses, on NixOS or nix-darwin and in each realm it joins, isn't given the store file holding its three lists, one opening nothing is given a file, what mycelium reads as no unit is taken, or a list is no longer typed a list of strings."
+      (
+        let
+          opened = {
+            open = [ "changes/git.example/jsama/tern" ];
+            fenced = [ "changes/git.example/jsama" ];
+            unfenced = [ "changes/forge.example" ];
+          };
+          machine = {
+            linux = sensingOn bareNixos self.nixosModules.workstation;
+            mac = sensingOn bareDarwin self.darwinModules.workstation;
+          };
+          sensingOn =
+            bare: role:
+            bare [
+              role
+              {
+                home-manager.users.someone.jitsusama.mycelium = both // {
+                  senses = opened;
+                };
+              }
+            ];
+          home = lib.mapAttrs (_: account) machine;
+          onLinux = home.linux.systemd.user.services;
+          onMac = home.mac.launchd.agents;
+          # The word after --senses, as the unit has it.
+          given =
+            words:
+            let
+              at = lib.lists.findFirstIndex (word: word == "--senses") null words;
+            in
+            if at == null then null else builtins.elemAt words (at + 1);
+          linuxWords = service: lib.splitString " " (toString service.Service.ExecStart);
+          # The store file, built as the machine's own, holding the lists.
+          holding =
+            system: "${machine.${system}.pkgs.writeText "mycelium-senses.json" (builtins.toJSON opened)}";
+          # Whether a machine opening SAID to the unfenced is refused, by
+          # the assertion that names it.
+          refused =
+            said:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.senses names what mycelium reads as no unit" check.message
+              && lib.hasInfix ": ${said}. " check.message
+            ) (linux (both // { senses.unfenced = [ said ]; })).assertions;
+          # What each list's type says it is, which a repository built on
+          # core reads before setting one.
+          lists =
+            (machine.linux.options.home-manager.users.type.getSubOptions [ ])
+            .jitsusama.mycelium.senses.type.getSubOptions
+              [ ];
+        in
+        lib.all (list: lists.${list}.type.description == "list of string") [
+          "open"
+          "fenced"
+          "unfenced"
+        ]
+        && given (linuxWords onLinux.mycelium) == holding "linux"
+        && given (linuxWords onLinux.mycelium-other) == holding "linux"
+        && given onMac.mycelium.config.ProgramArguments == holding "mac"
+        && given onMac.mycelium-other.config.ProgramArguments == holding "mac"
+        && given (linuxWords bothLinux.mycelium) == null
+        && given (linuxWords bothLinux.mycelium-other) == null
+        && given macNode == null
+        # A source alone, a part of only dots, one opening with a dash, a
+        # source of other than lowercase letters, a part of nothing, a ninth
+        # part and a 257th byte are each no unit to mycelium.
+        && lib.all refused [
+          "changes"
+          "changes/.."
+          "changes/-tern"
+          "Changes/git.example"
+          "changes/git.example/"
+          "changes/a/b/c/d/e/f/g/h/i"
+          "changes/${lib.concatStringsSep "/" (lib.genList (_: lib.fixedWidthString 84 "a" "") 3)}"
+        ]
+        && !refused "changes/a/b/c/d/e/f/g/h"
+      );
+
   # What a machine lends reaches its home realm's node from the store, as the
   # declaration does: an agent runs as the account, so a file in its config
   # folder could raise a machine's cap or send its requests elsewhere. Its
