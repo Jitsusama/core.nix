@@ -18,7 +18,7 @@
 //! is said on the node's log by that hold, with no word of the ask
 //! and with what no answer says: whether a cell that senses here goes
 //! by the address asked ([`refused`]). A wait it is refused is said
-//! there too, and why.
+//! there too, and why, by its hold or with why no hold is named.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -79,8 +79,13 @@ pub(super) async fn keep<S: Store>(
         }
         Asked::SensedWithin(_) => {
             let unbounded = "a wait says how long it waits, in `within`";
-            let hold = hold_of(shared, asker).map_or_else(|(hold, _)| hold, |(hold, _)| Some(hold));
-            refused(hold.as_deref(), &format!("{WAIT}: {unbounded}"));
+            // By its hold, or with why none is named, as a read is.
+            match hold_of(shared, asker) {
+                Ok((hold, _)) => refused(Some(&hold), &format!("{WAIT}: {unbounded}")),
+                Err((hold, why)) => {
+                    refused(hold.as_deref(), &format!("{WAIT}: {unbounded}; {why}"));
+                }
+            }
             let _ = write(&mut writing, &Reply::Err(unbounded.to_owned())).await;
             return;
         }
@@ -119,7 +124,9 @@ pub(super) async fn keep<S: Store>(
                     );
                 }
                 // Only a wait is refused so, and why is the tray's own
-                // word: a session holds so many open and no more.
+                // word: a session holds so many open and no more. No
+                // other error ends a lane's read, and none may hold a
+                // word of the ask ([`Shared::lane_sensed`]).
                 Err(why) => refused(Some(&hold), &format!("{WAIT}: {why}")),
                 _ => {}
             }
