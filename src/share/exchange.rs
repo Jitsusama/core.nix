@@ -9430,6 +9430,31 @@ mod tests {
         assert_eq!(near.waiting(), 0, "and nothing of it is waited on");
     }
 
+    #[test]
+    fn an_ask_of_a_quest_another_link_stopped_leaves_nothing_asked_of_it() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        skiff.write("README.md", &shared_readme("active"));
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        let key = |n: usize| format!("record/attachments/f{n}.md");
+        let files = (0..10).map(|n| (key(n), said_once("skiff", b"one of ten\n")));
+        near.held(QUEST, files.collect())
+            .expect("its Holds is heard");
+        assert_eq!(near.waiting(), 10, "ten are asked or wait their turn");
+        // As another link's look stops it: this link's asks stand.
+        kestrel.places.ledgers().stop(QUEST).expect("stopped here");
+
+        let ask = Say::Want {
+            quest: QUEST.to_owned(),
+            file: "record/README.md".to_owned(),
+            at: None,
+        };
+        let answered = near.hear(ask).expect("the ask is heard");
+        assert!(answered.is_empty(), "it is answered nothing: {answered:?}");
+        assert_eq!(near.waiting(), 0, "and nothing of it is waited on");
+    }
+
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
     // machine moved aside beside themselves, its own work, and takes the
     // rest away as concluding does.
