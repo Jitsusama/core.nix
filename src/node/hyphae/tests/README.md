@@ -8,6 +8,13 @@ area, each a module of `tests.rs`:
   walked as one, the entries walked have a most across the quests, a
   README that can't be opened costs nothing, and the log says what a
   look left out, once while it stays so.
+- `faults.rs`: what a look does with a fault of the disk under one
+  quest, met at any step of its read. The quest is left out and the
+  look goes on, as far as eight folders; a ninth, or a fault of the
+  node's own, stops the look with the index standing. A quest left
+  out goes from the index and comes back at the look that reads it,
+  by what was read of its README. Its disk is a double that faults
+  as a test tells it, which the worker socket's tests use too.
 - `headings.rs`: which line of a README is its title, behind a mark
   of byte order and past a fence that closes only on its own; that a
   line that is no text ends what is read wherever it falls; and that

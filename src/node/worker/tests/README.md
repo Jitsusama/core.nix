@@ -12,6 +12,8 @@ area, each a module of `tests.rs` that shares its helpers:
   machine dialled and answers as it answered, two at once; a record
   under another key is refused, an older link is handed nothing and
   stands, and a hold that reads no quest asks no machine anything.
+  Nor is one asked for a quest a look left out for a fault of the
+  disk under it, until a look reads it again.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the

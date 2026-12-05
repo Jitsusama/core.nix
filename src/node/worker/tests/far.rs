@@ -8,11 +8,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use rustix::io::Errno;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
+use super::super::super::hyphae::tests::faults::{Step, faulty};
 use super::super::super::{Shared, document, hyphae, serve};
 use super::reads::{client_of, room};
 use crate::store::memory::Memory;
@@ -576,4 +578,65 @@ async fn a_node_that_cant_read_its_store_asks_no_machine_for_a_quest() {
         );
     }
     assert_eq!(first_handed(&room, &mut lines).await, json!(0), "unasked");
+}
+
+// KP0L6A 9773fc1e, our council 000039 (F2, F13, F17, F23, F32): the
+// rule above held for one quest. A quest a look left out for a fault
+// of the disk under it is one this node can't say it holds none of,
+// so no machine is asked for it, and it is no quest the index lacks.
+#[tokio::test]
+async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = hanging(dir.path(), "\"fence\"");
+    // The room's store holds a second quest, which its disk faults
+    // under.
+    let store = dir.path().join("quests");
+    fs::create_dir_all(store.join(OSPREY)).expect("the quest's folder");
+    fs::write(store.join(OSPREY).join("README.md"), "# Osprey, Here\n").expect("its README");
+    let (index, disk) = faulty(store.clone());
+    disk.fault(OSPREY, Step::Folder, Errno::IO);
+    let index = Arc::new(index);
+    room.documents = Arc::new(document::Documents::of(Some(store), Arc::clone(&index)));
+    room.hyphae = Arc::clone(&index);
+    let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
+    let (mut lines, _writing) = dialled(&room, &carry).await;
+    let mut alone = room.clone();
+    alone.lends_from = None;
+
+    // The look went on past it, so the quest beside it is read.
+    let own = asking(&room, json!({"Hyphae": {"quest": SKIFF}})).await;
+    let own = own.expect("the reader's run");
+    assert_eq!(own["Ok"]["Hypha"]["record"]["id"], json!(SKIFF), "{own}");
+    let ask = json!({"Hyphae": {"quest": OSPREY}});
+    for (room, ask) in [
+        (&room, ask.clone()),
+        (
+            &room,
+            json!({"Hyphae": {"quest": OSPREY, "document": PLAN}}),
+        ),
+        // A node that hangs from no machine says the same, never
+        // that its index holds no such quest.
+        (&alone, ask.clone()),
+    ] {
+        let refused = asking(room, ask.clone()).await.expect("the reader's run");
+        assert_eq!(
+            refused,
+            json!({"Err": "this node can't read its quest store now; ask again"}),
+            "{ask} is refused as its own store's to answer"
+        );
+    }
+    assert_eq!(first_handed(&room, &mut lines).await, json!(0), "unasked");
+
+    // It is let go at the first look that reads its folder again.
+    disk.mend();
+    let later = Instant::now() + Duration::from_secs(60);
+    tokio::task::spawn_blocking(move || index.ready(later))
+        .await
+        .expect("the look's run");
+    let read = asking(&room, ask).await.expect("the reader's run");
+    assert_eq!(
+        read["Ok"]["Hypha"]["record"]["title"],
+        json!("Osprey, Here"),
+        "this node's own record of it, asked of no machine: {read}"
+    );
 }

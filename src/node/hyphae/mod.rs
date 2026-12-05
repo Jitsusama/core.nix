@@ -71,7 +71,7 @@ use crate::store::Store;
 
 mod readme;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 mod walk;
 
 /// The kind of record that is one quest this machine's store holds.
