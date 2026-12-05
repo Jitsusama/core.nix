@@ -5,6 +5,11 @@ across one: what it reads from its environment, what it leaves on disk,
 and how much memory it holds.
 The rest of the tests sit beside the code they prove, in `src/`.
 
+Many entries because cargo builds a test of its own only from an entry
+right in this folder, and each is one thing the command does across a
+process, named for it, so two sharing a file would hide one from a
+reader.
+
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -27,6 +32,12 @@ The rest of the tests sit beside the code they prove, in `src/`.
   the file can't be trusted
 - `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
   saying how and the last its program showed
+- `followed.rs`: `mycelium follow` asking a node's socket to take the
+  builds its records name, by the name the node says the machine has,
+  keeping a refusal in mycelium's own folder and ending badly for it;
+  following what the machine's `taken` fact says it took without
+  asking; and asking no node where no record names a build, while a
+  record it can't read ends it badly
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries
